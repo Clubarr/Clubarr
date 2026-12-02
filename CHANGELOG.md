@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0-beta
+
 - Move first-time setup, sign-in, password reset, two-factor setup, member profiles and public invitations to Vue.
 - Move applications, waiting lists, guest support, account claims, friend invitations and viewing devices to Vue.
 - Move the audit log into the Vue admin workspace and remove the separate member panel.
