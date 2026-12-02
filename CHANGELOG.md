@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Move My access, Club, Wishes, Help and Get started into the Vue member workspace and keep detailed viewing statistics in the same design.
+## 0.3.0-beta
 
+- Move My access, Club, Wishes, Help and Get started into the Vue member workspace and keep detailed viewing statistics in the same design.
 - Send the Plex sharing options explicitly when redeeming an invitation, and record safe failure reasons in the admin log.
 
 ## 0.2.0-beta
