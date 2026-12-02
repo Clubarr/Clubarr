@@ -4,6 +4,7 @@ namespace Tests\Feature\Integrations;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
@@ -11,9 +12,9 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\Requests;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -36,6 +37,8 @@ class RequestsTest extends TestCase
             'seerr.local/api/v1/user?*' => Http::response(['results' => [['id' => 7, 'jellyfinUserId' => 'jf-anna']]]),
             'seerr.local/api/v1/movie/*' => Http::response(['id' => 603, 'title' => 'The Matrix', 'releaseDate' => '1999-03-31', 'posterPath' => '/m.jpg']),
             'seerr.local/api/v1/request' => Http::response(['id' => 1], 201),
+            'seerr.local/api/v1/search?*' => Http::response(['results' => [['id' => 603, 'mediaType' => 'movie', 'title' => 'The Matrix']]]),
+            'seerr.local/api/v1/request?*' => Http::response(['results' => [['media' => ['tmdbId' => 603, 'mediaType' => 'movie', 'status' => 5]]]]),
         ]);
     }
 
@@ -83,9 +86,36 @@ class RequestsTest extends TestCase
     {
         $this->anna->forceFill(['seerr_access' => false])->save();
         $this->actingAs($this->anna);
-        Filament::setCurrentPanel('app');
-        $this->assertFalse(\App\Filament\App\Pages\Requests::canAccess());
+        $this->assertFalse(app(Requests::class)->availableFor($this->anna));
         $this->expectException(MediaServerException::class);
         app(Requests::class)->seerrUser($this->anna);
+    }
+
+    public function test_the_member_workspace_can_search_and_submit_a_request(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $this->actingAs($this->anna);
+        $version = app(HandleInertiaRequests::class)->version(HttpRequest::create('/requests'));
+        $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => $version ?? ''];
+
+        $this->get('/requests', $headers)->assertOk()
+            ->assertJsonPath('component', 'MemberRequests')
+            ->assertJsonPath('props.remaining', 2);
+        $this->get('/requests?search=Matrix', $headers + [
+            'X-Inertia-Partial-Component' => 'MemberRequests', 'X-Inertia-Partial-Data' => 'catalog',
+        ])->assertOk()->assertJsonPath('props.catalog.results.0.title', 'The Matrix');
+
+        $this->post('/requests', ['type' => 'movie', 'tmdb' => 603, 'search' => 'Matrix'])
+            ->assertRedirect('/requests?search=Matrix')
+            ->assertSessionHas('inertia.flash_data.requestCreated');
+        $this->assertDatabaseHas('media_requests', ['user_id' => $this->anna->id, 'tmdb_id' => 603]);
+
+        $this->get('/requests', $headers + [
+            'X-Inertia-Partial-Component' => 'MemberRequests', 'X-Inertia-Partial-Data' => 'history,remaining',
+        ])->assertOk()->assertJsonPath('props.remaining', 1)->assertJsonPath('props.history.0.status', 'available');
+
+        $this->anna->forceFill(['seerr_access' => false])->save();
+        $this->get('/requests')->assertForbidden();
+        $this->post('/requests', ['type' => 'movie', 'tmdb' => 603])->assertForbidden();
     }
 }

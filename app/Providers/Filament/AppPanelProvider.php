@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Services\Applications;
 use App\Services\Branding;
 use App\Services\MemberInvites;
+use App\Services\Requests;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
@@ -62,13 +63,19 @@ class AppPanelProvider extends PanelProvider
             ->navigationItems([
                 NavigationItem::make('studio-home')->label(fn () => __('Home'))->icon('heroicon-o-squares-2x2')->sort(-10)
                     ->url(fn () => route('filament.app.studio.home')),
+                NavigationItem::make('my-statistics')->label(fn () => __('My statistics'))->icon('heroicon-o-chart-bar')->sort(20)
+                    ->url(fn () => route('filament.app.studio.stats'))
+                    ->visible(fn () => MyStats::canAccess()),
+                NavigationItem::make('requests')->label(fn () => __('Requests'))->icon('heroicon-o-sparkles')->sort(30)
+                    ->url(fn () => route('filament.app.studio.requests'))
+                    ->visible(fn () => ($u = auth()->user()) instanceof User && app(Requests::class)->availableFor($u)),
                 NavigationItem::make('my-page')->label(fn () => __('My page'))->icon('heroicon-o-user-circle')->sort(90)
                     ->url(fn () => Filament::getPanel('app')->getProfileUrl())
                     ->isActiveWhen(fn () => request()->routeIs('filament.app.auth.profile')),
             ])
             ->userMenuItems([
                 'profile' => fn (Action $action) => $action->label(__('My page')),
-                'stats' => Action::make('stats')->label(fn () => __('My statistics'))->icon('heroicon-o-chart-bar')->url(fn () => MyStats::getUrl(panel: 'app'))
+                'stats' => Action::make('stats')->label(fn () => __('My statistics'))->icon('heroicon-o-chart-bar')->url(fn () => route('filament.app.studio.stats'))
                     ->visible(fn () => MyStats::canAccess()),
                 'invite' => Action::make('invite')->label(fn () => __('Invite a friend'))->icon('heroicon-o-user-plus')->url(fn () => InviteFriend::getUrl(panel: 'app'))
                     ->visible(fn () => ($u = auth()->user()) instanceof User && MemberInvites::allowed($u)),
@@ -97,8 +104,14 @@ class AppPanelProvider extends PanelProvider
                 Route::get('/ticket/{token}', GuestTicket::class)->name('ticket.guest')->where('token', '[A-Za-z0-9]{40}');
             })
             ->authenticatedRoutes(function () {
-                Route::get('/home/statistics', [StudioController::class, 'statistics'])->middleware(HandleInertiaRequests::class)->name('studio.stats');
-                Route::get('/home', [StudioController::class, 'member'])->middleware(HandleInertiaRequests::class)->name('studio.home');
+                Route::get('/my-stats', [StudioController::class, 'statistics'])->middleware(HandleInertiaRequests::class)->name('studio.stats');
+                Route::get('/', [StudioController::class, 'member'])->middleware(HandleInertiaRequests::class)->name('studio.home');
+                Route::redirect('/home', '/');
+                Route::redirect('/home/statistics', '/my-stats');
+                Route::middleware(HandleInertiaRequests::class)->group(function () {
+                    Route::get('/requests', [StudioController::class, 'requests'])->middleware('throttle:30,1')->name('studio.requests');
+                    Route::post('/requests', [StudioController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');
+                });
                 Route::get('/posters/{key}', [MediaImageController::class, 'poster'])->name('poster');
                 Route::get('/posters/s/{key}', [MediaImageController::class, 'serverPoster'])->name('server-poster');
                 Route::get('/tmdb/{file}', [MediaImageController::class, 'tmdb'])->name('tmdb');

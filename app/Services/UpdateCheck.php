@@ -12,7 +12,7 @@ use Throwable;
  */
 class UpdateCheck
 {
-    public const RELEASES = 'https://api.github.com/repos/Lolles1911/Clubarr/releases?per_page=20';
+    public const RELEASES = 'https://api.github.com/repos/Lolles1911/Clubarr-next/releases?per_page=20';
 
     /** The newest release when it is newer than this one: [version, url], else null. */
     public static function available(): ?array
@@ -43,7 +43,7 @@ class UpdateCheck
             }
             if ($newest === null || version_compare($version, $newest['version'], '>')) {
                 $url = (string) ($release['html_url'] ?? '');
-                $newest = ['version' => $version, 'url' => str_starts_with($url, 'https://github.com/') ? $url : 'https://github.com/Lolles1911/Clubarr/releases'];
+                $newest = ['version' => $version, 'url' => str_starts_with($url, 'https://github.com/') ? $url : 'https://github.com/Lolles1911/Clubarr-next/releases'];
             }
         }
         if ($newest === null || $newest['version'] === $s->get('internal_latest_version')) {

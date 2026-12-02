@@ -4,7 +4,7 @@ import { Clock3, Film, MonitorPlay, Play } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, numbers: Object, available: Boolean });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, numbers: Object, available: Boolean, details: String });
 const range = ref('month');
 const stats = computed(() => props.numbers?.[range.value]);
 const bars = computed(() => Object.entries(range.value === 'month' ? stats.value?.days ?? {} : stats.value?.hours_of_day ?? [])
@@ -62,5 +62,6 @@ const max = computed(() => Math.max(0.1, ...bars.value.map(bar => bar.hours)));
                 </div>
             </template>
         </Deferred>
+        <p v-if="details"><a class="text-link" :href="details">Detailed viewing statistics</a></p>
     </AppShell>
 </template>

@@ -35,7 +35,7 @@ class MyPageTest extends TestCase
         ServerAccount::create(['user_id' => $anna->id, 'media_server_id' => $server->id, 'remote_id' => 'a1', 'remote_username' => 'anna', 'status' => AccountStatus::Active]);
         $this->actingAs($anna);
 
-        $this->get('/')->assertOk()->assertSee('My page');
+        $this->get('/my-access')->assertOk()->assertSee('My page');
         $this->get('/profile')->assertOk()->assertSee(['Account', 'My numbers', 'Settings', 'Where you are signed in']);
         $this->get('/profile?tab=numbers')->assertOk()->assertSee(['Your access', 'Family', $anna->access_expires_at->translatedFormat('j F Y')]);
 

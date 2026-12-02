@@ -52,7 +52,7 @@ class InvitationResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => ListInvitations::route('/'),
+            'index' => ListInvitations::route('/manage'),
             'create' => CreateInvitation::route('/create'),
             'edit' => EditInvitation::route('/{record}/edit'),
         ];

@@ -1,10 +1,10 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, LogOut, PanelsTopLeft, Server, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, LogOut, PanelsTopLeft, Server, Sparkles, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
-const admin = computed(() => !['home', 'stats'].includes(props.current));
+const admin = computed(() => !['home', 'requests', 'stats'].includes(props.current));
 const nav = computed(() => admin.value
     ? [
         { key: 'overview', label: 'Overview', icon: Gauge, url: props.urls.overview, inertia: true },
@@ -17,6 +17,7 @@ const nav = computed(() => admin.value
     : [
         { key: 'home', label: 'Home', icon: House, url: props.urls.home, inertia: true },
         { key: 'access', label: 'My access', icon: Clapperboard, url: props.urls.access },
+        ...(props.urls.requests ? [{ key: 'requests', label: 'Requests', icon: Sparkles, url: props.urls.requests, inertia: true }] : []),
         { key: 'stats', label: 'Statistics', icon: Gauge, url: props.urls.stats, inertia: true },
         { key: 'help', label: 'Help', icon: CircleHelp, url: props.urls.help },
         ...(props.viewer.admin ? [{ key: 'overview', label: 'Admin', icon: PanelsTopLeft, url: props.urls.overview, inertia: true }] : []),
@@ -42,7 +43,7 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
                 </component>
             </nav>
             <div class="sidebar-account">
-                <a class="user" :href="urls.account">
+                <a class="user" :href="urls.account" aria-label="My page">
                     <span class="avatar" aria-hidden="true">{{ initials }}</span>
                     <span>{{ viewer.name }}</span>
                 </a>
@@ -61,6 +62,7 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
                 </form>
             </div>
             <slot />
+            <footer class="workspace-version">Clubarr {{ site.version }}</footer>
         </main>
     </div>
 </template>

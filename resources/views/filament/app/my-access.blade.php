@@ -141,7 +141,7 @@
                     @foreach ($requests as $request)
                         <div class="cb-pair"><span>{{ $request->title }}</span><span class="cb-faint">{{ $request->created_at->translatedFormat('j M') }}</span></div>
                     @endforeach
-                    <div style="margin-top:.4rem"><x-filament::link :href="\App\Filament\App\Pages\Requests::getUrl(panel: 'app')" size="sm">{{ __('All requests') }}</x-filament::link></div>
+                    <div style="margin-top:.4rem"><x-filament::link :href="route('filament.app.studio.requests')" size="sm">{{ __('All requests') }}</x-filament::link></div>
                 </x-filament::section>
             @endif
             @if ($invites !== null)

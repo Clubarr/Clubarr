@@ -18,7 +18,7 @@ class SiteSettings
         'alerts_ntfy_url', 'alerts_ntfy_token', 'alerts_telegram_token', 'alerts_gotify_token', 'alerts_hook_url', 'alerts_hook_secret'];
 
     public const DEFAULTS = [
-        'site_name' => 'Clubarr',
+        'site_name' => 'Clubarr Next',
         // Accent colour (#rrggbb; empty = violet).
         'brand_color' => '',
         'locale' => 'en',

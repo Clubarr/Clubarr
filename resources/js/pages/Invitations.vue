@@ -5,7 +5,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, search: String, status: String,
-    invitations: Object, createUrl: String, mediaServers: Array });
+    invitations: Object, createUrl: String, mediaServers: Array, manageUrl: String, seerrEnabled: Boolean });
 const page = usePage();
 const createdLink = computed(() => page.flash.createdLink);
 const notice = computed(() => page.flash.notice);
@@ -16,9 +16,16 @@ const pending = ref(null);
 const acting = ref(false);
 const editor = ref(null);
 const copied = ref(false);
-const form = useForm({ label: '', server: null, libraries: [], expires: 7, max_uses: 1, access_days: null });
-const selected = computed(() => props.mediaServers.find(server => server.id === form.server));
-watch(() => form.server, () => { form.libraries = []; });
+const form = useForm({ label: '', servers: [], expires: 7, max_uses: 1, access_days: null, seerr_access: false, request_limit: null });
+const selectedServers = computed(() => new Map(form.servers.map(server => [server.id, server])));
+
+function selectServer(id, checked) {
+    if (checked) {
+        form.servers.push({ id, libraries: [] });
+    } else {
+        form.servers = form.servers.filter(server => server.id !== id);
+    }
+}
 watch(() => props.search, value => { searchTerm.value = value; });
 watch(() => props.status, value => { status.value = value; });
 watch(createdLink, () => { copied.value = false; });
@@ -70,7 +77,10 @@ async function copy() {
     <AppShell title="Invitations" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <div><p class="eyebrow">Club management</p><h1>Invitations</h1></div>
-            <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="editor.showModal()"><Plus :size="18" /> New invitation</button>
+            <div class="row-actions">
+                <a class="button secondary" :href="manageUrl">Templates and bulk invites</a>
+                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="editor.showModal()"><Plus :size="18" /> New invitation</button>
+            </div>
         </header>
         <section v-if="createdLink" class="surface section share" aria-live="polite">
             <label for="invitation-url">Invitation ready to share</label>
@@ -132,18 +142,29 @@ async function copy() {
             <form @submit.prevent="create">
                 <h2 id="create-heading">New invitation</h2>
                 <label>Label <input v-model="form.label" maxlength="120" placeholder="Optional"></label>
-                <label>Media server
-                    <select v-model="form.server" required><option :value="null" disabled>Choose a server</option><option v-for="server in mediaServers" :key="server.id" :value="server.id">{{ server.name }} · {{ server.type }}</option></select>
-                </label>
-                <fieldset v-if="selected?.libraries.length" class="library-list"><legend>Libraries</legend>
-                    <p class="muted">Leave the selection empty to include all libraries.</p>
-                    <label v-for="library in selected.libraries" :key="library.id"><input v-model="form.libraries" type="checkbox" :value="library.id"> {{ library.name }}</label>
+                <fieldset class="server-options">
+                    <legend>Media servers</legend>
+                    <div v-for="server in mediaServers" :key="server.id" class="server-option">
+                        <label class="checkbox-label">
+                            <input type="checkbox" :checked="selectedServers.has(server.id)" @change="selectServer(server.id, $event.target.checked)">
+                            <span>{{ server.name }} <small class="muted">{{ server.type }}</small></span>
+                        </label>
+                        <fieldset v-if="selectedServers.has(server.id) && server.libraries.length" class="library-list">
+                            <legend>Libraries</legend>
+                            <p class="muted">Leave empty to include all libraries.</p>
+                            <label v-for="library in server.libraries" :key="library.id">
+                                <input v-model="selectedServers.get(server.id).libraries" type="checkbox" :value="library.id"> {{ library.name }}
+                            </label>
+                        </fieldset>
+                    </div>
                 </fieldset>
                 <div class="form-grid">
                     <label>Link expires after (days)<input v-model.number="form.expires" type="number" min="1" max="365" required></label>
                     <label>Maximum uses<input v-model.number="form.max_uses" type="number" min="1" max="1000" placeholder="Unlimited"></label>
                     <label>Access duration (days)<input v-model.number="form.access_days" type="number" min="1" max="3650" placeholder="Unlimited"></label>
                 </div>
+                <label v-if="seerrEnabled" class="checkbox-label"><input v-model="form.seerr_access" type="checkbox"> Include access to Requests</label>
+                <label v-if="seerrEnabled && form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <div class="dialog-actions"><button class="button secondary" type="button" @click="editor.close()">Cancel</button><button class="button primary" :disabled="form.processing">Create link</button></div>
             </form>

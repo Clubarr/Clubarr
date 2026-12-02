@@ -18,7 +18,9 @@ class MyStats extends Page
 
     protected string $view = 'filament.app.my-stats';
 
-    protected static ?string $slug = 'my-stats';
+    protected static ?string $slug = 'my-stats/details';
+
+    protected static bool $shouldRegisterNavigation = false;
 
     #[Unexposed]
     public static function getNavigationLabel(): string

@@ -2,8 +2,8 @@
 # The setup token is in the log: docker compose logs clubarr
 services:
   clubarr:
-    image: ghcr.io/lolles1911/clubarr:beta
-    container_name: clubarr
+    image: ghcr.io/lolles1911/clubarr-next:beta
+    container_name: clubarr-next
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -16,4 +16,4 @@ services:
       # TRUSTED_PROXIES: "172.18.0.0/16"
       # SESSION_SECURE_COOKIE: "true"
     volumes:
-      - ./config:/config
+      - ./clubarr-next-config:/config

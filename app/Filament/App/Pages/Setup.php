@@ -43,7 +43,7 @@ class Setup extends SimplePage
     {
         abort_if(app(SetupState::class)->isDone(), 404);
         app(SetupState::class)->token(); // made now, so it is in the log
-        $this->form->fill(['site_name' => 'Clubarr', 'require_2fa' => true]);
+        $this->form->fill(['site_name' => 'Clubarr Next', 'require_2fa' => true]);
     }
 
     #[Unexposed]

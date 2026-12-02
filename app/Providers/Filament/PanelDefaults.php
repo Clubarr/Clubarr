@@ -62,6 +62,8 @@ final class PanelDefaults
                 .'<script>if ("serviceWorker" in navigator) { addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})) }</script>'
                 // Animations off (Site → Look): one class on <html>, set before anything is drawn.
                 .(app(SiteSettings::class)->get('animations') === '0' ? '<script>document.documentElement.classList.add("cb-no-motion")</script>' : '')))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => request()->routeIs('filament.app.auth.login', 'filament.admin.auth.login')
+                ? new HtmlString('<link rel="stylesheet" href="'.e(asset('css/sign-in.css')).'?v='.e((string) config('clubarr.version')).'">') : '')
             // The admin's own CSS, last, so it wins (Look → Own CSS).
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => Theme::customCss())
             // The version, for those signed in (so you can see an update arrived); not shown to visitors.

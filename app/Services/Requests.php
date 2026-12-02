@@ -27,6 +27,11 @@ class Requests
         return $this->seerr !== null;
     }
 
+    public function availableFor(?User $user): bool
+    {
+        return $this->enabled() && $user?->seerr_access === true;
+    }
+
     /** How many more the member may request now; null = no limit. */
     public function remaining(User $user): ?int
     {

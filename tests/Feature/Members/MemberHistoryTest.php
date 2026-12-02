@@ -65,7 +65,7 @@ class MemberHistoryTest extends TestCase
             ->assertSee('Because you watched Dune')->assertSee('Arrival');
         $this->assertSame(['Arrival'], array_column(app(MemberHistory::class)->because($anna)['items'], 'title'));
         $this->assertTrue(MyStats::canAccess());
-        $this->get('/my-stats')->assertOk()->assertSee('Dune');
+        $this->get('/my-stats/details')->assertOk()->assertSee('Dune');
     }
 
     public function test_silo_gives_numbers_from_its_own_history_and_only_the_members(): void

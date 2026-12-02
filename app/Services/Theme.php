@@ -10,8 +10,7 @@ use Throwable;
 /**
  * The look of every page (Site → Look → Theme): "foyer" (Clubarr's own:
  * graphite, a warm projector light, calm tables), "streaming" (dark,
- * posters behind, glass cards), "midnight" (navy cards with bold colours,
- * like Wizarr) or "classic" (Filament's own, light or dark). Each has its
+ * posters behind, glass cards), "midnight" (navy cards with bold colours) or "classic" (Filament's own, light or dark). Each has its
  * own stylesheet in public/css/themes and a default accent colour; the
  * admin's accent colour always wins. New installations start on Foyer; older
  * ones keep the theme they had (see the 2026_12_10 migration).
@@ -40,7 +39,7 @@ final class Theme
     {
         return [
             'streaming' => __('Streaming: dark, posters in the background, glass cards'),
-            'midnight' => __('Midnight: navy cards and bold colours (like Wizarr)'),
+            'midnight' => __('Midnight: navy cards and bold colours'),
             'classic' => __('Classic: light or dark, plain'),
             'foyer' => __('Foyer: graphite and a warm light, calm tables (Clubarr\'s own)'),
         ];

@@ -176,9 +176,9 @@ class ServerToolsTest extends TestCase
 
     public function test_admins_get_a_way_to_the_admin_from_the_members_side(): void
     {
-        $this->get('/')->assertSee(url('/admin'), false);
+        $this->get('/')->assertSee(json_encode(url('/admin')), false);
         $member = User::create(['name' => 'M', 'email' => 'm@example.com', 'password' => 'x']);
-        $this->actingAs($member)->get('/')->assertDontSee(url('/admin'), false);
+        $this->actingAs($member)->get('/')->assertDontSee(json_encode(url('/admin')), false);
     }
 
     public function test_plex_sends_the_window_back_to_clubarr_and_never_off_site(): void

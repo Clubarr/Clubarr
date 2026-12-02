@@ -27,7 +27,7 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.title="Clubarr" \
       org.opencontainers.image.description="Invitations, accounts and a member page for Plex, Jellyfin, Emby and Silo" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.source="https://github.com/Lolles1911/clubarr" \
+      org.opencontainers.image.source="https://github.com/Lolles1911/Clubarr-next" \
       org.opencontainers.image.version="${VERSION}"
 
 RUN apk add --no-cache nginx supervisor su-exec shadow tzdata ca-certificates \
@@ -53,6 +53,7 @@ RUN rm -rf tests docker .github .env* database/*.sqlite* \
  && chown -R clubarr:clubarr /app/storage /app/bootstrap/cache
 
 ENV APP_ENV=production \
+    APP_NAME="Clubarr Next" \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     LOG_LEVEL=info \

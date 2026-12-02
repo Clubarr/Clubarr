@@ -50,6 +50,8 @@ class MyAccess extends Dashboard
 {
     use WithRateLimiting;
 
+    protected static string $routePath = '/my-access';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-play-circle';
 
     protected string $view = 'filament.app.my-access';
@@ -320,7 +322,7 @@ class MyAccess extends Dashboard
 
         return array_map(fn (Action $action) => $action->livewire($this), [
             Action::make('myPage')->label(__('My page'))->icon('heroicon-m-user-circle')->url(Filament::getPanel('app')->getProfileUrl()),
-            Action::make('myStats')->label(__('My statistics'))->icon('heroicon-m-chart-bar')->url(fn () => MyStats::getUrl(panel: 'app'))->visible(fn () => MyStats::canAccess()),
+            Action::make('myStats')->label(__('My statistics'))->icon('heroicon-m-chart-bar')->url(fn () => route('filament.app.studio.stats'))->visible(fn () => MyStats::canAccess()),
             Action::make('inviteFriend')->label(__('Invite a friend'))->icon('heroicon-m-user-plus')->url(fn () => InviteFriend::getUrl(panel: 'app'))->visible(fn () => MemberInvites::allowed($member)),
             Action::make('serverPassword')->label(__('Password for watching'))->icon('heroicon-m-key')->url('#servers')
                 ->visible(fn () => $this->accounts()->contains(fn (ServerAccount $a) => $this->canChangePassword($a))),

@@ -3,7 +3,7 @@ import { Deferred, Link } from '@inertiajs/vue3';
 import { Activity, ArrowUpRight, CirclePlay, Server, Ticket, Timer, Users } from 'lucide-vue-next';
 import AppShell from '../components/AppShell.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, metrics: Object, servers: Array, watching: Array });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, metrics: Object, servers: Array, watching: Array, addServer: String });
 const cards = [
     { key: 'members', label: 'Active members', icon: Users },
     { key: 'invitations', label: 'Open invitations', icon: Ticket },
@@ -16,7 +16,8 @@ const cards = [
     <AppShell title="Overview" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <div><p class="eyebrow">Club management</p><h1>Overview</h1></div>
-            <Link class="button primary" :href="urls.invitations">Manage invitations <ArrowUpRight :size="17" /></Link>
+            <a v-if="addServer && !servers.length" class="button primary" :href="addServer">Add your first media server <ArrowUpRight :size="17" /></a>
+            <Link v-else class="button primary" :href="urls.invitations">Manage invitations <ArrowUpRight :size="17" /></Link>
         </header>
         <div class="metric-grid">
             <article v-for="card in cards" :key="card.key" class="surface metric">
@@ -33,7 +34,7 @@ const cards = [
                         <span class="pill" :class="{ good: server.state === 'Online', caution: server.state === 'Needs attention' }">{{ server.state }}</span>
                     </li>
                 </ul>
-                <p v-else class="muted">No media servers configured.</p>
+                <p v-else class="muted">Add a media server to start inviting members.</p>
             </section>
             <section class="surface section">
                 <h2><Activity :size="20" /> Streaming now</h2>

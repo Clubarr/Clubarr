@@ -1,11 +1,11 @@
 <p align="center"><img src="public/clubarr-icon.png" width="96" alt=""></p>
 
-# Clubarr
+# Clubarr Next
 
-> **The new Clubarr interface is available in beta.** Open **Home** in the
-> member menu or **Overview** in the admin menu for the Vue screens. The
-> existing routes continue to handle sign-in, invitation redemption and
-> advanced management.
+Clubarr Next is a fresh-install edition of Clubarr. Members start on the
+member dashboard, and admins start at `/admin`. The app uses Laravel with a
+Vue workspace and Livewire forms for setup, account security and advanced
+administration. It builds on the original Clubarr integrations.
 
 **Invitations, accounts and a member page for your Plex, Jellyfin, Emby and
 Silo servers.** Self-hosted, one Docker container. *Beta.*
@@ -57,22 +57,31 @@ Silo servers.** Self-hosted, one Docker container. *Beta.*
 ```yaml
 services:
   clubarr:
-    image: ghcr.io/lolles1911/clubarr:beta
-    container_name: clubarr
+    image: ghcr.io/lolles1911/clubarr-next:beta
+    container_name: clubarr-next
     restart: unless-stopped
     ports: ["8080:8080"]
     environment:
       APP_URL: "https://club.example.com"   # the address people open
       TZ: "Europe/Copenhagen"
     volumes:
-      - ./config:/config
+      - ./clubarr-next-config:/config
 ```
 
 Start it, then read the **setup token** in the log
-(`docker logs clubarr`) and open Clubarr in your browser. On **Unraid**, use
+(`docker logs clubarr-next`) and open Clubarr in your browser. On **Unraid**, use
 [the template](unraid/clubarr.xml).
 
-Then: add your media server, set up mail, and make your first invitation.
+Then add a server under **Admin → Media servers**, set up mail, and create
+an invitation. An invitation can include multiple servers, with a choice of
+libraries for each. If Seerr is configured, you can grant Requests on the
+same invitation and set a weekly limit.
+
+Use a new config directory when starting Clubarr Next alongside Clubarr.
+
+To install from a source checkout, build the image from the repository root
+with `docker build -t ghcr.io/lolles1911/clubarr-next:beta .`. Then use the
+Compose example above.
 
 ## Documentation
 

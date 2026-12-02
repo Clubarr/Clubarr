@@ -20,13 +20,14 @@ Install the Node dependencies with `npm ci` and compile assets with
 the same container. The Vue screens use Inertia and the existing Clubarr
 login, admin roles and two-factor setup.
 
-- `/home` is the member home and server list.
-- `/home/statistics` shows the member’s viewing history for the last 30 days or 12 months.
-- `/admin/overview` is the new admin overview, with member and server directories.
-- `/admin/overview/invitations` supports search, status filters, creating and copying shareable links, rotation and withdrawal.
+- `/` is the member home and server list.
+- `/requests` lets eligible members search Seerr, see their weekly quota and follow their requests.
+- `/my-stats` shows the member’s viewing history for the last 30 days or 12 months.
+- `/admin` is the new admin overview, with member and server directories.
+- `/admin/invitations` supports search, status filters, multi-server invitations, library selection, and copying, rotating or withdrawing links.
 
 The panel navigation links to these pages. Account security, invitation
-redemption and advanced management use the existing screens during the migration.
+redemption and advanced management use Livewire forms.
 
 ## Structure
 

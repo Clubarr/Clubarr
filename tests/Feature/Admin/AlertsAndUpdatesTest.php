@@ -136,7 +136,7 @@ class AlertsAndUpdatesTest extends TestCase
         app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK]);
         config(['clubarr.version' => '0.3.0-beta']);
         Http::fake(['api.github.com/*' => Http::response([
-            ['tag_name' => 'v0.3.1-beta', 'html_url' => 'https://github.com/Lolles1911/Clubarr/releases/tag/v0.3.1-beta', 'draft' => false],
+            ['tag_name' => 'v0.3.1-beta', 'html_url' => 'https://github.com/Lolles1911/Clubarr-next/releases/tag/v0.3.1-beta', 'draft' => false],
             ['tag_name' => 'v9.9.9', 'draft' => true],
             ['tag_name' => 'v0.2.3-beta', 'draft' => false],
         ])]);
@@ -159,6 +159,6 @@ class AlertsAndUpdatesTest extends TestCase
             ->call('save')->assertHasNoFormErrors();
         $mail = (new Welcome)->toMail($member);
         $this->assertSame('Hej Anna!', $mail->subject);
-        $this->assertSame(['Velkommen til Clubarr.', 'God fornøjelse.'], $mail->introLines);
+        $this->assertSame(['Velkommen til Clubarr Next.', 'God fornøjelse.'], $mail->introLines);
     }
 }

@@ -51,7 +51,7 @@ class MediaServerResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => ListMediaServers::route('/'),
+            'index' => ListMediaServers::route('/manage'),
             'create' => CreateMediaServer::route('/create'),
             'edit' => EditMediaServer::route('/{record}/edit'),
         ];

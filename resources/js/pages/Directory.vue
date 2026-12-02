@@ -5,7 +5,7 @@ import { ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, title: String, search: String,
-    placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String });
+    placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, manageUrl: String });
 const term = ref(props.search);
 watch(() => props.search, value => { term.value = value; });
 
@@ -18,7 +18,10 @@ function search() {
     <AppShell :title="title" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <div><p class="eyebrow">Club management</p><h1>{{ title }}</h1></div>
-            <a v-if="createUrl" class="button primary" :href="createUrl"><Plus :size="18" /> {{ createLabel }}</a>
+            <div class="row-actions">
+                <a class="button secondary" :href="manageUrl">Management tools</a>
+                <a v-if="createUrl" class="button primary" :href="createUrl"><Plus :size="18" /> {{ createLabel }}</a>
+            </div>
         </header>
         <section class="surface section">
             <form class="search inline" @submit.prevent="search">
