@@ -7,6 +7,9 @@ use App\Integrations\Seerr;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
 use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Members' requests through Overseerr/Jellyseerr, with the limit from their
@@ -29,7 +32,12 @@ class Requests
 
     public function availableFor(?User $user): bool
     {
-        return $this->enabled() && $user?->seerr_access === true;
+        return $user?->seerr_access === true && ($this->enabled() || app(DirectRequests::class)->targets($user)->isNotEmpty());
+    }
+
+    public function configured(): bool
+    {
+        return $this->enabled() || app(DirectRequests::class)->enabled();
     }
 
     /** How many more the member may request now; null = no limit. */
@@ -39,13 +47,16 @@ class Requests
             return null;
         }
 
-        return max(0, $user->request_limit - $user->mediaRequests()->where('created_at', '>=', now()->subDays(self::WINDOW_DAYS))->count());
+        $used = $user->mediaRequests()->where('created_at', '>=', now()->subDays(self::WINDOW_DAYS))
+            ->sum(DB::raw('cost - refunded_units'));
+
+        return max(0, $user->request_limit - (int) $used);
     }
 
     /** The member's Seerr user (looked up once, then kept). */
     public function seerrUser(User $user): int
     {
-        if (! $user->seerr_access) {
+        if (! $user->seerr_access || $this->seerr === null) {
             throw new MediaServerException(__('Requests are not part of your access.'));
         }
         if ($user->seerr_user_id !== null) {
@@ -73,7 +84,7 @@ class Requests
     {
         $query = trim(mb_substr($query, 0, 100));
 
-        return $query === '' ? [] : $this->seerr->search($this->seerrUser($user), $query);
+        return $query === '' || $this->seerr === null ? [] : $this->seerr->search($this->seerrUser($user), $query);
     }
 
     /** Requests a title; throws with a reason the member can read. */
@@ -82,34 +93,54 @@ class Requests
         if (! in_array($type, ['movie', 'tv'], true) || $tmdb <= 0) {
             throw new MediaServerException(__('That title can\'t be requested.'));
         }
-        if (! $user->hasActiveAccess() || ! $user->seerr_access) {
-            throw new MediaServerException(__('Requests need active access.'));
+        try {
+            Cache::lock('clubarr:request-quota:'.$user->id, 180)->block(2, function () use ($user, $type, $tmdb): void {
+                $user->refresh();
+                if ($this->seerr === null || ! $user->hasActiveAccess() || ! $user->seerr_access) {
+                    throw new MediaServerException(__('Requests need active access.'));
+                }
+                if (($left = $this->remaining($user)) !== null && $left <= 0) {
+                    throw new MediaServerException(__('You have used your :count requests for this week.', ['count' => (int) $user->request_limit]));
+                }
+                $title = $this->seerr->title($type, $tmdb);
+                if ($title === null) {
+                    throw new MediaServerException(__('That title can\'t be requested.'));
+                }
+                $this->seerr->request($this->seerrUser($user), $type, $tmdb);
+                MediaRequest::create(['user_id' => $user->id, 'type' => $type, 'tmdb_id' => $tmdb, 'title' => mb_substr($title['title'], 0, 250)]);
+                Audit::log('request.made', $user, ['title' => $title['title'], 'type' => $type]);
+            });
+        } catch (LockTimeoutException) {
+            throw new MediaServerException(__('Another request is being processed. Try again in a moment.'));
         }
-        if (($left = $this->remaining($user)) !== null && $left <= 0) {
-            throw new MediaServerException(__('You have used your :count requests for this week.', ['count' => (int) $user->request_limit]));
-        }
-        $title = $this->seerr->title($type, $tmdb);
-        if ($title === null) {
-            throw new MediaServerException(__('That title can\'t be requested.'));
-        }
-        $this->seerr->request($this->seerrUser($user), $type, $tmdb);
-        MediaRequest::create(['user_id' => $user->id, 'type' => $type, 'tmdb_id' => $tmdb, 'title' => mb_substr($title['title'], 0, 250)]);
-        Audit::log('request.made', $user, ['title' => $title['title'], 'type' => $type]);
     }
 
     /** @return list<array> the member's recent requests with title and status */
     public function recent(User $user): array
     {
-        $mine = $user->mediaRequests()->latest('created_at')->limit(20)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
+        $direct = $user->mediaRequests()->whereNotNull('arr_title_id')->latest('created_at')->latest('id')->limit(20)->get()
+            ->map(fn (MediaRequest $request) => [
+                'key' => 'arr-'.$request->id, 'title' => $request->title, 'status' => $request->status,
+                'server' => $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
+                'cost' => $request->cost, 'fulfilled' => $request->fulfilled_units, 'refund' => $request->refunded_units,
+                'deadline' => $request->expires_at?->translatedFormat('j M Y, H:i'), 'date' => $request->created_at->toIso8601String(),
+            ])->all();
+
+        if ($this->seerr === null) {
+            return $direct;
+        }
+        $mine = $user->mediaRequests()->whereNull('arr_title_id')->latest('created_at')->limit(20)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
         try {
             $rows = $this->seerr->requestsOf($this->seerrUser($user));
+            foreach ($rows as $index => &$row) {
+                $row['title'] = $mine[$row['type'].$row['tmdb']]->title ?? ($this->seerr->title($row['type'], $row['tmdb'])['title'] ?? '#'.$row['tmdb']);
+                $row['key'] = 'seerr-'.$index;
+            }
+            unset($row);
         } catch (MediaServerException) {
-            $rows = [];
-        }
-        foreach ($rows as &$row) {
-            $row['title'] = $mine[$row['type'].$row['tmdb']]->title ?? ($this->seerr->title($row['type'], $row['tmdb'])['title'] ?? '#'.$row['tmdb']);
+            return $direct;
         }
 
-        return $rows;
+        return collect([...$direct, ...$rows])->sortByDesc('date')->take(20)->values()->all();
     }
 }

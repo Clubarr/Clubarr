@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, LogOut, PanelsTopLeft, Server, Sparkles, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, LogOut, PanelsTopLeft, Plug, Server, Sparkles, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
@@ -11,6 +11,8 @@ const nav = computed(() => admin.value
         { key: 'invitations', label: 'Invitations', icon: Ticket, url: props.urls.invitations, inertia: true },
         { key: 'members', label: 'Members', icon: Users, url: props.urls.members, inertia: true },
         ...(props.urls.servers ? [{ key: 'servers', label: 'Media servers', icon: Server, url: props.urls.servers, inertia: true }] : []),
+        ...(props.urls.integrations ? [{ key: 'integrations', label: 'Integrations', icon: Plug, url: props.urls.integrations, inertia: true }] : []),
+        ...(props.urls.requestSettings ? [{ key: 'request-settings', label: 'Request settings', icon: Sparkles, url: props.urls.requestSettings, inertia: true }] : []),
         { key: 'management', label: 'Management', icon: PanelsTopLeft, url: props.urls.admin },
         { key: 'home', label: 'Member view', icon: ArrowDownLeft, url: props.urls.home, inertia: true },
     ]

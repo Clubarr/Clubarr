@@ -58,7 +58,7 @@ class MemberGroupResource extends Resource
                     Toggle::make('no_end')->label(__('Access never ends'))->columnSpanFull(),
                     TextInput::make('max_streams')->label(__('Streams at the same time'))->numeric()->minValue(1)->maxValue(50),
                     TextInput::make('request_limit')->label(__('Requests per week'))->numeric()->minValue(0)->maxValue(1000),
-                    Select::make('seerr_access')->label(__('May request (Seerr)'))->placeholder(__('Not set by the group'))
+                    Select::make('seerr_access')->label(__('Allow requests'))->placeholder(__('Not set by the group'))
                         ->options(['1' => __('Yes'), '0' => __('No')]),
                 ]),
         ]);

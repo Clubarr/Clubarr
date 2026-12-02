@@ -1,0 +1,222 @@
+<?php
+
+namespace Tests\Feature\Integrations;
+
+use App\Enums\AccountStatus;
+use App\Enums\ServerType;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\MediaRequest;
+use App\Models\MediaServer;
+use App\Models\User;
+use App\Services\Requests;
+use App\Services\SiteSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class DirectRequestsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function server(string $name, string $type = 'tv'): MediaServer
+    {
+        return MediaServer::query()->create([
+            'name' => $name, 'url' => 'https://media.example.test', 'type' => ServerType::Jellyfin,
+            'api_key' => 'media-token', 'is_enabled' => true,
+            'request_settings' => [$type => ['url' => 'http://'.strtolower($name).'.test', 'key' => 'arr-secret', 'profile' => 3, 'root' => '/library']],
+        ]);
+    }
+
+    private function member(MediaServer ...$servers): User
+    {
+        $member = User::factory()->create(['seerr_access' => true, 'request_limit' => 5]);
+        foreach ($servers as $server) {
+            $member->serverAccounts()->create(['media_server_id' => $server->id, 'status' => AccountStatus::Active]);
+        }
+
+        return $member;
+    }
+
+    private function inertia(): array
+    {
+        return [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(Request::create('/requests')) ?? '',
+        ];
+    }
+
+    public function test_a_season_charges_only_missing_aired_episodes_and_returns_the_unfulfilled_units_at_the_deadline(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $this->travelTo(now()->startOfDay());
+        app(SiteSettings::class)->set(['request_expiry_days' => '2']);
+        $series = ['id' => 12, 'title' => 'Example Series', 'tvdbId' => 501];
+        $found = [1];
+        $episodeRows = function () use (&$found): array {
+            return array_map(fn (int $number) => [
+                'id' => $number + 100, 'seasonNumber' => 1, 'episodeNumber' => $number,
+                'airDate' => $number === 6 ? now()->addMonth()->toDateString() : now()->subDay()->toDateString(),
+                'hasFile' => in_array($number, $found, true),
+            ], range(1, 6));
+        };
+        Http::preventStrayRequests();
+        Http::fake([
+            'cinema.test/api/v3/series?*' => Http::response([$series]),
+            'cinema.test/api/v3/series/lookup?*' => Http::response([$series]),
+            'cinema.test/api/v3/episode?*' => fn () => Http::response($episodeRows()),
+            'cinema.test/api/v3/episode/monitor' => Http::response([]),
+            'cinema.test/api/v3/command' => Http::response(['id' => 12], 201),
+        ]);
+        $server = $this->server('Cinema');
+        $other = $this->server('Other');
+        $member = $this->member($server);
+        $data = ['target' => $server->id, 'type' => 'tv', 'tmdb' => 501, 'season' => 1, 'cost' => 4];
+        $this->actingAs($member)->get('/requests?search=Example', $this->inertia())
+            ->assertOk()->assertJsonCount(1, 'props.targets')->assertJsonPath('props.targets.0.name', 'Cinema')
+            ->assertJsonPath('props.remaining', 5)->assertDontSee('arr-secret')->assertDontSee('cinema.test');
+        $this->get('/requests?search=Example', $this->inertia() + [
+            'X-Inertia-Partial-Component' => 'MemberRequests', 'X-Inertia-Partial-Data' => 'catalog',
+        ])->assertOk()->assertJsonPath('props.catalog.results.0.title', 'Example Series');
+        $quote = fn (int $target) => '/requests/quote?'.http_build_query(['target' => $target, 'type' => 'tv', 'tmdb' => 501]);
+        $this->getJson($quote($server->id))->assertOk()->assertJsonPath('seasons.0', ['number' => 1, 'cost' => 4, 'episodes' => [2, 3, 4, 5]]);
+        $this->getJson($quote($other->id))->assertForbidden();
+        $this->post('/requests', array_replace($data, ['target' => $other->id]))->assertForbidden();
+        $this->post('/requests', array_replace($data, ['cost' => 1]))->assertSessionHasErrors('request');
+        $this->assertDatabaseCount('media_requests', 0);
+        $this->post('/requests', $data)->assertRedirect()
+            ->assertSessionHas('inertia.flash_data.requestCreated');
+        $request = MediaRequest::query()->sole();
+        $this->assertSame([2, 3, 4, 5], $request->episode_numbers);
+        $this->assertSame(1, app(Requests::class)->remaining($member));
+        $this->getJson($quote($server->id))->assertJsonCount(0, 'seasons');
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        Http::assertSent(fn (ClientRequest $request) => $request->method() === 'PUT'
+            && $request->url() === 'http://cinema.test/api/v3/episode/monitor'
+            && $request['episodeIds'] === [102, 103, 104, 105] && $request->hasHeader('X-Api-Key', 'arr-secret'));
+        Http::assertSent(fn (ClientRequest $request) => $request->method() === 'POST'
+            && $request->url() === 'http://cinema.test/api/v3/command' && $request['name'] === 'EpisodeSearch');
+        $found = [1, 2, 3];
+        $this->travel(15)->minutes();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->assertSame('partial', $request->fresh()->status);
+
+        $this->travel(2)->days();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->assertSame('expired', $request->fresh()->status);
+        $this->assertSame(2, $request->fresh()->refunded_units);
+        $this->assertSame(3, app(Requests::class)->remaining($member));
+        $this->assertDatabaseCount('media_requests', 1);
+        $this->getJson($quote($server->id))->assertJsonPath('seasons.0.episodes', [4, 5]);
+        $this->post('/requests', array_replace($data, ['cost' => 1, 'episodes' => [6]]))->assertSessionHasErrors('request');
+        $this->post('/requests', array_replace($data, ['cost' => 1, 'episodes' => [5]]))->assertRedirect();
+        $this->getJson($quote($server->id))->assertJsonPath('seasons.0.episodes', [4]);
+        $single = MediaRequest::latest('id')->firstOrFail();
+        $this->assertSame([5], $single->episode_numbers);
+        $this->assertSame(2, app(Requests::class)->remaining($member));
+    }
+
+    public function test_requests_choose_between_two_servers_and_deliver_a_movie_for_one_unit(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $one = $this->server('One', 'movie');
+        $two = $this->server('Two', 'movie');
+        $member = $this->member($one, $two);
+        $movie = ['id' => 18, 'tmdbId' => 601, 'title' => 'Example Film'];
+        $ready = false;
+        Http::preventStrayRequests();
+        Http::fake([
+            'two.test/api/v3/movie?*' => function () use ($movie, &$ready) {
+                return Http::response([$movie + ['monitored' => true, 'hasFile' => $ready]]);
+            },
+            'two.test/api/v3/command' => Http::response(['id' => 23], 201),
+        ]);
+        $this->actingAs($member)->get('/requests', $this->inertia())
+            ->assertOk()->assertJsonCount(2, 'props.targets');
+        $this->post('/requests', ['target' => $two->id, 'type' => 'movie', 'tmdb' => 601, 'season' => 0, 'cost' => 1])
+            ->assertRedirect('/requests?target='.$two->id.'&type=movie');
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        Http::assertSent(fn (ClientRequest $request) => $request->url() === 'http://two.test/api/v3/command'
+            && $request['name'] === 'MoviesSearch' && $request['movieIds'] === [18]);
+        $ready = true;
+        $this->travel(15)->minutes();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $saved = MediaRequest::query()->sole();
+        $this->assertSame('available', $saved->status);
+        $this->assertSame($two->id, $saved->media_server_id);
+        $this->assertSame(4, app(Requests::class)->remaining($member));
+    }
+
+    public function test_a_show_can_be_requested_before_sonarr_has_loaded_its_episodes(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $server = $this->server('Cinema');
+        $member = $this->member($server);
+        $added = false;
+        $lookedUp = ['title' => 'New Series', 'tvdbId' => 999, 'seasons' => [['seasonNumber' => 1, 'monitored' => true]]];
+        $record = $lookedUp + ['id' => 14];
+        $episode = ['seasonNumber' => 1, 'episodeNumber' => 2, 'airDate' => now()->subDay()->toDateString()];
+        Http::preventStrayRequests();
+        Http::fake(function (ClientRequest $request) use (&$added, $record, $lookedUp, $episode) {
+            $url = $request->url();
+            if ($url === 'https://skyhook.sonarr.tv/v1/tvdb/shows/en/999') {
+                $this->assertFalse($request->hasHeader('X-Api-Key'));
+
+                return Http::response(['episodes' => [$episode]]);
+            }
+            if (str_starts_with($url, 'http://cinema.test/api/v3/series?')) {
+                return Http::response($added ? [$record] : []);
+            }
+            if (str_starts_with($url, 'http://cinema.test/api/v3/series/lookup?')) {
+                return Http::response([$lookedUp]);
+            }
+            if ($url === 'http://cinema.test/api/v3/series' && $request->method() === 'POST') {
+                $this->assertSame('/library', $request['rootFolderPath']);
+                $this->assertSame('none', $request['addOptions']['monitor']);
+                $added = true;
+
+                return Http::response($record, 201);
+            }
+            if (str_starts_with($url, 'http://cinema.test/api/v3/episode?')) {
+                return Http::response([$episode + ['id' => 105]]);
+            }
+            if ($url === 'http://cinema.test/api/v3/episode/monitor' || $url === 'http://cinema.test/api/v3/command') {
+                $this->assertSame([105], $request['episodeIds']);
+
+                return Http::response(['id' => 201]);
+            }
+
+            return null;
+        });
+        $this->actingAs($member)->post('/requests', ['target' => $server->id, 'type' => 'tv', 'tmdb' => 999, 'season' => 1, 'cost' => 1, 'episodes' => [2]])
+            ->assertRedirect('/requests?target='.$server->id.'&type=tv')->assertSessionHasNoErrors();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->assertSame('processing', MediaRequest::query()->sole()->status);
+    }
+
+    public function test_only_full_admins_can_select_a_profile_and_save_an_encrypted_connection(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $server = $this->server('Other');
+        Http::preventStrayRequests();
+        Http::fake([
+            'radarr.test/api/v3/qualityprofile' => Http::response([['id' => 8, 'name' => 'HD']]),
+            'radarr.test/api/v3/rootfolder' => Http::response([['path' => '/movies']]),
+        ]);
+        $path = '/admin/request-settings/'.$server->id;
+        $data = ['type' => 'movie', 'enabled' => true, 'url' => 'http://radarr.test', 'key' => 'test-key', 'profile' => 8, 'root' => '/movies'];
+        $this->actingAs($moderator)->postJson($path.'/options', $data)->assertForbidden();
+        $this->post($path, $data)->assertForbidden();
+        $this->actingAs($admin)->postJson($path.'/options', $data)->assertOk()
+            ->assertJsonPath('profiles.0.name', 'HD')->assertJsonPath('roots.0', '/movies');
+        $this->post($path, $data)->assertRedirect('/admin/request-settings');
+        $server->refresh();
+        $this->assertSame('test-key', $server->request_settings['movie']['key']);
+        $this->assertStringNotContainsString('test-key', $server->getRawOriginal('request_settings'));
+        $this->get('/admin/request-settings', $this->inertia())->assertOk()->assertDontSee('test-key')->assertDontSee('arr-secret');
+    }
+}

@@ -95,6 +95,7 @@ class SiteSettings
         'sonarr_api_key' => '',
         'radarr_url' => '',
         'radarr_api_key' => '',
+        'request_expiry_days' => '3',
         // Overseerr/Jellyseerr: requests.
         'seerr_url' => '',
         'seerr_api_key' => '',

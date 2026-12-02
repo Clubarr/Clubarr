@@ -43,10 +43,10 @@ class UserForm
                     ->hiddenOn('create'),
                 TextInput::make('max_streams')->label(__('Streams at the same time'))->numeric()->minValue(1)->maxValue(50)
                     ->helperText(__('Needs Tracearr. Empty: no limit.'))->hiddenOn('create'),
-                Toggle::make('seerr_access')->label(__('May request (Seerr)'))->live()->hiddenOn('create')
-                    ->helperText(__('Gives a user in Overseerr/Jellyseerr and the Requests page.')),
+                Toggle::make('seerr_access')->label(__('Allow requests'))->live()->hiddenOn('create')
+                    ->helperText(__('Lets members request on their eligible media servers.')),
                 TextInput::make('request_limit')->label(__('Requests per week'))->numeric()->minValue(0)->maxValue(1000)
-                    ->helperText(__('Needs Seerr. Empty: no limit.'))->hiddenOn('create')->visible(fn (Get $get) => (bool) $get('seerr_access')),
+                    ->helperText(__('Shared across request destinations. Empty: no limit.'))->hiddenOn('create')->visible(fn (Get $get) => (bool) $get('seerr_access')),
             ]),
             Section::make(__('Groups and notes'))->hiddenOn('create')->schema([
                 Select::make('groups')->label(__('Groups'))->multiple()->relationship('groups', 'name')->preload()

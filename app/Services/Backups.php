@@ -35,7 +35,13 @@ class Backups
     private const ITERATIONS = 600000;
 
     /** Encrypted columns: [table, column] (see the models' "encrypted" casts and SiteSettings::SECRET). */
-    private const ENCRYPTED = [['media_servers', 'api_key'], ['server_accounts', 'claim_url'], ['users', 'app_authentication_secret'], ['users', 'app_authentication_recovery_codes']];
+    private const ENCRYPTED = [
+        'media_servers' => ['api_key', 'request_settings'],
+        'server_accounts' => ['claim_url'],
+        'users' => ['app_authentication_secret', 'app_authentication_recovery_codes'],
+        'invitations' => ['reminder_link', 'pending_code', 'code_secret', 'pending_email'],
+        'sent_mails' => ['html', 'text'],
+    ];
 
     private const REQUIRED_TABLES = ['users', 'settings', 'media_servers', 'invitations', 'migrations'];
 
@@ -211,9 +217,12 @@ class Backups
                 return null;
             }
         };
-        foreach (self::ENCRYPTED as [$table, $column]) {
-            foreach ($pdo->query("SELECT id, {$column} AS v FROM {$table} WHERE {$column} IS NOT NULL")->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?")->execute([$redo($row['v']), $row['id']]);
+        foreach (self::ENCRYPTED as $table => $columns) {
+            $available = $pdo->query("PRAGMA table_info({$table})")->fetchAll(PDO::FETCH_ASSOC);
+            foreach (array_intersect($columns, array_column($available, 'name')) as $column) {
+                foreach ($pdo->query("SELECT id, {$column} AS v FROM {$table} WHERE {$column} IS NOT NULL")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?")->execute([$redo($row['v']), $row['id']]);
+                }
             }
         }
         $secret = implode(',', array_fill(0, count(SiteSettings::SECRET), '?'));

@@ -1,0 +1,290 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ServerType;
+use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
+use App\Integrations\ArrRequests;
+use App\Integrations\Seerr;
+use App\Integrations\Tautulli;
+use App\Integrations\Tracearr;
+use App\MediaServers\MediaServerException;
+use App\MediaServers\ServerHttp;
+use App\Models\MediaServer;
+use App\Models\User;
+use App\Services\Audit;
+use App\Services\ServerSync;
+use App\Services\SiteSettings;
+use App\Support\AdminRole;
+use App\Support\StudioLayout;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class StudioConnectionsController
+{
+    public function integrations(Request $request): Response
+    {
+        /** @var User $admin */
+        $admin = $request->user();
+        abort_unless(AdminRole::full($admin), 403);
+        $settings = app(SiteSettings::class);
+
+        return Inertia::render('IntegrationSettings', StudioLayout::for($admin, 'integrations') + [
+            'connections' => collect(['tracearr' => 'Tracearr', 'tautulli' => 'Tautulli', 'seerr' => 'Seerr',
+                'sonarr' => 'Sonarr', 'radarr' => 'Radarr'])->map(fn ($name, $id) => [
+                    'id' => $id, 'name' => $name, 'url' => (string) $settings->get($id.'_url'),
+                    'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),
+                    'saveUrl' => route('filament.admin.studio.integrations.save', ['provider' => $id]),
+                ])->values(),
+            'advancedUrl' => route('filament.admin.pages.integrations'),
+            'selected' => $request->string('provider')->value(),
+        ]);
+    }
+
+    public function saveIntegration(Request $request, string $provider): RedirectResponse
+    {
+        abort_unless(AdminRole::full(), 403);
+        abort_unless(in_array($provider, ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'], true), 404);
+        $data = $request->validate([
+            'url' => ['nullable', 'url:http,https', 'max:255'], 'api_key' => ['nullable', 'string', 'max:500'],
+            'test' => ['boolean'],
+        ]);
+        $settings = app(SiteSettings::class);
+        $url = (string) ($data['url'] ?? '');
+        $key = (string) ($data['api_key'] ?? '');
+        $test = (bool) ($data['test'] ?? false);
+        if ($url === '' && ! $test) {
+            $settings->set([$provider.'_url' => '', $provider.'_api_key' => '']);
+        } else {
+            try {
+                $url = ServerHttp::checkedBase($url);
+                if ($key === '' && $url === rtrim((string) $settings->get($provider.'_url'), '/')) {
+                    $key = (string) $settings->get($provider.'_api_key');
+                }
+                if ($key === '') {
+                    throw ValidationException::withMessages(['api_key' => __('Enter the key for this address.')]);
+                }
+                match ($provider) {
+                    'tracearr' => (new Tracearr($url, $key))->servers(),
+                    'tautulli' => (new Tautulli($url, $key))->version(),
+                    'seerr' => (new Seerr($url, $key))->version(),
+                    'sonarr', 'radarr' => (new ServerHttp($url, ['X-Api-Key' => $key], $provider))->json('GET', '/api/v3/system/status'),
+                };
+            } catch (MediaServerException $error) {
+                throw ValidationException::withMessages(['url' => $error->getMessage()]);
+            }
+
+            if (! $test) {
+                $settings->set([$provider.'_url' => $url, $provider.'_api_key' => $key]);
+            }
+        }
+
+        if (! $test) {
+            Audit::log('integration.updated', null, ['provider' => $provider, 'enabled' => $url !== '']);
+        }
+        Inertia::flash('notice', $test ? __('Connection works.') : __('Integration settings saved.'));
+
+        return to_route('filament.admin.studio.integrations', ['provider' => $provider]);
+    }
+
+    public function requestSettings(Request $request): Response
+    {
+        /** @var User $admin */
+        $admin = $request->user();
+        abort_unless(AdminRole::full($admin), 403);
+        $settings = app(SiteSettings::class);
+
+        return Inertia::render('RequestSettings', StudioLayout::for($admin, 'request-settings') + [
+            'expiryDays' => (int) $settings->get('request_expiry_days'),
+            'selectedServer' => $request->integer('server'),
+            'policyUrl' => route('filament.admin.studio.requests.policy'),
+            'servers' => MediaServer::query()->orderBy('name')->get()->map(fn (MediaServer $server) => [
+                'id' => $server->id, 'name' => $server->name, 'enabled' => $server->is_enabled,
+                'saveUrl' => route('filament.admin.studio.requests.save', $server),
+                'optionsUrl' => route('filament.admin.studio.requests.options', $server),
+                'connections' => collect(['movie' => 'radarr', 'tv' => 'sonarr'])->map(function ($provider, $type) use ($server, $settings) {
+                    $saved = $server->request_settings[$type] ?? [];
+
+                    return [
+                        'enabled' => $saved !== [], 'url' => $saved['url'] ?? (string) $settings->get($provider.'_url'),
+                        'root' => $saved['root'] ?? '', 'profile' => $saved['profile'] ?? null,
+                    ];
+                }),
+            ]),
+        ]);
+    }
+
+    public function saveRequestPolicy(Request $request): RedirectResponse
+    {
+        abort_unless(AdminRole::full(), 403);
+        $data = $request->validate(['days' => ['required', 'integer', 'min:1', 'max:90']]);
+        app(SiteSettings::class)->set(['request_expiry_days' => (string) $data['days']]);
+        Audit::log('request.policy_updated', null, ['days' => (int) $data['days']]);
+        Inertia::flash('notice', __('Request deadline saved.'));
+
+        return to_route('filament.admin.studio.requests.settings');
+    }
+
+    public function requestOptions(Request $request, MediaServer $server): JsonResponse
+    {
+        abort_unless(AdminRole::full(), 403);
+        $data = $request->validate([
+            'type' => ['required', Rule::in(['movie', 'tv'])],
+            'url' => ['required', 'url:http,https', 'max:255'], 'key' => ['nullable', 'string', 'max:500'],
+        ]);
+        try {
+            [$url, $key] = $this->arrCredentials($server, $data);
+
+            return response()->json((new ArrRequests($data['type'], $url, $key))->options())->header('Cache-Control', 'private, no-store');
+        } catch (MediaServerException $error) {
+            return response()->json(['message' => __('Could not read the connection. Check the address and API key.')], 422);
+        }
+    }
+
+    public function saveRequestConnection(Request $request, MediaServer $server): RedirectResponse
+    {
+        abort_unless(AdminRole::full(), 403);
+        $data = $request->validate([
+            'type' => ['required', Rule::in(['movie', 'tv'])], 'enabled' => ['required', 'boolean'],
+            'url' => ['required_if:enabled,true', 'nullable', 'url:http,https', 'max:255'],
+            'key' => ['nullable', 'string', 'max:500'],
+            'profile' => ['required_if:enabled,true', 'nullable', 'integer', 'min:1'],
+            'root' => ['required_if:enabled,true', 'nullable', 'string', 'max:1024'],
+        ]);
+        $connections = $server->request_settings ?? [];
+        $type = $data['type'];
+
+        if ($data['enabled']) {
+            try {
+                [$url, $key] = $this->arrCredentials($server, $data);
+                $options = (new ArrRequests($type, $url, $key))->options();
+            } catch (MediaServerException) {
+                throw ValidationException::withMessages(['url' => __('Could not read the connection. Check the address and API key.')]);
+            }
+            if (! in_array((int) $data['profile'], array_column($options['profiles'], 'id'), true) || ! in_array($data['root'], $options['roots'], true)) {
+                throw ValidationException::withMessages(['profile' => __('Choose a profile and root folder from this connection.')]);
+            }
+            $connections[$type] = ['url' => $url, 'key' => $key, 'profile' => (int) $data['profile'], 'root' => $data['root']];
+        } else {
+            unset($connections[$type]);
+        }
+        $server->update(['request_settings' => $connections ?: null]);
+        Audit::log('request.connection_updated', $server, ['type' => $type, 'enabled' => (bool) $data['enabled']]);
+        Inertia::flash('notice', __('Request connection saved.'));
+
+        return to_route('filament.admin.studio.requests.settings');
+    }
+
+    /** @return array{string, string} */
+    private function arrCredentials(MediaServer $server, array $data): array
+    {
+        $url = ServerHttp::checkedBase((string) $data['url']);
+        $key = (string) ($data['key'] ?? '');
+        if ($key === '') {
+            $saved = $server->request_settings[$data['type']] ?? [];
+            $provider = $data['type'] === 'movie' ? 'radarr' : 'sonarr';
+            $settings = app(SiteSettings::class);
+            if ($url === ($saved['url'] ?? null)) {
+                $key = (string) $saved['key'];
+            } elseif ($url === rtrim((string) $settings->get($provider.'_url'), '/')) {
+                $key = (string) $settings->get($provider.'_api_key');
+            }
+        }
+        if ($key === '') {
+            throw new MediaServerException(__('Enter an API key.'));
+        }
+
+        return [$url, $key];
+    }
+
+    public function editServer(Request $request, ?MediaServer $server = null): Response
+    {
+        /** @var User $admin */
+        $admin = $request->user();
+        abort_unless(AdminRole::full($admin) && ($server === null ? MediaServerResource::canCreate() : MediaServerResource::canEdit($server)), 403);
+
+        return Inertia::render('MediaServerSettings', StudioLayout::for($admin, 'servers') + [
+            'types' => ServerType::options(),
+            'server' => $server?->only(['name', 'url', 'public_url', 'type', 'is_enabled', 'capacity']),
+            'saveUrl' => $server === null ? route('filament.admin.studio.servers.save') : route('filament.admin.studio.servers.update', $server),
+            'plexSetupUrl' => $server === null ? MediaServerResource::getUrl('create', panel: 'admin') : MediaServerResource::getUrl('edit', ['record' => $server], panel: 'admin'),
+            'requestSetupUrl' => $server !== null ? route('filament.admin.studio.requests.settings', ['server' => $server->id]) : null,
+        ]);
+    }
+
+    public function saveServer(Request $request, ServerSync $sync, ?MediaServer $server = null): RedirectResponse
+    {
+        abort_unless(AdminRole::full() && ($server === null ? MediaServerResource::canCreate() : MediaServerResource::canEdit($server)), 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'type' => [$server === null ? 'required' : 'nullable', Rule::enum(ServerType::class)],
+            'url' => ['required', 'url:http,https', 'max:255'],
+            'public_url' => ['nullable', 'url:http,https', 'max:255'],
+            'api_key' => ['nullable', 'string', 'max:500'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'is_enabled' => ['required', 'boolean'],
+        ]);
+        try {
+            $data['url'] = ServerHttp::checkedBase($data['url']);
+        } catch (MediaServerException $error) {
+            throw ValidationException::withMessages(['url' => $error->getMessage()]);
+        }
+
+        $key = $data['api_key'] ?? null;
+        $changed = $server === null || rtrim($server->url, '/') !== $data['url'];
+        if ($changed && ! filled($key)) {
+            throw ValidationException::withMessages(['api_key' => __('Enter the key for this address.')]);
+        }
+        if ($server !== null) {
+            unset($data['type']);
+        }
+        if (! filled($key)) {
+            unset($data['api_key']);
+        }
+
+        $draft = $server !== null ? $server->replicate() : new MediaServer;
+        $draft->fill($data);
+        if ($changed || filled($key)) {
+            try {
+                $info = $sync->check($draft);
+            } catch (MediaServerException $error) {
+                throw ValidationException::withMessages(['url' => $error->getMessage()]);
+            }
+
+            $settings = $draft->settings ?? [];
+            if ($info->version !== null) {
+                $settings['version'] = $info->version;
+            }
+            $data['settings'] = $settings;
+            if ($server === null) {
+                $draft->fill($data);
+            }
+            $draft->forceFill(['last_checked_at' => now(), 'last_error' => null]);
+        }
+
+        if ($server === null) {
+            $draft->save();
+            Audit::log('server.created', $draft, ['name' => $draft->name, 'type' => $draft->type->value]);
+            try {
+                $count = $sync->syncLibraries($draft);
+                Inertia::flash('notice', __('Server connected. :count libraries found.', compact('count')));
+            } catch (MediaServerException) {
+                Inertia::flash('notice', __('Server saved. Use the server tools to try loading libraries again.'));
+            }
+        } else {
+            if ($changed || filled($key)) {
+                $server->forceFill(['last_checked_at' => now(), 'last_error' => null]);
+            }
+            $server->fill($data)->save();
+            Audit::log('server.updated', $server, ['name' => $server->name, 'key_changed' => filled($key)]);
+            Inertia::flash('notice', __('Server saved.'));
+        }
+
+        return to_route('filament.admin.studio.servers');
+    }
+}

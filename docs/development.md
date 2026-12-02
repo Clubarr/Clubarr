@@ -21,10 +21,11 @@ the same container. The Vue screens use Inertia and the existing Clubarr
 login, admin roles and two-factor setup.
 
 - `/` is the member home and server list.
-- `/requests` lets eligible members search Seerr, see their weekly quota and follow their requests.
+- `/requests` lets eligible members choose a media server, see their weekly quota and follow requests through Sonarr, Radarr or Seerr.
 - `/my-stats` shows the member’s viewing history for the last 30 days or 12 months.
 - `/admin` is the new admin overview, with member and server directories.
-- `/admin/invitations` supports search, status filters, multi-server invitations, library selection, and copying, rotating or withdrawing links.
+- `/admin/media-servers` and `/admin/connections` configure servers and API integrations. Direct requests are configured under `/admin/request-settings`.
+- `/admin/invitations` supports multi-server invitations, library selection, templates, bulk invitations, and copying, rotating or withdrawing links.
 
 The panel navigation links to these pages. Account security, invitation
 redemption and advanced management use Livewire forms.

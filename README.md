@@ -30,7 +30,7 @@ Silo servers.** Self-hosted, one Docker container. *Beta.*
   mail a few days before.
 - **Tracearr**: members see what plays on their users (and stop it), their
   devices, hours watched and posters; a limit on streams at the same time.
-- **Requests** through Overseerr/Jellyseerr, with a weekly limit per member.
+- **Requests** through Sonarr and Radarr per media server, or through Seerr. Direct requests count missing episodes individually and return quota for unavailable titles at the deadline.
 - **Discord**: members link their account and get a role while they have
   access.
 - **Member limit per server** and a **waiting list** that invites the next
@@ -74,8 +74,7 @@ Start it, then read the **setup token** in the log
 
 Then add a server under **Admin → Media servers**, set up mail, and create
 an invitation. An invitation can include multiple servers, with a choice of
-libraries for each. If Seerr is configured, you can grant Requests on the
-same invitation and set a weekly limit.
+libraries for each. Configure Sonarr or Radarr under **Admin → Request settings** to grant Requests on an invitation with a weekly limit. Seerr can also be used.
 
 Use a new config directory when starting Clubarr Next alongside Clubarr.
 

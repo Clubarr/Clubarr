@@ -3,9 +3,11 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\ServerType;
+use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Backups;
+use App\Services\InvitationMaker;
 use App\Services\SiteSettings;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Artisan;
@@ -49,6 +51,8 @@ class BackupsTest extends TestCase
     {
         $this->useKey(str_repeat('a', 32));
         $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'server-key-123']);
+        $server->update(['request_settings' => ['movie' => ['url' => 'http://radarr.local', 'key' => 'radarr-backup-key', 'profile' => 3, 'root' => '/movies']]]);
+        [, $code] = app(InvitationMaker::class)->create(['label' => 'Guest'], [$server->id => ['library_ids' => null]], null);
         app(SiteSettings::class)->set(['seerr_api_key' => 'seerr-secret', 'site_name' => 'Waffles']);
         User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'x']);
 
@@ -73,10 +77,28 @@ class BackupsTest extends TestCase
 
         $this->assertSame('Waffles', app(SiteSettings::class)->get('site_name'));
         $this->assertSame('server-key-123', MediaServer::sole()->api_key); // readable with this key
+        $this->assertSame('radarr-backup-key', MediaServer::sole()->request_settings['movie']['key']);
+        $this->assertSame($code, Invitation::sole()->code());
         $this->assertSame('seerr-secret', app(SiteSettings::class)->get('seerr_api_key'));
         $this->assertTrue(User::where('email', 'anna@example.com')->exists());
         $this->assertNotEmpty(glob($this->dir.'/backups/clubarr-before-restore-*.sqlite'));
         $this->assertNotEquals($server->getRawOriginal('api_key'), DB::table('media_servers')->value('api_key'));
+    }
+
+    public function test_an_older_downloaded_backup_gains_the_new_request_settings_column_after_restore(): void
+    {
+        $this->useKey(str_repeat('a', 32));
+        $migration = require database_path('migrations/2026_12_13_000100_add_direct_media_requests.php');
+        $migration->down();
+        DB::table('migrations')->where('migration', '2026_12_13_000100_add_direct_media_requests')->delete();
+        MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'legacy-key']);
+        $file = app(Backups::class)->export('backup secret');
+        $this->useKey(str_repeat('b', 32));
+
+        app(Backups::class)->restoreFile($file, 'backup secret');
+
+        $this->assertSame('legacy-key', MediaServer::sole()->api_key);
+        $this->assertNull(MediaServer::sole()->request_settings);
     }
 
     public function test_automatic_backups_keep_the_newest_seven_and_restore_by_name_only(): void

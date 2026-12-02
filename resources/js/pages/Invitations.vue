@@ -5,18 +5,21 @@ import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, search: String, status: String,
-    invitations: Object, createUrl: String, mediaServers: Array, manageUrl: String, seerrEnabled: Boolean });
+    invitations: Object, createUrl: String, mediaServers: Array, manageUrl: String, requestsEnabled: Boolean, bulkUrl: String, templates: Array, mailEnabled: Boolean });
 const page = usePage();
 const createdLink = computed(() => page.flash.createdLink);
 const notice = computed(() => page.flash.notice);
+const batchLinks = computed(() => page.flash.batchLinks ?? []);
 const searchTerm = ref(props.search);
 const status = ref(props.status);
 const confirmation = ref(null);
 const pending = ref(null);
 const acting = ref(false);
 const editor = ref(null);
+const bulkEditor = ref(null);
 const copied = ref(false);
-const form = useForm({ label: '', servers: [], expires: 7, max_uses: 1, access_days: null, seerr_access: false, request_limit: null });
+const form = useForm({ label: '', servers: [], expires: 7, max_uses: 1, access_days: null, seerr_access: false, request_limit: null, template: false, greeting: '', max_streams: null });
+const bulk = useForm({ template_id: null, emails: '', expires: 14 });
 const selectedServers = computed(() => new Map(form.servers.map(server => [server.id, server])));
 
 function selectServer(id, checked) {
@@ -60,6 +63,10 @@ function create() {
     });
 }
 
+function submitBulk() {
+    bulk.post(props.bulkUrl, { onSuccess: () => { bulk.reset(); bulkEditor.value.close(); } });
+}
+
 async function copy() {
     if (!createdLink.value) return;
     try {
@@ -78,13 +85,23 @@ async function copy() {
         <header class="page-header">
             <div><p class="eyebrow">Club management</p><h1>Invitations</h1></div>
             <div class="row-actions">
-                <a class="button secondary" :href="manageUrl">Templates and bulk invites</a>
-                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="editor.showModal()"><Plus :size="18" /> New invitation</button>
+                <a class="button secondary" :href="manageUrl">Advanced tools</a>
+                <button v-if="bulkUrl && templates.length" class="button secondary" type="button" @click="bulkEditor.showModal()">Bulk invitations</button>
+                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="form.template = status === 'templates'; editor.showModal()"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
             </div>
         </header>
         <section v-if="createdLink" class="surface section share" aria-live="polite">
             <label for="invitation-url">Invitation ready to share</label>
             <div class="inline"><input id="invitation-url" :value="createdLink" readonly><button class="button secondary" type="button" @click="copy"><Copy :size="16" /> {{ copied ? 'Copied' : 'Copy link' }}</button></div>
+        </section>
+        <section v-if="batchLinks.length" class="surface section" aria-live="polite">
+            <h2>Bulk invitations</h2>
+            <ul class="lines">
+                <li v-for="entry in batchLinks" :key="entry.email">
+                    <div><strong>{{ entry.email }}</strong><input v-if="entry.link" :aria-label="`Invitation link for ${entry.email}`" :value="entry.link" readonly @focus="$event.target.select()"></div>
+                    <span v-if="!entry.link" class="pill good">Sent</span>
+                </li>
+            </ul>
         </section>
         <p v-if="notice" class="surface section" role="status">{{ notice }}</p>
         <p v-if="createUrl && !mediaServers.length" class="muted">Add an enabled media server in Management to create invitations.</p>
@@ -95,7 +112,7 @@ async function copy() {
                 <label class="sr-only" for="status">Invitation status</label>
                 <select id="status" v-model="status" class="status-filter" @change="search">
                     <option value="">All statuses</option><option value="open">Available</option>
-                    <option value="awaiting">Awaiting approval</option><option value="withdrawn">Withdrawn</option>
+                    <option value="awaiting">Awaiting approval</option><option value="withdrawn">Withdrawn</option><option value="templates">Templates</option>
                 </select>
                 <button class="button secondary"><Search :size="16" /> Search</button>
             </form>
@@ -140,8 +157,9 @@ async function copy() {
         </dialog>
         <dialog ref="editor" class="surface editor" aria-labelledby="create-heading">
             <form @submit.prevent="create">
-                <h2 id="create-heading">New invitation</h2>
-                <label>Label <input v-model="form.label" maxlength="120" placeholder="Optional"></label>
+                <h2 id="create-heading">{{ form.template ? 'New template' : 'New invitation' }}</h2>
+                <label class="checkbox-label"><input v-model="form.template" type="checkbox"> Save as reusable template</label>
+                <label>Label <input v-model="form.label" maxlength="120" :required="form.template" :placeholder="form.template ? 'Template name' : 'Optional'"></label>
                 <fieldset class="server-options">
                     <legend>Media servers</legend>
                     <div v-for="server in mediaServers" :key="server.id" class="server-option">
@@ -159,14 +177,35 @@ async function copy() {
                     </div>
                 </fieldset>
                 <div class="form-grid">
-                    <label>Link expires after (days)<input v-model.number="form.expires" type="number" min="1" max="365" required></label>
+                    <label v-if="!form.template">Link expires after (days)<input v-model.number="form.expires" type="number" min="1" max="365" required></label>
                     <label>Maximum uses<input v-model.number="form.max_uses" type="number" min="1" max="1000" placeholder="Unlimited"></label>
                     <label>Access duration (days)<input v-model.number="form.access_days" type="number" min="1" max="3650" placeholder="Unlimited"></label>
                 </div>
-                <label v-if="seerrEnabled" class="checkbox-label"><input v-model="form.seerr_access" type="checkbox"> Include access to Requests</label>
-                <label v-if="seerrEnabled && form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
+                <label>Maximum simultaneous streams<input v-model.number="form.max_streams" type="number" min="1" max="50" placeholder="Unlimited"></label>
+                <label>Greeting <textarea v-model.trim="form.greeting" rows="2" maxlength="1000" placeholder="Optional"></textarea></label>
+                <label v-if="requestsEnabled" class="checkbox-label"><input v-model="form.seerr_access" type="checkbox"> Include access to Requests</label>
+                <label v-if="requestsEnabled && form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
-                <div class="dialog-actions"><button class="button secondary" type="button" @click="editor.close()">Cancel</button><button class="button primary" :disabled="form.processing">Create link</button></div>
+                <div class="dialog-actions"><button class="button secondary" type="button" @click="editor.close()">Cancel</button><button class="button primary" :disabled="form.processing">{{ form.template ? 'Save template' : 'Create link' }}</button></div>
+            </form>
+        </dialog>
+        <dialog ref="bulkEditor" class="surface editor" aria-labelledby="bulk-heading">
+            <form @submit.prevent="submitBulk">
+                <h2 id="bulk-heading">Bulk invitations</h2>
+                <p class="muted">{{ mailEnabled ? 'Each email address receives a separate single-use link.' : 'You will get a separate single-use link to share with each person.' }}</p>
+                <label>Template
+                    <select v-model="bulk.template_id" required>
+                        <option :value="null" disabled>Choose a template</option>
+                        <option v-for="template in templates" :key="template.id" :value="template.id">{{ template.name }}</option>
+                    </select>
+                </label>
+                <label>Email addresses<textarea v-model="bulk.emails" required rows="5" maxlength="5000" placeholder="One email per line, up to 25"></textarea></label>
+                <label>Links expire after (days)<input v-model.number="bulk.expires" type="number" min="1" max="365" required></label>
+                <ul v-if="bulk.hasErrors" class="errors" role="alert"><li v-for="(error, field) in bulk.errors" :key="field">{{ error }}</li></ul>
+                <div class="dialog-actions">
+                    <button class="button secondary" type="button" @click="bulkEditor.close()">Cancel</button>
+                    <button class="button primary" :disabled="bulk.processing">Create invitations</button>
+                </div>
             </form>
         </dialog>
     </AppShell>

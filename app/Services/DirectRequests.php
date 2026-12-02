@@ -1,0 +1,231 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\AccountStatus;
+use App\Integrations\ArrRequests;
+use App\MediaServers\MediaServerException;
+use App\Models\MediaRequest;
+use App\Models\MediaServer;
+use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
+
+final class DirectRequests
+{
+    /** @return Collection<int, MediaServer> */
+    public function targets(User $member): Collection
+    {
+        if (! $member->seerr_access || $member->disabled_at !== null || $member->hasAccessExpired()) {
+            return new Collection;
+        }
+
+        return MediaServer::query()->where('is_enabled', true)->whereNotNull('request_settings')
+            ->whereHas('accounts', fn ($query) => $query->where('user_id', $member->id)->where('status', AccountStatus::Active))
+            ->orderBy('name')->get()->filter(fn (MediaServer $server) => $this->types($server) !== [])->values();
+    }
+
+    /** @return list<string> */
+    public function types(MediaServer $server): array
+    {
+        return array_values(array_filter(['movie', 'tv'], fn (string $type) => ArrRequests::forServer($server, $type) !== null));
+    }
+
+    public function enabled(): bool
+    {
+        return MediaServer::query()->where('is_enabled', true)->whereNotNull('request_settings')->get()
+            ->contains(fn (MediaServer $server) => $this->types($server) !== []);
+    }
+
+    public function server(User $member, int $id): MediaServer
+    {
+        return $this->targets($member)->firstWhere('id', $id)
+            ?? throw new MediaServerException(__('You do not have Requests access on that server.'), 403);
+    }
+
+    /** @return list<array> */
+    public function search(MediaServer $server, string $query, string $type): array
+    {
+        if ($query === '') {
+            return [];
+        }
+        $arr = $this->connection($server, $type);
+
+        return array_map(fn (array $title) => [
+            'type' => $type, 'tmdb' => $arr->titleId($title),
+            'title' => (string) ($title['title'] ?? ''), 'year' => (int) ($title['year'] ?? 0),
+            'state' => ! empty($title['hasFile']) ? 'available' : 'none', 'poster' => null,
+        ], array_slice($arr->search($query), 0, 24));
+    }
+
+    /** @return array{title: string, seasons: list<array{number: int, cost: int, episodes: list<int>}>} */
+    public function quote(MediaServer $server, string $type, int $id): array
+    {
+        $arr = $this->connection($server, $type);
+        $title = $arr->title($id);
+        $seasons = [];
+        foreach ($this->missing($server, $type, $id, $arr, $title) as $season => $episodes) {
+            $seasons[] = ['number' => $season, 'cost' => count($episodes), 'episodes' => $episodes];
+        }
+
+        return ['title' => (string) ($title['metadata']['title'] ?? ''), 'seasons' => $seasons];
+    }
+
+    public function submit(User $member, int $serverId, string $type, int $id, int $season, int $expectedCost, ?array $selection = null): void
+    {
+        try {
+            Cache::lock('clubarr:request-quota:'.$member->id, 180)->block(2, function () use ($member, $serverId, $type, $id, $season, $expectedCost, $selection): void {
+                $member->refresh();
+                $server = $this->server($member, $serverId);
+                $key = 'clubarr:request-target:'.$server->id.':'.$type.':'.$id;
+                Cache::lock($key, 180)->block(2, function () use ($member, $server, $type, $id, $season, $expectedCost, $selection): void {
+                    $arr = $this->connection($server, $type);
+                    $title = $arr->title($id);
+                    $episodes = $this->missing($server, $type, $id, $arr, $title)[$season] ?? [];
+                    if ($type === 'tv' && $selection !== null) {
+                        $episodes = array_values(array_intersect($episodes, $selection));
+                        if (count($episodes) !== count($selection)) {
+                            throw new MediaServerException(__('Some of the selected episodes are already available or requested.'));
+                        }
+                    }
+                    $cost = count($episodes);
+
+                    if ($cost === 0 || $cost !== $expectedCost) {
+                        throw new MediaServerException(__('Availability changed. Check how many requests are needed again.'));
+                    }
+                    $remaining = app(Requests::class)->remaining($member);
+                    if ($remaining !== null && $remaining < $cost) {
+                        throw new MediaServerException(__('This selection uses :cost of your weekly requests. You have :remaining left.', compact('cost', 'remaining')));
+                    }
+
+                    $days = max(1, (int) app(SiteSettings::class)->get('request_expiry_days'));
+                    $request = $member->mediaRequests()->create([
+                        'type' => $type, 'tmdb_id' => $type === 'movie' ? $id : 0, 'arr_title_id' => $id,
+                        'title' => mb_substr((string) $title['metadata']['title'], 0, 250),
+                        'media_server_id' => $server->id, 'server_name' => $server->name, 'season_number' => $season,
+                        'episode_numbers' => $episodes, 'cost' => $cost, 'status' => 'queued',
+                        'expires_at' => now()->addDays($days), 'next_check_at' => now(),
+                    ]);
+                    Audit::log('request.queued', $request, ['server' => $server->name, 'cost' => $cost], $member->id);
+                });
+            });
+        } catch (LockTimeoutException) {
+            throw new MediaServerException(__('Another request is being processed. Try again in a moment.'));
+        }
+    }
+
+    public function check(MediaRequest $request): void
+    {
+        $server = $request->mediaServer;
+        $expires = $request->expires_at?->lte(now()) ?? false;
+        $arr = $server !== null ? ArrRequests::forServer($server, $request->type) : null;
+
+        if ($server === null || $arr === null || ($request->status === 'queued' && ! $this->targets($request->user)->contains($server))) {
+            $this->finish($request, 'cancelled', $request->fulfilled_units);
+
+            return;
+        }
+
+        $id = (int) $request->arr_title_id;
+        $retryAt = now()->addMinutes(15)->min($request->expires_at);
+        if ($request->status === 'queued' && ! $expires) {
+            try {
+                $arr->submit($arr->title($id), $server->request_settings[$request->type] ?? [], $request->season_number, $request->episode_numbers ?? []);
+                $request->update(['status' => 'processing', 'next_check_at' => $retryAt]);
+            } catch (MediaServerException) {
+                $request->update(['next_check_at' => $retryAt]);
+            }
+
+            return;
+        }
+
+        try {
+            $fulfilled = $this->fulfilled($request, $arr, $arr->record($id));
+        } catch (MediaServerException) {
+            if ($expires) {
+                $this->finish($request, 'expired', $request->fulfilled_units);
+            } else {
+                $request->update(['next_check_at' => $retryAt]);
+            }
+
+            return;
+        }
+
+        if ($fulfilled >= $request->cost || $expires) {
+            $this->finish($request, $fulfilled >= $request->cost ? 'available' : 'expired', $fulfilled);
+
+            return;
+        }
+        $request->update([
+            'status' => $fulfilled > 0 ? 'partial' : 'processing',
+            'fulfilled_units' => $fulfilled, 'next_check_at' => $retryAt,
+        ]);
+    }
+
+    private function connection(MediaServer $server, string $type): ArrRequests
+    {
+        return ArrRequests::forServer($server, $type) ?? throw new MediaServerException(__('That content type is not configured for this server.'));
+    }
+
+    /** @return array<int, list<int>> Requested episode numbers, indexed by season. Movies use season 0. */
+    private function missing(MediaServer $server, string $type, int $id, ArrRequests $arr, array $title): array
+    {
+        $existing = MediaRequest::query()->where('media_server_id', $server->id)->where('type', $type)
+            ->where('arr_title_id', $id)->whereIn('status', MediaRequest::ACTIVE)->get()->groupBy('season_number');
+
+        if ($type === 'movie') {
+            return empty($title['record']['hasFile']) && $existing->isEmpty() ? [0 => [0]] : [];
+        }
+
+        $requested = $existing->map(fn ($requests) => $requests->flatMap(fn (MediaRequest $request) => $request->episode_numbers ?? [])->all());
+        $seasons = [];
+        $today = now('UTC')->toDateString();
+        foreach ($arr->episodes($id, $title['record']) as $episode) {
+            $season = (int) ($episode['seasonNumber'] ?? 0);
+            $number = (int) ($episode['episodeNumber'] ?? 0);
+            $aired = (string) ($episode['airDate'] ?? '');
+            if ($season > 0 && $number > 0 && $aired !== '' && $aired <= $today
+                && empty($episode['hasFile']) && ! in_array($number, $requested->get($season, []), true)) {
+                $seasons[$season][$number] = $number;
+            }
+        }
+        ksort($seasons);
+        foreach ($seasons as &$episodes) {
+            sort($episodes);
+        }
+
+        return $seasons;
+    }
+
+    private function fulfilled(MediaRequest $request, ArrRequests $arr, ?array $record): int
+    {
+        if ($record === null) {
+            return 0;
+        }
+        if ($request->type === 'movie') {
+            return empty($record['hasFile']) ? 0 : 1;
+        }
+
+        $available = [];
+        foreach ($arr->episodes((int) $request->arr_title_id, $record) as $episode) {
+            $number = (int) ($episode['episodeNumber'] ?? 0);
+            if ((int) ($episode['seasonNumber'] ?? 0) === $request->season_number && ! empty($episode['hasFile'])) {
+                $available[$number] = $number;
+            }
+        }
+
+        return count(array_intersect($request->episode_numbers ?? [], $available));
+    }
+
+    private function finish(MediaRequest $request, string $status, int $fulfilled): void
+    {
+        $refund = max(0, $request->cost - $fulfilled);
+        $updated = MediaRequest::query()->whereKey($request->id)->whereIn('status', MediaRequest::ACTIVE)->update([
+            'status' => $status, 'fulfilled_units' => $fulfilled, 'refunded_units' => $refund, 'next_check_at' => null,
+        ]);
+        if ($updated && $refund > 0) {
+            Audit::log('request.quota_returned', $request, ['units' => $refund], null);
+        }
+    }
+}

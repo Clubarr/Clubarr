@@ -4,24 +4,53 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
- * A movie or show a member requested through Clubarr (for their weekly
- * limit; Seerr keeps the request itself).
+ * A member's Seerr or direct Sonarr/Radarr request and its quota usage.
  *
  * @property string $type movie|tv
  * @property int $tmdb_id
  * @property string $title
+ * @property int $id
+ * @property int $user_id
+ * @property int|null $media_server_id
+ * @property int|null $arr_title_id
+ * @property string|null $server_name
+ * @property int|null $season_number
+ * @property list<int>|null $episode_numbers
+ * @property int $cost
+ * @property int $fulfilled_units
+ * @property int $refunded_units
+ * @property string|null $status
+ * @property Carbon $created_at
+ * @property Carbon|null $expires_at
+ * @property Carbon|null $next_check_at
+ * @property-read MediaServer|null $mediaServer
+ * @property-read User $user
  */
 class MediaRequest extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['user_id', 'type', 'tmdb_id', 'title'];
+    public const ACTIVE = ['queued', 'processing', 'partial'];
+
+    protected $fillable = ['user_id', 'type', 'tmdb_id', 'title', 'media_server_id', 'arr_title_id', 'server_name',
+        'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at'];
 
     protected function casts(): array
     {
-        return ['tmdb_id' => 'integer', 'created_at' => 'datetime'];
+        return [
+            'tmdb_id' => 'integer', 'arr_title_id' => 'integer', 'season_number' => 'integer', 'episode_numbers' => 'array',
+            'cost' => 'integer', 'fulfilled_units' => 'integer', 'refunded_units' => 'integer',
+            'created_at' => 'datetime', 'expires_at' => 'datetime', 'next_check_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<MediaServer, $this> */
+    public function mediaServer(): BelongsTo
+    {
+        return $this->belongsTo(MediaServer::class);
     }
 
     /** @return BelongsTo<User, $this> */

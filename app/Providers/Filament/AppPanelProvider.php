@@ -15,6 +15,7 @@ use App\Filament\App\Pages\Setup;
 use App\Filament\Pages\Auth\Profile;
 use App\Http\Controllers\DiscordLinkController;
 use App\Http\Controllers\MediaImageController;
+use App\Http\Controllers\MediaRequestsController;
 use App\Http\Controllers\PlexReturnController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\SingleSignOnController;
@@ -109,8 +110,9 @@ class AppPanelProvider extends PanelProvider
                 Route::redirect('/home', '/');
                 Route::redirect('/home/statistics', '/my-stats');
                 Route::middleware(HandleInertiaRequests::class)->group(function () {
-                    Route::get('/requests', [StudioController::class, 'requests'])->middleware('throttle:30,1')->name('studio.requests');
-                    Route::post('/requests', [StudioController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');
+                    Route::get('/requests', [MediaRequestsController::class, 'requests'])->middleware('throttle:30,1')->name('studio.requests');
+                    Route::get('/requests/quote', [MediaRequestsController::class, 'quoteRequest'])->middleware('throttle:30,1')->name('studio.requests.quote');
+                    Route::post('/requests', [MediaRequestsController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');
                 });
                 Route::get('/posters/{key}', [MediaImageController::class, 'poster'])->name('poster');
                 Route::get('/posters/s/{key}', [MediaImageController::class, 'serverPoster'])->name('server-poster');

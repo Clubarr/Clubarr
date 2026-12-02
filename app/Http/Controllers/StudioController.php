@@ -6,9 +6,7 @@ use App\Enums\AccountStatus;
 use App\Filament\Admin\Resources\Invitations\InvitationResource;
 use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
 use App\Filament\Admin\Resources\Users\UserResource;
-use App\Filament\App\Pages\MyAccess;
 use App\Filament\App\Pages\MyStats;
-use App\MediaServers\MediaServerException;
 use App\Models\Announcement;
 use App\Models\Invitation;
 use App\Models\Maintenance;
@@ -16,17 +14,17 @@ use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\AccessManager;
-use App\Services\Branding;
+use App\Services\Audit;
 use App\Services\InvitationMaker;
 use App\Services\MemberHistory;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
 use App\Services\Watching;
 use App\Support\AdminRole;
+use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -57,7 +55,7 @@ class StudioController
             ],
         );
 
-        return Inertia::render('MemberHome', $this->shell($member, 'home') + [
+        return Inertia::render('MemberHome', StudioLayout::for($member, 'home') + [
             'accounts' => $accounts,
             'expires' => $member->access_expires_at?->translatedFormat('j M Y'),
             'announcements' => Announcement::bannersFor($member)->map->only(['id', 'title', 'body']),
@@ -73,7 +71,7 @@ class StudioController
         $member = $request->user();
         $available = $history->available($member);
 
-        return Inertia::render('MemberStats', $this->shell($member, 'stats') + [
+        return Inertia::render('MemberStats', StudioLayout::for($member, 'stats') + [
             'available' => $available,
             'details' => $available ? MyStats::getUrl(panel: 'app') : null,
             'numbers' => $available ? Inertia::defer(fn () => array_map(
@@ -81,58 +79,6 @@ class StudioController
                 $history->overview($member),
             )) : null,
         ]);
-    }
-
-    public function requests(Request $request, MediaRequests $service): Response
-    {
-        /** @var User $member */
-        $member = $request->user();
-        abort_unless($service->availableFor($member), 403);
-        $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
-
-        return Inertia::render('MemberRequests', $this->shell($member, 'requests') + [
-            'search' => $search,
-            'catalog' => Inertia::defer(function () use ($service, $member, $search): array {
-                try {
-                    $results = $service->search($member, $search);
-
-                    return ['results' => array_map(function (array $title): array {
-                        $poster = ltrim((string) $title['poster'], '/');
-                        $title['poster'] = $poster !== '' ? route('filament.app.tmdb', ['file' => $poster]) : null;
-
-                        return $title;
-                    }, $results), 'error' => null];
-                } catch (MediaServerException $error) {
-                    return ['results' => [], 'error' => $error->getMessage()];
-                }
-            }),
-            'history' => Inertia::defer(fn () => $service->recent($member), group: 'history'),
-            'remaining' => $service->remaining($member),
-            'canSubmit' => $member->hasActiveAccess(),
-            'submitUrl' => route('filament.app.studio.requests.store'),
-        ]);
-    }
-
-    public function storeRequest(Request $request, MediaRequests $service): RedirectResponse
-    {
-        /** @var User $member */
-        $member = $request->user();
-        abort_unless($service->availableFor($member), 403);
-        $data = $request->validate([
-            'type' => ['required', Rule::in(['movie', 'tv'])],
-            'tmdb' => ['required', 'integer', 'min:1'],
-            'search' => ['nullable', 'string', 'max:100'],
-        ]);
-
-        try {
-            $service->request($member, $data['type'], (int) $data['tmdb']);
-        } catch (MediaServerException $error) {
-            throw ValidationException::withMessages(['request' => $error->getMessage()]);
-        }
-
-        Inertia::flash('requestCreated', __('Requested. You can follow it below.'));
-
-        return to_route('filament.app.studio.requests', array_filter(['search' => $data['search'] ?? null]));
     }
 
     public function overview(Request $request): Response
@@ -144,7 +90,7 @@ class StudioController
             'state' => $this->serverState($server),
         ]) : null;
 
-        return Inertia::render('AdminHome', $this->shell($admin, 'overview') + [
+        return Inertia::render('AdminHome', StudioLayout::for($admin, 'overview') + [
             'metrics' => [
                 'members' => User::members()->whereNull('disabled_at')->count(),
                 'invitations' => Invitation::usable()->count(),
@@ -152,7 +98,7 @@ class StudioController
                 'servers' => MediaServer::query()->where('is_enabled', true)->count(),
             ],
             'servers' => $servers,
-            'addServer' => $servers !== null && MediaServerResource::canCreate() ? MediaServerResource::getUrl('create', panel: 'admin') : null,
+            'addServer' => $servers !== null && MediaServerResource::canCreate() ? route('filament.admin.studio.servers.new') : null,
             'watching' => Inertia::defer(fn () => array_slice(app(Watching::class)->everyoneNow(), 0, 12)),
         ]);
     }
@@ -168,7 +114,7 @@ class StudioController
             $members->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'));
         }
 
-        return Inertia::render('Directory', $this->shell($admin, 'members') + [
+        return Inertia::render('Directory', StudioLayout::for($admin, 'members') + [
             'title' => 'Members', 'search' => $search, 'placeholder' => 'Name or email', 'stateLabel' => 'Status',
             'createUrl' => UserResource::canCreate() ? UserResource::getUrl('create', panel: 'admin') : null,
             'createLabel' => 'New member',
@@ -193,16 +139,16 @@ class StudioController
             $servers->where('name', 'like', '%'.$search.'%');
         }
 
-        return Inertia::render('Directory', $this->shell($admin, 'servers') + [
+        return Inertia::render('Directory', StudioLayout::for($admin, 'servers') + [
             'title' => 'Media servers', 'search' => $search, 'placeholder' => 'Server name', 'stateLabel' => 'Health',
-            'createUrl' => MediaServerResource::canCreate() ? MediaServerResource::getUrl('create', panel: 'admin') : null,
+            'createUrl' => MediaServerResource::canCreate() ? route('filament.admin.studio.servers.new') : null,
             'createLabel' => 'New server',
             'manageUrl' => MediaServerResource::getUrl(panel: 'admin'),
             'records' => $servers->paginate(20)->withQueryString()->through(fn (MediaServer $server) => [
                 'id' => $server->id, 'name' => $server->name, 'detail' => $server->type->label(),
                 'state' => $this->serverState($server),
                 'good' => $server->is_enabled && $server->last_checked_at !== null && $server->last_error === null,
-                'manage' => MediaServerResource::canEdit($server) ? MediaServerResource::getUrl('edit', ['record' => $server], panel: 'admin') : null,
+                'manage' => MediaServerResource::canEdit($server) ? route('filament.admin.studio.servers.edit', $server) : null,
             ]),
         ]);
     }
@@ -214,7 +160,7 @@ class StudioController
         $admin = $request->user();
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $status = $this->invitationStatus($request);
-        $invitations = Invitation::query()->with('mediaServers')->where('is_template', false)->latest('id');
+        $invitations = Invitation::query()->with('mediaServers')->where('is_template', $status === 'templates')->latest('id');
         match ($status) {
             'open' => $invitations->usable(),
             'awaiting' => $invitations->where('awaiting_approval', true)->whereNull('revoked_at'),
@@ -226,12 +172,16 @@ class StudioController
                 ->orWhereHas('mediaServers', fn ($servers) => $servers->where('name', 'like', '%'.$search.'%')));
         }
 
-        return Inertia::render('Invitations', $this->shell($admin, 'invitations') + [
+        return Inertia::render('Invitations', StudioLayout::for($admin, 'invitations') + [
             'search' => $search,
             'status' => $status,
             'invitations' => $invitations->paginate(15)->withQueryString()->through($this->invitationRow(...)),
             'manageUrl' => InvitationResource::getUrl(panel: 'admin'),
-            'seerrEnabled' => app(MediaRequests::class)->enabled(),
+            'requestsEnabled' => app(MediaRequests::class)->configured(),
+            'bulkUrl' => InvitationResource::canCreate() ? route('filament.admin.studio.invitations.bulk') : null,
+            'templates' => InvitationResource::canCreate() ? Invitation::query()->where('is_template', true)->whereHas('mediaServers')->orderBy('label')->get(['id', 'label'])
+                ->map(fn (Invitation $template) => ['id' => $template->id, 'name' => $template->label ?: __('Template #:id', ['id' => $template->id])]) : [],
+            'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'createUrl' => InvitationResource::canCreate() ? route('filament.admin.studio.invitations.store') : null,
             'mediaServers' => fn () => InvitationResource::canCreate()
                 ? MediaServer::query()->where('is_enabled', true)->with('libraries')->orderBy('name')->get()->map(fn (MediaServer $server) => [
@@ -246,6 +196,7 @@ class StudioController
         $problem = $invite->problem();
         $canEdit = InvitationResource::canEdit($invite);
         $state = match (true) {
+            $invite->is_template => 'Template',
             $invite->revoked_at !== null => 'Withdrawn',
             $invite->awaiting_approval => 'Awaiting approval',
             $problem === null => 'Available',
@@ -262,7 +213,7 @@ class StudioController
                 ? route('filament.admin.studio.invitations.link', $invite) : null,
             'rotate' => $problem === null && $canEdit
                 ? route('filament.admin.studio.invitations.rotate', $invite) : null,
-            'withdraw' => $invite->revoked_at === null && $canEdit
+            'withdraw' => ! $invite->is_template && $invite->revoked_at === null && $canEdit
                 ? route('filament.admin.studio.invitations.withdraw', $invite) : null,
             'edit' => $canEdit ? InvitationResource::getUrl('edit', ['record' => $invite], panel: 'admin') : null,
         ];
@@ -274,7 +225,10 @@ class StudioController
         /** @var User $admin */
         $admin = $request->user();
         $data = $request->validate([
-            'label' => ['nullable', 'string', 'max:120'],
+            'label' => ['required_if:template,true', 'nullable', 'string', 'max:120'],
+            'template' => ['boolean'],
+            'greeting' => ['nullable', 'string', 'max:1000'],
+            'max_streams' => ['nullable', 'integer', 'min:1', 'max:50'],
             'servers' => ['required', 'array', 'list', 'min:1', 'max:25'],
             'servers.*' => ['required', 'array:id,libraries'],
             'servers.*.id' => ['required', 'integer', 'distinct'],
@@ -302,17 +256,56 @@ class StudioController
             }
             $pivots[$server->id] = ['library_ids' => $libraries === [] ? null : json_encode($libraries, JSON_THROW_ON_ERROR)];
         }
-        $canRequest = (bool) ($data['seerr_access'] ?? false) && app(MediaRequests::class)->enabled();
+        $canRequest = (bool) ($data['seerr_access'] ?? false) && app(MediaRequests::class)->configured();
 
+        $template = (bool) ($data['template'] ?? false);
         [, $code] = $maker->create(
-            ['label' => $data['label'] ?? null, 'expires_at' => now()->addDays($data['expires']),
+            ['label' => $data['label'] ?? null, 'expires_at' => $template ? null : now()->addDays($data['expires']),
                 'max_uses' => $data['max_uses'] ?? null, 'access_days' => $data['access_days'] ?? null,
+                'greeting' => $data['greeting'] ?? null, 'max_streams' => $data['max_streams'] ?? null,
                 'seerr_access' => $canRequest, 'request_limit' => $canRequest ? ($data['request_limit'] ?? null) : null],
             $pivots,
             $admin,
+            template: $template,
         );
+        if ($template) {
+            Inertia::flash('notice', __('Invitation template saved.'));
+
+            return to_route('filament.admin.studio.invitations', ['status' => 'templates']);
+        }
 
         return $this->shareInvitation($request, $code);
+    }
+
+    public function bulkInvitations(Request $request, InvitationMaker $maker): RedirectResponse
+    {
+        abort_unless(InvitationResource::canCreate(), 403);
+        /** @var User $admin */
+        $admin = $request->user();
+        $data = $request->validate([
+            'template_id' => ['required', 'integer'],
+            'emails' => ['required', 'string', 'max:5000'],
+            'expires' => ['required', 'integer', 'min:1', 'max:365'],
+        ]);
+        $emails = array_values(array_unique(preg_split('/[\s,;]+/', mb_strtolower(trim($data['emails'])), -1, PREG_SPLIT_NO_EMPTY) ?: []));
+        validator(['email' => $emails], ['email' => ['required', 'array', 'min:1', 'max:25'], 'email.*' => ['required', 'email:rfc', 'max:190']])->validate();
+        $template = Invitation::query()->where('is_template', true)->findOrFail($data['template_id']);
+        [$settings, $pivot] = $maker->setupOf($template);
+        if ($pivot === [] || MediaServer::query()->whereKey(array_keys($pivot))->where('is_enabled', true)->count() !== count($pivot)) {
+            throw ValidationException::withMessages(['template_id' => __('The template must use enabled media servers.')]);
+        }
+
+        $mail = app(SiteSettings::class)->get('mail_enabled') === '1';
+        $links = [];
+        foreach ($emails as $email) {
+            [$invite, $code] = $maker->create(['label' => $email, 'max_uses' => 1, 'expires_at' => now()->addDays($data['expires'])] + $settings, $pivot, $admin);
+            $sent = $mail && collect($maker->send($invite, $code, $email, null, $admin))->contains(fn (array $result) => $result['ok']);
+            $links[] = ['email' => $email, 'link' => $sent ? null : InvitationMaker::link($code)];
+        }
+        Audit::log('invitation.many', $template, ['count' => count($emails)], $admin->id);
+        Inertia::flash('batchLinks', $links);
+
+        return to_route('filament.admin.studio.invitations');
     }
 
     public function showInvitationLink(Request $request, Invitation $invitation): RedirectResponse
@@ -365,7 +358,7 @@ class StudioController
     {
         $status = $request->input('status');
 
-        return in_array($status, ['open', 'awaiting', 'withdrawn'], true) ? $status : '';
+        return in_array($status, ['open', 'awaiting', 'withdrawn', 'templates'], true) ? $status : '';
     }
 
     private function serverState(MediaServer $server): string
@@ -376,28 +369,5 @@ class StudioController
             $server->last_error !== null => 'Needs attention',
             default => 'Online',
         };
-    }
-
-    private function shell(User $user, string $page): array
-    {
-        return [
-            'site' => ['name' => (string) app(SiteSettings::class)->get('site_name'), 'logo' => Branding::logoUrl(), 'version' => config('clubarr.version')],
-            'viewer' => ['name' => $user->name, 'admin' => (bool) $user->is_admin],
-            'current' => $page,
-            'urls' => [
-                'home' => route('filament.app.studio.home'),
-                'overview' => $user->is_admin ? route('filament.admin.studio.overview') : null,
-                'invitations' => $user->is_admin ? route('filament.admin.studio.invitations') : null,
-                'members' => $user->is_admin ? route('filament.admin.studio.members') : null,
-                'servers' => AdminRole::full($user) ? route('filament.admin.studio.servers') : null,
-                'access' => MyAccess::getUrl(panel: 'app'),
-                'requests' => app(MediaRequests::class)->availableFor($user) ? route('filament.app.studio.requests') : null,
-                'stats' => route('filament.app.studio.stats'),
-                'help' => route('filament.app.pages.help'),
-                'account' => route('filament.app.auth.profile'),
-                'admin' => url('/admin/management'),
-                'logout' => route('filament.app.auth.logout'),
-            ],
-        ];
     }
 }

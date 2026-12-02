@@ -61,7 +61,7 @@ class Integrations extends SettingsPage
                         ->helperText(__('Tautulli → Settings → Web Interface → API key. Stored encrypted; leave empty to keep it.')),
                 ])->footerActions([$this->testAction('Tautulli')]),
             Section::make('Sonarr & Radarr')->key('arr')->columns(2)
-                ->description(__('"Coming soon" on the members\' page: episodes and films expected in the next two weeks.'))->schema([
+                ->description(__('"Coming soon" on the members\' page: episodes and films expected in the next two weeks. For direct member requests, open Request settings.'))->schema([
                     TextInput::make('sonarr_url')->label(__('Sonarr address'))->url()->maxLength(255)->placeholder('http://192.168.1.10:8989'),
                     TextInput::make('sonarr_api_key')->label(__('Sonarr API key'))->password()->revealable()->maxLength(200)->autocomplete('off')->helperText(__('Stored encrypted; leave empty to keep it.')),
                     TextInput::make('radarr_url')->label(__('Radarr address'))->url()->maxLength(255)->placeholder('http://192.168.1.10:7878'),

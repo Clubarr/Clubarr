@@ -1,11 +1,12 @@
 <script setup>
-import { Link, router } from '@inertiajs/vue3';
+import { usePage, Link, router } from '@inertiajs/vue3';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, title: String, search: String,
     placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, manageUrl: String });
+const page = usePage();
 const term = ref(props.search);
 watch(() => props.search, value => { term.value = value; });
 
@@ -23,6 +24,7 @@ function search() {
                 <a v-if="createUrl" class="button primary" :href="createUrl"><Plus :size="18" /> {{ createLabel }}</a>
             </div>
         </header>
+        <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
             <form class="search inline" @submit.prevent="search">
                 <label class="sr-only" for="search">{{ placeholder }}</label>

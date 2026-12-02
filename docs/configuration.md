@@ -192,7 +192,7 @@ proxy should not add a conflicting `Content-Security-Policy`.
 
 ## Tracearr, Tautulli, Sonarr, Radarr, Seerr and Discord
 
-All under Admin → System → Integrations; each has its own **Test** button.
+Open **Admin → Integrations** to configure or test the API connections. The same page links to Discord settings.
 
 - **Tautulli** (Plex): its address and API key. Used for what members watch
   when Tracearr is not set up.
@@ -349,3 +349,24 @@ copy the issuer URL, client ID and secret into Clubarr. People sign in to
 their existing account by a verified email; SSO never makes accounts. Turn
 on "Members may use it too" to offer it to members. Require two-factor at
 the provider: an SSO sign-in skips Clubarr's own.
+
+## Direct member requests
+
+Open **Admin → Request settings**, choose a media server, and add Radarr for
+films or Sonarr for series. Load the quality profiles and root folders from
+the service, select the ones that belong to that media server, and save.
+An address already entered under **Integrations** can reuse its saved API key.
+
+Enable **Allow requests** on an invitation or member. A member can choose
+among configured servers on which they have active access. Their weekly quota
+is shared across these destinations and Seerr. A direct film request uses one
+request. A direct series request uses one request per aired episode still
+missing among the episodes selected. Clubarr reads Sonarr's public series metadata
+when a show has not yet been added to Sonarr. The member sees how many requests
+will be used before confirming.
+
+Set the request deadline under **Request settings**. Clubarr checks Radarr and
+Sonarr on a schedule and returns the quota used for content still missing at
+the deadline. A return only affects the current quota if the original request
+is still within the weekly quota window. Changing the deadline applies to
+new direct requests.

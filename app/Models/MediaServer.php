@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $public_url
  * @property string $api_key
  * @property array<string, mixed>|null $settings
+ * @property array<string, array<string, mixed>>|null $request_settings
  * @property bool $is_enabled
  * @property int|null $capacity
  * @property Carbon|null $last_checked_at
@@ -26,9 +27,9 @@ use Illuminate\Support\Carbon;
  */
 class MediaServer extends Model
 {
-    protected $fillable = ['type', 'name', 'url', 'public_url', 'api_key', 'settings', 'is_enabled', 'capacity'];
+    protected $fillable = ['type', 'name', 'url', 'public_url', 'api_key', 'settings', 'request_settings', 'is_enabled', 'capacity'];
 
-    protected $hidden = ['api_key'];
+    protected $hidden = ['api_key', 'request_settings'];
 
     protected function casts(): array
     {
@@ -36,6 +37,7 @@ class MediaServer extends Model
             'type' => ServerType::class,
             'api_key' => 'encrypted',
             'settings' => 'array',
+            'request_settings' => 'encrypted:array',
             'is_enabled' => 'boolean',
             'capacity' => 'integer',
             'last_checked_at' => 'datetime',

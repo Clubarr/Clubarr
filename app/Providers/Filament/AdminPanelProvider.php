@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Admin\Pages\Management;
+use App\Http\Controllers\StudioConnectionsController;
 use App\Http\Controllers\StudioController;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireAdminTwoFactor;
@@ -44,9 +45,21 @@ class AdminPanelProvider extends PanelProvider
                     Route::redirect('/overview/invitations', '/admin/invitations');
                     Route::get('/users', [StudioController::class, 'members'])->name('studio.members');
                     Route::get('/media-servers', [StudioController::class, 'servers'])->name('studio.servers');
+                    Route::get('/media-servers/new', [StudioConnectionsController::class, 'editServer'])->name('studio.servers.new');
+                    Route::post('/media-servers/new', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.save');
+                    Route::get('/media-servers/{server}/connection', [StudioConnectionsController::class, 'editServer'])->name('studio.servers.edit');
+                    Route::post('/media-servers/{server}/connection', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.update');
+                    Route::get('/connections', [StudioConnectionsController::class, 'integrations'])->name('studio.integrations');
+                    Route::post('/connections/{provider}', [StudioConnectionsController::class, 'saveIntegration'])
+                        ->whereIn('provider', ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'])->middleware('throttle:20,1')->name('studio.integrations.save');
+                    Route::get('/request-settings', [StudioConnectionsController::class, 'requestSettings'])->name('studio.requests.settings');
+                    Route::post('/request-settings', [StudioConnectionsController::class, 'saveRequestPolicy'])->name('studio.requests.policy');
+                    Route::post('/request-settings/{server}/options', [StudioConnectionsController::class, 'requestOptions'])->middleware('throttle:30,1')->name('studio.requests.options');
+                    Route::post('/request-settings/{server}', [StudioConnectionsController::class, 'saveRequestConnection'])->middleware('throttle:30,1')->name('studio.requests.save');
                     Route::get('/invitations', [StudioController::class, 'invitations'])->name('studio.invitations');
                     Route::post('/invitations', [StudioController::class, 'storeInvitation'])->middleware('throttle:30,1')->name('studio.invitations.store');
                     Route::middleware('throttle:30,1')->group(function () {
+                        Route::post('/invitations/bulk', [StudioController::class, 'bulkInvitations'])->middleware('throttle:5,1')->name('studio.invitations.bulk');
                         Route::post('/invitations/{invitation}/link', [StudioController::class, 'showInvitationLink'])->name('studio.invitations.link');
                         Route::post('/invitations/{invitation}/rotate', [StudioController::class, 'rotateInvitation'])->name('studio.invitations.rotate');
                         Route::post('/invitations/{invitation}/withdraw', [StudioController::class, 'withdrawInvitation'])->name('studio.invitations.withdraw');

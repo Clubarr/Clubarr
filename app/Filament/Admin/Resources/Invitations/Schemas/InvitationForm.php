@@ -3,12 +3,12 @@
 namespace App\Filament\Admin\Resources\Invitations\Schemas;
 
 use App\Integrations\Discord;
-use App\Integrations\Seerr;
 use App\Models\Invitation;
 use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\MemberGroup;
 use App\Models\WizardBundle;
+use App\Services\Requests;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -71,9 +71,9 @@ class InvitationForm
                     ->options(fn () => WizardBundle::orderBy('name')->pluck('name', 'id')->all())
                     ->visible(fn () => WizardBundle::exists())
                     ->helperText(__('The steps they see before and after joining.')),
-                Toggle::make('seerr_access')->label(__('May request (Seerr)'))->live()
-                    ->visible(fn () => Seerr::fromSettings() !== null)
-                    ->helperText(__('Off: no user in Overseerr/Jellyseerr and no Requests page.')),
+                Toggle::make('seerr_access')->label(__('Allow requests'))->live()
+                    ->visible(fn () => app(Requests::class)->configured())
+                    ->helperText(__('Lets members request on their eligible media servers.')),
                 TextInput::make('request_limit')->label(__('Requests per week'))->numeric()->minValue(0)->maxValue(1000)
                     ->visible(fn (Get $get) => (bool) $get('seerr_access'))
                     ->helperText(__('Empty: no limit.')),

@@ -42,6 +42,45 @@ class ServerToolsTest extends TestCase
         Filament::setCurrentPanel('admin');
     }
 
+    public function test_the_media_workspace_connects_a_server_and_keeps_keys_out_of_the_form(): void
+    {
+        Http::fake([
+            'jf.local/System/Info' => Http::response(['ServerName' => 'Home', 'Version' => '10.11.0', 'Id' => 's1']),
+            'jf.local/Library/MediaFolders' => Http::response(['Items' => [['Id' => 'a', 'Name' => 'Movies']]]),
+        ]);
+        $data = ['type' => 'jellyfin', 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'a-private-key', 'is_enabled' => true];
+        $this->get('/admin/media-servers/new')->assertOk();
+        $this->post('/admin/media-servers/new', $data)->assertRedirect('/admin/media-servers');
+        $server = MediaServer::query()->sole();
+        $this->assertSame('10.11.0', $server->setting('version'));
+        $this->assertSame('Movies', $server->libraries()->sole()->name);
+        $path = '/admin/media-servers/'.$server->id.'/connection';
+        $this->get($path)->assertOk()->assertDontSee('a-private-key');
+
+        Http::assertSentCount(2);
+        $this->post($path, array_replace($data, ['api_key' => null, 'url' => 'http://other.local']))
+            ->assertSessionHasErrors('api_key');
+        $this->post($path, array_replace($data, ['api_key' => null, 'name' => 'New name']))
+            ->assertRedirect('/admin/media-servers');
+        Http::assertSentCount(2);
+        $this->assertSame('New name', $server->fresh()->name);
+        $this->assertSame('a-private-key', $server->fresh()->api_key);
+    }
+
+    public function test_vue_integration_test_does_not_store_the_key_until_saved(): void
+    {
+        Http::fake([
+            'radarr.local/api/v3/system/status' => Http::response(['version' => '5.0']),
+        ]);
+        $path = '/admin/connections/radarr';
+        $data = ['url' => 'http://radarr.local', 'api_key' => 'radarr-key'];
+        $this->post($path, $data + ['test' => true])->assertRedirect('/admin/connections?provider=radarr');
+        $this->assertSame('', app(SiteSettings::class)->get('radarr_api_key'));
+        $this->post($path, $data)->assertRedirect('/admin/connections?provider=radarr');
+        $this->assertSame('radarr-key', app(SiteSettings::class)->get('radarr_api_key'));
+        $this->get('/admin/connections')->assertOk()->assertDontSee('radarr-key');
+    }
+
     public function test_the_test_button_checks_without_saving(): void
     {
         Http::fake([

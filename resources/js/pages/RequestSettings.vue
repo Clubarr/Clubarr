@@ -1,0 +1,123 @@
+<script setup>
+import { useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import AppShell from '../components/AppShell.vue';
+
+const props = defineProps({
+    site: Object, viewer: Object, urls: Object, current: String, servers: Array, expiryDays: Number, selectedServer: Number, policyUrl: String,
+});
+const page = usePage();
+const serverId = ref(props.servers.find(server => server.id === props.selectedServer)?.id ?? props.servers[0]?.id ?? null);
+const provider = ref('movie');
+const selected = computed(() => props.servers.find(server => server.id === serverId.value));
+const policy = useForm({ days: props.expiryDays });
+const form = useForm({ type: 'movie', enabled: false, url: '', key: '', profile: null, root: '' });
+const options = ref(null);
+const optionsError = ref('');
+const loading = ref(false);
+
+watch([selected, provider], () => {
+    const saved = selected.value?.connections[provider.value];
+    form.type = provider.value;
+    form.enabled = saved?.enabled ?? false;
+    form.url = saved?.url ?? '';
+    form.profile = saved?.profile ?? null;
+    form.root = saved?.root ?? '';
+    form.key = '';
+    form.clearErrors();
+    options.value = null;
+    optionsError.value = '';
+}, { immediate: true });
+
+watch(() => form.url, () => { options.value = null; });
+watch(() => form.key, () => { options.value = null; });
+
+async function readOptions() {
+    loading.value = true;
+    optionsError.value = '';
+    try {
+        const response = await fetch(selected.value.optionsUrl, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': page.props.csrfToken },
+            body: JSON.stringify({ type: form.type, url: form.url, key: form.key }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message);
+        options.value = data;
+        if (!data.profiles.some(profile => profile.id === form.profile)) form.profile = null;
+        if (!data.roots.includes(form.root)) form.root = '';
+        if (!data.profiles.length || !data.roots.length) {
+            optionsError.value = 'Add a quality profile and at least one root folder in Sonarr or Radarr.';
+        }
+    } catch (error) {
+        optionsError.value = error instanceof Error ? error.message : 'Could not load configuration.';
+    } finally {
+        loading.value = false;
+    }
+}
+
+function saveConnection() {
+    form.post(selected.value.saveUrl, { preserveScroll: true, onSuccess: () => { form.key = ''; } });
+}
+</script>
+
+<template>
+    <AppShell title="Request settings" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <header class="page-header"><h1>Request settings</h1></header>
+        <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
+        <section class="surface section">
+            <h2>Automatic quota return</h2>
+            <form class="settings-form" @submit.prevent="policy.post(policyUrl, { preserveScroll: true })">
+                <label for="expiry-days">Request deadline in days</label>
+                <div class="inline">
+                    <input id="expiry-days" v-model.number="policy.days" type="number" min="1" max="90" required>
+                    <button class="button primary" :disabled="policy.processing">Save deadline</button>
+                </div>
+                <p class="muted">For new direct requests, each missing film or episode returns one request to the quota at the deadline. The weekly quota is shared across servers.</p>
+                <p v-if="policy.errors.days" class="request-error" role="alert">{{ policy.errors.days }}</p>
+            </form>
+        </section>
+
+        <section class="surface section">
+            <h2>Connect a request destination</h2>
+            <p v-if="!servers.length" class="muted">Add a media server before setting up Requests.</p>
+            <form v-else class="settings-form" @submit.prevent="saveConnection">
+                <div class="form-grid">
+                    <label>Media server
+                        <select v-model="serverId" :disabled="loading || form.processing">
+                            <option v-for="server in servers" :key="server.id" :value="server.id">{{ server.name }}{{ server.enabled ? '' : ' (disabled)' }}</option>
+                        </select>
+                    </label>
+                    <label>Service
+                        <select v-model="provider" :disabled="loading || form.processing">
+                            <option value="movie">Radarr · Films</option><option value="tv">Sonarr · Series</option>
+                        </select>
+                    </label>
+                </div>
+                <label class="checkbox-label"><input v-model="form.enabled" type="checkbox" :disabled="loading || form.processing"> Allow direct requests on this server</label>
+                <template v-if="form.enabled">
+                    <label>Internal address<input v-model.trim="form.url" type="url" required :disabled="loading" placeholder="http://192.168.1.10:7878"></label>
+                    <label>API key<input v-model="form.key" type="password" autocomplete="off" :disabled="loading" placeholder="Leave empty to use a saved key"></label>
+                    <button class="button secondary" type="button" :disabled="!form.url || loading || form.processing" @click="readOptions">{{ loading ? 'Connecting…' : 'Load profiles and folders' }}</button>
+                    <p v-if="optionsError" class="request-error" role="alert">{{ optionsError }}</p>
+                    <div v-if="options" class="form-grid">
+                        <label>Quality profile
+                            <select v-model="form.profile" required>
+                                <option :value="null" disabled>Choose a profile</option>
+                                <option v-for="profile in options.profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
+                            </select>
+                        </label>
+                        <label>Root folder
+                            <select v-model="form.root" required>
+                                <option value="" disabled>Choose a folder</option>
+                                <option v-for="root in options.roots" :key="root">{{ root }}</option>
+                            </select>
+                        </label>
+                    </div>
+                </template>
+                <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
+                <button class="button primary" :disabled="loading || form.processing || (form.enabled && (!options || !form.profile || !form.root))">Save connection</button>
+            </form>
+        </section>
+    </AppShell>
+</template>

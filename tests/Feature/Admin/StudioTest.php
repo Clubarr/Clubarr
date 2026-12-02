@@ -115,6 +115,28 @@ class StudioTest extends TestCase
             ->assertJsonMissingPath('props.invitations.data.0.code_secret');
     }
 
+    public function test_admin_can_use_a_vue_template_for_single_use_invitation_links(): void
+    {
+        $admin = $this->admin();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0', 'mail_enabled' => '0']);
+        $server = $this->server('Cinema');
+        $this->actingAs($admin)->post('/admin/invitations', [
+            'label' => 'Guests', 'template' => true, 'expires' => 7, 'greeting' => 'Welcome',
+            'servers' => [['id' => $server->id]],
+        ])->assertRedirect('/admin/invitations?status=templates');
+        $template = Invitation::query()->sole();
+        $this->assertTrue($template->is_template);
+        $this->assertFalse($template->isUsable());
+        $this->get('/admin/invitations?status=templates', $this->inertiaHeaders())
+            ->assertOk()->assertJsonPath('props.invitations.data.0.state', 'Template');
+
+        $this->post('/admin/invitations/bulk', ['template_id' => $template->id, 'emails' => "one@example.test\ntwo@example.test", 'expires' => 2])
+            ->assertRedirect('/admin/invitations')->assertSessionHas('inertia.flash_data.batchLinks');
+        $created = Invitation::query()->where('is_template', false)->orderBy('id')->get();
+        $this->assertSame(['one@example.test', 'two@example.test'], $created->pluck('label')->all());
+        $this->assertTrue($created->every(fn (Invitation $invite) => $invite->max_uses === 1 && $invite->isUsable() && $invite->greeting === 'Welcome'));
+    }
+
     public function test_admin_can_show_rotate_and_withdraw_a_link_without_revealing_it_in_the_list(): void
     {
         $admin = $this->admin();
