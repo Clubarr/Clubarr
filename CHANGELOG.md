@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta
 
 - Connect Sonarr and Radarr to individual media servers so eligible members can request without Seerr.
 - Let members choose episodes or a whole season and return weekly request quota for items still missing at the configured deadline.
 - Configure media servers and API integrations in the admin workspace.
 - Save invitation templates and create batches of single-use links in the invitations workspace.
+- Preserve encrypted request connections and invitation links when restoring a backup to another installation.
 
 ## 0.1.0-beta
 
