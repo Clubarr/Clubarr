@@ -1,0 +1,351 @@
+# Configuration
+
+Clubarr is set up in the browser (Admin → Settings). The container only needs
+a few environment variables:
+
+| Variable | What |
+|---|---|
+| `APP_URL` | The address people open Clubarr on, e.g. `https://club.example.com`. Invitation links and mails use it. |
+| `TRUSTED_PROXIES` | Behind a reverse proxy: its IP or network (`172.18.0.0/16`), so Clubarr sees the real visitor IP (for rate limits and the log) and https. `*` trusts everyone; only use it when Clubarr is not reachable except through the proxy. |
+| `SESSION_SECURE_COOKIE` | `true` when Clubarr is only reached over https. Recommended. |
+| `TZ` | Time zone, e.g. `Europe/Copenhagen`. |
+| `PUID` / `PGID` | The user and group Clubarr runs as and owns `/config` with (Unraid: 99/100). |
+| `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Optional MySQL/MariaDB (`mysql`) or PostgreSQL (`pgsql`) instead of the built-in SQLite. |
+
+## /config
+
+| File | What |
+|---|---|
+| `clubarr.sqlite` | The database (with SQLite). |
+| `app.key` | The encryption key. API keys, the mail password and two-factor secrets are encrypted with it. **Without it they can't be read**, so back it up with the database. |
+| `setup-token` | Exists only until the first admin is made. |
+| `backups/` | Nightly copies of the database (the newest 7). `CLUBARR_BACKUP_PATH` puts them elsewhere. |
+
+Back up the whole folder. All files are readable only by Clubarr's user.
+
+## Backups
+
+Admin → Settings → Backup.
+
+- **Automatic**: every night at 03:41 a copy of the database goes to
+  `/config/backups`; the newest 7 are kept. **Make one now** makes one.
+- **Download a backup**: the database and the encryption key in one file,
+  locked with a password you choose (it is not saved anywhere). With it you
+  can move Clubarr to a new machine: install it, make the first admin, then
+  **Restore from a file**.
+- **Restoring** replaces everything. The current database is copied to
+  `/config/backups` first, and everyone signs in again. A backup from another
+  installation has its secrets moved to this one's key; nothing to restart.
+- With MySQL/MariaDB or PostgreSQL, back up the database with its own tools
+  (and keep `app.key`).
+
+## Notifications
+
+Admin → System → Notifications: tick what you want to hear about (a new
+member, a media server that stops answering and comes back, someone on the
+waiting list, a stream stopped for the limit, an account locked after
+failed sign-ins, a new Clubarr version), and where:
+
+- **Discord**: a webhook URL (the channel → Edit channel → Integrations →
+  Webhooks → New webhook → Copy webhook URL).
+- **ntfy**: the topic's address (e.g. `https://ntfy.sh/a-long-random-name`)
+  and, for your own ntfy, an access token.
+- **Telegram**: a bot token from @BotFather and the chat's ID.
+- **Gotify**: its address and an application token.
+- **Webhook**: any address; Clubarr posts JSON `{"site", "text", "time"}`.
+  With a secret, `X-Clubarr-Signature: sha256=<HMAC-SHA256 of the body>`.
+
+**Send a test message** tries every channel that is set up.
+
+## Mail texts
+
+Admin → Mail → Mail texts: the subject and words of the welcome mail and
+the "access ends soon" and "access has ended" mails. `{name}`, `{site}`
+and `{date}` are filled in; an empty field uses Clubarr's own text.
+
+## API
+
+Admin → System → API keys. See [api.md](api.md).
+
+## Front page, pages and pictures
+
+Admin → Site:
+- **Front page**: off by default (the address goes to sign-in). On, visitors
+  see the blocks you put in order: the top (title, text, sign-in/apply/
+  waiting-list buttons, a background picture, posters or two colours), text
+  (Markdown), a picture, posters, server status, questions and answers,
+  buttons with your own links (https:// or a path such as /p/rules), and links
+  to your pages. Posters are only shown when "Posters may be shown to
+  visitors" is on. Signed-in members always go to their page.
+- **Pages**: your own pages at `/p/<address>`, in Markdown, published or not,
+  and in the menu at the top of the front page if you like.
+- **Pictures**: PNG, JPEG or WebP up to 2 MB. They are public (like the
+  logo); each has an address you can use in pages: `![text](/site-images/…)`.
+- **Look**: theme, accent colour, font, animations, logo, app icon (square,
+  at least 192 px; cut to the middle), the background of the sign-in page
+  (the theme's, a picture, posters or two colours; also on invitations,
+  applying and the waiting list if you like), and **own CSS** added last to
+  every page.
+
+## Planned maintenance
+
+Servers → Maintenance → Plan maintenance: a server (or all), from and to,
+and a note. "Tell the members now" sends a mail and a Discord message and
+shows a banner until it ends. While it lasts, "server down" alerts for it
+are not sent.
+
+## Moderators
+
+Members → (an admin) → Admin role: Moderator. Moderators handle members,
+invitations, requests, applications, problems and messages. They don't see
+settings, servers, groups, API keys or the log, can't change admins, and
+can't export members.
+
+## Wizard
+
+Servers → Wizard. Steps are "before joining" (they show as pages on the
+invitation, between Welcome and the account) or "after joining" (on Get
+started, and under Help as guides), for one server or all. **Add ready-made
+steps** adds "What is it?", "Get the app" and "Tips" for a server's type.
+The text is Markdown; a step can have a button with a link. **Bundles** are
+sets of steps of their own: choose one on an invitation (or template), and
+it replaces the standard steps for those who use it.
+
+## Users that already exist
+
+- **On a member** (Members → ⋯ → Link a server user): pick a server and one of
+  its users that no one here has.
+- **Members themselves** (their page, "I already have a user on a server",
+  and on an invitation): Jellyfin and Emby, with that user's name and
+  password, which only the server checks. Turn it off under Settings →
+  Invitations.
+- **Import users** on a server still brings in many at once.
+
+## Members' own choices
+
+Settings → Members: extra users for their family (Jellyfin/Emby, with the
+member's libraries; paused and removed with the member, streams count as
+the member's), pausing their access for up to the days set (the time is
+added to their end date; it ends by itself), and the servers members may
+move to (not Plex).
+
+## Movie nights and challenges
+
+Members → Movie nights: a title, a time and who it is for. Members see a card,
+press "I'm coming", and get a reminder (mail and Discord) up to two hours
+before. Members → Challenges: what counts (films, episodes or hours), a goal
+and dates; members see their progress, and **Results** shows who is furthest.
+Counted from Tracearr, Tautulli, Jellyfin/Emby or Silo.
+
+## Discord commands
+
+Integrations → Discord: copy the application's **public key**, set its
+"Interactions endpoint URL" to `<APP_URL>/api/discord/interactions` (Clubarr
+must be reachable on https), and press **Register commands**. Members who
+linked Discord get /access, /stats and /password; anyone on your server gets
+/status. Answers are only shown to the one who asks.
+
+## Checks and status
+
+Admin → System → **Checks** lists what may be wrong or waiting, worst first.
+Settings → Members → "A public status page at /status" shows the servers,
+their uptime (checked every five minutes, kept 90 days) and planned
+maintenance, without anything about members.
+
+## When a link fails
+
+- An invitation that ended or was used up shows **Ask for a new link**. The
+  request is under Applications as "New link"; **Send a new link** mails a
+  new invitation like the old one (servers, libraries, limits).
+- A Silo user that was never finished: **Get a new link** on the member's
+  page, at once.
+- The password for watching is changed on the member's page ("New
+  password"); the sign-in page says so.
+
+## Messages to members
+
+Admin → Messages → New message: a title and text, to all members or one
+server's members, by mail, as a Discord message (members who linked Discord)
+and/or as a banner on their page until a date.
+
+## Look
+
+Site → Look → **Theme**: Foyer (Clubarr's own: graphite, a warm amber
+light, a membership card on the members' page and invitations as a ticket;
+the default for new sites), Streaming (dark, posters, glass cards; the
+default before 0.15, and kept by sites that never chose), Midnight (navy
+cards, like Wizarr) or Classic (light or dark, as before 0.11). Lists in the
+admin are tables in every theme.
+The accent colour, font, logo (PNG, JPEG or WebP, at most 300 KB) and app
+icon are used in every theme; without an accent colour each theme has its
+own. With the theme's own background, Streaming shows posters behind sign-in
+only when "Posters may be shown to visitors" is on (Site → Front page).
+
+Settings → General: **Tell me when a new Clubarr is out** checks GitHub's
+public list of releases once a day and shows a notice on the dashboard.
+
+## Reverse proxy
+
+Point the proxy at port 8080 and set `APP_URL`, `TRUSTED_PROXIES` and
+`SESSION_SECURE_COOKIE=true`. Clubarr sends its own security headers; the
+proxy should not add a conflicting `Content-Security-Policy`.
+
+## Tracearr, Tautulli, Sonarr, Radarr, Seerr and Discord
+
+All under Admin → System → Integrations; each has its own **Test** button.
+
+- **Tautulli** (Plex): its address and API key. Used for what members watch
+  when Tracearr is not set up.
+- **Sonarr and Radarr**: their addresses and API keys. Gives "Coming soon"
+  on the members' page.
+
+- **Tracearr**: its address and a public API key (Tracearr → Settings →
+  Data & API, starts with `trr_pub_`). Gives My devices, stream limits,
+  numbers and posters.
+- **Overseerr / Jellyseerr**: its address and API key (Seerr → Settings →
+  General). Members request as their own Seerr user, so it must be connected
+  to the same Jellyfin/Emby or Plex. If Seerr has "CSRF Protection" on, turn
+  it off (Settings → Network), or API calls are refused.
+- **Discord**: an application at discord.com/developers with a bot. Add the
+  redirect shown under Settings (`<APP_URL>/discord/callback`) under OAuth2,
+  invite the bot to your server with **Manage Roles**, and put the bot's
+  role above the members' role. Enter the application ID, client secret,
+  bot token, your server's ID and the role's ID (Discord → Settings →
+  Advanced → Developer Mode, then right-click → Copy ID).
+
+## Member limit and waiting list
+
+Set **Members at most** on a server. Under Settings → Waiting list choose
+the invitation the waiting list copies (its servers, libraries and limits).
+Share `<APP_URL>/waitlist`. Every 10 minutes, when there is room, the first
+in line gets an invitation by mail, valid 48 hours; unused, it goes to the
+next. A waiting-list invitation keeps its seat while it is valid.
+
+## Mail
+
+Admin → Mail → Mail settings: an SMTP server (STARTTLS on 587 or TLS on 465),
+the user name and password, and a from address. **Send a test mail to me**
+checks it. Without mail, Clubarr works, but members don't get welcome mails,
+password links or reminders.
+
+- **How mails look**: your logo (or name) and accent colour on top; a
+  signature (instead of "Regards, <name>") and a line of small print.
+- **Mail log** (Mail → Mail log, full admins): every mail sent. The words are
+  kept encrypted for the days set (30; 0 keeps no log) and can be read and
+  sent again, except for mails with private links (invitations, waiting-list
+  invitations, password links, an applicant's ticket link), whose words are
+  never kept.
+- **Monthly report**: on the 1st, full admins get last month's numbers.
+- **Newsletters** (Mail → Newsletters): to members who asked for it (a tick
+  box when joining, off by default, or My page → Settings). "Send now", or a
+  time to send it. "Add what is new" lists each member's own new titles of
+  the last month. Every newsletter has a link to leave it and the
+  `List-Unsubscribe` headers for one-click unsubscribe.
+- **Answers by mail (IMAP)**: give the mailbox of the from address (IMAP over
+  TLS, 993, or STARTTLS, 143). Every 5 minutes Clubarr reads its unread mails
+  and marks them read, so use a mailbox only for Clubarr. An answer is taken
+  only when the subject has the ticket's tag (`[#12-ab12cd34]`) and it comes
+  from the ticket's own address; automatic replies are skipped, and the quoted
+  mail below the answer is cut off.
+
+## Tickets
+
+Members write to you under Help; people who applied get a ticket for their
+application with a private link in the mail (no account needed). Admin →
+Members → Tickets: answer, set the category, priority and who handles it,
+close or open again. The menu shows how many wait for an answer. Closed
+tickets are removed with old requests (Settings → Automation).
+
+## The club
+
+Members → Club (members see it as "Club"): what happens, members' posts and
+comments, and emoji reactions (only counts are shown). Members with access
+write; paused or ended members only read. After 3 reports a post is hidden
+until you decide under Admin → Members → Club posts (keep, hide, delete).
+Settings → Members turns posts off; the club then only shows what happens.
+
+## Wishes, "In the club" and phone notifications
+
+Settings → Members:
+- **Wishes**: members wish for titles and vote. Admin → Members → Wishes,
+  most votes first; "Added" or "Not this time" tells everyone who voted.
+- **"In the club"** on members' page: wishes, your messages, planned
+  maintenance on their servers, and how many new titles and members this week.
+  Nothing about who watched what, and no other member's name.
+- **Notifications on the phone**: members turn them on per device on My page
+  → Settings (the browser asks first; needs https). They then get the same
+  messages as by Discord (answers, wishes, requests) as notifications. On an
+  iPhone, Clubarr must be added to the home screen first.
+
+## Invitations
+
+Admin → Settings → Invitations: the welcome text on every invitation page,
+the reminder (days; 0 = off), and members inviting friends (a number a
+month and the template their invitations copy). Templates are made under
+Invitations → New → "Save as a template instead". With "I approve each
+invitation first", a member's invitation works (and is mailed) only after you
+approve it under Invitations. **Many at once** on the
+invitations list mails a personal single-use link to each email.
+
+**How far** on the invitations list, and **Who got how far** on each
+invitation: opened the link, made an account (or added it to one they had),
+and per server active or waiting (a Plex share to accept, a Silo user to
+finish on Silo's page). People stuck for 2 days show under "Needs you";
+**Remind those waiting** messages them (mail, Discord, phone; once a day at
+most), and **Check with the servers** looks again at once (Clubarr also does
+every hour). Opened links nobody joined with are forgotten after 90 days.
+
+Opening an invitation link while signed in adds it to that account. An admin
+is asked first (**Sign out and join as someone new**, or **Add it to my own
+account**), so to try a link yourself, sign out, or use a private window.
+
+## Automation
+
+Admin → Settings → Automation: **inactive members** (nothing watched for
+the days set: a mail a week before, then paused; last watched comes from
+Jellyfin/Emby, or Tracearr, which is needed for Plex) and **after access
+ends** (delete their users on the servers after the days set). Both run
+daily at 05:13; 0 turns them off. Servers are synced every 15 minutes.
+
+**Old data** is removed every night after the days set (0 keeps it): the
+log (365), invitations that ended or were used up (90; never templates),
+and decided requests, closed reports and old waiting-list entries (180).
+
+## Media server clean-up
+
+Media servers → **Clean up** (shown when a server has users no member has):
+choose which of them to delete on the server. Server administrators are
+never listed; to keep someone, use **Import users** instead.
+
+## Groups
+
+Admin → Members → Groups: e.g. "Family" with rules for everyone in it
+(access never ends, streams at once, requests a week, may request). In
+several groups, a member gets the most generous. An invitation can put new
+members in a group.
+
+## Sign-in security
+
+After 10 failed sign-ins, an account is locked for 15 minutes. Settings →
+Security → "Mail people when their account is signed in to from a new
+device". People see where they are signed in on their profile and can
+sign out everywhere else.
+
+## Applications
+
+Settings → Invitations → Apply to join: open the public `/apply` page and
+choose the template an approved application's invitation copies, the
+choices applicants pick from (each made from a template; they may leave out
+servers), and your own questions (one per line, at most 5). The
+sign-in page then shows "Apply to join". Applications are under
+Admin → Applications.
+
+## Single sign-on
+
+Settings → Security → Single sign-on. In your provider (Authentik,
+Authelia, Keycloak, ...) make an OpenID Connect client (confidential, code
+flow) with the redirect URI shown, scopes `openid email profile`, and
+copy the issuer URL, client ID and secret into Clubarr. People sign in to
+their existing account by a verified email; SSO never makes accounts. Turn
+on "Members may use it too" to offer it to members. Require two-factor at
+the provider: an SSO sign-in skips Clubarr's own.

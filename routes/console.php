@@ -1,0 +1,20 @@
+<?php
+
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('clubarr:check-access')->hourly()->withoutOverlapping();
+Schedule::command('clubarr:stream-limits')->everyMinute()->withoutOverlapping();
+Schedule::command('clubarr:waitlist')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('clubarr:check-servers')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('clubarr:sync-servers')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('clubarr:check-update')->dailyAt('04:17');
+Schedule::command('clubarr:backup')->dailyAt('03:41');
+Schedule::command('clubarr:invite-reminders')->hourly()->withoutOverlapping();
+Schedule::command('clubarr:new-episodes')->dailyAt('18:07')->withoutOverlapping();
+Schedule::command('clubarr:newsletters')->everyMinute()->withoutOverlapping();
+Schedule::command('clubarr:read-mail')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('clubarr:monthly-report')->monthlyOn(1, '08:37');
+Schedule::command('clubarr:weekly-new')->weeklyOn(1, '09:23');
+Schedule::command('clubarr:housekeeping')->dailyAt('05:13');
+Schedule::command('queue:prune-failed --hours=720')->daily();
+Schedule::command('auth:clear-resets')->hourly();

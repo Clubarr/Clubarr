@@ -1,0 +1,296 @@
+<?php
+
+namespace App\MediaServers\Drivers;
+
+use App\MediaServers\Contracts\ChangesLibraries;
+use App\MediaServers\Contracts\CreatesUsers;
+use App\MediaServers\Contracts\ListsRecentlyAdded;
+use App\MediaServers\Contracts\MediaServerDriver;
+use App\MediaServers\Contracts\ReadsWatchHistory;
+use App\MediaServers\Contracts\VerifiesLogins;
+use App\MediaServers\Data\LibraryData;
+use App\MediaServers\Data\RecentItem;
+use App\MediaServers\Data\RemoteUser;
+use App\MediaServers\Data\ServerInfo;
+use App\MediaServers\MediaServerException;
+use App\MediaServers\ServerHttp;
+use App\Models\MediaServer;
+use Throwable;
+
+/**
+ * Jellyfin and Emby share most of their API (both come from Media Browser).
+ * The differences are in the two drivers that extend this one.
+ */
+abstract class MediaBrowserDriver implements ChangesLibraries, CreatesUsers, ListsRecentlyAdded, MediaServerDriver, ReadsWatchHistory, VerifiesLogins
+{
+    protected ServerHttp $http;
+
+    public function __construct(protected MediaServer $server)
+    {
+        $this->http = new ServerHttp($server->url, [
+            'Authorization' => 'MediaBrowser Token="'.$server->api_key.'"',
+            'X-Emby-Token' => $server->api_key,
+        ], $server->name);
+    }
+
+    /** The ID a library has in a user's EnabledFolders. */
+    abstract protected function folderPolicyId(array $folder): string;
+
+    /** Makes the user with this password; returns the new user's ID. */
+    abstract protected function newUser(string $username, string $password): string;
+
+    public function test(): ServerInfo
+    {
+        $info = $this->http->json('GET', '/System/Info');
+        if (empty($info['Id']) && empty($info['ServerName'])) {
+            throw new MediaServerException(__(':name answered, but not like :type does. Check the address.', ['name' => $this->server->name, 'type' => $this->server->type->label()]));
+        }
+
+        return new ServerInfo((string) ($info['ServerName'] ?? $this->server->name), isset($info['Version']) ? (string) $info['Version'] : null, isset($info['Id']) ? (string) $info['Id'] : null);
+    }
+
+    public function libraries(): array
+    {
+        return array_values(array_map(fn (array $folder) => new LibraryData($this->folderPolicyId($folder), (string) ($folder['Name'] ?? ''), $folder['CollectionType'] ?? null),
+            array_filter($this->http->json('GET', '/Library/MediaFolders')['Items'] ?? [], 'is_array')));
+    }
+
+    public function recentlyAdded(?array $libraryIds, int $limit): array
+    {
+        $items = [];
+        $folders = array_filter($this->http->json('GET', '/Library/MediaFolders')['Items'] ?? [], 'is_array');
+        foreach (array_slice(array_values($folders), 0, 12) as $folder) {
+            if ($libraryIds !== null && ! in_array($this->folderPolicyId($folder), $libraryIds, true)) {
+                continue;
+            }
+            $found = $this->http->json('GET', '/Items', [
+                'ParentId' => (string) ($folder['Id'] ?? ''), 'Recursive' => 'true', 'IncludeItemTypes' => 'Movie,Episode',
+                'SortBy' => 'DateCreated', 'SortOrder' => 'Descending', 'Limit' => $limit * 2, 'Fields' => 'DateCreated,ProductionYear',
+            ])['Items'] ?? [];
+            foreach (array_filter($found, 'is_array') as $item) {
+                $episode = ($item['Type'] ?? '') === 'Episode';
+                $ref = (string) ($episode ? ($item['SeriesId'] ?? '') : ($item['Id'] ?? ''));
+                $title = (string) ($episode ? ($item['SeriesName'] ?? '') : ($item['Name'] ?? ''));
+                $added = strtotime((string) ($item['DateCreated'] ?? '')) ?: 0;
+                if ($ref !== '' && $title !== '' && preg_match('/^[A-Za-z0-9-]{1,64}$/', $ref) && $added > ($items[$ref]->addedAt ?? -1)) {
+                    $items[$ref] = new RecentItem($ref, $title, $episode ? null : (isset($item['ProductionYear']) ? (int) $item['ProductionYear'] : null), $added);
+                }
+            }
+        }
+        usort($items, fn (RecentItem $a, RecentItem $b) => $b->addedAt <=> $a->addedAt);
+
+        return array_slice($items, 0, $limit);
+    }
+
+    public function similar(string $remoteId, string $itemId, int $limit = 12): array
+    {
+        if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $remoteId) || ! preg_match('/^[A-Za-z0-9-]{1,64}$/', $itemId)) {
+            return [];
+        }
+        $found = $this->http->json('GET', '/Items/'.$itemId.'/Similar', ['userId' => $remoteId, 'Limit' => min(24, max(1, $limit)), 'Fields' => 'ProductionYear'])['Items'] ?? [];
+        $items = [];
+        foreach (array_filter($found, 'is_array') as $item) {
+            $ref = (string) ($item['Id'] ?? '');
+            if ($ref !== '' && preg_match('/^[A-Za-z0-9-]{1,64}$/', $ref) && in_array($item['Type'] ?? '', ['Movie', 'Series'], true)) {
+                $items[] = new RecentItem($ref, (string) ($item['Name'] ?? ''), isset($item['ProductionYear']) ? (int) $item['ProductionYear'] : null, 0);
+            }
+        }
+
+        return $items;
+    }
+
+    public function verifyLogin(string $username, string $password): ?RemoteUser
+    {
+        // Without the server's key: this is the member signing in, as an app would.
+        $client = 'MediaBrowser Client="Clubarr", Device="Clubarr", DeviceId="clubarr-link", Version="'.config('clubarr.version').'"';
+        $plain = new ServerHttp($this->server->url, ['Authorization' => $client], $this->server->name);
+        try {
+            $answer = $plain->json('POST', '/Users/AuthenticateByName', json: ['Username' => $username, 'Pw' => $password]);
+        } catch (MediaServerException $e) {
+            if (in_array($e->getCode(), [400, 401, 403, 404], true)) {
+                return null;
+            }
+
+            throw $e;
+        }
+        $user = is_array($answer['User'] ?? null) ? $answer['User'] : null;
+        if ($user === null || empty($user['Id'])) {
+            return null;
+        }
+        // Ends the session just made; the member signs in to their apps themselves.
+        try {
+            if (is_string($answer['AccessToken'] ?? null)) {
+                (new ServerHttp($this->server->url, ['Authorization' => $client.', Token="'.$answer['AccessToken'].'"', 'X-Emby-Token' => $answer['AccessToken']], $this->server->name))->send('POST', '/Sessions/Logout');
+            }
+        } catch (Throwable) {
+        }
+
+        return $this->remoteUser($user);
+    }
+
+    public function watched(string $remoteId, int $limit = 300): array
+    {
+        if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $remoteId)) {
+            return [];
+        }
+        $found = $this->http->json('GET', '/Users/'.$remoteId.'/Items', [
+            'Recursive' => 'true', 'IsPlayed' => 'true', 'IncludeItemTypes' => 'Movie,Episode', 'SortBy' => 'DatePlayed',
+            'SortOrder' => 'Descending', 'Limit' => min(1000, max(1, $limit)), 'EnableUserData' => 'true',
+        ])['Items'] ?? [];
+        $plays = [];
+        foreach (array_filter($found, 'is_array') as $item) {
+            $at = strtotime((string) ($item['UserData']['LastPlayedDate'] ?? '')) ?: 0;
+            if ($at === 0) {
+                continue;
+            }
+            $episode = ($item['Type'] ?? '') === 'Episode';
+            $plays[] = [
+                'started_at' => gmdate('Y-m-d\TH:i:s\Z', $at),
+                'duration_ms' => (int) (((int) ($item['RunTimeTicks'] ?? 0)) / 10000),
+                'media_type' => $episode ? 'episode' : 'movie',
+                'media_title' => (string) ($item['Name'] ?? ''),
+                'show_title' => $episode ? (string) ($item['SeriesName'] ?? '') : null,
+                'item' => (string) ($episode ? ($item['SeriesId'] ?? '') : ($item['Id'] ?? '')),
+            ];
+        }
+
+        return $plays;
+    }
+
+    public function resume(string $remoteId, int $limit = 12): array
+    {
+        if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $remoteId)) {
+            return [];
+        }
+        $found = $this->http->json('GET', '/Users/'.$remoteId.'/Items/Resume', ['Limit' => min(50, max(1, $limit)), 'MediaTypes' => 'Video', 'EnableUserData' => 'true'])['Items'] ?? [];
+        $items = [];
+        foreach (array_filter($found, 'is_array') as $item) {
+            $episode = ($item['Type'] ?? '') === 'Episode';
+            $ref = (string) ($episode ? ($item['SeriesId'] ?? '') : ($item['Id'] ?? ''));
+            $title = (string) ($episode ? ($item['SeriesName'] ?? '') : ($item['Name'] ?? ''));
+            if ($ref !== '' && $title !== '' && preg_match('/^[A-Za-z0-9-]{1,64}$/', $ref) && ! isset($items[$ref])) {
+                $items[$ref] = new RecentItem($ref, $title, null, (int) round((float) ($item['UserData']['PlayedPercentage'] ?? 0)));
+            }
+        }
+
+        return array_values($items);
+    }
+
+    public function poster(string $ref): ?array
+    {
+        if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $ref)) {
+            return null;
+        }
+        $response = $this->http->send('GET', '/Items/'.$ref.'/Images/Primary', ['maxHeight' => 450, 'quality' => 85]);
+        $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
+
+        return in_array($type, ['image/jpeg', 'image/png', 'image/webp'], true) ? ['type' => $type, 'body' => $response->body()] : null;
+    }
+
+    public function users(): array
+    {
+        return array_values(array_map(fn (array $user) => $this->remoteUser($user), array_filter($this->http->json('GET', '/Users'), 'is_array')));
+    }
+
+    public function createUser(string $username, string $password, ?array $libraryIds): RemoteUser
+    {
+        $id = $this->newUser($username, $password);
+        try {
+            $policy = $this->policy($id);
+            $policy['IsAdministrator'] = false;
+            $policy['IsDisabled'] = false;
+            $this->http->send('POST', '/Users/'.rawurlencode($id).'/Policy', json: $this->withLibraries($policy, $libraryIds));
+        } catch (Throwable $e) {
+            // No half-made user with access to everything: remove it again.
+            try {
+                $this->http->send('DELETE', '/Users/'.rawurlencode($id));
+            } catch (Throwable) {
+                // Reported below.
+            }
+
+            throw $e instanceof MediaServerException ? $e : new MediaServerException($e->getMessage());
+        }
+
+        return new RemoteUser($id, $username);
+    }
+
+    public function setPassword(string $remoteId, string $password): void
+    {
+        $this->ordinaryUser($remoteId);
+        $this->http->send('POST', '/Users/'.rawurlencode($remoteId).'/Password', json: ['CurrentPw' => '', 'NewPw' => $password, 'ResetPassword' => false]);
+    }
+
+    public function setLibraries(string $remoteId, ?array $libraryIds): void
+    {
+        $policy = $this->ordinaryUser($remoteId)['Policy'] ?? [];
+        $this->http->send('POST', '/Users/'.rawurlencode($remoteId).'/Policy', json: $this->withLibraries($policy, $libraryIds));
+    }
+
+    public function disable(string $remoteId, string $username): void
+    {
+        $this->setDisabled($remoteId, true);
+    }
+
+    public function enable(string $remoteId, string $username, ?array $libraryIds): void
+    {
+        $this->setDisabled($remoteId, false);
+    }
+
+    public function delete(string $remoteId, string $username): void
+    {
+        $this->ordinaryUser($remoteId);
+        $this->http->send('DELETE', '/Users/'.rawurlencode($remoteId));
+    }
+
+    private function setDisabled(string $remoteId, bool $disabled): void
+    {
+        $policy = $this->ordinaryUser($remoteId)['Policy'] ?? [];
+        $policy['IsDisabled'] = $disabled;
+        $this->http->send('POST', '/Users/'.rawurlencode($remoteId).'/Policy', json: $policy);
+    }
+
+    /** The user, refusing a server administrator. */
+    protected function ordinaryUser(string $remoteId): array
+    {
+        $user = $this->http->json('GET', '/Users/'.rawurlencode($remoteId));
+        if (! empty($user['Policy']['IsAdministrator'])) {
+            throw new MediaServerException(__('Clubarr does not change administrators of :name.', ['name' => $this->server->name]), 403);
+        }
+
+        return $user;
+    }
+
+    protected function policy(string $remoteId): array
+    {
+        $policy = $this->http->json('GET', '/Users/'.rawurlencode($remoteId))['Policy'] ?? null;
+        if (! is_array($policy)) {
+            throw new MediaServerException(__(':name did not return the new user\'s settings.', ['name' => $this->server->name]));
+        }
+
+        return $policy;
+    }
+
+    /** @param array<int, string>|null $libraryIds */
+    private function withLibraries(array $policy, ?array $libraryIds): array
+    {
+        $policy['EnableAllFolders'] = $libraryIds === null;
+        $policy['EnabledFolders'] = $libraryIds === null ? [] : array_values(array_map('strval', $libraryIds));
+
+        return $policy;
+    }
+
+    private function remoteUser(array $user): RemoteUser
+    {
+        return new RemoteUser((string) ($user['Id'] ?? ''), (string) ($user['Name'] ?? ''), null,
+            ! empty($user['Policy']['IsAdministrator']), ! empty($user['Policy']['IsDisabled']),
+            strtotime((string) ($user['LastActivityDate'] ?? '')) ?: null);
+    }
+
+    /** Reads why a new user could not be made; a taken name is told apart. */
+    protected function createFailed(MediaServerException $e, string $username): MediaServerException
+    {
+        $taken = $e->status === 400 && stripos($e->getMessage(), 'already') !== false;
+
+        return $taken ? new MediaServerException(__('The user name ":name" is taken on :server. Choose another.', ['name' => $username, 'server' => $this->server->name]), 400, true) : $e;
+    }
+}

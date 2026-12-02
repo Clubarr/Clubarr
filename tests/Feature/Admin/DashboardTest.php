@@ -1,0 +1,64 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Filament\Admin\NavigationGroup;
+use App\Filament\Admin\Resources\ClubPosts\ClubPostResource;
+use App\Filament\Admin\Resources\MovieNights\MovieNightResource;
+use App\Filament\Admin\Widgets\NeedsAttention;
+use App\Models\ExtensionRequest;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** The dashboard's "Needs you" and the admin menu's groups. */
+class DashboardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_needs_you_lists_what_waits_and_leaves_advice_to_checks(): void
+    {
+        $admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
+        $admin->is_admin = true;
+        $admin->save();
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Cache::put('clubarr:heartbeat', now()->getTimestamp()); // the scheduler runs
+
+        // Nothing waits; mail being off is advice, shown as a link to Checks, not as a row.
+        Livewire::test(NeedsAttention::class)->assertSee('Nothing is waiting for you.')->assertSee('under Checks')->assertDontSee('Mail is off');
+
+        $member = User::create(['name' => 'Sofie', 'email' => 'sofie@example.com', 'password' => 'Member-pass-1234']);
+        $request = new ExtensionRequest(['note' => 'A month more?']);
+        $request->user_id = $member->id;
+        $request->status = 'pending';
+        $request->save();
+
+        Livewire::test(NeedsAttention::class)->assertSee('requests for more time')->assertDontSee('Nothing is waiting for you.');
+
+        // Something broken comes first.
+        Cache::forget('clubarr:heartbeat');
+        Livewire::test(NeedsAttention::class)->assertSeeInOrder(['The scheduler does not seem to run', 'requests for more time']);
+    }
+
+    public function test_moderators_do_not_see_it(): void
+    {
+        $moderator = new User(['name' => 'Mod', 'email' => 'mod@example.com', 'password' => 'Admin-pass-1234']);
+        $moderator->is_admin = true;
+        $moderator->admin_role = 'moderator';
+        $moderator->save();
+        $this->actingAs($moderator);
+
+        $this->assertFalse(NeedsAttention::canView());
+    }
+
+    public function test_the_club_has_its_own_group_in_the_menu(): void
+    {
+        $this->assertSame(NavigationGroup::Community, ClubPostResource::getNavigationGroup());
+        $this->assertSame(NavigationGroup::Community, MovieNightResource::getNavigationGroup());
+    }
+}

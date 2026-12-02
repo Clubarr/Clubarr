@@ -1,0 +1,246 @@
+/*
+ * Clubarr theme "Foyer": Clubarr's own look. The foyer of a small cinema:
+ * graphite rooms, screen-white text, and one warm light (the accent; amber
+ * unless the admin chose their own). The posters bring the colour; the
+ * pages are the quiet frame around them.
+ *
+ * Rules: surfaces are told apart by tone and a 1px line, not by shadows
+ * (only what floats has one); corners by role (controls 4px, panels 8px,
+ * posters 6px, status chips round); no gradients, no glass, no motion that
+ * nobody asked for. Dark only. Loaded after clubarr.css, so it sets tokens.
+ */
+:root {
+    /* The room */
+    --cb-salon: #1a1c22;
+    --cb-loge: #23262e;
+    --cb-loge-up: #2a2d36;
+    --cb-line: #343844;
+    --cb-screen: #ece6da;
+    --cb-dim: #a39e94;
+
+    /* Clubarr's tokens, for this theme */
+    --cb-accent: var(--cb-accent-hex, var(--primary-500));
+    --cb-info: var(--cb-accent);
+    --cb-step: var(--cb-accent);
+    --cb-success: #6fbf8e;
+    --cb-warn: #e07b39;
+    --cb-danger: #e8766c;
+    --cb-field-edge: #757a88; /* 3:1 or more against every surface (WCAG 1.4.11) */
+    --cb-note: color-mix(in oklab, var(--cb-accent) 10%, var(--cb-loge));
+    --cb-fill: #2b2e37;
+    --cb-fill-soft: #262931;
+    --cb-rule: var(--cb-line);
+    --cb-rule-soft: #2e313b;
+    --cb-rule-strong: var(--cb-line);
+    --cb-r-xs: 4px;
+    --cb-r-sm: 6px;
+    --cb-r-md: 8px;
+    --cb-r-lg: 8px;
+    --cb-display: var(--cb-font-display, var(--font-family)), system-ui, sans-serif;
+
+    /* Filament's corners, by role: controls, panels */
+    --radius-lg: 4px;
+    --radius-xl: 8px;
+    /* Filament's white (text in the dark) becomes the screen's warm white */
+    --color-white: #ece6da;
+}
+
+::selection { background: color-mix(in oklab, var(--cb-accent) 35%, transparent); }
+
+.fi-body {
+    background: var(--cb-salon);
+    color: var(--cb-screen);
+    font-feature-settings: "ss01", "cv11";
+    scrollbar-color: var(--cb-line) transparent;
+}
+
+/* ---- Frame: top bar and sidebar ------------------------------------------ */
+.fi-topbar { background: var(--cb-salon); box-shadow: 0 1px 0 var(--cb-line); }
+.fi-sidebar { background: var(--cb-salon); }
+/* The line beside the sidebar only where there is one beside the page (not the members' top menu). */
+.fi-body:not(.fi-body-has-top-navigation) .fi-sidebar { box-shadow: 1px 0 0 var(--cb-line); }
+.fi-sidebar-group-label { color: var(--cb-dim); font-weight: 500; }
+.fi-sidebar-item-btn { font-weight: 500; }
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: var(--cb-loge); box-shadow: inset 2px 0 0 var(--cb-accent); }
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label { color: var(--cb-screen); }
+/* The members' menu along the top: the page you are on is underlined in the light. */
+.fi-topbar-item-btn { font-weight: 500; }
+.fi-topbar-item.fi-active > .fi-topbar-item-btn { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--cb-accent); }
+.fi-topbar-item.fi-active > .fi-topbar-item-btn .fi-topbar-item-label { color: var(--cb-screen); }
+
+/* ---- Type ----------------------------------------------------------------- */
+.fi-header-heading, .fi-simple-header-heading {
+    font-family: var(--cb-display); font-weight: 700; letter-spacing: -.025em; color: var(--cb-screen);
+}
+.fi-header-subheading, .fi-simple-header-subheading { color: var(--cb-dim); }
+.fi-section-header-heading { font-weight: 600; letter-spacing: -.005em; }
+.fi-section-header-description { color: var(--cb-dim); }
+.fi-wi-stats-overview-stat-value { font-family: var(--cb-display); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fi-wi-stats-overview-stat-label { color: var(--cb-dim); }
+
+/* Text that says less: a colour, not see-through (keeps its contrast). */
+.cb-faint, .cb-muted { opacity: 1; color: var(--cb-dim); }
+.cb-soft { opacity: 1; color: color-mix(in oklab, var(--cb-screen) 70%, var(--cb-dim)); }
+.cb-dl > dt, .cb-stat-label, .cb-bubble-meta, .cb-quote figcaption, .cb-bars-labels, .clubarr-poster figcaption span { opacity: 1; color: var(--cb-dim); }
+
+/* ---- Surfaces --------------------------------------------------------------- */
+.fi-section:not(.fi-section-not-contained):not(.fi-aside),
+.fi-section.fi-aside > .fi-section-content-ctn,
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-fo-wizard,
+.fi-in-entry-wrp {
+    background: var(--cb-loge);
+    box-shadow: 0 0 0 1px var(--cb-line);
+}
+.fi-section.fi-secondary:not(.fi-section-not-contained):not(.fi-aside) { background: var(--cb-salon); }
+/* What floats is the only thing with a shadow. */
+.fi-modal-window, .fi-dropdown-panel {
+    background: var(--cb-loge-up);
+    box-shadow: 0 0 0 1px var(--cb-line), 0 24px 60px -20px rgba(0, 0, 0, .7);
+}
+
+/* ---- Tables: for reading across ------------------------------------------- */
+.fi-ta-header-cell { color: var(--cb-dim); font-weight: 600; }
+.fi-ta-row:hover { background: color-mix(in oklab, var(--cb-screen) 3%, transparent); }
+.fi-ta-ctn td, .fi-ta-ctn th { font-variant-numeric: tabular-nums; }
+/* Cards, where a list still has them (media servers). */
+.fi-ta-content-grid .fi-ta-record { background: var(--cb-loge); border-radius: var(--radius-xl); box-shadow: 0 0 0 1px var(--cb-line); }
+
+/* ---- Controls ------------------------------------------------------------------ */
+.fi-btn { font-weight: 600; }
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-disabled) { background-color: var(--cb-accent); color: var(--cb-on-accent, #1a1c22); }
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-disabled) .fi-icon { color: inherit; }
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-disabled):hover { background-color: color-mix(in oklab, var(--cb-accent) 88%, var(--cb-screen)); }
+.fi-input-wrp { background: var(--cb-salon); }
+/* Where a field is must be visible: its edge reads against the panel (3:1), the light marks focus. */
+.fi-input-wrp:not(:focus-within):not(.fi-invalid) { --tw-ring-color: var(--cb-field-edge); }
+.fi-checkbox-input:not(:checked):not(:focus), .fi-radio-input:not(:checked):not(:focus) { --tw-ring-color: var(--cb-field-edge); }
+.fi-badge { border-radius: 999px; font-weight: 600; }
+
+/* A visible way through by keyboard, in the light. */
+.fi-body :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--cb-accent); outline-offset: 2px; }
+
+/* ---- Sign-in, invitation and the other simple pages --------------------------- */
+.fi-simple-layout { background: var(--cb-salon); }
+.fi-simple-main { background: var(--cb-loge); box-shadow: 0 0 0 1px var(--cb-line); }
+.cb-backdrop { display: none; }
+
+/* ---- The members' pages ------------------------------------------------------- */
+.clubarr-hero { background: var(--cb-loge); border: 1px solid var(--cb-line); border-radius: var(--cb-r-lg); padding: 1.75rem 1.75rem 1.5rem; }
+.clubarr-hero-bg { display: none; }
+.clubarr-hero-title { font-family: var(--cb-display); font-size: clamp(1.75rem, 4.5vw, 2.75rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.05; }
+.clubarr-hero-sub { opacity: 1; color: var(--cb-dim); }
+.clubarr-hero-sub.is-ended { color: var(--cb-danger); }
+.clubarr-row-title { font-family: var(--cb-display); font-size: 1.25rem; font-weight: 700; letter-spacing: -.015em; }
+.clubarr-row { scrollbar-color: var(--cb-line) transparent; }
+.clubarr-poster img { border-radius: var(--cb-r-sm); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+
+.cb-banner { background: var(--cb-loge); border: 1px solid var(--cb-line); border-left: 2px solid var(--cb-accent); border-radius: var(--cb-r-xs); }
+.cb-stat-value, .cb-year-big { font-family: var(--cb-display); letter-spacing: -.02em; }
+.cb-year { background: var(--cb-loge); box-shadow: 0 0 0 1px var(--cb-line); border-radius: var(--cb-r-lg); }
+.cb-quote { background: var(--cb-salon); border-left-width: 2px; border-radius: var(--cb-r-xs); }
+.cb-code { background: var(--cb-salon); box-shadow: 0 0 0 1px var(--cb-line); }
+.cb-bubble { background: var(--cb-salon); border-color: var(--cb-line); border-radius: var(--cb-r-md); }
+.cb-bubble.is-staff { background: color-mix(in oklab, var(--cb-accent) 9%, var(--cb-loge)); border-color: color-mix(in oklab, var(--cb-accent) 30%, var(--cb-line)); }
+.cb-replies { border-left-color: var(--cb-line); }
+.cb-reaction { border-color: var(--cb-line); }
+.cb-bar { border-radius: 2px 2px 0 0; }
+
+/* ---- Motion: only in answer to a press --------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.cb-no-motion) .fi-btn { transition: background-color var(--cb-fast) var(--cb-ease), transform var(--cb-fast) var(--cb-ease); }
+    html:not(.cb-no-motion) .fi-btn:not(.fi-disabled):active { transform: scale(.98); }
+}
+
+/* ---- The membership card (x-cb.pass): the stub of the greeting ----------------
+ * The greeting on the left, the card on the right behind a perforated line with
+ * two notches; on a phone the card comes below, behind a line across.
+ */
+.clubarr-hero {
+    --cb-pass-w: 17rem;
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--cb-pass-w); grid-template-areas: "main pass" "apps pass";
+    gap: 0; padding: 0; overflow: hidden; align-items: start;
+}
+.clubarr-hero-main { grid-area: main; padding: 1.75rem 1.75rem 1rem; }
+.clubarr-hero-apps { grid-area: apps; align-self: end; padding: 0 1.75rem 1.75rem; }
+.clubarr-hero > .clubarr-hero-more { right: calc(var(--cb-pass-w) + .9rem); }
+.cb-pass {
+    grid-area: pass; position: relative; display: flex; flex-direction: column; gap: .2rem; height: 100%;
+    padding: 1.5rem 1.5rem 1.4rem 1.75rem; background: var(--cb-loge-up); border-left: 1px dashed var(--cb-line);
+}
+.cb-pass::before, .cb-pass::after {
+    content: ""; position: absolute; left: -11px; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--cb-salon); box-shadow: inset 0 0 0 1px var(--cb-line);
+}
+.cb-pass::before { top: -11px; }
+.cb-pass::after { bottom: -11px; }
+.cb-pass-venue { font-size: .8rem; color: var(--cb-dim); }
+.cb-pass-name { font-family: var(--cb-display); font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; overflow-wrap: anywhere; margin-top: .35rem; }
+.cb-pass-since { font-size: .8rem; color: var(--cb-dim); }
+.cb-pass-valid { margin: auto 0 0; padding-top: 1.1rem; }
+.cb-pass-valid dt { font-size: .75rem; color: var(--cb-dim); }
+.cb-pass-valid dd { margin: 0; font-family: var(--cb-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.cb-pass-valid dd.is-ended { color: var(--cb-danger); }
+.cb-pass-servers { list-style: none; margin: .8rem 0 0; padding: .7rem 0 0; border-top: 1px solid var(--cb-line); display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; }
+.cb-pass-servers li { display: flex; align-items: center; gap: .5rem; }
+
+@media (max-width: 640px) {
+    .clubarr-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "apps" "pass"; }
+    .clubarr-hero-main { padding: 1.25rem 1.25rem .75rem; }
+    .clubarr-hero-apps { padding: 0 1.25rem 1.25rem; }
+    .clubarr-hero > .clubarr-hero-more { right: .9rem; }
+    .cb-pass { border-left: 0; border-top: 1px dashed var(--cb-line); padding: 1.25rem; }
+    .cb-pass::before { top: -11px; left: -11px; }
+    .cb-pass::after { top: -11px; bottom: auto; left: auto; right: -11px; }
+}
+
+/* ---- The invitation as a ticket (x-cb.ticket) ----------------------------------- */
+.cb-ticket { position: relative; background: var(--cb-salon); border: 1px solid var(--cb-line); border-radius: var(--cb-r-md); overflow: hidden; }
+.cb-ticket-main { padding: 1.25rem 1.25rem 1.1rem; }
+.cb-ticket-venue { display: block; font-family: var(--cb-display); font-size: 1.15rem; font-weight: 700; letter-spacing: -.015em; }
+.cb-ticket-days { display: none !important; }
+.cb-ticket .cb-quote { background: var(--cb-loge); }
+.cb-ticket-stub {
+    position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 1.5rem;
+    padding: 1rem 1.25rem; background: var(--cb-loge-up); border-top: 1px dashed var(--cb-line);
+}
+.cb-ticket-stub::before, .cb-ticket-stub::after {
+    content: ""; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--cb-loge); box-shadow: inset 0 0 0 1px var(--cb-line);
+}
+.cb-ticket-stub::before { left: -11px; }
+.cb-ticket-stub::after { right: -11px; }
+.cb-ticket-label { font-size: .75rem; color: var(--cb-dim); }
+.cb-ticket-value { font-family: var(--cb-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+
+/* ---- Numbers (x-cb.stats): one strip, lines between ---------------------------- */
+.cb-stats {
+    display: grid; grid-template-columns: repeat(var(--cb-n, 3), minmax(0, 1fr)); gap: 1px;
+    background: var(--cb-line); border-radius: var(--cb-r-lg); overflow: hidden; box-shadow: 0 0 0 1px var(--cb-line);
+}
+.cb-stats-cell { background: var(--cb-loge); padding: 1rem 1.25rem; min-width: 0; }
+.cb-stats .cb-stat-value { font-size: 1.6rem; line-height: 1.2; }
+.cb-stats .cb-stat-value.is-long { font-size: 1.15rem; }
+@media (max-width: 640px) {
+    .cb-stats { grid-template-columns: minmax(0, 1fr); }
+    .cb-stats-cell { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .75rem 1rem; }
+    .cb-stats .cb-stat-value { font-size: 1.25rem; text-align: right; }
+}
+
+/* ---- The one moment (html.cb-enter-*, decided in the head; public/js/clubarr-motion.js) ----
+ * The membership card slides in from the stub's side once a session; an invitation's stub
+ * drops into place once. Posters fade in as they arrive. All off with "reduce motion" or
+ * the admin's Animations switch (then the classes are never set).
+ */
+@keyframes cb-pass-in { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cb-stub-in { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+    html.cb-enter-pass:not(.cb-no-motion) .cb-pass { animation: cb-pass-in 700ms var(--cb-ease) 180ms backwards; }
+    html.cb-enter-ticket:not(.cb-no-motion) .cb-ticket-stub { animation: cb-stub-in 560ms var(--cb-ease) 260ms backwards; }
+    html.cb-js:not(.cb-no-motion) .clubarr-poster img { transition: opacity var(--cb-slow) var(--cb-ease); }
+    html.cb-js:not(.cb-no-motion) .clubarr-poster img[data-loading] { opacity: 0; }
+}
+@media (max-width: 640px) {
+    @keyframes cb-pass-in { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+}

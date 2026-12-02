@@ -1,0 +1,66 @@
+<script setup>
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, LogOut, PanelsTopLeft, Server, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { computed } from 'vue';
+
+const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
+const admin = computed(() => !['home', 'stats'].includes(props.current));
+const nav = computed(() => admin.value
+    ? [
+        { key: 'overview', label: 'Overview', icon: Gauge, url: props.urls.overview, inertia: true },
+        { key: 'invitations', label: 'Invitations', icon: Ticket, url: props.urls.invitations, inertia: true },
+        { key: 'members', label: 'Members', icon: Users, url: props.urls.members, inertia: true },
+        ...(props.urls.servers ? [{ key: 'servers', label: 'Media servers', icon: Server, url: props.urls.servers, inertia: true }] : []),
+        { key: 'management', label: 'Management', icon: PanelsTopLeft, url: props.urls.admin },
+        { key: 'home', label: 'Member view', icon: ArrowDownLeft, url: props.urls.home, inertia: true },
+    ]
+    : [
+        { key: 'home', label: 'Home', icon: House, url: props.urls.home, inertia: true },
+        { key: 'access', label: 'My access', icon: Clapperboard, url: props.urls.access },
+        { key: 'stats', label: 'Statistics', icon: Gauge, url: props.urls.stats, inertia: true },
+        { key: 'help', label: 'Help', icon: CircleHelp, url: props.urls.help },
+        ...(props.viewer.admin ? [{ key: 'overview', label: 'Admin', icon: PanelsTopLeft, url: props.urls.overview, inertia: true }] : []),
+    ]);
+const page = usePage();
+const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase());
+</script>
+
+<template>
+    <Head :title="`${title} · ${site.name}`" />
+    <a class="skip" href="#content">Skip to content</a>
+    <div class="workspace">
+        <aside class="sidebar">
+            <Link class="brand" :href="admin ? urls.overview : urls.home">
+                <img v-if="site.logo" class="brand-mark" :src="site.logo" alt="">
+                <span v-else class="brand-icon"><Clapperboard :size="20" /></span>
+                <span>{{ site.name }}</span>
+            </Link>
+            <nav aria-label="Main navigation">
+                <component :is="item.inertia ? Link : 'a'" v-for="item in nav" :key="item.key" :href="item.url"
+                    class="nav-link" :aria-current="item.key === current ? 'page' : undefined">
+                    <component :is="item.icon" :size="18" /> <span>{{ item.label }}</span>
+                </component>
+            </nav>
+            <div class="sidebar-account">
+                <a class="user" :href="urls.account">
+                    <span class="avatar" aria-hidden="true">{{ initials }}</span>
+                    <span>{{ viewer.name }}</span>
+                </a>
+                <form :action="urls.logout" method="post">
+                    <input type="hidden" name="_token" :value="page.props.csrfToken">
+                    <button class="icon-button" aria-label="Sign out"><LogOut :size="17" /></button>
+                </form>
+            </div>
+        </aside>
+        <main class="content" id="content">
+            <div class="mobile-account">
+                <a :href="urls.account" aria-label="My account"><UserRound :size="18" /></a>
+                <form :action="urls.logout" method="post">
+                    <input type="hidden" name="_token" :value="page.props.csrfToken">
+                    <button class="icon-button" aria-label="Sign out"><LogOut :size="17" /></button>
+                </form>
+            </div>
+            <slot />
+        </main>
+    </div>
+</template>

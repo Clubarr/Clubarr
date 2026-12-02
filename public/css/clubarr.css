@@ -1,0 +1,208 @@
+/*
+ * Clubarr's own base: design tokens and the small pieces the pages share.
+ * Loaded for every theme, after Filament's stylesheet and before the theme's
+ * (public/css/themes), which may change the tokens; the admin's own CSS
+ * comes last. Plain CSS on purpose: Clubarr has no build step.
+ *
+ * Names: tokens are --cb-*, classes are .cb-*. The theme files already use
+ * --cb-bg, --cb-card, --cb-card-2, --cb-card-hover, --cb-line and --cb-radius;
+ * those stay theirs.
+ */
+:root {
+    /* Text that says less (until the themes give these a colour of their own) */
+    --cb-faint: .6;
+    --cb-muted: .7;
+    --cb-soft: .85;
+
+    /* Greys that work on light and dark */
+    --cb-fill: rgba(127, 127, 127, .18);      /* an empty poster, a track */
+    --cb-fill-soft: rgba(127, 127, 127, .12); /* a quiet box */
+    --cb-rule: rgba(127, 127, 127, .15);
+    --cb-rule-soft: rgba(127, 127, 127, .12);
+    --cb-rule-strong: rgba(127, 127, 127, .2);
+
+    /* Meaning */
+    --cb-accent: var(--primary-500);
+    --cb-info: #8b5cf6;
+    --cb-success: #22c55e;
+    --cb-step: #7c3aed;
+    --cb-note: rgba(234, 179, 8, .12);
+    --cb-warn: #f59e0b;
+    --cb-danger: #ef4444;
+
+    /* Shape */
+    --cb-r-xs: .5rem;
+    --cb-r-sm: .65rem;
+    --cb-r-md: .75rem;
+    --cb-r-lg: 1rem;
+    --cb-r-full: 999px;
+
+    /* Space (a 4px base) */
+    --cb-s-1: .25rem;
+    --cb-s-2: .5rem;
+    --cb-s-3: .75rem;
+    --cb-s-4: 1rem;
+    --cb-s-6: 1.5rem;
+    --cb-s-8: 2rem;
+
+    /* Motion */
+    --cb-fast: 120ms;
+    --cb-base: 200ms;
+    --cb-slow: 320ms;
+    --cb-ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* ---- Text ---------------------------------------------------------------- */
+.cb-faint { opacity: var(--cb-faint); }
+.cb-muted { opacity: var(--cb-muted); }
+.cb-soft { opacity: var(--cb-soft); }
+.cb-text-xs { font-size: .8rem; }
+.cb-text-sm { font-size: .85rem; }
+.cb-text-md { font-size: .9rem; }
+.cb-text-lead { font-size: .95rem; }
+.cb-strong { font-weight: 600; }
+.cb-wrap { min-width: 0; overflow-wrap: anywhere; }
+.cb-nowrap { white-space: nowrap; }
+.cb-prose { font-size: .9rem; line-height: 1.6; }
+.cb-heading { font-size: 1.1rem; font-weight: 600; margin-top: var(--cb-s-2); }
+
+/* ---- Layout -------------------------------------------------------------- */
+/* Panels side by side, as many as fit; set --cb-min for a wider or narrower column. */
+.cb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--cb-min, 18rem)), 1fr)); gap: var(--cb-s-4); }
+.cb-grid-fill { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cb-min, 18rem)), 1fr)); gap: var(--cb-s-4); }
+.cb-stack { display: flex; flex-direction: column; gap: var(--cb-gap, var(--cb-s-3)); }
+/* A line of things that wraps: text on one side, an action on the other. */
+.cb-split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-s-4); }
+.cb-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-s-2); }
+
+/* ---- Lists --------------------------------------------------------------- */
+.cb-list { display: flex; flex-direction: column; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+/* A name and its value on one line (compact panels). */
+.cb-pair { display: flex; justify-content: space-between; gap: var(--cb-s-3); padding: var(--cb-s-1) 0; font-size: .85rem; }
+/* A row with a line above it (lists inside a panel). */
+.cb-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--cb-s-4); padding: .55rem 0; border-top: 1px solid var(--cb-rule-strong); }
+/* A row with a line below it (the admin's member page). */
+.cb-fact { display: flex; justify-content: space-between; gap: var(--cb-s-4); font-size: .88rem; padding: .3rem 0; border-bottom: 1px solid var(--cb-rule-soft); }
+.cb-dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.25rem; margin: 0; }
+.cb-dl > dt { opacity: var(--cb-muted); }
+.cb-steps { display: flex; flex-direction: column; gap: .9rem; margin: 0; padding-left: 1.1rem; list-style: decimal; font-size: .92rem; line-height: 1.5; }
+
+/* ---- Small pieces -------------------------------------------------------- */
+.cb-icon { width: 1.1rem; height: 1.1rem; flex: none; color: var(--cb-accent); }
+/* Hidden on the screen, still read aloud. */
+.cb-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* A status dot; the status itself is in words next to it (.cb-sr when only the dot shows). */
+.cb-dot { display: inline-block; width: .5rem; height: .5rem; border-radius: var(--cb-r-full); background: currentColor; opacity: .45; flex: none; }
+.cb-dot.is-ok { background: var(--cb-success); opacity: 1; }
+.cb-dot.is-wait { background: var(--cb-warn); opacity: 1; }
+.cb-dot.is-bad { background: var(--cb-danger); opacity: 1; }
+
+/* The dashboard's "Needs you" (NeedsAttention). */
+.cb-attn { list-style: none; margin: 0; padding: 0; }
+.cb-attn-row { display: flex; align-items: center; gap: var(--cb-s-3); padding: .6rem 0; border-top: 1px solid var(--cb-rule); }
+.cb-attn-row:first-child { border-top: 0; padding-top: 0; }
+.cb-attn-row:last-child { padding-bottom: 0; }
+
+/* The membership card and the invitation's ticket and stub are drawn by the Foyer theme; elsewhere the page is as it was. */
+.cb-pass, .cb-ticket-venue, .cb-ticket-stub { display: none; }
+.cb-ticket-main { display: flex; flex-direction: column; gap: var(--cb-s-4); }
+
+/* A message from the admin, on top of a member's page (x-cb.banner). */
+.cb-banner { display: flex; gap: var(--cb-s-3); align-items: flex-start; padding: .9rem 1.1rem; border-radius: var(--cb-r-md);
+    border: 1px solid color-mix(in oklab, var(--cb-info) 45%, transparent); background: color-mix(in oklab, var(--cb-info) 12%, transparent); }
+.cb-banner-icon { width: 1.25rem; height: 1.25rem; flex: none; margin-top: .1rem; color: var(--cb-info); }
+.cb-banner-body { font-size: .92rem; line-height: 1.5; }
+.cb-banner-title { font-weight: 700; }
+
+/* A number with its label (x-cb.stat). */
+.cb-stat-label { opacity: var(--cb-muted); font-size: .8rem; }
+.cb-stat-value { font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cb-stat-value.is-long { font-size: 1.35rem; }
+
+/* How far along (x-cb.meter). */
+.cb-meter { height: .55rem; border-radius: var(--cb-r-full); background: var(--cb-fill); overflow: hidden; }
+.cb-meter.is-thin { height: 4px; border-radius: 4px; margin-top: .3rem; background: rgba(127, 127, 127, .3); }
+.cb-meter > div { height: 100%; background: var(--cb-accent); border-radius: inherit; }
+
+/* A poster (x-cb.poster); the rows and sizes are .clubarr-row / .clubarr-poster, which the themes style. */
+.cb-poster-ph { width: 100%; aspect-ratio: 2/3; border-radius: var(--cb-r-sm); background: var(--cb-fill);
+    display: flex; align-items: center; justify-content: center; padding: var(--cb-s-2); text-align: center; font-size: .8rem; font-weight: 600; }
+.cb-cover { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: .6rem; background: var(--cb-fill); }
+
+/* The greeting on an invitation. */
+.cb-quote { margin: 0; padding: .9rem 1rem; border-radius: var(--cb-r-md); border-left: 4px solid var(--cb-accent); background: rgba(127, 127, 127, .1); }
+.cb-quote blockquote { margin: 0; font-size: .95rem; line-height: 1.55; }
+.cb-quote figcaption { margin-top: .4rem; font-size: .82rem; opacity: var(--cb-muted); }
+
+/* The admin's own note on a member. */
+.cb-note { margin-top: var(--cb-s-3); padding: .6rem .75rem; border-radius: var(--cb-r-xs); background: var(--cb-note); font-size: .85rem; line-height: 1.5; }
+
+/* A link or code to copy. */
+.cb-code { font-family: ui-monospace, monospace; font-size: .85rem; word-break: break-all; padding: .6rem .75rem; border-radius: var(--cb-r-xs); background: rgba(127, 127, 127, .14); }
+.cb-qr { width: 12rem; background: #fff; border-radius: var(--cb-r-xs); padding: var(--cb-s-1); }
+
+/* A numbered step not done yet (admin: Getting started). */
+.cb-step-no { display: inline-flex; width: 1.25rem; height: 1.25rem; align-items: center; justify-content: center; border-radius: var(--cb-r-full);
+    background: var(--cb-step); color: #fff; font-size: .7rem; font-weight: 700; }
+.cb-step-done { opacity: var(--cb-faint); text-decoration: line-through; }
+
+/* Emoji reactions (x-club-reactions). */
+.cb-reactions { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+.cb-reaction { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .55rem; border-radius: var(--cb-r-full); font-size: .85rem; line-height: 1.6;
+    cursor: pointer; border: 1px solid rgba(127, 127, 127, .3); background: transparent; opacity: .55; }
+.cb-reaction.is-used { opacity: 1; }
+.cb-reaction.is-mine { opacity: 1; border-color: var(--cb-accent); background: color-mix(in oklab, var(--cb-accent) 22%, transparent); }
+.cb-reaction-count { font-weight: 600; }
+
+/* A conversation (x-ticket-thread): ours on one side, theirs on the other. */
+.cb-thread { display: flex; flex-direction: column; gap: .6rem; }
+.cb-bubble { max-width: min(100%, 38rem); border-radius: .9rem; padding: .6rem .85rem; align-self: flex-end;
+    background: var(--cb-fill-soft); border: 1px solid var(--cb-rule-strong); }
+.cb-bubble.is-staff { align-self: flex-start; background: color-mix(in oklab, var(--cb-accent) 14%, transparent); border-color: color-mix(in oklab, var(--cb-accent) 35%, transparent); }
+.cb-bubble-meta { font-size: .75rem; opacity: var(--cb-muted); margin-bottom: .2rem; }
+.cb-bubble-body { font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
+
+/* A comment thread under a club post. */
+.cb-replies { margin-top: var(--cb-s-3); padding-left: .9rem; border-left: 2px solid rgba(127, 127, 127, .25); display: flex; flex-direction: column; gap: .55rem; }
+
+/* Bars (x-bars): the heights are set per bar. */
+.cb-bars { display: flex; align-items: flex-end; gap: 2px; padding-top: var(--cb-s-1); }
+.cb-bar { flex: 1; min-width: 2px; background: var(--cb-accent); border-radius: 3px 3px 0 0; }
+.cb-bar.is-zero { opacity: .25; }
+.cb-bars-labels { display: flex; gap: 2px; font-size: .65rem; opacity: var(--cb-faint); margin-top: .2rem; }
+.cb-bars-labels > div { flex: 1; min-width: 2px; text-align: center; overflow: hidden; white-space: nowrap; }
+
+/* ---- The members' page (My access) ---------------------------------------- */
+/* Base shapes; Streaming and Midnight change them in their own files. */
+.clubarr-hero { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; padding: 1.4rem 1.5rem; border-radius: var(--cb-r-lg);
+    background: linear-gradient(135deg, color-mix(in oklab, var(--primary-600) 30%, transparent), color-mix(in oklab, var(--primary-400) 8%, transparent));
+    border: 1px solid color-mix(in oklab, var(--primary-500) 35%, transparent); }
+.clubarr-hero-title { font-size: clamp(1.4rem, 4vw, 2rem); font-weight: 800; line-height: 1.15; margin: 0; }
+.clubarr-hero-sub { opacity: .8; margin: .35rem 0 0; font-size: .95rem; }
+.clubarr-hero-sub.is-ended { color: rgb(239 68 68); }
+.clubarr-hero-apps { display: flex; flex-wrap: wrap; gap: .6rem; }
+.clubarr-hero > .clubarr-hero-more { position: absolute; top: .9rem; right: .9rem; z-index: 3; }
+.clubarr-row-title { font-weight: 700; font-size: 1.1rem; margin: 0 0 .6rem; }
+.clubarr-row { display: flex; gap: .8rem; overflow-x: auto; padding-bottom: var(--cb-s-2); scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+.clubarr-poster { flex: 0 0 clamp(6.75rem, 27vw, 9.5rem); margin: 0; scroll-snap-align: start; }
+.clubarr-poster img { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--cb-r-sm); background: var(--cb-fill); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+.clubarr-poster figcaption { font-size: .8rem; line-height: 1.25; margin-top: .35rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.clubarr-poster figcaption span { opacity: var(--cb-faint); }
+/* Small posters on an invitation. */
+.cb-mini-posters { display: flex; gap: .6rem; overflow-x: auto; padding-bottom: .4rem; scroll-snap-type: x mandatory; }
+.cb-mini-posters img { flex: 0 0 5.5rem; width: 5.5rem; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--cb-r-xs); background: var(--cb-fill); scroll-snap-align: start; }
+/* The hero of My statistics. */
+.cb-year { padding: 1.4rem 1.5rem; border-radius: var(--cb-r-lg);
+    background: linear-gradient(135deg, color-mix(in oklab, var(--primary-600) 35%, transparent), color-mix(in oklab, var(--primary-400) 8%, transparent)); }
+.cb-year-big { font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+    .clubarr-hero { padding: 1.1rem; }
+    .clubarr-hero-apps { width: 100%; }
+    .clubarr-hero-apps > * { flex: 1 1 100%; justify-content: center; }
+}
+
+/* The admin's Checks: long names wrap. */
+.cb-checks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cb-s-3); }
+.cb-checks > * { min-width: 0; }
+.cb-checks .fi-section-header-description, .cb-checks .fi-section-header-heading { overflow-wrap: anywhere; }

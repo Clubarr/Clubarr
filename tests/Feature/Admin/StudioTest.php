@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\AccountStatus;
+use App\Enums\ServerType;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\AuditLog;
+use App\Models\Invitation;
+use App\Models\MediaServer;
+use App\Models\User;
+use App\Services\InvitationMaker;
+use App\Services\InvitationProblem;
+use App\Services\Redeemer;
+use App\Services\SiteSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+class StudioTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function inertiaHeaders(): array
+    {
+        return ['X-Inertia' => 'true', 'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(Request::create('/')) ?? ''];
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->create(['is_admin' => true]);
+    }
+
+    private function server(string $name): MediaServer
+    {
+        return MediaServer::query()->create([
+            'name' => $name, 'url' => 'https://'.strtolower($name).'.example.test',
+            'type' => ServerType::Jellyfin, 'api_key' => 'sensitive-test-key', 'is_enabled' => true,
+        ]);
+    }
+
+    public function test_member_gets_only_their_own_accounts(): void
+    {
+        $this->admin();
+        $own = User::factory()->create();
+        $other = User::factory()->create();
+        $own->serverAccounts()->create(['media_server_id' => $this->server('Cinema')->id, 'status' => AccountStatus::Active]);
+        $other->serverAccounts()->create(['media_server_id' => $this->server('Private')->id, 'status' => AccountStatus::Active]);
+
+        $this->get('/home')->assertRedirect(route('filament.app.auth.login'));
+        $this->actingAs($own)->get('/admin/overview')->assertForbidden();
+        $this->get('/admin/overview/invitations')->assertForbidden();
+        $this->withHeaders($this->inertiaHeaders())->get('/home')->assertOk()
+            ->assertJsonPath('component', 'MemberHome')
+            ->assertJsonCount(1, 'props.accounts')
+            ->assertJsonPath('props.accounts.0.watch', 'https://cinema.example.test')
+            ->assertDontSee('sensitive-test-key')
+            ->assertDontSee('Private');
+    }
+
+    public function test_admin_overview_requires_existing_two_factor_setup(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->get('/admin/overview')->assertRedirect();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+
+        $this->withHeaders($this->inertiaHeaders())->get('/admin/overview')->assertOk()
+            ->assertJsonPath('component', 'AdminHome');
+    }
+
+    public function test_moderators_can_browse_members_without_receiving_server_configuration(): void
+    {
+        $fullAdmin = $this->admin();
+        $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        $member = User::factory()->create(['name' => 'A Member']);
+        $server = $this->server('Hidden');
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+
+        $this->actingAs($moderator)->withHeaders($this->inertiaHeaders())->get('/admin/overview')
+            ->assertOk()->assertJsonPath('props.servers', null)->assertJsonPath('props.urls.servers', null);
+        $this->get('/admin/overview/members')
+            ->assertOk()->assertJsonCount(1, 'props.records.data')->assertJsonPath('props.records.data.0.id', $member->id)
+            ->assertDontSee($fullAdmin->email);
+        $this->get('/admin/overview/servers')->assertForbidden();
+
+        $this->actingAs($fullAdmin)->get('/admin/overview/servers')
+            ->assertOk()->assertJsonPath('props.records.data.0.id', $server->id)
+            ->assertDontSee('sensitive-test-key')->assertDontSee('https://hidden.example.test');
+    }
+
+    public function test_invitation_uses_only_the_chosen_servers_libraries_and_audits_creation(): void
+    {
+        $admin = $this->admin();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $server = $this->server('Cinema');
+        $own = $server->libraries()->create(['external_id' => 'movie-id', 'name' => 'Movies']);
+        $other = $this->server('Other')->libraries()->create(['external_id' => 'private-id', 'name' => 'Other']);
+        $base = ['label' => 'Friends', 'server' => $server->id, 'expires' => 7, 'max_uses' => 3, 'access_days' => 30];
+        $this->actingAs($admin)->post('/admin/overview/invitations', $base + ['libraries' => [$other->id]])
+            ->assertSessionHasErrors('libraries');
+        $this->assertDatabaseCount('invitations', 0);
+        $this->post('/admin/overview/invitations', $base + ['libraries' => [$own->id]])
+            ->assertRedirect('/admin/overview/invitations')->assertSessionHas('inertia.flash_data.createdLink');
+
+        $invite = Invitation::query()->sole();
+        $this->assertSame(3, $invite->max_uses);
+        $this->assertSame(['movie-id'], $invite->libraryIdsFor($invite->mediaServers()->sole()));
+        $this->assertSame($admin->id, $invite->created_by);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'invitation.created']);
+        $this->withHeaders($this->inertiaHeaders())->get('/admin/overview/invitations?search=Friends')->assertOk()
+            ->assertJsonPath('component', 'Invitations')
+            ->assertJsonPath('props.invitations.data.0.name', 'Friends')
+            ->assertJsonMissingPath('props.invitations.data.0.code_secret');
+    }
+
+    public function test_admin_can_show_rotate_and_withdraw_a_link_without_revealing_it_in_the_list(): void
+    {
+        $admin = $this->admin();
+        $member = User::factory()->create();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $maker = app(InvitationMaker::class);
+        [$invite, $oldCode] = $maker->create(['label' => 'Friends', 'max_uses' => 3], [$this->server('Cinema')->id => ['library_ids' => null]], $admin);
+        $invite->increment('uses');
+        $url = '/admin/overview/invitations/'.$invite->id;
+
+        $this->actingAs($member)->post($url.'/link')->assertForbidden();
+        $this->post($url.'/rotate')->assertForbidden();
+        $this->post($url.'/withdraw')->assertForbidden();
+        $this->actingAs($admin)->withHeaders($this->inertiaHeaders())->get('/admin/overview/invitations')
+            ->assertOk()->assertDontSee($oldCode);
+        $this->post($url.'/link', ['status' => 'open'])
+            ->assertRedirect('/admin/overview/invitations?status=open')
+            ->assertSessionHas('inertia.flash_data.createdLink', InvitationMaker::link($oldCode));
+        $this->post($url.'/rotate')->assertRedirect()->assertSessionHas('inertia.flash_data.createdLink');
+        $fresh = $invite->fresh();
+        $newCode = $fresh->code();
+        $this->assertNotSame($oldCode, $newCode);
+        $this->assertNull(Invitation::findByCode($oldCode));
+        $this->assertSame(1, $fresh->uses);
+        try {
+            app(Redeemer::class)->redeem($invite, $member, null, 'member', null, null);
+            $this->fail('A request holding the old code must not redeem the rotated invitation.');
+        } catch (InvitationProblem) {
+            $this->assertSame(1, $invite->fresh()->uses);
+        }
+
+        $this->post($url.'/withdraw')->assertRedirect();
+        $this->post($url.'/withdraw')->assertRedirect();
+        $this->assertDatabaseCount('invitations', 1);
+        $this->assertNotNull($invite->fresh()->revoked_at);
+        $this->assertSame(1, AuditLog::query()->where('action', 'invitation.revoked')->count());
+        $this->get('/admin/overview/invitations?status=withdrawn')->assertOk()
+            ->assertJsonPath('props.invitations.data.0.state', 'Withdrawn')
+            ->assertJsonPath('props.invitations.data.0.showLink', null);
+    }
+
+    public function test_statistics_load_only_the_signed_in_members_history(): void
+    {
+        $this->admin();
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $server = $this->server('Cinema');
+        foreach ([$member, $other] as $user) {
+            $user->serverAccounts()->create(['media_server_id' => $server->id, 'status' => AccountStatus::Active, 'remote_id' => (string) $user->id]);
+        }
+        foreach ([[$member, 'My film'], [$other, 'Private film']] as [$user, $title]) {
+            Cache::put('clubarr:member-history:'.$user->id, ['plays' => [[
+                'started_at' => now()->toIso8601String(), 'duration_ms' => 3600000, 'media_type' => 'movie',
+                'media_title' => $title, 'device' => 'TV',
+            ]], 'resume' => []]);
+        }
+        $this->get('/home/statistics')->assertRedirect();
+        $headers = $this->inertiaHeaders() + [
+            'X-Inertia-Partial-Component' => 'MemberStats', 'X-Inertia-Partial-Data' => 'numbers',
+        ];
+        $this->actingAs($member)->withHeaders($headers)->get('/home/statistics')->assertOk()
+            ->assertJsonPath('props.numbers.month.titles.0.title', 'My film')
+            ->assertJsonPath('props.numbers.month.hours', 1)
+            ->assertJsonMissingPath('props.numbers.year.people')
+            ->assertDontSee('Private film');
+    }
+}
