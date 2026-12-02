@@ -15,6 +15,7 @@ use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -212,6 +213,15 @@ class AccessManager
         array_push($failed, ...app(FamilyUsers::class)->follow($user, 'remove'));
 
         return $failed;
+    }
+
+    public function refreshMemberPending(User $member): void
+    {
+        if (Cache::add('clubarr:pending-check:'.$member->id, 1, 60)) {
+            foreach ($member->serverAccounts()->with('mediaServer')->where('status', AccountStatus::Pending)->get() as $account) {
+                $this->refreshPending($account);
+            }
+        }
     }
 
     /** Pending Silo links and Plex shares that the member has taken in the meantime. */

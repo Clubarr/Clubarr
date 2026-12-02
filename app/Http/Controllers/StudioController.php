@@ -6,7 +6,6 @@ use App\Enums\AccountStatus;
 use App\Filament\Admin\Resources\Invitations\InvitationResource;
 use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
 use App\Filament\Admin\Resources\Users\UserResource;
-use App\Filament\App\Pages\MyStats;
 use App\Models\Announcement;
 use App\Models\Invitation;
 use App\Models\Maintenance;
@@ -24,7 +23,7 @@ use App\Support\AdminRole;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,11 +34,7 @@ class StudioController
     {
         /** @var User $member */
         $member = $request->user();
-        if (Cache::add('clubarr:pending-check:'.$member->id, 1, 60)) {
-            foreach ($member->serverAccounts()->with('mediaServer')->where('status', AccountStatus::Pending)->get() as $account) {
-                app(AccessManager::class)->refreshPending($account);
-            }
-        }
+        app(AccessManager::class)->refreshMemberPending($member);
 
         $hasAccess = $member->hasActiveAccess();
         $accounts = $member->serverAccounts()->with('mediaServer')->orderBy('id')->get()->map(
@@ -73,11 +68,21 @@ class StudioController
 
         return Inertia::render('MemberStats', StudioLayout::for($member, 'stats') + [
             'available' => $available,
-            'details' => $available ? MyStats::getUrl(panel: 'app') : null,
-            'numbers' => $available ? Inertia::defer(fn () => array_map(
-                fn (array $period) => array_intersect_key($period, array_flip(['hours', 'plays', 'days', 'hours_of_day', 'platforms', 'titles'])),
-                $history->overview($member),
-            )) : null,
+            'numbers' => $available ? Inertia::defer(function () use ($history, $member): array {
+                $periods = $history->overview($member);
+                $year = $periods['year'];
+                $day = array_search(max($year['weekdays']), $year['weekdays'], true);
+                $hour = array_search(max($year['hours_of_day']), $year['hours_of_day'], true);
+                $summary = [
+                    'firstDate' => $year['first'] === null ? null : Carbon::createFromTimestamp($year['first'])->translatedFormat('j F Y'),
+                    'favouriteDay' => $day === false ? null : Carbon::now()->startOfWeek(Carbon::MONDAY)->addDays($day - 1)->translatedFormat('l'),
+                    'favouriteHour' => $hour === false ? null : sprintf('%02d:00', $hour),
+                ];
+                $numbers = array_map(fn (array $period) => array_intersect_key($period, array_flip(['hours', 'plays', 'days', 'hours_of_day', 'platforms', 'titles'])), $periods);
+                $numbers['year'] += $summary;
+
+                return $numbers;
+            }) : null,
         ]);
     }
 

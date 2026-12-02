@@ -482,7 +482,7 @@ class Join extends SimplePage
         Notification::make()->title(__('Welcome! Here is how to start watching.'))->success()->send();
 
         // Get started shows the servers of this invitation only, not every server they have.
-        return redirect()->to(GetStarted::getUrl(['invitation' => $invitation->id], panel: 'app'));
+        return redirect()->to(route('filament.app.studio.start', ['invitation' => $invitation->id]));
     }
 
     /** Tells the visitor why, with the way onto the waiting list when a server is full. */

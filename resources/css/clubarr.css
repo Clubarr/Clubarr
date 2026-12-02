@@ -145,3 +145,12 @@ td:last-child { text-align: right; }
 .episode-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .45rem; border: 1px solid var(--line); border-radius: .65rem; max-height: 9rem; overflow: auto; }
 .editor .episode-picker label { display: flex; align-items: center; gap: .4rem; }
 textarea { font: inherit; padding: .55rem .65rem; border: 1px solid var(--quiet); background: var(--base); color: var(--foreground); border-radius: .55rem; resize: vertical; }
+
+.access-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem .85rem; margin: .2rem 0 .45rem; font-size: .88rem; }
+.access-details dt { color: var(--quiet); }
+.access-details dd { margin: 0; overflow-wrap: anywhere; }
+.access-poster-row { display: flex; gap: .8rem; overflow-x: auto; padding: 0 0 .55rem; margin: 0; list-style: none; }
+.access-poster-row li { flex: 0 0 8.5rem; overflow-wrap: anywhere; }
+.access-poster-row progress, .member-card progress { width: 100%; accent-color: var(--accent); }
+.club-actions, .club-comments { margin-top: .75rem; }
+.club-actions [aria-pressed="true"] { border-color: var(--accent); }

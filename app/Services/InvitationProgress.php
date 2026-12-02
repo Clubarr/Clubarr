@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\MyAccess;
 use App\Models\Invitation;
 use App\Models\InvitationProgress as Progress;
 use App\Models\MediaServer;
@@ -99,7 +98,7 @@ class InvitationProgress
             return false;
         }
         MemberRequests::tell($row->user, __('One step left'), __('You are almost in. Still to do: :what. Open your page to finish: :url', [
-            'what' => implode('; ', $state['waiting']), 'url' => MyAccess::getUrl(panel: 'app'),
+            'what' => implode('; ', $state['waiting']), 'url' => route('filament.app.studio.access'),
         ]));
         $row->forceFill(['reminded_at' => now()])->save();
         Audit::log('invitation.reminded_step', $row->invitation, ['user' => $row->user->email]);

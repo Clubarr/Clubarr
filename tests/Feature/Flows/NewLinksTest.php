@@ -7,7 +7,6 @@ use App\Enums\ServerType;
 use App\Filament\App\Pages\Apply;
 use App\Filament\App\Pages\GuestTicket;
 use App\Filament\App\Pages\Join;
-use App\Filament\App\Pages\MyAccess;
 use App\Models\AccessRequest;
 use App\Models\Invitation;
 use App\Models\MediaServer;
@@ -78,7 +77,7 @@ class NewLinksTest extends TestCase
         $account = ServerAccount::create(['user_id' => $anna->id, 'media_server_id' => $silo->id, 'status' => AccountStatus::Pending, 'claim_url' => 'http://silo.local/invite/OLD', 'claim_id' => '1']);
         $this->actingAs($anna);
 
-        Livewire::test(MyAccess::class)->callAction('newClaim', [], ['account' => $account->id])->assertNotified();
+        $this->post('/my-access/'.$account->id.'/claim')->assertRedirect('/my-access')->assertSessionHas('inertia.flash_data.notice');
         $this->assertNotSame('http://silo.local/invite/OLD', $account->fresh()->claim_url);
     }
 

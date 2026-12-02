@@ -4,7 +4,7 @@ import { Clock3, Film, MonitorPlay, Play } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, numbers: Object, available: Boolean, details: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, numbers: Object, available: Boolean });
 const range = ref('month');
 const stats = computed(() => props.numbers?.[range.value]);
 const bars = computed(() => Object.entries(range.value === 'month' ? stats.value?.days ?? {} : stats.value?.hours_of_day ?? [])
@@ -35,6 +35,14 @@ const max = computed(() => Math.max(0.1, ...bars.value.map(bar => bar.hours)));
                     <article class="surface metric"><Clock3 :size="20" /><strong>{{ stats.hours }} h</strong><span>Watch time</span></article>
                     <article class="surface metric"><Play :size="20" /><strong>{{ stats.plays }}</strong><span>Plays</span></article>
                 </div>
+                <section v-if="range === 'year' && stats.firstDate" class="surface section">
+                    <h2>Your viewing habits</h2>
+                    <p class="muted">Viewing history since {{ stats.firstDate }}</p>
+                    <ul class="lines">
+                        <li v-if="stats.favouriteDay"><strong>Favourite day</strong><span>{{ stats.favouriteDay }}</span></li>
+                        <li v-if="stats.favouriteHour"><strong>Favourite time</strong><span>{{ stats.favouriteHour }}</span></li>
+                    </ul>
+                </section>
                 <section class="surface section">
                     <h2>{{ range === 'month' ? 'Watch time per day' : 'When you watch' }}</h2>
                     <ol class="viewing-chart" :aria-label="range === 'month' ? 'Hours by date' : 'Hours by time of day'">
@@ -62,6 +70,5 @@ const max = computed(() => Math.max(0.1, ...bars.value.map(bar => bar.hours)));
                 </div>
             </template>
         </Deferred>
-        <p v-if="details"><a class="text-link" :href="details">Detailed viewing statistics</a></p>
     </AppShell>
 </template>

@@ -53,6 +53,18 @@ class WizardSteps
     }
 
     /**
+     * @param  list<int>|null  $serverIds
+     * @return Collection<int, array{id: int, title: string, server: string|null, html: string, buttonLabel: string|null, buttonUrl: string|null}>
+     */
+    public function forDisplay(User $member, ?array $serverIds = null): Collection
+    {
+        return $this->forMember($member, $serverIds)->map(fn (WizardStep $step) => [
+            'id' => $step->id, 'title' => $step->title, 'server' => $step->mediaServer?->name,
+            'html' => $step->html()->toHtml(), 'buttonLabel' => $step->button_label, 'buttonUrl' => $step->safeButtonUrl(),
+        ]);
+    }
+
+    /**
      * Ready-made steps for a server type, in English (the admin can change them).
      *
      * @return list<array{phase: string, title: string, body: string, button_label?: string, button_url?: string}>

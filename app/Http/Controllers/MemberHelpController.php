@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ServerAccount;
+use App\Models\Ticket;
+use App\Models\TicketMessage;
+use App\Models\User;
+use App\Services\Tickets;
+use App\Services\WizardSteps;
+use App\Support\StudioLayout;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+final class MemberHelpController
+{
+    public function show(Request $request, WizardSteps $guides): Response
+    {
+        /** @var User $member */
+        $member = $request->user();
+
+        return Inertia::render('MemberHelp', StudioLayout::for($member, 'help') + [
+            'guides' => $guides->forDisplay($member),
+            'tickets' => Ticket::where('user_id', $member->id)->with(['mediaServer', 'messages.author'])
+                ->latest('last_activity_at')->limit(30)->get()->map(fn (Ticket $ticket) => [
+                    'id' => $ticket->id, 'subject' => $ticket->subject, 'status' => Ticket::statuses()[$ticket->status],
+                    'closed' => $ticket->status === 'closed', 'category' => Ticket::categories()[$ticket->category],
+                    'date' => $ticket->created_at?->translatedFormat('j M Y'), 'server' => $ticket->mediaServer?->name,
+                    'replyUrl' => route('filament.app.studio.help.reply', $ticket), 'closeUrl' => route('filament.app.studio.help.close', $ticket),
+                    'messages' => $ticket->messages->map(fn (TicketMessage $message) => [
+                        'id' => $message->id, 'staff' => $message->from_staff, 'byMail' => $message->via === 'mail',
+                        'author' => $message->from_staff ? ($message->author->name ?? __('Us')) : $member->name,
+                        'date' => $message->created_at?->translatedFormat('j M, H:i'), 'body' => $message->body,
+                    ]),
+                ]),
+            'categories' => Arr::except(Ticket::categories(), 'application'),
+            'servers' => $member->serverAccounts()->with('mediaServer')->get()->map(fn (ServerAccount $account) => [
+                'id' => $account->media_server_id, 'name' => $account->mediaServer->name,
+            ]),
+            'storeUrl' => route('filament.app.studio.help.store'),
+        ]);
+    }
+
+    public function store(Request $request, Tickets $tickets): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $data = $request->validate([
+            'category' => ['required', Rule::in(array_keys(Arr::except(Ticket::categories(), 'application')))],
+            'server' => ['nullable', 'integer', Rule::in($member->serverAccounts()->pluck('media_server_id')->all())],
+            'subject' => ['required', 'string', 'max:150'],
+            'body' => ['required', 'string', 'max:4000'],
+        ]);
+
+        $tickets->open($member, $data['category'], $data['subject'], $data['body'], isset($data['server']) ? (int) $data['server'] : null);
+        Inertia::flash('notice', __('Thanks! We have got it and will answer here (and by mail).'));
+
+        return to_route('filament.app.studio.help');
+    }
+
+    public function reply(Request $request, Ticket $ticket, Tickets $tickets): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        abort_unless($ticket->user_id === $member->id, 404);
+        $data = $request->validate(['body' => ['required', 'string', 'max:4000']]);
+
+        $tickets->reply($ticket, $member, $data['body'], false);
+        Inertia::flash('notice', __('Sent.'));
+
+        return to_route('filament.app.studio.help');
+    }
+
+    public function close(Request $request, Ticket $ticket, Tickets $tickets): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        abort_unless($ticket->user_id === $member->id, 404);
+        if ($ticket->status !== 'closed') {
+            $tickets->close($ticket, $member);
+        }
+
+        return to_route('filament.app.studio.help');
+    }
+}

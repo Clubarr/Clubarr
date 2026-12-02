@@ -5,17 +5,19 @@ namespace App\Providers\Filament;
 use App\Filament\App\Pages\Apply;
 use App\Filament\App\Pages\ClaimAccount;
 use App\Filament\App\Pages\GuestTicket;
-use App\Filament\App\Pages\Help;
 use App\Filament\App\Pages\InviteFriend;
 use App\Filament\App\Pages\Join;
 use App\Filament\App\Pages\JoinWaitlist;
-use App\Filament\App\Pages\MyAccess;
-use App\Filament\App\Pages\MyStats;
 use App\Filament\App\Pages\Setup;
 use App\Filament\Pages\Auth\Profile;
 use App\Http\Controllers\DiscordLinkController;
 use App\Http\Controllers\MediaImageController;
 use App\Http\Controllers\MediaRequestsController;
+use App\Http\Controllers\MemberAccessController;
+use App\Http\Controllers\MemberClubController;
+use App\Http\Controllers\MemberHelpController;
+use App\Http\Controllers\MemberStartController;
+use App\Http\Controllers\MemberWishesController;
 use App\Http\Controllers\PlexReturnController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\SingleSignOnController;
@@ -25,8 +27,10 @@ use App\Http\Middleware\ShowLandingPage;
 use App\Models\User;
 use App\Services\Applications;
 use App\Services\Branding;
+use App\Services\MemberHistory;
 use App\Services\MemberInvites;
 use App\Services\Requests;
+use App\Services\Wishes;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
@@ -64,12 +68,19 @@ class AppPanelProvider extends PanelProvider
             ->navigationItems([
                 NavigationItem::make('studio-home')->label(fn () => __('Home'))->icon('heroicon-o-squares-2x2')->sort(-10)
                     ->url(fn () => route('filament.app.studio.home')),
+                NavigationItem::make('studio-access')->label(fn () => __('My access'))->icon('heroicon-o-play-circle')->sort(0)
+                    ->url(fn () => route('filament.app.studio.access')),
                 NavigationItem::make('my-statistics')->label(fn () => __('My statistics'))->icon('heroicon-o-chart-bar')->sort(20)
                     ->url(fn () => route('filament.app.studio.stats'))
-                    ->visible(fn () => MyStats::canAccess()),
+                    ->visible(fn () => ($user = auth()->user()) instanceof User && app(MemberHistory::class)->available($user)),
                 NavigationItem::make('requests')->label(fn () => __('Requests'))->icon('heroicon-o-sparkles')->sort(30)
                     ->url(fn () => route('filament.app.studio.requests'))
                     ->visible(fn () => ($u = auth()->user()) instanceof User && app(Requests::class)->availableFor($u)),
+                NavigationItem::make('studio-club')->label(fn () => __('Club'))->icon('heroicon-o-chat-bubble-left-right')->sort(32)
+                    ->url(fn () => route('filament.app.studio.club')),
+                NavigationItem::make('studio-wishes')->label(fn () => __('Wishes'))->icon('heroicon-o-star')->sort(35)
+                    ->url(fn () => route('filament.app.studio.wishes'))
+                    ->visible(fn () => Wishes::enabled()),
                 NavigationItem::make('my-page')->label(fn () => __('My page'))->icon('heroicon-o-user-circle')->sort(90)
                     ->url(fn () => Filament::getPanel('app')->getProfileUrl())
                     ->isActiveWhen(fn () => request()->routeIs('filament.app.auth.profile')),
@@ -77,14 +88,13 @@ class AppPanelProvider extends PanelProvider
             ->userMenuItems([
                 'profile' => fn (Action $action) => $action->label(__('My page')),
                 'stats' => Action::make('stats')->label(fn () => __('My statistics'))->icon('heroicon-o-chart-bar')->url(fn () => route('filament.app.studio.stats'))
-                    ->visible(fn () => MyStats::canAccess()),
+                    ->visible(fn () => ($user = auth()->user()) instanceof User && app(MemberHistory::class)->available($user)),
                 'invite' => Action::make('invite')->label(fn () => __('Invite a friend'))->icon('heroicon-o-user-plus')->url(fn () => InviteFriend::getUrl(panel: 'app'))
                     ->visible(fn () => ($u = auth()->user()) instanceof User && MemberInvites::allowed($u)),
-                'help' => Action::make('help')->label(fn () => __('Help'))->icon('heroicon-o-lifebuoy')->url(fn () => Help::getUrl(panel: 'app')),
+                'help' => Action::make('help')->label(fn () => __('Help'))->icon('heroicon-o-lifebuoy')->url(fn () => route('filament.app.studio.help')),
                 'admin' => Action::make('admin')->label(fn () => __('Admin'))->icon('heroicon-o-shield-check')->url(fn () => url('/admin'))
                     ->visible(fn () => (bool) auth()->user()?->is_admin),
             ])
-            ->pages([MyAccess::class])
             ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\Filament\App\Pages')
             ->routes(function () {
                 Route::get('/join/{code?}', Join::class)->name('join')->where('code', '[A-Za-z0-9\-]{1,80}');
@@ -109,7 +119,29 @@ class AppPanelProvider extends PanelProvider
                 Route::get('/', [StudioController::class, 'member'])->middleware(HandleInertiaRequests::class)->name('studio.home');
                 Route::redirect('/home', '/');
                 Route::redirect('/home/statistics', '/my-stats');
+                Route::redirect('/my-stats/details', '/my-stats');
                 Route::middleware(HandleInertiaRequests::class)->group(function () {
+                    Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
+                    Route::post('/my-access/{account}/password', [MemberAccessController::class, 'password'])->middleware('throttle:5,60,studio-access-password')->name('studio.access.password');
+                    Route::post('/my-access/{account}/claim', [MemberAccessController::class, 'claim'])->middleware('throttle:3,60,studio-access-claim')->name('studio.access.claim');
+                    Route::post('/my-access/link', [MemberAccessController::class, 'link'])->middleware('throttle:5,60,studio-access-link')->name('studio.access.link');
+                    Route::post('/my-access/extension', [MemberAccessController::class, 'extension'])->middleware('throttle:5,60,studio-access-extension')->name('studio.access.extension');
+                    Route::post('/my-access/events/{night}', [MemberAccessController::class, 'attendance'])->middleware('throttle:20,1,studio-access-attendance')->name('studio.access.attendance');
+                    Route::get('/get-started', [MemberStartController::class, 'show'])->name('studio.start');
+                    Route::get('/help', [MemberHelpController::class, 'show'])->name('studio.help');
+                    Route::post('/help', [MemberHelpController::class, 'store'])->middleware('throttle:5,60,studio-help-store')->name('studio.help.store');
+                    Route::post('/help/{ticket}/reply', [MemberHelpController::class, 'reply'])->middleware('throttle:10,60,studio-help-reply')->name('studio.help.reply');
+                    Route::post('/help/{ticket}/close', [MemberHelpController::class, 'close'])->middleware('throttle:20,1,studio-help-close')->name('studio.help.close');
+                    Route::get('/club', [MemberClubController::class, 'show'])->name('studio.club');
+                    Route::post('/club/posts', [MemberClubController::class, 'store'])->middleware('throttle:10,1440,studio-club-store')->name('studio.club.store');
+                    Route::post('/club/posts/{post}/comments', [MemberClubController::class, 'comment'])->middleware('throttle:40,1440,studio-club-comment')->name('studio.club.comment');
+                    Route::delete('/club/posts/{post}', [MemberClubController::class, 'delete'])->middleware('throttle:20,1,studio-club-delete')->name('studio.club.delete');
+                    Route::post('/club/posts/{post}/report', [MemberClubController::class, 'reportPost'])->middleware('throttle:20,1440,studio-club-report')->name('studio.club.report');
+                    Route::post('/club/reactions/{type}/{subject}', [MemberClubController::class, 'react'])->middleware('throttle:120,60,studio-club-react')->name('studio.club.react');
+                    Route::post('/club/wishes/{wish}/vote', [MemberClubController::class, 'vote'])->middleware('throttle:60,60,studio-club-vote')->name('studio.club.vote');
+                    Route::get('/wishes', [MemberWishesController::class, 'show'])->name('studio.wishes');
+                    Route::post('/wishes', [MemberWishesController::class, 'store'])->middleware('throttle:5,1440,studio-wishes-store')->name('studio.wishes.store');
+                    Route::post('/wishes/{wish}/vote', [MemberWishesController::class, 'vote'])->middleware('throttle:60,60,studio-wishes-vote')->name('studio.wishes.vote');
                     Route::get('/requests', [MediaRequestsController::class, 'requests'])->middleware('throttle:30,1')->name('studio.requests');
                     Route::get('/requests/quote', [MediaRequestsController::class, 'quoteRequest'])->middleware('throttle:30,1')->name('studio.requests.quote');
                     Route::post('/requests', [MediaRequestsController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');

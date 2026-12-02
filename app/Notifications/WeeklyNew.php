@@ -2,7 +2,6 @@
 
 namespace App\Notifications;
 
-use App\Filament\App\Pages\MyAccess;
 use App\Services\SiteSettings;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -29,7 +28,7 @@ class WeeklyNew extends Notification
             $mail->line('• '.$item['title'].($item['year'] ? ' ('.$item['year'].')' : ''));
         }
 
-        return $mail->action(__('Go to my page'), MyAccess::getUrl(panel: 'app'))
+        return $mail->action(__('Go to my page'), route('filament.app.studio.access'))
             ->line(__('You get this because you turned it on. Turn it off on your page.'));
     }
 }

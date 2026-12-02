@@ -6,8 +6,6 @@ use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\ExtensionRequests\Pages\ListExtensionRequests;
 use App\Filament\Admin\Resources\Tickets\Pages\ViewTicket;
-use App\Filament\App\Pages\Help;
-use App\Filament\App\Pages\MyAccess;
 use App\Filament\Pages\Auth\Profile;
 use App\Models\ExtensionRequest;
 use App\Models\MediaServer;
@@ -54,7 +52,7 @@ class MemberRequestsTest extends TestCase
 
     private function asMember(): void
     {
-        $this->actingAs($this->anna);
+        $this->actingAs($this->anna)->flushSession();
         Filament::setCurrentPanel('app');
     }
 
@@ -68,8 +66,8 @@ class MemberRequestsTest extends TestCase
     {
         Notification::fake();
         $this->asMember();
-        Livewire::test(MyAccess::class)->callAction('askForTime', ['note' => 'Please!'])->assertNotified();
-        Livewire::test(MyAccess::class)->assertActionHidden('askForTime'); // one at a time
+        $this->post('/my-access/extension', ['note' => 'Please!'])->assertRedirect('/my-access');
+        $this->memberAccess()->assertJsonPath('props.extensionUrl', null)->assertJsonPath('props.extensionPending', true); // one at a time
 
         $this->asAdmin();
         $request = ExtensionRequest::sole();
@@ -85,10 +83,10 @@ class MemberRequestsTest extends TestCase
         Queue::fake();
         $other = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Not hers', 'url' => 'http://x.local', 'api_key' => 'k']);
         $this->asMember();
-        Livewire::test(Help::class)->callAction('report', ['category' => 'playback', 'server' => $other->id, 'subject' => 'x', 'body' => 'y'])->assertHasActionErrors(['server']);
+        $this->post('/help', ['category' => 'playback', 'server' => $other->id, 'subject' => 'x', 'body' => 'y'])->assertSessionHasErrors(['server']);
         $this->assertNull(app(Tickets::class)->open($this->anna, 'playback', 'x', 'y', $other->id)->media_server_id); // not one of her servers
         Ticket::query()->delete();
-        Livewire::test(Help::class)->callAction('report', ['category' => 'playback', 'server' => $this->server->id, 'subject' => 'Dune won\'t play', 'body' => 'Spinner forever']);
+        $this->post('/help', ['category' => 'playback', 'server' => $this->server->id, 'subject' => 'Dune won\'t play', 'body' => 'Spinner forever']);
         $ticket = Ticket::sole();
         $this->assertSame([$this->server->id, 'open'], [$ticket->media_server_id, $ticket->status]);
 
@@ -98,13 +96,15 @@ class MemberRequestsTest extends TestCase
         $this->assertSame(['answered', $this->admin->id], [$ticket->fresh()->status, $ticket->fresh()->assigned_to]);
 
         $this->asMember();
-        Livewire::test(Help::class)->assertSee('Fixed it, try again')->callAction('answer', ['body' => 'Works now, thanks'], ['ticket' => $ticket->id]);
+        $this->studio('/help', 'MemberHelp')->assertJsonPath('props.tickets.0.messages.1.body', 'Fixed it, try again');
+        $this->post("/help/{$ticket->id}/reply", ['body' => 'Works now, thanks'])->assertRedirect('/help');
         $this->assertSame(['open', 3], [$ticket->fresh()->status, $ticket->messages()->count()]);
 
         $bo = User::create(['name' => 'Bo', 'email' => 'bo@example.com', 'password' => 'x']);
-        $this->actingAs($bo);
+        $this->actingAs($bo)->flushSession();
         Filament::setCurrentPanel('app');
-        Livewire::test(Help::class)->assertDontSee('Dune')->callAction('answer', ['body' => 'Not mine'], ['ticket' => $ticket->id]);
+        $this->studio('/help', 'MemberHelp')->assertJsonCount(0, 'props.tickets');
+        $this->post("/help/{$ticket->id}/reply", ['body' => 'Not mine'])->assertNotFound();
         $this->assertSame(3, $ticket->messages()->count());
     }
 

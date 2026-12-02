@@ -61,7 +61,7 @@ class WizardTest extends TestCase
         $anna = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
         ServerAccount::create(['user_id' => $anna->id, 'media_server_id' => $this->server->id, 'remote_id' => 'a1', 'remote_username' => 'anna', 'status' => AccountStatus::Active]);
         $this->actingAs($anna)->get('/get-started')->assertOk()->assertSee('Get the Jellyfin app')->assertSee('Tips for the best experience');
-        $this->get('/help')->assertOk()->assertSee('Guides')->assertSee('Get the Jellyfin app');
+        $this->studio('/help', 'MemberHelp')->assertJsonPath('props.guides.0.title', 'Get the Jellyfin app');
     }
 
     public function test_a_bundle_replaces_the_standard_steps_and_text_is_never_html(): void

@@ -3,7 +3,7 @@
     @if ($stats !== null)
         <x-cb.stats class="cb-grid" style="--cb-min:9rem;gap:.75rem" :long="true"
             :items="[[__('Watched, 7 days'), __(':hours h', ['hours' => $stats['hours7']])], [__('Watched, 30 days'), __(':hours h', ['hours' => $stats['hours30']])], [__('Plays, 30 days'), $stats['plays30']], [__('Most watched this year'), $stats['top'] ?? '—']]" />
-        @if (\App\Filament\App\Pages\MyStats::canAccess())
+        @if (app(\App\Services\MemberHistory::class)->available(auth()->user()))
             <div><x-filament::link :href="route('filament.app.studio.stats')" icon="heroicon-m-chart-bar">{{ __('All my numbers: your year, when you watch') }}</x-filament::link></div>
         @endif
     @else

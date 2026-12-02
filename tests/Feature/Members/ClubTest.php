@@ -5,8 +5,6 @@ namespace Tests\Feature\Members;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\Wishes\Pages\ListWishes;
-use App\Filament\App\Pages\MyAccess;
-use App\Filament\App\Pages\Wishes;
 use App\Models\MediaServer;
 use App\Models\PushSubscription;
 use App\Models\ServerAccount;
@@ -55,7 +53,7 @@ class ClubTest extends TestCase
 
     private function as(User $user, string $panel = 'app'): void
     {
-        $this->actingAs($user);
+        $this->actingAs($user)->flushSession();
         Filament::setCurrentPanel($panel);
     }
 
@@ -63,18 +61,19 @@ class ClubTest extends TestCase
     {
         Notification::fake();
         $this->as($this->anna);
-        Livewire::test(Wishes::class)->callAction('wish', ['title' => 'Dune:  Part Two', 'note' => 'In 4K?']);
+        $this->post('/wishes', ['title' => 'Dune:  Part Two', 'note' => 'In 4K?']);
         $wish = Wish::sole();
         $this->assertSame(['Dune: Part Two', 1], [$wish->title, $wish->votes]);
 
         $this->as($this->bo);
-        Livewire::test(Wishes::class)->assertSee('Dune: Part Two')->callAction(TestAction::make('vote')->arguments(['wish' => $wish->id]));
+        $this->get('/wishes')->assertOk()->assertSee('Dune: Part Two');
+        $this->post('/wishes/'.$wish->id.'/vote', ['on' => true])->assertRedirect('/wishes');
         $this->assertSame(2, $wish->fresh()->votes);
-        Livewire::test(Wishes::class)->callAction('wish', ['title' => 'dune: part two']); // the same wish: one more vote, not a new one
+        $this->post('/wishes', ['title' => 'dune: part two']); // the same wish: one more vote, not a new one
         $this->assertSame([1, 2], [Wish::count(), $wish->fresh()->votes]);
-        Livewire::test(Wishes::class)->callAction(TestAction::make('vote')->arguments(['wish' => $wish->id])); // takes it back
+        $this->post('/wishes/'.$wish->id.'/vote', ['on' => false])->assertRedirect('/wishes');
         $this->assertSame(1, $wish->fresh()->votes);
-        Livewire::test(Wishes::class)->callAction(TestAction::make('vote')->arguments(['wish' => $wish->id]));
+        $this->post('/wishes/'.$wish->id.'/vote', ['on' => true])->assertRedirect('/wishes');
 
         $this->as($this->admin, 'admin');
         Livewire::test(ListWishes::class)->assertCanSeeTableRecords([$wish])
@@ -83,8 +82,8 @@ class ClubTest extends TestCase
         Notification::assertSentTo([$this->anna, $this->bo], MemberNote::class);
 
         $this->as($this->anna);
-        Livewire::test(MyAccess::class)->assertSee('Dune: Part Two was wished for and is on the server now');
-        Livewire::test(Wishes::class)->callAction(TestAction::make('vote')->arguments(['wish' => $wish->id])); // decided: no more votes
+        $this->memberAccess(highlights: true)->assertSee('Dune: Part Two was wished for and is on the server now');
+        $this->post('/wishes/'.$wish->id.'/vote', ['on' => true])->assertRedirect('/wishes'); // decided: no more votes
         $this->assertSame(2, $wish->fresh()->votes);
 
         app(SiteSettings::class)->set(['wishes_enabled' => '0']);
@@ -95,7 +94,7 @@ class ClubTest extends TestCase
     {
         $this->bo->forceFill(['name' => 'Zebulon Quist'])->save();
         $this->as($this->anna);
-        Livewire::test(MyAccess::class)->assertSee('1 new member this week')->assertDontSee('Zebulon');
+        $this->memberAccess(highlights: true)->assertSee('1 new member this week')->assertDontSee('Zebulon');
     }
 
     public function test_push_only_to_real_push_services_and_the_words_are_fetched_with_the_members_sign_in(): void

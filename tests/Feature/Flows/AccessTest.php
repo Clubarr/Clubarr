@@ -4,7 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\MyAccess;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
@@ -16,7 +15,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class AccessTest extends TestCase
@@ -58,11 +56,11 @@ class AccessTest extends TestCase
 
         $this->actingAs($attacker);
         Queue::fake(); // the page's own history refresh is queued, not a call here
-        Livewire::test(MyAccess::class)->callAction('changePassword', [], ['account' => $victim->id]);
+        $this->post('/my-access/'.$victim->id.'/password')->assertNotFound();
         Http::assertNothingSent();
 
-        Livewire::test(MyAccess::class)
-            ->callAction('changePassword', ['password' => 'Own-new-pass-1', 'password_confirmation' => 'Own-new-pass-1'], ['account' => $own->id]);
+        $this->post('/my-access/'.$own->id.'/password', ['password' => 'Own-new-pass-1', 'password_confirmation' => 'Own-new-pass-1'])
+            ->assertRedirect('/my-access');
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/Users/a1/Password') && $r['NewPw'] === 'Own-new-pass-1');
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'v1'));
     }

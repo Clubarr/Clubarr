@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Filament\App\Pages\MyAccess;
 use App\Integrations\Discord;
 use App\MediaServers\MediaServerException;
 use App\Models\User;
@@ -38,7 +37,7 @@ class DiscordLinkController
         if ($expected === '' || ! hash_equals($expected, (string) $request->query('state', '')) || ! is_string($request->query('code'))) {
             Notification::make()->title(__('Discord was not linked. Please try again.'))->danger()->send();
 
-            return redirect()->to(MyAccess::getUrl(panel: 'app'));
+            return redirect()->to(route('filament.app.studio.access'));
         }
         /** @var User $user */
         $user = Auth::user();
@@ -47,19 +46,19 @@ class DiscordLinkController
         } catch (MediaServerException $e) {
             Notification::make()->title($e->getMessage())->danger()->send();
 
-            return redirect()->to(MyAccess::getUrl(panel: 'app'));
+            return redirect()->to(route('filament.app.studio.access'));
         }
         if (User::where('discord_id', $id)->whereKeyNot($user->id)->exists()) {
             Notification::make()->title(__('That Discord account is linked to someone else.'))->danger()->send();
 
-            return redirect()->to(MyAccess::getUrl(panel: 'app'));
+            return redirect()->to(route('filament.app.studio.access'));
         }
         $user->forceFill(['discord_id' => $id, 'discord_username' => mb_substr($name, 0, 100)])->save();
         Audit::log('discord.linked', $user, ['discord' => $name]);
         app(DiscordSync::class)->sync($user);
         Notification::make()->title(__('Discord is linked.'))->success()->send();
 
-        return redirect()->to(MyAccess::getUrl(panel: 'app'));
+        return redirect()->to(route('filament.app.studio.access'));
     }
 
     public function disconnect(): RedirectResponse
@@ -79,6 +78,6 @@ class DiscordLinkController
             Audit::log('discord.unlinked', $user);
         }
 
-        return redirect()->to(MyAccess::getUrl(panel: 'app'));
+        return redirect()->to(route('filament.app.studio.access'));
     }
 }

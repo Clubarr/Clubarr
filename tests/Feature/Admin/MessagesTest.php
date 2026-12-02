@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\Announcements\Pages\CreateAnnouncement;
-use App\Filament\App\Pages\MyAccess;
 use App\Models\Announcement;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -67,14 +66,16 @@ class MessagesTest extends TestCase
 
         Filament::setCurrentPanel('app');
         $this->actingAs($anna);
-        Livewire::test(MyAccess::class)->assertSee('Down tonight')->assertSee('&lt;b&gt;Sorry&lt;/b&gt;', false)->assertDontSee('<b>Sorry</b>', false);
-        $this->actingAs($bo);
-        Livewire::test(MyAccess::class)->assertDontSee('Down tonight');
+        $this->memberAccess()->assertJsonPath('props.announcements.0.title', 'Down tonight')
+            ->assertJsonPath('props.announcements.0.body', "From 22 to 23.\n\n<b>Sorry</b>");
+        $this->actingAs($bo)->flushSession();
+        $this->memberAccess()->assertJsonCount(0, 'props.announcements');
 
         $this->travel(2)->days();
-        $this->actingAs($anna);
+        $this->actingAs($anna)->flushSession();
         // The banner has ended; the message is still listed under "In the club".
-        Livewire::test(MyAccess::class)->assertDontSee('From 22 to 23.')->assertSee('Message: Down tonight');
+        $this->memberAccess()->assertJsonCount(0, 'props.announcements');
+        $this->memberAccess(highlights: true)->assertSee('Message: Down tonight');
     }
 
     public function test_mail_is_off_when_mail_is_not_set_up_whatever_the_browser_sends(): void

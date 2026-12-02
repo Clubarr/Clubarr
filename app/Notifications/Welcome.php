@@ -2,7 +2,6 @@
 
 namespace App\Notifications;
 
-use App\Filament\App\Pages\MyAccess;
 use App\Services\MailTexts;
 use App\Services\SiteSettings;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -24,6 +23,6 @@ class Welcome extends Notification
         return MailTexts::apply($mail, 'welcome', ['name' => (string) $notifiable->name, 'site' => $site],
             __('Welcome to :site', ['site' => $site]),
             [__('Your account is ready. On your page you see your servers, how to open them, and your user name.')])
-            ->action(__('Go to my page'), MyAccess::getUrl(panel: 'app'));
+            ->action(__('Go to my page'), route('filament.app.studio.access'));
     }
 }

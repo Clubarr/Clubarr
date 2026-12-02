@@ -2,7 +2,6 @@
 
 namespace App\Notifications;
 
-use App\Filament\App\Pages\MyAccess;
 use App\Services\MailTexts;
 use App\Services\SiteSettings;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -25,6 +24,6 @@ class AccessEndingSoon extends Notification
         return MailTexts::apply($mail, 'ending_soon', ['name' => (string) $notifiable->name, 'site' => $site, 'date' => $date],
             __('Your access to :site ends soon', ['site' => $site]),
             [__('Your access ends on :date. Want to keep watching? Ask the person who invited you.', ['date' => $date])])
-            ->action(__('Go to my page'), MyAccess::getUrl(panel: 'app'));
+            ->action(__('Go to my page'), route('filament.app.studio.access'));
     }
 }

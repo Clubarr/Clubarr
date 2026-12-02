@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Filament\App\Pages\Help;
 use App\Models\AccessRequest;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
@@ -92,7 +91,7 @@ class Tickets
     {
         $subject = __('Answer: :subject', ['subject' => $ticket->subject]).' '.$ticket->mailTag();
         if ($ticket->user !== null) {
-            MemberRequests::tell($ticket->user, $subject, $message->body."\n\n".__('Answer on your Help page: :url', ['url' => Help::getUrl(panel: 'app')]));
+            MemberRequests::tell($ticket->user, $subject, $message->body."\n\n".__('Answer on your Help page: :url', ['url' => route('filament.app.studio.help')]));
 
             return;
         }

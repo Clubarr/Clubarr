@@ -4,7 +4,6 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\MyAccess;
 use App\Models\Challenge;
 use App\Models\MediaServer;
 use App\Models\MovieNight;
@@ -19,7 +18,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /** Movie nights and challenges on members' page. */
@@ -50,7 +48,8 @@ class EventsTest extends TestCase
         app(SiteSettings::class)->set(['mail_enabled' => '1']);
         $night = MovieNight::create(['title' => 'Dune', 'starts_at' => now()->addMinutes(90), 'note' => 'Popcorn!']);
 
-        Livewire::test(MyAccess::class)->assertSee('Movie night: Dune')->callAction('coming', [], ['night' => $night->id]);
+        $this->memberAccess(highlights: true)->assertJsonPath('props.highlights.events.0.title', 'Dune');
+        $this->post('/my-access/events/'.$night->id, ['coming' => true])->assertRedirect('/my-access');
         $this->assertSame([$this->anna->id], $night->attendees()->pluck('users.id')->all());
 
         Artisan::call('clubarr:check-access');
@@ -68,6 +67,7 @@ class EventsTest extends TestCase
             ['started_at' => now()->subDays(9)->toIso8601String(), 'media_type' => 'movie', 'media_title' => 'Before it began', 'duration_ms' => 1],
         ]], 600);
 
-        Livewire::test(MyAccess::class)->assertSee('3 films this month')->assertSee('2 of 3 films');
+        $this->memberAccess(highlights: true)->assertJsonPath('props.highlights.challenges.0.title', '3 films this month')
+            ->assertJsonPath('props.highlights.challenges.0.progress', 2)->assertJsonPath('props.highlights.challenges.0.target', 3);
     }
 }

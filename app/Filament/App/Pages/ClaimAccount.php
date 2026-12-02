@@ -149,6 +149,6 @@ class ClaimAccount extends SimplePage
             session()->regenerate();
         }
 
-        return redirect()->to(MyAccess::getUrl(panel: 'app'));
+        return redirect()->to(route('filament.app.studio.access'));
     }
 }

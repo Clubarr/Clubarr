@@ -4,7 +4,6 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\MyAccess;
 use App\Jobs\RefreshMemberHistory;
 use App\Models\Library;
 use App\Models\MediaServer;
@@ -16,7 +15,6 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class NewOnServersTest extends TestCase
@@ -95,7 +93,8 @@ class NewOnServersTest extends TestCase
         Queue::fake();
 
         $this->actingAs($anna);
-        Livewire::test(MyAccess::class)->assertSee('Hi Anna')->assertSee('Open Home')->assertDontSee('New on the server');
+        $this->memberAccess()->assertJsonPath('props.viewer.name', 'Anna Berg')->assertJsonPath('props.accounts.0.name', 'Home');
+        $this->memberAccess(highlights: true)->assertDontSee('New on the server');
         Http::assertNothingSent();
         // Their own history (no Tracearr) is fetched on the queue, once.
         Queue::assertPushed(RefreshMemberHistory::class, 1);

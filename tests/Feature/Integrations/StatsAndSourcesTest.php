@@ -5,7 +5,6 @@ namespace Tests\Feature\Integrations;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Pages\Stats;
-use App\Filament\App\Pages\MyStats;
 use App\Integrations\Tautulli;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaServer;
@@ -77,7 +76,8 @@ class StatsAndSourcesTest extends TestCase
 
         $this->actingAs($this->anna);
         Filament::setCurrentPanel('app');
-        Livewire::test(MyStats::class)->assertSee('Dune')->assertDontSee('Other'); // only her own plays
+        $this->studio('/my-stats', 'MemberStats', 'numbers')
+            ->assertOk()->assertSee('Dune')->assertDontSee('Other'); // only her own plays
     }
 
     public function test_coming_soon_reads_sonarr_and_radarr_and_only_tmdb_posters(): void

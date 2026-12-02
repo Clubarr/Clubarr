@@ -1,10 +1,10 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, LogOut, PanelsTopLeft, Plug, Server, Sparkles, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, LogOut, MessagesSquare, PanelsTopLeft, Plug, Server, Sparkles, Star, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
-const admin = computed(() => !['home', 'requests', 'stats'].includes(props.current));
+const admin = computed(() => !['home', 'access', 'requests', 'stats', 'wishes', 'club', 'help'].includes(props.current));
 const nav = computed(() => admin.value
     ? [
         { key: 'overview', label: 'Overview', icon: Gauge, url: props.urls.overview, inertia: true },
@@ -18,10 +18,12 @@ const nav = computed(() => admin.value
     ]
     : [
         { key: 'home', label: 'Home', icon: House, url: props.urls.home, inertia: true },
-        { key: 'access', label: 'My access', icon: Clapperboard, url: props.urls.access },
+        { key: 'access', label: 'My access', icon: Clapperboard, url: props.urls.access, inertia: true },
         ...(props.urls.requests ? [{ key: 'requests', label: 'Requests', icon: Sparkles, url: props.urls.requests, inertia: true }] : []),
         { key: 'stats', label: 'Statistics', icon: Gauge, url: props.urls.stats, inertia: true },
-        { key: 'help', label: 'Help', icon: CircleHelp, url: props.urls.help },
+        { key: 'club', label: 'Club', icon: MessagesSquare, url: props.urls.club, inertia: true },
+        ...(props.urls.wishes ? [{ key: 'wishes', label: 'Wishes', icon: Star, url: props.urls.wishes, inertia: true }] : []),
+        { key: 'help', label: 'Help', icon: CircleHelp, url: props.urls.help, inertia: true },
         ...(props.viewer.admin ? [{ key: 'overview', label: 'Admin', icon: PanelsTopLeft, url: props.urls.overview, inertia: true }] : []),
     ]);
 const page = usePage();

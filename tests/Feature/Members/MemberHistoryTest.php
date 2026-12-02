@@ -4,8 +4,6 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\MyAccess;
-use App\Filament\App\Pages\MyStats;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
@@ -15,7 +13,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /** Members' own numbers without Tracearr or Tautulli: from Jellyfin/Emby and Silo. */
@@ -55,17 +52,18 @@ class MemberHistoryTest extends TestCase
         // The page itself only queues the fetch; with the sync queue in tests it runs at once.
         Filament::setCurrentPanel('app');
         $this->actingAs($anna);
-        Livewire::test(MyAccess::class);
+        $this->memberAccess(highlights: true);
 
         $stats = app(MemberHistory::class)->stats($anna);
         $this->assertSame([2.0, 3.0, 2, 'Dune'], [$stats['hours7'], $stats['hours30'], $stats['plays30'], $stats['top']]);
         $resume = app(MemberHistory::class)->resume($anna);
         $this->assertSame(['Severance', 42], [$resume[0]['title'], $resume[0]['percent']]);
-        Livewire::test(MyAccess::class)->assertSee('Watched, 7 days')->assertSee('Continue watching')->assertSee('Severance')
+        $this->memberAccess(highlights: true)->assertJsonPath('props.highlights.stats.hours7', 2)->assertSee('Continue watching')->assertSee('Severance')
             ->assertSee('Because you watched Dune')->assertSee('Arrival');
         $this->assertSame(['Arrival'], array_column(app(MemberHistory::class)->because($anna)['items'], 'title'));
-        $this->assertTrue(MyStats::canAccess());
-        $this->get('/my-stats/details')->assertOk()->assertSee('Dune');
+        $this->get('/my-stats/details')->assertRedirect('/my-stats');
+        $this->studio('/my-stats', 'MemberStats', 'numbers')
+            ->assertJsonPath('props.numbers.year.titles.0.title', 'Dune');
     }
 
     public function test_silo_gives_numbers_from_its_own_history_and_only_the_members(): void

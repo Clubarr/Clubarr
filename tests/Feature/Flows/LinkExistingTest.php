@@ -6,7 +6,6 @@ use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\Users\Pages\ListUsers;
 use App\Filament\App\Pages\Join;
-use App\Filament\App\Pages\MyAccess;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -68,19 +67,19 @@ class LinkExistingTest extends TestCase
         Filament::setCurrentPanel('app');
         $this->actingAs($anna);
 
-        Livewire::test(MyAccess::class)->callAction('linkExisting', ['server' => $this->server->id, 'username' => 'anna', 'password' => 'wrong']);
-        Livewire::test(MyAccess::class)->callAction('linkExisting', ['server' => $this->server->id, 'username' => 'boss', 'password' => 'right-pass']);
+        $this->post('/my-access/link', ['server' => $this->server->id, 'username' => 'anna', 'password' => 'wrong'])->assertSessionHasErrors('access');
+        $this->post('/my-access/link', ['server' => $this->server->id, 'username' => 'boss', 'password' => 'right-pass'])->assertSessionHasErrors('access');
         $this->assertSame(0, ServerAccount::count());
 
-        Livewire::test(MyAccess::class)->callAction('linkExisting', ['server' => $this->server->id, 'username' => 'anna', 'password' => 'right-pass']);
+        $this->post('/my-access/link', ['server' => $this->server->id, 'username' => 'anna', 'password' => 'right-pass'])->assertRedirect('/my-access');
         $this->assertSame(['j9', 'anna', AccountStatus::Active], [ServerAccount::sole()->remote_id, ServerAccount::sole()->remote_username, ServerAccount::sole()->status]);
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/Sessions/Logout'));
         Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/AuthenticateByName') && str_contains((string) json_encode($r->headers()), 'Token="k"'));
 
         // Taken now: nobody else can link it.
         $bo = User::create(['name' => 'Bo', 'email' => 'bo@example.com', 'password' => 'Member-pass-1']);
-        $this->actingAs($bo);
-        Livewire::test(MyAccess::class)->callAction('linkExisting', ['server' => $this->server->id, 'username' => 'anna', 'password' => 'right-pass']);
+        $this->actingAs($bo)->flushSession();
+        $this->post('/my-access/link', ['server' => $this->server->id, 'username' => 'anna', 'password' => 'right-pass'])->assertSessionHasErrors('access');
         $this->assertSame(1, ServerAccount::count());
     }
 

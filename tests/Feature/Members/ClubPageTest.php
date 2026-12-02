@@ -5,8 +5,6 @@ namespace Tests\Feature\Members;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\ClubPosts\Pages\ListClubPosts;
-use App\Filament\App\Pages\Club;
-use App\Filament\App\Pages\MyAccess;
 use App\Models\Announcement;
 use App\Models\ClubPost;
 use App\Models\MediaServer;
@@ -47,7 +45,7 @@ class ClubPageTest extends TestCase
 
     private function as(User $user, string $panel = 'app'): void
     {
-        $this->actingAs($user);
+        $this->actingAs($user)->flushSession();
         Filament::setCurrentPanel($panel);
     }
 
@@ -55,52 +53,50 @@ class ClubPageTest extends TestCase
     {
         [$anna, $bo] = $this->members;
         $this->as($anna);
-        Livewire::test(Club::class)->callAction('write', ['body' => "Watch <script>alert(1)</script> Dune!\nTonight"]);
+        $this->post('/club/posts', ['body' => "Watch <script>alert(1)</script> Dune!\nTonight"])->assertRedirect('/club');
         $post = ClubPost::sole();
 
         $this->as($bo);
-        Livewire::test(Club::class)
-            ->assertSee('Anna')->assertSee('&lt;script&gt;', false)->assertDontSee('<script>alert', false)
-            ->callAction(TestAction::make('comment')->arguments(['post' => $post->id]), ['body' => 'Good tip'])
-            ->call('react', 'post', $post->id, '🍿')
-            ->call('react', 'post', $post->id, '<b>') // not one of the emojis
-            ->call('react', 'nonsense', $post->id, '👍')
-            ->assertSee('Good tip')
-            ->assertDontSeeHtml("deletePost', JSON.parse('{\\u0022post\\u0022:".$post->id."}')")
-            ->assertActionHidden(TestAction::make('deletePost')->arguments(['post' => $post->id])); // not hers to delete
+        $this->get('/club')->assertOk()->assertSee('Anna')->assertDontSee('<script>alert', false);
+        $this->post('/club/posts/'.$post->id.'/comments', ['body' => 'Good tip'])->assertRedirect('/club');
+        $this->post('/club/reactions/post/'.$post->id, ['emoji' => '🍿'])->assertRedirect('/club');
+        $this->postJson('/club/reactions/post/'.$post->id, ['emoji' => '<b>'])->assertUnprocessable();
+        $this->post('/club/reactions/nonsense/'.$post->id, ['emoji' => '👍'])->assertNotFound();
+        $this->get('/club')->assertOk()->assertSee('Good tip');
+        $this->delete('/club/posts/'.$post->id)->assertForbidden();
         $this->assertSame(1, DB::table('reactions')->count());
 
         $this->as($anna);
-        Livewire::test(Club::class)->assertSeeHtml('aria-pressed="false"')->call('react', 'post', $post->id, '🍿');
+        $this->post('/club/reactions/post/'.$post->id, ['emoji' => '🍿'])->assertRedirect('/club');
         $this->assertSame(2, DB::table('reactions')->where('emoji', '🍿')->count());
-        Livewire::test(Club::class)->call('react', 'post', $post->id, '🍿'); // again: taken back
+        $this->post('/club/reactions/post/'.$post->id, ['emoji' => '🍿'])->assertRedirect('/club');
         $this->assertSame(1, DB::table('reactions')->count());
 
-        Livewire::test(Club::class)->callAction(TestAction::make('deletePost')->arguments(['post' => $post->id]));
-        $this->assertSame(0, ClubPost::count()); // and its comment with it
+        $this->delete('/club/posts/'.$post->id)->assertRedirect('/club');
+        $this->assertSame(0, ClubPost::count());
     }
 
     public function test_reports_hide_a_post_until_an_admin_keeps_it(): void
     {
         [$anna, $bo, $cai, $dee] = $this->members;
         $this->as($anna);
-        Livewire::test(Club::class)->callAction('write', ['body' => 'Something rude'])
-            ->assertActionHidden(TestAction::make('report')->arguments(['post' => ClubPost::sole()->id])); // not your own
+        $this->post('/club/posts', ['body' => 'Something rude'])->assertRedirect('/club');
         $post = ClubPost::sole();
+        $this->post('/club/posts/'.$post->id.'/report')->assertForbidden();
 
         foreach ([$bo, $bo, $cai, $dee] as $reporter) {
             $this->as($reporter);
-            Livewire::test(Club::class)->callAction(TestAction::make('report')->arguments(['post' => $post->id]));
+            $this->post('/club/posts/'.$post->id.'/report')->assertRedirect('/club');
         }
         $this->assertSame(3, $post->fresh()->reports); // Bo counted once
         $this->assertNotNull($post->fresh()->hidden_at);
-        Livewire::test(Club::class)->assertDontSee('Something rude');
+        $this->get('/club')->assertOk()->assertDontSee('Something rude');
 
         $this->as($this->admin, 'admin');
         Livewire::test(ListClubPosts::class)->assertCanSeeTableRecords([$post])->callAction(TestAction::make('keep')->table($post));
         $this->assertSame([0, null], [$post->fresh()->reports, $post->fresh()->hidden_at]);
         $this->as($bo);
-        Livewire::test(Club::class)->assertSee('Something rude');
+        $this->get('/club')->assertOk()->assertSee('Something rude');
     }
 
     public function test_paused_members_and_a_closed_club_only_read(): void
@@ -109,11 +105,13 @@ class ClubPageTest extends TestCase
         ClubPost::create(['user_id' => $anna->id, 'body' => 'Hello club']);
         $anna->forceFill(['access_expires_at' => now()->subDay()])->save();
         $this->as($anna);
-        Livewire::test(Club::class)->assertSee('Hello club')->assertActionHidden('write');
+        $this->get('/club')->assertOk()->assertSee('Hello club');
+        $this->post('/club/posts', ['body' => 'Blocked'])->assertForbidden();
 
         app(SiteSettings::class)->set(['club_posts' => '0']);
         $this->as($this->members[1]);
-        Livewire::test(Club::class)->assertDontSee('Hello club')->assertActionHidden('write');
+        $this->get('/club')->assertOk()->assertDontSee('Hello club');
+        $this->post('/club/posts', ['body' => 'Blocked'])->assertForbidden();
     }
 
     public function test_the_feed_links_lets_you_vote_and_react_to_messages(): void
@@ -124,10 +122,11 @@ class ClubPageTest extends TestCase
         $message->forceFill(['sent_at' => now()])->save();
 
         $this->as($anna);
-        Livewire::test(MyAccess::class)->assertSeeHtml('href="'.e(Club::getUrl(panel: 'app')).'#message-'.$message->id.'"')->assertSee('Open the club');
-        Livewire::test(Club::class)->assertSee('Bring snacks')
-            ->call('vote', $wish->id)
-            ->call('react', 'message', $message->id, '🎉');
+        $activity = $this->memberAccess(highlights: true)->json('props.highlights.activity');
+        $this->assertContains(route('filament.app.studio.club').'#message-'.$message->id, array_column($activity, 'url'));
+        $this->get('/club')->assertOk()->assertSee('Bring snacks');
+        $this->post('/club/wishes/'.$wish->id.'/vote', ['on' => true])->assertRedirect('/club');
+        $this->post('/club/reactions/message/'.$message->id, ['emoji' => '🎉'])->assertRedirect('/club');
         $this->assertSame(1, $wish->fresh()->votes);
         $this->assertTrue(DB::table('reactions')->where(['subject_type' => 'message', 'subject_id' => $message->id, 'user_id' => $anna->id])->exists());
     }

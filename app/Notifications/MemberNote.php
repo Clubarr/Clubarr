@@ -2,7 +2,6 @@
 
 namespace App\Notifications;
 
-use App\Filament\App\Pages\MyAccess;
 use App\Services\SiteSettings;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -26,6 +25,6 @@ class MemberNote extends Notification
             $mail->line($paragraph);
         }
 
-        return $mail->action(__('Go to my page'), MyAccess::getUrl(panel: 'app'));
+        return $mail->action(__('Go to my page'), route('filament.app.studio.access'));
     }
 }

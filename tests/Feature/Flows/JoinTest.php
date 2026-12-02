@@ -4,7 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\GetStarted;
 use App\Filament\App\Pages\Join;
 use App\Models\Invitation;
 use App\Models\MediaServer;
@@ -64,7 +63,7 @@ class JoinTest extends TestCase
         $this->fakeJellyfin();
         [$invitation, $code] = $this->invitation();
 
-        $this->join($code)->assertHasNoFormErrors()->assertRedirect(GetStarted::getUrl(['invitation' => $invitation->id], panel: 'app'));
+        $this->join($code)->assertHasNoFormErrors()->assertRedirect(route('filament.app.studio.start', ['invitation' => $invitation->id]));
 
         $user = User::where('email', 'anna@example.com')->sole();
         $this->assertFalse($user->is_admin);
