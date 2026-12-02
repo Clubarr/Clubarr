@@ -75,7 +75,6 @@ class StatsAndSourcesTest extends TestCase
         Livewire::test(Stats::class)->assertSee('Dune')->assertSee('Anna');
 
         $this->actingAs($this->anna);
-        Filament::setCurrentPanel('app');
         $this->studio('/my-stats', 'MemberStats', 'numbers')
             ->assertOk()->assertSee('Dune')->assertDontSee('Other'); // only her own plays
     }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Branding;
+use App\Services\SiteSettings;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -23,6 +25,7 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
+            'branding' => fn () => ['name' => (string) app(SiteSettings::class)->get('site_name'), 'logo' => Branding::logoUrl()],
             'csrfToken' => $request->session()->token(),
         ];
     }

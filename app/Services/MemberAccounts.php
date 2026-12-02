@@ -3,9 +3,9 @@
 namespace App\Services;
 
 use App\Models\User;
-use Filament\Auth\Notifications\ResetPassword;
-use Filament\Facades\Filament;
+use App\Notifications\PasswordResetLink;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /** Members an admin makes (by importing a server user): they choose their own password by mail. */
@@ -23,8 +23,7 @@ class MemberAccounts
     public function sendPasswordLink(User $user): void
     {
         $token = Password::broker()->createToken($user);
-        $notification = new ResetPassword($token);
-        $notification->url = Filament::getPanel('app')->getResetPasswordUrl($token, $user);
-        $user->notify($notification);
+        $url = URL::temporarySignedRoute('filament.app.auth.password-reset.reset', now()->addMinutes((int) config('auth.passwords.users.expire')), ['email' => $user->email, 'token' => $token]);
+        $user->notify(new PasswordResetLink($token, $url));
     }
 }

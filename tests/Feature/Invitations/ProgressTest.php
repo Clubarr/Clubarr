@@ -5,7 +5,6 @@ namespace Tests\Feature\Invitations;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\Invitations\Pages\ListInvitations;
-use App\Filament\App\Pages\Join;
 use App\Models\Invitation;
 use App\Models\InvitationProgress as Progress;
 use App\Models\MediaServer;
@@ -39,7 +38,6 @@ class ProgressTest extends TestCase
         $this->admin->is_admin = true;
         $this->admin->save();
         $this->jellyfin = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k']);
-        Filament::setCurrentPanel('app');
     }
 
     /** @return array{0: Invitation, 1: string} */
@@ -69,21 +67,17 @@ class ProgressTest extends TestCase
         [$invitation, $code] = $this->invitation();
         $this->actingAs($this->admin);
 
-        $page = Livewire::test(Join::class, ['code' => $code])
-            ->assertSee('You are signed in as Admin')->assertSee('Sign out and join as someone new')->assertDontSee('Add to my account');
-        $page->call('join');
-        $this->assertSame(0, $invitation->fresh()->uses); // not on the admin's account without asking
-
-        $here = $page->get('here');
-        $this->assertStringContainsString($code, (string) $here);
-        $page->callAction('signOutAndJoin')->assertRedirect($here);
+        $here = '/join/'.$code;
+        $this->studio($here, 'Join')->assertJsonPath('props.invitation.confirmOwn', true);
+        $this->post($here)->assertForbidden();
+        $this->assertSame(0, $invitation->fresh()->uses);
+        $this->post($here.'/sign-out')->assertRedirect($here);
         $this->assertGuest();
 
         $this->actingAs($this->admin);
-        Livewire::test(Join::class, ['code' => $code])->callAction('useMyAccount')->assertRedirect(route('filament.app.join', ['code' => $code]));
-        Livewire::test(Join::class, ['code' => $code])
-            ->assertSee('Signed in as Admin (admin@example.com): the access is added to this account.')
-            ->fillForm(['username' => 'adminuser', 'password' => 'Admin-pass-1234', 'password_confirmation' => 'Admin-pass-1234'])->call('join');
+        $this->post($here.'/own')->assertRedirect($here);
+        $this->studio($here, 'Join')->assertJsonPath('props.invitation.confirmOwn', false);
+        $this->post($here, ['username' => 'adminuser', 'password' => 'Admin-pass-1234', 'password_confirmation' => 'Admin-pass-1234'])->assertRedirect();
         $this->assertSame(1, $invitation->fresh()->uses);
         $row = Progress::where('invitation_id', $invitation->id)->whereNotNull('account_at')->sole();
         $this->assertTrue($row->own_account);
@@ -95,13 +89,13 @@ class ProgressTest extends TestCase
         $this->fakeJellyfin();
         [$invitation, $code] = $this->invitation();
 
-        $page = Livewire::test(Join::class, ['code' => $code]);
+        $this->studio('/join/'.$code, 'Join');
         $row = Progress::sole();
         $this->assertSame(['opened', null], [app(InvitationProgress::class)->state($row)['step'], $row->user_id]);
-        Livewire::test(Join::class, ['code' => $code]); // the same visitor again: still one
+        $this->studio('/join/'.$code, 'Join'); // the same visitor again: still one
         $this->assertSame(1, Progress::count());
 
-        $page->fillForm(['name' => 'Anna', 'email' => 'anna@example.com', 'username' => 'anna', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123'])->call('join');
+        $this->post('/join/'.$code, ['name' => 'Anna', 'email' => 'anna@example.com', 'username' => 'anna', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123'])->assertRedirect();
         $row->refresh();
         $anna = User::where('email', 'anna@example.com')->sole();
         $this->assertSame([$anna->id, false, 'done'], [$row->user_id, $row->own_account, app(InvitationProgress::class)->state($row)['step']]);

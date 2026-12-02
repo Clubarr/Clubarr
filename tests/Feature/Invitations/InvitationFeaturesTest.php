@@ -6,8 +6,6 @@ use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\Invitations\Pages\CreateInvitation;
 use App\Filament\Admin\Resources\Invitations\Pages\ListInvitations;
-use App\Filament\App\Pages\InviteFriend;
-use App\Filament\App\Pages\Join;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -112,15 +110,13 @@ class InvitationFeaturesTest extends TestCase
         Notification::fake();
         $template = $this->template();
         $anna = $this->member();
-        Filament::setCurrentPanel('app');
         $this->actingAs($anna);
-        $this->assertFalse(InviteFriend::canAccess()); // off until the admin turns it on
+        $this->get('/invite')->assertForbidden();
 
         app(SiteSettings::class)->set(['member_invites_per_month' => '1', 'member_invite_template_id' => (string) $template->id]);
-        $this->assertTrue(InviteFriend::canAccess());
-        Livewire::test(InviteFriend::class)
-            ->callAction('invite', ['email' => 'friend@example.com', 'greeting' => 'Come watch!'])
-            ->assertNotified('Here is the invitation link');
+        $this->studio('/invite', 'MemberInvitations')->assertJsonPath('props.remaining', 1);
+        $this->post('/invite', ['email' => 'friend@example.com', 'greeting' => 'Come watch!'])->assertRedirect('/invite');
+        $this->studio('/invite', 'MemberInvitations')->assertJsonPath('props.remaining', 0);
 
         $invitation = Invitation::where('by_member', true)->sole();
         $this->assertSame([$anna->id, 1, 60, 'Come watch!'], [$invitation->created_by, $invitation->max_uses, $invitation->access_days, $invitation->greeting]);
@@ -142,11 +138,8 @@ class InvitationFeaturesTest extends TestCase
         $invitation->save();
         $invitation->mediaServers()->attach($this->server->id);
 
-        Filament::setCurrentPanel('app');
-        Livewire::test(Join::class, ['code' => $code])
-            ->assertSee('&lt;b&gt;Hi Bo&lt;/b&gt;', false)->assertSee('Anna')
-            ->fillForm(['name' => 'Bo', 'email' => 'bo@example.com', 'username' => 'bobo', 'password' => 'Bo-pass-12345', 'password_confirmation' => 'Bo-pass-12345'])
-            ->call('join')->assertHasNoFormErrors();
+        $this->studio('/join/'.$code, 'Join')->assertJsonPath('props.invitation.greeting', '<b>Hi Bo</b>')->assertJsonPath('props.invitation.from', 'Anna');
+        $this->post('/join/'.$code, ['name' => 'Bo', 'email' => 'bo@example.com', 'username' => 'bobo', 'password' => 'Bo-pass-12345', 'password_confirmation' => 'Bo-pass-12345'])->assertSessionHasNoErrors()->assertRedirect();
 
         Notification::assertSentTo($anna, InvitationUsed::class);
         $this->assertNull($invitation->fresh()->reminder_link);

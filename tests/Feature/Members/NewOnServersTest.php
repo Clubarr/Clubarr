@@ -11,7 +11,6 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\NewOnServers;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -28,7 +27,6 @@ class NewOnServersTest extends TestCase
         $admin->is_admin = true;
         $admin->save();
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
-        Filament::setCurrentPanel('app');
     }
 
     private function member(MediaServer $server, ?array $libraries, string $email = 'anna@example.com'): User

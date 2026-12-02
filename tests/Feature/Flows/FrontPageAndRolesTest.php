@@ -5,7 +5,6 @@ namespace Tests\Feature\Flows;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\Maintenances\Pages\ManageMaintenances;
-use App\Filament\App\Pages\Apply;
 use App\Jobs\SendAdminAlert;
 use App\Jobs\SendAnnouncement;
 use App\Models\AccessRequest;
@@ -106,11 +105,10 @@ class FrontPageAndRolesTest extends TestCase
     public function test_applications_ask_the_admins_questions(): void
     {
         app(SiteSettings::class)->set(['apply_enabled' => '1', 'apply_questions' => "Who do you know here?\n\nWhat do you watch on?"]);
-        Filament::setCurrentPanel('app');
-        Livewire::test(Apply::class)->fillForm(['name' => 'Sam', 'email' => 'sam@example.com', 'answers' => [0 => 'Anna']])
-            ->call('join')->assertHasFormErrors(['answers.1']);
-        Livewire::test(Apply::class)->fillForm(['name' => 'Sam', 'email' => 'sam@example.com', 'answers' => [0 => 'Anna', 1 => 'A TV']])
-            ->call('join')->assertHasNoFormErrors();
+        $this->post('/apply', ['name' => 'Sam', 'email' => 'sam@example.com', 'answers' => ['Anna']])
+            ->assertSessionHasErrors(['answers.1']);
+        $this->post('/apply', ['name' => 'Sam', 'email' => 'sam@example.com', 'answers' => ['Anna', 'A TV']])
+            ->assertRedirect('/apply');
 
         $this->assertSame([['q' => 'Who do you know here?', 'a' => 'Anna'], ['q' => 'What do you watch on?', 'a' => 'A TV']], AccessRequest::sole()->answers);
     }
@@ -180,11 +178,9 @@ class FrontPageAndRolesTest extends TestCase
             ['label' => 'Everything', 'description' => 'Both servers', 'template_id' => $all->id],
         ])]);
 
-        Filament::setCurrentPanel('app');
-        Livewire::test(Apply::class)->assertSee(['Films only', 'Everything'])
-            ->fillForm(['name' => 'Sam', 'email' => 'sam@example.com', 'package' => '1'])
-            ->fillForm(['servers' => [(string) $second->id]])
-            ->call('join')->assertHasNoFormErrors();
+        $this->studio('/apply', 'PublicRegistration')->assertJsonPath('props.packages.0.label', 'Films only')->assertJsonPath('props.packages.1.label', 'Everything');
+        $this->post('/apply', ['name' => 'Sam', 'email' => 'sam@example.com', 'package' => 1, 'servers' => [$second->id]])
+            ->assertRedirect('/apply');
         $request = AccessRequest::sole();
         $this->assertSame(['Everything', $all->id, [$second->id]], [$request->package, $request->template_id, $request->server_ids]);
 

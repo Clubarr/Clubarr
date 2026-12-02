@@ -36,7 +36,7 @@ class DiscordTest extends TestCase
     public function test_the_callback_needs_the_state_from_this_session(): void
     {
         Http::fake();
-        $this->actingAs($this->anna)->get('/discord/callback?code=abc&state=forged')->assertRedirect('/my-access');
+        $this->actingAs($this->anna)->get('/discord/callback?code=abc&state=forged')->assertRedirect('/profile');
         $this->assertNull($this->anna->fresh()->discord_id);
         Http::assertNothingSent();
     }
@@ -50,7 +50,7 @@ class DiscordTest extends TestCase
         ]);
         $this->actingAs($this->anna)->get('/discord/connect')->assertRedirectContains('discord.com/oauth2/authorize');
         $state = session('discord.state');
-        $this->actingAs($this->anna)->get('/discord/callback?code=abc&state='.$state)->assertRedirect('/my-access');
+        $this->actingAs($this->anna)->get('/discord/callback?code=abc&state='.$state)->assertRedirect('/profile');
 
         $this->assertSame(['444', 'anna_d'], [$this->anna->fresh()->discord_id, $this->anna->fresh()->discord_username]);
         Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && str_ends_with($r->url(), '/guilds/222/members/444/roles/333') && $r->header('Authorization')[0] === 'Bot bot-token');

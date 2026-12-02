@@ -5,7 +5,6 @@ namespace Tests\Feature\Flows;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\MediaServers\Pages\ListMediaServers;
-use App\Filament\App\Pages\ClaimAccount;
 use App\Models\Claim;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -16,7 +15,6 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -73,9 +71,8 @@ class ImportTest extends TestCase
     {
         $code = $this->import(['u1'])['grandma'];
 
-        Livewire::test(ClaimAccount::class, ['code' => $code])
-            ->fillForm(['name' => 'Grandma', 'email' => 'grandma@example.com', 'password' => 'Grandma-pass-1', 'password_confirmation' => 'Grandma-pass-1'])
-            ->call('claim')->assertHasNoFormErrors();
+        $this->post('/claim/'.$code, ['name' => 'Grandma', 'email' => 'grandma@example.com', 'password' => 'Grandma-pass-1', 'password_confirmation' => 'Grandma-pass-1'])
+            ->assertRedirect('/my-access');
 
         $account = ServerAccount::sole();
         $this->assertSame(['u1', 'grandma', 'grandma@example.com'], [$account->remote_id, $account->remote_username, $account->user->email]);
@@ -83,7 +80,7 @@ class ImportTest extends TestCase
         $this->assertAuthenticatedAs($account->user);
 
         auth()->logout();
-        $this->assertNull(Livewire::test(ClaimAccount::class, ['code' => $code])->get('claimId'), 'used: no second time');
+        $this->studio('/claim/'.$code, 'ClaimAccount')->assertJsonPath('props.claim', null);
     }
 
     public function test_a_signed_in_member_adds_the_server_user_to_their_account(): void
@@ -92,7 +89,7 @@ class ImportTest extends TestCase
         $member = User::create(['name' => 'G', 'email' => 'g@example.com', 'password' => 'G-pass-12345']);
         $this->actingAs($member);
 
-        Livewire::test(ClaimAccount::class, ['code' => $code])->call('claim');
+        $this->post('/claim/'.$code)->assertRedirect('/my-access');
 
         $this->assertSame($member->id, ServerAccount::sole()->user_id);
         $this->assertSame(1, User::members()->count());
@@ -103,10 +100,9 @@ class ImportTest extends TestCase
         $code = $this->import(['u1'])['grandma'];
         Claim::query()->update(['expires_at' => now()->subMinute()]);
         foreach ([$code, 'WRONG-WRONG-WRONG-WRONG'] as $tried) {
-            $this->assertNull(Livewire::test(ClaimAccount::class, ['code' => $tried])->get('claimId'));
+            $this->studio('/claim/'.$tried, 'ClaimAccount')->assertJsonPath('props.claim', null);
+            $this->post('/claim/'.$tried, ['claimId' => Claim::sole()->id])->assertNotFound();
         }
-        $this->expectException(CannotUpdateLockedPropertyException::class);
-        Livewire::test(ClaimAccount::class, ['code' => $tried])->set('claimId', Claim::sole()->id);
     }
 
     public function test_clean_up_deletes_only_chosen_unlinked_users_never_admins_or_members(): void

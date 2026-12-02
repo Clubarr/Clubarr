@@ -6,7 +6,6 @@ use App\Models\Maintenance;
 use App\Models\MediaServer;
 use App\Models\SiteImage;
 use App\Models\SitePage;
-use Filament\Facades\Filament;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Throwable;
@@ -69,7 +68,7 @@ class Landing
             'icon' => Theme::iconUrl(),
             'css' => Theme::customCss(),
             'menu' => SitePage::menu(),
-            'login' => Filament::getPanel('app')->getLoginUrl(),
+            'login' => route('filament.app.auth.login'),
             'apply' => Applications::enabled() ? route('filament.app.apply') : null,
             'waitlist' => Waitlist::enabled() ? route('filament.app.waitlist') : null,
         ];

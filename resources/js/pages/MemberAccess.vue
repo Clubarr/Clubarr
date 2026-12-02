@@ -1,5 +1,5 @@
 <script setup>
-import { Deferred, router, useForm, usePage } from '@inertiajs/vue3';
+import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, Clapperboard, Play } from 'lucide-vue-next';
 import { computed, nextTick, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -110,8 +110,8 @@ function attendance(event) {
                 <dt v-if="summary.invites !== null">Friend invitations left</dt><dd v-if="summary.invites !== null">{{ summary.invites }}</dd>
             </dl>
             <div class="inline">
-                <a v-if="urls.inviteFriend" class="text-link" :href="urls.inviteFriend">Invite a friend</a>
-                <a v-if="urls.devices" class="text-link" :href="urls.devices">My devices</a>
+                <Link v-if="urls.inviteFriend" class="text-link" :href="urls.inviteFriend">Invite a friend</Link>
+                <Link v-if="urls.devices" class="text-link" :href="urls.devices">My devices</Link>
             </div>
         </section>
 

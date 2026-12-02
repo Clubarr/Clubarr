@@ -2,12 +2,10 @@
 
 namespace Tests\Feature\Flows;
 
-use App\Filament\App\Pages\Setup;
 use App\Models\User;
 use App\Services\SetupState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class SetupTest extends TestCase
@@ -30,11 +28,11 @@ class SetupTest extends TestCase
     public function test_the_setup_token_is_required_and_setup_disappears_after(): void
     {
         $form = ['token' => 'wrong', 'site_name' => 'Club', 'name' => 'Admin', 'email' => 'a@example.com', 'password' => 'Admin-pass-1234', 'password_confirmation' => 'Admin-pass-1234'];
-        Livewire::test(Setup::class)->fillForm($form)->call('finish')->assertHasFormErrors(['token']);
+        $this->post('/setup', $form)->assertSessionHasErrors(['token']);
         $this->assertSame(0, User::count());
 
         $form['token'] = app(SetupState::class)->token();
-        Livewire::test(Setup::class)->fillForm($form)->call('finish')->assertHasNoFormErrors()->assertRedirect('/admin');
+        $this->post('/setup', $form)->assertRedirect('/admin');
 
         $admin = User::sole();
         $this->assertTrue($admin->is_admin);

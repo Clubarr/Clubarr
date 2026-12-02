@@ -5,7 +5,6 @@ namespace Tests\Feature\Flows;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\AccessRequests\Pages\ListAccessRequests;
-use App\Filament\App\Pages\Apply;
 use App\Models\AccessRequest;
 use App\Models\AuditLog;
 use App\Models\Invitation;
@@ -88,12 +87,11 @@ class AutomationTest extends TestCase
     {
         Notification::fake();
         [$template] = app(InvitationMaker::class)->create(['label' => 'Friends', 'access_days' => 30], [$this->server->id => ['library_ids' => null]], $this->admin, template: true);
-        Filament::setCurrentPanel('app');
         $this->get('/apply')->assertNotFound(); // closed by default
 
         app(SiteSettings::class)->set(['apply_enabled' => '1', 'apply_template_id' => (string) $template->id]);
-        Livewire::test(Apply::class)->fillForm(['name' => 'Cleo', 'email' => 'Cleo@Example.com', 'message' => 'Friend of Anna'])->call('join');
-        Livewire::test(Apply::class)->fillForm(['name' => 'Bot', 'email' => 'bot@example.com', 'website' => 'spam'])->call('join');
+        $this->post('/apply', ['name' => 'Cleo', 'email' => 'Cleo@Example.com', 'message' => 'Friend of Anna'])->assertRedirect('/apply');
+        $this->post('/apply', ['name' => 'Bot', 'email' => 'bot@example.com', 'website' => 'spam'])->assertRedirect('/apply');
         $this->assertSame(['cleo@example.com'], AccessRequest::pluck('email')->all());
 
         $this->actingAs($this->admin);

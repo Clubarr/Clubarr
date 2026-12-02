@@ -4,16 +4,13 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Pages\Auth\Profile;
 use App\Models\MediaServer;
 use App\Models\MemberGroup;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /** My page: account, numbers and settings in one place, reachable from the menu. */
@@ -36,11 +33,11 @@ class MyPageTest extends TestCase
         $this->actingAs($anna);
 
         $this->memberAccess()->assertJsonPath('props.urls.account', route('filament.app.auth.profile'));
-        $this->get('/profile')->assertOk()->assertSee(['Account', 'My numbers', 'Settings', 'Where you are signed in']);
-        $this->get('/profile?tab=numbers')->assertOk()->assertSee(['Your access', 'Family', $anna->access_expires_at->translatedFormat('j F Y')]);
+        $this->studio('/profile', 'MemberProfile')->assertJsonPath('props.account.name', 'Anna')
+            ->assertJsonPath('props.summary.groups.0', 'Family')->assertJsonPath('props.preferences.mail', true)
+            ->assertJsonPath('props.summary.ends', $anna->access_expires_at->translatedFormat('j F Y'));
 
-        Filament::setCurrentPanel('app');
-        Livewire::test(Profile::class)->callAction('digest');
+        $this->post('/profile/actions/preferences', ['digest' => true])->assertRedirect('/profile');
         $this->assertTrue($anna->fresh()->digest);
     }
 }

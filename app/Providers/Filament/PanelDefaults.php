@@ -2,15 +2,15 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\Pages\Auth\Login;
+use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\SignInController;
 use App\Http\Middleware\ApplySiteLocale;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Services\Backdrop;
 use App\Services\Branding;
-use App\Services\SingleSignOn;
 use App\Services\SiteSettings;
 use App\Services\Theme;
 use App\Support\InitialsAvatar;
-use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -22,7 +22,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -39,11 +39,6 @@ final class PanelDefaults
             ->darkMode(true, fn () => Theme::forcesDark())
             ->font(fn () => Theme::font())
             ->favicon(fn () => Theme::iconUrl())
-            // QR codes and sharing for invitation links (made in the browser; see public/js).
-            // Single sign-on button on the sign-in pages, when set up.
-            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn () => SingleSignOn::enabled()
-                ? new HtmlString(Blade::render('<div style="margin-bottom:1.25rem"><x-filament::button tag="a" :href="$href" color="gray" icon="heroicon-m-key" class="w-full">{{ $label }}</x-filament::button></div>',
-                    ['href' => route('filament.app.sso.redirect'), 'label' => SingleSignOn::label()])) : '')
             // Behind sign-in, invitation and other simple pages: the admin's background, or the theme's (Streaming: posters).
             ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn () => Backdrop::forSimplePage())
             // Clubarr's base (tokens and shared pieces, every theme), then the theme's own, after Filament's (see Theme).
@@ -54,7 +49,6 @@ final class PanelDefaults
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => new HtmlString(
                 '<script src="'.e(asset('js/qrcode.js')).'?v='.e((string) config('clubarr.version')).'" defer></script>'
                 .'<script src="'.e(asset('js/clubarr-share.js')).'?v='.e((string) config('clubarr.version')).'" defer></script>'
-                .'<script src="'.e(asset('js/clubarr-celebrate.js')).'?v='.e((string) config('clubarr.version')).'" defer></script>'
                 // On the home screen as an app (manifest + a service worker that keeps nothing).
                 .'<link rel="manifest" href="'.e(route('manifest')).'"><meta name="theme-color" content="'.e(Theme::accentHex()).'">'
                 .'<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
@@ -62,17 +56,26 @@ final class PanelDefaults
                 .'<script>if ("serviceWorker" in navigator) { addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})) }</script>'
                 // Animations off (Site → Look): one class on <html>, set before anything is drawn.
                 .(app(SiteSettings::class)->get('animations') === '0' ? '<script>document.documentElement.classList.add("cb-no-motion")</script>' : '')))
-            ->renderHook(PanelsRenderHook::HEAD_END, fn () => request()->routeIs('filament.app.auth.login', 'filament.admin.auth.login')
-                ? new HtmlString('<link rel="stylesheet" href="'.e(asset('css/sign-in.css')).'?v='.e((string) config('clubarr.version')).'">') : '')
             // The admin's own CSS, last, so it wins (Look → Own CSS).
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => Theme::customCss())
             // The version, for those signed in (so you can see an update arrived); not shown to visitors.
             ->renderHook(PanelsRenderHook::FOOTER, fn () => auth()->check()
                 ? new HtmlString('<div style="text-align:center;font-size:.75rem;opacity:.5;padding:1rem 0">Clubarr '.e((string) config('clubarr.version')).'</div>') : '')
             ->defaultAvatarProvider(InitialsAvatar::class)
-            ->login(Login::class)
-            ->passwordReset()
-            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()])
+            ->login([SignInController::class, 'show'])
+            ->routes(function () {
+                Route::middleware(HandleInertiaRequests::class)->group(function () {
+                    Route::name('auth.password-reset.')->prefix('password-reset')->group(function () {
+                        Route::get('/request', [PasswordResetController::class, 'show'])->name('request');
+                        Route::post('/request', [PasswordResetController::class, 'send'])->middleware('throttle:2,1,password-reset-request');
+                        Route::get('/reset', [PasswordResetController::class, 'edit'])->middleware('signed')->name('reset');
+                        Route::post('/reset', [PasswordResetController::class, 'update'])->middleware(['signed', 'throttle:5,1,password-reset-update']);
+                    });
+                    Route::post('/login', [SignInController::class, 'store'])->middleware('throttle:5,1,clubarr-login');
+                    Route::post('/login/verify', [SignInController::class, 'verify'])->middleware('throttle:20,1,clubarr-login-verify');
+                    Route::post('/login/cancel', [SignInController::class, 'cancel'])->middleware('throttle:20,1,clubarr-login-cancel');
+                });
+            })
             ->spa(false)
             ->middleware([
                 EncryptCookies::class,

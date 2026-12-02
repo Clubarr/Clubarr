@@ -6,7 +6,6 @@ use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\ExtensionRequests\Pages\ListExtensionRequests;
 use App\Filament\Admin\Resources\Tickets\Pages\ViewTicket;
-use App\Filament\Pages\Auth\Profile;
 use App\Models\ExtensionRequest;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -53,7 +52,6 @@ class MemberRequestsTest extends TestCase
     private function asMember(): void
     {
         $this->actingAs($this->anna)->flushSession();
-        Filament::setCurrentPanel('app');
     }
 
     private function asAdmin(): void
@@ -102,7 +100,6 @@ class MemberRequestsTest extends TestCase
 
         $bo = User::create(['name' => 'Bo', 'email' => 'bo@example.com', 'password' => 'x']);
         $this->actingAs($bo)->flushSession();
-        Filament::setCurrentPanel('app');
         $this->studio('/help', 'MemberHelp')->assertJsonCount(0, 'props.tickets');
         $this->post("/help/{$ticket->id}/reply", ['body' => 'Not mine'])->assertNotFound();
         $this->assertSame(3, $ticket->messages()->count());
@@ -114,10 +111,10 @@ class MemberRequestsTest extends TestCase
             'jf.local/Users/a1' => Http::sequence()->push(['Id' => 'a1', 'Policy' => ['IsAdministrator' => false]])->push(null, 204),
         ]);
         $this->asMember();
-        Livewire::test(Profile::class)->callAction('deleteAccount', ['password' => 'wrong'])->assertHasActionErrors(['password']);
+        $this->post('/profile/actions/delete', ['password' => 'wrong'])->assertSessionHasErrors(['password']);
         $this->assertNotNull($this->anna->fresh());
 
-        Livewire::test(Profile::class)->callAction('deleteAccount', ['password' => 'Anna-pass-123']);
+        $this->post('/profile/actions/delete', ['password' => 'Anna-pass-123'])->assertRedirect('/login');
         $this->assertNull(User::find($this->anna->id));
         Http::assertSent(fn ($r) => $r->method() === 'DELETE');
     }

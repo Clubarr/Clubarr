@@ -5,7 +5,6 @@ namespace Tests\Feature\Flows;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\MediaServers\Pages\ListMediaServers;
-use App\Filament\App\Pages\Join;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\AuditLog;
 use App\Models\Claim;
@@ -150,11 +149,11 @@ class AllServersTest extends TestCase
             // As if "Sign in with Plex" was done.
             session()->put('join.plex.done', ['invitation' => $invitation->id, 'id' => '555', 'username' => 'anna', 'email' => 'anna@example.com', 'token' => 'member-token']);
         }
-        Livewire::test(Join::class, ['code' => $code])->fillForm(array_filter([
+        $this->post('/join/'.$code, array_filter([
             'name' => 'Anna', 'email' => 'anna@example.com',
             'username' => $type->can(CreatesUsers::class) ? 'anna' : null,
             'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123',
-        ]))->call('join')->assertHasNoFormErrors();
+        ]))->assertSessionHasNoErrors()->assertRedirect();
 
         $account = ServerAccount::sole();
         $expected = match ($type) {
@@ -178,10 +177,10 @@ class AllServersTest extends TestCase
         $invitation->save();
         $invitation->mediaServers()->attach($server->id);
 
-        Livewire::test(Join::class, ['code' => $code])->fillForm([
+        $this->post('/join/'.$code, [
             'name' => 'Bo', 'email' => 'bo@example.com', 'password' => 'Bo-pass-12345', 'password_confirmation' => 'Bo-pass-12345',
             'plex_account' => 'Bo.Plex@example.com',
-        ])->call('join')->assertHasNoFormErrors();
+        ])->assertSessionHasNoErrors()->assertRedirect();
 
         $account = ServerAccount::sole();
         $this->assertSame([null, 'Bo.Plex@example.com', AccountStatus::Pending], [$account->remote_id, $account->remote_username, $account->status]);
@@ -210,9 +209,9 @@ class AllServersTest extends TestCase
         $invitation->mediaServers()->attach($server->id);
         session()->put('join.plex.done', ['invitation' => $invitation->id, 'id' => '555', 'username' => 'anna', 'email' => 'anna@example.com', 'token' => 'member-token']);
 
-        Livewire::test(Join::class, ['code' => $code])->fillForm([
+        $this->post('/join/'.$code, [
             'name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123',
-        ])->call('join')->assertNotified('This Plex account already has access or a pending invitation. Ask the admin to check the Plex share.');
+        ])->assertSessionHasErrors(['invitation' => 'This Plex account already has access or a pending invitation. Ask the admin to check the Plex share.']);
 
         $failure = AuditLog::query()->where('action', 'invitation.redeem_failed')->sole();
         $this->assertSame(['invitation' => $invitation->id, 'reason' => 'plex_share_already_exists', 'status' => 400], $failure->meta);
@@ -230,9 +229,9 @@ class AllServersTest extends TestCase
         $invitation->save();
         $invitation->mediaServers()->attach($server->id);
 
-        Livewire::test(Join::class, ['code' => $code])->fillForm([
+        $this->post('/join/'.$code, [
             'name' => 'Bo', 'email' => 'bo@example.com', 'password' => 'Bo-pass-12345', 'password_confirmation' => 'Bo-pass-12345',
-        ])->call('join')->assertNotified('Sign in with Plex, or type your Plex email or user name.');
+        ])->assertSessionHasErrors('plex_account');
         $this->assertSame(0, ServerAccount::count());
     }
 }

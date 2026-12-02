@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use App\Filament\Admin\Resources\Newsletters\Pages\ListNewsletters;
 use App\Filament\Admin\Resources\SentMails\Pages\ListSentMails;
-use App\Filament\Pages\Auth\Profile;
 use App\Http\Controllers\NewsletterUnsubscribeController;
 use App\Jobs\SendNewsletter;
 use App\Models\Newsletter;
@@ -127,8 +126,7 @@ class MailTest extends TestCase
     {
         Notification::fake();
         $this->actingAs($this->anna);
-        Filament::setCurrentPanel('app');
-        Livewire::test(Profile::class)->callAction('newsletter');
+        $this->post('/profile/actions/preferences', ['newsletter' => true])->assertRedirect('/profile');
         $this->assertTrue($this->anna->fresh()->newsletter);
 
         $this->asAdmin();

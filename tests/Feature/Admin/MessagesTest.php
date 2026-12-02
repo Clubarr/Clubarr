@@ -64,7 +64,6 @@ class MessagesTest extends TestCase
         Notification::assertNotSentTo([$bo, $paused, $this->admin], MemberMessage::class);
         $this->assertSame(1, Announcement::sole()->mailed);
 
-        Filament::setCurrentPanel('app');
         $this->actingAs($anna);
         $this->memberAccess()->assertJsonPath('props.announcements.0.title', 'Down tonight')
             ->assertJsonPath('props.announcements.0.body', "From 22 to 23.\n\n<b>Sorry</b>");

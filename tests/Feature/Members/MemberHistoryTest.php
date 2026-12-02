@@ -8,7 +8,6 @@ use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\MemberHistory;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -50,7 +49,6 @@ class MemberHistoryTest extends TestCase
         ]);
 
         // The page itself only queues the fetch; with the sync queue in tests it runs at once.
-        Filament::setCurrentPanel('app');
         $this->actingAs($anna);
         $this->memberAccess(highlights: true);
 

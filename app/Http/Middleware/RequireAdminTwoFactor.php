@@ -2,26 +2,23 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use App\Services\SiteSettings;
 use Closure;
-use Filament\Auth\MultiFactor\Http\Middleware\EnsureMultiFactorAuthenticationIsEnabled;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Two-factor sign-in for admins, unless turned off under Settings →
- * Security. Read on every request: Filament fixes its own "required" when
- * the routes are made (and the container caches routes), so the panel always
- * has it on and this decides.
- */
-class RequireAdminTwoFactor
+final class RequireAdminTwoFactor
 {
-    public function handle(Request $request, Closure $next): mixed
+    public function handle(Request $request, Closure $next): Response
     {
-        // Signed in with single sign-on: the provider asked for the second factor.
-        if (app(SiteSettings::class)->get('admin_2fa_required') === '0' || $request->session()->get('clubarr.sso') === true) {
+        $user = $request->user();
+        abort_unless($user instanceof User && $user->is_admin && $user->disabled_at === null, 403);
+        if (app(SiteSettings::class)->get('admin_2fa_required') === '0' || $request->session()->get('clubarr.sso') === true
+            || filled($user->app_authentication_secret)) {
             return $next($request);
         }
 
-        return app(EnsureMultiFactorAuthenticationIsEnabled::class)->handle($request, $next);
+        return redirect()->guest(route('filament.admin.auth.multi-factor-authentication.set-up-required'));
     }
 }

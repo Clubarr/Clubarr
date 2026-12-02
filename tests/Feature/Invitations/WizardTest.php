@@ -5,7 +5,6 @@ namespace Tests\Feature\Invitations;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\WizardSteps\Pages\ManageWizardSteps;
-use App\Filament\App\Pages\Join;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -55,8 +54,7 @@ class WizardTest extends TestCase
         auth()->logout();
 
         [, $code] = $this->invitation();
-        Filament::setCurrentPanel('app');
-        Livewire::test(Join::class, ['code' => $code])->assertSee('What is Jellyfin?');
+        $this->studio('/join/'.$code, 'Join')->assertJsonPath('props.invitation.guides.0.title', 'What is Jellyfin?');
 
         $anna = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
         ServerAccount::create(['user_id' => $anna->id, 'media_server_id' => $this->server->id, 'remote_id' => 'a1', 'remote_username' => 'anna', 'status' => AccountStatus::Active]);
@@ -72,8 +70,9 @@ class WizardTest extends TestCase
             'button_label' => 'Go', 'button_url' => 'javascript:alert(1)']);
 
         [, $code] = $this->invitation($bundle->id);
-        Filament::setCurrentPanel('app');
-        $html = Livewire::test(Join::class, ['code' => $code])->assertSee('Family step')->assertDontSee('Standard step')->html();
+        $response = $this->studio('/join/'.$code, 'Join')->assertJsonCount(1, 'props.invitation.guides')
+            ->assertJsonPath('props.invitation.guides.0.title', 'Family step')->assertJsonPath('props.invitation.guides.0.buttonUrl', null);
+        $html = $response->json('props.invitation.guides.0.html');
         $this->assertStringContainsString('<strong>Hi</strong>', $html);
         $this->assertStringNotContainsString('<script>alert', $html);
         $this->assertStringNotContainsString('javascript:alert', $html);

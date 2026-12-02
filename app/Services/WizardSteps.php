@@ -58,7 +58,22 @@ class WizardSteps
      */
     public function forDisplay(User $member, ?array $serverIds = null): Collection
     {
-        return $this->forMember($member, $serverIds)->map(fn (WizardStep $step) => [
+        return $this->display($this->forMember($member, $serverIds));
+    }
+
+    /** @return Collection<int, array{id: int, title: string, server: string|null, html: string, buttonLabel: string|null, buttonUrl: string|null}> */
+    public function forDisplayBeforeJoining(Invitation $invitation): Collection
+    {
+        return $this->display($this->forInvitation($invitation, 'before'));
+    }
+
+    /**
+     * @param  Collection<int, WizardStep>  $steps
+     * @return Collection<int, array{id: int, title: string, server: string|null, html: string, buttonLabel: string|null, buttonUrl: string|null}>
+     */
+    private function display(Collection $steps): Collection
+    {
+        return $steps->map(fn (WizardStep $step) => [
             'id' => $step->id, 'title' => $step->title, 'server' => $step->mediaServer?->name,
             'html' => $step->html()->toHtml(), 'buttonLabel' => $step->button_label, 'buttonUrl' => $step->safeButtonUrl(),
         ]);

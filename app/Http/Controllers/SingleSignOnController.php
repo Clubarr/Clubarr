@@ -3,10 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Services\SingleSignOn;
-use Filament\Facades\Filament;
-use Filament\Notifications\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Throwable;
@@ -40,7 +39,7 @@ class SingleSignOnController
         } catch (RuntimeException $e) {
             return $this->fail($e->getMessage());
         }
-        Filament::auth()->login($user);
+        Auth::login($user);
         $request->session()->regenerate();
         // The provider did the second factor (set it up there): Clubarr's own is not asked for this session.
         $request->session()->put('clubarr.sso', true);
@@ -50,8 +49,6 @@ class SingleSignOnController
 
     private function fail(string $message): RedirectResponse
     {
-        Notification::make()->title($message)->danger()->persistent()->send();
-
-        return redirect()->to(Filament::getPanel('app')->getLoginUrl());
+        return redirect()->route('filament.app.auth.login')->with('signInError', $message);
     }
 }

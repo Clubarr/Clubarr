@@ -4,7 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\Join;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -13,8 +12,6 @@ use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
-use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class JoinTest extends TestCase
@@ -53,9 +50,9 @@ class JoinTest extends TestCase
 
     private function join(string $code, array $form = [])
     {
-        return Livewire::test(Join::class, ['code' => $code])->fillForm($form + [
+        return $this->post('/join/'.$code, $form + [
             'name' => 'Anna', 'email' => 'anna@example.com', 'username' => 'anna', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123',
-        ])->call('join');
+        ]);
     }
 
     public function test_redeeming_makes_the_account_and_the_server_user(): void
@@ -63,7 +60,7 @@ class JoinTest extends TestCase
         $this->fakeJellyfin();
         [$invitation, $code] = $this->invitation();
 
-        $this->join($code)->assertHasNoFormErrors()->assertRedirect(route('filament.app.studio.start', ['invitation' => $invitation->id]));
+        $this->join($code)->assertSessionHasNoErrors()->assertRedirect(route('filament.app.studio.start', ['invitation' => $invitation->id]));
 
         $user = User::where('email', 'anna@example.com')->sole();
         $this->assertFalse($user->is_admin);
@@ -91,7 +88,7 @@ class JoinTest extends TestCase
         $second->mediaServers()->attach($other->id);
         Http::fake(['jf2.local/Users/New' => Http::response(['Id' => 'n2']), 'jf2.local/Users/n2' => Http::response(['Id' => 'n2', 'Policy' => []]), 'jf2.local/Users/n2/Policy' => Http::response(null, 204)]);
         $this->actingAs($user);
-        Livewire::test(Join::class, ['code' => $secondCode])->fillForm(['username' => 'anna', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123'])->call('join');
+        $this->post('/join/'.$secondCode, ['username' => 'anna', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123']);
 
         $this->assertSame([2, null], [$user->fresh()->max_streams, $user->fresh()->request_limit]);
     }
@@ -115,16 +112,15 @@ class JoinTest extends TestCase
         [, $expired] = $this->invitation(['label' => 'e', 'expires_at' => now()->subMinute()]);
 
         foreach (['WRONG-CODE-12345', $withdrawn, $expired] as $code) {
-            $component = Livewire::test(Join::class, ['code' => $code]);
-            $this->assertNull($component->get('invitationId'));
+            $this->studio('/join/'.$code, 'Join')->assertJsonPath('props.invitation', null);
         }
     }
 
     public function test_the_invitation_id_cannot_be_changed_from_the_browser(): void
     {
-        [, $code] = $this->invitation();
-        $this->expectException(CannotUpdateLockedPropertyException::class);
-        Livewire::test(Join::class, ['code' => $code])->set('invitationId', 999);
+        $this->invitation();
+        $this->post('/join/WRONG-CODE-12345', ['invitationId' => Invitation::sole()->id])->assertNotFound();
+        $this->assertSame(0, Invitation::sole()->uses);
     }
 
     public function test_a_failing_server_gives_the_use_back(): void
@@ -132,7 +128,7 @@ class JoinTest extends TestCase
         Http::fake(['jf.local/*' => Http::response('down', 500)]);
         [$invitation, $code] = $this->invitation();
 
-        $this->join($code)->assertNotified();
+        $this->join($code)->assertSessionHasErrors('invitation');
 
         $this->assertSame(0, $invitation->fresh()->uses);
         $this->assertSame(0, User::members()->count());
@@ -143,7 +139,7 @@ class JoinTest extends TestCase
         Http::fake(['jf.local/Users/New' => Http::response('User with name anna already exists', 400)]);
         [$invitation, $code] = $this->invitation();
 
-        $this->join($code)->assertHasErrors(['data.username']);
+        $this->join($code)->assertSessionHasErrors('username');
         $this->assertSame(0, $invitation->fresh()->uses);
     }
 
@@ -151,7 +147,7 @@ class JoinTest extends TestCase
     {
         $this->fakeJellyfin();
         [, $code] = $this->invitation();
-        $this->join($code, ['email' => 'admin@example.com'])->assertHasFormErrors(['email']);
+        $this->join($code, ['email' => 'admin@example.com'])->assertSessionHasErrors('email');
     }
 
     public function test_seerr_only_when_the_invitation_gives_it(): void
@@ -160,7 +156,7 @@ class JoinTest extends TestCase
         $this->fakeJellyfin();
         [, $code] = $this->invitation();
 
-        $this->join($code)->assertHasNoFormErrors();
+        $this->join($code)->assertSessionHasNoErrors();
 
         $this->assertFalse(User::where('email', 'anna@example.com')->sole()->seerr_access);
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'seerr.local'));

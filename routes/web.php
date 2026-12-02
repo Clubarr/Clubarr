@@ -13,7 +13,8 @@ use App\Services\Theme;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-// Every page belongs to a Filament panel (app/Providers/Filament); except these few.
+require __DIR__.'/public-access.php';
+require __DIR__.'/member.php';
 
 // The web app manifest: Clubarr on the home screen, with the site's name, colour and logo.
 Route::get('/manifest.webmanifest', function () {

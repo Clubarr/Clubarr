@@ -4,8 +4,6 @@ namespace Tests\Feature\Integrations;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\Join;
-use App\Filament\App\Pages\JoinWaitlist;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -17,7 +15,6 @@ use App\Services\Waitlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class WaitlistTest extends TestCase
@@ -59,9 +56,10 @@ class WaitlistTest extends TestCase
         $invitation->mediaServers()->attach($this->server->id);
         Http::fake();
 
-        Livewire::test(Join::class, ['code' => $code])->fillForm([
+        $this->studio('/join/'.$code, 'Join')->assertJsonPath('props.waitlistUrl', route('filament.app.waitlist'));
+        $this->post('/join/'.$code, [
             'name' => 'Anna', 'email' => 'anna@example.com', 'username' => 'anna', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123',
-        ])->call('join')->assertNotified();
+        ])->assertSessionHasErrors('invitation');
 
         Http::assertNothingSent();
         $this->assertSame(0, $invitation->fresh()->uses);
@@ -95,9 +93,9 @@ class WaitlistTest extends TestCase
 
     public function test_the_public_page_says_the_same_for_a_known_email_and_ignores_bots(): void
     {
-        Livewire::test(JoinWaitlist::class)->fillForm(['name' => 'A', 'email' => 'a@example.com'])->call('join')->assertSet('done', true);
-        Livewire::test(JoinWaitlist::class)->fillForm(['name' => 'A', 'email' => 'A@example.com'])->call('join')->assertSet('done', true);
-        Livewire::test(JoinWaitlist::class)->fillForm(['name' => 'Bot', 'email' => 'bot@example.com', 'website' => 'http://spam'])->call('join');
+        $this->post('/waitlist', ['name' => 'A', 'email' => 'a@example.com'])->assertRedirect('/waitlist');
+        $this->post('/waitlist', ['name' => 'A', 'email' => 'A@example.com'])->assertRedirect('/waitlist');
+        $this->post('/waitlist', ['name' => 'Bot', 'email' => 'bot@example.com', 'website' => 'http://spam'])->assertRedirect('/waitlist');
         $this->assertSame(['a@example.com'], WaitlistEntry::pluck('email')->all());
     }
 

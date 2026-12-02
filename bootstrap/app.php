@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->redirectGuestsTo(fn () => route('filament.app.auth.login'));
         $middleware->append([SecurityHeaders::class, RequireSetup::class]);
         // The front page is for visitors: it must run after the session starts, before sign-in is required.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: ShowLandingPage::class);
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['token', 'code', 'existing_password']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

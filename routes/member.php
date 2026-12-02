@@ -1,0 +1,85 @@
+<?php
+
+use App\Http\Controllers\DiscordLinkController;
+use App\Http\Controllers\EmailChangeController;
+use App\Http\Controllers\MediaImageController;
+use App\Http\Controllers\MediaRequestsController;
+use App\Http\Controllers\MemberAccessController;
+use App\Http\Controllers\MemberClubController;
+use App\Http\Controllers\MemberDevicesController;
+use App\Http\Controllers\MemberHelpController;
+use App\Http\Controllers\MemberInvitationsController;
+use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\MemberStartController;
+use App\Http\Controllers\MemberTwoFactorController;
+use App\Http\Controllers\MemberWishesController;
+use App\Http\Controllers\PushController;
+use App\Http\Controllers\SignInController;
+use App\Http\Controllers\StudioController;
+use App\Http\Middleware\ApplySiteLocale;
+use App\Http\Middleware\EnsureActiveMember;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ShowLandingPage;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveMember::class, ApplySiteLocale::class, HandleInertiaRequests::class])
+    ->name('filament.app.')
+    ->group(function () {
+        Route::get('/my-stats', [StudioController::class, 'statistics'])->name('studio.stats');
+        Route::get('/', [StudioController::class, 'member'])->name('studio.home');
+        Route::redirect('/home', '/');
+        Route::redirect('/home/statistics', '/my-stats');
+        Route::redirect('/my-stats/details', '/my-stats');
+        Route::post('/logout', [SignInController::class, 'logout'])->name('auth.logout')->withoutMiddleware(EnsureActiveMember::class);
+        Route::prefix('email-change-verification')->name('auth.email-change-verification.')->middleware(['signed', 'throttle:6,1,member-email'])->group(function () {
+            Route::get('/verify/{id}/{email}', [EmailChangeController::class, 'verify'])->name('verify');
+            Route::get('/verify/{id}/{email}/block', [EmailChangeController::class, 'block'])->name('block-verification');
+        });
+        Route::get('/profile', [MemberProfileController::class, 'show'])->name('auth.profile');
+        Route::post('/profile/actions/{action}', [MemberProfileController::class, 'action'])
+            ->whereIn('action', ['update', 'sessions', 'preferences', 'delete', 'family', 'remove-family', 'pause', 'resume', 'move'])
+            ->middleware('throttle:10,1,member-profile')->name('profile.action');
+        Route::prefix('profile/two-factor')->name('profile.two-factor.')->middleware('throttle:10,1,member-two-factor')->group(function () {
+            Route::post('/start', [MemberTwoFactorController::class, 'start'])->name('start');
+            Route::post('/enable', [MemberTwoFactorController::class, 'enable'])->name('enable');
+            Route::post('/disable', [MemberTwoFactorController::class, 'disable'])->name('disable');
+            Route::post('/recover', [MemberTwoFactorController::class, 'recover'])->name('recover');
+        });
+        Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
+        Route::post('/my-access/{account}/password', [MemberAccessController::class, 'password'])->middleware('throttle:5,60,studio-access-password')->name('studio.access.password');
+        Route::post('/my-access/{account}/claim', [MemberAccessController::class, 'claim'])->middleware('throttle:3,60,studio-access-claim')->name('studio.access.claim');
+        Route::post('/my-access/link', [MemberAccessController::class, 'link'])->middleware('throttle:5,60,studio-access-link')->name('studio.access.link');
+        Route::post('/my-access/extension', [MemberAccessController::class, 'extension'])->middleware('throttle:5,60,studio-access-extension')->name('studio.access.extension');
+        Route::post('/my-access/events/{night}', [MemberAccessController::class, 'attendance'])->middleware('throttle:20,1,studio-access-attendance')->name('studio.access.attendance');
+        Route::get('/get-started', [MemberStartController::class, 'show'])->name('studio.start');
+        Route::get('/invite', [MemberInvitationsController::class, 'show'])->name('studio.invite');
+        Route::post('/invite', [MemberInvitationsController::class, 'store'])->middleware('throttle:5,1,studio-member-invite')->name('studio.invite.store');
+        Route::get('/my-devices', [MemberDevicesController::class, 'show'])->name('studio.devices');
+        Route::post('/my-devices/streams/stop', [MemberDevicesController::class, 'stop'])->middleware('throttle:10,60,studio-devices-stop')->name('studio.devices.stop');
+        Route::get('/help', [MemberHelpController::class, 'show'])->name('studio.help');
+        Route::post('/help', [MemberHelpController::class, 'store'])->middleware('throttle:5,60,studio-help-store')->name('studio.help.store');
+        Route::post('/help/{ticket}/reply', [MemberHelpController::class, 'reply'])->middleware('throttle:10,60,studio-help-reply')->name('studio.help.reply');
+        Route::post('/help/{ticket}/close', [MemberHelpController::class, 'close'])->middleware('throttle:20,1,studio-help-close')->name('studio.help.close');
+        Route::get('/club', [MemberClubController::class, 'show'])->name('studio.club');
+        Route::post('/club/posts', [MemberClubController::class, 'store'])->middleware('throttle:10,1440,studio-club-store')->name('studio.club.store');
+        Route::post('/club/posts/{post}/comments', [MemberClubController::class, 'comment'])->middleware('throttle:40,1440,studio-club-comment')->name('studio.club.comment');
+        Route::delete('/club/posts/{post}', [MemberClubController::class, 'delete'])->middleware('throttle:20,1,studio-club-delete')->name('studio.club.delete');
+        Route::post('/club/posts/{post}/report', [MemberClubController::class, 'reportPost'])->middleware('throttle:20,1440,studio-club-report')->name('studio.club.report');
+        Route::post('/club/reactions/{type}/{subject}', [MemberClubController::class, 'react'])->middleware('throttle:120,60,studio-club-react')->name('studio.club.react');
+        Route::post('/club/wishes/{wish}/vote', [MemberClubController::class, 'vote'])->middleware('throttle:60,60,studio-club-vote')->name('studio.club.vote');
+        Route::get('/wishes', [MemberWishesController::class, 'show'])->name('studio.wishes');
+        Route::post('/wishes', [MemberWishesController::class, 'store'])->middleware('throttle:5,1440,studio-wishes-store')->name('studio.wishes.store');
+        Route::post('/wishes/{wish}/vote', [MemberWishesController::class, 'vote'])->middleware('throttle:60,60,studio-wishes-vote')->name('studio.wishes.vote');
+        Route::get('/requests', [MediaRequestsController::class, 'requests'])->middleware('throttle:30,1')->name('studio.requests');
+        Route::get('/requests/quote', [MediaRequestsController::class, 'quoteRequest'])->middleware('throttle:30,1')->name('studio.requests.quote');
+        Route::post('/requests', [MediaRequestsController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');
+        Route::get('/posters/{key}', [MediaImageController::class, 'poster'])->name('poster');
+        Route::get('/posters/s/{key}', [MediaImageController::class, 'serverPoster'])->name('server-poster');
+        Route::get('/tmdb/{file}', [MediaImageController::class, 'tmdb'])->name('tmdb');
+        Route::get('/discord/connect', [DiscordLinkController::class, 'connect'])->name('discord.connect');
+        Route::get('/discord/callback', [DiscordLinkController::class, 'callback'])->name('discord.callback');
+        Route::post('/discord/disconnect', [DiscordLinkController::class, 'disconnect'])->name('discord.disconnect');
+        Route::post('/push/subscribe', [PushController::class, 'subscribe'])->middleware('throttle:20,1')->name('push.subscribe');
+        Route::post('/push/unsubscribe', [PushController::class, 'unsubscribe'])->middleware('throttle:20,1')->name('push.unsubscribe');
+        Route::get('/push/inbox', [PushController::class, 'inbox'])->middleware('throttle:60,1')->name('push.inbox');
+    });

@@ -4,9 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\App\Pages\Apply;
-use App\Filament\App\Pages\GuestTicket;
-use App\Filament\App\Pages\Join;
 use App\Models\AccessRequest;
 use App\Models\Invitation;
 use App\Models\MediaServer;
@@ -17,12 +14,10 @@ use App\Notifications\InvitationLink;
 use App\Notifications\TicketNote;
 use App\Services\Applications;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /** When a link fails: a new invitation link (an admin approves), and a new Silo link (at once). */
@@ -40,7 +35,6 @@ class NewLinksTest extends TestCase
         $this->admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
         $this->admin->is_admin = true;
         $this->admin->save();
-        Filament::setCurrentPanel('app');
     }
 
     public function test_an_expired_invitation_can_ask_for_a_new_link_and_the_admin_sends_one(): void
@@ -52,8 +46,8 @@ class NewLinksTest extends TestCase
         $old->save();
         $old->mediaServers()->attach($server->id);
 
-        Livewire::test(Join::class, ['code' => $code])->assertSee('expired')
-            ->callAction('askNewLink', ['name' => 'Sam', 'email' => 'sam@example.com'])->assertNotified();
+        $this->studio('/join/'.$code, 'Join')->assertJsonPath('props.problem', 'This invitation has expired.');
+        $this->post('/join/'.$code.'/renew', ['name' => 'Sam', 'email' => 'sam@example.com'])->assertRedirect('/join/'.$code);
         $request = AccessRequest::sole();
         $this->assertSame($old->id, $request->renew_of);
 
@@ -66,7 +60,7 @@ class NewLinksTest extends TestCase
         // A withdrawn invitation can't be renewed.
         $old->forceFill(['revoked_at' => now()])->save();
         auth()->logout();
-        Livewire::test(Join::class, ['code' => $code])->assertActionHidden('askNewLink');
+        $this->studio('/join/'.$code, 'Join')->assertJsonPath('props.renewUrl', null);
     }
 
     public function test_a_member_gets_a_new_silo_link_for_their_own_pending_user(): void
@@ -85,7 +79,7 @@ class NewLinksTest extends TestCase
     {
         Notification::fake();
         app(SiteSettings::class)->set(['apply_enabled' => '1']);
-        Livewire::test(Apply::class)->fillForm(['name' => 'Sam', 'email' => 'sam@example.com', 'message' => 'Anna sent me'])->call('join');
+        $this->post('/apply', ['name' => 'Sam', 'email' => 'sam@example.com', 'message' => 'Anna sent me'])->assertRedirect('/apply');
 
         $ticket = Ticket::sole();
         $this->assertSame(['application', 'Sam', 1], [$ticket->category, $ticket->guest_name, $ticket->messages()->count()]);
@@ -99,7 +93,7 @@ class NewLinksTest extends TestCase
         $this->get('/ticket/'.$token)->assertOk()->assertSee('Anna sent me');
         $this->get('/ticket/'.str_repeat('x', 40))->assertNotFound();
 
-        Livewire::test(GuestTicket::class, ['token' => $token])->fillForm(['body' => 'Any news?'])->call('answer');
+        $this->post('/ticket/'.$token, ['body' => 'Any news?'])->assertRedirect('/ticket/'.$token);
         $this->assertSame(['open', 2], [$ticket->fresh()->status, $ticket->messages()->count()]);
 
         $this->actingAs($this->admin);

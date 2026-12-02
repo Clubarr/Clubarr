@@ -7,7 +7,6 @@ use App\MediaServers\MediaServerException;
 use App\Models\User;
 use App\Services\Audit;
 use App\Services\DiscordSync;
-use Filament\Notifications\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,30 +34,23 @@ class DiscordLinkController
         abort_if($discord === null, 404);
         $expected = (string) $request->session()->pull('discord.state', '');
         if ($expected === '' || ! hash_equals($expected, (string) $request->query('state', '')) || ! is_string($request->query('code'))) {
-            Notification::make()->title(__('Discord was not linked. Please try again.'))->danger()->send();
-
-            return redirect()->to(route('filament.app.studio.access'));
+            return $this->profile(__('Discord was not linked. Please try again.'));
         }
         /** @var User $user */
         $user = Auth::user();
         try {
             [$id, $name] = $discord->accountFromCode((string) $request->query('code'));
         } catch (MediaServerException $e) {
-            Notification::make()->title($e->getMessage())->danger()->send();
-
-            return redirect()->to(route('filament.app.studio.access'));
+            return $this->profile($e->getMessage());
         }
         if (User::where('discord_id', $id)->whereKeyNot($user->id)->exists()) {
-            Notification::make()->title(__('That Discord account is linked to someone else.'))->danger()->send();
-
-            return redirect()->to(route('filament.app.studio.access'));
+            return $this->profile(__('That Discord account is linked to someone else.'));
         }
         $user->forceFill(['discord_id' => $id, 'discord_username' => mb_substr($name, 0, 100)])->save();
         Audit::log('discord.linked', $user, ['discord' => $name]);
         app(DiscordSync::class)->sync($user);
-        Notification::make()->title(__('Discord is linked.'))->success()->send();
 
-        return redirect()->to(route('filament.app.studio.access'));
+        return $this->profile(__('Discord is linked.'));
     }
 
     public function disconnect(): RedirectResponse
@@ -78,6 +70,11 @@ class DiscordLinkController
             Audit::log('discord.unlinked', $user);
         }
 
-        return redirect()->to(route('filament.app.studio.access'));
+        return $this->profile(__('Discord is unlinked.'));
+    }
+
+    private function profile(string $notice): RedirectResponse
+    {
+        return to_route('filament.app.auth.profile')->with('profileNotice', $notice);
     }
 }

@@ -5,7 +5,6 @@ namespace Tests\Feature\Flows;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\Users\Pages\ListUsers;
-use App\Filament\App\Pages\Join;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -64,7 +63,6 @@ class LinkExistingTest extends TestCase
     {
         $this->fakeLogin();
         $anna = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
-        Filament::setCurrentPanel('app');
         $this->actingAs($anna);
 
         $this->post('/my-access/link', ['server' => $this->server->id, 'username' => 'anna', 'password' => 'wrong'])->assertSessionHasErrors('access');
@@ -101,12 +99,9 @@ class LinkExistingTest extends TestCase
         $code = $invitation->assignCode();
         $invitation->save();
         $invitation->mediaServers()->attach($this->server->id);
-        Filament::setCurrentPanel('app');
 
-        Livewire::test(Join::class, ['code' => $code])
-            ->fillForm(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Anna-pass-12345', 'password_confirmation' => 'Anna-pass-12345',
-                'existing' => true, 'existing_username' => 'anna', 'existing_password' => 'right-pass'])
-            ->call('join')->assertHasNoFormErrors();
+        $this->post('/join/'.$code, ['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Anna-pass-12345', 'password_confirmation' => 'Anna-pass-12345',
+            'existing' => true, 'existing_username' => 'anna', 'existing_password' => 'right-pass'])->assertSessionHasNoErrors()->assertRedirect();
 
         $account = ServerAccount::sole();
         $this->assertSame(['j9', $invitation->id], [$account->remote_id, $account->invitation_id]);

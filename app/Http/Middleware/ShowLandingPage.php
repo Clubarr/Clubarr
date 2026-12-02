@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use App\Services\Landing;
 use Closure;
-use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -13,7 +12,7 @@ class ShowLandingPage
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->isMethod('GET') && $request->path() === '/' && ! Filament::auth()->check() && Landing::enabled()) {
+        if ($request->isMethod('GET') && $request->path() === '/' && $request->user() === null && Landing::enabled()) {
             // It runs before ApplySiteLocale, so in the site's language here too.
             return (new ApplySiteLocale)->handle($request, fn () => response()->view('landing', app(Landing::class)->data()));
         }

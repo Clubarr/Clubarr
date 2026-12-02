@@ -1,10 +1,10 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, LogOut, MessagesSquare, PanelsTopLeft, Plug, Server, Sparkles, Star, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, ListChecks, LogOut, MessagesSquare, PanelsTopLeft, Plug, Server, Sparkles, Star, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
-const admin = computed(() => !['home', 'access', 'requests', 'stats', 'wishes', 'club', 'help'].includes(props.current));
+const admin = computed(() => !['home', 'access', 'requests', 'stats', 'wishes', 'club', 'help', 'devices', 'invite', 'account'].includes(props.current));
 const nav = computed(() => admin.value
     ? [
         { key: 'overview', label: 'Overview', icon: Gauge, url: props.urls.overview, inertia: true },
@@ -13,6 +13,7 @@ const nav = computed(() => admin.value
         ...(props.urls.servers ? [{ key: 'servers', label: 'Media servers', icon: Server, url: props.urls.servers, inertia: true }] : []),
         ...(props.urls.integrations ? [{ key: 'integrations', label: 'Integrations', icon: Plug, url: props.urls.integrations, inertia: true }] : []),
         ...(props.urls.requestSettings ? [{ key: 'request-settings', label: 'Request settings', icon: Sparkles, url: props.urls.requestSettings, inertia: true }] : []),
+        ...(props.urls.audit ? [{ key: 'audit', label: 'Audit log', icon: ListChecks, url: props.urls.audit, inertia: true }] : []),
         { key: 'management', label: 'Management', icon: PanelsTopLeft, url: props.urls.admin },
         { key: 'home', label: 'Member view', icon: ArrowDownLeft, url: props.urls.home, inertia: true },
     ]
@@ -42,15 +43,15 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
             </Link>
             <nav aria-label="Main navigation">
                 <component :is="item.inertia ? Link : 'a'" v-for="item in nav" :key="item.key" :href="item.url"
-                    class="nav-link" :aria-current="item.key === current ? 'page' : undefined">
+                    class="nav-link" :aria-current="item.key === (['devices', 'invite'].includes(current) ? 'access' : current) ? 'page' : undefined">
                     <component :is="item.icon" :size="18" /> <span>{{ item.label }}</span>
                 </component>
             </nav>
             <div class="sidebar-account">
-                <a class="user" :href="urls.account" aria-label="My page">
+                <Link class="user" :href="urls.account" aria-label="My page">
                     <span class="avatar" aria-hidden="true">{{ initials }}</span>
                     <span>{{ viewer.name }}</span>
-                </a>
+                </Link>
                 <form :action="urls.logout" method="post">
                     <input type="hidden" name="_token" :value="page.props.csrfToken">
                     <button class="icon-button" aria-label="Sign out"><LogOut :size="17" /></button>
@@ -59,7 +60,7 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
         </aside>
         <main class="content" id="content">
             <div class="mobile-account">
-                <a :href="urls.account" aria-label="My account"><UserRound :size="18" /></a>
+                <Link :href="urls.account" aria-label="My account"><UserRound :size="18" /></Link>
                 <form :action="urls.logout" method="post">
                     <input type="hidden" name="_token" :value="page.props.csrfToken">
                     <button class="icon-button" aria-label="Sign out"><LogOut :size="17" /></button>

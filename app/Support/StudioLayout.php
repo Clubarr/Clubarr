@@ -2,13 +2,12 @@
 
 namespace App\Support;
 
-use App\Filament\App\Pages\InviteFriend;
-use App\Filament\App\Pages\MyDevices;
 use App\Models\User;
 use App\Services\Branding;
 use App\Services\MemberInvites;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
+use App\Services\Watching;
 use App\Services\Wishes;
 
 final class StudioLayout
@@ -26,13 +25,14 @@ final class StudioLayout
                 'members' => $user->is_admin ? route('filament.admin.studio.members') : null,
                 'servers' => AdminRole::full($user) ? route('filament.admin.studio.servers') : null,
                 'integrations' => AdminRole::full($user) ? route('filament.admin.studio.integrations') : null,
+                'audit' => AdminRole::full($user) ? route('filament.admin.studio.audit') : null,
                 'requestSettings' => AdminRole::full($user) ? route('filament.admin.studio.requests.settings') : null,
                 'access' => route('filament.app.studio.access'),
                 'requests' => app(MediaRequests::class)->availableFor($user) ? route('filament.app.studio.requests') : null,
                 'club' => route('filament.app.studio.club'),
                 'wishes' => Wishes::enabled() ? route('filament.app.studio.wishes') : null,
-                'devices' => MyDevices::canAccess() ? MyDevices::getUrl(panel: 'app') : null,
-                'inviteFriend' => MemberInvites::allowed($user) ? InviteFriend::getUrl(panel: 'app') : null,
+                'devices' => app(Watching::class)->enabled() ? route('filament.app.studio.devices') : null,
+                'inviteFriend' => MemberInvites::allowed($user) ? route('filament.app.studio.invite') : null,
                 'join' => route('filament.app.join'),
                 'stats' => route('filament.app.studio.stats'),
                 'help' => route('filament.app.studio.help'),

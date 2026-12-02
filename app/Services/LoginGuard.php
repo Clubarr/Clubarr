@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Sign-in security on top of Filament's limit per IP: failed sign-ins are
+ * Sign-in security on top of the limit per IP: failed sign-ins are
  * logged, an account (by the email typed) is locked for a while after too
  * many, and a sign-in from a device not seen before can be mailed to the
  * person. The lock counts any email typed, so it tells nothing about which

@@ -7,7 +7,6 @@ use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\MemberHistory;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Throwable;
@@ -67,7 +66,7 @@ class DiscordInteractionsController
 
     private function notLinked(): string
     {
-        return __('Link your Discord account on your page first: :url', ['url' => Filament::getPanel('app')->getProfileUrl(['tab' => 'settings']) ?? url('/')]);
+        return __('Link your Discord account on your page first: :url', ['url' => route('filament.app.auth.profile').'#settings']);
     }
 
     private function status(): string

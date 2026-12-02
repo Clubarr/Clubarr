@@ -4,11 +4,28 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @php
+        use App\Services\Backdrop;
         use App\Services\Theme;
         $look = Theme::pageColors();
+        $public = request()->routeIs('filament.*.auth.login', 'filament.*.auth.password-reset.*', 'filament.app.setup', 'filament.app.apply', 'filament.app.waitlist', 'filament.app.claim', 'filament.app.ticket.guest', 'filament.app.join');
+        $font = Theme::font();
+        $fontFamily = strtolower(str_replace(' ', '-', $font));
     @endphp
     <meta name="theme-color" content="{{ $look['bg'] }}">
     <link rel="icon" href="{{ Theme::iconUrl() }}">
+    <link rel="manifest" href="{{ route('manifest') }}">
+    <link rel="apple-touch-icon" href="{{ Theme::iconUrl(true) }}">
+    {{ Theme::tokens() }}
+    @if ($public)
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ $fontFamily }}:400,500,600,700&display=swap">
+        <style>
+            :root { --public-font: '{{ $font }}', system-ui, sans-serif; }
+            .public-layout { position: relative; font-family: var(--public-font); }
+            .public-layout h1 { font-family: var(--cb-font-display, var(--public-font)); }
+            .clubarr-public-backdrop { position: fixed; inset: 0; pointer-events: none; }
+            body:not(:has(.public-layout)) .clubarr-public-backdrop { display: none; }
+        </style>
+    @endif
     <link rel="stylesheet" href="{{ Theme::baseStylesheet() }}">
     @if (Theme::stylesheet())
         <link rel="stylesheet" href="{{ Theme::stylesheet() }}">
@@ -24,11 +41,17 @@
             --on-accent: {{ Theme::onAccentHex() }};
         }
     </style>
+    <script src="{{ asset('js/qrcode.js') }}" defer></script>
+    <script src="{{ asset('js/clubarr-share.js') }}" defer></script>
     @vite('resources/js/clubarr.js')
     {{ Theme::customCss() }}
     @inertiaHead
+    <script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})) }</script>
 </head>
 <body>
+    @if ($public)
+        <div class="clubarr-public-backdrop" aria-hidden="true">{{ Backdrop::forSimplePage() }}</div>
+    @endif
     @inertia
 </body>
 </html>
