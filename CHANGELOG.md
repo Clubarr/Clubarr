@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move the Management dashboard to Vue and give administrators direct access to the tools available to their role.
+
 ## 0.4.0-beta
 
 - Move first-time setup, sign-in, password reset, two-factor setup, member profiles and public invitations to Vue.

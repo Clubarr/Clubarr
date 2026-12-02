@@ -2,8 +2,8 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\Admin\Pages\Management;
 use App\Http\Controllers\AdminAuditController;
+use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\StudioConnectionsController;
 use App\Http\Controllers\StudioController;
@@ -33,11 +33,11 @@ class AdminPanelProvider extends PanelProvider
             ->multiFactorAuthenticationRequiredMiddlewareName(RequireAdminTwoFactor::class)
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\Filament\Admin\Resources')
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\Filament\Admin\Pages')
-            ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\Filament\Admin\Widgets')
-            ->pages([Management::class])
             ->navigationItems([
                 NavigationItem::make('studio-overview')->label(fn () => __('Overview'))->icon('heroicon-o-squares-2x2')
                     ->sort(-10)->url(fn () => route('filament.admin.studio.overview')),
+                NavigationItem::make('studio-management')->label(fn () => __('Management'))->icon('heroicon-o-squares-plus')
+                    ->sort(-9)->url(fn () => route('filament.admin.studio.management')),
                 NavigationItem::make('audit-log')->label(fn () => __('Log'))->icon('heroicon-o-clipboard-document-list')
                     ->sort(90)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.audit')),
             ])
@@ -50,6 +50,7 @@ class AdminPanelProvider extends PanelProvider
                     Route::redirect('/overview/members', '/admin/users');
                     Route::redirect('/overview/servers', '/admin/media-servers');
                     Route::redirect('/overview/invitations', '/admin/invitations');
+                    Route::get('/management', [AdminManagementController::class, 'show'])->name('studio.management');
                     Route::get('/audit-logs', [AdminAuditController::class, 'show'])->name('studio.audit');
                     Route::get('/users', [StudioController::class, 'members'])->name('studio.members');
                     Route::get('/media-servers', [StudioController::class, 'servers'])->name('studio.servers');

@@ -5,7 +5,6 @@ namespace Tests\Feature\Admin;
 use App\Enums\ServerType;
 use App\Filament\Admin\Pages\Alerts;
 use App\Filament\Admin\Pages\EmailTexts;
-use App\Filament\Admin\Widgets\UpdateNotice;
 use App\Jobs\SendAdminAlert;
 use App\Models\MediaServer;
 use App\Models\User;
@@ -144,7 +143,7 @@ class AlertsAndUpdatesTest extends TestCase
         $this->assertSame('0.3.1-beta', app(UpdateCheck::class)->run()['version']);
         app(UpdateCheck::class)->run();
         Queue::assertPushed(SendAdminAlert::class, 1);
-        Livewire::test(UpdateNotice::class)->assertSee('0.3.1-beta')->assertSee('0.3.0-beta');
+        $this->studio('/admin/management', 'AdminManagement')->assertJsonPath('props.update.version', '0.3.1-beta')->assertJsonPath('props.site.version', '0.3.0-beta');
 
         app(SiteSettings::class)->set(['update_check' => '0', 'internal_latest_version' => '']);
         $this->assertNull(app(UpdateCheck::class)->run());

@@ -35,12 +35,15 @@ class PagesTest extends TestCase
             '/admin/maintenances', '/admin/tickets', '/admin/mail', '/admin/mail-log', '/admin/newsletters', '/admin/newsletters/create', '/admin/wishes', '/admin/front-page', '/admin/look', '/admin/pages', '/admin/pages/create', '/admin/pictures', '/admin/club-posts', '/admin/checks', '/admin/movie-nights', '/admin/challenges', '/admin/wizard', '/admin/wizard-bundles', '/admin/users', '/admin/users/'.$member->id, '/admin/member-groups', '/admin/invitations', '/admin/media-servers', '/admin/audit-logs'] as $path) {
             $this->get($path)->assertOk();
         }
-        $this->get('/admin/management')->assertSee('Clubarr '.config('clubarr.version'));
-        $this->actingAs($member);
+        $management = $this->studio('/admin/management', 'AdminManagement')->assertJsonPath('props.site.version', config('clubarr.version'))
+            ->assertJsonPath('props.current', 'management');
+        $this->assertContains(url('/admin/settings'), collect($management->json('props.tools'))->pluck('links')->flatten(1)->pluck('url'));
+        $this->actingAs($member)->flushSession();
         foreach (['/', '/profile', '/my-stats', '/help'] as $path) {
             $this->followingRedirects()->get($path)->assertOk();
         }
         $this->assertContains($this->get('/admin/users')->status(), [302, 403]);
+        $this->get('/admin/management')->assertForbidden();
     }
 
     public function test_each_theme_opens_every_page_with_its_own_look(): void

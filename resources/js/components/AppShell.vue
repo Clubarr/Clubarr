@@ -14,7 +14,7 @@ const nav = computed(() => admin.value
         ...(props.urls.integrations ? [{ key: 'integrations', label: 'Integrations', icon: Plug, url: props.urls.integrations, inertia: true }] : []),
         ...(props.urls.requestSettings ? [{ key: 'request-settings', label: 'Request settings', icon: Sparkles, url: props.urls.requestSettings, inertia: true }] : []),
         ...(props.urls.audit ? [{ key: 'audit', label: 'Audit log', icon: ListChecks, url: props.urls.audit, inertia: true }] : []),
-        { key: 'management', label: 'Management', icon: PanelsTopLeft, url: props.urls.admin },
+        { key: 'management', label: 'Management', icon: PanelsTopLeft, url: props.urls.admin, inertia: true },
         { key: 'home', label: 'Member view', icon: ArrowDownLeft, url: props.urls.home, inertia: true },
     ]
     : [

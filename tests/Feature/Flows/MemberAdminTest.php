@@ -6,8 +6,6 @@ use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Resources\Users\Pages\ListUsers;
 use App\Filament\Admin\Resources\Users\Pages\ViewUser;
-use App\Filament\Admin\Widgets\MembersChart;
-use App\Filament\Admin\Widgets\WatchingNow;
 use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\MemberGroup;
@@ -91,8 +89,9 @@ class MemberAdminTest extends TestCase
         Http::fake(['tr.local/api/v2/public/streams' => Http::response(['data' => [['username' => 'anna', 'media_title' => 'Dune', 'media_type' => 'movie', 'player' => 'Apple TV']]]),
             'tr.local/*' => Http::response(['data' => []])]);
 
-        Livewire::test(WatchingNow::class)->assertSee('Dune')->assertSee('Apple TV');
-        Livewire::test(MembersChart::class)->assertOk();
+        $this->studio('/admin/management', 'AdminManagement', 'activity')->assertJsonPath('props.activity.watching.now.0.title', 'Dune')
+            ->assertJsonPath('props.activity.watching.now.0.player', 'Apple TV')->assertJsonCount(12, 'props.activity.weeks')
+            ->assertJsonPath('props.activity.weeks.11.joined', 1)->assertJsonPath('props.activity.weeks.11.total', 1);
     }
 
     public function test_group_rules_apply_and_the_member_page_shows_everything(): void

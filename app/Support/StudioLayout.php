@@ -37,7 +37,7 @@ final class StudioLayout
                 'stats' => route('filament.app.studio.stats'),
                 'help' => route('filament.app.studio.help'),
                 'account' => route('filament.app.auth.profile'),
-                'admin' => url('/admin/management'),
+                'admin' => $user->is_admin ? route('filament.admin.studio.management') : null,
                 'logout' => route('filament.app.auth.logout'),
             ],
         ];
