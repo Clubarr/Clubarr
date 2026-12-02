@@ -28,7 +28,21 @@ class PlexSiloDriverTest extends TestCase
         $this->assertSame('555', $user->id);
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/servers/m1/shared_servers')
             && $r['shared_server']['library_section_ids'] === [11, 12] && $r['shared_server']['invited_email'] === 'anna@example.com'
+            && $r->hasHeader('Accept', 'application/xml')
+            && $r['sharing_settings'] === ['allowSync' => '0', 'allowCameraUpload' => '0', 'allowChannels' => '0']
             && $r->header('X-Plex-Token')[0] === 'owner-token' && ! str_contains($r->url(), 'owner-token'));
+    }
+
+    public function test_plex_reads_the_account_id_from_a_share_response_when_the_member_typed_an_email(): void
+    {
+        $server = MediaServer::create(['type' => ServerType::Plex, 'name' => 'Plex', 'url' => 'http://plex.local:32400', 'api_key' => 't', 'settings' => ['machine_id' => 'm1']]);
+        Http::fake([
+            'plex.tv/api/servers/m1/shared_servers' => Http::response('<MediaContainer><SharedServer id="99" invitedId="555" /></MediaContainer>', 201),
+        ]);
+
+        $user = $server->driver()->share(new PlexIdentity('', 'anna@example.com', 'anna@example.com'), ['11']);
+
+        $this->assertSame('555', $user->id);
     }
 
     public function test_plex_unshare_removes_only_this_servers_share(): void

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Send the Plex sharing options explicitly when redeeming an invitation, and record safe failure reasons in the admin log.
+
 ## 0.2.0-beta
 
 - Connect Sonarr and Radarr to individual media servers so eligible members can request without Seerr.

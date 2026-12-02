@@ -12,6 +12,7 @@ use App\MediaServers\Data\RecentItem;
 use App\MediaServers\Data\RemoteUser;
 use App\MediaServers\Data\ServerInfo;
 use App\MediaServers\MediaServerException;
+use App\MediaServers\PlexShareException;
 use App\MediaServers\ServerHttp;
 use App\Models\MediaServer;
 use App\Services\SiteSettings;
@@ -122,19 +123,43 @@ class PlexDriver implements ChangesLibraries, ListsRecentlyAdded, MediaServerDri
 
     public function share(PlexIdentity $member, ?array $libraryIds): RemoteUser
     {
-        $libraryIds ??= array_map(fn (LibraryData $l) => $l->id, $this->libraries());
-        $response = $this->plexTv->send('POST', '/api/servers/'.rawurlencode($this->machineId()).'/shared_servers', json: [
-            'server_id' => $this->machineId(),
-            'shared_server' => ['library_section_ids' => array_map('intval', $libraryIds), 'invited_email' => $member->email ?: $member->username],
-            'sharing_settings' => (object) [],
-        ]);
-        // A typed email has no plex.tv ID yet; plex.tv may tell it in its answer.
-        $id = $member->id;
-        if ($id === '' && preg_match('/invited_?[iI]d"?\s*[=:]\s*"?(\d+)/', $response->body(), $m)) {
-            $id = $m[1];
+        $libraryIds ??= array_map(fn (LibraryData $library) => $library->id, $this->libraries());
+        if ($libraryIds === [] || collect($libraryIds)->contains(fn ($id) => ! ctype_digit((string) $id) || (int) $id < 1)) {
+            throw new PlexShareException('plex_libraries_unavailable', __('The Plex libraries for this invitation could not be loaded. Ask the person who invited you.'));
+        }
+        $machine = $this->machineId();
+        try {
+            $response = $this->plexTv->send('POST', '/api/servers/'.rawurlencode($machine).'/shared_servers', json: [
+                'server_id' => $machine,
+                'shared_server' => ['library_section_ids' => array_map('intval', $libraryIds), 'invited_email' => $member->email ?: $member->username],
+                'sharing_settings' => ['allowSync' => '0', 'allowCameraUpload' => '0', 'allowChannels' => '0'],
+            ], headers: ['Accept' => 'application/xml']);
+        } catch (MediaServerException $error) {
+            if (in_array($error->status, [400, 409, 422], true) && preg_match('/already (?:sharing|shared|invited)|already has access/i', $error->getMessage())) {
+                throw new PlexShareException('plex_share_already_exists', __('This Plex account already has access or a pending invitation. Ask the admin to check the Plex share.'), $error->status);
+            }
+            if (in_array($error->status, [401, 403], true)) {
+                throw new PlexShareException('plex_share_permission', __('Plex rejected the server credentials. Ask the admin to reconnect Plex with the server owner account.'), $error->status);
+            }
+            if (in_array($error->status, [400, 409, 422], true)) {
+                throw new PlexShareException('plex_share_rejected', __('Plex rejected the library invitation. Ask the admin to check the Plex account and libraries.'), $error->status, $error);
+            }
+
+            throw $error;
         }
 
-        return new RemoteUser($id, $member->username, $member->email);
+        $id = $member->id;
+        if ($id === '') {
+            $data = $response->json();
+            $id = (string) ($data['invitedId'] ?? $data['invited_id'] ?? $data['invited']['id'] ?? '');
+            if ($id === '' && str_starts_with(ltrim($response->body()), '<')) {
+                $xml = simplexml_load_string($response->body(), options: LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+                $share = $xml === false ? null : ($xml->getName() === 'SharedServer' ? $xml : $xml->SharedServer[0]);
+                $id = (string) ($share['invitedId'] ?? $share['invited_id'] ?? '');
+            }
+        }
+
+        return new RemoteUser(ctype_digit($id) ? $id : '', $member->username, $member->email);
     }
 
     public function acceptShare(string $memberToken): bool

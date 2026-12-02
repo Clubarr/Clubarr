@@ -7,6 +7,7 @@ use App\Enums\ServerType;
 use App\Filament\Admin\Resources\MediaServers\Pages\ListMediaServers;
 use App\Filament\App\Pages\Join;
 use App\MediaServers\Contracts\CreatesUsers;
+use App\Models\AuditLog;
 use App\Models\Claim;
 use App\Models\Invitation;
 use App\Models\MediaServer;
@@ -194,6 +195,30 @@ class AllServersTest extends TestCase
         ])]);
         app(AccessManager::class)->refreshPending($account->fresh());
         $this->assertSame(['777', 'bo', AccountStatus::Active], [$account->fresh()->remote_id, $account->fresh()->remote_username, $account->fresh()->status]);
+    }
+
+    public function test_plex_share_rejection_keeps_the_invitation_available_and_audits_the_reason(): void
+    {
+        $server = $this->server(ServerType::Plex);
+        Http::fake([
+            'plex.tv/api/v2/servers/m1' => Http::response(['librarySections' => [['id' => 11, 'title' => 'Movies']]]),
+            'plex.tv/api/servers/m1/shared_servers' => Http::response('<Response code="400" status="Server is already sharing with anna@example.com" />', 400),
+        ]);
+        $invitation = new Invitation(['max_uses' => 1]);
+        $code = $invitation->assignCode();
+        $invitation->save();
+        $invitation->mediaServers()->attach($server->id);
+        session()->put('join.plex.done', ['invitation' => $invitation->id, 'id' => '555', 'username' => 'anna', 'email' => 'anna@example.com', 'token' => 'member-token']);
+
+        Livewire::test(Join::class, ['code' => $code])->fillForm([
+            'name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123',
+        ])->call('join')->assertNotified('This Plex account already has access or a pending invitation. Ask the admin to check the Plex share.');
+
+        $failure = AuditLog::query()->where('action', 'invitation.redeem_failed')->sole();
+        $this->assertSame(['invitation' => $invitation->id, 'reason' => 'plex_share_already_exists', 'status' => 400], $failure->meta);
+        $this->assertSame(0, $invitation->fresh()->uses);
+        $this->assertDatabaseCount('server_accounts', 0);
+        $this->assertSame(0, User::members()->count());
     }
 
     public function test_plex_needs_a_sign_in_or_a_typed_account(): void

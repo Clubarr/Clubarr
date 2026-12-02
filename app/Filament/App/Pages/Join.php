@@ -8,6 +8,7 @@ use App\MediaServers\Contracts\UsesClaimLinks;
 use App\MediaServers\Contracts\VerifiesLogins;
 use App\MediaServers\Data\PlexIdentity;
 use App\MediaServers\MediaServerException;
+use App\MediaServers\PlexShareException;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\User;
@@ -451,7 +452,18 @@ class Join extends SimplePage
             if ($e->userTaken) {
                 throw ValidationException::withMessages(['data.username' => $e->getMessage()]);
             }
-            Log::warning('Clubarr: invitation '.$invitation->id.' could not be redeemed: '.$e->getMessage());
+            $detail = $e instanceof PlexShareException ? ($e->getPrevious()?->getMessage() ?? $e->getMessage()) : $e->getMessage();
+            Log::warning('Clubarr: invitation '.$invitation->id.' could not be redeemed: '.$detail);
+            Audit::log('invitation.redeem_failed', $invitation, array_filter([
+                'invitation' => $invitation->id,
+                'reason' => $e instanceof PlexShareException ? $e->reason : 'media_server_refused',
+                'status' => $e->status,
+            ], fn ($value) => $value !== null));
+            if ($e instanceof PlexShareException) {
+                Notification::make()->title($e->getMessage())->danger()->send();
+
+                return null;
+            }
             Notification::make()->title(__('Your user could not be made on the media server right now. Please try again later, or tell the person who invited you.'))->danger()->send();
 
             return null;

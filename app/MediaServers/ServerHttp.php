@@ -86,7 +86,14 @@ final class ServerHttp
     {
         $body = $response->json();
         $text = is_array($body) ? (string) ($body['detail'] ?? $body['title'] ?? $body['message'] ?? $body['error'] ?? '') : '';
-        $text = $text !== '' ? $text : strip_tags((string) $response->body());
+        if ($text === '' && str_starts_with(ltrim($response->body()), '<')) {
+            $xml = simplexml_load_string($response->body(), options: LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+            if ($xml !== false && $xml->getName() === 'Response') {
+                $text = (string) ($xml['status'] ?? '');
+            }
+        }
+        $text = strip_tags($text !== '' ? $text : $response->body());
+        $text = preg_replace('/[A-Z0-9.!#$%&*+\/=^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', '[email]', $text) ?? '';
         $text = preg_replace('/[A-Za-z0-9_\-]{24,}/', '…', $text) ?? '';
 
         return mb_substr(trim(preg_replace('/\s+/', ' ', $text) ?? ''), 0, 200) ?: __('no reason given');
