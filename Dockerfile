@@ -21,7 +21,7 @@ RUN npm run build
 
 # Alpine's own PHP packages: built already for every platform, so nothing is
 # compiled here (an arm64 image builds in minutes instead of ~20).
-FROM alpine:3.20
+FROM alpine:3.24
 
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Clubarr" \
