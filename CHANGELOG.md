@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0-beta
+
 - Move applications, replacement invitation links and waiting list administration to Vue.
 
 ## 0.7.0-beta
