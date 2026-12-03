@@ -114,21 +114,24 @@ class StudioController
         /** @var User $admin */
         $admin = $request->user();
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
-        $members = User::query()->members()->orderBy('name')->orderBy('id');
+        $full = AdminRole::full($admin);
+        $role = $full && $request->query('role') === 'admins' ? 'admins' : 'members';
+        $members = User::query()->where('is_admin', $role === 'admins')->orderBy('name')->orderBy('id');
         if ($search !== '') {
             $members->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'));
         }
 
         return Inertia::render('Directory', StudioLayout::for($admin, 'members') + [
             'title' => 'Members', 'search' => $search, 'placeholder' => 'Name or email', 'stateLabel' => 'Status',
-            'createUrl' => UserResource::canCreate() ? UserResource::getUrl('create', panel: 'admin') : null,
+            'role' => $full ? $role : null,
+            'createUrl' => UserResource::canCreate() ? route('filament.admin.studio.members.new') : null,
             'createLabel' => 'New member',
             'manageUrl' => UserResource::getUrl(panel: 'admin'),
             'records' => $members->paginate(20)->withQueryString()->through(fn (User $member) => [
                 'id' => $member->id, 'name' => $member->name, 'detail' => $member->email,
                 'state' => $member->disabled_at !== null ? 'Disabled' : ($member->hasAccessExpired() ? 'Access expired' : 'Enabled'),
                 'good' => $member->disabled_at === null && ! $member->hasAccessExpired(),
-                'manage' => UserResource::canView($member) ? UserResource::getUrl('view', ['record' => $member], panel: 'admin') : null,
+                'manage' => UserResource::canView($member) ? route('filament.admin.studio.members.detail', $member) : null,
             ]),
         ]);
     }
@@ -148,7 +151,7 @@ class StudioController
             'title' => 'Media servers', 'search' => $search, 'placeholder' => 'Server name', 'stateLabel' => 'Health',
             'createUrl' => MediaServerResource::canCreate() ? route('filament.admin.studio.servers.new') : null,
             'createLabel' => 'New server',
-            'manageUrl' => MediaServerResource::getUrl(panel: 'admin'),
+            'manageUrl' => null,
             'records' => $servers->paginate(20)->withQueryString()->through(fn (MediaServer $server) => [
                 'id' => $server->id, 'name' => $server->name, 'detail' => $server->type->label(),
                 'state' => $this->serverState($server),
@@ -181,7 +184,6 @@ class StudioController
             'search' => $search,
             'status' => $status,
             'invitations' => $invitations->paginate(15)->withQueryString()->through($this->invitationRow(...)),
-            'manageUrl' => InvitationResource::getUrl(panel: 'admin'),
             'requestsEnabled' => app(MediaRequests::class)->configured(),
             'bulkUrl' => InvitationResource::canCreate() ? route('filament.admin.studio.invitations.bulk') : null,
             'templates' => InvitationResource::canCreate() ? Invitation::query()->where('is_template', true)->whereHas('mediaServers')->orderBy('label')->get(['id', 'label'])
@@ -220,7 +222,7 @@ class StudioController
                 ? route('filament.admin.studio.invitations.rotate', $invite) : null,
             'withdraw' => ! $invite->is_template && $invite->revoked_at === null && $canEdit
                 ? route('filament.admin.studio.invitations.withdraw', $invite) : null,
-            'edit' => $canEdit ? InvitationResource::getUrl('edit', ['record' => $invite], panel: 'admin') : null,
+            'edit' => $canEdit ? route('filament.admin.studio.invitations.detail', $invite) : null,
         ];
     }
 

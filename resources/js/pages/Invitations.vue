@@ -5,7 +5,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, search: String, status: String,
-    invitations: Object, createUrl: String, mediaServers: Array, manageUrl: String, requestsEnabled: Boolean, bulkUrl: String, templates: Array, mailEnabled: Boolean });
+    invitations: Object, createUrl: String, mediaServers: Array, requestsEnabled: Boolean, bulkUrl: String, templates: Array, mailEnabled: Boolean });
 const page = usePage();
 const createdLink = computed(() => page.flash.createdLink);
 const notice = computed(() => page.flash.notice);
@@ -85,7 +85,7 @@ async function copy() {
         <header class="page-header">
             <div><p class="eyebrow">Club management</p><h1>Invitations</h1></div>
             <div class="row-actions">
-                <a class="button secondary" :href="manageUrl">Advanced tools</a>
+                <button class="button secondary" type="button" @click="status = status === 'templates' ? '' : 'templates'; search()">{{ status === 'templates' ? 'All invitations' : 'Templates' }}</button>
                 <button v-if="bulkUrl && templates.length" class="button secondary" type="button" @click="bulkEditor.showModal()">Bulk invitations</button>
                 <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="form.template = status === 'templates'; editor.showModal()"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
             </div>
@@ -129,7 +129,7 @@ async function copy() {
                                 <button v-if="invite.showLink" class="button secondary" type="button" :disabled="acting" @click="act(invite.showLink)">Show link</button>
                                 <button v-if="invite.rotate" class="button secondary" type="button" :disabled="acting" @click="confirm(invite, 'rotate')">New link</button>
                                 <button v-if="invite.withdraw" class="button secondary danger" type="button" :disabled="acting" @click="confirm(invite, 'withdraw')">Withdraw</button>
-                                <a v-if="invite.edit" class="text-link" :href="invite.edit" :aria-label="`Manage ${invite.name}`"><ArrowUpRight :size="18" /></a>
+                                <Link v-if="invite.edit" class="text-link" :href="invite.edit" :aria-label="`Manage ${invite.name}`"><ArrowUpRight :size="18" /></Link>
                             </div>
                         </td>
                     </tr></tbody>

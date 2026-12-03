@@ -5,13 +5,15 @@ import { ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, title: String, search: String,
-    placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, manageUrl: String });
+    placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, manageUrl: String, role: String });
 const page = usePage();
 const term = ref(props.search);
+const role = ref(props.role);
 watch(() => props.search, value => { term.value = value; });
+watch(() => props.role, value => { role.value = value; });
 
 function search() {
-    router.get(props.urls[props.current], { search: term.value || undefined }, { preserveState: true, replace: true });
+    router.get(props.urls[props.current], { search: term.value || undefined, role: role.value === 'admins' ? 'admins' : undefined }, { preserveState: true, replace: true });
 }
 </script>
 
@@ -20,8 +22,8 @@ function search() {
         <header class="page-header">
             <div><p class="eyebrow">Club management</p><h1>{{ title }}</h1></div>
             <div class="row-actions">
-                <a class="button secondary" :href="manageUrl">Management tools</a>
-                <a v-if="createUrl" class="button primary" :href="createUrl"><Plus :size="18" /> {{ createLabel }}</a>
+                <a v-if="manageUrl" class="button secondary" :href="manageUrl">Bulk member tools</a>
+                <Link v-if="createUrl" class="button primary" :href="createUrl"><Plus :size="18" /> {{ createLabel }}</Link>
             </div>
         </header>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
@@ -29,6 +31,8 @@ function search() {
             <form class="search inline" @submit.prevent="search">
                 <label class="sr-only" for="search">{{ placeholder }}</label>
                 <input id="search" v-model="term" type="search" :placeholder="placeholder">
+                <label v-if="role" class="sr-only" for="directory-role">Account type</label>
+                <select v-if="role" id="directory-role" v-model="role" @change="search"><option value="members">Members</option><option value="admins">Administrators</option></select>
                 <button class="button secondary"><Search :size="16" /> Search</button>
             </form>
             <div v-if="records.data.length" class="table-wrap">
@@ -37,7 +41,7 @@ function search() {
                     <tbody><tr v-for="record in records.data" :key="record.id">
                         <td><strong>{{ record.name }}</strong><small>{{ record.detail }}</small></td>
                         <td><span class="pill" :class="{ good: record.good }">{{ record.state }}</span></td>
-                        <td><a v-if="record.manage" class="text-link" :href="record.manage" :aria-label="`Manage ${record.name}`"><ArrowUpRight :size="18" /></a></td>
+                        <td><Link v-if="record.manage" class="text-link" :href="record.manage" :aria-label="`Manage ${record.name}`"><ArrowUpRight :size="18" /></Link></td>
                     </tr></tbody>
                 </table>
             </div>

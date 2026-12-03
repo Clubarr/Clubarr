@@ -20,6 +20,8 @@ class MediaServerResource extends Resource
 {
     use FullAdminsOnly;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $model = MediaServer::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedServerStack;

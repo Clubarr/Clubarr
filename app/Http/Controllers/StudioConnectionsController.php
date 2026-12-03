@@ -212,7 +212,14 @@ class StudioConnectionsController
             'types' => ServerType::options(),
             'server' => $server?->only(['name', 'url', 'public_url', 'type', 'is_enabled', 'capacity']),
             'saveUrl' => $server === null ? route('filament.admin.studio.servers.save') : route('filament.admin.studio.servers.update', $server),
-            'plexSetupUrl' => $server === null ? MediaServerResource::getUrl('create', panel: 'admin') : MediaServerResource::getUrl('edit', ['record' => $server], panel: 'admin'),
+            'serverId' => $server?->id,
+            'plexUrl' => route('filament.admin.studio.servers.plex'),
+            'plexName' => AdminServerToolsController::signIn($request, $server)['name'] ?? null,
+            'plexPending' => isset(AdminServerToolsController::signIn($request, $server)['pin']),
+            'toolsUrl' => $server !== null ? route('filament.admin.studio.servers.tools', $server) : null,
+            'testUrl' => route('filament.admin.studio.servers.test', $server === null ? [] : ['server' => $server->id]),
+            'removeUrl' => $server !== null && MediaServerResource::canDelete($server) ? route('filament.admin.studio.servers.remove', $server) : null,
+            'usersUrl' => $server !== null ? route('filament.admin.studio.servers.users', $server) : null,
             'requestSetupUrl' => $server !== null ? route('filament.admin.studio.requests.settings', ['server' => $server->id]) : null,
         ]);
     }
@@ -235,8 +242,12 @@ class StudioConnectionsController
             throw ValidationException::withMessages(['url' => $error->getMessage()]);
         }
 
-        $key = $data['api_key'] ?? null;
         $changed = $server === null || rtrim($server->url, '/') !== $data['url'];
+        $key = $data['api_key'] ?? null;
+        if (! filled($key) && ($server->type ?? ServerType::tryFrom($data['type'] ?? '')) === ServerType::Plex) {
+            $key = AdminServerToolsController::signIn($request, $server)['token'] ?? null;
+        }
+        $data['api_key'] = $key;
         if ($changed && ! filled($key)) {
             throw ValidationException::withMessages(['api_key' => __('Enter the key for this address.')]);
         }
@@ -284,6 +295,8 @@ class StudioConnectionsController
             Audit::log('server.updated', $server, ['name' => $server->name, 'key_changed' => filled($key)]);
             Inertia::flash('notice', __('Server saved.'));
         }
+
+        AdminServerToolsController::clearSignIn($request);
 
         return to_route('filament.admin.studio.servers');
     }

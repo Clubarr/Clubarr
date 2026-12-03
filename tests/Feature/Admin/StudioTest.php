@@ -5,12 +5,15 @@ namespace Tests\Feature\Admin;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\MediaServers\Data\PlexIdentity;
 use App\Models\AuditLog;
 use App\Models\Invitation;
+use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\InvitationMaker;
 use App\Services\InvitationProblem;
+use App\Services\PlexLogin;
 use App\Services\Redeemer;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -135,6 +138,16 @@ class StudioTest extends TestCase
         $created = Invitation::query()->where('is_template', false)->orderBy('id')->get();
         $this->assertSame(['one@example.test', 'two@example.test'], $created->pluck('label')->all());
         $this->assertTrue($created->every(fn (Invitation $invite) => $invite->max_uses === 1 && $invite->isUsable() && $invite->greeting === 'Welcome'));
+
+        $expires = now()->addDays(3)->startOfMinute();
+        $this->post('/admin/invitations/'.$template->id.'/actions', [
+            'action' => 'use-template', 'label' => 'Movie night',
+            'expires_at' => $expires->format('Y-m-d\TH:i'), 'greeting' => 'Enjoy the movie',
+        ])->assertRedirect('/admin/invitations/'.$template->id.'/details')->assertSessionHas('inertia.flash_data.createdLink');
+        $invite = Invitation::query()->where('label', 'Movie night')->sole();
+        $this->assertTrue($invite->expires_at->equalTo($expires));
+        $this->assertSame('Enjoy the movie', $invite->greeting);
+        $this->assertSame('Welcome', $template->fresh()->greeting);
     }
 
     public function test_admin_can_show_rotate_and_withdraw_a_link_without_revealing_it_in_the_list(): void
@@ -202,5 +215,72 @@ class StudioTest extends TestCase
             ->assertJsonPath('props.numbers.month.hours', 1)
             ->assertJsonMissingPath('props.numbers.year.people')
             ->assertDontSee('Private film');
+    }
+
+    public function test_member_details_allow_profile_changes_but_protect_admin_roles_and_library_scope(): void
+    {
+        $full = $this->admin();
+        $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        $member = User::factory()->create();
+        $server = $this->server('Cinema');
+        $account = $member->serverAccounts()->create(['media_server_id' => $server->id, 'status' => AccountStatus::Disabled, 'remote_id' => 'one']);
+        Library::create(['media_server_id' => $server->id, 'external_id' => 'films', 'name' => 'Films']);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+
+        $this->actingAs($moderator);
+        $url = '/admin/users/'.$member->id.'/account';
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.0.libraries.0.external_id', 'films');
+        $this->post($url, ['name' => 'Edited Member', 'email' => $member->email, 'is_admin' => true, 'seerr_access' => true, 'request_limit' => 4])
+            ->assertRedirect($url);
+        $this->assertSame(['Edited Member', false, 4], [$member->fresh()->name, $member->fresh()->is_admin, $member->fresh()->request_limit]);
+        $this->get('/admin/users/'.$full->id.'/account')->assertForbidden();
+        $this->post('/admin/users/new', ['name' => 'No'])->assertForbidden();
+        $this->post($url.'/libraries/'.$account->id, ['all' => false, 'libraries' => []])->assertSessionHasErrors('libraries');
+        $this->post($url.'/libraries/'.$account->id, ['all' => false, 'libraries' => ['films']])->assertRedirect($url);
+        $this->assertSame(['films'], $account->fresh()->library_ids);
+
+        $this->actingAs($full)->post('/admin/users/new', [
+            'name' => 'New Member', 'email' => 'new-member@example.test', 'password' => 'MemberPassword123',
+        ])->assertRedirect();
+        $this->assertFalse(User::where('email', 'new-member@example.test')->sole()->is_admin);
+    }
+
+    public function test_invitation_details_keep_restricted_libraries_and_show_progress(): void
+    {
+        $admin = $this->admin();
+        $server = $this->server('Cinema');
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        [$invitation] = app(InvitationMaker::class)->create(['label' => 'Existing'], [$server->id => ['library_ids' => '["unavailable"]']], $admin);
+        $invitation->progress()->create(['opened_at' => now()]);
+        $this->actingAs($admin);
+        $url = '/admin/invitations/'.$invitation->id.'/details';
+
+        $this->studio($url, 'AdminInvitation')->assertJsonPath('props.rows.0.state', 'Opened the link')
+            ->assertJsonPath('props.servers.0.libraries.0.external_id', 'unavailable')->assertJsonPath('props.invitation.selected.0.all', false);
+        $data = ['label' => 'Updated', 'seerr_access' => false, 'servers' => [['id' => $server->id, 'all' => false, 'libraries' => []]]];
+        $this->post($url, $data)->assertSessionHasErrors('servers');
+        $data['servers'][0]['libraries'] = ['unavailable'];
+        $this->post($url, $data)->assertRedirect($url);
+        $fresh = $invitation->fresh();
+        $this->assertSame('Updated', $fresh->label);
+        $this->assertSame(['unavailable'], $fresh->libraryIdsFor($fresh->mediaServers->sole()));
+    }
+
+    public function test_plex_sign_in_does_not_send_the_owner_token_to_the_browser(): void
+    {
+        $admin = $this->admin();
+        $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $this->mock(PlexLogin::class, function ($mock): void {
+            $mock->shouldReceive('start')->once()->andReturn(['id' => '9', 'code' => 'PIN', 'url' => 'https://app.plex.tv/auth#pin']);
+            $mock->shouldReceive('token')->with('9', 'PIN')->once()->andReturn('owner-secret');
+            $mock->shouldReceive('identity')->with('owner-secret')->once()->andReturn(new PlexIdentity('1', 'Owner', null));
+        });
+        $this->actingAs($admin)->postJson('/admin/media-servers/plex', ['action' => 'start'])->assertOk()->assertJsonPath('url', 'https://app.plex.tv/auth#pin');
+        $this->postJson('/admin/media-servers/plex', ['action' => 'check'])->assertOk()->assertExactJson(['name' => 'Owner']);
+        $this->studio('/admin/media-servers/new', 'MediaServerSettings')->assertJsonPath('props.plexName', 'Owner')->assertDontSee('owner-secret');
+        $this->actingAs($moderator)->flushSession();
+        $this->postJson('/admin/media-servers/plex', ['action' => 'start'])->assertForbidden();
+        $this->postJson('/admin/media-servers/connection-test', ['type' => 'jellyfin'])->assertForbidden();
     }
 }

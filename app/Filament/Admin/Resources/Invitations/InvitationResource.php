@@ -23,6 +23,8 @@ use Illuminate\Support\HtmlString;
 
 class InvitationResource extends Resource
 {
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $model = Invitation::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTicket;
