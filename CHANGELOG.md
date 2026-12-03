@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move club moderation, movie nights, challenges, member messages and admin viewing statistics to Vue.
+
 ## 0.9.0-beta
 
 - Move member groups, onboarding guide steps and bundles, maintenance and checks to Vue.

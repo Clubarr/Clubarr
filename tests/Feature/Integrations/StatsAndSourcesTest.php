@@ -4,7 +4,6 @@ namespace Tests\Feature\Integrations;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Pages\Stats;
 use App\Integrations\Tautulli;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaServer;
@@ -13,11 +12,9 @@ use App\Models\User;
 use App\Services\ComingSoon;
 use App\Services\SiteSettings;
 use App\Services\Watching;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class StatsAndSourcesTest extends TestCase
@@ -71,10 +68,10 @@ class StatsAndSourcesTest extends TestCase
         $admin->is_admin = true;
         $admin->save();
         $this->actingAs($admin);
-        Filament::setCurrentPanel('admin');
-        Livewire::test(Stats::class)->assertSee('Dune')->assertSee('Anna');
+        $this->studio('/admin/stats?days=7', 'AdminStatistics')->assertJsonPath('props.days', 7);
+        $this->studio('/admin/stats?days=7', 'AdminStatistics', 'summary')->assertSee('Dune')->assertSee('Anna');
 
-        $this->actingAs($this->anna);
+        $this->actingAs($this->anna)->flushSession();
         $this->studio('/my-stats', 'MemberStats', 'numbers')
             ->assertOk()->assertSee('Dune')->assertDontSee('Other'); // only her own plays
     }

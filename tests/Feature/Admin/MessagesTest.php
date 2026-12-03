@@ -3,17 +3,14 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\Announcements\Pages\CreateAnnouncement;
 use App\Models\Announcement;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Notifications\MemberMessage;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class MessagesTest extends TestCase
@@ -54,17 +51,15 @@ class MessagesTest extends TestCase
         $paused = $this->member('Paused', $home, disabled: true);
 
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
-        Livewire::test(CreateAnnouncement::class)
-            ->fillForm(['title' => 'Down tonight', 'body' => "From 22 to 23.\n\n<b>Sorry</b>", 'media_server_id' => $home->id,
-                'by_mail' => true, 'as_banner' => true, 'banner_until' => now()->addDay()])
-            ->call('create')->assertHasNoFormErrors();
+        $this->post('/admin/announcements', ['title' => 'Down tonight', 'body' => "From 22 to 23.\n\n<b>Sorry</b>", 'media_server_id' => $home->id,
+            'by_mail' => true, 'as_banner' => true, 'banner_until' => now()->addDay()->format('Y-m-d\TH:i'),
+        ])->assertRedirect('/admin/announcements');
 
         Notification::assertSentTo($anna, MemberMessage::class);
         Notification::assertNotSentTo([$bo, $paused, $this->admin], MemberMessage::class);
         $this->assertSame(1, Announcement::sole()->mailed);
 
-        $this->actingAs($anna);
+        $this->actingAs($anna)->flushSession();
         $this->memberAccess()->assertJsonPath('props.announcements.0.title', 'Down tonight')
             ->assertJsonPath('props.announcements.0.body', "From 22 to 23.\n\n<b>Sorry</b>");
         $this->actingAs($bo)->flushSession();
@@ -84,11 +79,8 @@ class MessagesTest extends TestCase
         $this->member('Anna', null);
 
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
-        Livewire::test(CreateAnnouncement::class)
-            ->fillForm(['title' => 'Hi', 'body' => 'Hello', 'as_banner' => true])
-            ->set('data.by_mail', true)
-            ->call('create')->assertHasNoFormErrors();
+        $this->post('/admin/announcements', ['title' => 'Hi', 'body' => 'Hello', 'as_banner' => true, 'by_mail' => true])
+            ->assertRedirect('/admin/announcements');
 
         $this->assertFalse(Announcement::sole()->by_mail);
         Notification::assertNothingSent();

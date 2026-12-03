@@ -4,19 +4,18 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\ClubPosts\Pages\ListClubPosts;
 use App\Models\Announcement;
+use App\Models\Challenge;
 use App\Models\ClubPost;
 use App\Models\MediaServer;
+use App\Models\MovieNight;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Models\Wish;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class ClubPageTest extends TestCase
@@ -93,10 +92,33 @@ class ClubPageTest extends TestCase
         $this->get('/club')->assertOk()->assertDontSee('Something rude');
 
         $this->as($this->admin, 'admin');
-        Livewire::test(ListClubPosts::class)->assertCanSeeTableRecords([$post])->callAction(TestAction::make('keep')->table($post));
+        $this->studio('/admin/club-posts?filter=reported', 'AdminCommunity')->assertJsonPath('props.records.data.0.reports', 3);
+        $this->from('/admin/club-posts')->post('/admin/club-posts/'.$post->id, ['keep' => true])->assertRedirect('/admin/club-posts');
         $this->assertSame([0, null], [$post->fresh()->reports, $post->fresh()->hidden_at]);
         $this->as($bo);
         $this->get('/club')->assertOk()->assertSee('Something rude');
+    }
+
+    public function test_staff_can_plan_a_movie_night_and_manage_a_challenge(): void
+    {
+        $this->as($this->admin, 'admin');
+        $start = now()->addDays(2)->format('Y-m-d\TH:i');
+        $this->from('/admin/movie-nights')->post('/admin/movie-nights', [
+            'title' => 'Dune night', 'starts_at' => $start, 'media_server_id' => MediaServer::sole()->id,
+        ])->assertRedirect('/admin/movie-nights');
+        $night = MovieNight::sole();
+        $this->from('/admin/movie-nights')->post('/admin/movie-nights/'.$night->id, [
+            'title' => 'Dune with friends', 'starts_at' => $start,
+        ])->assertRedirect('/admin/movie-nights');
+        $this->studio('/admin/movie-nights', 'AdminCommunity')->assertJsonPath('props.records.data.0.title', 'Dune with friends');
+
+        $this->from('/admin/challenges')->post('/admin/challenges', [
+            'title' => 'Five films', 'starts_at' => $start, 'ends_at' => now()->addDays(8)->format('Y-m-d\TH:i'), 'target' => 5, 'metric' => 'movies',
+        ])->assertRedirect('/admin/challenges');
+        $challenge = Challenge::sole();
+        $this->getJson('/admin/challenges/'.$challenge->id.'/results')->assertOk()->assertJsonPath('done', 0);
+        $this->from('/admin/challenges')->delete('/admin/challenges/'.$challenge->id)->assertRedirect('/admin/challenges');
+        $this->assertModelMissing($challenge);
     }
 
     public function test_paused_members_and_a_closed_club_only_read(): void

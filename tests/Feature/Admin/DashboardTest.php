@@ -3,8 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Filament\Admin\NavigationGroup;
-use App\Filament\Admin\Resources\ClubPosts\ClubPostResource;
-use App\Filament\Admin\Resources\MovieNights\MovieNightResource;
 use App\Models\ExtensionRequest;
 use App\Models\User;
 use App\Services\SiteSettings;
@@ -63,7 +61,13 @@ class DashboardTest extends TestCase
 
     public function test_the_club_has_its_own_group_in_the_menu(): void
     {
-        $this->assertSame(NavigationGroup::Community, ClubPostResource::getNavigationGroup());
-        $this->assertSame(NavigationGroup::Community, MovieNightResource::getNavigationGroup());
+        $admin = User::factory()->create(['is_admin' => true]);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $this->actingAs($admin);
+        $page = $this->studio('/admin/management', 'AdminManagement');
+        $group = collect($page->json('props.tools'))->firstWhere('label', NavigationGroup::Community->getLabel());
+        $urls = collect($group['links'])->pluck('url');
+        $this->assertContains(url('/admin/club-posts'), $urls);
+        $this->assertContains(url('/admin/movie-nights'), $urls);
     }
 }

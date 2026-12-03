@@ -4,7 +4,9 @@ namespace App\Providers\Filament;
 
 use App\Filament\Admin\NavigationGroup;
 use App\Http\Controllers\AdminAdmissionsController;
+use App\Http\Controllers\AdminAnnouncementsController;
 use App\Http\Controllers\AdminAuditController;
+use App\Http\Controllers\AdminCommunityController;
 use App\Http\Controllers\AdminDecisionsController;
 use App\Http\Controllers\AdminInvitationController;
 use App\Http\Controllers\AdminManagementController;
@@ -13,6 +15,7 @@ use App\Http\Controllers\AdminMemberController;
 use App\Http\Controllers\AdminOnboardingController;
 use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\AdminServerToolsController;
+use App\Http\Controllers\AdminStatisticsController;
 use App\Http\Controllers\AdminTicketController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\StudioConnectionsController;
@@ -67,6 +70,16 @@ class AdminPanelProvider extends PanelProvider
                     ->url(fn () => route('filament.admin.studio.applications')),
                 NavigationItem::make('studio-waitlist')->label(fn () => __('Waiting list'))->icon('heroicon-o-queue-list')->group(NavigationGroup::Members)
                     ->sort(50)->url(fn () => route('filament.admin.studio.waitlist')),
+                NavigationItem::make('studio-club-posts')->label(fn () => __('Club posts'))->icon('heroicon-o-chat-bubble-left-right')->group(NavigationGroup::Community)
+                    ->sort(10)->url(fn () => route('filament.admin.studio.club-posts')),
+                NavigationItem::make('studio-movie-nights')->label(fn () => __('Movie nights'))->icon('heroicon-o-film')->group(NavigationGroup::Community)
+                    ->sort(20)->url(fn () => route('filament.admin.studio.movie-nights')),
+                NavigationItem::make('studio-challenges')->label(fn () => __('Challenges'))->icon('heroicon-o-trophy')->group(NavigationGroup::Community)
+                    ->sort(30)->url(fn () => route('filament.admin.studio.challenges')),
+                NavigationItem::make('studio-statistics')->label(fn () => __('Statistics'))->icon('heroicon-o-chart-bar')->group(NavigationGroup::Insights)
+                    ->sort(10)->url(fn () => route('filament.admin.studio.statistics')),
+                NavigationItem::make('studio-announcements')->label(fn () => __('Messages'))->icon('heroicon-o-megaphone')->group(NavigationGroup::Mail)
+                    ->sort(25)->url(fn () => route('filament.admin.studio.announcements')),
                 NavigationItem::make('studio-wishes')->label(fn () => __('Wishes'))->icon('heroicon-o-star')->group(NavigationGroup::Community)
                     ->sort(40)->url(fn () => route('filament.admin.studio.wishes')),
                 NavigationItem::make('studio-media-servers')->label(fn () => __('Media servers'))->icon('heroicon-o-server-stack')->group(NavigationGroup::Servers)
@@ -91,6 +104,22 @@ class AdminPanelProvider extends PanelProvider
                     Route::redirect('/overview/invitations', '/admin/invitations');
                     Route::get('/management', [AdminManagementController::class, 'show'])->name('studio.management');
                     Route::get('/audit-logs', [AdminAuditController::class, 'show'])->name('studio.audit');
+                    Route::get('/club-posts', [AdminCommunityController::class, 'posts'])->name('studio.club-posts');
+                    Route::post('/club-posts/{post}', [AdminCommunityController::class, 'moderate'])->name('studio.club-posts.moderate');
+                    Route::delete('/club-posts/{post}', [AdminCommunityController::class, 'removePost'])->name('studio.club-posts.remove');
+                    Route::get('/movie-nights', [AdminCommunityController::class, 'movieNights'])->name('studio.movie-nights');
+                    Route::post('/movie-nights/{night?}', [AdminCommunityController::class, 'saveMovieNight'])->name('studio.movie-nights.save');
+                    Route::delete('/movie-nights/{night}', [AdminCommunityController::class, 'removeMovieNight'])->name('studio.movie-nights.remove');
+                    Route::get('/challenges', [AdminCommunityController::class, 'challenges'])->name('studio.challenges');
+                    Route::get('/challenges/{challenge}/results', [AdminCommunityController::class, 'results'])->middleware('throttle:10,1,admin-challenge-results')->name('studio.challenges.results');
+                    Route::post('/challenges/{challenge?}', [AdminCommunityController::class, 'saveChallenge'])->name('studio.challenges.save');
+                    Route::delete('/challenges/{challenge}', [AdminCommunityController::class, 'removeChallenge'])->name('studio.challenges.remove');
+                    Route::get('/stats', [AdminStatisticsController::class, 'show'])->name('studio.statistics');
+                    Route::get('/announcements', [AdminAnnouncementsController::class, 'index'])->name('studio.announcements');
+                    Route::get('/announcements/create', [AdminAnnouncementsController::class, 'index'])->name('studio.announcements.create');
+                    Route::post('/announcements', [AdminAnnouncementsController::class, 'store'])->middleware('throttle:5,1,admin-announcement')->name('studio.announcements.store');
+                    Route::post('/announcements/{announcement}/end', [AdminAnnouncementsController::class, 'end'])->name('studio.announcements.end');
+                    Route::delete('/announcements/{announcement}', [AdminAnnouncementsController::class, 'remove'])->name('studio.announcements.remove');
                     Route::get('/checks', [AdminOperationsController::class, 'checks'])->name('studio.checks');
                     Route::get('/maintenances', [AdminOperationsController::class, 'maintenance'])->name('studio.maintenance');
                     Route::post('/maintenances', [AdminOperationsController::class, 'createMaintenance'])->middleware('throttle:10,1,admin-maintenance')->name('studio.maintenance.create');
