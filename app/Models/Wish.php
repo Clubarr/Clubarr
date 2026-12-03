@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -17,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $status open | added | declined
  * @property string|null $answer
  * @property int $votes
+ * @property-read MediaRequest|null $mediaRequest
  * @property array|null $catalog
  * @property Carbon|null $decided_at
  * @property Carbon|null $created_at
@@ -40,6 +43,23 @@ class Wish extends Model
     public function voters(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'wish_votes');
+    }
+
+    /** @return HasOne<MediaRequest, $this> */
+    public function mediaRequest(): HasOne
+    {
+        return $this->mediaRequests()->one()->latestOfMany();
+    }
+
+    /** @return HasMany<MediaRequest, $this> */
+    public function mediaRequests(): HasMany
+    {
+        return $this->hasMany(MediaRequest::class);
+    }
+
+    public function requestInProgress(): bool
+    {
+        return in_array($this->mediaRequest?->status, MediaRequest::ACTIVE, true);
     }
 
     /** @return array<string, string> */

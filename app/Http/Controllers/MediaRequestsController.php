@@ -57,6 +57,7 @@ class MediaRequestsController
             ]),
             'seerrEnabled' => $seerr,
             'requestAccess' => $canRequest ? null : $service->accessSummary($member),
+            'enableOwnUrl' => ! $member->seerr_access && AdminRole::full($member) ? route('filament.admin.studio.members.requests', $member) : null,
             'ownAdminUrl' => AdminRole::full($member) ? route('filament.admin.studio.members.detail', $member).'#request-access' : null,
             'quoteUrl' => route('filament.app.studio.requests.quote'),
             'catalog' => $canRequest && $search !== '' ? Inertia::defer(function () use ($service, $direct, $member, $search, $target, $type): array {

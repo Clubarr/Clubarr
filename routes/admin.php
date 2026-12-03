@@ -116,6 +116,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/extension-requests', [AdminDecisionsController::class, 'extensions'])->name('studio.extensions');
             Route::post('/extension-requests/{extension}', [AdminDecisionsController::class, 'decideExtension'])->middleware('throttle:15,1,admin-extension')->name('studio.extensions.decide');
             Route::get('/wishes', [AdminDecisionsController::class, 'wishes'])->name('studio.wishes');
+            Route::get('/wishes/{wish}/quote', [AdminDecisionsController::class, 'quoteWish'])->middleware('throttle:30,1,admin-wish-quote')->name('studio.wishes.quote');
+            Route::post('/wishes/{wish}/queue', [AdminDecisionsController::class, 'queueWish'])->middleware('throttle:15,1,admin-wish-queue')->name('studio.wishes.queue');
             Route::post('/wishes/{wish}', [AdminDecisionsController::class, 'decideWish'])->middleware('throttle:15,1,admin-wish')->name('studio.wishes.decide');
             Route::delete('/wishes/{wish}', [AdminDecisionsController::class, 'removeWish'])->name('studio.wishes.remove');
             Route::get('/users', [StudioController::class, 'members'])->name('studio.members');

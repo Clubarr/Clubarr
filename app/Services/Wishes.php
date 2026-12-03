@@ -46,6 +46,29 @@ class Wishes
         });
     }
 
+    /** @return array{status: string, label: string, server: ?string, season: ?int, imported: int, total: int}|null */
+    public static function requestProgress(Wish $wish): ?array
+    {
+        $request = $wish->mediaRequest;
+        if ($request === null) {
+            return null;
+        }
+
+        return [
+            'status' => (string) $request->status,
+            'label' => match ($request->status) {
+                'queued' => __('Queued'),
+                'processing', 'partial' => __('Awaiting import'),
+                'available' => __('Imported'),
+                'expired' => __('Deadline reached'),
+                'cancelled' => __('Connection unavailable'),
+                default => __('Status unavailable'),
+            },
+            'server' => $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
+            'imported' => $request->fulfilled_units, 'total' => $request->cost,
+        ];
+    }
+
     public function decide(Wish $wish, string $status, ?string $answer): void
     {
         $wish->forceFill(['status' => $status, 'answer' => filled($answer) ? mb_substr(trim($answer), 0, 500) : null, 'decided_at' => now()])->save();

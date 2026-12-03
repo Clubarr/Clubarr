@@ -9,6 +9,7 @@ use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
+use App\Models\Wish;
 use App\Notifications\RequestedMediaReady;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
@@ -86,41 +87,64 @@ final class DirectRequests
             Cache::lock('clubarr:request-quota:'.$member->id, 180)->block(2, function () use ($member, $serverId, $type, $id, $season, $expectedCost, $selection, $email): void {
                 $member->refresh();
                 $server = $this->server($member, $serverId);
-                $key = 'clubarr:request-target:'.$server->id.':'.$type.':'.$id;
-                Cache::lock($key, 180)->block(2, function () use ($member, $server, $type, $id, $season, $expectedCost, $selection, $email): void {
-                    $arr = $this->connection($server, $type);
-                    $title = $arr->title($id);
-                    $episodes = $this->missing($server, $type, $id, $arr, $title)[$season] ?? [];
-                    if ($type === 'tv' && $selection !== null) {
-                        $episodes = array_values(array_intersect($episodes, $selection));
-                        if (count($episodes) !== count($selection)) {
-                            throw new MediaServerException(__('Some of the selected episodes are already available or requested.'));
-                        }
-                    }
-                    $cost = count($episodes);
-
-                    if ($cost === 0 || $cost !== $expectedCost) {
-                        throw new MediaServerException(__('Availability changed. Check how many requests are needed again.'));
-                    }
-                    $remaining = app(Requests::class)->remaining($member);
-                    if ($remaining !== null && $remaining < $cost) {
-                        throw new MediaServerException(__('This selection uses :cost of your weekly requests. You have :remaining left.', compact('cost', 'remaining')));
-                    }
-
-                    $days = max(1, (int) app(SiteSettings::class)->get('request_expiry_days'));
-                    $request = $member->mediaRequests()->create([
-                        'type' => $type, 'tmdb_id' => $type === 'movie' ? $id : 0, 'arr_title_id' => $id,
-                        'title' => mb_substr((string) $title['metadata']['title'], 0, 250),
-                        'media_server_id' => $server->id, 'server_name' => $server->name, 'season_number' => $season,
-                        'episode_numbers' => $episodes, 'email_when_ready' => $email && $server->type->can(ChecksRequestPlayback::class), 'cost' => $cost, 'status' => 'queued',
-                        'expires_at' => now()->addDays($days), 'next_check_at' => now(),
-                    ]);
-                    Audit::log('request.queued', $request, ['server' => $server->name, 'cost' => $cost], $member->id);
-                });
+                $this->queue($member, $server, $type, $id, $season, $expectedCost, $selection, $email);
             });
         } catch (LockTimeoutException) {
             throw new MediaServerException(__('Another request is being processed. Try again in a moment.'));
         }
+    }
+
+    public function wishDestination(int $serverId, string $type): MediaServer
+    {
+        $server = MediaServer::query()->where('is_enabled', true)->find($serverId);
+        if ($server === null || ! in_array($type, $this->types($server), true)) {
+            throw new MediaServerException(__('Choose a server configured for this type of request.'), 422);
+        }
+
+        return $server;
+    }
+
+    public function submitWish(User $admin, Wish $wish, MediaServer $server, string $type, int $id, int $season, int $cost): void
+    {
+        try {
+            $this->queue($admin, $server, $type, $id, $season, $cost, null, false, $wish);
+        } catch (LockTimeoutException) {
+            throw new MediaServerException(__('Another request is being processed. Try again in a moment.'));
+        }
+    }
+
+    private function queue(User $member, MediaServer $server, string $type, int $id, int $season, int $expectedCost, ?array $selection, bool $email, ?Wish $wish = null): void
+    {
+        $key = 'clubarr:request-target:'.$server->id.':'.$type.':'.$id;
+        Cache::lock($key, 180)->block(2, function () use ($member, $server, $type, $id, $season, $expectedCost, $selection, $email, $wish): void {
+            $arr = $this->connection($server, $type);
+            $title = $arr->title($id);
+            $episodes = $this->missing($server, $type, $id, $arr, $title)[$season] ?? [];
+            if ($type === 'tv' && $selection !== null) {
+                $episodes = array_values(array_intersect($episodes, $selection));
+                if (count($episodes) !== count($selection)) {
+                    throw new MediaServerException(__('Some of the selected episodes are already available or requested.'));
+                }
+            }
+            $cost = count($episodes);
+            if ($cost === 0 || $cost !== $expectedCost) {
+                throw new MediaServerException(__('Availability changed. Check how many requests are needed again.'));
+            }
+            $remaining = $wish === null ? app(Requests::class)->remaining($member) : null;
+            if ($remaining !== null && $remaining < $cost) {
+                throw new MediaServerException(__('This selection uses :cost of your weekly requests. You have :remaining left.', compact('cost', 'remaining')));
+            }
+
+            $days = max(1, (int) app(SiteSettings::class)->get('request_expiry_days'));
+            $request = $member->mediaRequests()->create([
+                'wish_id' => $wish?->id, 'type' => $type, 'tmdb_id' => $type === 'movie' ? $id : 0, 'arr_title_id' => $id,
+                'title' => mb_substr((string) $title['metadata']['title'], 0, 250),
+                'media_server_id' => $server->id, 'server_name' => $server->name, 'season_number' => $season,
+                'episode_numbers' => $episodes, 'email_when_ready' => $email && $server->type->can(ChecksRequestPlayback::class), 'cost' => $cost, 'status' => 'queued',
+                'expires_at' => now()->addDays($days), 'next_check_at' => now(),
+            ]);
+            Audit::log('request.queued', $request, ['server' => $server->name, 'wish' => $wish?->id, 'cost' => $cost], $member->id);
+        });
     }
 
     public function check(MediaRequest $request): void
@@ -135,7 +159,9 @@ final class DirectRequests
         $expires = $request->expires_at?->lte(now()) ?? false;
         $arr = $server !== null ? ArrRequests::forServer($server, $request->type) : null;
 
-        if ($server === null || $arr === null || ($request->status === 'queued' && ! $this->targets($request->user)->contains($server))) {
+        if ($server === null || $arr === null
+            || ($request->wish_id !== null && ! $server->is_enabled)
+            || ($request->wish_id === null && $request->status === 'queued' && ! $this->targets($request->user)->contains($server))) {
             $this->finish($request, 'cancelled', $request->fulfilled_units);
 
             return;
@@ -177,7 +203,9 @@ final class DirectRequests
             'status' => $fulfilled > 0 ? 'partial' : 'processing',
             'fulfilled_units' => $fulfilled, 'next_check_at' => $retryAt,
         ]);
-        $this->checkPlayback($request);
+        if ($request->wish_id === null) {
+            $this->checkPlayback($request);
+        }
     }
 
     private function connection(MediaServer $server, string $type): ArrRequests
@@ -238,12 +266,12 @@ final class DirectRequests
 
     private function finish(MediaRequest $request, string $status, int $fulfilled): void
     {
-        $refund = max(0, $request->cost - $fulfilled);
+        $refund = $request->wish_id === null ? max(0, $request->cost - $fulfilled) : 0;
         $request->update(['status' => $status, 'fulfilled_units' => $fulfilled, 'refunded_units' => $refund, 'next_check_at' => null]);
         if ($refund > 0) {
             Audit::log('request.quota_returned', $request, ['units' => $refund], null);
         }
-        if ($status !== 'cancelled') {
+        if ($status !== 'cancelled' && $request->wish_id === null) {
             $this->checkPlayback($request);
         }
     }

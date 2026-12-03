@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\MediaServers\MediaServerException;
 use App\Models\ExtensionRequest;
+use App\Models\MediaServer;
 use App\Models\User;
 use App\Models\Wish;
 use App\Services\Audit;
+use App\Services\DirectRequests;
 use App\Services\MemberRequests;
 use App\Services\WishCatalog;
 use App\Services\Wishes;
+use App\Support\AdminRole;
 use App\Support\StudioLayout;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,7 +45,7 @@ final class AdminDecisionsController
         return Inertia::render('AdminDecisions', StudioLayout::for($admin, 'admin-extensions') + compact('records', 'status', 'statuses'));
     }
 
-    public function wishes(Request $request): Response
+    public function wishes(Request $request, DirectRequests $direct): Response
     {
         $admin = $this->admin($request);
         $statuses = Wish::statuses();
@@ -51,7 +57,9 @@ final class AdminDecisionsController
         $status = $data['status'] ?? 'open';
         $search = trim($data['search'] ?? '');
         $sort = $data['sort'] ?? 'votes';
-        $records = Wish::with('user:id,name')
+        $targets = AdminRole::full($admin) ? MediaServer::query()->whereIn('id', $direct->destinationIds())->orderBy('name')->get()
+            ->map(fn (MediaServer $server) => ['id' => $server->id, 'name' => $server->name, 'types' => $direct->types($server)])->all() : [];
+        $records = Wish::with(['user:id,name', 'mediaRequest'])
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$search.'%'))
             ->when($sort === 'votes', fn ($query) => $query->orderByDesc('votes'))
@@ -60,10 +68,16 @@ final class AdminDecisionsController
                 'label' => $statuses[$wish->status] ?? $wish->status, 'time' => $wish->created_at?->diffForHumans(),
                 'who' => $wish->user?->name, 'votes' => $wish->votes, 'answer' => $wish->answer,
                 'url' => route('filament.admin.studio.wishes.decide', $wish),
-                'removeUrl' => route('filament.admin.studio.wishes.remove', $wish),
+                'request' => Wishes::requestProgress($wish),
+                'inProgress' => $wish->requestInProgress(),
+                'catalogType' => $wish->catalog['type'] ?? null,
+                'queueUrl' => $targets !== [] && $wish->catalog !== null && $wish->status === 'open' && ! $wish->requestInProgress()
+                    && $wish->mediaRequest?->status !== 'available' ? route('filament.admin.studio.wishes.queue', $wish) : null,
+                'quoteUrl' => $targets !== [] && $wish->catalog !== null ? route('filament.admin.studio.wishes.quote', $wish) : null,
+                'removeUrl' => ! $wish->requestInProgress() ? route('filament.admin.studio.wishes.remove', $wish) : null,
             ]);
 
-        return Inertia::render('AdminDecisions', StudioLayout::for($admin, 'admin-wishes') + compact('records', 'status', 'statuses', 'search', 'sort'));
+        return Inertia::render('AdminDecisions', StudioLayout::for($admin, 'admin-wishes') + compact('records', 'status', 'statuses', 'search', 'sort', 'targets'));
     }
 
     public function decideExtension(Request $request, ExtensionRequest $extension, MemberRequests $requests): RedirectResponse
@@ -100,7 +114,7 @@ final class AdminDecisionsController
 
         return $this->decide('wish', $wish->id, function () use ($wish, $wishes, $data): bool {
             $current = $wish->fresh();
-            if ($current === null || $current->status !== 'open') {
+            if ($current === null || $current->status !== 'open' || $current->requestInProgress()) {
                 return false;
             }
             $wishes->decide($current, $data['decision'], $data['answer'] ?? null);
@@ -109,12 +123,64 @@ final class AdminDecisionsController
         });
     }
 
+    public function quoteWish(Request $request, Wish $wish, DirectRequests $direct): JsonResponse
+    {
+        abort_unless(AdminRole::full($this->admin($request)), 403);
+        $data = $request->validate(['target' => ['required', 'integer', 'min:1']]);
+        [$type, $id] = $this->requestableWish($wish);
+        try {
+            $server = $direct->wishDestination((int) $data['target'], $type);
+
+            return response()->json($direct->quote($server, $type, $id))->header('Cache-Control', 'private, no-store');
+        } catch (MediaServerException) {
+            return response()->json(['message' => __('Could not check the catalogue on this server.')], 409);
+        }
+    }
+
+    public function queueWish(Request $request, Wish $wish, DirectRequests $direct): RedirectResponse
+    {
+        $admin = $this->admin($request);
+        abort_unless(AdminRole::full($admin), 403);
+        $data = $request->validate([
+            'target' => ['required', 'integer', 'min:1'],
+            'season' => ['required', 'integer', 'min:0'],
+            'cost' => ['required', 'integer', 'between:1,1000'],
+        ]);
+
+        return $this->decide('wish', $wish->id, function () use ($admin, $wish, $direct, $data): bool {
+            $current = $wish->fresh('mediaRequest');
+            if ($current === null) {
+                return false;
+            }
+            [$type, $id] = $this->requestableWish($current);
+            try {
+                $server = $direct->wishDestination((int) $data['target'], $type);
+                $direct->submitWish($admin, $current, $server, $type, $id, (int) $data['season'], (int) $data['cost']);
+            } catch (MediaServerException) {
+                throw ValidationException::withMessages(['target' => __('The wish could not be queued. Check the connection or reload availability.')]);
+            }
+
+            return true;
+        }, __('Wish queued. Its import status will update here.'));
+    }
+
+    /** @return array{string, int} */
+    private function requestableWish(Wish $wish): array
+    {
+        $type = $wish->catalog['type'] ?? '';
+        $id = (int) ($wish->catalog['id'] ?? 0);
+        abort_unless($wish->status === 'open' && ! $wish->requestInProgress() && $wish->mediaRequest?->status !== 'available'
+            && in_array($type, ['movie', 'tv'], true) && $id > 0, 409);
+
+        return [$type, $id];
+    }
+
     public function removeWish(Request $request, Wish $wish): RedirectResponse
     {
         $this->admin($request);
 
         return $this->decide('wish', $wish->id, function () use ($wish): bool {
-            if (! Wish::whereKey($wish->id)->delete()) {
+            if ($wish->mediaRequest()->exists() || ! Wish::whereKey($wish->id)->delete()) {
                 return false;
             }
             Audit::log('wish.removed', null, ['title' => $wish->title]);

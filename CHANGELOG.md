@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Let full admins enable request access for their own account directly from Requests.
+- Let admins send catalogue wishes to configured Sonarr or Radarr destinations and show their import progress on the wish.
+
 ## 0.15.0-beta
 
 - Keep Requests visible in member navigation and show why requests are unavailable.

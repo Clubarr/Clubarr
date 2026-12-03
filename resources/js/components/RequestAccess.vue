@@ -25,7 +25,7 @@ const types = { movie: 'Films', tv: 'Series' };
             <h2 id="request-access" tabindex="-1">Request access</h2>
             <span class="pill" :class="{ good: access.state === 'enabled' }">{{ states[access.state] }}</span>
         </div>
-        <dl v-if="access.allowed || $slots.default" class="access-details">
+        <dl v-if="access.allowed" class="access-details">
             <dt>Shared weekly quota</dt>
             <dd>{{ access.limit ?? 'Unlimited' }}</dd>
             <template v-if="access.allowed && access.limit !== null">

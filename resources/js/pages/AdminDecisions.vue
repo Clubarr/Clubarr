@@ -1,11 +1,11 @@
 <script setup>
-import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import AdminSupportNav from '../components/AdminSupportNav.vue';
 import AppShell from '../components/AppShell.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, records: Object, status: String, statuses: Object, search: String, sort: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, records: Object, status: String, statuses: Object, search: String, sort: String, targets: Array });
 const page = usePage();
 const isWish = computed(() => props.current === 'admin-wishes');
 const title = computed(() => isWish.value ? 'Member wishes' : 'Access extensions');
@@ -13,11 +13,22 @@ const filters = reactive({ status: props.status, search: props.search ?? '', sor
 const editor = ref(null);
 const selected = ref(null);
 const decision = useForm({ decision: '', days: 30, answer: '' });
+const queueEditor = ref(null);
+const queue = useForm({ target: null, season: null, cost: null });
+const quote = ref(null);
+const quoteError = ref('');
+const compatible = computed(() => (props.targets ?? []).filter(server => server.types.includes(selected.value?.catalogType)));
+const season = computed(() => quote.value?.seasons.find(entry => entry.number === queue.season));
+let quoteRequest;
 const removal = useForm({});
 const approving = computed(() => decision.decision === 'approved');
 const actionLabel = computed(() => ({ approved: 'Approve extension', added: 'Mark as added', declined: 'Decline' })[decision.decision]);
 
 watch(() => [props.status, props.search, props.sort], ([status, search, sort]) => Object.assign(filters, { status, search: search ?? '', sort: sort ?? 'votes' }));
+
+const polling = usePoll(30000, { only: ['records'] }, { autoStart: false });
+watch(() => isWish.value && props.records.data.some(item => item.inProgress),
+    active => active ? polling.start() : polling.stop(), { immediate: true });
 
 function search() {
     const data = isWish.value ? filters : { status: filters.status };
@@ -34,6 +45,41 @@ function open(record, action) {
 
 function save() {
     decision.post(selected.value.url, { preserveScroll: true, onSuccess: () => editor.value.close() });
+}
+
+function openQueue(record) {
+    selected.value = record;
+    queue.resetAndClearErrors();
+    queue.target = compatible.value[0]?.id ?? null;
+    queueEditor.value.showModal();
+    loadQuote();
+}
+
+async function loadQuote() {
+    quoteRequest?.abort();
+    quote.value = null;
+    queue.season = null;
+    quoteError.value = '';
+    if (!queue.target) return;
+    quoteRequest = new AbortController();
+    const { signal } = quoteRequest;
+    try {
+        const url = new URL(selected.value.quoteUrl);
+        url.searchParams.set('target', queue.target);
+        const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+        const data = await response.json();
+        if (signal.aborted) return;
+        if (!response.ok) throw new Error(data.message);
+        quote.value = data;
+        queue.season = data.seasons[0]?.number ?? null;
+    } catch (error) {
+        if (!signal.aborted) quoteError.value = error.message || 'Could not check the catalogue.';
+    }
+}
+
+function sendWish() {
+    queue.cost = season.value?.cost ?? null;
+    queue.post(selected.value.queueUrl, { preserveScroll: true, onSuccess: () => queueEditor.value.close() });
 }
 
 function remove(record) {
@@ -61,6 +107,10 @@ function remove(record) {
                     <div class="decision-content">
                         <h2>{{ item.title }}<template v-if="item.year"> · {{ item.year }}</template></h2>
                         <p v-if="item.note" class="note">{{ item.note }}</p>
+                        <p v-if="item.request" class="muted">
+                            {{ item.request.server }} · {{ item.request.label }}
+                            <template v-if="item.request.season"> · Season {{ item.request.season }} · {{ item.request.imported }}/{{ item.request.total }} imported</template>
+                        </p>
                         <p v-if="item.answer" class="muted note">{{ item.answer }}</p>
                         <p class="muted">
                             <template v-if="isWish">{{ item.who || 'Former member' }} · {{ item.votes }} {{ item.votes === 1 ? 'vote' : 'votes' }}</template>
@@ -71,7 +121,9 @@ function remove(record) {
                     </div>
                     <div class="row-actions">
                         <span class="pill" :class="{ good: ['added', 'approved'].includes(item.status) }">{{ item.label }}</span>
-                        <template v-if="['open', 'pending'].includes(item.status)">
+                        <button v-if="item.queueUrl && targets?.some(server => server.types.includes(item.catalogType))"
+                            type="button" class="button primary" @click="openQueue(item)">Send to Sonarr or Radarr</button>
+                        <template v-if="['open', 'pending'].includes(item.status) && !item.inProgress">
                             <button type="button" class="button primary" @click="open(item, isWish ? 'added' : 'approved')">{{ isWish ? 'Mark as added' : 'Approve' }}</button>
                             <button type="button" class="button secondary" @click="open(item, 'declined')">Decline</button>
                         </template>
@@ -92,6 +144,31 @@ function remove(record) {
                 <div class="dialog-actions">
                     <button type="button" class="button secondary" @click="editor.close()">Cancel</button>
                     <button class="button primary" :disabled="decision.processing">Save decision</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog v-if="isWish" ref="queueEditor" class="surface editor" aria-labelledby="queue-wish-heading" @close="quoteRequest?.abort()">
+            <form @submit.prevent="sendWish">
+                <h2 id="queue-wish-heading">Send wish as a request</h2>
+                <p>{{ selected?.title }}</p>
+                <label>Media server
+                    <select v-model.number="queue.target" @change="loadQuote">
+                        <option v-for="server in compatible" :key="server.id" :value="server.id">{{ server.name }}</option>
+                    </select>
+                </label>
+                <p v-if="quoteError" class="muted" role="alert">{{ quoteError }}</p>
+                <p v-else-if="!quote" class="muted" role="status">Checking availability…</p>
+                <p v-else-if="!quote.seasons.length" class="muted">No missing items to send. Check whether the title is already imported or requested.</p>
+                <label v-else-if="selected.catalogType === 'tv'">Season
+                    <select v-model.number="queue.season">
+                        <option v-for="entry in quote.seasons" :key="entry.number" :value="entry.number">Season {{ entry.number }} · {{ entry.cost }} missing episodes</option>
+                    </select>
+                </label>
+                <p v-if="season" class="muted">The club request uses no member quota.</p>
+                <ul v-if="queue.hasErrors" class="errors" role="alert"><li v-for="(error, name) in queue.errors" :key="name">{{ error }}</li></ul>
+                <div class="dialog-actions">
+                    <button type="button" class="button secondary" @click="queueEditor.close()">Cancel</button>
+                    <button class="button primary" :disabled="!season || queue.processing">Queue request</button>
                 </div>
             </form>
         </dialog>

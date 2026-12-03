@@ -4,6 +4,7 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
+use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\PushSubscription;
 use App\Models\ServerAccount;
@@ -13,6 +14,7 @@ use App\Models\Wish;
 use App\Notifications\MemberNote;
 use App\Notifications\MonthlyReportMail;
 use App\Services\MemberRequests;
+use App\Services\Requests;
 use App\Services\SiteSettings;
 use App\Services\WebPush;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,6 +74,41 @@ class ClubTest extends TestCase
             ->assertJsonPath('props.open.0.poster', route('filament.app.tmdb', 'duNePhoto.jpg'));
         $this->post('/wishes', ['catalog_key' => $key])->assertRedirect('/wishes');
         $this->assertDatabaseCount('wishes', 1);
+    }
+
+    public function test_admin_queues_a_catalogue_wish_and_the_worker_syncs_it_without_charging_quota(): void
+    {
+        $server = MediaServer::create(['name' => 'Cinema', 'type' => ServerType::Jellyfin, 'url' => 'https://media.test', 'api_key' => 'key',
+            'is_enabled' => true, 'request_settings' => ['movie' => ['url' => 'https://radarr.test', 'key' => 'secret', 'profile' => 1, 'root' => '/films']]]);
+        $wish = Wish::create(['user_id' => $this->anna->id, 'title' => 'Dune', 'status' => 'open', 'votes' => 1,
+            'catalog' => ['type' => 'movie', 'provider' => 'tmdb', 'id' => 438631]]);
+        $imported = false;
+        Http::preventStrayRequests()->fake([
+            'radarr.test/api/v3/movie?*' => function () use (&$imported) {
+                return Http::response([['title' => 'Dune', 'id' => 12, 'tmdbId' => 438631, 'hasFile' => $imported, 'monitored' => true]]);
+            },
+            'radarr.test/api/v3/command' => Http::response(['id' => 10], 201),
+        ]);
+        $path = '/admin/wishes/'.$wish->id;
+        $payload = ['target' => $server->id, 'season' => 0, 'cost' => 1];
+        $this->actingAs($this->anna)->post($path.'/queue', $payload)->assertForbidden();
+        $this->admin->forceFill(['request_limit' => 0])->save();
+        $this->flushSession()->actingAs($this->admin);
+        $this->getJson($path.'/quote?target='.$server->id)->assertOk()->assertJsonPath('seasons.0.cost', 1);
+        $this->from('/admin/wishes')->post($path.'/queue', $payload)->assertRedirect('/admin/wishes');
+        $this->post($path.'/queue', $payload)->assertConflict();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://radarr.test/api/v3/command' && $request['movieIds'] === [12]);
+        $this->studio('/admin/wishes', 'AdminDecisions')->assertJsonPath('props.records.data.0.request.status', 'processing');
+        $this->assertSame([], app(Requests::class)->recent($this->admin));
+        $imported = true;
+        $this->travel(15)->minutes();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->flushSession()->actingAs($this->anna);
+        $this->studio('/wishes', 'MemberWishes')->assertJsonPath('props.open.0.request.status', 'available')
+            ->assertJsonPath('props.open.0.request.label', 'Imported')->assertDontSee('secret');
+        $this->assertDatabaseCount('media_requests', 1);
+        $this->assertSame($wish->id, MediaRequest::sole()->wish_id);
     }
 
     public function test_members_wish_and_vote_and_the_voters_hear_when_it_is_added(): void

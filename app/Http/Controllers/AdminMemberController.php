@@ -204,6 +204,7 @@ final class AdminMemberController
             'request_limit' => ['sometimes', 'nullable', 'integer', 'between:0,1000'],
             'override_access' => ['sometimes', 'required', 'boolean'],
             'override_limit' => ['sometimes', 'required', 'boolean'],
+            'return_to_requests' => ['sometimes', 'boolean'],
         ]);
 
         DB::transaction(function () use ($data, $member, $groups): void {
@@ -232,6 +233,12 @@ final class AdminMemberController
                 Audit::log('member.updated', $locked, ['changed' => $changes]);
             }
         });
+
+        if ($request->boolean('return_to_requests') && $member->is($request->user())) {
+            Inertia::flash('requestCreated', __('Your request permission is enabled.'));
+
+            return to_route('filament.app.studio.requests');
+        }
 
         return $this->done($member, __('Request access saved.'));
     }

@@ -1,7 +1,7 @@
 <script setup>
-import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { Link, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { Plus } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, open: Array, decided: Array, storeUrl: String, catalogTypes: Array, lookupUrl: String });
@@ -50,6 +50,10 @@ function clearLookup() {
 }
 const vote = useForm({ on: false });
 
+const polling = usePoll(30000, { only: ['open'] }, { autoStart: false });
+watch(() => props.open.some(wish => ['queued', 'processing', 'partial'].includes(wish.request?.status)),
+    active => active ? polling.start() : polling.stop(), { immediate: true });
+
 function submit() {
     form.post(props.storeUrl, { onSuccess: () => { form.reset(); editor.value.close(); } });
 }
@@ -73,7 +77,9 @@ function toggle(entry) {
             <h2>Open wishes</h2>
             <ul v-if="open.length" class="lines">
                 <li v-for="entry in open" :key="entry.id">
-                    <div class="wish-title"><img v-if="entry.poster" :src="entry.poster" alt="" loading="lazy"><div><strong>{{ entry.title }}</strong><span v-if="entry.year">{{ entry.year }}</span><span v-if="entry.note">{{ entry.note }}</span></div></div>
+                    <div class="wish-title"><img v-if="entry.poster" :src="entry.poster" alt="" loading="lazy"><div><strong>{{ entry.title }}</strong><span v-if="entry.year">{{ entry.year }}</span><span v-if="entry.note">{{ entry.note }}</span>
+                        <span v-if="entry.request">{{ entry.request.server }} · {{ entry.request.label }}<template v-if="entry.request.season"> · Season {{ entry.request.season }} · {{ entry.request.imported }}/{{ entry.request.total }} imported</template></span>
+                    </div></div>
                     <span class="pill" :class="{ good: entry.voted }">{{ entry.votes }} {{ entry.votes === 1 ? 'vote' : 'votes' }}</span>
                     <button class="button secondary" type="button" :aria-pressed="entry.voted" :disabled="vote.processing" @click="toggle(entry)">
                         {{ entry.voted ? 'Remove vote' : 'Vote' }}

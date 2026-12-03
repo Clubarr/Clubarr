@@ -25,8 +25,9 @@ final class MemberWishesController
         $votes = $member->belongsToMany(Wish::class, 'wish_votes')->pluck('wishes.id')->map(fn ($id) => (int) $id)->all();
 
         return Inertia::render('MemberWishes', StudioLayout::for($member, 'wishes') + [
-            'open' => Wish::query()->where('status', 'open')->orderByDesc('votes')->orderByDesc('id')->limit(60)->get()->map(fn (Wish $wish) => [
+            'open' => Wish::query()->with('mediaRequest')->where('status', 'open')->orderByDesc('votes')->orderByDesc('id')->limit(60)->get()->map(fn (Wish $wish) => [
                 'id' => $wish->id, 'title' => $wish->title, 'poster' => WishCatalog::posterUrl($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'note' => $wish->note, 'votes' => $wish->votes,
+                'request' => Wishes::requestProgress($wish),
                 'voted' => in_array($wish->id, $votes, true), 'voteUrl' => route('filament.app.studio.wishes.vote', $wish),
             ]),
             'decided' => Wish::query()->where('status', '!=', 'open')->where('decided_at', '>', now()->subDays(60))

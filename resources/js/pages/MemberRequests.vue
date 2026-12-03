@@ -11,10 +11,11 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
     catalog: Object, history: Array, remaining: Number, canSubmit: Boolean, submitUrl: String,
     target: Number, targets: Array, type: String, seerrEnabled: Boolean, quoteUrl: String,
-    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String,
+    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String,
 });
 const page = usePage();
 const query = ref(props.search);
+const selfPermission = useForm({ seerr_access: true, override_access: true, return_to_requests: true });
 const searching = ref(false);
 const form = useForm({ type: '', tmdb: 0, search: '', target: 0, season: null, cost: null, episodes: null, email: false });
 const direct = computed(() => props.target > 0);
@@ -124,6 +125,8 @@ function submitRequest(title) {
         </header>
         <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings">
             <div class="row-actions">
+                <button v-if="enableOwnUrl" type="button" class="button primary" :disabled="selfPermission.processing"
+                    @click="selfPermission.post(enableOwnUrl)">Enable requests for my account</button>
                 <Link v-if="ownAdminUrl" class="button secondary" :href="ownAdminUrl">Edit my request permission</Link>
                 <Link class="text-link" :href="urls.access">Check my media access</Link>
                 <Link v-if="!ownAdminUrl" class="text-link" :href="urls.help">Get help</Link>

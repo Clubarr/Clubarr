@@ -90,7 +90,7 @@ class Requests
         $hasDestination = fn ($accounts) => $accounts->where('status', AccountStatus::Active)
             ->when(! $seerr, fn ($query) => $query->whereIn('media_server_id', $destinations));
         $now = now();
-        $usage = MediaRequest::query()->whereColumn('user_id', 'users.id')
+        $usage = MediaRequest::query()->whereNull('wish_id')->whereColumn('user_id', 'users.id')
             ->where('created_at', '>=', $now->copy()->subDays(self::WINDOW_DAYS))
             ->selectRaw('COALESCE(SUM(cost - refunded_units), 0)');
         $members->withExists(['serverAccounts as request_destination' => $hasDestination])
@@ -142,7 +142,7 @@ class Requests
             return null;
         }
 
-        $used = $user->mediaRequests()->where('created_at', '>=', now()->subDays(self::WINDOW_DAYS))
+        $used = $user->mediaRequests()->whereNull('wish_id')->where('created_at', '>=', now()->subDays(self::WINDOW_DAYS))
             ->sum(DB::raw('cost - refunded_units'));
 
         return max(0, $user->request_limit - (int) $used);
@@ -212,13 +212,13 @@ class Requests
 
     public function visibleFor(User $member): bool
     {
-        return $this->availableFor($member) || ($member->seerr_access && $member->mediaRequests()->exists());
+        return $this->availableFor($member) || ($member->seerr_access && $member->mediaRequests()->whereNull('wish_id')->exists());
     }
 
     /** @return list<array{id: string, name: string}> */
     public function historyDestinations(User $member): array
     {
-        $destinations = $member->mediaRequests()->whereNotNull('arr_title_id')->groupBy('media_server_id')
+        $destinations = $member->mediaRequests()->whereNull('wish_id')->whereNotNull('arr_title_id')->groupBy('media_server_id')
             ->with('mediaServer:id,name')->selectRaw('media_server_id, MAX(server_name) as server_name')->get()
             ->map(fn (MediaRequest $request) => [
                 'id' => (string) ($request->media_server_id ?? 'removed'),
@@ -249,7 +249,7 @@ class Requests
             ->with('mediaServer')->get()->filter(fn ($account) => $account->mediaServer->is_enabled)->keyBy('media_server_id') : collect();
         $direct = [];
         if ($destination !== 'seerr') {
-            $query = $user->mediaRequests()->whereNotNull('arr_title_id');
+            $query = $user->mediaRequests()->whereNull('wish_id')->whereNotNull('arr_title_id');
             if ($destination === 'removed') {
                 $query->whereNull('media_server_id');
             } elseif ($destination !== 'all') {
