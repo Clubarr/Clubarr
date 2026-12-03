@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0-beta
+
 - Move support tickets, access extension requests and member wishes to Vue.
 
 ## 0.6.0-beta
