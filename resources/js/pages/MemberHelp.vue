@@ -1,16 +1,17 @@
 <script setup>
 import { useForm, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, MessageSquarePlus } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, guides: Array, tickets: Array, categories: Object, servers: Array, storeUrl: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, guides: Array, tickets: Array, categories: Object, servers: Array, reportServer: Number, storeUrl: String });
 const page = usePage();
 const editor = ref(null);
-const report = useForm({ category: 'playback', server: null, subject: '', body: '' });
+const report = useForm({ category: props.reportServer ? 'account' : 'playback', server: props.reportServer ?? null, subject: '', body: '' });
 const selectedTicket = ref(null);
 const response = useForm({ body: '' });
 const close = useForm({});
+onMounted(() => { if (props.reportServer) editor.value.showModal(); });
 
 function send() {
     report.post(props.storeUrl, { onSuccess: () => { report.reset(); editor.value.close(); } });

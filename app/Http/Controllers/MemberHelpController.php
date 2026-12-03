@@ -23,6 +23,11 @@ final class MemberHelpController
         /** @var User $member */
         $member = $request->user();
 
+        $server = $request->integer('server');
+        $servers = $member->serverAccounts()->with('mediaServer')->get()->map(fn (ServerAccount $account) => [
+            'id' => $account->media_server_id, 'name' => $account->mediaServer->name,
+        ]);
+
         return Inertia::render('MemberHelp', StudioLayout::for($member, 'help') + [
             'guides' => $guides->forDisplay($member),
             'tickets' => Ticket::where('user_id', $member->id)->with(['mediaServer', 'messages.author'])
@@ -38,9 +43,8 @@ final class MemberHelpController
                     ]),
                 ]),
             'categories' => Arr::except(Ticket::categories(), 'application'),
-            'servers' => $member->serverAccounts()->with('mediaServer')->get()->map(fn (ServerAccount $account) => [
-                'id' => $account->media_server_id, 'name' => $account->mediaServer->name,
-            ]),
+            'servers' => $servers,
+            'reportServer' => $servers->contains('id', $server) ? $server : null,
             'storeUrl' => route('filament.app.studio.help.store'),
         ]);
     }

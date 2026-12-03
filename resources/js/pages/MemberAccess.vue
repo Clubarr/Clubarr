@@ -25,6 +25,7 @@ const title = computed(() => ({
     extension: 'Ask for more time',
 })[mode.value]);
 const renew = useForm({});
+const check = useForm({});
 onMounted(() => focusFragment(/^server-\d+$/));
 
 async function open(which, account = null) {
@@ -88,12 +89,15 @@ function attendance(event) {
                         <dt>Libraries</dt><dd>{{ account.libraries === null ? 'All' : (account.libraries.join(', ') || 'Unavailable') }}</dd>
                     </dl>
                     <p v-if="account.plex" class="muted">Accept the invitation in Plex to finish setting up access.</p>
+                    <p v-if="account.status === 'pending' && account.lastCheck" class="muted">Last checked {{ account.lastCheck }}</p>
                     <p v-if="account.status === 'disabled'" class="muted">This account is paused. Contact the person who invited you.</p>
                     <div class="inline">
                         <a v-if="account.watch" class="button primary" :href="account.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" /> Watch now</a>
                         <a v-if="account.claim" class="button primary" :href="account.claim" target="_blank" rel="noopener noreferrer">Finish setup <ArrowUpRight :size="16" /></a>
                         <a v-if="account.plex" class="button secondary" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">Open Plex invitations <ArrowUpRight :size="16" /></a>
                         <button v-if="account.renew" class="button secondary" type="button" :disabled="renew.processing" @click="renew.post(account.renew, { preserveScroll: true })">Get a new link</button>
+                        <button v-if="account.checkUrl" class="button secondary" type="button" :disabled="check.processing" @click="check.post(account.checkUrl, { preserveScroll: true })">Check access again</button>
+                        <a v-if="account.status !== 'active'" class="button secondary" :href="account.helpUrl">Get help</a>
                         <button v-if="account.password" class="button secondary" type="button" :disabled="renew.processing" @click="changePassword(account)">New password</button>
                     </div>
                 </article>

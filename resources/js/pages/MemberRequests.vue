@@ -156,11 +156,15 @@ function submitRequest(title) {
                     <li v-for="entry in history" :key="entry.key">
                         <div>
                             <strong>{{ entry.title }}<template v-if="entry.season !== null && entry.season !== undefined"> · Season {{ entry.season }}</template></strong>
-                            <span v-if="entry.server">{{ entry.server }} · {{ entry.fulfilled }} of {{ entry.cost }} available</span>
+                            <span v-if="entry.server">{{ entry.server }} · {{ entry.fulfilled }} of {{ entry.cost }} {{ entry.season == null ? 'available' : 'episodes available' }}</span>
+                            <progress v-if="entry.season != null && entry.cost > 1" class="request-progress" :value="entry.fulfilled" :max="entry.cost" :aria-label="entry.title + ' availability'"></progress>
                             <span v-if="entry.refund">{{ entry.refund }} {{ entry.refund === 1 ? 'request' : 'requests' }} returned to your quota</span>
                             <span v-else-if="entry.deadline && ['queued', 'processing', 'partial'].includes(entry.status)">Deadline {{ entry.deadline }}</span>
                         </div>
+                        <div class="inline history-actions">
+                        <a v-if="entry.watch" class="button secondary" :href="entry.watch" target="_blank" rel="noopener noreferrer">Open {{ entry.server }}</a>
                         <span class="pill" :class="{ good: entry.status === 'available', caution: entry.status === 'declined' }">{{ states[entry.status] ?? entry.status }}</span>
+                        </div>
                     </li>
                 </ul>
                 <p v-else class="muted">Your submitted requests will appear here.</p>
@@ -205,6 +209,8 @@ function submitRequest(title) {
 </template>
 
 <style scoped>
+.request-progress { width: min(12rem, 100%); height: .4rem; accent-color: var(--accent); }
+.history-actions { justify-content: flex-end; }
 .request-allowance { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem; padding: .65rem .85rem; }
 .request-allowance strong { font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
 </style>

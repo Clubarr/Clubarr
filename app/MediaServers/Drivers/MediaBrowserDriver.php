@@ -7,6 +7,7 @@ use App\MediaServers\Contracts\CreatesUsers;
 use App\MediaServers\Contracts\ListsRecentlyAdded;
 use App\MediaServers\Contracts\MediaServerDriver;
 use App\MediaServers\Contracts\ReadsWatchHistory;
+use App\MediaServers\Contracts\SearchesLibrary;
 use App\MediaServers\Contracts\VerifiesLogins;
 use App\MediaServers\Data\LibraryData;
 use App\MediaServers\Data\RecentItem;
@@ -15,13 +16,14 @@ use App\MediaServers\Data\ServerInfo;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
 use App\Models\MediaServer;
+use App\Models\ServerAccount;
 use Throwable;
 
 /**
  * Jellyfin and Emby share most of their API (both come from Media Browser).
  * The differences are in the two drivers that extend this one.
  */
-abstract class MediaBrowserDriver implements ChangesLibraries, CreatesUsers, ListsRecentlyAdded, MediaServerDriver, ReadsWatchHistory, VerifiesLogins
+abstract class MediaBrowserDriver implements ChangesLibraries, CreatesUsers, ListsRecentlyAdded, MediaServerDriver, ReadsWatchHistory, SearchesLibrary, VerifiesLogins
 {
     protected ServerHttp $http;
 
@@ -126,6 +128,44 @@ abstract class MediaBrowserDriver implements ChangesLibraries, CreatesUsers, Lis
         }
 
         return $this->remoteUser($user);
+    }
+
+    public function searchLibrary(ServerAccount $account, string $query): ?array
+    {
+        $remote = (string) $account->remote_id;
+        if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $remote)) {
+            return null;
+        }
+        $user = $this->http->json('GET', '/Users/'.$remote);
+        $policy = $user['Policy'] ?? [];
+        if (($user['Id'] ?? null) !== $remote || ($policy['IsDisabled'] ?? null) !== false || ($policy['IsAdministrator'] ?? null) !== false) {
+            return null;
+        }
+        // Confirm configured restrictions still hold on the media server.
+        if ($account->library_ids !== null && (($policy['EnableAllFolders'] ?? null) !== false
+            || ! is_array($policy['EnabledFolders'] ?? null)
+            || array_diff($policy['EnabledFolders'], $account->library_ids) !== [])) {
+            return null;
+        }
+
+        $found = $this->http->json('GET', '/Users/'.$remote.'/Items', [
+            'SearchTerm' => $query, 'Recursive' => 'true', 'IncludeItemTypes' => 'Movie,Series', 'Limit' => 20,
+        ])['Items'] ?? null;
+        if (! is_array($found)) {
+            return null;
+        }
+        $items = [];
+        foreach (array_filter($found, 'is_array') as $item) {
+            $id = (string) ($item['Id'] ?? '');
+            $title = trim((string) ($item['Name'] ?? ''));
+            $type = $item['Type'] ?? '';
+            if ($title !== '' && preg_match('/^[A-Za-z0-9-]{1,64}$/', $id) && in_array($type, ['Movie', 'Series'], true)) {
+                $items[$id] = ['id' => $id, 'title' => $title, 'type' => $type === 'Movie' ? 'movie' : 'series',
+                    'year' => isset($item['ProductionYear']) ? (int) $item['ProductionYear'] : null, 'watch' => $this->server->watchUrl()];
+            }
+        }
+
+        return array_slice(array_values($items), 0, 20);
     }
 
     public function watched(string $remoteId, int $limit = 300): array

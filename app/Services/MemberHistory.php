@@ -165,13 +165,21 @@ class MemberHistory
             'top' => Watching::summarize($plays, 365)['titles'][0]['title'] ?? null];
     }
 
-    /** @return list<array{key: string, title: string, year: int|null, server: string, percent: int}> "continue watching" from Jellyfin/Emby */
-    public function resume(User $user): array
+    /** @return list<array{key: string, title: string, year: int|null, server: string, percent: int, watch: string}> */
+    public function resume(User $user, int $limit = 12): array
     {
-        $rows = $this->local($user)['resume'];
+        if (! $user->hasActiveAccess()) {
+            return [];
+        }
+
+        $servers = collect($this->localAccounts($user))->keyBy('media_server_id');
+        $rows = collect($this->local($user)['resume'])->filter(fn (array $row) => $servers->has($row['server_id']))
+            ->take($limit)->values()->all();
         $registered = app(NewOnServers::class)->registerRows($rows);
 
-        return array_map(fn (array $out, array $row) => $out + ['percent' => (int) $row['percent']], $registered, $rows);
+        return array_map(fn (array $out, array $row) => $out + [
+            'percent' => max(0, min(100, (int) $row['percent'])), 'watch' => $servers[$row['server_id']]->mediaServer->watchUrl(),
+        ], $registered, $rows);
     }
 
     /**

@@ -217,7 +217,7 @@ class AccessManager
 
     public function refreshMemberPending(User $member): void
     {
-        if (Cache::add('clubarr:pending-check:'.$member->id, 1, 60)) {
+        if ($member->disabled_at === null && ! $member->hasAccessExpired() && Cache::add('clubarr:pending-check:'.$member->id, 1, 60)) {
             foreach ($member->serverAccounts()->with('mediaServer')->where('status', AccountStatus::Pending)->get() as $account) {
                 $this->refreshPending($account);
             }
@@ -227,11 +227,15 @@ class AccessManager
     /** Pending Silo links and Plex shares that the member has taken in the meantime. */
     public function refreshPending(ServerAccount $account): void
     {
-        if ($account->status !== AccountStatus::Pending) {
+        if ($account->status !== AccountStatus::Pending || ! $account->mediaServer->is_enabled) {
             return;
         }
-        $driver = $account->mediaServer->driver();
         try {
+            $driver = $account->mediaServer->driver();
+            if (! ($driver instanceof UsesClaimLinks && $account->claim_id !== null) && ! $driver instanceof SharesWithPlexAccounts) {
+                return;
+            }
+            Cache::put('clubarr:access-check:'.$account->id, now()->timestamp, now()->addDays(30));
             if ($driver instanceof UsesClaimLinks && $account->claim_id !== null) {
                 $remote = $driver->claimedUser($account->claim_id);
                 if ($remote !== null) {

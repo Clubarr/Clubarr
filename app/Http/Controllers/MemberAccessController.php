@@ -24,6 +24,8 @@ use App\Support\StudioLayout;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -45,20 +47,27 @@ final class MemberAccessController
         return Inertia::render('MemberAccess', StudioLayout::for($member, 'access') + [
             'summary' => AccountSummary::of($member),
             'expired' => $member->hasAccessExpired(),
-            'accounts' => $accounts->map(function (ServerAccount $account) use ($canWatch) {
+            'accounts' => $accounts->map(function (ServerAccount $account) use ($canWatch, $member) {
                 $server = $account->mediaServer;
                 $active = $account->status === AccountStatus::Active;
                 $silo = $server->type->can(UsesClaimLinks::class);
                 $pending = $account->status === AccountStatus::Pending;
+                $canSetUp = $pending && $server->is_enabled && ! $member->hasAccessExpired();
+
+                $checked = Cache::get('clubarr:access-check:'.$account->id);
 
                 return [
                     'id' => $account->id, 'name' => $server->name, 'type' => $server->type->label(), 'username' => $account->remote_username,
                     'status' => $account->status->value, 'label' => $account->status->label(),
                     'libraries' => $account->library_ids === null ? null : $server->libraries->whereIn('external_id', $account->library_ids)->pluck('name')->values(),
                     'watch' => $active && $server->is_enabled && $canWatch ? $server->watchUrl() : null,
-                    'claim' => $pending && $silo && self::validLink($account->claim_url) ? $account->claim_url : null,
-                    'renew' => $pending && $silo ? route('filament.app.studio.access.claim', $account) : null,
-                    'plex' => $pending && $server->type === ServerType::Plex,
+                    'claim' => $canSetUp && $silo && self::validLink($account->claim_url) ? $account->claim_url : null,
+                    'renew' => $canSetUp && $silo ? route('filament.app.studio.access.claim', $account) : null,
+                    'plex' => $canSetUp && $server->type === ServerType::Plex,
+                    'lastCheck' => is_int($checked) ? Carbon::createFromTimestamp($checked)->diffForHumans() : null,
+                    'checkUrl' => $canSetUp && (($silo && $account->claim_id !== null) || $server->type === ServerType::Plex)
+                        ? route('filament.app.studio.access.check', $account) : null,
+                    'helpUrl' => route('filament.app.studio.help', ['server' => $server->id]),
                     'password' => $active && $account->remote_id !== null && ($silo || $server->type->can(CreatesUsers::class))
                         ? ['url' => route('filament.app.studio.access.password', $account), 'external' => $silo] : null,
                 ];
@@ -71,6 +80,19 @@ final class MemberAccessController
             'helpText' => app(SiteSettings::class)->get('help_text'),
             'highlights' => Inertia::defer(fn () => $highlights->for($member, $accounts->isNotEmpty())),
         ]);
+    }
+
+    public function check(Request $request, int $account, AccessManager $access): RedirectResponse
+    {
+        $owned = $this->ownAccount($request, $account);
+        abort_unless($owned->mediaServer->is_enabled && ! $owned->user->hasAccessExpired(), 403);
+        if ($owned->status === AccountStatus::Pending) {
+            $access->refreshPending($owned);
+        }
+        Inertia::flash('notice', $owned->status === AccountStatus::Active
+            ? __('Server access is active.') : __('Clubarr could not confirm access yet. Complete the server setup or contact support.'));
+
+        return redirect(route('filament.app.studio.access').'#server-'.$owned->id);
     }
 
     public function password(Request $request, int $account): HttpResponse

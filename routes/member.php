@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveMember::class, ApplySiteLocale::class, HandleInertiaRequests::class])
     ->name('filament.app.')
     ->group(function () {
+        Route::get('/find', [StudioController::class, 'library'])->middleware('throttle:30,1,studio-library')->name('studio.find');
         Route::get('/my-stats', [StudioController::class, 'statistics'])->name('studio.stats');
         Route::get('/', [StudioController::class, 'member'])->name('studio.home');
         Route::redirect('/home', '/');
@@ -46,6 +47,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             Route::post('/recover', [MemberTwoFactorController::class, 'recover'])->name('recover');
         });
         Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
+        Route::post('/my-access/{account}/check', [MemberAccessController::class, 'check'])->middleware('throttle:4,1,studio-access-check')->name('studio.access.check');
         Route::post('/my-access/{account}/password', [MemberAccessController::class, 'password'])->middleware('throttle:5,60,studio-access-password')->name('studio.access.password');
         Route::post('/my-access/{account}/claim', [MemberAccessController::class, 'claim'])->middleware('throttle:3,60,studio-access-claim')->name('studio.access.claim');
         Route::post('/my-access/link', [MemberAccessController::class, 'link'])->middleware('throttle:5,60,studio-access-link')->name('studio.access.link');

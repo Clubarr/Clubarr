@@ -149,7 +149,8 @@ class DirectRequestsTest extends TestCase
         $this->assertSame(4, app(Requests::class)->remaining($member));
         $this->studio('/', 'MemberHome')->assertJsonPath('props.requestQuota', ['limit' => 5, 'remaining' => 4, 'canSubmit' => true]);
         $this->studio('/', 'MemberHome', 'recentRequests')->assertJsonPath('props.recentRequests.0.title', 'Example Film')
-            ->assertJsonPath('props.recentRequests.0.status', 'available')->assertJsonPath('props.recentRequests.0.server', 'Two');
+            ->assertJsonPath('props.recentRequests.0.status', 'available')->assertJsonPath('props.recentRequests.0.server', 'Two')
+            ->assertJsonPath('props.recentRequests.0.watch', $two->watchUrl());
     }
 
     public function test_a_show_can_be_requested_before_sonarr_has_loaded_its_episodes(): void

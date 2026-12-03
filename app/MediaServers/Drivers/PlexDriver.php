@@ -5,6 +5,7 @@ namespace App\MediaServers\Drivers;
 use App\MediaServers\Contracts\ChangesLibraries;
 use App\MediaServers\Contracts\ListsRecentlyAdded;
 use App\MediaServers\Contracts\MediaServerDriver;
+use App\MediaServers\Contracts\SearchesLibrary;
 use App\MediaServers\Contracts\SharesWithPlexAccounts;
 use App\MediaServers\Data\LibraryData;
 use App\MediaServers\Data\PlexIdentity;
@@ -15,6 +16,7 @@ use App\MediaServers\MediaServerException;
 use App\MediaServers\PlexShareException;
 use App\MediaServers\ServerHttp;
 use App\Models\MediaServer;
+use App\Models\ServerAccount;
 use App\Services\SiteSettings;
 
 /**
@@ -22,7 +24,7 @@ use App\Services\SiteSettings;
  * libraries with it (plex.tv's sharing API, as Plex Web uses it). The key is
  * the owner's Plex token. Tokens always go in headers, never in addresses.
  */
-class PlexDriver implements ChangesLibraries, ListsRecentlyAdded, MediaServerDriver, SharesWithPlexAccounts
+class PlexDriver implements ChangesLibraries, ListsRecentlyAdded, MediaServerDriver, SearchesLibrary, SharesWithPlexAccounts
 {
     private ServerHttp $local;
 
@@ -92,6 +94,79 @@ class PlexDriver implements ChangesLibraries, ListsRecentlyAdded, MediaServerDri
         }
 
         return array_slice(array_values($items), 0, $limit);
+    }
+
+    public function searchLibrary(ServerAccount $account, string $query): ?array
+    {
+        $share = collect($this->shares())->first(fn (array $row) => (string) ($row['invitedId'] ?? $row['invited']['id'] ?? '') === $account->remote_id);
+        $shareId = (string) ($share['id'] ?? '');
+        if (! ctype_digit($shareId)) {
+            return null;
+        }
+
+        $machine = $this->machineId();
+        $path = '/api/servers/'.rawurlencode($machine).'/shared_servers';
+        $xml = $this->sharedServerXml($path);
+        $token = '';
+        foreach ($xml->SharedServer ?? [] as $entry) {
+            if ((string) $entry['id'] === $shareId && (string) $entry['userID'] === $account->remote_id) {
+                $token = (string) $entry['accessToken'];
+                break;
+            }
+        }
+        if ($token === '' || hash_equals($this->server->api_key, $token)) {
+            return null;
+        }
+
+        $sections = null;
+        if ($account->library_ids !== null) {
+            $detail = $this->sharedServerXml($path.'/'.$shareId);
+            $entry = $detail?->getName() === 'SharedServer' ? $detail : ($detail?->SharedServer[0] ?? null);
+            if ($entry === null || (string) $entry['id'] !== $shareId) {
+                return null;
+            }
+            $sections = [];
+            foreach ($entry->Section as $section) {
+                if ((string) $section['shared'] === '1' && in_array((string) $section['id'], $account->library_ids, true)) {
+                    $sections[] = (string) $section['key'];
+                }
+            }
+        }
+
+        // Query PMS with the accepted share token so Plex enforces its own content filters.
+        $client = new ServerHttp($this->server->url, self::plexHeaders() + ['X-Plex-Token' => $token], $this->server->name);
+        $container = $client->json('GET', '/hubs/search', ['query' => $query, 'limit' => 20])['MediaContainer'] ?? null;
+        if (! is_array($container)) {
+            return null;
+        }
+        $hubs = $container['Hub'] ?? [];
+        $items = [];
+        foreach (array_filter($hubs, 'is_array') as $hub) {
+            foreach (array_filter($hub['Metadata'] ?? [], 'is_array') as $item) {
+                $id = (string) ($item['ratingKey'] ?? '');
+                $title = trim((string) ($item['title'] ?? ''));
+                $type = $item['type'] ?? '';
+                $sectionId = (string) ($item['librarySectionID'] ?? $hub['librarySectionID'] ?? '');
+                if ($title === '' || ! ctype_digit($id) || ! in_array($type, ['movie', 'show'], true)
+                    || ! ctype_digit($sectionId) || ($sections !== null && ! in_array($sectionId, $sections, true))) {
+                    continue;
+                }
+
+                $items[$id] = ['id' => $id, 'title' => $title, 'type' => $type === 'movie' ? 'movie' : 'series',
+                    'year' => isset($item['year']) ? (int) $item['year'] : null,
+                    'watch' => 'https://app.plex.tv/desktop/#!/server/'.rawurlencode($machine).'/details?key='.rawurlencode('/library/metadata/'.$id)];
+            }
+        }
+
+        return array_slice(array_values($items), 0, 20);
+    }
+
+    private function sharedServerXml(string $path): ?\SimpleXMLElement
+    {
+        $xml = $this->plexTv->send('GET', $path, headers: ['Accept' => 'application/xml'])->body();
+        $parsed = simplexml_load_string($xml, options: LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return $parsed === false ? null : $parsed;
     }
 
     public function poster(string $ref): ?array

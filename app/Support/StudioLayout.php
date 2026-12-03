@@ -32,6 +32,7 @@ final class StudioLayout
                 'integrations' => AdminRole::full($user) ? route('filament.admin.studio.integrations') : null,
                 'audit' => AdminRole::full($user) ? route('filament.admin.studio.audit') : null,
                 'requestSettings' => AdminRole::full($user) ? route('filament.admin.studio.requests.settings') : null,
+                'find' => route('filament.app.studio.find'),
                 'access' => route('filament.app.studio.access'),
                 'requests' => app(MediaRequests::class)->availableFor($user) ? route('filament.app.studio.requests') : null,
                 'club' => route('filament.app.studio.club'),

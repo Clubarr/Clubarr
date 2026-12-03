@@ -1,12 +1,12 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
-import { ArrowUpRight, CalendarDays, CircleHelp, Clapperboard, Play, Sparkles, Tv } from 'lucide-vue-next';
+import { ArrowUpRight, CalendarDays, CircleHelp, Clapperboard, Play, Search, Sparkles, Tv } from 'lucide-vue-next';
 import AppShell from '../components/AppShell.vue';
 import { requestStates } from '../support/requestStates.js';
 
 defineProps({
     site: Object, viewer: Object, urls: Object, current: String, accounts: Array, expires: String, expired: Boolean,
-    announcements: Array, maintenance: Array, requestQuota: Object, recentRequests: Array,
+    announcements: Array, maintenance: Array, requestQuota: Object, recentRequests: Array, resume: Array,
 });
 
 const states = { active: 'Ready to watch', pending: 'Setup needed', inactive: 'Access inactive', unavailable: 'Server unavailable' };
@@ -25,6 +25,29 @@ const states = { active: 'Ready to watch', pending: 'Setup needed', inactive: 'A
 
         <div class="home-layout" :class="{ 'has-requests': requestQuota }">
             <div class="home-main">
+                <form v-if="urls.find && accounts.some(account => account.status === 'active')" :action="urls.find" class="surface section title-search">
+                    <label for="home-title">Where can I watch it?</label>
+                    <div class="title-search-row">
+                        <input id="home-title" type="search" name="q" minlength="2" maxlength="100" placeholder="Film or series title" required>
+                        <button class="button primary"><Search :size="17" /> Search</button>
+                    </div>
+                </form>
+                <Deferred v-if="accounts.some(account => account.status === 'active')" data="resume">
+                    <template #fallback><p class="muted" role="status">Loading viewing progress…</p></template>
+                    <section v-if="resume?.length" class="surface section" aria-labelledby="resume-heading">
+                        <h2 id="resume-heading">Continue watching</h2>
+                        <ul class="lines">
+                            <li v-for="item in resume" :key="item.key" class="resume-entry">
+                                <div>
+                                    <strong>{{ item.title }}</strong>
+                                    <span>{{ item.server }} · {{ item.percent }}% watched</span>
+                                    <progress :value="item.percent" max="100" :aria-label="item.title + ' viewing progress'"></progress>
+                                </div>
+                                <a class="button secondary" :href="item.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" /> Open {{ item.server }}</a>
+                            </li>
+                        </ul>
+                    </section>
+                </Deferred>
                 <section aria-labelledby="home-servers">
                     <div class="section-heading home-section-heading">
                         <h2 id="home-servers">Your servers</h2>
@@ -124,6 +147,11 @@ const states = { active: 'Ready to watch', pending: 'Setup needed', inactive: 'A
 .server-action { grid-column: 1 / -1; justify-self: stretch; justify-content: center; }
 .no-server { display: flex; align-items: flex-start; gap: 1rem; }
 .no-server .server-symbol { flex: 0 0 auto; }
+.title-search label { margin-bottom: .65rem; }
+.title-search-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.title-search-row input { flex: 1 1 12rem; min-width: 0; }
+.resume-entry { flex-wrap: wrap; }
+.resume-entry progress { width: min(12rem, 100%); height: .4rem; accent-color: var(--accent); }
 .home-requests { align-self: start; }
 .home-requests h2 { margin-bottom: .75rem; }
 .quota { display: grid; gap: .15rem; margin-bottom: .9rem; }

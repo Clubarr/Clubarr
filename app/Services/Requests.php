@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Integrations\Seerr;
 use App\MediaServers\MediaServerException;
@@ -118,11 +119,15 @@ class Requests
     /** @return list<array> the member's recent requests with title and status */
     public function recent(User $user, int $limit = 20): array
     {
+        $watchable = $user->hasActiveAccess() ? $user->serverAccounts()->where('status', AccountStatus::Active)
+            ->with('mediaServer')->get()->filter(fn ($account) => $account->mediaServer->is_enabled)->keyBy('media_server_id') : collect();
         $direct = $user->mediaRequests()->whereNotNull('arr_title_id')->latest('created_at')->latest('id')->limit($limit)->get()
             ->map(fn (MediaRequest $request) => [
                 'key' => 'arr-'.$request->id, 'title' => $request->title, 'status' => $request->status,
                 'server' => $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
                 'cost' => $request->cost, 'fulfilled' => $request->fulfilled_units, 'refund' => $request->refunded_units,
+                'watch' => $request->fulfilled_units > 0 && $watchable->has($request->media_server_id)
+                    ? $watchable[$request->media_server_id]->mediaServer->watchUrl() : null,
                 'deadline' => $request->expires_at?->translatedFormat('j M Y, H:i'), 'date' => $request->created_at->toIso8601String(),
             ])->all();
 

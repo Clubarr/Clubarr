@@ -17,6 +17,7 @@ use App\Services\AccessManager;
 use App\Services\Audit;
 use App\Services\InvitationMaker;
 use App\Services\InvitationProgress;
+use App\Services\LibrarySearch;
 use App\Services\MemberHistory;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
@@ -29,10 +30,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class StudioController
 {
-    public function member(Request $request, MediaRequests $requests): Response
+    public function member(Request $request, MediaRequests $requests, MemberHistory $history): Response
     {
         /** @var User $member */
         $member = $request->user();
@@ -72,12 +74,30 @@ class StudioController
                 'limit' => $member->request_limit, 'remaining' => $requests->remaining($member),
                 'canSubmit' => $canWatch && $serverAccounts->contains('status', AccountStatus::Active),
             ] : null,
+            'resume' => $canWatch && $accounts->contains('status', 'active') ? Inertia::defer(fn () => $history->resume($member, 6), group: 'resume') : null,
             'recentRequests' => $requestAccess ? Inertia::defer(fn () => $requests->recent($member, 3)) : null,
             'announcements' => Announcement::bannersFor($member)->map->only(['id', 'title', 'body']),
             'maintenance' => Maintenance::upcoming()->filter(
                 fn (Maintenance $entry) => $entry->media_server_id === null || $serverAccounts->contains('media_server_id', $entry->media_server_id),
             )->map(fn (Maintenance $entry) => ['id' => $entry->id, 'description' => $entry->describe(), 'note' => $entry->note])->values(),
         ]);
+    }
+
+    public function library(Request $request, LibrarySearch $library): HttpResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $query = mb_substr($request->string('q')->squish()->value(), 0, 100);
+        $canSearch = $member->hasActiveAccess();
+
+        $response = Inertia::render('MemberLibrary', StudioLayout::for($member, 'find') + [
+            'query' => $query,
+            'canSearch' => $canSearch,
+            'matches' => $canSearch && mb_strlen($query) >= 2 ? Inertia::defer(fn () => $library->for($member, $query)) : null,
+        ])->toResponse($request);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 
     public function statistics(Request $request, MemberHistory $history): Response
