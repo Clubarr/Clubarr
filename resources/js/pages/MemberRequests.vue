@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, router, useForm, usePage } from '@inertiajs/vue3';
-import { Clapperboard, Search, Sparkles } from 'lucide-vue-next';
+import { Bell, Clapperboard, Play, Search, Sparkles } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import { focusFragment } from '../support/focusFragment.js';
@@ -10,11 +10,12 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
     catalog: Object, history: Array, remaining: Number, canSubmit: Boolean, submitUrl: String,
     target: Number, targets: Array, type: String, seerrEnabled: Boolean, quoteUrl: String,
+    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number,
 });
 const page = usePage();
 const query = ref(props.search);
 const searching = ref(false);
-const form = useForm({ type: '', tmdb: 0, search: '', target: 0, season: null, cost: null, episodes: null });
+const form = useForm({ type: '', tmdb: 0, search: '', target: 0, season: null, cost: null, episodes: null, email: false });
 const direct = computed(() => props.target > 0);
 const destination = computed(() => props.targets.find(server => server.id === props.target));
 const error = computed(() => Object.values(form.errors)[0]);
@@ -28,13 +29,32 @@ const season = computed(() => quote.value?.seasons.find(entry => entry.number ==
 const cost = computed(() => !selectedTitle.value ? null : !direct.value ? 1 :
     selectedTitle.value.type === 'tv' ? selectedEpisodes.value.length : season.value?.cost ?? null);
 let quoteRequest;
-onMounted(() => focusFragment(/^history-heading$/));
+const episodeStates = {
+    ready: 'Ready to watch', imported: 'Imported', refunded: 'Quota returned',
+    queued: 'Queued', pending: 'Awaiting import', unknown: 'Status unavailable',
+};
+onMounted(() => focusFragment(/^(history-heading|request-\d+)$/));
+watch(() => props.history, async () => {
+    await nextTick();
+    focusFragment(/^request-\d+$/);
+});
+
+function filterHistory(server, limit = 20) {
+    router.get(props.urls.requests, {
+        target: props.catalogEnabled ? props.target : undefined,
+        type: props.type || undefined,
+        search: props.search || undefined,
+        historyServer: server === 'all' ? undefined : server,
+        historyLimit: limit > 20 ? limit : undefined,
+    }, { preserveScroll: true, preserveState: true });
+}
 
 watch(season, value => { selectedEpisodes.value = [...(value?.episodes ?? [])]; });
 watch(() => props.search, value => { query.value = value; });
 
 function searchCatalog(target = props.target, type = props.type) {
-    router.get(props.urls.requests, { target, type, search: query.value.trim() || undefined }, {
+    router.get(props.urls.requests, { target, type, search: query.value.trim() || undefined,
+        historyServer: props.historyServer === 'all' ? undefined : props.historyServer, historyLimit: props.historyLimit > 20 ? props.historyLimit : undefined }, {
         preserveState: true,
         replace: true,
         onStart: () => { searching.value = true; },
@@ -48,6 +68,7 @@ async function startRequest(title) {
     quoteError.value = '';
     selectedSeason.value = null;
     form.clearErrors();
+    form.email = false;
     await nextTick();
     dialog.value.showModal();
     if (!direct.value) return;
@@ -92,7 +113,7 @@ function submitRequest(title) {
     <AppShell title="Requests" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <div><h1>Requests</h1><p class="muted request-intro">Find a film or series and see where your requests stand.</p></div>
-            <div class="surface request-allowance">
+            <div v-if="catalogEnabled" class="surface request-allowance">
                 <template v-if="canSubmit">
                     <strong>{{ remaining === null ? 'Unlimited' : remaining }}</strong>
                     <span class="muted">{{ remaining === null ? 'requests' : `remaining this week${targets.length ? ' across all servers' : ''}` }}</span>
@@ -100,7 +121,7 @@ function submitRequest(title) {
                 <span v-else class="muted">Activate media access to send requests.</span>
             </div>
         </header>
-        <section class="surface section" aria-labelledby="catalog-heading">
+        <section v-if="catalogEnabled" class="surface section" aria-labelledby="catalog-heading">
             <h2 id="catalog-heading"><Search :size="19" /> Search the catalogue</h2>
             <div v-if="targets.length" class="form-grid request-filters">
                 <label for="request-target">Destination
@@ -124,7 +145,7 @@ function submitRequest(title) {
             <p v-if="error" class="request-message request-error" role="alert">{{ error }}</p>
         </section>
 
-        <section v-if="search" class="surface section" aria-labelledby="results-heading">
+        <section v-if="catalogEnabled && search" class="surface section" aria-labelledby="results-heading">
             <h2 id="results-heading">Results for “{{ search }}”</h2>
             <Deferred data="catalog">
                 <template #fallback><p class="muted" role="status">Searching…</p></template>
@@ -149,25 +170,56 @@ function submitRequest(title) {
         </section>
 
         <section class="surface section" aria-labelledby="history-heading">
-            <h2 id="history-heading" tabindex="-1"><Sparkles :size="19" /> My requests</h2>
+            <div class="section-heading history-heading">
+                <h2 id="history-heading" tabindex="-1"><Sparkles :size="19" /> My requests</h2>
+                <label v-if="historyDestinations.length > 1" for="history-server">Filter by server
+                    <select id="history-server" :value="historyServer" @change="filterHistory($event.target.value)">
+                        <option value="all">All servers</option>
+                        <option v-for="server in historyDestinations" :key="server.id" :value="server.id">{{ server.name }}</option>
+                    </select>
+                </label>
+            </div>
             <Deferred data="history">
                 <template #fallback><p class="muted" role="status">Loading requests…</p></template>
-                <ul v-if="history.length" class="lines">
-                    <li v-for="entry in history" :key="entry.key">
-                        <div>
-                            <strong>{{ entry.title }}<template v-if="entry.season !== null && entry.season !== undefined"> · Season {{ entry.season }}</template></strong>
-                            <span v-if="entry.server">{{ entry.server }} · {{ entry.fulfilled }} of {{ entry.cost }} {{ entry.season == null ? 'available' : 'episodes available' }}</span>
-                            <progress v-if="entry.season != null && entry.cost > 1" class="request-progress" :value="entry.fulfilled" :max="entry.cost" :aria-label="entry.title + ' availability'"></progress>
-                            <span v-if="entry.refund">{{ entry.refund }} {{ entry.refund === 1 ? 'request' : 'requests' }} returned to your quota</span>
-                            <span v-else-if="entry.deadline && ['queued', 'processing', 'partial'].includes(entry.status)">Deadline {{ entry.deadline }}</span>
+                <ul v-if="history.length" class="request-history">
+                    <li v-for="entry in history" :id="entry.anchor" :key="entry.key" :tabindex="entry.anchor ? -1 : undefined">
+                        <div class="history-entry">
+                            <div>
+                                <h3>{{ entry.title }}<template v-if="entry.season != null"> · Season {{ entry.season }}</template></h3>
+                                <p class="muted">{{ entry.server }}</p>
+                            </div>
+                            <div class="inline history-actions">
+                                <span v-if="entry.readUrl" class="pill good"><Bell :size="14" /> New</span>
+                                <span class="pill" :class="{ good: entry.status === 'available' || entry.status === 'partial_ready' }">{{ states[entry.status] ?? entry.status }}</span>
+                            </div>
                         </div>
-                        <div class="inline history-actions">
-                        <a v-if="entry.watch" class="button secondary" :href="entry.watch" target="_blank" rel="noopener noreferrer">Open {{ entry.server }}</a>
-                        <span class="pill" :class="{ good: entry.status === 'available', caution: entry.status === 'declined' }">{{ states[entry.status] ?? entry.status }}</span>
+                        <div v-if="entry.cost != null" class="history-progress">
+                            <template v-if="entry.canVerify">
+                                <span v-if="entry.season != null">{{ entry.playable }} of {{ entry.cost }} episodes ready to watch</span>
+                                <span v-if="entry.fulfilled > entry.playable" class="muted">{{ entry.fulfilled - entry.playable }} imported and waiting for library confirmation</span>
+                                <progress v-if="entry.cost > 1" class="request-progress" :value="entry.playable" :max="entry.cost" :aria-label="entry.title + ' playback progress'"></progress>
+                            </template>
+                            <span v-else-if="entry.fulfilled" class="muted">{{ entry.fulfilled }} of {{ entry.cost }} imported · Check availability on {{ entry.server }}</span>
+                            <span v-if="entry.refund">{{ entry.refund }} {{ entry.refund === 1 ? 'request' : 'requests' }} returned to your quota</span>
+                            <span v-else-if="entry.deadline && ['queued', 'processing', 'partial_ready', 'imported'].includes(entry.status) && entry.fulfilled < entry.cost" class="muted">Deadline {{ entry.deadline }}</span>
+                        </div>
+                        <details v-if="entry.episodes?.length" class="episode-details">
+                            <summary>Episode status</summary>
+                            <ul class="lines">
+                                <li v-for="episode in entry.episodes" :key="episode.number">
+                                    <strong>Episode {{ episode.number }}</strong><span>{{ episodeStates[episode.status] }}</span>
+                                </li>
+                            </ul>
+                        </details>
+                        <div v-if="entry.watch || entry.open || entry.readUrl" class="inline">
+                            <a v-if="entry.watch" class="button secondary" :href="entry.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" /> Watch on {{ entry.server }}</a>
+                            <a v-else-if="entry.open" class="button secondary" :href="entry.open" target="_blank" rel="noopener noreferrer">Open {{ entry.server }}</a>
+                            <button v-if="entry.readUrl" class="button secondary" type="button" @click="router.post(entry.readUrl, {}, { preserveScroll: true })">Mark as seen</button>
                         </div>
                     </li>
                 </ul>
-                <p v-else class="muted">Your submitted requests will appear here.</p>
+                <p v-else class="muted">{{ historyServer === 'all' ? 'Your submitted requests will appear here.' : 'No requests for this server.' }}</p>
+                <button v-if="history.length >= historyLimit && historyLimit < 100" class="button secondary" type="button" @click="filterHistory(historyServer, historyLimit + 20)">Show older requests</button>
             </Deferred>
         </section>
         <dialog ref="dialog" class="surface editor" aria-labelledby="request-confirmation" @close="closeRequest">
@@ -198,6 +250,9 @@ function submitRequest(title) {
                     <p aria-live="polite"><strong>{{ cost ? `Uses ${cost} ${cost === 1 ? 'request' : 'requests'}` : 'Select episodes to continue' }}</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template></p>
                     <p v-if="remaining !== null && cost > remaining" class="request-error">Your remaining quota is too low for this request.</p>
                 </template>
+                <label v-if="destination?.canVerifyPlayback && mailEnabled && cost" class="inline request-email">
+                    <input v-model="form.email" type="checkbox"> Email me when it’s ready to watch
+                </label>
                 <p v-if="error" class="request-error" role="alert">{{ error }}</p>
                 <div class="dialog-actions">
                     <button class="button secondary" type="button" @click="dialog.close()">Close</button>
@@ -210,7 +265,16 @@ function submitRequest(title) {
 
 <style scoped>
 .request-progress { width: min(12rem, 100%); height: .4rem; accent-color: var(--accent); }
-.history-actions { justify-content: flex-end; }
+.history-heading { align-items: end; flex-wrap: wrap; }
+.history-heading label { margin: 0; min-width: min(100%, 12rem); }
+.request-history { list-style: none; margin: 0 0 .85rem; padding: 0; display: grid; gap: .75rem; }
+.request-history > li { display: grid; gap: .65rem; border: 1px solid var(--line); border-radius: .75rem; padding: .85rem; }
+.history-entry { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: start; justify-content: space-between; }
+.history-entry h3, .history-entry p { margin: 0; }
+.history-progress { display: grid; gap: .25rem; }
+.episode-details summary { cursor: pointer; color: var(--accent); }
+.request-email { justify-content: flex-start; }
+.request-email input { width: auto; }
 .request-allowance { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem; padding: .65rem .85rem; }
 .request-allowance strong { font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
 </style>

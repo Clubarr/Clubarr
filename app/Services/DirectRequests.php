@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Enums\AccountStatus;
 use App\Integrations\ArrRequests;
+use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
+use App\Notifications\RequestedMediaReady;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -72,14 +74,14 @@ final class DirectRequests
         return ['title' => (string) ($title['metadata']['title'] ?? ''), 'seasons' => $seasons];
     }
 
-    public function submit(User $member, int $serverId, string $type, int $id, int $season, int $expectedCost, ?array $selection = null): void
+    public function submit(User $member, int $serverId, string $type, int $id, int $season, int $expectedCost, ?array $selection = null, bool $email = false): void
     {
         try {
-            Cache::lock('clubarr:request-quota:'.$member->id, 180)->block(2, function () use ($member, $serverId, $type, $id, $season, $expectedCost, $selection): void {
+            Cache::lock('clubarr:request-quota:'.$member->id, 180)->block(2, function () use ($member, $serverId, $type, $id, $season, $expectedCost, $selection, $email): void {
                 $member->refresh();
                 $server = $this->server($member, $serverId);
                 $key = 'clubarr:request-target:'.$server->id.':'.$type.':'.$id;
-                Cache::lock($key, 180)->block(2, function () use ($member, $server, $type, $id, $season, $expectedCost, $selection): void {
+                Cache::lock($key, 180)->block(2, function () use ($member, $server, $type, $id, $season, $expectedCost, $selection, $email): void {
                     $arr = $this->connection($server, $type);
                     $title = $arr->title($id);
                     $episodes = $this->missing($server, $type, $id, $arr, $title)[$season] ?? [];
@@ -104,7 +106,7 @@ final class DirectRequests
                         'type' => $type, 'tmdb_id' => $type === 'movie' ? $id : 0, 'arr_title_id' => $id,
                         'title' => mb_substr((string) $title['metadata']['title'], 0, 250),
                         'media_server_id' => $server->id, 'server_name' => $server->name, 'season_number' => $season,
-                        'episode_numbers' => $episodes, 'cost' => $cost, 'status' => 'queued',
+                        'episode_numbers' => $episodes, 'email_when_ready' => $email && $server->type->can(ChecksRequestPlayback::class), 'cost' => $cost, 'status' => 'queued',
                         'expires_at' => now()->addDays($days), 'next_check_at' => now(),
                     ]);
                     Audit::log('request.queued', $request, ['server' => $server->name, 'cost' => $cost], $member->id);
@@ -117,6 +119,12 @@ final class DirectRequests
 
     public function check(MediaRequest $request): void
     {
+        if (in_array($request->status, MediaRequest::AWAITING_PLAYBACK, true)) {
+            $this->checkPlayback($request);
+
+            return;
+        }
+
         $server = $request->mediaServer;
         $expires = $request->expires_at?->lte(now()) ?? false;
         $arr = $server !== null ? ArrRequests::forServer($server, $request->type) : null;
@@ -141,7 +149,7 @@ final class DirectRequests
         }
 
         try {
-            $fulfilled = $this->fulfilled($request, $arr, $arr->record($id));
+            $imported = $this->imported($request, $arr, $arr->record($id));
         } catch (MediaServerException) {
             if ($expires) {
                 $this->finish($request, 'expired', $request->fulfilled_units);
@@ -152,6 +160,8 @@ final class DirectRequests
             return;
         }
 
+        $fulfilled = count($imported);
+        $request->imported_episodes = $imported;
         if ($fulfilled >= $request->cost || $expires) {
             $this->finish($request, $fulfilled >= $request->cost ? 'available' : 'expired', $fulfilled);
 
@@ -161,6 +171,7 @@ final class DirectRequests
             'status' => $fulfilled > 0 ? 'partial' : 'processing',
             'fulfilled_units' => $fulfilled, 'next_check_at' => $retryAt,
         ]);
+        $this->checkPlayback($request);
     }
 
     private function connection(MediaServer $server, string $type): ArrRequests
@@ -198,13 +209,14 @@ final class DirectRequests
         return $seasons;
     }
 
-    private function fulfilled(MediaRequest $request, ArrRequests $arr, ?array $record): int
+    /** @return list<int> */
+    private function imported(MediaRequest $request, ArrRequests $arr, ?array $record): array
     {
         if ($record === null) {
-            return 0;
+            return [];
         }
         if ($request->type === 'movie') {
-            return empty($record['hasFile']) ? 0 : 1;
+            return empty($record['hasFile']) ? [] : [0];
         }
 
         $available = [];
@@ -215,17 +227,66 @@ final class DirectRequests
             }
         }
 
-        return count(array_intersect($request->episode_numbers ?? [], $available));
+        return array_values(array_intersect($request->episode_numbers ?? [], $available));
     }
 
     private function finish(MediaRequest $request, string $status, int $fulfilled): void
     {
         $refund = max(0, $request->cost - $fulfilled);
-        $updated = MediaRequest::query()->whereKey($request->id)->whereIn('status', MediaRequest::ACTIVE)->update([
-            'status' => $status, 'fulfilled_units' => $fulfilled, 'refunded_units' => $refund, 'next_check_at' => null,
-        ]);
-        if ($updated && $refund > 0) {
+        $request->update(['status' => $status, 'fulfilled_units' => $fulfilled, 'refunded_units' => $refund, 'next_check_at' => null]);
+        if ($refund > 0) {
             Audit::log('request.quota_returned', $request, ['units' => $refund], null);
+        }
+        if ($status !== 'cancelled') {
+            $this->checkPlayback($request);
+        }
+    }
+
+    private function checkPlayback(MediaRequest $request): void
+    {
+        $finished = in_array($request->status, MediaRequest::AWAITING_PLAYBACK, true);
+        $imported = $request->imported_episodes ?? [];
+        $server = $request->mediaServer;
+        $member = $request->user;
+        $account = $server?->is_enabled && $server->type->can(ChecksRequestPlayback::class)
+            && $member->seerr_access && $member->hasActiveAccess()
+            ? $member->serverAccounts()->where('media_server_id', $server->id)->where('status', AccountStatus::Active)->whereNotNull('remote_id')->first() : null;
+
+        if ($account === null || $imported === [] || ($finished && $request->expires_at?->copy()->addWeek()->isPast())) {
+            if ($finished && $request->next_check_at !== null) {
+                $request->update(['next_check_at' => null]);
+            }
+
+            return;
+        }
+
+        $playable = null;
+        try {
+            $driver = $account->mediaServer->driver();
+            if ($driver instanceof ChecksRequestPlayback) {
+                $playable = $driver->playableRequestEpisodes($account, $request, $imported);
+            }
+        } catch (MediaServerException) {
+            // Keep the last confirmed state and retry after the media server answers again.
+        }
+
+        $ready = $finished && ($playable !== null && count($playable) === count($imported));
+        if ($finished) {
+            $request->next_check_at = $ready ? null : now()->addHour();
+        }
+        if ($playable !== null) {
+            $request->playable_episodes = $playable;
+        }
+        if (! $ready || $request->ready_at !== null) {
+            $request->save();
+
+            return;
+        }
+
+        $request->ready_at = now();
+        $request->save();
+        if ($request->email_when_ready && app(SiteSettings::class)->get('mail_enabled') === '1') {
+            $member->notify(new RequestedMediaReady($request->id));
         }
     }
 }

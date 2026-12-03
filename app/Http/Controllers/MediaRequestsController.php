@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AccountStatus;
+use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\MediaServerException;
+use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\DirectRequests;
 use App\Services\Requests as MediaRequests;
+use App\Services\SiteSettings;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,20 +27,31 @@ class MediaRequestsController
         /** @var User $member */
         $member = $request->user();
         $targets = $direct->targets($member);
-        abort_unless($member->seerr_access && ($service->enabled() || $targets->isNotEmpty()), 403);
+        abort_unless($service->visibleFor($member), 403);
 
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $targetId = $request->integer('target', $targets->first()->id ?? 0);
-        abort_if(($targetId === 0 && ! $service->enabled()) || ($targetId !== 0 && ! $targets->contains('id', $targetId)), 403);
+        abort_if(($request->has('target') && $targetId === 0 && ! $service->enabled()) || ($targetId !== 0 && ! $targets->contains('id', $targetId)), 403);
         $target = $targets->firstWhere('id', $targetId);
         $types = $target !== null ? $direct->types($target) : [];
         $type = in_array($request->string('type')->value(), $types, true) ? $request->string('type')->value() : ($types[0] ?? '');
+
+        $historyDestinations = $service->historyDestinations($member);
+        $requestedDestination = $request->string('historyServer')->value();
+        $historyDestination = in_array($requestedDestination, array_column($historyDestinations, 'id'), true) ? $requestedDestination : 'all';
+        $historyLimit = min(100, max(20, $request->integer('historyLimit', 20)));
+        $canRequest = $service->enabled() || $targets->isNotEmpty();
+        $linkedServers = $member->serverAccounts()->where('status', AccountStatus::Active)
+            ->whereNotNull('remote_id')->pluck('media_server_id');
 
         return Inertia::render('MemberRequests', StudioLayout::for($member, 'requests') + [
             'search' => $search,
             'target' => $targetId,
             'type' => $type,
-            'targets' => $targets->map(fn (MediaServer $server) => ['id' => $server->id, 'name' => $server->name, 'types' => $direct->types($server)]),
+            'targets' => $targets->map(fn (MediaServer $server) => [
+                'id' => $server->id, 'name' => $server->name, 'types' => $direct->types($server),
+                'canVerifyPlayback' => $linkedServers->contains($server->id) && $server->type->can(ChecksRequestPlayback::class),
+            ]),
             'seerrEnabled' => $service->enabled(),
             'quoteUrl' => route('filament.app.studio.requests.quote'),
             'catalog' => Inertia::defer(function () use ($service, $direct, $member, $search, $target, $type): array {
@@ -53,9 +68,14 @@ class MediaRequestsController
                     return ['results' => [], 'error' => __('The request catalogue is currently unavailable. Try again in a moment.')];
                 }
             }),
-            'history' => Inertia::defer(fn () => $service->recent($member), group: 'history'),
+            'history' => Inertia::defer(fn () => $service->recent($member, $historyLimit, $historyDestination), group: 'history'),
+            'historyDestinations' => $historyDestinations,
+            'historyServer' => $historyDestination,
+            'historyLimit' => $historyLimit,
+            'catalogEnabled' => $canRequest,
+            'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'remaining' => $service->remaining($member),
-            'canSubmit' => $member->hasActiveAccess(),
+            'canSubmit' => $canRequest && $member->hasActiveAccess(),
             'submitUrl' => route('filament.app.studio.requests.store'),
         ]);
     }
@@ -81,6 +101,19 @@ class MediaRequestsController
         }
     }
 
+    public function read(Request $request, int $mediaRequest): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        /** @var MediaRequest $entry */
+        $entry = $member->mediaRequests()->whereNotNull('ready_at')->findOrFail($mediaRequest);
+        if ($entry->ready_read_at === null) {
+            $entry->update(['ready_read_at' => now()]);
+        }
+
+        return back();
+    }
+
     public function storeRequest(Request $request, MediaRequests $service, DirectRequests $direct): RedirectResponse
     {
         /** @var User $member */
@@ -95,12 +128,13 @@ class MediaRequestsController
             'episodes' => ['nullable', 'array', 'list', 'min:1', 'max:1000'],
             'episodes.*' => ['integer', 'min:1', 'distinct'],
             'search' => ['nullable', 'string', 'max:100'],
+            'email' => ['nullable', 'boolean'],
         ]);
         $target = (int) ($data['target'] ?? 0);
 
         try {
             if ($target > 0) {
-                $direct->submit($member, $target, $data['type'], (int) $data['tmdb'], (int) ($data['season'] ?? 0), (int) ($data['cost'] ?? 0), $data['episodes'] ?? null);
+                $direct->submit($member, $target, $data['type'], (int) $data['tmdb'], (int) ($data['season'] ?? 0), (int) ($data['cost'] ?? 0), $data['episodes'] ?? null, $request->boolean('email') && app(SiteSettings::class)->get('mail_enabled') === '1');
             } else {
                 abort_unless($service->enabled(), 403);
                 $service->request($member, $data['type'], (int) $data['tmdb']);

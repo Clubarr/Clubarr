@@ -34,7 +34,7 @@ final class StudioLayout
                 'requestSettings' => AdminRole::full($user) ? route('filament.admin.studio.requests.settings') : null,
                 'find' => route('filament.app.studio.find'),
                 'access' => route('filament.app.studio.access'),
-                'requests' => app(MediaRequests::class)->availableFor($user) ? route('filament.app.studio.requests') : null,
+                'requests' => app(MediaRequests::class)->visibleFor($user) ? route('filament.app.studio.requests') : null,
                 'club' => route('filament.app.studio.club'),
                 'wishes' => Wishes::enabled() ? route('filament.app.studio.wishes') : null,
                 'devices' => app(Watching::class)->enabled() ? route('filament.app.studio.devices') : null,

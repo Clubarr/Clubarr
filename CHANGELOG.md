@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Filter request history by server, follow individual episodes and see confirmed playback separately from Sonarr and Radarr imports.
+- Notify members of ready requests in Clubarr and optionally by email.
+
 - Search member libraries from the dashboard, open matches on the right server and carry a title into the request form.
 - Show in-progress viewing, availability on direct requests and a recheck and support link for pending server access.
 

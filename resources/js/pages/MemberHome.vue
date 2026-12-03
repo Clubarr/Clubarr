@@ -6,7 +6,7 @@ import { requestStates } from '../support/requestStates.js';
 
 defineProps({
     site: Object, viewer: Object, urls: Object, current: String, accounts: Array, expires: String, expired: Boolean,
-    announcements: Array, maintenance: Array, requestQuota: Object, recentRequests: Array, resume: Array,
+    announcements: Array, maintenance: Array, readyRequests: Number, requestQuota: Object, recentRequests: Array, resume: Array,
 });
 
 const states = { active: 'Ready to watch', pending: 'Setup needed', inactive: 'Access inactive', unavailable: 'Server unavailable' };
@@ -22,6 +22,11 @@ const states = { active: 'Ready to watch', pending: 'Setup needed', inactive: 'A
         <article v-for="announcement in announcements" :key="announcement.id" class="surface section notice">
             <h2>{{ announcement.title }}</h2><p>{{ announcement.body }}</p>
         </article>
+
+        <section v-if="readyRequests" class="surface section notice">
+            <h2>{{ readyRequests === 1 ? 'A request is ready to watch' : `${readyRequests} requests are ready to watch` }}</h2>
+            <Link class="text-link" :href="urls.requests + '#history-heading'">My requests <ArrowUpRight :size="16" /></Link>
+        </section>
 
         <div class="home-layout" :class="{ 'has-requests': requestQuota }">
             <div class="home-main">

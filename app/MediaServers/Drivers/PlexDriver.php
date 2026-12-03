@@ -3,6 +3,7 @@
 namespace App\MediaServers\Drivers;
 
 use App\MediaServers\Contracts\ChangesLibraries;
+use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\Contracts\ListsRecentlyAdded;
 use App\MediaServers\Contracts\MediaServerDriver;
 use App\MediaServers\Contracts\SearchesLibrary;
@@ -15,6 +16,7 @@ use App\MediaServers\Data\ServerInfo;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\PlexShareException;
 use App\MediaServers\ServerHttp;
+use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Services\SiteSettings;
@@ -24,7 +26,7 @@ use App\Services\SiteSettings;
  * libraries with it (plex.tv's sharing API, as Plex Web uses it). The key is
  * the owner's Plex token. Tokens always go in headers, never in addresses.
  */
-class PlexDriver implements ChangesLibraries, ListsRecentlyAdded, MediaServerDriver, SearchesLibrary, SharesWithPlexAccounts
+class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecentlyAdded, MediaServerDriver, SearchesLibrary, SharesWithPlexAccounts
 {
     private ServerHttp $local;
 
@@ -98,6 +100,67 @@ class PlexDriver implements ChangesLibraries, ListsRecentlyAdded, MediaServerDri
 
     public function searchLibrary(ServerAccount $account, string $query): ?array
     {
+        $access = $this->libraryAccess($account);
+        if ($access === null) {
+            return null;
+        }
+        [$client, $sections, $machine] = $access;
+        $matches = $this->libraryMatches($client, $sections, $query);
+        if ($matches === null) {
+            return null;
+        }
+
+        return array_map(fn (array $item) => [
+            'id' => (string) $item['ratingKey'], 'title' => (string) $item['title'],
+            'type' => $item['type'] === 'movie' ? 'movie' : 'series',
+            'year' => isset($item['year']) ? (int) $item['year'] : null,
+            'watch' => 'https://app.plex.tv/desktop/#!/server/'.rawurlencode($machine).'/details?key='.rawurlencode('/library/metadata/'.$item['ratingKey']),
+        ], array_slice($matches, 0, 20));
+    }
+
+    public function playableRequestEpisodes(ServerAccount $account, MediaRequest $request, array $imported): ?array
+    {
+        $access = $this->libraryAccess($account);
+        if ($access === null) {
+            return null;
+        }
+        [$client, $sections] = $access;
+        $matches = $this->libraryMatches($client, $sections, $request->title);
+        if ($matches === null) {
+            return null;
+        }
+
+        $movie = $request->type === 'movie';
+        $expectedType = $movie ? 'movie' : 'show';
+        $guid = ($movie ? 'tmdb://' : 'tvdb://').$request->arr_title_id;
+        $playable = [];
+        foreach (array_slice(array_values(array_filter($matches, fn (array $item) => $item['type'] === $expectedType)), 0, 5) as $item) {
+            $path = '/library/metadata/'.$item['ratingKey'];
+            $detail = $client->json('GET', $path, ['includeGuids' => 1])['MediaContainer']['Metadata'][0] ?? [];
+            if ((string) ($detail['ratingKey'] ?? '') !== (string) $item['ratingKey']
+                || ! in_array($guid, array_column(array_filter($detail['Guid'] ?? [], 'is_array'), 'id'), true)) {
+                continue;
+            }
+            if ($movie && ! empty($detail['Media'])) {
+                return [0];
+            }
+            if (! $movie) {
+                $episodes = $client->json('GET', $path.'/allLeaves')['MediaContainer']['Metadata'] ?? [];
+                foreach (array_filter($episodes, 'is_array') as $episode) {
+                    $number = (int) ($episode['index'] ?? 0);
+                    if ((int) ($episode['parentIndex'] ?? 0) === $request->season_number && in_array($number, $imported, true) && ! empty($episode['Media'])) {
+                        $playable[$number] = $number;
+                    }
+                }
+            }
+        }
+
+        return array_values($playable);
+    }
+
+    /** @return array{ServerHttp, list<string>|null, string}|null */
+    private function libraryAccess(ServerAccount $account): ?array
+    {
         $share = collect($this->shares())->first(fn (array $row) => (string) ($row['invitedId'] ?? $row['invited']['id'] ?? '') === $account->remote_id);
         $shareId = (string) ($share['id'] ?? '');
         if (! ctype_digit($shareId)) {
@@ -135,6 +198,15 @@ class PlexDriver implements ChangesLibraries, ListsRecentlyAdded, MediaServerDri
 
         // Query PMS with the accepted share token so Plex enforces its own content filters.
         $client = new ServerHttp($this->server->url, self::plexHeaders() + ['X-Plex-Token' => $token], $this->server->name);
+
+        return [$client, $sections, $machine];
+    }
+
+    /** @param list<string>|null $sections
+     * @return list<array>|null
+     */
+    private function libraryMatches(ServerHttp $client, ?array $sections, string $query): ?array
+    {
         $container = $client->json('GET', '/hubs/search', ['query' => $query, 'limit' => 20])['MediaContainer'] ?? null;
         if (! is_array($container)) {
             return null;
@@ -152,13 +224,11 @@ class PlexDriver implements ChangesLibraries, ListsRecentlyAdded, MediaServerDri
                     continue;
                 }
 
-                $items[$id] = ['id' => $id, 'title' => $title, 'type' => $type === 'movie' ? 'movie' : 'series',
-                    'year' => isset($item['year']) ? (int) $item['year'] : null,
-                    'watch' => 'https://app.plex.tv/desktop/#!/server/'.rawurlencode($machine).'/details?key='.rawurlencode('/library/metadata/'.$id)];
+                $items[$id] = $item;
             }
         }
 
-        return array_slice(array_values($items), 0, 20);
+        return array_values($items);
     }
 
     private function sharedServerXml(string $path): ?\SimpleXMLElement

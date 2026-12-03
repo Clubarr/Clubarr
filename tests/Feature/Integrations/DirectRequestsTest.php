@@ -8,12 +8,14 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
+use App\Notifications\RequestedMediaReady;
 use App\Services\Requests;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class DirectRequestsTest extends TestCase
@@ -101,12 +103,17 @@ class DirectRequestsTest extends TestCase
         $this->travel(15)->minutes();
         $this->artisan('clubarr:check-requests')->assertSuccessful();
         $this->assertSame('partial', $request->fresh()->status);
+        $this->studio('/requests', 'MemberRequests', 'history')
+            ->assertJsonPath('props.history.0.episodes.0', ['number' => 2, 'status' => 'imported'])
+            ->assertJsonPath('props.history.0.episodes.2', ['number' => 4, 'status' => 'pending']);
 
         $this->travel(2)->days();
         $this->artisan('clubarr:check-requests')->assertSuccessful();
         $this->artisan('clubarr:check-requests')->assertSuccessful();
         $this->assertSame('expired', $request->fresh()->status);
         $this->assertSame(2, $request->fresh()->refunded_units);
+        $this->studio('/requests', 'MemberRequests', 'history')
+            ->assertJsonPath('props.history.0.episodes.2', ['number' => 4, 'status' => 'refunded']);
         $this->assertSame(3, app(Requests::class)->remaining($member));
         $this->assertDatabaseCount('media_requests', 1);
         $this->getJson($quote($server->id))->assertJsonPath('seasons.0.episodes', [4, 5]);
@@ -124,18 +131,26 @@ class DirectRequestsTest extends TestCase
         $one = $this->server('One', 'movie');
         $two = $this->server('Two', 'movie');
         $member = $this->member($one, $two);
+        $member->serverAccounts()->where('media_server_id', $two->id)->firstOrFail()->update(['remote_id' => 'member-two']);
+        app(SiteSettings::class)->set(['mail_enabled' => '1']);
+        Notification::fake();
         $movie = ['id' => 18, 'tmdbId' => 601, 'title' => 'Example Film'];
         $ready = false;
+        $libraryReady = false;
         Http::preventStrayRequests();
         Http::fake([
             'two.test/api/v3/movie?*' => function () use ($movie, &$ready) {
                 return Http::response([$movie + ['monitored' => true, 'hasFile' => $ready]]);
             },
             'two.test/api/v3/command' => Http::response(['id' => 23], 201),
+            'media.example.test/Users/member-two' => Http::response(['Id' => 'member-two', 'Policy' => ['IsDisabled' => false, 'IsAdministrator' => false]]),
+            'media.example.test/Users/member-two/Items?*' => function () use (&$libraryReady) {
+                return Http::response(['Items' => [['Id' => 'j1', 'Type' => 'Movie', 'ProviderIds' => ['Tmdb' => $libraryReady ? '601' : '602'], 'MediaSources' => [['Id' => 'file1']]]]]);
+            },
         ]);
         $this->actingAs($member)->get('/requests', $this->inertia())
             ->assertOk()->assertJsonCount(2, 'props.targets');
-        $this->post('/requests', ['target' => $two->id, 'type' => 'movie', 'tmdb' => 601, 'season' => 0, 'cost' => 1])
+        $this->post('/requests', ['target' => $two->id, 'type' => 'movie', 'tmdb' => 601, 'season' => 0, 'cost' => 1, 'email' => true])
             ->assertRedirect('/requests?target='.$two->id.'&type=movie');
         $this->artisan('clubarr:check-requests')->assertSuccessful();
         Http::assertSent(fn (ClientRequest $request) => $request->url() === 'http://two.test/api/v3/command'
@@ -148,9 +163,29 @@ class DirectRequestsTest extends TestCase
         $this->assertSame($two->id, $saved->media_server_id);
         $this->assertSame(4, app(Requests::class)->remaining($member));
         $this->studio('/', 'MemberHome')->assertJsonPath('props.requestQuota', ['limit' => 5, 'remaining' => 4, 'canSubmit' => true]);
+        $this->studio('/', 'MemberHome', 'recentRequests')->assertJsonPath('props.recentRequests.0.status', 'imported')
+            ->assertJsonPath('props.recentRequests.0.watch', null);
+        Notification::assertNothingSent();
+
+        $libraryReady = true;
+        $this->travel(61)->minutes();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        Notification::assertSentToTimes($member, RequestedMediaReady::class, 1);
+        $this->studio('/', 'MemberHome')->assertJsonPath('props.readyRequests', 1);
         $this->studio('/', 'MemberHome', 'recentRequests')->assertJsonPath('props.recentRequests.0.title', 'Example Film')
             ->assertJsonPath('props.recentRequests.0.status', 'available')->assertJsonPath('props.recentRequests.0.server', 'Two')
             ->assertJsonPath('props.recentRequests.0.watch', $two->watchUrl());
+
+        $member->mediaRequests()->create(['type' => 'movie', 'tmdb_id' => 601, 'arr_title_id' => 601, 'title' => $movie['title'],
+            'media_server_id' => $one->id, 'server_name' => $one->name, 'cost' => 1, 'status' => 'queued']);
+        $this->studio('/requests', 'MemberRequests', 'history')->assertJsonCount(2, 'props.history');
+        $this->studio('/requests?historyServer='.$two->id, 'MemberRequests', 'history')->assertJsonCount(1, 'props.history')
+            ->assertJsonPath('props.history.0.server', 'Two');
+        $other = $this->member($two);
+        $this->actingAs($other)->post('/requests/'.$saved->id.'/read')->assertNotFound();
+        $this->actingAs($member)->post('/requests/'.$saved->id.'/read')->assertRedirect();
+        $this->studio('/', 'MemberHome')->assertJsonPath('props.readyRequests', 0);
     }
 
     public function test_a_show_can_be_requested_before_sonarr_has_loaded_its_episodes(): void

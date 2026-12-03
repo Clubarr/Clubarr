@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Integrations\Seerr;
+use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
+use App\Models\ServerAccount;
 use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
@@ -116,30 +118,65 @@ class Requests
         }
     }
 
+    public function visibleFor(User $member): bool
+    {
+        return $this->availableFor($member) || ($member->seerr_access && $member->mediaRequests()->exists());
+    }
+
+    /** @return list<array{id: string, name: string}> */
+    public function historyDestinations(User $member): array
+    {
+        $destinations = $member->mediaRequests()->whereNotNull('arr_title_id')->groupBy('media_server_id')
+            ->with('mediaServer:id,name')->selectRaw('media_server_id, MAX(server_name) as server_name')->get()
+            ->map(fn (MediaRequest $request) => [
+                'id' => (string) ($request->media_server_id ?? 'removed'),
+                'name' => (string) ($request->mediaServer->name ?? $request->server_name ?? __('Removed server')),
+            ])->sortBy('name')->values()->all();
+        if ($this->enabled()) {
+            $destinations[] = ['id' => 'seerr', 'name' => 'Seerr'];
+        }
+
+        return $destinations;
+    }
+
+    public function unreadReady(User $member): int
+    {
+        if (! $member->seerr_access || ! $member->hasActiveAccess()) {
+            return 0;
+        }
+
+        return $member->mediaRequests()->whereNotNull('ready_at')->whereNull('ready_read_at')
+            ->whereIn('media_server_id', $member->serverAccounts()->where('status', AccountStatus::Active)
+                ->whereHas('mediaServer', fn ($query) => $query->where('is_enabled', true))->select('media_server_id'))->count();
+    }
+
     /** @return list<array> the member's recent requests with title and status */
-    public function recent(User $user, int $limit = 20): array
+    public function recent(User $user, int $limit = 20, string $destination = 'all'): array
     {
         $watchable = $user->hasActiveAccess() ? $user->serverAccounts()->where('status', AccountStatus::Active)
             ->with('mediaServer')->get()->filter(fn ($account) => $account->mediaServer->is_enabled)->keyBy('media_server_id') : collect();
-        $direct = $user->mediaRequests()->whereNotNull('arr_title_id')->latest('created_at')->latest('id')->limit($limit)->get()
-            ->map(fn (MediaRequest $request) => [
-                'key' => 'arr-'.$request->id, 'title' => $request->title, 'status' => $request->status,
-                'server' => $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
-                'cost' => $request->cost, 'fulfilled' => $request->fulfilled_units, 'refund' => $request->refunded_units,
-                'watch' => $request->fulfilled_units > 0 && $watchable->has($request->media_server_id)
-                    ? $watchable[$request->media_server_id]->mediaServer->watchUrl() : null,
-                'deadline' => $request->expires_at?->translatedFormat('j M Y, H:i'), 'date' => $request->created_at->toIso8601String(),
-            ])->all();
+        $direct = [];
+        if ($destination !== 'seerr') {
+            $query = $user->mediaRequests()->whereNotNull('arr_title_id');
+            if ($destination === 'removed') {
+                $query->whereNull('media_server_id');
+            } elseif ($destination !== 'all') {
+                $query->where('media_server_id', (int) $destination);
+            }
+            $direct = $query->latest('created_at')->latest('id')->limit($limit)->get()
+                ->map(fn (MediaRequest $request) => $this->directHistory($request, $watchable->get($request->media_server_id ?? 0)))->all();
+        }
 
-        if ($this->seerr === null) {
+        if ($this->seerr === null || ! in_array($destination, ['all', 'seerr'], true)) {
             return $direct;
         }
-        $mine = $user->mediaRequests()->whereNull('arr_title_id')->latest('created_at')->limit(20)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
+        $mine = $user->mediaRequests()->whereNull('arr_title_id')->latest('created_at')->limit($limit)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
         try {
             $rows = $this->seerr->requestsOf($this->seerrUser($user), $limit);
             foreach ($rows as $index => &$row) {
                 $row['title'] = $mine[$row['type'].$row['tmdb']]->title ?? ($this->seerr->title($row['type'], $row['tmdb'])['title'] ?? '#'.$row['tmdb']);
                 $row['key'] = 'seerr-'.$index;
+                $row['server'] = 'Seerr';
             }
             unset($row);
         } catch (MediaServerException) {
@@ -147,5 +184,45 @@ class Requests
         }
 
         return collect([...$direct, ...$rows])->sortByDesc('date')->take($limit)->values()->all();
+    }
+
+    private function directHistory(MediaRequest $request, ?ServerAccount $account): array
+    {
+        $playable = $account === null ? [] : ($request->playable_episodes ?? []);
+        $imported = $request->imported_episodes ?? [];
+        $closed = in_array($request->status, ['expired', 'cancelled'], true);
+        $status = match (true) {
+            count($playable) >= $request->cost => 'available',
+            $closed => $request->status,
+            $playable !== [] => 'partial_ready',
+            $request->fulfilled_units > 0 => 'imported',
+            default => $request->status,
+        };
+        $episodes = [];
+        if ($request->type === 'tv') {
+            foreach ($request->episode_numbers ?? [] as $number) {
+                $episodes[] = ['number' => $number, 'status' => match (true) {
+                    in_array($number, $playable, true) => 'ready',
+                    in_array($number, $imported, true) => 'imported',
+                    $closed && ($request->imported_episodes !== null || $request->refunded_units === $request->cost) => 'refunded',
+                    $request->status === 'queued' => 'queued',
+                    $closed, $request->fulfilled_units > 0 && $request->imported_episodes === null => 'unknown',
+                    default => 'pending',
+                }];
+            }
+        }
+
+        return [
+            'key' => 'arr-'.$request->id, 'anchor' => 'request-'.$request->id, 'title' => $request->title, 'status' => $status,
+            'server' => $account?->mediaServer->name ?? $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
+            'cost' => $request->cost, 'fulfilled' => $request->fulfilled_units, 'refund' => $request->refunded_units,
+            'playable' => count($playable), 'episodes' => $episodes,
+            'canVerify' => $account !== null && $account->remote_id !== null && $account->mediaServer->type->can(ChecksRequestPlayback::class),
+            'watch' => $playable !== [] ? $account->mediaServer->watchUrl() : null,
+            'open' => $account !== null && $request->fulfilled_units > 0 && $playable === [] ? $account->mediaServer->watchUrl() : null,
+            'readUrl' => $playable !== [] && $request->ready_at !== null && $request->ready_read_at === null
+                ? route('filament.app.studio.requests.read', $request->id) : null,
+            'deadline' => $request->expires_at?->translatedFormat('j M Y, H:i'), 'date' => $request->created_at->toIso8601String(),
+        ];
     }
 }

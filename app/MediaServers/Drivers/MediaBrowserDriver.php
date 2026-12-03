@@ -3,6 +3,7 @@
 namespace App\MediaServers\Drivers;
 
 use App\MediaServers\Contracts\ChangesLibraries;
+use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\MediaServers\Contracts\ListsRecentlyAdded;
 use App\MediaServers\Contracts\MediaServerDriver;
@@ -15,6 +16,7 @@ use App\MediaServers\Data\RemoteUser;
 use App\MediaServers\Data\ServerInfo;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
+use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use Throwable;
@@ -23,7 +25,7 @@ use Throwable;
  * Jellyfin and Emby share most of their API (both come from Media Browser).
  * The differences are in the two drivers that extend this one.
  */
-abstract class MediaBrowserDriver implements ChangesLibraries, CreatesUsers, ListsRecentlyAdded, MediaServerDriver, ReadsWatchHistory, SearchesLibrary, VerifiesLogins
+abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlayback, CreatesUsers, ListsRecentlyAdded, MediaServerDriver, ReadsWatchHistory, SearchesLibrary, VerifiesLogins
 {
     protected ServerHttp $http;
 
@@ -132,22 +134,10 @@ abstract class MediaBrowserDriver implements ChangesLibraries, CreatesUsers, Lis
 
     public function searchLibrary(ServerAccount $account, string $query): ?array
     {
-        $remote = (string) $account->remote_id;
-        if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $remote)) {
+        $remote = $this->verifiedLibraryUser($account);
+        if ($remote === null) {
             return null;
         }
-        $user = $this->http->json('GET', '/Users/'.$remote);
-        $policy = $user['Policy'] ?? [];
-        if (($user['Id'] ?? null) !== $remote || ($policy['IsDisabled'] ?? null) !== false || ($policy['IsAdministrator'] ?? null) !== false) {
-            return null;
-        }
-        // Confirm configured restrictions still hold on the media server.
-        if ($account->library_ids !== null && (($policy['EnableAllFolders'] ?? null) !== false
-            || ! is_array($policy['EnabledFolders'] ?? null)
-            || array_diff($policy['EnabledFolders'], $account->library_ids) !== [])) {
-            return null;
-        }
-
         $found = $this->http->json('GET', '/Users/'.$remote.'/Items', [
             'SearchTerm' => $query, 'Recursive' => 'true', 'IncludeItemTypes' => 'Movie,Series', 'Limit' => 20,
         ])['Items'] ?? null;
@@ -166,6 +156,72 @@ abstract class MediaBrowserDriver implements ChangesLibraries, CreatesUsers, Lis
         }
 
         return array_slice(array_values($items), 0, 20);
+    }
+
+    public function playableRequestEpisodes(ServerAccount $account, MediaRequest $request, array $imported): ?array
+    {
+        $remote = $this->verifiedLibraryUser($account);
+        if ($remote === null) {
+            return null;
+        }
+
+        $movie = $request->type === 'movie';
+        $type = $movie ? 'Movie' : 'Series';
+        $provider = $movie ? 'Tmdb' : 'Tvdb';
+        $items = $this->http->json('GET', '/Users/'.$remote.'/Items', [
+            'SearchTerm' => $request->title, 'Recursive' => 'true', 'IncludeItemTypes' => $type,
+            'Fields' => 'ProviderIds,MediaSources', 'Limit' => 50,
+        ])['Items'] ?? null;
+        if (! is_array($items)) {
+            return null;
+        }
+
+        $playable = [];
+        foreach (array_filter($items, 'is_array') as $item) {
+            $id = (string) ($item['Id'] ?? '');
+            if (($item['Type'] ?? null) !== $type || (string) ($item['ProviderIds'][$provider] ?? '') !== (string) $request->arr_title_id
+                || ! preg_match('/^[A-Za-z0-9-]{1,64}$/', $id)) {
+                continue;
+            }
+            if ($movie && ! empty($item['MediaSources']) && empty($item['IsVirtualItem']) && ($item['LocationType'] ?? null) !== 'Virtual') {
+                return [0];
+            }
+            if (! $movie) {
+                $episodes = $this->http->json('GET', '/Shows/'.$id.'/Episodes', [
+                    'UserId' => $remote, 'Season' => $request->season_number, 'IsMissing' => 'false', 'Fields' => 'MediaSources',
+                ])['Items'] ?? [];
+                foreach (array_filter($episodes, 'is_array') as $episode) {
+                    $number = (int) ($episode['IndexNumber'] ?? 0);
+                    if ((int) ($episode['ParentIndexNumber'] ?? 0) === $request->season_number && in_array($number, $imported, true)
+                        && empty($episode['IsVirtualItem']) && ($episode['LocationType'] ?? null) !== 'Virtual' && ! empty($episode['MediaSources'])) {
+                        $playable[$number] = $number;
+                    }
+                }
+            }
+        }
+
+        return array_values($playable);
+    }
+
+    private function verifiedLibraryUser(ServerAccount $account): ?string
+    {
+        $remote = (string) $account->remote_id;
+        if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $remote)) {
+            return null;
+        }
+        $user = $this->http->json('GET', '/Users/'.$remote);
+        $policy = $user['Policy'] ?? [];
+        if (($user['Id'] ?? null) !== $remote || ($policy['IsDisabled'] ?? null) !== false || ($policy['IsAdministrator'] ?? null) !== false) {
+            return null;
+        }
+        // Confirm configured restrictions still hold on the media server.
+        if ($account->library_ids !== null && (($policy['EnableAllFolders'] ?? null) !== false
+            || ! is_array($policy['EnabledFolders'] ?? null)
+            || array_diff($policy['EnabledFolders'], $account->library_ids) !== [])) {
+            return null;
+        }
+
+        return $remote;
     }
 
     public function watched(string $remoteId, int $limit = 300): array

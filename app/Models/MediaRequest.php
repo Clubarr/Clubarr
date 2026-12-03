@@ -19,6 +19,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $server_name
  * @property int|null $season_number
  * @property list<int>|null $episode_numbers
+ * @property list<int>|null $imported_episodes
+ * @property list<int>|null $playable_episodes
+ * @property bool $email_when_ready
+ * @property Carbon|null $ready_at
+ * @property Carbon|null $ready_read_at
  * @property int $cost
  * @property int $fulfilled_units
  * @property int $refunded_units
@@ -35,13 +40,18 @@ class MediaRequest extends Model
 
     public const ACTIVE = ['queued', 'processing', 'partial'];
 
+    public const AWAITING_PLAYBACK = ['available', 'expired'];
+
     protected $fillable = ['user_id', 'type', 'tmdb_id', 'title', 'media_server_id', 'arr_title_id', 'server_name',
-        'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at'];
+        'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at',
+        'imported_episodes', 'playable_episodes', 'email_when_ready', 'ready_at', 'ready_read_at'];
 
     protected function casts(): array
     {
         return [
             'tmdb_id' => 'integer', 'arr_title_id' => 'integer', 'season_number' => 'integer', 'episode_numbers' => 'array',
+            'imported_episodes' => 'array', 'playable_episodes' => 'array', 'email_when_ready' => 'boolean',
+            'ready_at' => 'datetime', 'ready_read_at' => 'datetime',
             'cost' => 'integer', 'fulfilled_units' => 'integer', 'refunded_units' => 'integer',
             'created_at' => 'datetime', 'expires_at' => 'datetime', 'next_check_at' => 'datetime',
         ];
