@@ -17,6 +17,7 @@ use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\AdminServerToolsController;
 use App\Http\Controllers\AdminStatisticsController;
 use App\Http\Controllers\AdminTicketController;
+use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\StudioConnectionsController;
 use App\Http\Controllers\StudioController;
@@ -90,6 +91,14 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(40)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.wizard')),
                 NavigationItem::make('studio-checks')->label(fn () => __('Checks'))->icon('heroicon-o-check-badge')->group(NavigationGroup::System)
                     ->sort(5)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.checks')),
+                NavigationItem::make('studio-front-page')->label(fn () => __('Front page'))->icon('heroicon-o-globe-alt')->group(NavigationGroup::Site)
+                    ->sort(10)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.front-page')),
+                NavigationItem::make('studio-site-pages')->label(fn () => __('Pages'))->icon('heroicon-o-document-text')->group(NavigationGroup::Site)
+                    ->sort(20)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.site-pages')),
+                NavigationItem::make('studio-pictures')->label(fn () => __('Pictures'))->icon('heroicon-o-photo')->group(NavigationGroup::Site)
+                    ->sort(30)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.pictures')),
+                NavigationItem::make('studio-look')->label(fn () => __('Appearance'))->icon('heroicon-o-paint-brush')->group(NavigationGroup::Site)
+                    ->sort(40)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.look')),
                 NavigationItem::make('audit-log')->label(fn () => __('Log'))->icon('heroicon-o-clipboard-document-list')
                     ->sort(90)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.audit')),
             ])
@@ -120,6 +129,22 @@ class AdminPanelProvider extends PanelProvider
                     Route::post('/announcements', [AdminAnnouncementsController::class, 'store'])->middleware('throttle:5,1,admin-announcement')->name('studio.announcements.store');
                     Route::post('/announcements/{announcement}/end', [AdminAnnouncementsController::class, 'end'])->name('studio.announcements.end');
                     Route::delete('/announcements/{announcement}', [AdminAnnouncementsController::class, 'remove'])->name('studio.announcements.remove');
+                    Route::get('/front-page', [AdminWebsiteController::class, 'front'])->name('studio.front-page');
+                    Route::post('/front-page', [AdminWebsiteController::class, 'saveFront'])->name('studio.front-page.save');
+                    Route::get('/look', [AdminWebsiteController::class, 'look'])->name('studio.look');
+                    Route::post('/look', [AdminWebsiteController::class, 'saveLook'])->name('studio.look.save');
+                    Route::post('/look/{asset}', [AdminWebsiteController::class, 'uploadAsset'])->whereIn('asset', ['logo', 'icon'])->name('studio.look.asset');
+                    Route::delete('/look/{asset}', [AdminWebsiteController::class, 'removeAsset'])->whereIn('asset', ['logo', 'icon'])->name('studio.look.asset.remove');
+                    Route::get('/pages', [AdminWebsiteController::class, 'pages'])->name('studio.site-pages');
+                    Route::get('/pages/create', [AdminWebsiteController::class, 'editPage'])->name('studio.site-pages.create');
+                    Route::post('/pages', [AdminWebsiteController::class, 'savePage'])->name('studio.site-pages.save');
+                    Route::get('/pages/{sitePage}/edit', [AdminWebsiteController::class, 'editPage'])->name('studio.site-pages.edit');
+                    Route::post('/pages/{sitePage}', [AdminWebsiteController::class, 'savePage'])->name('studio.site-pages.update');
+                    Route::delete('/pages/{sitePage}', [AdminWebsiteController::class, 'removePage'])->name('studio.site-pages.remove');
+                    Route::get('/pictures', [AdminWebsiteController::class, 'pictures'])->name('studio.pictures');
+                    Route::post('/pictures', [AdminWebsiteController::class, 'storePicture'])->middleware('throttle:10,1,admin-site-image')->name('studio.pictures.store');
+                    Route::post('/pictures/{image}', [AdminWebsiteController::class, 'renamePicture'])->name('studio.pictures.update');
+                    Route::delete('/pictures/{image}', [AdminWebsiteController::class, 'removePicture'])->name('studio.pictures.remove');
                     Route::get('/checks', [AdminOperationsController::class, 'checks'])->name('studio.checks');
                     Route::get('/maintenances', [AdminOperationsController::class, 'maintenance'])->name('studio.maintenance');
                     Route::post('/maintenances', [AdminOperationsController::class, 'createMaintenance'])->middleware('throttle:10,1,admin-maintenance')->name('studio.maintenance.create');

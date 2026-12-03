@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move the front page editor, appearance, public pages and picture library to Vue.
+
 ## 0.10.0-beta
 
 - Move club moderation, movie nights, challenges, member messages and admin viewing statistics to Vue.

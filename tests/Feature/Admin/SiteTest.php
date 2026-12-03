@@ -2,19 +2,13 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Filament\Admin\Pages\FrontPage;
-use App\Filament\Admin\Pages\Look;
-use App\Filament\Admin\Resources\SiteImages\Pages\ListSiteImages;
-use App\Filament\Admin\Resources\SitePages\Pages\CreateSitePage;
 use App\Models\SiteImage;
 use App\Models\SitePage;
 use App\Models\User;
 use App\Services\SiteImages;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -36,7 +30,6 @@ class SiteTest extends TestCase
     private function asAdmin(): void
     {
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
     }
 
     private function png(int $w, int $h, string $extra = ''): string
@@ -67,7 +60,8 @@ class SiteTest extends TestCase
         $this->get('/site-images/'.str_repeat('a', 24))->assertNotFound();
 
         $this->asAdmin();
-        Livewire::test(ListSiteImages::class)->callAction('upload', ['file' => UploadedFile::fake()->createWithContent('cinema.png', $this->png(20, 20)), 'name' => ''])->assertNotified();
+        $this->post('/admin/pictures', ['file' => UploadedFile::fake()->createWithContent('cinema.png', $this->png(20, 20))])
+            ->assertRedirect('/admin/pictures');
         $this->assertTrue(SiteImage::where('name', 'cinema')->exists());
     }
 
@@ -75,11 +69,12 @@ class SiteTest extends TestCase
     {
         $picture = app(SiteImages::class)->store($this->png(60, 40), 'Seats');
         $this->asAdmin();
-        Livewire::test(Look::class)->fillForm([
+        $this->post('/admin/look', [
             'theme' => 'midnight', 'bg_mode' => 'image', 'bg_image' => $picture->key, 'font' => 'Poppins',
             'custom_css' => '.fi-btn { border-radius: 0 } </style><script>alert(1)</script>',
-            'icon' => UploadedFile::fake()->createWithContent('icon.png', $this->png(300, 200)),
-        ])->call('save')->assertHasNoFormErrors();
+        ])->assertRedirect('/admin/look');
+        $this->post('/admin/look/icon', ['file' => UploadedFile::fake()->createWithContent('icon.png', $this->png(300, 200))])
+            ->assertRedirect('/admin/look');
 
         $icon = SiteImage::where('key', app(SiteSettings::class)->get('app_icon'))->sole();
         $this->assertSame([200, 200], [$icon->width, $icon->height]); // cut square, never made bigger
@@ -103,18 +98,18 @@ class SiteTest extends TestCase
         SitePage::create(['title' => 'House rules', 'slug' => 'rules', 'body' => "# Rules\n\nBe <b>kind</b>. [x](javascript:alert(1))", 'published' => true, 'in_menu' => true]);
         SitePage::create(['title' => 'Draft', 'slug' => 'draft', 'body' => 'secret', 'published' => false]);
 
-        Livewire::test(FrontPage::class)->fillForm(['landing_enabled' => true, 'landing_blocks' => [
+        $this->from('/admin/front-page')->post('/admin/front-page', ['landing_enabled' => true, 'landing_posters' => false, 'landing_blocks' => [
             ['type' => 'buttons', 'data' => ['items' => [['label' => 'Bad', 'url' => 'javascript:alert(1)', 'style' => 'primary']]]],
-        ]])->call('save')->assertHasFormErrors();
+        ]])->assertSessionHasErrors('landing_blocks.0.data.items.0.url');
 
-        Livewire::test(FrontPage::class)->fillForm(['landing_enabled' => true, 'landing_posters' => false, 'landing_blocks' => [
+        $this->from('/admin/front-page')->post('/admin/front-page', ['landing_enabled' => true, 'landing_posters' => false, 'landing_blocks' => [
             ['type' => 'hero', 'data' => ['title' => 'Welcome to Kino', 'text' => 'Films <i>for</i> friends', 'logo' => true, 'buttons' => true, 'background' => 'gradient', 'from' => '#000000', 'to' => '#ff0000', 'height' => 'tall']],
             ['type' => 'text', 'data' => ['heading' => 'About', 'body' => '**Bold** and <script>x</script>']],
             ['type' => 'faq', 'data' => ['heading' => '', 'items' => [['question' => 'Is it free?', 'answer' => 'Yes']]]],
             ['type' => 'posters', 'data' => ['heading' => 'New', 'count' => '12']],
             ['type' => 'buttons', 'data' => ['items' => [['label' => 'Our Discord', 'url' => 'https://discord.gg/abc', 'style' => 'primary']]]],
             ['type' => 'pages', 'data' => ['heading' => 'Read more']],
-        ]])->call('save')->assertHasNoFormErrors();
+        ]])->assertRedirect('/admin/front-page');
 
         auth()->logout();
         $this->get('/')->assertOk()
@@ -131,8 +126,24 @@ class SiteTest extends TestCase
     public function test_admins_make_pages(): void
     {
         $this->asAdmin();
-        Livewire::test(CreateSitePage::class)->fillForm(['title' => 'About us', 'slug' => 'about-us', 'body' => 'Hi', 'published' => true])->call('create')->assertHasNoFormErrors();
-        Livewire::test(CreateSitePage::class)->fillForm(['title' => 'Bad', 'slug' => '../etc', 'body' => 'x'])->call('create')->assertHasFormErrors(['slug']);
+        $this->post('/admin/pages', ['title' => 'About us', 'body' => 'Hi', 'published' => true])->assertRedirect();
+        $this->from('/admin/pages/create')->post('/admin/pages', ['title' => 'Bad', 'slug' => '../etc', 'body' => 'x'])->assertSessionHasErrors('slug');
         $this->get('/p/about-us')->assertOk()->assertSee('About us');
+    }
+
+    public function test_website_writes_require_full_admin_and_removing_a_background_restores_the_theme(): void
+    {
+        $image = app(SiteImages::class)->store($this->png(40, 30), 'Background');
+        $settings = app(SiteSettings::class);
+        $settings->set(['bg_image' => $image->key, 'bg_mode' => 'image']);
+        $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        $this->actingAs($moderator);
+        $this->get('/admin/front-page')->assertForbidden();
+        $this->post('/admin/look')->assertForbidden();
+        $this->delete('/admin/pictures/'.$image->id)->assertForbidden();
+        $this->actingAs($this->admin)->flushSession();
+        $this->delete('/admin/pictures/'.$image->id)->assertRedirect('/admin/pictures');
+        $this->assertModelMissing($image);
+        $this->assertSame('theme', $settings->get('bg_mode'));
     }
 }
