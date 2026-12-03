@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $user_id
  * @property int|null $wish_id
+ * @property string|null $submission_key
  * @property int|null $media_server_id
  * @property int|null $arr_title_id
  * @property string|null $server_name
@@ -43,7 +44,7 @@ class MediaRequest extends Model
 
     public const AWAITING_PLAYBACK = ['available', 'expired'];
 
-    protected $fillable = ['user_id', 'wish_id', 'type', 'tmdb_id', 'title', 'media_server_id', 'arr_title_id', 'server_name',
+    protected $fillable = ['user_id', 'wish_id', 'submission_key', 'type', 'tmdb_id', 'title', 'media_server_id', 'arr_title_id', 'server_name',
         'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at',
         'imported_episodes', 'playable_episodes', 'email_when_ready', 'ready_at', 'ready_read_at'];
 

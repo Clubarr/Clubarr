@@ -9,7 +9,7 @@ import { requestStates as states } from '../support/requestStates.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
-    catalog: Object, history: Array, remaining: Number, canSubmit: Boolean, submitUrl: String,
+    catalog: Object, history: Array, remaining: Number, canSubmit: Boolean, submitUrl: String, submissionUrl: String,
     target: Number, targets: Array, type: String, seerrEnabled: Boolean, quoteUrl: String,
     catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String,
 });
@@ -17,7 +17,13 @@ const page = usePage();
 const query = ref(props.search);
 const selfPermission = useForm({ seerr_access: true, override_access: true, return_to_requests: true });
 const searching = ref(false);
-const form = useForm({ type: '', tmdb: 0, search: '', target: 0, season: null, cost: null, episodes: null, email: false });
+const searchError = ref('');
+const historyError = ref('');
+const submitError = ref('');
+const submission = ref(null);
+const verification = ref('');
+let submissionKey = null;
+const form = useForm({ type: '', tmdb: 0, search: '', target: 0, season: null, cost: null, episodes: null, email: false, submission_key: null });
 const direct = computed(() => props.target > 0);
 const destination = computed(() => props.targets.find(server => server.id === props.target));
 const error = computed(() => Object.values(form.errors)[0]);
@@ -41,14 +47,36 @@ watch(() => props.history, async () => {
     focusFragment(/^request-\d+$/);
 });
 
+function inlineFailure(message, target) {
+    return response => {
+        target.value = response?.status ? `${message} (HTTP ${response.status})` : message;
+        return false;
+    };
+}
+
+function reloadSection(section, target, message) {
+    target.value = '';
+    router.reload({
+        only: [section],
+        onHttpException: inlineFailure(message, target),
+        onNetworkError: inlineFailure(message, target),
+    });
+}
+
 function filterHistory(server, limit = 20) {
+    historyError.value = '';
     router.get(props.urls.requests, {
         target: props.catalogEnabled ? props.target : undefined,
         type: props.type || undefined,
         search: props.search || undefined,
         historyServer: server === 'all' ? undefined : server,
         historyLimit: limit > 20 ? limit : undefined,
-    }, { preserveScroll: true, preserveState: true });
+    }, {
+        preserveScroll: true,
+        preserveState: true,
+        onHttpException: inlineFailure('Could not load your request history.', historyError),
+        onNetworkError: inlineFailure('Could not load your request history.', historyError),
+    });
 }
 
 watch(season, value => { selectedEpisodes.value = [...(value?.episodes ?? [])]; });
@@ -59,22 +87,30 @@ function searchCatalog(target = props.target, type = props.type) {
         historyServer: props.historyServer === 'all' ? undefined : props.historyServer, historyLimit: props.historyLimit > 20 ? props.historyLimit : undefined }, {
         preserveState: true,
         replace: true,
-        onStart: () => { searching.value = true; },
+        onStart: () => { searching.value = true; searchError.value = ''; },
+        onHttpException: inlineFailure('Catalogue search failed.', searchError),
+        onNetworkError: inlineFailure('Catalogue search failed. Check your connection and try again.', searchError),
         onFinish: () => { searching.value = false; },
     });
 }
 
 async function startRequest(title) {
     selectedTitle.value = title;
-    quote.value = null;
-    quoteError.value = '';
-    selectedSeason.value = null;
+    submissionKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    submission.value = null;
+    verification.value = '';
+    submitError.value = '';
     form.clearErrors();
     form.email = false;
     await nextTick();
     dialog.value.showModal();
-    if (!direct.value) return;
+    if (direct.value) loadQuote(title);
+}
 
+async function loadQuote(title) {
+    quote.value = null;
+    quoteError.value = '';
+    selectedSeason.value = null;
     quoteRequest?.abort();
     const request = new AbortController();
     quoteRequest = request;
@@ -82,32 +118,90 @@ async function startRequest(title) {
         const url = new URL(props.quoteUrl, window.location.origin);
         url.search = new URLSearchParams({ target: props.target, type: title.type, tmdb: title.tmdb });
         const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
+        if (!response.ok) {
+            const data = await response.json().catch(() => null);
+            if (request.signal.aborted) return;
+            throw new Error(response.status === 409 && typeof data?.message === 'string'
+                ? data.message : `Availability check failed (HTTP ${response.status}).`);
+        }
         const data = await response.json();
         if (request.signal.aborted) return;
-        if (!response.ok) throw new Error(data.message);
+        if (!Array.isArray(data.seasons)) throw new Error('Invalid availability response.');
         quote.value = data;
         selectedSeason.value = data.seasons[0]?.number ?? null;
     } catch (error) {
         if (!request.signal.aborted) {
-            quoteError.value = error instanceof Error ? error.message : 'Availability could not be checked.';
+            quoteError.value = error instanceof Error && ! (error instanceof SyntaxError) && ! (error instanceof TypeError)
+                ? error.message : 'Availability could not be checked. Try again.';
         }
     }
+}
+
+async function verifySubmission() {
+    const key = submissionKey;
+    if (!key || verification.value === 'checking') return;
+    verification.value = 'checking';
+    try {
+        const response = await fetch(props.submissionUrl.replace('SUBMISSION_KEY', key), {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (submissionKey !== key) return;
+        submission.value = data.request;
+        verification.value = submission.value ? 'saved' : 'missing';
+    } catch {
+        if (submissionKey === key) verification.value = 'unavailable';
+    }
+}
+
+function handleSubmissionError(response) {
+    inlineFailure('Request submission failed.', submitError)(response);
+    verifySubmission();
+    return false;
 }
 
 function closeRequest() {
     quoteRequest?.abort();
     selectedTitle.value = null;
+    submissionKey = null;
 }
 
 function submitRequest(title) {
-    form.type = title.type;
-    form.tmdb = title.tmdb;
-    form.search = props.search;
-    form.target = props.target;
-    form.season = direct.value ? selectedSeason.value : null;
-    form.cost = direct.value ? cost.value : null;
-    form.episodes = direct.value && title.type === 'tv' ? selectedEpisodes.value : null;
-    form.post(props.submitUrl, { preserveScroll: true, onSuccess: () => dialog.value?.close() });
+    if (form.processing || submission.value || (submitError.value && (!direct.value || verification.value !== 'missing'))) return;
+    if (!submitError.value) {
+        form.type = title.type;
+        form.tmdb = title.tmdb;
+        form.search = props.search;
+        form.target = props.target;
+        form.season = direct.value ? selectedSeason.value : null;
+        form.cost = direct.value ? cost.value : null;
+        form.episodes = direct.value && title.type === 'tv' ? [...selectedEpisodes.value] : null;
+        form.submission_key = submissionKey;
+    }
+    form.post(props.submitUrl, {
+        preserveScroll: true,
+        onHttpException: handleSubmissionError,
+        onNetworkError: handleSubmissionError,
+        onError: () => {
+            submitError.value = '';
+            verification.value = '';
+        },
+        onSuccess: () => dialog.value?.close(),
+    });
+}
+
+function showSavedRequest() {
+    const anchor = submission.value.anchor;
+    dialog.value.close();
+    window.location.hash = anchor;
+    router.reload({
+        only: ['history', 'remaining'],
+        onSuccess: () => focusFragment(/^(history-heading|request-\d+)$/),
+        onHttpException: inlineFailure('Could not load your request history.', historyError),
+        onNetworkError: inlineFailure('Could not load your request history.', historyError),
+    });
 }
 </script>
 
@@ -153,14 +247,21 @@ function submitRequest(title) {
                 <button class="button primary" :disabled="searching">Search</button>
             </form>
             <p v-if="page.flash.requestCreated" class="request-message" role="status">{{ page.flash.requestCreated }}</p>
-            <p v-if="error" class="request-message request-error" role="alert">{{ error }}</p>
+            <p v-if="searchError" class="request-message request-error" role="alert">{{ searchError }}</p>
         </section>
 
         <section v-if="catalogEnabled && search" class="surface section" aria-labelledby="results-heading">
             <h2 id="results-heading">Results for “{{ search }}”</h2>
             <Deferred data="catalog">
                 <template #fallback><p class="muted" role="status">Searching…</p></template>
-                <p v-if="catalog.error" class="request-error" role="alert">{{ catalog.error }}</p>
+                <template #rescue="{ reloading }">
+                    <p class="request-error" role="alert">{{ searchError || 'The catalogue search failed.' }}</p>
+                    <button class="button secondary" type="button" :disabled="reloading" @click="reloadSection('catalog', searchError, 'Catalogue search failed.')">Retry catalogue search</button>
+                </template>
+                <div v-if="catalog.error">
+                    <p class="request-error" role="alert">{{ catalog.error }}</p>
+                    <button class="button secondary" type="button" @click="reloadSection('catalog', searchError, 'Catalogue search failed.')">Retry catalogue search</button>
+                </div>
                 <p v-else-if="!catalog.results.length" class="muted">No matching titles.</p>
                 <div v-else class="catalog-grid">
                     <article v-for="title in catalog.results" :key="`${title.type}-${title.tmdb}`" class="catalog-card">
@@ -190,7 +291,12 @@ function submitRequest(title) {
                     </select>
                 </label>
             </div>
+            <p v-if="historyError" class="request-error" role="alert">{{ historyError }}</p>
             <Deferred data="history">
+                <template #rescue="{ reloading }">
+                    <p class="request-error" role="alert">Your request history could not be loaded.</p>
+                    <button class="button secondary" type="button" :disabled="reloading" @click="reloadSection('history', historyError, 'Could not load your request history.')">Retry history</button>
+                </template>
                 <template #fallback><p class="muted" role="status">Loading requests…</p></template>
                 <ul v-if="history.length" class="request-history">
                     <li v-for="entry in history" :id="entry.anchor" :key="entry.key" :tabindex="entry.anchor ? -1 : undefined">
@@ -233,7 +339,7 @@ function submitRequest(title) {
                 <button v-if="history.length >= historyLimit && historyLimit < 100" class="button secondary" type="button" @click="filterHistory(historyServer, historyLimit + 20)">Show older requests</button>
             </Deferred>
         </section>
-        <dialog ref="dialog" class="surface editor" aria-labelledby="request-confirmation" @close="closeRequest">
+        <dialog ref="dialog" class="surface editor" aria-labelledby="request-confirmation" @close="closeRequest" @cancel="form.processing && $event.preventDefault()">
             <form v-if="selectedTitle" @submit.prevent="submitRequest(selectedTitle)">
                 <h2 id="request-confirmation">{{ selectedTitle.title }}</h2>
                 <p class="muted">{{ destination?.name ?? 'Seerr' }}</p>
@@ -241,12 +347,15 @@ function submitRequest(title) {
                     <strong>Uses 1 request</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template>
                     <template v-if="selectedTitle.type === 'tv'">. Sends the whole series to Seerr.</template>
                 </p>
-                <p v-else-if="quoteError" class="request-error" role="alert">{{ quoteError }}</p>
+                <div v-else-if="quoteError">
+                    <p class="request-error" role="alert">{{ quoteError }}</p>
+                    <button class="button secondary" type="button" @click="loadQuote(selectedTitle)">Retry availability check</button>
+                </div>
                 <p v-else-if="!quote" class="muted" role="status">Checking availability…</p>
                 <p v-else-if="!quote.seasons.length" class="muted">There is nothing to request. The title may already be available or in progress.</p>
                 <template v-else>
                     <label v-if="selectedTitle.type === 'tv'">Season
-                        <select v-model="selectedSeason">
+                        <select v-model="selectedSeason" :disabled="form.processing || !!submitError">
                             <option v-for="season in quote.seasons" :key="season.number" :value="season.number">
                                 Season {{ season.number }} · {{ season.cost }} {{ season.cost === 1 ? 'missing episode' : 'missing episodes' }}
                             </option>
@@ -255,19 +364,32 @@ function submitRequest(title) {
                     <fieldset v-if="selectedTitle.type === 'tv' && season" class="episode-picker">
                         <legend>Episodes</legend>
                         <label v-for="episode in season.episodes" :key="episode">
-                            <input v-model="selectedEpisodes" type="checkbox" :value="episode"> Episode {{ episode }}
+                            <input v-model="selectedEpisodes" type="checkbox" :disabled="form.processing || !!submitError" :value="episode"> Episode {{ episode }}
                         </label>
                     </fieldset>
                     <p aria-live="polite"><strong>{{ cost ? `Uses ${cost} ${cost === 1 ? 'request' : 'requests'}` : 'Select episodes to continue' }}</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template></p>
                     <p v-if="remaining !== null && cost > remaining" class="request-error">Your remaining quota is too low for this request.</p>
                 </template>
                 <label v-if="destination?.canVerifyPlayback && mailEnabled && cost" class="inline request-email">
-                    <input v-model="form.email" type="checkbox"> Email me when it’s ready to watch
+                    <input v-model="form.email" type="checkbox" :disabled="form.processing || !!submitError"> Email me when it’s ready to watch
                 </label>
                 <p v-if="error" class="request-error" role="alert">{{ error }}</p>
+                <div v-if="submitError">
+                    <p v-if="!submission" class="request-error" role="alert">{{ submitError }}</p>
+                    <p v-if="verification === 'checking'" role="status">Checking whether the request was saved…</p>
+                    <p v-else-if="submission" role="status">Clubarr saved your request. Status: {{ states[submission.status] ?? submission.status }}.</p>
+                    <p v-else-if="verification === 'missing'" role="status">{{ direct
+                        ? 'No matching request was found yet. You can retry the same submission.'
+                        : 'Clubarr has no matching record yet. Check My requests before submitting again.' }}</p>
+                    <p v-else-if="verification === 'unavailable'" role="status">Clubarr could not verify the request. Check the status again.</p>
+                    <p v-if="submissionKey && !submission" class="muted">Reference: <code>{{ submissionKey }}</code></p>
+                    <button v-if="!submission && verification !== 'checking'" class="button secondary" type="button" @click="verifySubmission">Check submission status</button>
+                </div>
                 <div class="dialog-actions">
-                    <button class="button secondary" type="button" @click="dialog.close()">Close</button>
-                    <button v-if="cost" class="button primary" :disabled="form.processing || (remaining !== null && cost > remaining)">Send request</button>
+                    <button class="button secondary" type="button" :disabled="form.processing" @click="dialog.close()">Close</button>
+                    <button v-if="submission" class="button primary" type="button" @click="showSavedRequest">View saved request</button>
+                    <button v-else-if="cost && (!submitError || (direct && verification === 'missing'))" class="button primary"
+                        :disabled="form.processing || (remaining !== null && cost > remaining)">{{ submitError ? 'Retry request' : 'Send request' }}</button>
                 </div>
             </form>
         </dialog>

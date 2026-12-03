@@ -74,6 +74,8 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::post('/wishes', [MemberWishesController::class, 'store'])->middleware('throttle:5,1440,studio-wishes-store')->name('studio.wishes.store');
         Route::post('/wishes/{wish}/vote', [MemberWishesController::class, 'vote'])->middleware('throttle:60,60,studio-wishes-vote')->name('studio.wishes.vote');
         Route::get('/requests', [MediaRequestsController::class, 'requests'])->middleware('throttle:30,1')->name('studio.requests');
+        Route::get('/requests/submissions/{key}', [MediaRequestsController::class, 'submission'])->where('key', '[a-f0-9]{32}')
+            ->middleware('throttle:30,1,studio-request-submissions')->name('studio.requests.submission');
         Route::get('/requests/quote', [MediaRequestsController::class, 'quoteRequest'])->middleware('throttle:30,1')->name('studio.requests.quote');
         Route::post('/requests/{mediaRequest}/read', [MediaRequestsController::class, 'read'])->whereNumber('mediaRequest')->middleware('throttle:30,1')->name('studio.requests.read');
         Route::post('/requests', [MediaRequestsController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');

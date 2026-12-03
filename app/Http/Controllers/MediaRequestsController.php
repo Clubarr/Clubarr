@@ -16,6 +16,7 @@ use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -73,8 +74,8 @@ class MediaRequestsController
                 } catch (MediaServerException) {
                     return ['results' => [], 'error' => __('The request catalogue is currently unavailable. Try again in a moment.')];
                 }
-            }) : null,
-            'history' => Inertia::defer(fn () => $service->recent($member, $historyLimit, $historyDestination, $member->seerr_access), group: 'history'),
+            }, rescue: true) : null,
+            'history' => Inertia::defer(fn () => $service->recent($member, $historyLimit, $historyDestination, $member->seerr_access), group: 'history', rescue: true),
             'historyDestinations' => $historyDestinations,
             'historyServer' => $historyDestination,
             'historyLimit' => $historyLimit,
@@ -83,6 +84,7 @@ class MediaRequestsController
             'remaining' => $service->remaining($member),
             'canSubmit' => $canRequest && $member->hasActiveAccess(),
             'submitUrl' => route('filament.app.studio.requests.store'),
+            'submissionUrl' => route('filament.app.studio.requests.submission', ['key' => 'SUBMISSION_KEY']),
         ]);
     }
 
@@ -120,6 +122,18 @@ class MediaRequestsController
         return back();
     }
 
+    public function submission(Request $request, string $key): JsonResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $saved = $member->mediaRequests()->where('submission_key', $key)->first(['id', 'status', 'arr_title_id']);
+
+        return response()->json(['request' => $saved === null ? null : [
+            'status' => $saved->status ?? 'requested',
+            'anchor' => $saved->arr_title_id === null ? 'history-heading' : 'request-'.$saved->id,
+        ]])->header('Cache-Control', 'private, no-store');
+    }
+
     public function storeRequest(Request $request, MediaRequests $service, DirectRequests $direct): RedirectResponse
     {
         /** @var User $member */
@@ -135,15 +149,20 @@ class MediaRequestsController
             'episodes.*' => ['integer', 'min:1', 'distinct'],
             'search' => ['nullable', 'string', 'max:100'],
             'email' => ['nullable', 'boolean'],
+            'submission_key' => ['nullable', 'string', 'regex:/^[a-f0-9]{32}$/D'],
         ]);
         $target = (int) ($data['target'] ?? 0);
+        $submissionKey = $data['submission_key'] ?? null;
+        if ($submissionKey !== null) {
+            Log::withContext(['request_submission' => $submissionKey]);
+        }
 
         try {
             if ($target > 0) {
-                $direct->submit($member, $target, $data['type'], (int) $data['tmdb'], (int) ($data['season'] ?? 0), (int) ($data['cost'] ?? 0), $data['episodes'] ?? null, $request->boolean('email') && app(SiteSettings::class)->get('mail_enabled') === '1');
+                $direct->submit($member, $target, $data['type'], (int) $data['tmdb'], (int) ($data['season'] ?? 0), (int) ($data['cost'] ?? 0), $data['episodes'] ?? null, $request->boolean('email') && app(SiteSettings::class)->get('mail_enabled') === '1', $submissionKey);
             } else {
                 abort_unless($service->enabled(), 403);
-                $service->request($member, $data['type'], (int) $data['tmdb']);
+                $service->request($member, $data['type'], (int) $data['tmdb'], $submissionKey);
             }
         } catch (MediaServerException $error) {
             abort_if($error->status === 403, 403);

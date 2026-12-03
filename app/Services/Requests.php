@@ -183,14 +183,17 @@ class Requests
     }
 
     /** Requests a title; throws with a reason the member can read. */
-    public function request(User $user, string $type, int $tmdb): void
+    public function request(User $user, string $type, int $tmdb, ?string $submissionKey = null): void
     {
         if (! in_array($type, ['movie', 'tv'], true) || $tmdb <= 0) {
             throw new MediaServerException(__('That title can\'t be requested.'));
         }
         try {
-            Cache::lock('clubarr:request-quota:'.$user->id, 180)->block(2, function () use ($user, $type, $tmdb): void {
+            Cache::lock('clubarr:request-quota:'.$user->id, 180)->block(2, function () use ($user, $type, $tmdb, $submissionKey): void {
                 $user->refresh();
+                if ($submissionKey !== null && $user->mediaRequests()->where('submission_key', $submissionKey)->exists()) {
+                    return;
+                }
                 if ($this->seerr === null || ! $user->hasActiveAccess() || ! $user->seerr_access) {
                     throw new MediaServerException(__('Requests need active access.'));
                 }
@@ -202,7 +205,7 @@ class Requests
                     throw new MediaServerException(__('That title can\'t be requested.'));
                 }
                 $this->seerr->request($this->seerrUser($user), $type, $tmdb);
-                MediaRequest::create(['user_id' => $user->id, 'type' => $type, 'tmdb_id' => $tmdb, 'title' => mb_substr($title['title'], 0, 250)]);
+                MediaRequest::create(['user_id' => $user->id, 'submission_key' => $submissionKey, 'type' => $type, 'tmdb_id' => $tmdb, 'title' => mb_substr($title['title'], 0, 250)]);
                 Audit::log('request.made', $user, ['title' => $title['title'], 'type' => $type]);
             });
         } catch (LockTimeoutException) {

@@ -125,6 +125,42 @@ class DirectRequestsTest extends TestCase
         $this->assertSame(2, app(Requests::class)->remaining($member));
     }
 
+    public function test_retried_submission_can_be_confirmed_and_does_not_consume_quota_twice(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $server = $this->server('Cinema', 'movie');
+        $member = $this->member($server);
+        $other = $this->member($server);
+        $key = str_repeat('a', 32);
+        $receipt = '/requests/submissions/'.$key;
+        $payload = ['target' => $server->id, 'type' => 'movie', 'tmdb' => 601, 'season' => 0, 'cost' => 1, 'submission_key' => $key];
+        Http::preventStrayRequests()->fake(['cinema.test/api/v3/movie?*' => Http::response([
+            ['id' => 18, 'tmdbId' => 601, 'title' => 'Example Film', 'hasFile' => false],
+        ])]);
+
+        $this->actingAs($member)->getJson($receipt)->assertOk()->assertJsonPath('request', null);
+        $this->post('/requests', $payload)->assertRedirect();
+        $this->post('/requests', $payload)->assertRedirect();
+        $saved = MediaRequest::query()->sole();
+        $this->getJson($receipt)->assertOk()->assertJsonPath('request.status', 'queued')
+            ->assertJsonPath('request.anchor', 'request-'.$saved->id);
+        $this->assertSame(4, app(Requests::class)->remaining($member));
+        Http::assertSentCount(1);
+
+        $this->flushSession()->actingAs($other)->getJson($receipt)->assertOk()->assertJsonPath('request', null);
+    }
+
+    public function test_an_unexpected_catalogue_failure_is_rescued_as_a_deferred_property(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $server = $this->server('Cinema', 'movie');
+        Http::preventStrayRequests()->fake(['cinema.test/api/v3/movie/lookup?*' => fn () => throw new \RuntimeException('private diagnostic')]);
+
+        $this->actingAs($this->member($server));
+        $this->studio('/requests?search=Example', 'MemberRequests', 'catalog')
+            ->assertJsonPath('rescuedProps', ['catalog'])->assertDontSee('private diagnostic');
+    }
+
     public function test_requests_choose_between_two_servers_and_deliver_a_movie_for_one_unit(): void
     {
         User::factory()->create(['is_admin' => true]);

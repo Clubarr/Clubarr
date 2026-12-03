@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show request errors at the failing step and let members verify whether a submission was saved before retrying.
+
 ## 0.16.0-beta
 
 - Let full admins enable request access for their own account directly from Requests.

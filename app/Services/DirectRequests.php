@@ -81,13 +81,16 @@ final class DirectRequests
         return ['title' => (string) ($title['metadata']['title'] ?? ''), 'seasons' => $seasons];
     }
 
-    public function submit(User $member, int $serverId, string $type, int $id, int $season, int $expectedCost, ?array $selection = null, bool $email = false): void
+    public function submit(User $member, int $serverId, string $type, int $id, int $season, int $expectedCost, ?array $selection = null, bool $email = false, ?string $submissionKey = null): void
     {
         try {
-            Cache::lock('clubarr:request-quota:'.$member->id, 180)->block(2, function () use ($member, $serverId, $type, $id, $season, $expectedCost, $selection, $email): void {
+            Cache::lock('clubarr:request-quota:'.$member->id, 180)->block(2, function () use ($member, $serverId, $type, $id, $season, $expectedCost, $selection, $email, $submissionKey): void {
                 $member->refresh();
+                if ($submissionKey !== null && $member->mediaRequests()->where('submission_key', $submissionKey)->exists()) {
+                    return;
+                }
                 $server = $this->server($member, $serverId);
-                $this->queue($member, $server, $type, $id, $season, $expectedCost, $selection, $email);
+                $this->queue($member, $server, $type, $id, $season, $expectedCost, $selection, $email, submissionKey: $submissionKey);
             });
         } catch (LockTimeoutException) {
             throw new MediaServerException(__('Another request is being processed. Try again in a moment.'));
@@ -113,10 +116,10 @@ final class DirectRequests
         }
     }
 
-    private function queue(User $member, MediaServer $server, string $type, int $id, int $season, int $expectedCost, ?array $selection, bool $email, ?Wish $wish = null): void
+    private function queue(User $member, MediaServer $server, string $type, int $id, int $season, int $expectedCost, ?array $selection, bool $email, ?Wish $wish = null, ?string $submissionKey = null): void
     {
         $key = 'clubarr:request-target:'.$server->id.':'.$type.':'.$id;
-        Cache::lock($key, 180)->block(2, function () use ($member, $server, $type, $id, $season, $expectedCost, $selection, $email, $wish): void {
+        Cache::lock($key, 180)->block(2, function () use ($member, $server, $type, $id, $season, $expectedCost, $selection, $email, $wish, $submissionKey): void {
             $arr = $this->connection($server, $type);
             $title = $arr->title($id);
             $episodes = $this->missing($server, $type, $id, $arr, $title)[$season] ?? [];
@@ -137,7 +140,7 @@ final class DirectRequests
 
             $days = max(1, (int) app(SiteSettings::class)->get('request_expiry_days'));
             $request = $member->mediaRequests()->create([
-                'wish_id' => $wish?->id, 'type' => $type, 'tmdb_id' => $type === 'movie' ? $id : 0, 'arr_title_id' => $id,
+                'wish_id' => $wish?->id, 'submission_key' => $submissionKey, 'type' => $type, 'tmdb_id' => $type === 'movie' ? $id : 0, 'arr_title_id' => $id,
                 'title' => mb_substr((string) $title['metadata']['title'], 0, 250),
                 'media_server_id' => $server->id, 'server_name' => $server->name, 'season_number' => $season,
                 'episode_numbers' => $episodes, 'email_when_ready' => $email && $server->type->can(ChecksRequestPlayback::class), 'cost' => $cost, 'status' => 'queued',
