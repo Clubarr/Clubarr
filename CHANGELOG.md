@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.17.0-beta
+
 - Show request errors at the failing step and let members verify whether a submission was saved before retrying.
 
 ## 0.16.0-beta
