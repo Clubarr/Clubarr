@@ -4,16 +4,20 @@ namespace App\Providers\Filament;
 
 use App\Filament\Admin\NavigationGroup;
 use App\Http\Controllers\AdminAuditController;
+use App\Http\Controllers\AdminDecisionsController;
 use App\Http\Controllers\AdminInvitationController;
 use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\AdminMemberBatchController;
 use App\Http\Controllers\AdminMemberController;
 use App\Http\Controllers\AdminServerToolsController;
+use App\Http\Controllers\AdminTicketController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\StudioConnectionsController;
 use App\Http\Controllers\StudioController;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireAdminTwoFactor;
+use App\Models\ExtensionRequest;
+use App\Models\Ticket;
 use App\Support\AdminRole;
 use Filament\Actions\Action;
 use Filament\Navigation\NavigationItem;
@@ -47,6 +51,12 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(10)->url(fn () => route('filament.admin.studio.members')),
                 NavigationItem::make('studio-invitations')->label(fn () => __('Invitations'))->icon('heroicon-o-ticket')->group(NavigationGroup::Members)
                     ->sort(20)->url(fn () => route('filament.admin.studio.invitations')),
+                NavigationItem::make('studio-extensions')->label(fn () => __('More time'))->icon('heroicon-o-clock')->group(NavigationGroup::Members)
+                    ->sort(25)->badge(fn () => ExtensionRequest::where('status', 'pending')->count() ?: null, 'warning')->url(fn () => route('filament.admin.studio.extensions')),
+                NavigationItem::make('studio-tickets')->label(fn () => __('Tickets'))->icon('heroicon-o-chat-bubble-left-right')->group(NavigationGroup::Members)
+                    ->sort(30)->badge(fn () => Ticket::where('status', 'open')->count() ?: null, 'warning')->url(fn () => route('filament.admin.studio.tickets')),
+                NavigationItem::make('studio-wishes')->label(fn () => __('Wishes'))->icon('heroicon-o-star')->group(NavigationGroup::Community)
+                    ->sort(40)->url(fn () => route('filament.admin.studio.wishes')),
                 NavigationItem::make('studio-media-servers')->label(fn () => __('Media servers'))->icon('heroicon-o-server-stack')->group(NavigationGroup::Servers)
                     ->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.servers')),
                 NavigationItem::make('audit-log')->label(fn () => __('Log'))->icon('heroicon-o-clipboard-document-list')
@@ -63,6 +73,16 @@ class AdminPanelProvider extends PanelProvider
                     Route::redirect('/overview/invitations', '/admin/invitations');
                     Route::get('/management', [AdminManagementController::class, 'show'])->name('studio.management');
                     Route::get('/audit-logs', [AdminAuditController::class, 'show'])->name('studio.audit');
+                    Route::get('/tickets', [AdminTicketController::class, 'index'])->name('studio.tickets');
+                    Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('studio.tickets.show');
+                    Route::post('/tickets/{ticket}/reply', [AdminTicketController::class, 'reply'])->middleware('throttle:10,1,admin-ticket-reply')->name('studio.tickets.reply');
+                    Route::patch('/tickets/{ticket}', [AdminTicketController::class, 'update'])->name('studio.tickets.update');
+                    Route::post('/tickets/{ticket}/state', [AdminTicketController::class, 'state'])->name('studio.tickets.state');
+                    Route::get('/extension-requests', [AdminDecisionsController::class, 'extensions'])->name('studio.extensions');
+                    Route::post('/extension-requests/{extension}', [AdminDecisionsController::class, 'decideExtension'])->middleware('throttle:15,1,admin-extension')->name('studio.extensions.decide');
+                    Route::get('/wishes', [AdminDecisionsController::class, 'wishes'])->name('studio.wishes');
+                    Route::post('/wishes/{wish}', [AdminDecisionsController::class, 'decideWish'])->middleware('throttle:15,1,admin-wish')->name('studio.wishes.decide');
+                    Route::delete('/wishes/{wish}', [AdminDecisionsController::class, 'removeWish'])->name('studio.wishes.remove');
                     Route::get('/users', [StudioController::class, 'members'])->name('studio.members');
                     Route::redirect('/users/manage', '/admin/users');
                     Route::get('/users/create', [AdminMemberController::class, 'legacy']);

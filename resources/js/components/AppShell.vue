@@ -10,6 +10,7 @@ const nav = computed(() => admin.value
         { key: 'overview', label: 'Overview', icon: Gauge, url: props.urls.overview, inertia: true },
         { key: 'invitations', label: 'Invitations', icon: Ticket, url: props.urls.invitations, inertia: true },
         { key: 'members', label: 'Members', icon: Users, url: props.urls.members, inertia: true },
+        { key: 'admin-tickets', label: 'Support', icon: MessagesSquare, url: props.urls.adminTickets, inertia: true },
         ...(props.urls.servers ? [{ key: 'servers', label: 'Media servers', icon: Server, url: props.urls.servers, inertia: true }] : []),
         ...(props.urls.integrations ? [{ key: 'integrations', label: 'Integrations', icon: Plug, url: props.urls.integrations, inertia: true }] : []),
         ...(props.urls.requestSettings ? [{ key: 'request-settings', label: 'Request settings', icon: Sparkles, url: props.urls.requestSettings, inertia: true }] : []),
@@ -28,6 +29,11 @@ const nav = computed(() => admin.value
         ...(props.viewer.admin ? [{ key: 'overview', label: 'Admin', icon: PanelsTopLeft, url: props.urls.overview, inertia: true }] : []),
     ]);
 const page = usePage();
+const activeNav = computed(() => {
+    if (['admin-extensions', 'admin-wishes'].includes(props.current)) return 'admin-tickets';
+    if (['devices', 'invite'].includes(props.current)) return 'access';
+    return props.current;
+});
 const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase());
 </script>
 
@@ -43,7 +49,7 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
             </Link>
             <nav aria-label="Main navigation">
                 <component :is="item.inertia ? Link : 'a'" v-for="item in nav" :key="item.key" :href="item.url"
-                    class="nav-link" :aria-current="item.key === (['devices', 'invite'].includes(current) ? 'access' : current) ? 'page' : undefined">
+                    class="nav-link" :aria-current="item.key === activeNav ? 'page' : undefined">
                     <component :is="item.icon" :size="18" /> <span>{{ item.label }}</span>
                 </component>
             </nav>

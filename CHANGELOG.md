@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move support tickets, access extension requests and member wishes to Vue.
+
 ## 0.6.0-beta
 
 - Finish moving member administration to Vue, including batch actions, CSV export, password resets and linking existing server accounts.

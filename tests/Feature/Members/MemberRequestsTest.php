@@ -4,8 +4,6 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\ExtensionRequests\Pages\ListExtensionRequests;
-use App\Filament\Admin\Resources\Tickets\Pages\ViewTicket;
 use App\Models\ExtensionRequest;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -15,15 +13,12 @@ use App\Notifications\MemberNote;
 use App\Notifications\WeeklyNew;
 use App\Services\SiteSettings;
 use App\Services\Tickets;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class MemberRequestsTest extends TestCase
@@ -56,8 +51,7 @@ class MemberRequestsTest extends TestCase
 
     private function asAdmin(): void
     {
-        $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
+        $this->actingAs($this->admin)->flushSession();
     }
 
     public function test_a_member_asks_for_more_time_once_and_an_admin_approves(): void
@@ -69,7 +63,11 @@ class MemberRequestsTest extends TestCase
 
         $this->asAdmin();
         $request = ExtensionRequest::sole();
-        Livewire::test(ListExtensionRequests::class)->callAction(TestAction::make('approve')->table($request), ['days' => 30]);
+        $url = '/admin/extension-requests';
+        $this->studio($url, 'AdminDecisions')->assertJsonPath('props.records.data.0.note', 'Please!');
+        $this->from($url)->post($url.'/'.$request->id, ['decision' => 'approved', 'days' => 30])->assertRedirect($url);
+        // Returning to a stale review must not grant the extension twice.
+        $this->from($url)->post($url.'/'.$request->id, ['decision' => 'approved', 'days' => 30])->assertRedirect($url);
 
         $this->assertTrue($this->anna->fresh()->access_expires_at->between(now()->addDays(34), now()->addDays(36)));
         Notification::assertSentTo($this->anna, MemberNote::class);
@@ -89,9 +87,20 @@ class MemberRequestsTest extends TestCase
         $this->assertSame([$this->server->id, 'open'], [$ticket->media_server_id, $ticket->status]);
 
         $this->asAdmin();
-        Livewire::test(ViewTicket::class, ['record' => $ticket->id])->callAction('answer', ['body' => 'Fixed it, try again'])->assertHasNoActionErrors();
+        $url = '/admin/tickets/'.$ticket->id;
+        $this->studio('/admin/tickets', 'AdminTickets')->assertJsonPath('props.tickets.data.0.id', $ticket->id);
+        $this->studio($url, 'AdminTicket')->assertJsonPath('props.messages.data.0.body', 'Spinner forever');
+        $this->from($url)->patch($url, ['category' => 'playback', 'priority' => 'high', 'assigned_to' => $this->anna->id])
+            ->assertSessionHasErrors('assigned_to');
+        $this->patch($url, ['category' => 'playback', 'priority' => 'high'])->assertRedirect($url);
+        $this->assertSame('high', $ticket->fresh()->priority);
+        $this->post($url.'/reply', ['body' => 'Fixed it, try again'])->assertRedirect($url);
         Notification::assertSentTo($this->anna, MemberNote::class);
         $this->assertSame(['answered', $this->admin->id], [$ticket->fresh()->status, $ticket->fresh()->assigned_to]);
+        $this->post($url.'/state', ['close' => true])->assertRedirect($url);
+        $this->assertSame('closed', $ticket->fresh()->status);
+        $this->post($url.'/state', ['close' => false])->assertRedirect($url);
+        $this->assertSame('open', $ticket->fresh()->status);
 
         $this->asMember();
         $this->studio('/help', 'MemberHelp')->assertJsonPath('props.tickets.0.messages.1.body', 'Fixed it, try again');

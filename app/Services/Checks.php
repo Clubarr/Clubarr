@@ -5,10 +5,8 @@ namespace App\Services;
 use App\Filament\Admin\Pages\MailSettings;
 use App\Filament\Admin\Pages\Settings;
 use App\Filament\Admin\Resources\AccessRequests\AccessRequestResource;
-use App\Filament\Admin\Resources\ExtensionRequests\ExtensionRequestResource;
 use App\Filament\Admin\Resources\Invitations\InvitationResource;
 use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
-use App\Filament\Admin\Resources\Tickets\TicketResource;
 use App\Models\AccessRequest;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
@@ -75,8 +73,8 @@ class Checks
         }
         $pending = [
             [AccessRequest::where('status', 'pending')->count(), __('applications'), AccessRequestResource::getUrl()],
-            [ExtensionRequest::where('status', 'pending')->count(), __('requests for more time'), ExtensionRequestResource::getUrl()],
-            [Ticket::where('status', 'open')->count(), __('tickets waiting for an answer'), TicketResource::getUrl()],
+            [ExtensionRequest::where('status', 'pending')->count(), __('requests for more time'), route('filament.admin.studio.extensions')],
+            [Ticket::where('status', 'open')->count(), __('tickets waiting for an answer'), route('filament.admin.studio.tickets')],
             [Invitation::where('awaiting_approval', true)->whereNull('revoked_at')->count(), __('invitations waiting for approval'), InvitationResource::getUrl()],
         ];
         foreach ($pending as [$count, $what, $url]) {

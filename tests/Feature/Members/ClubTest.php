@@ -4,7 +4,6 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\Wishes\Pages\ListWishes;
 use App\Models\MediaServer;
 use App\Models\PushSubscription;
 use App\Models\ServerAccount;
@@ -16,14 +15,12 @@ use App\Notifications\MonthlyReportMail;
 use App\Services\MemberRequests;
 use App\Services\SiteSettings;
 use App\Services\WebPush;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class ClubTest extends TestCase
@@ -76,8 +73,9 @@ class ClubTest extends TestCase
         $this->post('/wishes/'.$wish->id.'/vote', ['on' => true])->assertRedirect('/wishes');
 
         $this->as($this->admin, 'admin');
-        Livewire::test(ListWishes::class)->assertCanSeeTableRecords([$wish])
-            ->callAction(TestAction::make('added')->table($wish), ['answer' => 'In the Films library']);
+        $url = '/admin/wishes';
+        $this->studio($url, 'AdminDecisions')->assertJsonPath('props.records.data.0.votes', 2);
+        $this->from($url)->post($url.'/'.$wish->id, ['decision' => 'added', 'answer' => 'In the Films library'])->assertRedirect($url);
         $this->assertSame('added', $wish->fresh()->status);
         Notification::assertSentTo([$this->anna, $this->bo], MemberNote::class);
 
