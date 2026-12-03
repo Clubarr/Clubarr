@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.0-beta
+
 - Finish moving member administration to Vue, including batch actions, CSV export, password resets and linking existing server accounts.
 
 ## 0.5.0-beta
