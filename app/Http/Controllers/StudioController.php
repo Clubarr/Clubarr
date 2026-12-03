@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AccountStatus;
+use App\Enums\ServerType;
 use App\Integrations\Discord;
 use App\Models\Announcement;
 use App\Models\Invitation;
@@ -31,32 +32,50 @@ use Inertia\Response;
 
 class StudioController
 {
-    public function member(Request $request): Response
+    public function member(Request $request, MediaRequests $requests): Response
     {
         /** @var User $member */
         $member = $request->user();
         app(AccessManager::class)->refreshMemberPending($member);
 
-        $hasAccess = $member->hasActiveAccess();
-        $accounts = $member->serverAccounts()->with('mediaServer')->orderBy('id')->get()->map(
-            fn (ServerAccount $account) => [
-                'id' => $account->id,
-                'name' => $account->mediaServer->name,
-                'type' => $account->mediaServer->type->label(),
-                'username' => $account->remote_username,
-                'status' => $account->status->value,
-                'label' => $account->status->label(),
-                'watch' => $account->status === AccountStatus::Active && $account->mediaServer->is_enabled && $hasAccess
-                    ? $account->mediaServer->watchUrl() : null,
-            ],
-        );
+        $layout = StudioLayout::for($member, 'home');
+        $canWatch = $member->disabled_at === null && ! $member->hasAccessExpired();
+        $serverAccounts = $member->serverAccounts()->with('mediaServer')->orderBy('id')->get();
+        $accounts = $serverAccounts->map(function (ServerAccount $account) use ($canWatch, $layout): array {
+            $server = $account->mediaServer;
+            $state = match (true) {
+                ! $canWatch, $account->status === AccountStatus::Disabled => 'inactive',
+                ! $server->is_enabled => 'unavailable',
+                default => $account->status->value,
+            };
 
-        return Inertia::render('MemberHome', StudioLayout::for($member, 'home') + [
+            return [
+                'id' => $account->id,
+                'name' => $server->name,
+                'type' => $server->type->label(),
+                'kind' => $server->type->value,
+                'username' => $account->remote_username,
+                'status' => $state,
+                'watch' => $state === 'active' ? $server->watchUrl() : null,
+                'setup' => $layout['urls']['access'].'#server-'.$account->id,
+            ];
+        })->sortBy(fn (array $account) => match ($account['status']) {
+            'pending' => 0, 'active' => 1, default => 2,
+        })->values();
+        $requestAccess = $layout['urls']['requests'] !== null;
+
+        return Inertia::render('MemberHome', $layout + [
             'accounts' => $accounts,
             'expires' => $member->access_expires_at?->translatedFormat('j M Y'),
+            'expired' => $member->hasAccessExpired(),
+            'requestQuota' => $requestAccess ? [
+                'limit' => $member->request_limit, 'remaining' => $requests->remaining($member),
+                'canSubmit' => $canWatch && $serverAccounts->contains('status', AccountStatus::Active),
+            ] : null,
+            'recentRequests' => $requestAccess ? Inertia::defer(fn () => $requests->recent($member, 3)) : null,
             'announcements' => Announcement::bannersFor($member)->map->only(['id', 'title', 'body']),
             'maintenance' => Maintenance::upcoming()->filter(
-                fn (Maintenance $entry) => $entry->media_server_id === null || $member->serverAccounts->contains('media_server_id', $entry->media_server_id),
+                fn (Maintenance $entry) => $entry->media_server_id === null || $serverAccounts->contains('media_server_id', $entry->media_server_id),
             )->map(fn (Maintenance $entry) => ['id' => $entry->id, 'description' => $entry->describe(), 'note' => $entry->note])->values(),
         ]);
     }
@@ -66,21 +85,30 @@ class StudioController
         /** @var User $member */
         $member = $request->user();
         $available = $history->available($member);
+        $types = $member->serverAccounts()->with('mediaServer')->get()->groupBy(fn (ServerAccount $account) => $account->mediaServer->type->value)
+            ->map(function ($accounts, string $type) {
+                $server = $accounts->first()->mediaServer;
+
+                return ['id' => $type, 'name' => $accounts->count() === 1 ? $server->name : __('All :type servers', ['type' => ServerType::from($type)->label()])];
+            });
+        $type = $request->string('server')->value();
+        $type = $types->has($type) ? $type : null;
 
         return Inertia::render('MemberStats', StudioLayout::for($member, 'stats') + [
             'available' => $available,
-            'numbers' => $available ? Inertia::defer(function () use ($history, $member): array {
-                $periods = $history->overview($member);
+            'serverOptions' => $types->values(),
+            'selectedServer' => $type,
+            'numbers' => $available ? Inertia::defer(function () use ($history, $member, $type): array {
+                $periods = $history->overview($member, $type);
                 $year = $periods['year'];
                 $day = array_search(max($year['weekdays']), $year['weekdays'], true);
                 $hour = array_search(max($year['hours_of_day']), $year['hours_of_day'], true);
-                $summary = [
+                $numbers = array_map(fn (array $period) => array_intersect_key($period, array_flip(['hours', 'plays', 'days', 'platforms', 'titles', 'recent'])), $periods);
+                $numbers['year'] += [
                     'firstDate' => $year['first'] === null ? null : Carbon::createFromTimestamp($year['first'])->translatedFormat('j F Y'),
                     'favouriteDay' => $day === false ? null : Carbon::now()->startOfWeek(Carbon::MONDAY)->addDays($day - 1)->translatedFormat('l'),
                     'favouriteHour' => $hour === false ? null : sprintf('%02d:00', $hour),
                 ];
-                $numbers = array_map(fn (array $period) => array_intersect_key($period, array_flip(['hours', 'plays', 'days', 'hours_of_day', 'platforms', 'titles'])), $periods);
-                $numbers['year'] += $summary;
 
                 return $numbers;
             }) : null,

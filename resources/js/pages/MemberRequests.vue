@@ -1,8 +1,10 @@
 <script setup>
 import { Deferred, router, useForm, usePage } from '@inertiajs/vue3';
 import { Clapperboard, Search, Sparkles } from 'lucide-vue-next';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import { focusFragment } from '../support/focusFragment.js';
+import { requestStates as states } from '../support/requestStates.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
@@ -23,12 +25,10 @@ const selectedEpisodes = ref([]);
 const dialog = ref(null);
 const selectedTitle = ref(null);
 const season = computed(() => quote.value?.seasons.find(entry => entry.number === selectedSeason.value));
-const cost = computed(() => selectedTitle.value?.type === 'tv' ? selectedEpisodes.value.length : season.value?.cost ?? null);
-const states = {
-    available: 'On the server', partial: 'Partly available', processing: 'Coming',
-    requested: 'Requested', pending: 'Awaiting approval', approved: 'Coming', declined: 'Declined',
-    queued: 'Queued', expired: 'Deadline reached', cancelled: 'Cancelled',
-};
+const cost = computed(() => !selectedTitle.value ? null : !direct.value ? 1 :
+    selectedTitle.value.type === 'tv' ? selectedEpisodes.value.length : season.value?.cost ?? null);
+let quoteRequest;
+onMounted(() => focusFragment(/^history-heading$/));
 
 watch(season, value => { selectedEpisodes.value = [...(value?.episodes ?? [])]; });
 watch(() => props.search, value => { query.value = value; });
@@ -43,10 +43,6 @@ function searchCatalog(target = props.target, type = props.type) {
 }
 
 async function startRequest(title) {
-    if (!direct.value) {
-        submitRequest(title);
-        return;
-    }
     selectedTitle.value = title;
     quote.value = null;
     quoteError.value = '';
@@ -54,21 +50,30 @@ async function startRequest(title) {
     form.clearErrors();
     await nextTick();
     dialog.value.showModal();
+    if (!direct.value) return;
 
+    quoteRequest?.abort();
+    const request = new AbortController();
+    quoteRequest = request;
     try {
         const url = new URL(props.quoteUrl, window.location.origin);
         url.search = new URLSearchParams({ target: props.target, type: title.type, tmdb: title.tmdb });
-        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
         const data = await response.json();
-        if (selectedTitle.value?.tmdb !== title.tmdb || selectedTitle.value?.type !== title.type) return;
+        if (request.signal.aborted) return;
         if (!response.ok) throw new Error(data.message);
         quote.value = data;
         selectedSeason.value = data.seasons[0]?.number ?? null;
     } catch (error) {
-        if (selectedTitle.value?.tmdb === title.tmdb && selectedTitle.value?.type === title.type) {
+        if (!request.signal.aborted) {
             quoteError.value = error instanceof Error ? error.message : 'Availability could not be checked.';
         }
     }
+}
+
+function closeRequest() {
+    quoteRequest?.abort();
+    selectedTitle.value = null;
 }
 
 function submitRequest(title) {
@@ -87,6 +92,13 @@ function submitRequest(title) {
     <AppShell title="Requests" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <div><h1>Requests</h1><p class="muted request-intro">Find a film or series and see where your requests stand.</p></div>
+            <div class="surface request-allowance">
+                <template v-if="canSubmit">
+                    <strong>{{ remaining === null ? 'Unlimited' : remaining }}</strong>
+                    <span class="muted">{{ remaining === null ? 'requests' : `remaining this week${targets.length ? ' across all servers' : ''}` }}</span>
+                </template>
+                <span v-else class="muted">Activate media access to send requests.</span>
+            </div>
         </header>
         <section class="surface section" aria-labelledby="catalog-heading">
             <h2 id="catalog-heading"><Search :size="19" /> Search the catalogue</h2>
@@ -108,10 +120,6 @@ function submitRequest(title) {
                 <input id="catalog-query" v-model="query" type="search" maxlength="100" :placeholder="direct ? (type === 'tv' ? 'Series title' : 'Film title') : 'Film or series title'">
                 <button class="button primary" :disabled="searching">Search</button>
             </form>
-            <p class="muted">
-                {{ !canSubmit ? 'An active membership is required to send requests.' :
-                    remaining === null ? 'Unlimited requests.' : `${remaining} remaining this week${targets.length ? ' across all servers' : ''}.` }}
-            </p>
             <p v-if="page.flash.requestCreated" class="request-message" role="status">{{ page.flash.requestCreated }}</p>
             <p v-if="error" class="request-message request-error" role="alert">{{ error }}</p>
         </section>
@@ -134,14 +142,14 @@ function submitRequest(title) {
                         </div>
                         <span v-if="title.state !== 'none'" class="pill" :class="{ good: title.state === 'available' }">{{ states[title.state] }}</span>
                         <button v-else-if="canSubmit && remaining !== 0" class="button secondary" :disabled="form.processing"
-                            :aria-label="`Request ${title.title}`" @click="startRequest(title)">{{ direct ? 'Check availability' : 'Request' }}</button>
+                            :aria-label="`Request ${title.title}`" @click="startRequest(title)">{{ direct ? (title.type === 'tv' ? 'Choose episodes' : 'Check availability') : 'Review request' }}</button>
                     </article>
                 </div>
             </Deferred>
         </section>
 
         <section class="surface section" aria-labelledby="history-heading">
-            <h2 id="history-heading"><Sparkles :size="19" /> My requests</h2>
+            <h2 id="history-heading" tabindex="-1"><Sparkles :size="19" /> My requests</h2>
             <Deferred data="history">
                 <template #fallback><p class="muted" role="status">Loading requests…</p></template>
                 <ul v-if="history.length" class="lines">
@@ -158,11 +166,15 @@ function submitRequest(title) {
                 <p v-else class="muted">Your submitted requests will appear here.</p>
             </Deferred>
         </section>
-        <dialog ref="dialog" class="surface editor" aria-labelledby="request-confirmation" @close="selectedTitle = null">
+        <dialog ref="dialog" class="surface editor" aria-labelledby="request-confirmation" @close="closeRequest">
             <form v-if="selectedTitle" @submit.prevent="submitRequest(selectedTitle)">
                 <h2 id="request-confirmation">{{ selectedTitle.title }}</h2>
-                <p class="muted">{{ destination?.name }}</p>
-                <p v-if="quoteError" class="request-error" role="alert">{{ quoteError }}</p>
+                <p class="muted">{{ destination?.name ?? 'Seerr' }}</p>
+                <p v-if="!direct">
+                    <strong>Uses 1 request</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template>
+                    <template v-if="selectedTitle.type === 'tv'">. Sends the whole series to Seerr.</template>
+                </p>
+                <p v-else-if="quoteError" class="request-error" role="alert">{{ quoteError }}</p>
                 <p v-else-if="!quote" class="muted" role="status">Checking availability…</p>
                 <p v-else-if="!quote.seasons.length" class="muted">There is nothing to request. The title may already be available or in progress.</p>
                 <template v-else>
@@ -179,7 +191,7 @@ function submitRequest(title) {
                             <input v-model="selectedEpisodes" type="checkbox" :value="episode"> Episode {{ episode }}
                         </label>
                     </fieldset>
-                    <p><strong>Uses {{ cost }} of your requests</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template></p>
+                    <p aria-live="polite"><strong>{{ cost ? `Uses ${cost} ${cost === 1 ? 'request' : 'requests'}` : 'Select episodes to continue' }}</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template></p>
                     <p v-if="remaining !== null && cost > remaining" class="request-error">Your remaining quota is too low for this request.</p>
                 </template>
                 <p v-if="error" class="request-error" role="alert">{{ error }}</p>
@@ -191,3 +203,8 @@ function submitRequest(title) {
         </dialog>
     </AppShell>
 </template>
+
+<style scoped>
+.request-allowance { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem; padding: .65rem .85rem; }
+.request-allowance strong { font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+</style>

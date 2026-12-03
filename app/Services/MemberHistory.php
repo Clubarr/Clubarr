@@ -82,17 +82,60 @@ class MemberHistory
     }
 
     /** @return array{month: array<string, mixed>, year: array<string, mixed>} */
-    public function overview(User $user): array
+    public function overview(User $user, ?string $type = null): array
     {
         try {
             $year = $this->yearPlays($user);
         } catch (Throwable) {
             $year = [];
         }
-        $monthAgo = now()->subDays(30)->getTimestamp();
+        $yearStart = now()->subDays(364)->startOfDay()->getTimestamp();
+        $year = array_values(array_filter($year, fn (array $play) => (strtotime((string) ($play['started_at'] ?? '')) ?: 0) >= $yearStart
+            && ($type === null || strtolower((string) ($play['server_type'] ?? '')) === $type)));
+        $monthAgo = now()->subDays(29)->startOfDay()->getTimestamp();
         $month = array_values(array_filter($year, fn (array $play) => (strtotime((string) ($play['started_at'] ?? '')) ?: 0) >= $monthAgo));
 
-        return ['month' => Watching::summarize($month, 30), 'year' => Watching::summarize($year, 30)];
+        return ['month' => $this->period($month, 30), 'year' => $this->period($year, 365)];
+    }
+
+    /** @param list<array<string, mixed>> $plays */
+    private function period(array $plays, int $days): array
+    {
+        $summary = Watching::summarize(array_map(function (array $play): array {
+            $device = trim((string) ($play['device'] ?? ''));
+            if ($device !== '') {
+                $play['platform'] = $device;
+            }
+
+            return $play;
+        }, $plays), $days);
+        if ($days > 30) {
+            $months = [];
+            foreach (array_keys($summary['days']) as $date) {
+                $months[substr($date, 0, 7)] = 0.0;
+            }
+            foreach ($plays as $play) {
+                $month = date('Y-m', strtotime((string) $play['started_at']) ?: 0);
+                if (isset($months[$month])) {
+                    $months[$month] += max(0, (int) ($play['duration_ms'] ?? $play['watched_ms'] ?? 0)) / 3600000;
+                }
+            }
+            $summary['days'] = array_map(fn (float $hours) => round($hours, 1), $months);
+        }
+        $summary['recent'] = collect($plays)->sortByDesc(fn (array $play) => strtotime((string) ($play['started_at'] ?? '')) ?: 0)
+            ->map(function (array $play): array {
+                $title = (string) ($play['media_title'] ?? '');
+                $show = ($play['media_type'] ?? '') === 'episode' ? (string) ($play['show_title'] ?? '') : '';
+                $at = strtotime((string) ($play['started_at'] ?? ''));
+
+                return [
+                    'title' => $show !== '' && $show !== $title ? implode(' · ', array_filter([$show, $title])) : $title,
+                    'device' => (string) ($play['device'] ?? $play['player'] ?? $play['platform'] ?? ''),
+                    'date' => $at ? now()->setTimestamp($at)->translatedFormat('j M Y, H:i') : null,
+                ];
+            })->filter(fn (array $entry) => $entry['title'] !== '')->take(6)->values()->all();
+
+        return $summary;
     }
 
     /** @return array{hours7: float, hours30: float, plays30: int, top: ?string}|null */

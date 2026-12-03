@@ -116,9 +116,9 @@ class Requests
     }
 
     /** @return list<array> the member's recent requests with title and status */
-    public function recent(User $user): array
+    public function recent(User $user, int $limit = 20): array
     {
-        $direct = $user->mediaRequests()->whereNotNull('arr_title_id')->latest('created_at')->latest('id')->limit(20)->get()
+        $direct = $user->mediaRequests()->whereNotNull('arr_title_id')->latest('created_at')->latest('id')->limit($limit)->get()
             ->map(fn (MediaRequest $request) => [
                 'key' => 'arr-'.$request->id, 'title' => $request->title, 'status' => $request->status,
                 'server' => $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
@@ -131,7 +131,7 @@ class Requests
         }
         $mine = $user->mediaRequests()->whereNull('arr_title_id')->latest('created_at')->limit(20)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
         try {
-            $rows = $this->seerr->requestsOf($this->seerrUser($user));
+            $rows = $this->seerr->requestsOf($this->seerrUser($user), $limit);
             foreach ($rows as $index => &$row) {
                 $row['title'] = $mine[$row['type'].$row['tmdb']]->title ?? ($this->seerr->title($row['type'], $row['tmdb'])['title'] ?? '#'.$row['tmdb']);
                 $row['key'] = 'seerr-'.$index;
@@ -141,6 +141,6 @@ class Requests
             return $direct;
         }
 
-        return collect([...$direct, ...$rows])->sortByDesc('date')->take(20)->values()->all();
+        return collect([...$direct, ...$rows])->sortByDesc('date')->take($limit)->values()->all();
     }
 }

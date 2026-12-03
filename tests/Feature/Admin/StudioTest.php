@@ -231,8 +231,34 @@ class StudioTest extends TestCase
         $this->actingAs($member)->withHeaders($headers)->get('/my-stats')->assertOk()
             ->assertJsonPath('props.numbers.month.titles.0.title', 'My film')
             ->assertJsonPath('props.numbers.month.hours', 1)
+            ->assertJsonPath('props.numbers.month.recent.0.title', 'My film')
+            ->assertJsonPath('props.numbers.month.recent.0.device', 'TV')
             ->assertJsonMissingPath('props.numbers.year.people')
             ->assertDontSee('Private film');
+    }
+
+    public function test_member_statistics_filter_by_the_members_media_server_types(): void
+    {
+        $this->admin();
+        $member = User::factory()->create();
+        foreach ([ServerType::Plex, ServerType::Silo] as $type) {
+            $server = MediaServer::create(['name' => $type->label(), 'url' => 'https://server.example.test', 'api_key' => 'not-in-browser', 'type' => $type]);
+            $member->serverAccounts()->create(['media_server_id' => $server->id, 'status' => AccountStatus::Active]);
+        }
+        app(SiteSettings::class)->set(['tracearr_url' => 'http://tracearr.test', 'tracearr_api_key' => 'test-key']);
+        $member->serverAccounts()->update(['remote_username' => 'watcher']);
+        $play = ['username' => 'watcher', 'started_at' => now()->toIso8601String(), 'duration_ms' => 3600000, 'media_type' => 'movie'];
+        Cache::put('clubarr:watch:year', [
+            $play + ['server_type' => 'plex', 'media_title' => 'Plex title'],
+            $play + ['server_type' => 'silo', 'media_title' => 'Silo title'],
+            ['username' => 'another-user', 'server_type' => 'silo', 'media_title' => 'Another title'] + $play,
+        ]);
+        $this->actingAs($member);
+        $this->studio('/my-stats?server=silo', 'MemberStats')->assertJsonPath('props.selectedServer', 'silo')
+            ->assertJsonCount(2, 'props.serverOptions')->assertDontSee('test-key');
+        $this->studio('/my-stats?server=silo', 'MemberStats', 'numbers')->assertJsonPath('props.numbers.month.plays', 1)
+            ->assertJsonPath('props.numbers.month.recent.0.title', 'Silo title')->assertDontSee('Plex title')->assertDontSee('Another title');
+        $this->studio('/my-stats?server=emby', 'MemberStats')->assertJsonPath('props.selectedServer', null);
     }
 
     public function test_member_details_allow_profile_changes_but_protect_admin_roles_and_library_scope(): void

@@ -1,9 +1,10 @@
 <script setup>
 import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, Clapperboard, Play } from 'lucide-vue-next';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import AccessHighlights from '../components/AccessHighlights.vue';
+import { focusFragment } from '../support/focusFragment.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, summary: Object, expired: Boolean,
@@ -24,6 +25,7 @@ const title = computed(() => ({
     extension: 'Ask for more time',
 })[mode.value]);
 const renew = useForm({});
+onMounted(() => focusFragment(/^server-\d+$/));
 
 async function open(which, account = null) {
     selected.value = account;
@@ -74,7 +76,7 @@ function attendance(event) {
         <section>
             <div class="section-heading"><h2>Your servers</h2></div>
             <div v-if="accounts.length" class="member-grid">
-                <article v-for="account in accounts" :key="account.id" class="surface member-card">
+                <article v-for="account in accounts" :id="`server-${account.id}`" :key="account.id" class="surface member-card" tabindex="-1">
                     <div class="server-mark"><Clapperboard :size="22" /></div>
                     <div>
                         <span class="muted">{{ account.type }}</span>
@@ -143,3 +145,8 @@ function attendance(event) {
         </dialog>
     </AppShell>
 </template>
+
+<style scoped>
+.member-card { scroll-margin-top: 1rem; }
+.member-card:focus, .member-card:target { outline: 2px solid var(--accent); outline-offset: 3px; }
+</style>

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Put media server access, setup actions and the request quota on the member home page.
+- Show the request cost before confirmation and add server-type filters and recent viewing to member statistics.
+
 ## 0.13.0-beta
 
 - Add members with existing media server access directly from Members.
