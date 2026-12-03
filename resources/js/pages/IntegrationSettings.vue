@@ -3,7 +3,7 @@ import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, connections: Array, selected: String, advancedUrl: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, connections: Array, selected: String, discordUrl: String });
 const page = usePage();
 const selection = ref(props.connections.some(connection => connection.id === props.selected) ? props.selected : props.connections[0].id);
 const connection = computed(() => props.connections.find(entry => entry.id === selection.value));
@@ -29,7 +29,7 @@ function save(test) {
     <AppShell title="Integrations" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <h1>Integrations</h1>
-            <a class="button secondary" :href="advancedUrl">Discord settings</a>
+            <Link class="button secondary" :href="discordUrl">Discord settings</Link>
         </header>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">

@@ -40,7 +40,7 @@ class StudioConnectionsController
                     'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),
                     'saveUrl' => route('filament.admin.studio.integrations.save', ['provider' => $id]),
                 ])->values(),
-            'advancedUrl' => route('filament.admin.pages.integrations'),
+            'discordUrl' => route('filament.admin.studio.discord'),
             'selected' => $request->string('provider')->value(),
         ]);
     }

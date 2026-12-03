@@ -16,6 +16,7 @@ use App\Http\Controllers\AdminOnboardingController;
 use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\AdminServerToolsController;
 use App\Http\Controllers\AdminStatisticsController;
+use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminTicketController;
 use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\MemberTwoFactorController;
@@ -26,6 +27,7 @@ use App\Http\Middleware\RequireAdminTwoFactor;
 use App\Models\AccessRequest;
 use App\Models\ExtensionRequest;
 use App\Models\Ticket;
+use App\Services\AlertChannels;
 use App\Services\Applications;
 use App\Support\AdminRole;
 use Filament\Actions\Action;
@@ -91,6 +93,12 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(40)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.wizard')),
                 NavigationItem::make('studio-checks')->label(fn () => __('Checks'))->icon('heroicon-o-check-badge')->group(NavigationGroup::System)
                     ->sort(5)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.checks')),
+                NavigationItem::make('studio-integrations')->label(fn () => __('Integrations'))->icon('heroicon-o-puzzle-piece')->group(NavigationGroup::System)
+                    ->sort(11)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.integrations')),
+                NavigationItem::make('studio-alerts')->label(fn () => __('Notifications'))->icon('heroicon-o-bell-alert')->group(NavigationGroup::System)
+                    ->sort(12)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.alerts')),
+                NavigationItem::make('studio-api-keys')->label(fn () => __('API keys'))->icon('heroicon-o-key')->group(NavigationGroup::System)
+                    ->sort(30)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.api-keys')),
                 NavigationItem::make('studio-front-page')->label(fn () => __('Front page'))->icon('heroicon-o-globe-alt')->group(NavigationGroup::Site)
                     ->sort(10)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.front-page')),
                 NavigationItem::make('studio-site-pages')->label(fn () => __('Pages'))->icon('heroicon-o-document-text')->group(NavigationGroup::Site)
@@ -207,6 +215,15 @@ class AdminPanelProvider extends PanelProvider
                     Route::post('/media-servers/new', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.save');
                     Route::get('/media-servers/{server}/connection', [StudioConnectionsController::class, 'editServer'])->name('studio.servers.edit');
                     Route::post('/media-servers/{server}/connection', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.update');
+                    Route::get('/integrations', [StudioConnectionsController::class, 'integrations'])->name('pages.integrations');
+                    Route::get('/integrations/discord', [AdminSystemController::class, 'discord'])->name('studio.discord');
+                    Route::post('/integrations/discord', [AdminSystemController::class, 'saveDiscord'])->middleware('throttle:10,1,admin-discord')->name('studio.discord.save');
+                    Route::get('/alerts', [AdminSystemController::class, 'alerts'])->name('studio.alerts');
+                    Route::post('/alerts', [AdminSystemController::class, 'saveAlerts'])->middleware('throttle:10,1,admin-alerts')->name('studio.alerts.save');
+                    Route::delete('/alerts/{channel}', [AdminSystemController::class, 'removeAlert'])->whereIn('channel', AlertChannels::NAMES)->name('studio.alerts.remove');
+                    Route::get('/api-keys', [AdminSystemController::class, 'apiKeys'])->name('studio.api-keys');
+                    Route::post('/api-keys', [AdminSystemController::class, 'issueKey'])->middleware('throttle:10,1,admin-api-keys')->name('studio.api-keys.create');
+                    Route::delete('/api-keys/{key}', [AdminSystemController::class, 'revokeKey'])->name('studio.api-keys.remove');
                     Route::get('/connections', [StudioConnectionsController::class, 'integrations'])->name('studio.integrations');
                     Route::post('/connections/{provider}', [StudioConnectionsController::class, 'saveIntegration'])
                         ->whereIn('provider', ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'])->middleware('throttle:20,1')->name('studio.integrations.save');

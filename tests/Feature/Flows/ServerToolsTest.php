@@ -4,7 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Pages\Integrations;
 use App\Filament\Admin\Pages\Settings;
 use App\Models\Invitation;
 use App\Models\MediaServer;
@@ -14,7 +13,6 @@ use App\Notifications\InvitationLink;
 use App\Services\PlexFinder;
 use App\Services\PlexLogin;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -224,9 +222,22 @@ class ServerToolsTest extends TestCase
         app(SiteSettings::class)->set(['tracearr_url' => 'http://tr.local', 'tracearr_api_key' => 'trr_pub_x']);
 
         Livewire::test(Settings::class)->assertSee(['General', 'Security', 'Mail', 'Waiting list']);
-        Livewire::test(Integrations::class)
-            ->assertDontSee('trr_pub_x')
-            ->callAction(TestAction::make('testTracearr')->schemaComponent('tracearr', 'form'))
-            ->assertNotified('Tracearr: OK (1 servers)');
+        $this->studio('/admin/integrations', 'IntegrationSettings')->assertDontSee('trr_pub_x');
+        $this->post('/admin/connections/tracearr', ['url' => 'http://tr.local', 'test' => true])
+            ->assertRedirect('/admin/connections?provider=tracearr')->assertInertiaFlash('notice', 'Connection works.');
+    }
+
+    public function test_discord_settings_can_register_commands_without_returning_secrets(): void
+    {
+        Http::preventStrayRequests()->fake(['discord.com/api/v10/applications/111/guilds/222/commands' => Http::response([])]);
+        $this->post('/admin/integrations/discord', [
+            'action' => 'register', 'discord_client_id' => '111', 'discord_guild_id' => '222',
+            'discord_client_secret' => 'admin-discord-secret', 'discord_bot_token' => 'admin-discord-token',
+        ])->assertRedirect('/admin/integrations/discord')->assertInertiaFlash('notice', 'The commands are on your Discord server.');
+        Http::assertSent(fn ($request) => $request->method() === 'PUT' && $request->header('Authorization') === ['Bot admin-discord-token']);
+        $this->studio('/admin/integrations/discord', 'AdminDiscordSettings')->assertDontSee('admin-discord-secret')->assertDontSee('admin-discord-token');
+        $this->post('/admin/integrations/discord', ['action' => 'save', 'discord_client_id' => 'invalid', 'discord_bot_token' => 'unsaved-secret'])
+            ->assertSessionHasErrors('discord_client_id');
+        $this->assertNull(session()->getOldInput('discord_bot_token'));
     }
 }

@@ -3,6 +3,7 @@
 use App\Http\Middleware\RequireSetup;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ShowLandingPage;
+use App\Services\SiteSettings;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -29,7 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['token', 'code', 'existing_password', 'api_key']);
+        $exceptions->dontFlash(['token', 'code', 'existing_password', 'api_key', ...SiteSettings::SECRET]);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

@@ -3,16 +3,13 @@
 namespace Tests\Feature\Integrations;
 
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\ApiKeys\Pages\ManageApiKeys;
 use App\Models\ApiKey;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\InvitationMaker;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class ApiTest extends TestCase
@@ -72,14 +69,27 @@ class ApiTest extends TestCase
 
     public function test_an_admin_makes_a_key_and_sees_it_once(): void
     {
-        Filament::setCurrentPanel('admin');
         $this->actingAs($this->admin);
-        Livewire::test(ManageApiKeys::class)->callAction('create', ['name' => 'Home Assistant'])->assertHasNoActionErrors();
+        $this->post('/admin/api-keys', ['name' => 'Home Assistant', 'can_invite' => false])
+            ->assertRedirect('/admin/api-keys')->assertInertiaFlash('newApiKey');
 
         $key = ApiKey::sole();
-        $token = session('clubarr.api_key');
+        $first = $this->studio('/admin/api-keys', 'AdminApiKeys');
+        $token = $first->json('flash.newApiKey');
         $this->assertIsString($token);
         $this->assertSame(hash('sha256', $token), $key->token_hash);
         $this->assertFalse($key->can_invite);
+        $this->assertStringNotContainsString($key->token_hash, (string) $first->getContent());
+        $this->studio('/admin/api-keys', 'AdminApiKeys')->assertDontSee($token);
+
+        $moderator = User::create(['name' => 'Moderator', 'email' => 'moderator@example.com', 'password' => 'Moderator-pass-1']);
+        $moderator->forceFill(['is_admin' => true, 'admin_role' => 'moderator'])->save();
+        $this->flushSession();
+        $this->actingAs($moderator)->post('/admin/api-keys', ['name' => 'Blocked', 'can_invite' => true])->assertForbidden();
+        $this->delete('/admin/api-keys/'.$key->id)->assertForbidden();
+
+        $this->flushSession();
+        $this->actingAs($this->admin)->delete('/admin/api-keys/'.$key->id)->assertRedirect('/admin/api-keys');
+        $this->getJson('/api/v1/status', ['Authorization' => 'Bearer '.$token])->assertUnauthorized();
     }
 }

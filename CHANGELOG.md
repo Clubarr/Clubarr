@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+## 0.11.0-beta
+
 - Move the front page editor, appearance, public pages and picture library to Vue.
+- Move integrations, admin notifications and API key management to Vue.
 
 ## 0.10.0-beta
 

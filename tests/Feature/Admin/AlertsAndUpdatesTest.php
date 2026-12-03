@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\ServerType;
-use App\Filament\Admin\Pages\Alerts;
 use App\Filament\Admin\Pages\EmailTexts;
 use App\Jobs\SendAdminAlert;
 use App\Models\MediaServer;
@@ -55,9 +54,8 @@ class AlertsAndUpdatesTest extends TestCase
     public function test_events_can_be_turned_off_one_by_one(): void
     {
         Queue::fake();
-        Livewire::test(Alerts::class)
-            ->fillForm(['alerts_webhook_url' => self::HOOK, 'alerts_events' => ['server_down']])
-            ->call('save')->assertHasNoFormErrors();
+        $this->post('/admin/alerts', ['alerts_webhook_url' => self::HOOK, 'events' => ['server_down'], 'test' => false])
+            ->assertRedirect('/admin/alerts')->assertSessionHasNoErrors();
 
         Audit::log('waitlist.joined');
         Queue::assertNothingPushed();
@@ -71,7 +69,7 @@ class AlertsAndUpdatesTest extends TestCase
         Queue::assertPushed(SendAdminAlert::class, fn ($job) => str_contains($job->text, 'Home'));
 
         // None chosen means none, not "all".
-        Livewire::test(Alerts::class)->fillForm(['alerts_events' => []])->call('save');
+        $this->post('/admin/alerts', ['events' => [], 'test' => false])->assertSessionHasNoErrors();
         $this->assertFalse(AdminAlerts::enabled('server_down'));
         $this->assertFalse(AdminAlerts::enabled('member_joined'));
     }
@@ -84,20 +82,21 @@ class AlertsAndUpdatesTest extends TestCase
         (new SendAdminAlert('@everyone hi'))->handle();
 
         Http::assertSent(fn ($r) => $r->url() === self::HOOK && $r['allowed_mentions'] === ['parse' => []]);
-        $this->assertStringNotContainsString('abcdefghijklmnop', Livewire::test(Alerts::class)->html());
+        $this->assertStringNotContainsString('abcdefghijklmnop', (string) $this->studio('/admin/alerts', 'AdminAlertSettings')->getContent());
     }
 
     public function test_each_channel_gets_its_own_alert_and_tokens_stay_out_of_the_page_and_the_log(): void
     {
         Queue::fake();
-        Livewire::test(Alerts::class)->fillForm([
+        $this->post('/admin/alerts', [
+            'events' => array_keys(AdminAlerts::EVENTS), 'test' => false,
             'alerts_ntfy_url' => 'https://ntfy.example.com/clubarr-secret-topic', 'alerts_ntfy_token' => 'tk_ntfy_secret',
             'alerts_telegram_token' => '123456:ABCdefGHIjklMNOpqrSTUvwxYZ0123456789', 'alerts_telegram_chat' => '-1001234567890',
             'alerts_gotify_url' => 'https://gotify.example.com', 'alerts_gotify_token' => 'gotify_secret',
             'alerts_hook_url' => 'https://hooks.example.com/in/clubarr', 'alerts_hook_secret' => 'hmac-secret',
-        ])->call('save')->assertHasNoFormErrors();
+        ])->assertRedirect('/admin/alerts')->assertSessionHasNoErrors();
         $this->assertSame(['ntfy', 'telegram', 'gotify', 'webhook'], AlertChannels::configured());
-        $html = Livewire::test(Alerts::class)->html();
+        $html = (string) $this->studio('/admin/alerts', 'AdminAlertSettings')->getContent();
         foreach (['clubarr-secret-topic', 'tk_ntfy_secret', 'ABCdefGHI', 'gotify_secret', 'hmac-secret', 'hooks.example.com/in'] as $secret) {
             $this->assertStringNotContainsString($secret, $html);
         }
@@ -114,6 +113,16 @@ class AlertsAndUpdatesTest extends TestCase
         Http::assertSent(fn ($r) => $r->url() === 'https://gotify.example.com/message' && $r->header('X-Gotify-Key')[0] === 'gotify_secret');
         Http::assertSent(fn ($r) => $r->url() === 'https://hooks.example.com/in/clubarr' && $r['text'] === 'Hello'
             && $r->header('X-Clubarr-Signature')[0] === 'sha256='.hash_hmac('sha256', $r->body(), 'hmac-secret'));
+    }
+
+    public function test_an_admin_can_test_and_remove_a_notification_channel(): void
+    {
+        Http::preventStrayRequests()->fake(['discord.com/*' => Http::response(null, 204)]);
+        $this->post('/admin/alerts', ['events' => [], 'alerts_webhook_url' => self::HOOK, 'test' => true])
+            ->assertRedirect('/admin/alerts')->assertInertiaFlash('alertResults', [['text' => 'Sent to Discord.', 'ok' => true]]);
+        Http::assertSent(fn ($request) => $request->url() === self::HOOK);
+        $this->delete('/admin/alerts/discord')->assertRedirect('/admin/alerts');
+        $this->assertNull(AdminAlerts::webhook());
     }
 
     public function test_a_failed_alert_names_the_channel_but_not_the_token(): void
