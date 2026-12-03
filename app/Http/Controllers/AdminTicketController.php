@@ -69,8 +69,8 @@ final class AdminTicketController
                 'who' => $ticket->who(), 'email' => $ticket->email(), 'server' => $ticket->mediaServer?->name,
                 'personUrl' => $ticket->user !== null
                     ? (AdminRole::full($admin) || ! $ticket->user->is_admin ? route('filament.admin.studio.members.detail', $ticket->user) : null)
-                    : ($ticket->access_request_id !== null ? route('filament.admin.resources.access-requests.index') : null),
-                'personLabel' => $ticket->user !== null ? __('View member') : __('View applications'),
+                    : ($ticket->access_request_id !== null ? route('filament.admin.studio.applications', ['application_id' => $ticket->access_request_id]) : null),
+                'personLabel' => $ticket->user !== null ? __('View member') : __('View application'),
             ],
             'messages' => $ticket->messages()->with('author:id,name')->reorder('id', 'desc')
                 ->paginate(30)->through(fn (TicketMessage $message) => [

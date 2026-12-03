@@ -58,7 +58,7 @@ function changeState() {
                     <ul v-if="details.hasErrors" class="errors" role="alert"><li v-for="(error, name) in details.errors" :key="name">{{ error }}</li></ul>
                     <button class="button secondary" :disabled="details.processing">Save ticket details</button>
                 </form>
-                <a v-if="ticket.personUrl" class="text-link person-link" :href="ticket.personUrl">{{ ticket.personLabel }}</a>
+                <Link v-if="ticket.personUrl" class="text-link person-link" :href="ticket.personUrl">{{ ticket.personLabel }}</Link>
             </section>
         </div>
     </AppShell>

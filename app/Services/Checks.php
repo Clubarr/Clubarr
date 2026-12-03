@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Filament\Admin\Pages\MailSettings;
 use App\Filament\Admin\Pages\Settings;
-use App\Filament\Admin\Resources\AccessRequests\AccessRequestResource;
 use App\Filament\Admin\Resources\Invitations\InvitationResource;
 use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
 use App\Models\AccessRequest;
@@ -72,7 +71,7 @@ class Checks
             $add('warn', __('Stream limits are not checked'), __('Some members have a limit on streams, but neither Tracearr nor Tautulli is set up.'));
         }
         $pending = [
-            [AccessRequest::where('status', 'pending')->count(), __('applications'), AccessRequestResource::getUrl()],
+            [AccessRequest::where('status', 'pending')->count(), __('applications'), route('filament.admin.studio.applications', ['status' => 'pending'])],
             [ExtensionRequest::where('status', 'pending')->count(), __('requests for more time'), route('filament.admin.studio.extensions')],
             [Ticket::where('status', 'open')->count(), __('tickets waiting for an answer'), route('filament.admin.studio.tickets')],
             [Invitation::where('awaiting_approval', true)->whereNull('revoked_at')->count(), __('invitations waiting for approval'), InvitationResource::getUrl()],

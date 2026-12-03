@@ -81,7 +81,9 @@ class Waitlist
                 break;
             }
             try {
-                $this->invite($entry, $template);
+                if (! $this->invite($entry, $template)) {
+                    continue;
+                }
                 $invited++;
             } catch (Throwable $e) {
                 report($e);
@@ -96,9 +98,14 @@ class Waitlist
     }
 
     /** Sends the entry an invitation copied from the template. */
-    public function invite(WaitlistEntry $entry, Invitation $template): void
+    public function invite(WaitlistEntry $entry, Invitation $template): bool
     {
         $code = DB::transaction(function () use ($entry, $template) {
+            $claimed = WaitlistEntry::whereKey($entry->id)->whereIn('status', ['waiting', 'expired'])
+                ->update(['status' => 'invited', 'invited_at' => now()]);
+            if ($claimed === 0) {
+                return null;
+            }
             $invitation = new Invitation([
                 'label' => __('Waiting list: :email', ['email' => $entry->email]),
                 'expires_at' => now()->addHours(self::HOURS), 'max_uses' => 1,
@@ -112,7 +119,12 @@ class Waitlist
 
             return $code;
         });
+        if ($code === null) {
+            return false;
+        }
         Notification::route('mail', $entry->email)->notify(new WaitlistInvitation($entry->name, route('filament.app.join', ['code' => $code])));
         Audit::log('waitlist.invited', $entry, ['email' => $entry->email]);
+
+        return true;
     }
 }

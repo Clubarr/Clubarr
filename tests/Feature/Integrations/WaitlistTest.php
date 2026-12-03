@@ -99,6 +99,21 @@ class WaitlistTest extends TestCase
         $this->assertSame(['a@example.com'], WaitlistEntry::pluck('email')->all());
     }
 
+    public function test_an_admin_can_make_one_manual_invitation_even_when_the_server_is_full(): void
+    {
+        $this->seatTaken();
+        $entry = app(Waitlist::class)->join('Waiting member', 'wait@example.com');
+        $url = '/admin/waitlist-entries';
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $this->actingAs(User::where('is_admin', true)->sole());
+        $this->studio($url, 'AdminAdmissions')->assertJsonPath('props.records.data.0.status', 'waiting');
+        $this->from($url)->post($url.'/'.$entry->id.'/invite')->assertRedirect($url);
+        $this->from($url)->post($url.'/'.$entry->id.'/invite')->assertRedirect($url);
+        $this->assertSame('invited', $entry->fresh()->status);
+        $this->assertSame(1, Invitation::where('from_waitlist', true)->count());
+        Notification::assertSentOnDemandTimes(WaitlistInvitation::class, 1);
+    }
+
     public function test_the_page_is_gone_without_a_template(): void
     {
         app(SiteSettings::class)->set(['waitlist_template_id' => '']);

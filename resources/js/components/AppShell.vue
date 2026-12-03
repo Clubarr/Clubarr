@@ -11,6 +11,7 @@ const nav = computed(() => admin.value
         { key: 'invitations', label: 'Invitations', icon: Ticket, url: props.urls.invitations, inertia: true },
         { key: 'members', label: 'Members', icon: Users, url: props.urls.members, inertia: true },
         { key: 'admin-tickets', label: 'Support', icon: MessagesSquare, url: props.urls.adminTickets, inertia: true },
+        { key: 'admin-applications', label: 'Admissions', icon: UserRound, url: props.urls.adminApplications, inertia: true },
         ...(props.urls.servers ? [{ key: 'servers', label: 'Media servers', icon: Server, url: props.urls.servers, inertia: true }] : []),
         ...(props.urls.integrations ? [{ key: 'integrations', label: 'Integrations', icon: Plug, url: props.urls.integrations, inertia: true }] : []),
         ...(props.urls.requestSettings ? [{ key: 'request-settings', label: 'Request settings', icon: Sparkles, url: props.urls.requestSettings, inertia: true }] : []),
@@ -31,6 +32,7 @@ const nav = computed(() => admin.value
 const page = usePage();
 const activeNav = computed(() => {
     if (['admin-extensions', 'admin-wishes'].includes(props.current)) return 'admin-tickets';
+    if (props.current === 'admin-waitlist') return 'admin-applications';
     if (['devices', 'invite'].includes(props.current)) return 'access';
     return props.current;
 });

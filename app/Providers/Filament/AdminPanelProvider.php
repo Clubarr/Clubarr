@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Admin\NavigationGroup;
+use App\Http\Controllers\AdminAdmissionsController;
 use App\Http\Controllers\AdminAuditController;
 use App\Http\Controllers\AdminDecisionsController;
 use App\Http\Controllers\AdminInvitationController;
@@ -16,8 +17,10 @@ use App\Http\Controllers\StudioConnectionsController;
 use App\Http\Controllers\StudioController;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireAdminTwoFactor;
+use App\Models\AccessRequest;
 use App\Models\ExtensionRequest;
 use App\Models\Ticket;
+use App\Services\Applications;
 use App\Support\AdminRole;
 use Filament\Actions\Action;
 use Filament\Navigation\NavigationItem;
@@ -55,6 +58,11 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(25)->badge(fn () => ExtensionRequest::where('status', 'pending')->count() ?: null, 'warning')->url(fn () => route('filament.admin.studio.extensions')),
                 NavigationItem::make('studio-tickets')->label(fn () => __('Tickets'))->icon('heroicon-o-chat-bubble-left-right')->group(NavigationGroup::Members)
                     ->sort(30)->badge(fn () => Ticket::where('status', 'open')->count() ?: null, 'warning')->url(fn () => route('filament.admin.studio.tickets')),
+                NavigationItem::make('studio-applications')->label(fn () => __('Applications'))->icon('heroicon-o-hand-raised')->group(NavigationGroup::Members)
+                    ->sort(40)->visible(fn () => Applications::enabled() || AccessRequest::exists())->badge(fn () => AccessRequest::where('status', 'pending')->count() ?: null, 'warning')
+                    ->url(fn () => route('filament.admin.studio.applications')),
+                NavigationItem::make('studio-waitlist')->label(fn () => __('Waiting list'))->icon('heroicon-o-queue-list')->group(NavigationGroup::Members)
+                    ->sort(50)->url(fn () => route('filament.admin.studio.waitlist')),
                 NavigationItem::make('studio-wishes')->label(fn () => __('Wishes'))->icon('heroicon-o-star')->group(NavigationGroup::Community)
                     ->sort(40)->url(fn () => route('filament.admin.studio.wishes')),
                 NavigationItem::make('studio-media-servers')->label(fn () => __('Media servers'))->icon('heroicon-o-server-stack')->group(NavigationGroup::Servers)
@@ -73,6 +81,12 @@ class AdminPanelProvider extends PanelProvider
                     Route::redirect('/overview/invitations', '/admin/invitations');
                     Route::get('/management', [AdminManagementController::class, 'show'])->name('studio.management');
                     Route::get('/audit-logs', [AdminAuditController::class, 'show'])->name('studio.audit');
+                    Route::get('/access-requests', [AdminAdmissionsController::class, 'applications'])->name('studio.applications');
+                    Route::post('/access-requests/{application}', [AdminAdmissionsController::class, 'decide'])->middleware('throttle:15,1,admin-application')->name('studio.applications.decide');
+                    Route::delete('/access-requests/{application}', [AdminAdmissionsController::class, 'removeApplication'])->name('studio.applications.remove');
+                    Route::get('/waitlist-entries', [AdminAdmissionsController::class, 'waitingList'])->name('studio.waitlist');
+                    Route::post('/waitlist-entries/{entry}/invite', [AdminAdmissionsController::class, 'inviteWaiting'])->middleware('throttle:15,1,admin-waitlist')->name('studio.waitlist.invite');
+                    Route::delete('/waitlist-entries/{entry}', [AdminAdmissionsController::class, 'removeWaiting'])->name('studio.waitlist.remove');
                     Route::get('/tickets', [AdminTicketController::class, 'index'])->name('studio.tickets');
                     Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('studio.tickets.show');
                     Route::post('/tickets/{ticket}/reply', [AdminTicketController::class, 'reply'])->middleware('throttle:10,1,admin-ticket-reply')->name('studio.tickets.reply');

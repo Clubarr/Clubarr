@@ -52,7 +52,9 @@ class NewLinksTest extends TestCase
         $this->assertSame($old->id, $request->renew_of);
 
         $this->actingAs($this->admin);
-        app(Applications::class)->approveRenewal($request);
+        $url = '/admin/access-requests';
+        $this->studio($url, 'AdminAdmissions')->assertJsonPath('props.records.data.0.renewal', true);
+        $this->from($url)->post($url.'/'.$request->id, ['decision' => 'renew'])->assertRedirect($url);
         $new = Invitation::whereKeyNot($old->id)->sole();
         $this->assertSame([[$server->id], 30, null], [$new->mediaServers->pluck('id')->all(), $new->access_days, $new->problem()]);
         Notification::assertSentOnDemand(InvitationLink::class);

@@ -4,7 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\AccessRequests\Pages\ListAccessRequests;
 use App\Models\AccessRequest;
 use App\Models\AuditLog;
 use App\Models\Invitation;
@@ -15,13 +14,10 @@ use App\Notifications\InvitationLink;
 use App\Notifications\MemberNote;
 use App\Services\InvitationMaker;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class AutomationTest extends TestCase
@@ -95,8 +91,15 @@ class AutomationTest extends TestCase
         $this->assertSame(['cleo@example.com'], AccessRequest::pluck('email')->all());
 
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
-        Livewire::test(ListAccessRequests::class)->callAction(TestAction::make('approve')->table(AccessRequest::sole()), ['template' => $template->id]);
+        $application = AccessRequest::sole();
+        $url = '/admin/access-requests';
+        $ticket = $application->ticket()->sole();
+        $this->studio('/admin/tickets/'.$ticket->id, 'AdminTicket')->assertJsonPath('props.ticket.personUrl', url($url.'?application_id='.$application->id));
+        $this->studio($url, 'AdminAdmissions')->assertJsonPath('props.records.data.0.message', 'Friend of Anna')
+            ->assertJsonPath('props.records.data.0.ticketUrl', url('/admin/tickets/'.$ticket->id));
+        $decision = ['decision' => 'approve', 'template' => $template->id];
+        $this->from($url)->post($url.'/'.$application->id, $decision)->assertRedirect($url)->assertSessionHas('inertia.flash_data.admissionInvitation');
+        $this->from($url)->post($url.'/'.$application->id, $decision)->assertRedirect($url);
 
         $invitation = Invitation::where('is_template', false)->sole();
         $this->assertSame([1, 30], [$invitation->max_uses, $invitation->access_days]);

@@ -122,6 +122,9 @@ class Applications
         if ($request->status !== 'pending' || $old === null) {
             throw new RuntimeException(__('This application is already decided.'));
         }
+        if ($old->revoked_at !== null) {
+            throw new RuntimeException(__('This invitation was withdrawn.'));
+        }
         $maker = app(InvitationMaker::class);
         [$settings, $pivot] = $maker->setupOf($old);
         $by = Auth::user() instanceof User ? Auth::user() : null;
@@ -146,8 +149,10 @@ class Applications
         [$invitation, $code] = $maker->create(['label' => $request->name, 'max_uses' => 1, 'expires_at' => now()->addDays(14)] + $settings, $pivot, $by);
         $request->forceFill(['status' => 'approved', 'invitation_id' => $invitation->id, 'decided_by' => $by?->id, 'decided_at' => now()])->save();
         Audit::log('access.approved', $request, ['name' => $request->name]);
-        $maker->send($invitation, $code, $request->email, null, $by);
-        $this->closeConversation($request, __('Welcome! Your invitation is on its way by mail.'));
+        $delivery = $maker->send($invitation, $code, $request->email, null, $by);
+        if ($delivery[0]['ok'] ?? false) {
+            $this->closeConversation($request, __('Welcome! Your invitation is on its way by mail.'));
+        }
     }
 
     public function decline(AccessRequest $request, ?string $reason): void

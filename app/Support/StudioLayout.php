@@ -26,6 +26,8 @@ final class StudioLayout
                 'adminTickets' => $user->is_admin ? route('filament.admin.studio.tickets') : null,
                 'adminExtensions' => $user->is_admin ? route('filament.admin.studio.extensions') : null,
                 'adminWishes' => $user->is_admin ? route('filament.admin.studio.wishes') : null,
+                'adminApplications' => $user->is_admin ? route('filament.admin.studio.applications') : null,
+                'adminWaitlist' => $user->is_admin ? route('filament.admin.studio.waitlist') : null,
                 'servers' => AdminRole::full($user) ? route('filament.admin.studio.servers') : null,
                 'integrations' => AdminRole::full($user) ? route('filament.admin.studio.integrations') : null,
                 'audit' => AdminRole::full($user) ? route('filament.admin.studio.audit') : null,
