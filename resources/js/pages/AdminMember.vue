@@ -4,12 +4,26 @@ import { ArrowLeft } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import AdminExistingServerUser from '../components/AdminExistingServerUser.vue';
 import AppShell from '../components/AppShell.vue';
+import RequestAccess from '../components/RequestAccess.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
-    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array });
+    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestAccessUrl: String });
 const page = usePage();
 const record = props.member;
 const form = useForm({ name: record?.name ?? '', email: record?.email ?? '', password: '', is_admin: record?.is_admin ?? false, admin_role: record?.admin_role ?? 'admin', ends: record?.ends ?? '', max_streams: record?.max_streams ?? null, seerr_access: record?.seerr_access ?? false, request_limit: record?.request_limit ?? null, admin_note: record?.admin_note ?? '', groups: record?.groups ?? [], server: '', remote: '' });
+const requests = useForm({ seerr_access: props.requestAccess?.allowed ?? false, request_limit: props.requestAccess?.limit ?? null });
+watch([() => props.requestAccess?.allowed, () => props.requestAccess?.limit], ([allowed, limit]) => {
+    requests.defaults({ seerr_access: allowed, request_limit: limit }).reset();
+});
+function saveRequests() {
+    requests.transform(data => Object.fromEntries(Object.entries(data).filter(([field]) => !props.requestRules[field].length)))
+        .post(props.requestAccessUrl, { preserveScroll: true });
+}
+function saveMember() {
+    form.transform(({ seerr_access, request_limit, ...details }) => props.member ? details : { ...details, seerr_access, request_limit })
+        .post(props.saveUrl, { preserveScroll: true, onFinish: () => form.reset('password') });
+}
+
 const access = useForm({ enabled: false });
 const selections = ref({});
 watch(() => props.accounts, accounts => {
@@ -57,9 +71,24 @@ function removeAccess(url, message) {
                 <li v-if="member.groupNames.length"><span>Groups</span><strong>{{ member.groupNames.join(', ') }}</strong></li>
             </ul>
         </section>
+        <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings">
+            <form class="settings-form" @submit.prevent="saveRequests">
+                <label class="checkbox-label">
+                    <input v-model="requests.seerr_access" type="checkbox" :disabled="!!requestRules.seerr_access.length"> Allow requests
+                </label>
+                <p v-if="requestRules.seerr_access.length" class="muted">Access is set by {{ requestRules.seerr_access.join(', ') }}.</p>
+                <label>Requests per week
+                    <input v-model.number="requests.request_limit" type="number" min="0" max="1000" placeholder="Unlimited" :disabled="!!requestRules.request_limit.length">
+                </label>
+                <p v-if="requestRules.request_limit.length" class="muted">Quota is set by {{ requestRules.request_limit.join(', ') }}.</p>
+                <p v-else class="muted">Leave blank for unlimited requests. Enter 0 to block new requests while keeping request history visible.</p>
+                <ul v-if="requests.hasErrors" class="errors" role="alert"><li v-for="(error, name) in requests.errors" :key="name">{{ error }}</li></ul>
+                <button v-if="!requestRules.seerr_access.length || !requestRules.request_limit.length" class="button primary" :disabled="requests.processing || !requests.isDirty">Save request access</button>
+            </form>
+        </RequestAccess>
         <section class="surface section">
             <h2>{{ member ? 'Account details' : 'Add a member manually' }}</h2>
-            <form class="settings-form" @submit.prevent="form.post(saveUrl, { preserveScroll: true, onFinish: () => form.reset('password') })">
+            <form class="settings-form" @submit.prevent="saveMember">
                 <fieldset v-if="!member && availableServers.length" class="server-option settings-form">
                     <legend>Existing media server access (optional)</legend>
                     <p class="muted">Choose an account that already has access on the server. Clubarr links it without changing its server password or library permissions.</p>
@@ -80,8 +109,10 @@ function removeAccess(url, message) {
                         <label>Access ends<input v-model="form.ends" type="datetime-local"></label>
                         <label>Concurrent streams<input v-model.number="form.max_streams" type="number" min="1" max="50" placeholder="Unlimited"></label>
                     </div>
-                    <label class="checkbox-label"><input v-model="form.seerr_access" type="checkbox"> Allow requests</label>
-                    <label v-if="form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
+                    <template v-if="!member">
+                        <label class="checkbox-label"><input v-model="form.seerr_access" type="checkbox"> Allow requests</label>
+                        <label v-if="form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
+                    </template>
                     <fieldset v-if="groups.length" class="server-option"><legend>Groups</legend><label v-for="group in groups" :key="group.id" class="checkbox-label"><input v-model="form.groups" type="checkbox" :value="group.id"> {{ group.name }}</label></fieldset>
                     <label>Private admin note<textarea v-model="form.admin_note" maxlength="5000" rows="3"></textarea></label>
                 </template>

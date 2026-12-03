@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show request permissions, weekly quota and server readiness on member profiles. Let admins edit request access for their own accounts.
+
 ## 0.14.0-beta
 
 - Filter request history by server, follow individual episodes and see confirmed playback separately from Sonarr and Radarr imports.

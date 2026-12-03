@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Invitation;
 use App\Models\Library;
 use App\Models\MediaServer;
+use App\Models\MemberGroup;
 use App\Models\User;
 use App\Services\InvitationMaker;
 use App\Services\InvitationProblem;
@@ -259,6 +260,41 @@ class StudioTest extends TestCase
         $this->studio('/my-stats?server=silo', 'MemberStats', 'numbers')->assertJsonPath('props.numbers.month.plays', 1)
             ->assertJsonPath('props.numbers.month.recent.0.title', 'Silo title')->assertDontSee('Plex title')->assertDontSee('Another title');
         $this->studio('/my-stats?server=emby', 'MemberStats')->assertJsonPath('props.selectedServer', null);
+    }
+
+    public function test_admin_can_see_and_change_their_own_request_access(): void
+    {
+        $admin = $this->admin();
+        $server = $this->server('Cinema');
+        $server->update(['request_settings' => ['movie' => ['url' => 'https://radarr.test', 'key' => 'private-arr-key', 'profile' => 1, 'root' => '/movies']]]);
+        $account = $admin->serverAccounts()->create(['media_server_id' => $server->id, 'status' => AccountStatus::Pending]);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+
+        $this->actingAs($admin);
+        $url = '/admin/users/'.$admin->id.'/account';
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.requestAccess.state', 'not_allowed')
+            ->assertJsonPath('props.requestAccess.servers.0.types', ['movie'])->assertDontSee('private-arr-key');
+        $this->post($url.'/requests', ['seerr_access' => true, 'request_limit' => 5])->assertRedirect($url);
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.requestAccess.state', 'no_access')
+            ->assertJsonPath('props.requestAccess.servers.0.state', 'pending');
+        $this->post($url, ['name' => 'Updated', 'email' => $admin->email])->assertRedirect($url);
+
+        $account->update(['status' => AccountStatus::Active]);
+        $this->actingAs($admin->fresh());
+        $this->studio('/profile', 'MemberProfile')->assertJsonPath('props.requestAccess.state', 'enabled')
+            ->assertJsonPath('props.requestAccess.limit', 5)->assertJsonPath('props.requestAccess.remaining', 5)
+            ->assertJsonPath('props.requestAccess.servers.0.name', 'Cinema')->assertDontSee('private-arr-key');
+        $this->post($url.'/requests', ['request_limit' => 0])->assertRedirect($url);
+        $this->actingAs($admin->fresh());
+        $this->studio('/profile', 'MemberProfile')->assertJsonPath('props.requestAccess.state', 'quota_exhausted');
+
+        $group = MemberGroup::create(['name' => 'Film club', 'request_limit' => 0]);
+        $admin->groups()->attach($group);
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.requestRules.request_limit', ['Film club']);
+        $this->post($url.'/requests', ['request_limit' => 8])->assertSessionHasErrors('request_limit');
+        $this->assertSame(0, $admin->fresh()->request_limit);
+        $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        $this->actingAs($moderator)->post($url.'/requests', ['seerr_access' => false])->assertForbidden();
     }
 
     public function test_member_details_allow_profile_changes_but_protect_admin_roles_and_library_scope(): void

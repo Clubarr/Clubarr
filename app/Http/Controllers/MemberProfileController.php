@@ -14,6 +14,7 @@ use App\Services\Audit;
 use App\Services\DiscordSync;
 use App\Services\FamilyUsers;
 use App\Services\MemberHistory;
+use App\Services\Requests as MediaRequests;
 use App\Services\SelfService;
 use App\Services\SiteSettings;
 use App\Services\WebPush;
@@ -107,6 +108,7 @@ final class MemberProfileController
                 'required' => $member->is_admin && $settings->get('admin_2fa_required') !== '0',
             ],
             'summary' => AccountSummary::of($member),
+            'requestAccess' => app(MediaRequests::class)->accessSummary($member),
             'watchStats' => Inertia::defer(fn () => $this->watchStats($member)),
             'notice' => $request->session()->get('profileNotice'),
         ]);

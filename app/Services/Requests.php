@@ -43,6 +43,42 @@ class Requests
         return $this->enabled() || app(DirectRequests::class)->enabled();
     }
 
+    /** @return array{allowed: bool, limit: ?int, remaining: ?int, state: string, seerr: bool, servers: list<array{id: int, name: string, state: string, types: list<string>}>} */
+    public function accessSummary(User $member): array
+    {
+        $active = $member->disabled_at === null && ! $member->hasAccessExpired();
+        $direct = app(DirectRequests::class);
+        $accounts = $member->loadMissing('serverAccounts.mediaServer')->serverAccounts;
+        $servers = $accounts->map(fn (ServerAccount $account) => [
+            'id' => $account->media_server_id,
+            'name' => $account->mediaServer->name,
+            'state' => match (true) {
+                ! $account->mediaServer->is_enabled => 'unavailable',
+                default => $account->status->value,
+            },
+            'types' => $direct->types($account->mediaServer),
+        ])->sortBy('name')->values();
+        $seerr = $this->enabled();
+        $remaining = $member->seerr_access ? $this->remaining($member) : null;
+        $state = match (true) {
+            ! $member->seerr_access => 'not_allowed',
+            ! $active => 'inactive',
+            ! $accounts->contains('status', AccountStatus::Active) => 'no_access',
+            ! $seerr && ! $servers->contains(fn (array $server) => $server['state'] === 'active' && $server['types'] !== []) => 'no_destination',
+            $remaining === 0 => 'quota_exhausted',
+            default => 'enabled',
+        };
+
+        return [
+            'allowed' => $member->seerr_access,
+            'limit' => $member->request_limit,
+            'remaining' => $remaining,
+            'state' => $state,
+            'seerr' => $seerr,
+            'servers' => $servers->all(),
+        ];
+    }
+
     /** How many more the member may request now; null = no limit. */
     public function remaining(User $user): ?int
     {

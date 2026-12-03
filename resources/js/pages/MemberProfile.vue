@@ -4,9 +4,10 @@ import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ProfilePush from '../components/ProfilePush.vue';
 import ProfileTwoFactor from '../components/ProfileTwoFactor.vue';
+import RequestAccess from '../components/RequestAccess.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, account: Object, devices: Array, actions: Object,
-    preferences: Object, discord: Object, push: Object, access: Object, security: Object, notice: String, summary: Object, watchStats: Object });
+    preferences: Object, discord: Object, push: Object, access: Object, security: Object, notice: String, summary: Object, watchStats: Object, requestAccess: Object });
 const page = usePage();
 const details = useForm({ name: props.account.name, email: props.account.email, current_password: '', password: '', password_confirmation: '' });
 const settings = useForm({ newsletter: props.preferences.newsletter, digest: props.preferences.digest, episodes: props.preferences.episodes });
@@ -68,6 +69,7 @@ function remove(extra) {
                 <button class="button primary" :disabled="details.processing">Save account</button>
             </form>
         </section>
+        <RequestAccess :access="requestAccess" :url="urls.requests" />
         <ProfileTwoFactor v-if="!security.adminSetup" :enabled="account.twoFactor" :security="security" />
         <section class="surface section">
             <h2>Signed-in browsers</h2>

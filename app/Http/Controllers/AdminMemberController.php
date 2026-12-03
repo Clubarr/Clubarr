@@ -17,6 +17,7 @@ use App\Services\GroupRules;
 use App\Services\MemberAccounts;
 use App\Services\MemberAdmin;
 use App\Services\MemberHistory;
+use App\Services\Requests as MediaRequests;
 use App\Services\Watching;
 use App\Support\AdminRole;
 use App\Support\StudioLayout;
@@ -57,6 +58,9 @@ final class AdminMemberController
                 'lastWatched' => $member->last_seen_at?->diffForHumans(),
                 'requests' => $member->mediaRequests()->latest('id')->limit(8)->get(['id', 'title', 'status']),
             ],
+            'requestAccess' => $member === null ? null : app(MediaRequests::class)->accessSummary($member),
+            'requestRules' => $member === null ? null : $this->requestRules($member),
+            'requestAccessUrl' => $member === null ? null : route('filament.admin.studio.members.requests', $member),
             'source' => $invitation === null ? null : [
                 'name' => $invitation->label ?: __('Invitation #:id', ['id' => $invitation->id]),
                 'creator' => $invitation->creator?->name,
@@ -161,7 +165,7 @@ final class AdminMemberController
                 $member->fill(['name' => $data['name'], 'email' => $data['email']]);
                 $member->forceFill([
                     'access_expires_at' => $data['ends'] ?? null, 'max_streams' => $data['max_streams'] ?? null,
-                    'request_limit' => $data['request_limit'] ?? null, 'seerr_access' => $data['seerr_access'] ?? false,
+                    ...array_intersect_key($data, array_flip(['request_limit', 'seerr_access'])),
                     'admin_note' => $data['admin_note'] ?? null,
                 ]);
                 if ($member->isDirty('access_expires_at')) {
@@ -189,6 +193,45 @@ final class AdminMemberController
         }
 
         return $this->done($member, __('Member saved.'));
+    }
+
+    public function requests(Request $request, User $member): RedirectResponse
+    {
+        $this->authorize($request->user(), $member);
+        $data = $request->validate([
+            'seerr_access' => ['sometimes', 'required', 'boolean'],
+            'request_limit' => ['sometimes', 'nullable', 'integer', 'between:0,1000'],
+        ]);
+
+        DB::transaction(function () use ($data, $member): void {
+            $locked = User::query()->lockForUpdate()->findOrFail($member->id);
+            $rules = $this->requestRules($locked);
+            foreach (array_keys($data) as $field) {
+                if ($rules[$field] !== []) {
+                    throw ValidationException::withMessages([$field => __('This setting is managed by the member’s groups.')]);
+                }
+            }
+
+            $locked->forceFill($data);
+            $changes = array_keys($locked->getDirty());
+            if ($changes !== []) {
+                $locked->save();
+                Audit::log('member.updated', $locked, ['changed' => $changes]);
+            }
+        });
+
+        return $this->done($member, __('Request access saved.'));
+    }
+
+    /** @return array{seerr_access: list<string>, request_limit: list<string>} */
+    private function requestRules(User $member): array
+    {
+        $groups = $member->loadMissing('groups')->groups;
+
+        return [
+            'seerr_access' => $groups->whereNotNull('seerr_access')->pluck('name')->sort()->values()->all(),
+            'request_limit' => $groups->whereNotNull('request_limit')->pluck('name')->sort()->values()->all(),
+        ];
     }
 
     public function libraries(Request $request, User $member, ServerAccount $account, AccessManager $access): RedirectResponse
