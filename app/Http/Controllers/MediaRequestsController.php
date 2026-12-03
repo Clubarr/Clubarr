@@ -63,14 +63,16 @@ class MediaRequestsController
             'quoteUrl' => route('filament.app.studio.requests.quote'),
             'catalog' => $canRequest && $search !== '' ? Inertia::defer(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
-                    $results = $target === null ? $service->search($member, $search) : $direct->search($target, $search, $type);
+                    if ($target !== null) {
+                        return ['results' => $direct->search($target, $search, $type), 'error' => null];
+                    }
 
                     return ['results' => array_map(function (array $title): array {
                         $poster = ltrim((string) $title['poster'], '/');
                         $title['poster'] = $poster !== '' ? route('filament.app.tmdb', ['file' => $poster]) : null;
 
                         return $title;
-                    }, $results), 'error' => null];
+                    }, $service->search($member, $search)), 'error' => null];
                 } catch (MediaServerException) {
                     return ['results' => [], 'error' => __('The request catalogue is currently unavailable. Try again in a moment.')];
                 }

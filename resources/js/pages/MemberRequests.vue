@@ -267,7 +267,7 @@ function showSavedRequest() {
                     <article v-for="title in catalog.results" :key="`${title.type}-${title.tmdb}`" class="catalog-card">
                         <div class="catalog-poster">
                             <Clapperboard :size="24" aria-hidden="true" />
-                            <img v-if="title.poster" :src="title.poster" alt="" loading="lazy"
+                            <img v-if="title.poster" :key="title.poster" :src="title.poster" alt="" loading="lazy"
                                 @error="$event.target.hidden = true">
                         </div>
                         <div><h3>{{ title.title }}</h3>

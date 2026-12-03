@@ -49,6 +49,34 @@ class DirectRequestsTest extends TestCase
         ];
     }
 
+    public function test_request_catalogues_show_provider_posters_and_ignore_other_image_hosts(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $films = $this->server('Films', 'movie');
+        $series = $this->server('Series');
+        $member = $this->member($films, $series);
+        Http::preventStrayRequests()->fake([
+            'films.test/api/v3/movie/lookup?*' => Http::response([
+                ['tmdbId' => 562, 'title' => 'Die Hard', 'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://image.tmdb.org/t/p/original/die-hard.jpg']]],
+                ['tmdbId' => 1573, 'title' => 'Die Hard 2', 'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://other.example.test/die-hard-2.jpg']]],
+            ]),
+            'series.test/api/v3/series/lookup?*' => Http::response([
+                ['tvdbId' => 501, 'title' => 'Example Series', 'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://artworks.thetvdb.com/banners/series/501/posters/example.jpg']]],
+            ]),
+            'image.tmdb.org/t/p/w300/die-hard.jpg' => Http::response('film-poster', 200, ['Content-Type' => 'image/jpeg']),
+            'artworks.thetvdb.com/banners/series/501/posters/example.jpg' => Http::response('series-poster', 200, ['Content-Type' => 'image/jpeg']),
+        ]);
+
+        $this->actingAs($member);
+        $this->studio('/requests?search=Die+Hard&target='.$films->id.'&type=movie', 'MemberRequests', 'catalog')
+            ->assertJsonPath('props.catalog.results.0.poster', route('filament.app.tmdb', 'die-hard.jpg'))
+            ->assertJsonPath('props.catalog.results.1.poster', null)->assertDontSee('other.example.test');
+        $this->studio('/requests?search=Example&target='.$series->id.'&type=tv', 'MemberRequests', 'catalog')
+            ->assertJsonPath('props.catalog.results.0.poster', route('filament.app.tvdb', 'series/501/posters/example.jpg'));
+        $this->get('/tmdb/die-hard.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertSee('film-poster');
+        $this->get('/tvdb/series/501/posters/example.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertSee('series-poster');
+    }
+
     public function test_a_season_charges_only_missing_aired_episodes_and_returns_the_unfulfilled_units_at_the_deadline(): void
     {
         User::factory()->create(['is_admin' => true]);

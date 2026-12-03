@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Wish;
 use App\Services\WishCatalog;
 use App\Services\Wishes;
+use App\Support\CatalogPoster;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,13 +27,13 @@ final class MemberWishesController
 
         return Inertia::render('MemberWishes', StudioLayout::for($member, 'wishes') + [
             'open' => Wish::query()->with('mediaRequest')->where('status', 'open')->orderByDesc('votes')->orderByDesc('id')->limit(60)->get()->map(fn (Wish $wish) => [
-                'id' => $wish->id, 'title' => $wish->title, 'poster' => WishCatalog::posterUrl($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'note' => $wish->note, 'votes' => $wish->votes,
+                'id' => $wish->id, 'title' => $wish->title, 'poster' => CatalogPoster::url($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'note' => $wish->note, 'votes' => $wish->votes,
                 'request' => Wishes::requestProgress($wish),
                 'voted' => in_array($wish->id, $votes, true), 'voteUrl' => route('filament.app.studio.wishes.vote', $wish),
             ]),
             'decided' => Wish::query()->where('status', '!=', 'open')->where('decided_at', '>', now()->subDays(60))
                 ->latest('decided_at')->limit(30)->get()->map(fn (Wish $wish) => [
-                    'id' => $wish->id, 'title' => $wish->title, 'poster' => WishCatalog::posterUrl($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'answer' => $wish->answer,
+                    'id' => $wish->id, 'title' => $wish->title, 'poster' => CatalogPoster::url($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'answer' => $wish->answer,
                     'status' => Wish::statuses()[$wish->status] ?? $wish->status, 'added' => $wish->status === 'added',
                 ]),
             'catalogTypes' => array_keys(array_filter($catalog->sources())),

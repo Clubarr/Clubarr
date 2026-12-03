@@ -10,9 +10,9 @@ use App\Models\Wish;
 use App\Services\Audit;
 use App\Services\DirectRequests;
 use App\Services\MemberRequests;
-use App\Services\WishCatalog;
 use App\Services\Wishes;
 use App\Support\AdminRole;
+use App\Support\CatalogPoster;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -64,7 +64,7 @@ final class AdminDecisionsController
             ->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$search.'%'))
             ->when($sort === 'votes', fn ($query) => $query->orderByDesc('votes'))
             ->latest('id')->paginate(20)->withQueryString()->through(fn (Wish $wish) => [
-                'id' => $wish->id, 'title' => $wish->title, 'poster' => WishCatalog::posterUrl($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'note' => $wish->note, 'status' => $wish->status,
+                'id' => $wish->id, 'title' => $wish->title, 'poster' => CatalogPoster::url($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'note' => $wish->note, 'status' => $wish->status,
                 'label' => $statuses[$wish->status] ?? $wish->status, 'time' => $wish->created_at?->diffForHumans(),
                 'who' => $wish->user?->name, 'votes' => $wish->votes, 'answer' => $wish->answer,
                 'url' => route('filament.admin.studio.wishes.decide', $wish),

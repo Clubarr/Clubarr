@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show film and series posters in the Radarr and Sonarr request catalogues.
+
 ## 0.17.0-beta
 
 - Show request errors at the failing step and let members verify whether a submission was saved before retrying.

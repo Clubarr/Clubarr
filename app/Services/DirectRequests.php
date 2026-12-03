@@ -11,6 +11,7 @@ use App\Models\MediaServer;
 use App\Models\User;
 use App\Models\Wish;
 use App\Notifications\RequestedMediaReady;
+use App\Support\CatalogPoster;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -64,7 +65,8 @@ final class DirectRequests
         return array_map(fn (array $title) => [
             'type' => $type, 'tmdb' => $arr->titleId($title),
             'title' => (string) ($title['title'] ?? ''), 'year' => (int) ($title['year'] ?? 0),
-            'state' => ! empty($title['hasFile']) ? 'available' : 'none', 'poster' => null,
+            'state' => ! empty($title['hasFile']) ? 'available' : 'none',
+            'poster' => CatalogPoster::url(CatalogPoster::fromArr($title['images'] ?? [])),
         ], array_slice($arr->search($query), 0, 24));
     }
 
