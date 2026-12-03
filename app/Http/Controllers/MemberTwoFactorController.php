@@ -17,8 +17,11 @@ final class MemberTwoFactorController
 {
     private const PENDING = 'clubarr.two_factor_setup';
 
-    public function adminSetup(): RedirectResponse
+    public function adminSetup(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        abort_unless($user instanceof User && $user->is_admin && $user->disabled_at === null, 403);
+
         return to_route('filament.app.auth.profile', ['security' => 'required']);
     }
 

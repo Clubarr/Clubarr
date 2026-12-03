@@ -37,93 +37,14 @@
     --cb-r-md: 8px;
     --cb-r-lg: 8px;
     --cb-display: var(--cb-font-display, var(--font-family)), system-ui, sans-serif;
-
-    /* Filament's corners, by role: controls, panels */
-    --radius-lg: 4px;
-    --radius-xl: 8px;
-    /* Filament's white (text in the dark) becomes the screen's warm white */
-    --color-white: #ece6da;
 }
 
 ::selection { background: color-mix(in oklab, var(--cb-accent) 35%, transparent); }
-
-.fi-body {
-    background: var(--cb-salon);
-    color: var(--cb-screen);
-    font-feature-settings: "ss01", "cv11";
-    scrollbar-color: var(--cb-line) transparent;
-}
-
-/* ---- Frame: top bar and sidebar ------------------------------------------ */
-.fi-topbar { background: var(--cb-salon); box-shadow: 0 1px 0 var(--cb-line); }
-.fi-sidebar { background: var(--cb-salon); }
-/* The line beside the sidebar only where there is one beside the page (not the members' top menu). */
-.fi-body:not(.fi-body-has-top-navigation) .fi-sidebar { box-shadow: 1px 0 0 var(--cb-line); }
-.fi-sidebar-group-label { color: var(--cb-dim); font-weight: 500; }
-.fi-sidebar-item-btn { font-weight: 500; }
-.fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: var(--cb-loge); box-shadow: inset 2px 0 0 var(--cb-accent); }
-.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label { color: var(--cb-screen); }
-/* The members' menu along the top: the page you are on is underlined in the light. */
-.fi-topbar-item-btn { font-weight: 500; }
-.fi-topbar-item.fi-active > .fi-topbar-item-btn { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--cb-accent); }
-.fi-topbar-item.fi-active > .fi-topbar-item-btn .fi-topbar-item-label { color: var(--cb-screen); }
-
-/* ---- Type ----------------------------------------------------------------- */
-.fi-header-heading, .fi-simple-header-heading {
-    font-family: var(--cb-display); font-weight: 700; letter-spacing: -.025em; color: var(--cb-screen);
-}
-.fi-header-subheading, .fi-simple-header-subheading { color: var(--cb-dim); }
-.fi-section-header-heading { font-weight: 600; letter-spacing: -.005em; }
-.fi-section-header-description { color: var(--cb-dim); }
-.fi-wi-stats-overview-stat-value { font-family: var(--cb-display); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.fi-wi-stats-overview-stat-label { color: var(--cb-dim); }
 
 /* Text that says less: a colour, not see-through (keeps its contrast). */
 .cb-faint, .cb-muted { opacity: 1; color: var(--cb-dim); }
 .cb-soft { opacity: 1; color: color-mix(in oklab, var(--cb-screen) 70%, var(--cb-dim)); }
 .cb-dl > dt, .cb-stat-label, .cb-bubble-meta, .cb-quote figcaption, .cb-bars-labels, .clubarr-poster figcaption span { opacity: 1; color: var(--cb-dim); }
-
-/* ---- Surfaces --------------------------------------------------------------- */
-.fi-section:not(.fi-section-not-contained):not(.fi-aside),
-.fi-section.fi-aside > .fi-section-content-ctn,
-.fi-ta-ctn,
-.fi-wi-stats-overview-stat,
-.fi-fo-wizard,
-.fi-in-entry-wrp {
-    background: var(--cb-loge);
-    box-shadow: 0 0 0 1px var(--cb-line);
-}
-.fi-section.fi-secondary:not(.fi-section-not-contained):not(.fi-aside) { background: var(--cb-salon); }
-/* What floats is the only thing with a shadow. */
-.fi-modal-window, .fi-dropdown-panel {
-    background: var(--cb-loge-up);
-    box-shadow: 0 0 0 1px var(--cb-line), 0 24px 60px -20px rgba(0, 0, 0, .7);
-}
-
-/* ---- Tables: for reading across ------------------------------------------- */
-.fi-ta-header-cell { color: var(--cb-dim); font-weight: 600; }
-.fi-ta-row:hover { background: color-mix(in oklab, var(--cb-screen) 3%, transparent); }
-.fi-ta-ctn td, .fi-ta-ctn th { font-variant-numeric: tabular-nums; }
-/* Cards, where a list still has them (media servers). */
-.fi-ta-content-grid .fi-ta-record { background: var(--cb-loge); border-radius: var(--radius-xl); box-shadow: 0 0 0 1px var(--cb-line); }
-
-/* ---- Controls ------------------------------------------------------------------ */
-.fi-btn { font-weight: 600; }
-.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-disabled) { background-color: var(--cb-accent); color: var(--cb-on-accent, #1a1c22); }
-.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-disabled) .fi-icon { color: inherit; }
-.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-disabled):hover { background-color: color-mix(in oklab, var(--cb-accent) 88%, var(--cb-screen)); }
-.fi-input-wrp { background: var(--cb-salon); }
-/* Where a field is must be visible: its edge reads against the panel (3:1), the light marks focus. */
-.fi-input-wrp:not(:focus-within):not(.fi-invalid) { --tw-ring-color: var(--cb-field-edge); }
-.fi-checkbox-input:not(:checked):not(:focus), .fi-radio-input:not(:checked):not(:focus) { --tw-ring-color: var(--cb-field-edge); }
-.fi-badge { border-radius: 999px; font-weight: 600; }
-
-/* A visible way through by keyboard, in the light. */
-.fi-body :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--cb-accent); outline-offset: 2px; }
-
-/* ---- Sign-in, invitation and the other simple pages --------------------------- */
-.fi-simple-layout { background: var(--cb-salon); }
-.fi-simple-main { background: var(--cb-loge); box-shadow: 0 0 0 1px var(--cb-line); }
 .cb-backdrop { display: none; }
 
 /* ---- The members' pages ------------------------------------------------------- */
@@ -148,10 +69,6 @@
 .cb-bar { border-radius: 2px 2px 0 0; }
 
 /* ---- Motion: only in answer to a press --------------------------------------- */
-@media (prefers-reduced-motion: no-preference) {
-    html:not(.cb-no-motion) .fi-btn { transition: background-color var(--cb-fast) var(--cb-ease), transform var(--cb-fast) var(--cb-ease); }
-    html:not(.cb-no-motion) .fi-btn:not(.fi-disabled):active { transform: scale(.98); }
-}
 
 /* ---- The membership card (x-cb.pass): the stub of the greeting ----------------
  * The greeting on the left, the card on the right behind a perforated line with

@@ -148,7 +148,7 @@ internet can't be claimed by someone else. After setup, /setup is gone.
 - Headers on every answer: `Content-Security-Policy` (only this site, no
   framing, no plugins), `X-Frame-Options: DENY`, `X-Content-Type-Options`,
   `Referrer-Policy: same-origin`, `Permissions-Policy`, and HSTS over https.
-  The policy allows inline scripts because Livewire/Alpine need them.
+  The policy allows inline scripts for the app bootstrap.
 - CSRF protection on every form. No requests to outside services from the
   browser (avatars are made locally).
 - The container: nginx, the queue and the scheduler run as an unprivileged

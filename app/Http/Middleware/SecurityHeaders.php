@@ -9,10 +9,6 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Browser protections on every answer: no framing, no MIME sniffing, no
  * referrer to other sites, a content security policy, and HSTS over https.
- *
- * The policy allows inline scripts and eval because Livewire/Alpine (which
- * Filament is built on) need them; everything is still limited to this site,
- * plus plex.tv for "Sign in with Plex".
  */
 class SecurityHeaders
 {
@@ -28,7 +24,7 @@ class SecurityHeaders
             'Cross-Origin-Opener-Policy' => 'same-origin-allow-popups',
             'Content-Security-Policy' => implode('; ', [
                 "default-src 'self'",
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+                "script-src 'self' 'unsafe-inline'",
                 "style-src 'self' 'unsafe-inline' https://fonts.bunny.net",
                 "font-src 'self' data: https://fonts.bunny.net",
                 "img-src 'self' data: blob:",

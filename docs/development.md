@@ -1,12 +1,11 @@
 # Development
 
-Laravel 13, Filament 5 (Livewire 4), PHP 8.3.
+Laravel 13, Inertia 3, Vue 3 and PHP 8.3.
 
 ```bash
 composer install
 cp .env.example .env && php artisan key:generate
 php artisan migrate
-php artisan filament:assets
 php artisan serve
 php artisan test          # all tests
 vendor/bin/pint           # code style
@@ -27,8 +26,7 @@ login, admin roles and two-factor setup.
 - `/admin/media-servers` and `/admin/connections` configure servers and API integrations. Direct requests are configured under `/admin/request-settings`.
 - `/admin/invitations` supports multi-server invitations, library selection, templates, bulk invitations, and copying, rotating or withdrawing links.
 
-The panel navigation links to these pages. Account security, invitation
-redemption and advanced management use Livewire forms.
+The admin navigation links to these pages. Sign-in, setup, account security and invitation redemption also use Vue.
 
 ## Structure
 
@@ -38,8 +36,9 @@ redemption and advanced management use Livewire forms.
 | `app/Services/` | What Clubarr does: `Redeemer` (an invitation from start to end), `AccessManager` (giving, pausing, removing access), `ServerSync`, `PlexLogin`, `PlexFinder`, `SiteSettings`, `SetupState`, `Audit` (every log line can become an alert: `AdminAlerts`), `Backups`, `Branding`, `NewOnServers`, `UpdateCheck`, `GroupRules`, `LoginGuard` (failed sign-ins, lock, new devices), `AlertChannels`, `MailTexts`, `Retention`, `Watching`, `ComingSoon`, `Tickets`, `MailLog`, `MailInbox` + `Imap` (answers by mail), `Wishes`, `WebPush`, `ActivityFeed`, `MonthlyReport`, `Club`, `Landing` (front page blocks and pages), `Backdrop`, `SiteImages` and `Theme`. |
 | `app/Integrations/` | Other programs: Tracearr and Tautulli (both a `WatchSource`), Seerr, Discord. |
 | `app/Http/Controllers/Api/` | The REST API (`routes/api.php`, docs/api.md); keys are checked by `AuthenticateApiKey`. |
-| `app/Filament/Admin/` | /admin: resources (servers, invitations, members, groups, API keys, log), Settings, and settings pages built on `SettingsPage` (Integrations, Notifications, Mail settings, Mail texts), Statistics, widgets. Navigation groups: `NavigationGroup`. |
-| `app/Filament/App/` | The members' side: My access, My statistics, Join (/join/{code}), Setup. `app/Filament/Pages/Auth/` has the sign-in and profile pages both panels use. |
+| `routes/admin.php` | Admin routes, including settings, backups, SMTP, IMAP, mail texts, mail log and newsletters. |
+| `routes/member.php`, `routes/public-access.php` | Member pages, login, account security, invitations and setup. |
+| `resources/js/` | Vue pages, navigation and shared UI. |
 | `app/Models/`, `app/Enums/` | Data. Secrets use the `encrypted` cast. |
 | `app/Console/Commands/` | `clubarr:check-access` (hourly), `clubarr:check-servers` (every 5 minutes; also fetches "New on the server"), `clubarr:stream-limits`, `clubarr:waitlist`, `clubarr:backup` (nightly), `clubarr:check-update` (daily), `clubarr:setup-token`. |
 | `app/Jobs/` | Queued work: admin alerts (one job per channel) and messages to members. |
@@ -58,9 +57,7 @@ redemption and advanced management use Livewire forms.
 
 ## Rules
 
-- Never trust the browser: Livewire public properties holding IDs are
-  `#[Locked]`; actions look records up among the signed-in user's own.
-  Public helper methods on Filament pages are `#[Unexposed]`.
+- Authorize every action and scope records to the signed-in user where appropriate. Validate browser input on the server.
 - Secrets: the `encrypted` cast, `$hidden` on models, never in logs, the audit
   log or exceptions.
 - Every change to members or servers goes through a service and is logged

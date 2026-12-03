@@ -4,9 +4,6 @@ namespace App\Models;
 
 use App\Enums\AccountStatus;
 use Database\Factories\UserFactory;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Models\Contracts\HasName;
-use Filament\Panel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -49,7 +46,7 @@ use SensitiveParameter;
  * @property bool $seerr_access
  * @property string|null $admin_note
  */
-class User extends Authenticatable implements FilamentUser, HasName
+class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -128,21 +125,6 @@ class User extends Authenticatable implements FilamentUser, HasName
     {
         return $this->disabled_at === null && ! $this->hasAccessExpired()
             && $this->serverAccounts()->where('status', AccountStatus::Active)->exists();
-    }
-
-    public function canAccessPanel(Panel $panel): bool
-    {
-        if ($this->disabled_at !== null) {
-            return false;
-        }
-
-        // (bool): a user made in this request has no is_admin attribute loaded yet.
-        return $panel->getId() === 'admin' ? (bool) $this->is_admin : true;
-    }
-
-    public function getFilamentName(): string
-    {
-        return $this->name;
     }
 
     public function hasAccessExpired(): bool

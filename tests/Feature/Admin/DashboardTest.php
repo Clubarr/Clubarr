@@ -2,11 +2,9 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Filament\Admin\NavigationGroup;
 use App\Models\ExtensionRequest;
 use App\Models\User;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -23,7 +21,6 @@ class DashboardTest extends TestCase
         $admin->save();
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         $this->actingAs($admin);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         Cache::put('clubarr:heartbeat', now()->getTimestamp()); // the scheduler runs
 
@@ -65,7 +62,7 @@ class DashboardTest extends TestCase
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         $this->actingAs($admin);
         $page = $this->studio('/admin/management', 'AdminManagement');
-        $group = collect($page->json('props.tools'))->firstWhere('label', NavigationGroup::Community->getLabel());
+        $group = collect($page->json('props.tools'))->firstWhere('label', 'Community');
         $urls = collect($group['links'])->pluck('url');
         $this->assertContains(url('/admin/club-posts'), $urls);
         $this->assertContains(url('/admin/movie-nights'), $urls);

@@ -15,7 +15,6 @@ use App\Notifications\MonthlyReportMail;
 use App\Services\MemberRequests;
 use App\Services\SiteSettings;
 use App\Services\WebPush;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -48,10 +47,9 @@ class ClubTest extends TestCase
         }
     }
 
-    private function as(User $user, string $panel = 'app'): void
+    private function as(User $user): void
     {
         $this->actingAs($user)->flushSession();
-        Filament::setCurrentPanel($panel);
     }
 
     public function test_members_wish_and_vote_and_the_voters_hear_when_it_is_added(): void
@@ -72,7 +70,7 @@ class ClubTest extends TestCase
         $this->assertSame(1, $wish->fresh()->votes);
         $this->post('/wishes/'.$wish->id.'/vote', ['on' => true])->assertRedirect('/wishes');
 
-        $this->as($this->admin, 'admin');
+        $this->as($this->admin);
         $url = '/admin/wishes';
         $this->studio($url, 'AdminDecisions')->assertJsonPath('props.records.data.0.votes', 2);
         $this->from($url)->post($url.'/'.$wish->id, ['decision' => 'added', 'answer' => 'In the Films library'])->assertRedirect($url);

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AccountStatus;
-use App\Filament\Admin\Pages\MailSettings;
 use App\Models\AuditLog;
 use App\Models\Invitation;
 use App\Models\MediaServer;
@@ -15,7 +14,6 @@ use App\Services\UpdateCheck;
 use App\Services\Watching;
 use App\Support\AdminRole;
 use App\Support\StudioLayout;
-use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,7 +28,7 @@ final class AdminManagementController
         $layout = StudioLayout::for($admin, 'management');
 
         return Inertia::render('AdminManagement', $layout + [
-            'tools' => $this->tools($layout['urls']),
+            'tools' => $this->tools($full),
             'setup' => $this->setup($full),
             'metrics' => $this->metrics(),
             'update' => UpdateCheck::available(),
@@ -39,32 +37,39 @@ final class AdminManagementController
         ]);
     }
 
-    /** @param array<string, string|null> $urls */
-    private function tools(array $urls): array
+    private function tools(bool $full): array
     {
-        // The panel remains the source of visibility rules for its existing tools.
-        $tools = [];
-        foreach (Filament::getNavigation() as $group) {
-            $links = [];
-            foreach ($group->getItems() as $item) {
-                $url = $item->getUrl();
-                if ($url !== null && ! in_array($url, $urls, true)) {
-                    $links[] = ['label' => (string) $item->getLabel(), 'url' => $url];
-                }
-            }
-            if ($links !== []) {
-                $tools[] = ['label' => (string) ($group->getLabel() ?? __('Other tools')), 'links' => $links];
-            }
+        $groups = [
+            'Community' => ['Club posts' => 'club-posts', 'Movie nights' => 'movie-nights', 'Challenges' => 'challenges'],
+            'Mail' => ['Messages' => 'announcements'],
+            'Insights' => ['Statistics' => 'statistics'],
+        ];
+        if ($full) {
+            $groups = [
+                'Members' => ['Groups' => 'groups'],
+                'Community' => $groups['Community'],
+                'Servers' => ['Maintenance' => 'maintenance', 'Onboarding guide' => 'wizard'],
+                'Mail' => ['Mail settings' => 'mail', 'Mail texts' => 'mail-texts', 'Messages' => 'announcements',
+                    'Newsletters' => 'newsletters', 'Mail log' => 'mail-log'],
+                'Site' => ['Front page' => 'front-page', 'Pages' => 'site-pages', 'Pictures' => 'pictures', 'Appearance' => 'look'],
+                'Insights' => $groups['Insights'],
+                'System' => ['Checks' => 'checks', 'Settings' => 'settings', 'Notifications' => 'alerts', 'API keys' => 'api-keys'],
+            ];
         }
 
-        return $tools;
+        return collect($groups)->map(fn (array $links, string $group) => [
+            'label' => __($group),
+            'links' => collect($links)->map(fn (string $name, string $label) => [
+                'label' => __($label), 'url' => route('filament.admin.studio.'.$name),
+            ])->values()->all(),
+        ])->values()->all();
     }
 
     private function setup(bool $full): array
     {
         $steps = $full ? [
             ['done' => MediaServer::exists(), 'label' => __('Add a media server'), 'url' => route('filament.admin.studio.servers.new'), 'inertia' => true],
-            ['done' => app(SiteSettings::class)->get('mail_enabled') === '1', 'label' => __('Set up email'), 'url' => MailSettings::getUrl(), 'inertia' => false],
+            ['done' => app(SiteSettings::class)->get('mail_enabled') === '1', 'label' => __('Set up email'), 'url' => route('filament.admin.studio.mail'), 'inertia' => true],
         ] : [];
         $steps[] = ['done' => Invitation::where('is_template', false)->exists(), 'label' => __('Make your first invitation'), 'url' => route('filament.admin.studio.invitations'), 'inertia' => true];
 

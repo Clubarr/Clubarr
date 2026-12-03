@@ -13,7 +13,6 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use App\Models\Wish;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -42,10 +41,9 @@ class ClubPageTest extends TestCase
         }
     }
 
-    private function as(User $user, string $panel = 'app'): void
+    private function as(User $user): void
     {
         $this->actingAs($user)->flushSession();
-        Filament::setCurrentPanel($panel);
     }
 
     public function test_members_post_comment_and_react_and_only_counts_are_shown(): void
@@ -91,7 +89,7 @@ class ClubPageTest extends TestCase
         $this->assertNotNull($post->fresh()->hidden_at);
         $this->get('/club')->assertOk()->assertDontSee('Something rude');
 
-        $this->as($this->admin, 'admin');
+        $this->as($this->admin);
         $this->studio('/admin/club-posts?filter=reported', 'AdminCommunity')->assertJsonPath('props.records.data.0.reports', 3);
         $this->from('/admin/club-posts')->post('/admin/club-posts/'.$post->id, ['keep' => true])->assertRedirect('/admin/club-posts');
         $this->assertSame([0, null], [$post->fresh()->reports, $post->fresh()->hidden_at]);
@@ -101,7 +99,7 @@ class ClubPageTest extends TestCase
 
     public function test_staff_can_plan_a_movie_night_and_manage_a_challenge(): void
     {
-        $this->as($this->admin, 'admin');
+        $this->as($this->admin);
         $start = now()->addDays(2)->format('Y-m-d\TH:i');
         $this->from('/admin/movie-nights')->post('/admin/movie-nights', [
             'title' => 'Dune night', 'starts_at' => $start, 'media_server_id' => MediaServer::sole()->id,

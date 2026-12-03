@@ -1,8 +1,6 @@
 /*
  * Clubarr's own base: design tokens and the small pieces the pages share.
- * Loaded for every theme, after Filament's stylesheet and before the theme's
- * (public/css/themes), which may change the tokens; the admin's own CSS
- * comes last. Plain CSS on purpose: Clubarr has no build step.
+ * Loaded before the active theme and the site's custom CSS.
  *
  * Names: tokens are --cb-*, classes are .cb-*. The theme files already use
  * --cb-bg, --cb-card, --cb-card-2, --cb-card-hover, --cb-line and --cb-radius;
@@ -205,4 +203,3 @@
 /* The admin's Checks: long names wrap. */
 .cb-checks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cb-s-3); }
 .cb-checks > * { min-width: 0; }
-.cb-checks .fi-section-header-description, .cb-checks .fi-section-header-heading { overflow-wrap: anywhere; }

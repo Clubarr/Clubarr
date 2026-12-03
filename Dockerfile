@@ -48,7 +48,6 @@ WORKDIR /app
 COPY --from=vendor /app /app
 COPY --from=frontend /app/public/build /app/public/build
 RUN rm -rf tests docker .github .env* database/*.sqlite* \
- && php artisan filament:assets --no-interaction \
  && chmod +x /usr/local/bin/clubarr-entrypoint \
  && chown -R clubarr:clubarr /app/storage /app/bootstrap/cache
 

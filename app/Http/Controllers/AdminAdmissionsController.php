@@ -86,7 +86,7 @@ final class AdminAdmissionsController
         return Inertia::render('AdminAdmissions', StudioLayout::for($admin, 'admin-waitlist') + [
             'statuses' => $statuses, 'status' => $status, 'search' => $search,
             'waitingEnabled' => $template !== null && $template->mediaServers->isNotEmpty(),
-            'waitingSettingsUrl' => AdminRole::full($admin) ? route('filament.admin.pages.settings', ['tab' => 'waitlist']) : null,
+            'waitingSettingsUrl' => AdminRole::full($admin) ? route('filament.admin.studio.settings', ['tab' => 'waitlist']) : null,
             'records' => $records->through(fn (WaitlistEntry $entry) => [
                 'id' => $entry->id, 'name' => $entry->name, 'email' => $entry->email, 'status' => $entry->status,
                 'time' => $entry->created_at?->diffForHumans(), 'decided' => $entry->invited_at?->diffForHumans(),

@@ -4,7 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Pages\Settings;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -13,11 +12,9 @@ use App\Notifications\InvitationLink;
 use App\Services\PlexFinder;
 use App\Services\PlexLogin;
 use App\Services\SiteSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class ServerToolsTest extends TestCase
@@ -34,7 +31,6 @@ class ServerToolsTest extends TestCase
         $this->admin->is_admin = true;
         $this->admin->save();
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
     }
 
     public function test_the_media_workspace_connects_a_server_and_keeps_keys_out_of_the_form(): void
@@ -221,7 +217,7 @@ class ServerToolsTest extends TestCase
         Http::fake(['tr.local/api/v2/public/servers' => Http::response(['data' => [['id' => 1]]])]);
         app(SiteSettings::class)->set(['tracearr_url' => 'http://tr.local', 'tracearr_api_key' => 'trr_pub_x']);
 
-        Livewire::test(Settings::class)->assertSee(['General', 'Security', 'Mail', 'Waiting list']);
+        $this->studio('/admin/settings', 'AdminSettings')->assertJsonPath('props.tab', 'general')->assertSee(['General', 'Security', 'Waiting list']);
         $this->studio('/admin/integrations', 'IntegrationSettings')->assertDontSee('trr_pub_x');
         $this->post('/admin/connections/tracearr', ['url' => 'http://tr.local', 'test' => true])
             ->assertRedirect('/admin/connections?provider=tracearr')->assertInertiaFlash('notice', 'Connection works.');

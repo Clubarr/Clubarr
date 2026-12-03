@@ -3,14 +3,13 @@
 namespace App\Services;
 
 use App\Models\SiteImage;
-use Filament\Support\Colors\Color;
 use Illuminate\Support\HtmlString;
 use Throwable;
 
 /**
  * The look of every page (Site → Look → Theme): "foyer" (Clubarr's own:
  * graphite, a warm projector light, calm tables), "streaming" (dark,
- * posters behind, glass cards), "midnight" (navy cards with bold colours) or "classic" (Filament's own, light or dark). Each has its
+ * posters behind, glass cards), "midnight" (navy cards with bold colours) or "classic" (light or dark). Each has its
  * own stylesheet in public/css/themes and a default accent colour; the
  * admin's accent colour always wins. New installations start on Foyer; older
  * ones keep the theme they had (see the 2026_12_10 migration).
@@ -18,21 +17,6 @@ use Throwable;
 final class Theme
 {
     public const THEMES = ['foyer', 'streaming', 'midnight', 'classic'];
-
-    /** Foyer's greys: cool graphite in the dark shades, warm screen-white in the light ones. */
-    private const FOYER_GRAY = [
-        50 => 'oklch(0.975 0.006 85)',
-        100 => 'oklch(0.927 0.017 85)',  // #ECE6DA, the text
-        200 => 'oklch(0.86 0.016 85)',
-        300 => 'oklch(0.78 0.015 82)',
-        400 => 'oklch(0.71 0.015 80)',   // #A39E94, text that says less
-        500 => 'oklch(0.56 0.012 270)',
-        600 => 'oklch(0.45 0.014 270)',
-        700 => 'oklch(0.37 0.016 270)',
-        800 => 'oklch(0.33 0.018 270)',  // #343844, lines
-        900 => 'oklch(0.26 0.014 270)',  // #23262E, panels
-        950 => 'oklch(0.215 0.012 270)', // #1A1C22, the room
-    ];
 
     /** @return array<string, string> */
     public static function options(): array
@@ -52,27 +36,7 @@ final class Theme
         return in_array($theme, self::THEMES, true) ? $theme : 'foyer';
     }
 
-    /** Dark only, except Classic. */
-    public static function forcesDark(): bool
-    {
-        return self::current() !== 'classic';
-    }
-
-    /** @return array<string, mixed> Filament colours */
-    public static function colors(): array
-    {
-        $hex = (string) app(SiteSettings::class)->get('brand_color');
-        $own = preg_match('/^#[0-9a-fA-F]{6}$/', $hex) ? Color::hex($hex) : null;
-
-        return match (self::current()) {
-            'foyer' => ['primary' => $own ?? Color::hex('#e8b44c'), 'gray' => self::FOYER_GRAY],
-            'streaming' => ['primary' => $own ?? Color::Rose, 'gray' => Color::Neutral],
-            'midnight' => ['primary' => $own ?? Color::hex('#f43f5e'), 'gray' => Color::Slate],
-            default => ['primary' => $own ?? Color::Violet, 'gray' => Color::Zinc],
-        };
-    }
-
-    /** The accent as #rrggbb, for pages and mails outside Filament: the admin's, or the theme's own. */
+    /** The accent as #rrggbb, for pages and mails: the admin's, or the theme's own. */
     public static function accentHex(): string
     {
         $hex = (string) app(SiteSettings::class)->get('brand_color');
@@ -104,7 +68,7 @@ final class Theme
     }
 
     /**
-     * Colours for the pages outside Filament (front page, status, unsubscribe).
+     * Colours for public pages (front page, status, unsubscribe).
      *
      * @return array{bg: string, card: string, line: string, text: string, muted: string, radius: string, flat: bool}
      */

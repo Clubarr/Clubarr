@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Filament\Admin\Resources\Newsletters\Pages\ListNewsletters;
-use App\Filament\Admin\Resources\SentMails\Pages\ListSentMails;
 use App\Http\Controllers\NewsletterUnsubscribeController;
 use App\Jobs\SendNewsletter;
 use App\Models\Newsletter;
@@ -16,12 +14,9 @@ use App\Notifications\Welcome;
 use App\Services\MailInbox;
 use App\Services\SiteSettings;
 use App\Services\Tickets;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class MailTest extends TestCase
@@ -45,7 +40,23 @@ class MailTest extends TestCase
     private function asAdmin(): void
     {
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
+    }
+
+    public function test_smtp_and_imap_passwords_are_retained_without_returning_them(): void
+    {
+        $this->asAdmin();
+        $settings = app(SiteSettings::class);
+        $this->post('/admin/mail', ['action' => 'save', 'mail_enabled' => true, 'imap_enabled' => true])
+            ->assertSessionHasErrors(['mail_host', 'mail_port', 'mail_from_address', 'imap_host', 'imap_port', 'imap_username']);
+        $this->post('/admin/mail', [
+            'action' => 'save', 'mail_enabled' => true, 'mail_host' => 'smtp.example.com', 'mail_port' => 587,
+            'mail_from_address' => 'club@example.com', 'mail_password' => 'private-smtp', 'imap_password' => 'private-imap',
+        ])->assertRedirect('/admin/mail')->assertSessionHasNoErrors();
+        $this->post('/admin/mail', ['action' => 'save', 'mail_password' => '', 'imap_password' => ''])
+            ->assertRedirect('/admin/mail')->assertSessionHasNoErrors();
+        $this->assertSame('private-smtp', $settings->get('mail_password'));
+        $this->assertSame('private-imap', $settings->get('imap_password'));
+        $this->studio('/admin/mail', 'AdminMailSettings')->assertDontSee('private-smtp')->assertDontSee('private-imap');
     }
 
     public function test_mails_carry_the_site_and_the_signature(): void
@@ -74,9 +85,13 @@ class MailTest extends TestCase
         $this->assertStringNotContainsString('Welcome', (string) SentMail::query()->toBase()->where('id', $welcome->id)->value('html'));
 
         $this->asAdmin();
-        Livewire::test(ListSentMails::class)->assertCanSeeTableRecords([$welcome, $invite])
-            ->assertActionHidden(TestAction::make('resend')->table($invite))
-            ->callAction(TestAction::make('resend')->table($welcome))->assertNotified();
+        $this->studio('/admin/mail-log', 'AdminMailLog')
+            ->assertJsonPath('props.entries.data.0.hasWords', false)
+            ->assertJsonPath('props.entries.data.1.hasWords', true);
+        $this->getJson('/admin/mail-log/'.$invite->id.'/preview')->assertNotFound();
+        $this->post('/admin/mail-log/'.$invite->id.'/resend')->assertNotFound();
+        $this->getJson('/admin/mail-log/'.$welcome->id.'/preview')->assertOk()->assertJsonPath('html', $welcome->html);
+        $this->from('/admin/mail-log')->post('/admin/mail-log/'.$welcome->id.'/resend')->assertRedirect('/admin/mail-log');
         $this->assertSame(2, SentMail::where('kind', null)->orWhere('kind', 'Welcome')->count()); // the resent one is logged too
 
         app(SiteSettings::class)->set(['mail_log_days' => '0']);
@@ -93,8 +108,9 @@ class MailTest extends TestCase
         $helper->admin_role = 'moderator';
         $helper->save();
         $this->actingAs($helper);
-        $this->assertContains($this->get('/admin/mail-log')->status(), [302, 403]);
-        $this->assertContains($this->get('/admin/mail')->status(), [302, 403]);
+        foreach (['/admin/mail-log', '/admin/mail', '/admin/mail-texts', '/admin/newsletters', '/admin/newsletters/create'] as $path) {
+            $this->get($path)->assertForbidden();
+        }
     }
 
     public function test_a_newsletter_goes_once_to_those_who_asked_and_they_can_leave(): void
@@ -129,11 +145,21 @@ class MailTest extends TestCase
         $this->post('/profile/actions/preferences', ['newsletter' => true])->assertRedirect('/profile');
         $this->assertTrue($this->anna->fresh()->newsletter);
 
+        $this->flushSession();
         $this->asAdmin();
-        $newsletter = Newsletter::create(['subject' => 'News', 'body' => 'Text', 'status' => 'draft']);
-        Livewire::test(ListNewsletters::class)->callAction(TestAction::make('sendNow')->table($newsletter));
+        $draft = ['subject' => 'News', 'body' => 'Text', 'include_new' => false];
+        $this->post('/admin/newsletters', $draft + ['send_at' => now()->addDay()->format('Y-m-d\TH:i')])
+            ->assertRedirect('/admin/newsletters');
+        $newsletter = Newsletter::sole();
+        $this->assertSame('scheduled', $newsletter->status);
+        $this->studio('/admin/newsletters/'.$newsletter->id.'/edit', 'AdminNewsletter')->assertJsonPath('props.newsletter.subject', 'News');
+        $this->post('/admin/newsletters/'.$newsletter->id, $draft + ['send_at' => ''])->assertRedirect('/admin/newsletters');
+        $this->assertSame('draft', $newsletter->fresh()->status);
+        $this->from('/admin/newsletters')->post('/admin/newsletters/'.$newsletter->id.'/actions', ['action' => 'send'])
+            ->assertRedirect('/admin/newsletters');
         Notification::assertSentTo($this->anna, NewsletterMail::class);
         $this->assertSame('sent', $newsletter->fresh()->status);
+        $this->post('/admin/newsletters/'.$newsletter->id, $draft)->assertForbidden();
     }
 
     public function test_answers_by_mail_land_in_the_ticket_only_from_its_own_address(): void

@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo(fn () => route('filament.app.auth.login'));
+        $middleware->redirectGuestsTo(fn (Request $request) => route($request->is('admin', 'admin/*') ? 'filament.admin.auth.login' : 'filament.app.auth.login'));
         $middleware->append([SecurityHeaders::class, RequireSetup::class]);
         // The front page is for visitors: it must run after the session starts, before sign-in is required.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: ShowLandingPage::class);

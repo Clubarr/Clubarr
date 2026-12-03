@@ -17,12 +17,6 @@ class Branding
 
     private const LOGO_KEY = 'blob_logo';
 
-    /** @return array<string, mixed> Filament colours for the panels */
-    public static function colors(): array
-    {
-        return Theme::colors();
-    }
-
     public static function logoUrl(): ?string
     {
         $version = app(SiteSettings::class)->get('internal_logo_version');

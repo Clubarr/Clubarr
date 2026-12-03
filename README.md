@@ -3,9 +3,8 @@
 # Clubarr Next
 
 Clubarr Next is a fresh-install edition of Clubarr. Members start on the
-member dashboard, and admins start at `/admin`. The app uses Laravel with a
-Vue workspace and Livewire forms for setup, account security and advanced
-administration. It builds on the original Clubarr integrations.
+member dashboard, and admins start at `/admin`. The app uses Laravel with Inertia
+and Vue for the member area, setup, account security and administration. It builds on the original Clubarr integrations.
 
 **Invitations, accounts and a member page for your Plex, Jellyfin, Emby and
 Silo servers.** Self-hosted, one Docker container. *Beta.*

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\ServerType;
-use App\Filament\Admin\Pages\EmailTexts;
 use App\Jobs\SendAdminAlert;
 use App\Models\MediaServer;
 use App\Models\User;
@@ -14,11 +13,9 @@ use App\Services\Audit;
 use App\Services\ServerSync;
 use App\Services\SiteSettings;
 use App\Services\UpdateCheck;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class AlertsAndUpdatesTest extends TestCase
@@ -35,7 +32,6 @@ class AlertsAndUpdatesTest extends TestCase
         $admin->is_admin = true;
         $admin->save();
         $this->actingAs($admin);
-        Filament::setCurrentPanel('admin');
     }
 
     public function test_only_discord_webhooks_are_accepted(): void
@@ -163,8 +159,8 @@ class AlertsAndUpdatesTest extends TestCase
         $member = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
         $this->assertStringContainsString('Your account is ready', implode(' ', (new Welcome)->toMail($member)->introLines));
 
-        Livewire::test(EmailTexts::class)->fillForm(['mail_text_welcome_subject' => 'Hej {name}!', 'mail_text_welcome_body' => "Velkommen til {site}.\n\nGod fornøjelse."])
-            ->call('save')->assertHasNoFormErrors();
+        $this->post('/admin/mail-texts', ['mail_text_welcome_subject' => 'Hej {name}!', 'mail_text_welcome_body' => "Velkommen til {site}.\n\nGod fornøjelse."])
+            ->assertRedirect('/admin/mail-texts')->assertSessionHasNoErrors();
         $mail = (new Welcome)->toMail($member);
         $this->assertSame('Hej Anna!', $mail->subject);
         $this->assertSame(['Velkommen til Clubarr Next.', 'God fornøjelse.'], $mail->introLines);

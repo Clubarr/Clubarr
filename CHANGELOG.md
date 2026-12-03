@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Move settings, backups, SMTP, IMAP, mail texts, mail log and newsletters to Vue.
+- Remove Filament and Livewire from the application and Docker image.
+
 ## 0.11.0-beta
 
 - Move the front page editor, appearance, public pages and picture library to Vue.

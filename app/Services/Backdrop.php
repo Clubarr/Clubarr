@@ -53,8 +53,7 @@ class Backdrop
             .'.cb-bg-fixed{position:fixed;z-index:-1}'
             .'.cb-bg-image::after,.cb-bg-posters::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.35),rgba(0,0,0,.7))}'
             .'.cb-bg-posters{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:10px;align-content:start}'
-            .'.cb-bg-posters img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;opacity:.55}'
-            .'body:has(.cb-bg-fixed) .fi-simple-layout,body:has(.cb-bg-fixed) .fi-simple-main-ctn{background:transparent!important}</style>';
+            .'.cb-bg-posters img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;opacity:.55}</style>';
     }
 
     private static function posters(string $place): string

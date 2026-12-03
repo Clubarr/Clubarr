@@ -47,6 +47,29 @@ class BackupsTest extends TestCase
         Crypt::clearResolvedInstance('encrypter');
     }
 
+    public function test_admin_can_download_and_restore_a_backup_from_settings(): void
+    {
+        $this->useKey(str_repeat('a', 32));
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin);
+        $settings = app(SiteSettings::class);
+        $settings->set(['site_name' => 'Before', 'admin_2fa_required' => '0']);
+
+        $this->studio('/admin/settings?tab=backup', 'AdminSettings')->assertJsonPath('props.tab', 'backup');
+        $this->post('/admin/backups', [])->assertRedirect('/admin/settings?tab=backup');
+        $name = Backups::list()[0]['name'];
+        $this->post('/admin/backups/download', ['password' => 'backup secret', 'password_confirmation' => 'backup secret'])
+            ->assertDownload()->assertHeader('Cache-Control', 'no-store, private');
+
+        $settings->set(['site_name' => 'After']);
+        $this->post('/admin/backups/restore', ['source' => 'automatic', 'backup' => $name])->assertSessionHasErrors('understood');
+        $this->assertSame('After', $settings->get('site_name'));
+        $this->post('/admin/backups/restore', ['source' => 'automatic', 'backup' => $name, 'understood' => true])
+            ->assertRedirect('/admin/login');
+        $this->assertGuest();
+        $this->assertSame('Before', $settings->get('site_name'));
+    }
+
     public function test_a_downloaded_backup_needs_its_password_and_moves_to_another_key(): void
     {
         $this->useKey(str_repeat('a', 32));

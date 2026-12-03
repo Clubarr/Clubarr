@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use App\Filament\Admin\Pages\MailSettings;
-use App\Filament\Admin\Pages\Settings;
 use App\Models\AccessRequest;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
@@ -44,13 +42,13 @@ class Checks
         } catch (Throwable) {
         }
         if ($s->get('mail_enabled') !== '1') {
-            $add('warn', __('Mail is off'), __('No welcome mails, password links, reminders or invitations by mail.'), MailSettings::getUrl());
+            $add('warn', __('Mail is off'), __('No welcome mails, password links, reminders or invitations by mail.'), route('filament.admin.studio.mail'));
         }
         if (! str_starts_with((string) config('app.url'), 'https://')) {
             $add('warn', __('Not on https'), __('APP_URL is :url. Behind a reverse proxy with https, set APP_URL and SESSION_SECURE_COOKIE=true.', ['url' => (string) config('app.url')]));
         }
         if ($s->get('admin_2fa_required') === '0') {
-            $add('warn', __('Admins may sign in without two-factor'), __('A stolen admin password is then enough.'), Settings::getUrl(['tab' => 'security']));
+            $add('warn', __('Admins may sign in without two-factor'), __('A stolen admin password is then enough.'), route('filament.admin.studio.settings', ['tab' => 'security']));
         }
         $without = User::where('is_admin', true)->whereNull('app_authentication_secret')->count();
         if ($without > 0) {
@@ -59,7 +57,7 @@ class Checks
         if (Backups::supported()) {
             $newest = collect(Backups::list())->max('time');
             $newest === null || $newest < now()->subDays(2)->getTimestamp()
-                ? $add('warn', __('No backup in the last two days'), __('Backups are made every night in /config/backups.'), Settings::getUrl(['tab' => 'backup']))
+                ? $add('warn', __('No backup in the last two days'), __('Backups are made every night in /config/backups.'), route('filament.admin.studio.settings', ['tab' => 'backup']))
                 : $add('ok', __('Backups are made'), __('Newest :time.', ['time' => now()->setTimestamp((int) $newest)->diffForHumans()]));
         }
         if (($update = UpdateCheck::available()) !== null) {

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/public-access.php';
 require __DIR__.'/member.php';
+require __DIR__.'/admin.php';
 
 // The web app manifest: Clubarr on the home screen, with the site's name, colour and logo.
 Route::get('/manifest.webmanifest', function () {
