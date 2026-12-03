@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.0-beta
+
 - Move club moderation, movie nights, challenges, member messages and admin viewing statistics to Vue.
 
 ## 0.9.0-beta
