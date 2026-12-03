@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.18.0-beta
+
 - Show film and series posters in the Radarr and Sonarr request catalogues.
 
 ## 0.17.0-beta
