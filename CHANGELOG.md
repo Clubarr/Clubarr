@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Show request permissions, weekly quota and server readiness on member profiles. Let admins edit request access for their own accounts.
+- Show request permissions, weekly quota and server readiness on member profiles. Let admins edit request access for their own accounts and override group defaults for individual members.
 
 ## 0.14.0-beta
 

@@ -12,6 +12,7 @@ use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\MemberGroup;
 use App\Models\User;
+use App\Services\GroupRules;
 use App\Services\InvitationMaker;
 use App\Services\InvitationProblem;
 use App\Services\PlexLogin;
@@ -288,11 +289,25 @@ class StudioTest extends TestCase
         $this->actingAs($admin->fresh());
         $this->studio('/profile', 'MemberProfile')->assertJsonPath('props.requestAccess.state', 'quota_exhausted');
 
-        $group = MemberGroup::create(['name' => 'Film club', 'request_limit' => 0]);
+        $group = MemberGroup::create(['name' => 'Film club', 'request_limit' => 0, 'seerr_access' => false]);
         $admin->groups()->attach($group);
-        $this->studio($url, 'AdminMember')->assertJsonPath('props.requestRules.request_limit', ['Film club']);
-        $this->post($url.'/requests', ['request_limit' => 8])->assertSessionHasErrors('request_limit');
-        $this->assertSame(0, $admin->fresh()->request_limit);
+        app(GroupRules::class)->apply($admin->fresh());
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.requestRules.request_limit', ['Film club'])
+            ->assertJsonPath('props.requestAccess.allowed', false);
+        $this->post($url.'/requests', [
+            'override_limit' => true, 'request_limit' => null, 'override_access' => true, 'seerr_access' => true,
+        ])->assertRedirect($url);
+        $group->update(['request_limit' => 8]);
+        app(GroupRules::class)->applyToGroup($group);
+        $this->assertNull($admin->fresh()->request_limit);
+        $this->assertTrue($admin->fresh()->seerr_access);
+
+        $this->post($url.'/requests', ['override_limit' => false, 'request_limit' => null])->assertRedirect($url);
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.requestAccess.limit', 8)
+            ->assertJsonPath('props.requestAccess.allowed', true)
+            ->assertJsonPath('props.requestOverrides', ['seerr_access']);
+        $this->post($url.'/requests', ['override_access' => false, 'seerr_access' => true])->assertRedirect($url);
+        $this->assertFalse($admin->fresh()->seerr_access);
         $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
         $this->actingAs($moderator)->post($url.'/requests', ['seerr_access' => false])->assertForbidden();
     }

@@ -7,17 +7,25 @@ import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
-    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestAccessUrl: String });
+    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String });
 const page = usePage();
 const record = props.member;
 const form = useForm({ name: record?.name ?? '', email: record?.email ?? '', password: '', is_admin: record?.is_admin ?? false, admin_role: record?.admin_role ?? 'admin', ends: record?.ends ?? '', max_streams: record?.max_streams ?? null, seerr_access: record?.seerr_access ?? false, request_limit: record?.request_limit ?? null, admin_note: record?.admin_note ?? '', groups: record?.groups ?? [], server: '', remote: '' });
-const requests = useForm({ seerr_access: props.requestAccess?.allowed ?? false, request_limit: props.requestAccess?.limit ?? null });
-watch([() => props.requestAccess?.allowed, () => props.requestAccess?.limit], ([allowed, limit]) => {
-    requests.defaults({ seerr_access: allowed, request_limit: limit }).reset();
-});
+function requestValues() {
+    return {
+        seerr_access: props.requestAccess?.allowed ?? false,
+        request_limit: props.requestAccess?.limit ?? null,
+        override_access: props.requestOverrides.includes('seerr_access'),
+        override_limit: props.requestOverrides.includes('request_limit'),
+    };
+}
+const requests = useForm(requestValues());
+watch([
+    () => props.requestAccess?.allowed, () => props.requestAccess?.limit,
+    () => props.requestOverrides.includes('seerr_access'), () => props.requestOverrides.includes('request_limit'),
+], () => requests.defaults(requestValues()).reset());
 function saveRequests() {
-    requests.transform(data => Object.fromEntries(Object.entries(data).filter(([field]) => !props.requestRules[field].length)))
-        .post(props.requestAccessUrl, { preserveScroll: true });
+    requests.post(props.requestAccessUrl, { preserveScroll: true });
 }
 function saveMember() {
     form.transform(({ seerr_access, request_limit, ...details }) => props.member ? details : { ...details, seerr_access, request_limit })
@@ -73,17 +81,23 @@ function removeAccess(url, message) {
         </section>
         <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings">
             <form class="settings-form" @submit.prevent="saveRequests">
+                <label v-if="requestRules.seerr_access.length || requestOverrides.includes('seerr_access')" class="checkbox-label">
+                    <input v-model="requests.override_access" type="checkbox"> Set request permission for this member
+                </label>
+                <p v-if="requestRules.seerr_access.length && !requests.override_access" class="muted">Permission from {{ requestRules.seerr_access.join(', ') }}.</p>
                 <label class="checkbox-label">
-                    <input v-model="requests.seerr_access" type="checkbox" :disabled="!!requestRules.seerr_access.length"> Allow requests
+                    <input v-model="requests.seerr_access" type="checkbox" :disabled="!!requestRules.seerr_access.length && !requests.override_access"> Allow requests
                 </label>
-                <p v-if="requestRules.seerr_access.length" class="muted">Access is set by {{ requestRules.seerr_access.join(', ') }}.</p>
+                <label v-if="requestRules.request_limit.length || requestOverrides.includes('request_limit')" class="checkbox-label">
+                    <input v-model="requests.override_limit" type="checkbox"> Set a weekly quota for this member
+                </label>
+                <p v-if="requestRules.request_limit.length && !requests.override_limit" class="muted">Quota from {{ requestRules.request_limit.join(', ') }}.</p>
                 <label>Requests per week
-                    <input v-model.number="requests.request_limit" type="number" min="0" max="1000" placeholder="Unlimited" :disabled="!!requestRules.request_limit.length">
+                    <input v-model.number="requests.request_limit" type="number" min="0" max="1000" placeholder="Unlimited" :disabled="!!requestRules.request_limit.length && !requests.override_limit">
                 </label>
-                <p v-if="requestRules.request_limit.length" class="muted">Quota is set by {{ requestRules.request_limit.join(', ') }}.</p>
-                <p v-else class="muted">Leave blank for unlimited requests. Enter 0 to block new requests while keeping request history visible.</p>
+                <p v-if="!requestRules.request_limit.length || requests.override_limit" class="muted">Leave blank for unlimited requests. Enter 0 to block new requests while keeping request history visible.</p>
                 <ul v-if="requests.hasErrors" class="errors" role="alert"><li v-for="(error, name) in requests.errors" :key="name">{{ error }}</li></ul>
-                <button v-if="!requestRules.seerr_access.length || !requestRules.request_limit.length" class="button primary" :disabled="requests.processing || !requests.isDirty">Save request access</button>
+                <button class="button primary" :disabled="requests.processing || !requests.isDirty">Save request access</button>
             </form>
         </RequestAccess>
         <section class="surface section">

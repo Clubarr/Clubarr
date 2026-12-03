@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\MemberGroup;
 use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Applies the rules of a member's groups: no end to access, streams at the
@@ -14,31 +16,63 @@ class GroupRules
 {
     public function apply(User $user): void
     {
+        $enable = DB::transaction(function () use ($user): bool {
+            $locked = User::query()->lockForUpdate()->find($user->id);
+            if ($locked === null) {
+                return false;
+            }
+            $user->setRawAttributes($locked->getAttributes(), true);
+
+            return $this->applyRules($user);
+        });
+        if ($enable) {
+            app(AccessManager::class)->enableAll($user);
+        }
+    }
+
+    private function applyRules(User $user): bool
+    {
         $groups = $user->groups()->get()->filter(fn (MemberGroup $g) => $g->hasRules());
         if ($groups->isEmpty()) {
-            return;
+            return false;
         }
         $changes = [];
         if ($groups->contains('no_end', true) && $user->access_expires_at !== null) {
             $changes['access_expires_at'] = null;
         }
-        foreach (['max_streams', 'request_limit'] as $limit) {
-            $values = $groups->pluck($limit)->reject(fn ($v) => $v === null);
-            if ($values->isNotEmpty() && $values->max() !== $user->{$limit}) {
-                $changes[$limit] = $values->max();
-            }
+        $streams = $groups->pluck('max_streams')->whereNotNull();
+        if ($streams->isNotEmpty() && $streams->max() !== $user->max_streams) {
+            $changes['max_streams'] = $streams->max();
         }
-        $seerr = $groups->pluck('seerr_access')->reject(fn ($v) => $v === null);
-        if ($seerr->isNotEmpty() && $seerr->contains(true) !== $user->seerr_access) {
-            $changes['seerr_access'] = $seerr->contains(true);
+        foreach ($this->requestDefaults($groups) as $field => $value) {
+            if (! in_array($field, $user->request_overrides ?? [], true) && $user->{$field} !== $value) {
+                $changes[$field] = $value;
+            }
         }
         if ($changes !== []) {
             $user->forceFill($changes)->save();
             Audit::log('member.group_rules', $user, ['changed' => array_keys($changes)]);
-            if (array_key_exists('access_expires_at', $changes) && $user->disabled_at === null) {
-                app(AccessManager::class)->enableAll($user);
-            }
         }
+
+        return array_key_exists('access_expires_at', $changes) && $user->disabled_at === null;
+    }
+
+    /** @param Collection<int, MemberGroup> $groups
+     * @return array{request_limit?: int, seerr_access?: bool}
+     */
+    public function requestDefaults(Collection $groups): array
+    {
+        $defaults = [];
+        $limits = $groups->pluck('request_limit')->whereNotNull();
+        if ($limits->isNotEmpty()) {
+            $defaults['request_limit'] = $limits->max();
+        }
+        $access = $groups->pluck('seerr_access')->whereNotNull();
+        if ($access->isNotEmpty()) {
+            $defaults['seerr_access'] = $access->contains(true);
+        }
+
+        return $defaults;
     }
 
     public function applyToGroup(MemberGroup $group): void

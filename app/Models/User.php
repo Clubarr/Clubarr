@@ -35,6 +35,7 @@ use SensitiveParameter;
  * @property array<string>|null $app_authentication_recovery_codes
  * @property int|null $max_streams
  * @property int|null $request_limit
+ * @property list<string>|null $request_overrides
  * @property int|null $seerr_user_id
  * @property string|null $discord_id
  * @property string|null $discord_username
@@ -75,6 +76,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'max_streams' => 'integer',
             'request_limit' => 'integer',
+            'request_overrides' => 'array',
             'seerr_user_id' => 'integer',
             'digest' => 'boolean',
             'seerr_access' => 'boolean',

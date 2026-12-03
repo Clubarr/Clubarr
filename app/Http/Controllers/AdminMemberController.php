@@ -59,6 +59,7 @@ final class AdminMemberController
                 'requests' => $member->mediaRequests()->latest('id')->limit(8)->get(['id', 'title', 'status']),
             ],
             'requestAccess' => $member === null ? null : app(MediaRequests::class)->accessSummary($member),
+            'requestOverrides' => $member->request_overrides ?? [],
             'requestRules' => $member === null ? null : $this->requestRules($member),
             'requestAccessUrl' => $member === null ? null : route('filament.admin.studio.members.requests', $member),
             'source' => $invitation === null ? null : [
@@ -195,24 +196,36 @@ final class AdminMemberController
         return $this->done($member, __('Member saved.'));
     }
 
-    public function requests(Request $request, User $member): RedirectResponse
+    public function requests(Request $request, User $member, GroupRules $groups): RedirectResponse
     {
         $this->authorize($request->user(), $member);
         $data = $request->validate([
             'seerr_access' => ['sometimes', 'required', 'boolean'],
             'request_limit' => ['sometimes', 'nullable', 'integer', 'between:0,1000'],
+            'override_access' => ['sometimes', 'required', 'boolean'],
+            'override_limit' => ['sometimes', 'required', 'boolean'],
         ]);
 
-        DB::transaction(function () use ($data, $member): void {
+        DB::transaction(function () use ($data, $member, $groups): void {
             $locked = User::query()->lockForUpdate()->findOrFail($member->id);
-            $rules = $this->requestRules($locked);
-            foreach (array_keys($data) as $field) {
-                if ($rules[$field] !== []) {
-                    throw ValidationException::withMessages([$field => __('This setting is managed by the member’s groups.')]);
+            $defaults = $groups->requestDefaults($locked->groups()->get());
+            $overrides = array_fill_keys($locked->request_overrides ?? [], true);
+            foreach (['seerr_access' => 'override_access', 'request_limit' => 'override_limit'] as $field => $mode) {
+                if (array_key_exists($mode, $data)) {
+                    if ($data[$mode]) {
+                        $overrides[$field] = true;
+                    } else {
+                        unset($overrides[$field]);
+                    }
+                }
+                if (! isset($overrides[$field]) && array_key_exists($field, $defaults)) {
+                    $locked->{$field} = $defaults[$field];
+                } elseif (array_key_exists($field, $data)) {
+                    $locked->{$field} = $data[$field];
                 }
             }
 
-            $locked->forceFill($data);
+            $locked->request_overrides = $overrides === [] ? null : array_keys($overrides);
             $changes = array_keys($locked->getDirty());
             if ($changes !== []) {
                 $locked->save();

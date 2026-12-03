@@ -43,6 +43,11 @@ class Redeemer
 
         try {
             DB::transaction(function () use ($user, $invitation, $made) {
+                if ($user->exists) {
+                    $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+                    $user->setRawAttributes($locked->getAttributes(), true);
+                }
+                $overrides = $user->request_overrides ?? [];
                 if ($invitation->access_days !== null) {
                     $until = now()->addDays($invitation->access_days);
                     // Never shortens access the member already has.
@@ -55,9 +60,12 @@ class Redeemer
                 }
                 // The invitation's limits; a member keeps the more generous one (null = none).
                 $user->max_streams = self::generous($user->exists ? $user->max_streams : 0, $invitation->max_streams, $user->exists);
-                $user->request_limit = self::generous($user->exists ? $user->request_limit : 0, $invitation->request_limit, $user->exists);
-                // Requests only when the invitation gives them (a member keeps them once given).
-                $user->seerr_access = ($user->exists && $user->seerr_access) || $invitation->seerr_access;
+                if (! in_array('request_limit', $overrides, true)) {
+                    $user->request_limit = self::generous($user->exists ? $user->request_limit : 0, $invitation->request_limit, $user->exists);
+                }
+                if (! in_array('seerr_access', $overrides, true)) {
+                    $user->seerr_access = ($user->exists && $user->seerr_access) || $invitation->seerr_access;
+                }
                 $user->save();
                 $this->access->record($user, $invitation, $made);
             });
