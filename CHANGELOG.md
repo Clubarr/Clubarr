@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.0-beta
+
 - Add members with existing media server access directly from Members.
 - Show administrator accounts by default for full admins, and mark their own account.
 - Show recorded invitation delivery, redemptions and current server access in admin.
