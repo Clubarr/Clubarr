@@ -2,13 +2,14 @@
 import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
+import AdminExistingServerUser from '../components/AdminExistingServerUser.vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
     passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array });
 const page = usePage();
 const record = props.member;
-const form = useForm({ name: record?.name ?? '', email: record?.email ?? '', password: '', is_admin: record?.is_admin ?? false, admin_role: record?.admin_role ?? 'admin', ends: record?.ends ?? '', max_streams: record?.max_streams ?? null, seerr_access: record?.seerr_access ?? false, request_limit: record?.request_limit ?? null, admin_note: record?.admin_note ?? '', groups: record?.groups ?? [] });
+const form = useForm({ name: record?.name ?? '', email: record?.email ?? '', password: '', is_admin: record?.is_admin ?? false, admin_role: record?.admin_role ?? 'admin', ends: record?.ends ?? '', max_streams: record?.max_streams ?? null, seerr_access: record?.seerr_access ?? false, request_limit: record?.request_limit ?? null, admin_note: record?.admin_note ?? '', groups: record?.groups ?? [], server: '', remote: '' });
 const access = useForm({ enabled: false });
 const selections = ref({});
 watch(() => props.accounts, accounts => {
@@ -19,30 +20,11 @@ watch(() => props.accounts, accounts => {
 
 const tools = useForm({});
 const link = useForm({ server: '', remote: '' });
-const candidates = ref([]);
-const remoteStatus = ref('');
-const remoteLoading = ref(false);
-watch(() => link.server, async (id, _, invalidate) => {
-    link.remote = '';
-    candidates.value = [];
-    remoteStatus.value = '';
-    remoteLoading.value = false;
-    const url = props.availableServers?.find(server => server.id === id)?.userUrl;
-    if (!url) return;
-    const request = new AbortController();
-    invalidate(() => request.abort());
-    remoteLoading.value = true;
-    try {
-        const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
-        if (!response.ok) throw new Error('Could not load server users.');
-        candidates.value = (await response.json()).users;
-        if (!candidates.value.length) remoteStatus.value = 'No unlinked users found on this server.';
-    } catch (error) {
-        if (!request.signal.aborted) remoteStatus.value = 'Could not load server users.';
-    } finally {
-        if (!request.signal.aborted) remoteLoading.value = false;
-    }
-});
+function fillFromServer(user) {
+    if (!user || props.member) return;
+    if (!form.name) form.name = user.name;
+    if (!form.email && user.email) form.email = user.email;
+}
 
 function changeAccess() {
     access.enabled = props.member.disabled;
@@ -76,19 +58,24 @@ function removeAccess(url, message) {
             </ul>
         </section>
         <section class="surface section">
-            <h2>Account details</h2>
+            <h2>{{ member ? 'Account details' : 'Add a member manually' }}</h2>
             <form class="settings-form" @submit.prevent="form.post(saveUrl, { preserveScroll: true, onFinish: () => form.reset('password') })">
+                <fieldset v-if="!member && availableServers.length" class="server-option settings-form">
+                    <legend>Existing media server access (optional)</legend>
+                    <p class="muted">Choose an account that already has access on the server. Clubarr links it without changing its server password or library permissions.</p>
+                    <AdminExistingServerUser :servers="availableServers" :form="form" optional @select="fillFromServer" />
+                </fieldset>
                 <div class="form-grid">
                     <label>Name<input v-model.trim="form.name" required maxlength="100"></label>
                     <label>Email<input v-model.trim="form.email" type="email" required maxlength="190"></label>
                 </div>
-                <label v-if="!member">Password<input v-model="form.password" type="password" minlength="12" autocomplete="new-password" required></label>
+                <label v-if="!member">Clubarr password<input v-model="form.password" type="password" minlength="12" autocomplete="new-password" required></label>
                 <fieldset v-if="canChangeRole" class="server-option">
                     <legend>Role</legend>
                     <label class="checkbox-label"><input v-model="form.is_admin" type="checkbox"> Admin account</label>
                     <label v-if="form.is_admin">Admin rights<select v-model="form.admin_role"><option value="admin">Full admin</option><option value="moderator">Moderator</option></select></label>
                 </fieldset>
-                <template v-if="member">
+                <template v-if="!member || !member.is_admin">
                     <div class="form-grid">
                         <label>Access ends<input v-model="form.ends" type="datetime-local"></label>
                         <label>Concurrent streams<input v-model.number="form.max_streams" type="number" min="1" max="50" placeholder="Unlimited"></label>
@@ -99,7 +86,7 @@ function removeAccess(url, message) {
                     <label>Private admin note<textarea v-model="form.admin_note" maxlength="5000" rows="3"></textarea></label>
                 </template>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
-                <button class="button primary" :disabled="form.processing">{{ member ? 'Save member' : 'Create account' }}</button>
+                <button class="button primary" :disabled="form.processing || (!member && !!form.server && !form.remote)">{{ member ? 'Save member' : (form.remote ? 'Create member and link access' : 'Create member') }}</button>
             </form>
         </section>
         <section v-if="member" class="surface section">
@@ -108,7 +95,8 @@ function removeAccess(url, message) {
             <div v-for="account in accounts" :key="account.id" class="server-option">
                 <h3>{{ account.name }}</h3><p class="muted">{{ account.user }} · {{ account.status }}</p>
                 <form v-if="account.saveUrl" class="settings-form" @submit.prevent="selections[account.id].post(account.saveUrl, { preserveScroll: true })">
-                    <label class="checkbox-label"><input v-model="selections[account.id].all" type="checkbox"> All libraries</label>
+                    <label class="checkbox-label"><input v-model="selections[account.id].all" type="checkbox"> Allow all libraries</label>
+                    <p v-if="account.selectionUnknown" class="muted">Clubarr has no stored library selection for this account. Save only if you want to apply new permissions on the server.</p>
                     <div v-if="!selections[account.id].all" class="library-list">
                         <label v-for="library in account.libraries" :key="library.external_id"><input v-model="selections[account.id].libraries" type="checkbox" :value="library.external_id"> {{ library.name }}</label>
                     </div>
@@ -119,11 +107,8 @@ function removeAccess(url, message) {
             </div>
             <form v-if="availableServers.length" class="settings-form" @submit.prevent="link.post(linkUrl, { preserveScroll: true, onSuccess: () => link.reset() })">
                 <h3>Link an existing server user</h3>
-                <div class="form-grid">
-                    <label>Server<select v-model="link.server" required><option value="" disabled>Choose a server</option><option v-for="server in availableServers" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
-                    <label>Server user<select v-model="link.remote" :disabled="!candidates.length" required><option value="" disabled>Choose a user</option><option v-for="user in candidates" :key="user.id" :value="user.id">{{ user.name }}{{ user.email ? ' · ' + user.email : '' }}</option></select></label>
-                </div>
-                <p v-if="remoteLoading || remoteStatus" class="muted" role="status">{{ remoteLoading ? 'Loading server users…' : remoteStatus }}</p>
+                <p class="muted">Add access this member already has on another server.</p>
+                <AdminExistingServerUser :servers="availableServers" :form="link" />
                 <ul v-if="link.hasErrors" class="errors" role="alert"><li v-for="(error, name) in link.errors" :key="name">{{ error }}</li></ul>
                 <button type="submit" class="button secondary" :disabled="link.processing || !link.remote">Link user</button>
             </form>

@@ -122,7 +122,16 @@ function loadTemplate() {
                         <td class="invitation-name"><strong>{{ invite.name }}</strong><small>{{ invite.servers.join(', ') }}</small><small v-if="invite.usedBy.length">Used by {{ invite.usedBy.join(', ') }}</small><small v-if="invite.creator">Invited by {{ invite.creator }}</small><small v-if="invite.expiry" class="mobile-expiry">Expires {{ invite.expiry }}</small></td>
                         <td>{{ invite.uses }} / {{ invite.limit ?? '∞' }}</td>
                         <td class="desktop-expiry">{{ invite.expiry ?? 'No expiry' }}</td>
-                        <td><span class="pill" :class="{ good: !invite.problem }" :title="invite.problem">{{ invite.state }}</span></td>
+                        <td class="invitation-status">
+                            <span class="pill" :class="{ good: !invite.problem }" :title="invite.problem">{{ invite.state }}</span>
+                            <template v-if="!invite.template">
+                                <small v-for="delivery in invite.delivery" :key="delivery.channel" :title="delivery.sent">Sent via {{ delivery.channel }}</small>
+                                <small v-if="!invite.delivery.length">No recorded delivery</small>
+                                <small v-if="invite.uses">{{ invite.uses }} redeemed</small>
+                                <small v-if="invite.activeAccounts">{{ invite.activeAccounts }} active server {{ invite.activeAccounts === 1 ? 'account' : 'accounts' }}</small>
+                                <small v-if="invite.waitingAccounts">{{ invite.waitingAccounts }} awaiting activation</small>
+                            </template>
+                        </td>
                         <td>
                             <div class="row-actions">
                                 <button v-if="invite.showLink" class="button secondary" type="button" :disabled="acting" @click="act(invite.showLink)">Show link</button>
@@ -226,6 +235,7 @@ function loadTemplate() {
 </template>
 
 <style scoped>
+.invitation-status small { display: block; color: var(--quiet); margin-top: .2rem; }
 .table-wrap { position: relative; }
 .invitation-name { overflow-wrap: anywhere; }
 .mobile-expiry { display: none; }

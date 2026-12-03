@@ -116,11 +116,17 @@ class StudioController
         abort_unless($admin->is_admin, 403);
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $full = AdminRole::full($admin);
-        $role = $full && $request->query('role') === 'admins' ? 'admins' : 'members';
+        $role = $full ? match ($request->query('role')) {
+            'members' => 'members',
+            'admins' => 'admins',
+            default => 'all',
+        } : 'members';
         $group = (int) $request->string('group_filter')->value();
         $access = $request->query('access_filter');
         $groups = MemberGroup::orderBy('name')->get(['id', 'name']);
-        $members = User::query()->where('is_admin', $role === 'admins')->with(['groups', 'serverAccounts.mediaServer'])
+        $members = User::query()->when($role !== 'all', fn ($query) => $query->where('is_admin', $role === 'admins'))
+            ->with(['groups', 'serverAccounts.mediaServer'])
+            ->when($role !== 'members', fn ($query) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$admin->id]))
             ->orderBy('name')->orderBy('id');
         if ($search !== '') {
             $members->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'));
@@ -136,16 +142,17 @@ class StudioController
             'title' => 'Members', 'search' => $search, 'placeholder' => 'Name or email', 'stateLabel' => 'Status',
             'role' => $full ? $role : null,
             'createUrl' => $full ? route('filament.admin.studio.members.new') : null,
-            'createLabel' => 'New member',
+            'createLabel' => 'Add member',
             'groupFilter' => $group > 0 ? $group : null,
             'accessFilter' => in_array($access, ['disabled', 'enabled'], true) ? $access : null,
             'memberGroups' => $groups,
             'canManageGroups' => $full,
-            'bulkUrl' => $role === 'members' ? route('filament.admin.studio.members.bulk') : null,
+            'bulkUrl' => $role !== 'admins' ? route('filament.admin.studio.members.bulk') : null,
             'exportUrl' => $full ? route('filament.admin.studio.members.export') : null,
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'records' => $members->paginate(20)->withQueryString()->through(fn (User $member) => [
                 'id' => $member->id, 'name' => $member->name, 'detail' => $member->email,
+                'isAdmin' => $member->is_admin, 'isSelf' => $member->is($admin),
                 'state' => $member->disabled_at !== null ? 'Disabled' : ($member->hasAccessExpired() ? 'Access expired' : 'Enabled'),
                 'good' => $member->disabled_at === null && ! $member->hasAccessExpired(),
                 'ends' => $member->access_expires_at?->translatedFormat('j M Y'),
@@ -188,7 +195,8 @@ class StudioController
         $admin = $request->user();
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $status = $this->invitationStatus($request);
-        $invitations = Invitation::query()->with(['mediaServers', 'accounts.user:id,name', 'creator:id,name'])->where('is_template', $status === 'templates')->latest('id');
+        $invitations = Invitation::query()->with(['mediaServers', 'accounts.user:id,name,disabled_at,access_expires_at', 'creator:id,name'])
+            ->withMax('discordDeliveries', 'created_at')->where('is_template', $status === 'templates')->latest('id');
         match ($status) {
             'open' => $invitations->usable(),
             'awaiting' => $invitations->where('awaiting_approval', true)->whereNull('revoked_at'),
@@ -253,13 +261,20 @@ class StudioController
             default => 'Unavailable',
         };
 
+        $enabledServers = $invite->mediaServers->where('is_enabled', true)->modelKeys();
+        $available = $invite->accounts->filter(fn (ServerAccount $account) => in_array($account->media_server_id, $enabledServers, true)
+            && $account->user->disabled_at === null && ! $account->user->hasAccessExpired());
+
         return [
             'id' => $invite->id, 'name' => $invite->label ?: __('Invitation #:id', ['id' => $invite->id]),
             'servers' => $invite->mediaServers->pluck('name'),
             'usedBy' => $invite->accounts->pluck('user.name')->filter()->unique()->values(),
             'creator' => $invite->by_member ? $invite->creator?->name : null,
             'expiry' => $invite->expires_at?->translatedFormat('j M Y, H:i'),
-            'uses' => $invite->uses, 'limit' => $invite->max_uses,
+            'uses' => $invite->uses, 'limit' => $invite->max_uses, 'template' => $invite->is_template,
+            'delivery' => $invite->deliverySummary(),
+            'activeAccounts' => $available->where('status', AccountStatus::Active)->count(),
+            'waitingAccounts' => $available->where('status', AccountStatus::Pending)->count(),
             'problem' => $problem, 'state' => $state,
             'showLink' => $problem === null && $invite->getRawOriginal('code_secret') !== null
                 ? route('filament.admin.studio.invitations.link', $invite) : null,

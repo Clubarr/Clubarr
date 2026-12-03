@@ -123,6 +123,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/users/export', [AdminMemberBatchController::class, 'export'])->middleware('throttle:10,1,admin-member-export')->name('studio.members.export');
             Route::post('/users/bulk', [AdminMemberBatchController::class, 'update'])->middleware('throttle:10,1,admin-member-bulk')->name('studio.members.bulk');
             Route::get('/users/new', [AdminMemberController::class, 'show'])->name('studio.members.new');
+            Route::get('/users/new/remote-users/{server}', [AdminMemberController::class, 'newRemoteUsers'])
+                ->middleware('throttle:20,1,admin-member-remote-users')->name('studio.members.new.remote-users');
             Route::post('/users/new', [AdminMemberController::class, 'save'])->name('studio.members.store');
             Route::get('/users/{member}/account', [AdminMemberController::class, 'show'])->name('studio.members.detail');
             Route::post('/users/{member}/account', [AdminMemberController::class, 'save'])->name('studio.members.update');

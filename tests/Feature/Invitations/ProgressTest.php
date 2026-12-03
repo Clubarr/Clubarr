@@ -4,16 +4,19 @@ namespace Tests\Feature\Invitations;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
+use App\Models\ApiKey;
 use App\Models\Invitation;
 use App\Models\InvitationProgress as Progress;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Notifications\MemberNote;
+use App\Services\Audit;
 use App\Services\Checks;
 use App\Services\InvitationProgress;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -99,8 +102,65 @@ class ProgressTest extends TestCase
         $this->actingAs($this->admin)->flushSession();
         $this->studio('/admin/invitations', 'Invitations')->assertJsonPath('props.invitations.data.0.usedBy.0', 'Anna');
         $this->studio('/admin/invitations/'.$invitation->id.'/details', 'AdminInvitation')
-            ->assertJsonPath('props.rows.0.email', 'anna@example.com')->assertJsonPath('props.rows.0.state', 'Done')
+            ->assertJsonPath('props.rows.0.email', 'anna@example.com')->assertJsonPath('props.rows.0.state', 'Access active')
             ->assertJsonPath('props.rows.0.accounts.0.username', 'anna');
+    }
+
+    public function test_an_api_invitation_grants_the_selected_plex_and_silo_libraries_after_activation(): void
+    {
+        $plex = MediaServer::create(['type' => ServerType::Plex, 'name' => 'Plex', 'url' => 'http://plex.local', 'api_key' => 'owner', 'settings' => ['machine_id' => 'p1']]);
+        $silo = MediaServer::create(['type' => ServerType::Silo, 'name' => 'Silo', 'url' => 'http://silo.local', 'api_key' => 'owner']);
+        [$template] = $this->invitation($plex);
+        $template->forceFill(['is_template' => true])->save();
+        $template->mediaServers()->sync([$plex->id => ['library_ids' => '["11"]'], $silo->id => ['library_ids' => '["22"]']]);
+        [, $key] = ApiKey::issue('Billing fixture', true, $this->admin);
+        Notification::fake();
+        $made = $this->postJson('/api/v1/invitations', ['template_id' => $template->id, 'email' => 'lea@example.com'],
+            ['Authorization' => 'Bearer '.$key])->assertCreated();
+        $invite = Invitation::findOrFail($made->json('id'));
+        $url = (string) parse_url($made->json('link'), PHP_URL_PATH);
+        $accepted = false;
+        Http::preventStrayRequests()->fake([
+            'plex.tv/api/servers/p1/shared_servers' => Http::response(['id' => 70, 'invitedId' => 55]),
+            'clients.plex.tv/api/v2/shared_servers/owned/accepted' => function () use (&$accepted) {
+                return Http::response($accepted ? [
+                    ['machineIdentifier' => 'p1', 'invitedId' => 55, 'invited' => ['username' => 'lea', 'email' => 'lea@example.com']],
+                ] : []);
+            },
+            'silo.local/api/v2/admin/invitations*' => function (Request $request) use (&$accepted) {
+                return $request->method() === 'POST'
+                    ? Http::response(['invitation' => ['id' => 'claim1'], 'claim_url' => 'http://silo.local/claim/lea'])
+                    : Http::response(['items' => $accepted ? [['id' => 'claim1', 'status' => 'accepted', 'accepted_user_id' => 's9']] : []]);
+            },
+            'silo.local/api/v2/admin/users/s9' => Http::response(['id' => 's9', 'username' => 'lea']),
+            'silo.local/api/v2/admin/users*' => Http::response(['items' => [['id' => 's9', 'username' => 'lea']]]),
+        ]);
+        $this->studio($url, 'Join');
+        $this->post($url, ['name' => 'Lea', 'email' => 'lea@example.com', 'plex_account' => 'lea@example.com',
+            'password' => 'Member-pass-12345', 'password_confirmation' => 'Member-pass-12345'])->assertSessionHasNoErrors()->assertRedirect();
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), 'plex.tv') && $request['shared_server']['library_section_ids'] === [11]);
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), 'silo.local') && $request['library_ids'] === ['22']);
+        $this->studio('/my-access', 'MemberAccess')->assertJsonPath('props.accounts.0.status', 'pending')
+            ->assertJsonPath('props.accounts.1.claim', 'http://silo.local/claim/lea');
+        $this->actingAs($this->admin)->flushSession();
+        Audit::log('invitation.discord_sent', $invite);
+        Audit::log('invitation.redeem_failed', $invite, ['reason' => 'plex_share_permission']);
+        $this->studio('/admin/invitations', 'Invitations')->assertJsonPath('props.invitations.data.0.delivery.0.channel', 'Email')
+            ->assertJsonPath('props.invitations.data.0.delivery.1.channel', 'Discord')
+            ->assertJsonPath('props.invitations.data.0.waitingAccounts', 2);
+        $this->studio('/admin/invitations/'.$invite->id.'/details', 'AdminInvitation')->assertJsonPath('props.rows.0.state', 'Waiting for activation')
+            ->assertJsonPath('props.lastFailure.reason', 'Plex rejected the server credentials. Reconnect with the server owner account.');
+
+        $accepted = true;
+        $this->travel(61)->seconds();
+        $lea = User::whereEmail('lea@example.com')->sole();
+        $this->actingAs($lea)->flushSession();
+        $this->studio('/my-access', 'MemberAccess')->assertJsonPath('props.accounts.0.status', 'active')
+            ->assertJsonPath('props.accounts.1.status', 'active');
+        $this->actingAs($this->admin)->flushSession();
+        $this->studio('/admin/invitations/'.$invite->id.'/details', 'AdminInvitation')->assertJsonPath('props.rows.0.state', 'Access active');
+        $lea->forceFill(['access_expires_at' => now()->subMinute()])->save();
+        $this->studio('/admin/invitations/'.$invite->id.'/details', 'AdminInvitation')->assertJsonPath('props.rows.0.state', 'Access inactive');
     }
 
     public function test_stuck_people_show_under_needs_you_and_can_be_reminded_and_checked(): void

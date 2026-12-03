@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Integrations\Discord;
+use App\Models\AuditLog;
 use App\Models\Invitation;
 use App\Models\InvitationProgress as Progress;
 use App\Models\MediaServer;
@@ -35,6 +36,9 @@ final class AdminInvitationController
         $available = $this->servers($invitation)->with('libraries')->orderBy('name')->get();
         $assigned = $invitation->mediaServers->keyBy('id');
 
+        $failure = $invitation->is_template ? null : AuditLog::query()
+            ->whereMorphedTo('subject', $invitation)->where('action', 'invitation.redeem_failed')->latest('id')->first();
+
         return Inertia::render('AdminInvitation', StudioLayout::for($admin, 'invitations') + [
             'invitation' => [
                 ...$invitation->only(['label', 'greeting', 'max_uses', 'access_days', 'max_streams', 'seerr_access', 'request_limit', 'member_group_id', 'wizard_bundle_id']),
@@ -56,7 +60,7 @@ final class AdminInvitationController
             ]),
             'groups' => MemberGroup::orderBy('name')->get(['id', 'name']),
             'wizards' => WizardBundle::orderBy('name')->get(['id', 'name']),
-            'rows' => $invitation->is_template ? [] : $invitation->progress()->with('user:id,name,email,is_admin')->latest('opened_at')->limit(50)->get()
+            'rows' => $invitation->is_template ? [] : $invitation->progress()->with('user:id,name,email,is_admin,disabled_at,access_expires_at')->latest('opened_at')->limit(50)->get()
                 ->map(function (Progress $row) use ($progress, $admin): array {
                     $state = $progress->state($row);
 
@@ -71,6 +75,17 @@ final class AdminInvitationController
                         ]),
                     ];
                 }),
+            'lastFailure' => $failure === null ? null : [
+                'when' => $failure->created_at->translatedFormat('j M Y, H:i'),
+                'reason' => match ($failure->meta['reason'] ?? null) {
+                    'plex_libraries_unavailable' => __('Plex libraries could not be loaded.'),
+                    'plex_share_already_exists' => __('Plex reported an existing share or pending invitation.'),
+                    'plex_share_permission' => __('Plex rejected the server credentials. Reconnect with the server owner account.'),
+                    'plex_share_rejected' => __('Plex rejected the share. Check the target account and selected libraries.'),
+                    default => __('The media server refused the request to set up access.'),
+                },
+            ],
+            'delivery' => $invitation->loadMax('discordDeliveries', 'created_at')->deliverySummary(),
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'discordEnabled' => Discord::fromSettings() !== null,
             'canSend' => app(SiteSettings::class)->get('mail_enabled') === '1' && ! $invitation->is_template && $invitation->isUsable() && $invitation->getRawOriginal('code_secret') !== null,

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add members with existing media server access directly from Members.
+- Show administrator accounts by default for full admins, and mark their own account.
+- Show recorded invitation delivery, redemptions and current server access in admin.
+- Show Plex playback mode, reported buffering, codecs, bitrate and hardware acceleration from Tautulli in Management.
+
 ## 0.12.0-beta
 
 - Move settings, backups, SMTP, IMAP, mail texts, mail log and newsletters to Vue.

@@ -21,20 +21,22 @@ use RuntimeException;
 class ExistingUsers
 {
     /** @return list<RemoteUser> users on the server that no member has, without administrators (kept a minute) */
-    public function unlinked(MediaServer $server, bool $fresh = false): array
+    public function unlinked(MediaServer $server, bool $fresh = false, bool $throwOnFailure = false): array
     {
         $key = 'clubarr:remote-users:'.$server->id;
         if ($fresh) {
             Cache::forget($key);
         }
         // Cached as plain arrays: the cache does not bring objects back.
-        $rows = Cache::remember($key, 60, function () use ($server) {
-            try {
-                return array_map(fn (RemoteUser $u) => $u->toArray(), $server->driver()->users());
-            } catch (MediaServerException) {
-                return [];
+        try {
+            $rows = Cache::remember($key, 60, fn () => array_map(fn (RemoteUser $user) => $user->toArray(), $server->driver()->users()));
+        } catch (MediaServerException $error) {
+            if ($throwOnFailure) {
+                throw $error;
             }
-        });
+
+            return [];
+        }
         $linked = $server->accounts()->whereNotNull('remote_id')->pluck('remote_id')
             ->concat(ExtraUser::where('media_server_id', $server->id)->pluck('remote_id'))->map(fn ($id) => (string) $id)->all();
 

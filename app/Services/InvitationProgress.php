@@ -54,25 +54,37 @@ class InvitationProgress
      * Where one person is now.
      *
      * @return array{step: string, label: string, waiting: list<string>, accounts: Collection<int, ServerAccount>}
-     *                                                                                                             step: opened | waiting | done | gone
+     *                                                                                                             step: opened | waiting | done | partial | inactive | gone
      */
     public function state(Progress $row): array
     {
         if ($row->account_at === null) {
             return ['step' => 'opened', 'label' => __('Opened the link'), 'waiting' => [], 'accounts' => collect()];
         }
+        $row->loadMissing(['user', 'invitation.mediaServers']);
         $accounts = ServerAccount::with('mediaServer')->where('user_id', $row->user_id)->where('invitation_id', $row->invitation_id)->get();
         if ($row->user_id === null || $accounts->isEmpty()) {
             return ['step' => 'gone', 'label' => __('Removed since'), 'waiting' => [], 'accounts' => $accounts];
         }
-        $waiting = $accounts->where('status', AccountStatus::Pending)
+        if ($row->user === null || $row->user->disabled_at !== null || $row->user->hasAccessExpired()) {
+            return ['step' => 'inactive', 'label' => __('Access inactive'), 'waiting' => [], 'accounts' => $accounts];
+        }
+        $enabled = $accounts->filter(fn (ServerAccount $account) => $account->mediaServer->is_enabled);
+        $waiting = $enabled->where('status', AccountStatus::Pending)
             ->map(fn (ServerAccount $a) => $a->mediaServer->type === ServerType::Plex
                 ? __(':server: the Plex share is not accepted yet', ['server' => $a->mediaServer->name])
                 : __(':server: the user is not finished on the server\'s page yet', ['server' => $a->mediaServer->name]))->values()->all();
+        if ($waiting !== []) {
+            return ['step' => 'waiting', 'label' => __('Waiting for activation'), 'waiting' => $waiting, 'accounts' => $accounts];
+        }
+        $active = $enabled->where('status', AccountStatus::Active)->count();
+        if ($active === 0) {
+            return ['step' => 'inactive', 'label' => __('Access inactive'), 'waiting' => [], 'accounts' => $accounts];
+        }
+        $complete = $active === $accounts->count() && $active >= $row->invitation->mediaServers->count();
 
-        return $waiting === []
-            ? ['step' => 'done', 'label' => __('Done'), 'waiting' => [], 'accounts' => $accounts]
-            : ['step' => 'waiting', 'label' => __('Waiting for them'), 'waiting' => $waiting, 'accounts' => $accounts];
+        return ['step' => $complete ? 'done' : 'partial', 'label' => $complete ? __('Access active') : __('Partially active'), 'waiting' => [], 'accounts' => $accounts];
+
     }
 
     /** @return Collection<int, Progress> who stopped half-way, a while ago: opened without joining, or joined and waiting */

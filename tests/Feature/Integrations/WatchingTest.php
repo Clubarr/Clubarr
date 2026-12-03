@@ -90,6 +90,28 @@ class WatchingTest extends TestCase
         $this->actingAs($anna)->get('/tmdb/..%2F..%2Fetc.jpg')->assertNotFound();
     }
 
+    public function test_dashboard_shows_reported_plex_playback_diagnostics_from_tautulli(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0', 'tracearr_url' => '', 'tautulli_url' => 'http://tautulli.local', 'tautulli_api_key' => 'key']);
+        Http::preventStrayRequests()->fake(['tautulli.local/api/v2*' => function (Request $request) {
+            $data = str_contains($request->url(), 'cmd=get_activity') ? ['sessions' => [
+                ['session_id' => '1', 'user' => 'anna', 'title' => 'Film', 'state' => 'buffering', 'transcode_decision' => 'transcode',
+                    'stream_bitrate' => '3200', 'stream_video_codec' => 'h264', 'stream_audio_codec' => 'aac', 'transcode_hw_encoding' => '1'],
+                ['session_id' => '2', 'user' => 'bo', 'title' => 'Series', 'state' => 'playing', 'transcode_decision' => 'direct play', 'transcode_hw_encoding' => '0'],
+            ]] : [];
+
+            return Http::response(['response' => ['result' => 'success', 'data' => $data]]);
+        }]);
+        $this->actingAs(User::where('is_admin', true)->sole());
+        $this->studio('/admin/management', 'AdminManagement', 'activity')
+            ->assertJsonPath('props.activity.watching.now.0.playback', [
+                'mode' => 'transcode', 'state' => 'buffering', 'bitrate' => 3200,
+                'video' => 'H264', 'audio' => 'AAC', 'hwDecode' => null, 'hwEncode' => true,
+            ])
+            ->assertJsonPath('props.activity.watching.now.1.playback.mode', 'direct-play')
+            ->assertJsonPath('props.activity.watching.now.1.playback.hwEncode', null);
+    }
+
     public function test_without_tracearr_nothing_is_asked(): void
     {
         app(SiteSettings::class)->set(['tracearr_url' => '']);

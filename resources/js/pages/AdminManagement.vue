@@ -8,6 +8,8 @@ const props = defineProps({ site: Object, viewer: Object, urls: Object, current:
     metrics: Array, update: Object, attention: Object, activity: Object });
 
 const peak = computed(() => Math.max(1, ...((props.activity?.weeks ?? []).map(week => week.total))));
+const playbackModes = { 'direct-play': 'Direct Play', 'direct-stream': 'Direct Stream', transcode: 'Transcoding' };
+const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 </script>
 
 <template>
@@ -96,7 +98,19 @@ const peak = computed(() => Math.max(1, ...((props.activity?.weeks ?? []).map(we
                     <ul v-if="activity.watching.now.length" class="lines">
                         <li v-for="(stream, index) in activity.watching.now" :key="index">
                             <div><strong>{{ stream.title }}</strong><span>{{ stream.who }}</span></div>
-                            <span class="muted">{{ stream.player }}</span>
+                            <div class="stream-details">
+                                <span class="muted">{{ stream.player }}</span>
+                                <template v-if="stream.playback">
+                                    <span v-if="stream.playback.state === 'buffering'" class="pill">Buffering reported</span>
+                                    <span v-if="stream.playback.mode" class="pill">{{ playbackModes[stream.playback.mode] }}</span>
+                                    <small v-if="stream.playback.video || stream.playback.audio" class="muted">{{ [stream.playback.video, stream.playback.audio].filter(Boolean).join(' / ') }}</small>
+                                    <small v-if="stream.playback.bitrate" class="muted">{{ bitrate.format(stream.playback.bitrate / 1000) }} Mbps</small>
+                                    <small v-if="stream.playback.hwDecode !== null" class="muted">Hardware decoding: {{ stream.playback.hwDecode ? 'yes' : 'no' }}</small>
+                                    <small v-if="stream.playback.hwEncode !== null" class="muted">Hardware encoding: {{ stream.playback.hwEncode ? 'yes' : 'no' }}</small>
+                                    <small v-if="stream.playback.state === 'buffering' && stream.playback.mode === 'direct-play'" class="muted stream-hint">Buffering during Direct Play. Compare the stream bitrate with the device’s connection speed.</small>
+                                    <small v-else-if="stream.playback.state === 'buffering' && stream.playback.mode === 'transcode'" class="muted stream-hint">Buffering during transcoding. Check the Plex transcoder load and the device’s connection speed.</small>
+                                </template>
+                            </div>
                         </li>
                     </ul>
                     <p v-else class="muted">Nobody is watching right now.</p>
@@ -126,6 +140,8 @@ const peak = computed(() => Math.max(1, ...((props.activity?.weeks ?? []).map(we
 </template>
 
 <style scoped>
+.stream-hint { flex-basis: 100%; text-align: end; }
+.stream-details { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .35rem; }
 .management-update { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .management-heading { margin-bottom: .75rem; }
 .management-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .85rem; }

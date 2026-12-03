@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -75,6 +76,27 @@ class Invitation extends Model
             'pending_email' => 'encrypted',
             'awaiting_approval' => 'boolean',
         ];
+    }
+
+    /** @return MorphMany<AuditLog, $this> */
+    public function discordDeliveries(): MorphMany
+    {
+        return $this->morphMany(AuditLog::class, 'subject')->where('action', 'invitation.discord_sent');
+    }
+
+    /** @return list<array{channel: string, sent: string}> */
+    public function deliverySummary(): array
+    {
+        $delivery = [];
+        if ($this->sent_at !== null) {
+            $delivery[] = ['channel' => __('Email'), 'sent' => $this->sent_at->translatedFormat('j M Y, H:i')];
+        }
+        $discord = $this->getAttribute('discord_deliveries_max_created_at');
+        if (is_string($discord)) {
+            $delivery[] = ['channel' => 'Discord', 'sent' => Carbon::parse($discord)->translatedFormat('j M Y, H:i')];
+        }
+
+        return $delivery;
     }
 
     /** A new code: 20 characters, about 99 bits. */

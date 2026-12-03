@@ -111,10 +111,14 @@ The text is Markdown; a step can have a button with a link. **Bundles** are
 sets of steps of their own: choose one on an invitation (or template), and
 it replaces the standard steps for those who use it.
 
+## Member directory
+
+Full administrators see all accounts by default, with their own account first. Use **Members only** or **Administrators only** to narrow the list.
+
 ## Users that already exist
 
-- **On a member** (Members → ⋯ → Link a server user): pick a server and one of
-  its users that no one here has.
+- **Members → Add member**: optionally choose a server and an existing user when you create the member. You can set an access end date, stream limit and request quota in the same form.
+- **On an existing member** (Media server access → Link an existing server user): link their existing access on another server. Linking keeps their server password and library permissions as they are.
 - **Members themselves** (their page, "I already have a user on a server",
   and on an invitation): Jellyfin and Emby, with that user's name and
   password, which only the server checks. Turn it off under Settings →
@@ -349,6 +353,10 @@ copy the issuer URL, client ID and secret into Clubarr. People sign in to
 their existing account by a verified email; SSO never makes accounts. Turn
 on "Members may use it too" to offer it to members. Require two-factor at
 the provider: an SSO sign-in skips Clubarr's own.
+
+## Plex playback in Management
+
+When Tautulli is the active viewing source, **Management → Watching now** shows the playback mode, reported buffering, codecs, stream bitrate and hardware flags available for each Plex session. Tracearr takes precedence when both sources are configured.
 
 ## Direct member requests
 

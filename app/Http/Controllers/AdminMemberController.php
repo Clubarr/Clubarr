@@ -20,6 +20,7 @@ use App\Services\MemberHistory;
 use App\Services\Watching;
 use App\Support\AdminRole;
 use App\Support\StudioLayout;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,9 +74,12 @@ final class AdminMemberController
             'passwordUrl' => $member !== null ? route('filament.admin.studio.members.password', $member) : null,
             'removeUrl' => $member !== null && ! $member->is($admin) ? route('filament.admin.studio.members.remove', $member) : null,
             'linkUrl' => $member !== null ? route('filament.admin.studio.members.link', $member) : null,
-            'availableServers' => $member === null ? [] : MediaServer::whereNotIn('id', $member->serverAccounts->pluck('media_server_id'))
-                ->orderBy('name')->get(['id', 'name'])->map(fn (MediaServer $server) => [
-                    'id' => $server->id, 'name' => $server->name, 'userUrl' => route('filament.admin.studio.members.remote-users', [$member, $server]),
+            'availableServers' => MediaServer::query()->where('is_enabled', true)
+                ->when($member !== null, fn ($query) => $query->whereNotIn('id', $member->serverAccounts->pluck('media_server_id')))
+                ->orderBy('name')->get(['id', 'name', 'type'])->map(fn (MediaServer $server) => [
+                    'id' => $server->id, 'name' => $server->name, 'type' => $server->type->label(),
+                    'userUrl' => $member === null ? route('filament.admin.studio.members.new.remote-users', $server)
+                        : route('filament.admin.studio.members.remote-users', [$member, $server]),
                 ]),
             'accounts' => $member === null ? [] : $member->serverAccounts->map(fn (ServerAccount $account) => [
                 'id' => $account->id, 'name' => $account->mediaServer->name, 'user' => $account->remote_username,
@@ -83,6 +87,7 @@ final class AdminMemberController
                 'saveUrl' => $account->remote_id !== null ? route('filament.admin.studio.members.libraries', [$member, $account]) : null,
                 'removeUrl' => route('filament.admin.studio.members.unlink', [$member, $account]),
                 'all' => $account->library_ids === null,
+                'selectionUnknown' => $account->invitation_id === null && $account->library_ids === null,
                 'selected' => $account->library_ids ?? [],
                 'libraries' => $account->mediaServer->libraries->map->only(['name', 'external_id']),
             ]),
@@ -94,7 +99,7 @@ final class AdminMemberController
         ]);
     }
 
-    public function save(Request $request, ?User $member = null): RedirectResponse
+    public function save(Request $request, ExistingUsers $users, ?User $member = null): RedirectResponse
     {
         /** @var User $admin */
         $admin = $request->user();
@@ -109,15 +114,47 @@ final class AdminMemberController
             'seerr_access' => ['sometimes', 'boolean'], 'request_limit' => ['nullable', 'integer', 'between:0,1000'],
             'admin_note' => ['nullable', 'string', 'max:5000'],
             'groups' => ['sometimes', 'array', 'list'], 'groups.*' => ['integer', 'distinct', 'exists:member_groups,id'],
+            'server' => [$member === null ? 'required_with:remote' : 'exclude', 'nullable', 'integer'],
+            'remote' => [$member === null ? 'required_with:server' : 'exclude', 'nullable', 'string', 'max:255'],
         ]);
 
         if ($member === null) {
-            $member = new User(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
-            $member->is_admin = (bool) ($data['is_admin'] ?? false);
-            $member->admin_role = $member->is_admin && ($data['admin_role'] ?? null) === AdminRole::MODERATOR ? AdminRole::MODERATOR : null;
-            $member->email_verified_at = now();
-            $member->save();
-            Audit::log($member->is_admin ? 'admin.created' : 'member.created', $member, ['email' => $member->email]);
+            $server = isset($data['server']) ? MediaServer::where('is_enabled', true)->find($data['server']) : null;
+            if (isset($data['server']) && $server === null) {
+                throw ValidationException::withMessages(['server' => __('Choose an enabled media server.')]);
+            }
+            $remote = $server !== null ? $this->resolveRemote($users, $server, $data['remote']) : null;
+            try {
+                $member = DB::transaction(function () use ($data, $server, $remote, $users): User {
+                    $member = new User(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+                    $member->forceFill([
+                        'is_admin' => (bool) ($data['is_admin'] ?? false), 'email_verified_at' => now(),
+                        'access_expires_at' => $data['ends'] ?? null, 'max_streams' => $data['max_streams'] ?? null,
+                        'request_limit' => $data['request_limit'] ?? null, 'seerr_access' => $data['seerr_access'] ?? false,
+                        'admin_note' => $data['admin_note'] ?? null,
+                    ]);
+                    $member->admin_role = $member->is_admin && ($data['admin_role'] ?? null) === AdminRole::MODERATOR ? AdminRole::MODERATOR : null;
+                    $member->save();
+                    if ($server !== null && $remote !== null) {
+                        $users->link($member, $server, $remote, 'admin');
+                    }
+                    Audit::log($member->is_admin ? 'admin.created' : 'member.created', $member, ['email' => $member->email]);
+
+                    return $member;
+                });
+            } catch (UniqueConstraintViolationException) {
+                $field = User::where('email', $data['email'])->exists() ? 'email' : 'remote';
+                throw ValidationException::withMessages([$field => $field === 'email' ? __('That email is already in use.') : __('That server user is already linked.')]);
+            } catch (RuntimeException $error) {
+                if ($server === null) {
+                    throw $error;
+                }
+                report($error);
+                throw ValidationException::withMessages(['remote' => __('Could not link that account. Refresh the list and try again.')]);
+            }
+            if ($remote !== null) {
+                return $this->done($member, __('Member created and existing server user linked.'));
+            }
         } else {
             $wasExpired = $member->hasAccessExpired();
             DB::transaction(function () use ($admin, $member, $data, $full): void {
@@ -204,20 +241,39 @@ final class AdminMemberController
         $this->authorize($request->user(), $member);
         abort_if($member->serverAccounts()->where('media_server_id', $server->id)->exists(), 409);
 
+        return $this->serverUsers($server, $users);
+    }
+
+    public function newRemoteUsers(Request $request, MediaServer $server, ExistingUsers $users): JsonResponse
+    {
+        $this->authorize($request->user(), null);
+
+        return $this->serverUsers($server, $users);
+    }
+
+    private function serverUsers(MediaServer $server, ExistingUsers $users): JsonResponse
+    {
+        abort_unless($server->is_enabled, 404);
+        try {
+            $candidates = $users->unlinked($server, throwOnFailure: true);
+        } catch (MediaServerException) {
+            return response()->json(['message' => __('Could not load users from this server.')], 502)->header('Cache-Control', 'private, no-store');
+        }
+
         return response()->json(['users' => array_map(fn (RemoteUser $user) => [
-            'id' => $user->id, 'name' => $user->username, 'email' => $user->email,
-        ], $users->unlinked($server))])->header('Cache-Control', 'private, no-store');
+            'id' => $user->id, 'name' => $user->username, 'email' => $user->email, 'disabled' => $user->isDisabled,
+        ], $candidates)])->header('Cache-Control', 'private, no-store');
     }
 
     public function link(Request $request, User $member, ExistingUsers $users): RedirectResponse
     {
         $this->authorize($request->user(), $member);
-        $data = $request->validate(['server' => ['required', 'integer', 'exists:media_servers,id'], 'remote' => ['required', 'string', 'max:255']]);
-        $server = MediaServer::findOrFail($data['server']);
-        $remote = collect($users->unlinked($server, fresh: true))->first(fn (RemoteUser $user) => $user->id === $data['remote']);
-        if ($remote === null) {
-            throw ValidationException::withMessages(['remote' => __('That user is gone, or linked already.')]);
+        $data = $request->validate(['server' => ['required', 'integer'], 'remote' => ['required', 'string', 'max:255']]);
+        $server = MediaServer::where('is_enabled', true)->find($data['server']);
+        if ($server === null) {
+            throw ValidationException::withMessages(['server' => __('Choose an enabled media server.')]);
         }
+        $remote = $this->resolveRemote($users, $server, $data['remote']);
         try {
             $users->link($member, $server, $remote, 'admin');
         } catch (RuntimeException $error) {
@@ -226,6 +282,20 @@ final class AdminMemberController
         }
 
         return $this->done($member, __('Server user linked.'));
+    }
+
+    private function resolveRemote(ExistingUsers $users, MediaServer $server, string $id): RemoteUser
+    {
+        try {
+            $remote = collect($users->unlinked($server, fresh: true, throwOnFailure: true))->first(fn (RemoteUser $user) => $user->id === $id);
+        } catch (MediaServerException) {
+            throw ValidationException::withMessages(['remote' => __('Could not load users from this server. Try again.')]);
+        }
+        if ($remote === null) {
+            throw ValidationException::withMessages(['remote' => __('This server user is unavailable or already linked.')]);
+        }
+
+        return $remote;
     }
 
     public function unlink(Request $request, User $member, ServerAccount $account, AccessManager $access): RedirectResponse

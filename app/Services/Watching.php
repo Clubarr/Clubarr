@@ -92,7 +92,7 @@ class Watching
         });
     }
 
-    /** @return list<array{who: string, title: string, player: string}> everyone's streams now (kept 30 seconds), for the dashboard */
+    /** @return list<array{who: string, title: string, player: string, playback: ?array}> everyone's streams now (kept 30 seconds), for the dashboard */
     public function everyoneNow(): array
     {
         if (! $this->enabled()) {
@@ -105,6 +105,7 @@ class Watching
                     'who' => (string) ($s['username'] ?? $s['user']['username'] ?? '?'),
                     'title' => trim(($s['media_type'] ?? '') === 'episode' ? ($s['show_title'] ?? '').' · '.($s['media_title'] ?? '') : (string) ($s['media_title'] ?? '')),
                     'player' => (string) ($s['player'] ?? $s['device'] ?? $s['platform'] ?? ''),
+                    'playback' => $this->tracearr instanceof Tautulli ? ($s['playback'] ?? null) : null,
                 ], $this->tracearr->streams());
             } catch (Throwable) {
                 return [];

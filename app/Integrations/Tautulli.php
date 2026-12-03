@@ -59,7 +59,37 @@ class Tautulli implements WatchSource
             'platform' => (string) ($s['platform'] ?? ''),
             'device' => (string) ($s['platform'] ?? ''),
             'started_at' => isset($s['start_time']) ? gmdate('c', (int) $s['start_time']) : null,
+            'playback' => self::playback($s),
         ], array_filter($this->call('get_activity')['sessions'] ?? [], 'is_array')));
+    }
+
+    /** @return array{mode: ?string, state: ?string, bitrate: ?int, video: ?string, audio: ?string, hwDecode: ?bool, hwEncode: ?bool} */
+    private static function playback(array $session): array
+    {
+        $mode = match (strtolower((string) ($session['transcode_decision'] ?? ''))) {
+            'direct play', 'direct_play' => 'direct-play',
+            'copy', 'direct stream', 'direct_stream' => 'direct-stream',
+            'transcode' => 'transcode',
+            default => null,
+        };
+        $state = strtolower((string) ($session['state'] ?? ''));
+        $codec = static fn (mixed $value): ?string => is_string($value) && preg_match('/^[a-z0-9._-]{1,24}$/iD', $value) === 1 ? strtoupper($value) : null;
+        $hardware = static fn (mixed $value): ?bool => match ($value) {
+            true, 1, '1' => true,
+            false, 0, '0' => false,
+            default => null,
+        };
+        $bitrate = $session['stream_bitrate'] ?? null;
+
+        return [
+            'mode' => $mode,
+            'state' => in_array($state, ['playing', 'paused', 'buffering'], true) ? $state : null,
+            'bitrate' => is_numeric($bitrate) && $bitrate > 0 ? (int) $bitrate : null,
+            'video' => $codec($session['stream_video_codec'] ?? $session['video_codec'] ?? null),
+            'audio' => $codec($session['stream_audio_codec'] ?? $session['audio_codec'] ?? null),
+            'hwDecode' => $mode === 'transcode' ? $hardware($session['transcode_hw_decoding'] ?? null) : null,
+            'hwEncode' => $mode === 'transcode' ? $hardware($session['transcode_hw_encoding'] ?? null) : null,
+        ];
     }
 
     public function terminate(string $sessionId, string $reason): void

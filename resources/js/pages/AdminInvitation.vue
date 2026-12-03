@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import InvitationShare from '../components/InvitationShare.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, invitation: Object, servers: Array, groups: Array, wizards: Array, rows: Array, saveUrl: String, actionUrl: String, removeUrl: String, canSend: Boolean, mailEnabled: Boolean, discordEnabled: Boolean });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, invitation: Object, servers: Array, groups: Array, wizards: Array, rows: Array, delivery: Array, lastFailure: Object, saveUrl: String, actionUrl: String, removeUrl: String, canSend: Boolean, mailEnabled: Boolean, discordEnabled: Boolean });
 const page = usePage();
 const invite = props.invitation;
 const form = useForm({ label: invite.label, greeting: invite.greeting, expires_at: invite.expiry, max_uses: invite.max_uses, access_days: invite.access_days, max_streams: invite.max_streams, seerr_access: invite.seerr_access, request_limit: invite.request_limit, member_group_id: invite.member_group_id, wizard_bundle_id: invite.wizard_bundle_id, servers: invite.selected.map(server => ({ ...server, libraries: [...server.libraries] })) });
@@ -93,6 +93,11 @@ function run(name) {
         </section>
         <section v-if="!invitation.template" class="surface section">
             <h2>Invitation progress</h2>
+            <p v-if="!delivery.length" class="muted">No recorded email or Discord delivery. Links shared manually can still be opened and redeemed.</p>
+            <ul v-else class="lines" aria-label="Recorded delivery">
+                <li v-for="entry in delivery" :key="entry.channel"><strong>Sent via {{ entry.channel }}</strong><span>{{ entry.sent }}</span></li>
+            </ul>
+            <p v-if="lastFailure" class="muted"><strong>Latest setup failure</strong> · {{ lastFailure.when }} · {{ lastFailure.reason }}</p>
             <div class="row-actions"><button class="button secondary" :disabled="action.processing" @click="run('check')">Check servers</button><button class="button secondary" :disabled="action.processing" @click="run('remind')">Remind members waiting for access</button></div>
             <ul v-if="rows.length" class="lines">
                 <li v-for="row in rows" :key="row.id">

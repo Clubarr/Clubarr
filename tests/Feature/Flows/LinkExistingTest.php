@@ -91,6 +91,49 @@ class LinkExistingTest extends TestCase
         $this->assertSame(['j5', 'grandma'], [ServerAccount::sole()->remote_id, ServerAccount::sole()->remote_username]);
     }
 
+    public function test_an_admin_adds_a_member_with_existing_plex_or_silo_access_without_provisioning(): void
+    {
+        $plex = MediaServer::create(['type' => ServerType::Plex, 'name' => 'Plex', 'url' => 'http://plex.local', 'api_key' => 'owner', 'settings' => ['machine_id' => 'mine']]);
+        $silo = MediaServer::create(['type' => ServerType::Silo, 'name' => 'Silo', 'url' => 'http://silo.local', 'api_key' => 'owner']);
+        Http::preventStrayRequests()->fake([
+            'clients.plex.tv/api/v2/shared_servers/owned/accepted' => Http::response([
+                ['machineIdentifier' => 'mine', 'invitedId' => 80, 'invited' => ['username' => 'annaPlex', 'email' => 'anna@example.com']],
+                ['machineIdentifier' => 'different', 'invitedId' => 81, 'invited' => ['username' => 'someoneElse']],
+            ]),
+            'silo.local/api/v2/admin/users*' => Http::response(['items' => [
+                ['id' => 's9', 'username' => 'annaSilo', 'email' => 'anna@example.com', 'role' => 'user'],
+                ['id' => 's1', 'username' => 'siloAdmin', 'role' => 'admin'],
+            ]]),
+        ]);
+        $this->actingAs($this->admin);
+        $url = '/admin/users/new';
+        $this->getJson("$url/remote-users/{$plex->id}")->assertOk()
+            ->assertJsonCount(1, 'users')->assertJsonPath('users.0.id', '80');
+        $this->getJson("$url/remote-users/{$silo->id}")->assertOk()
+            ->assertJsonCount(1, 'users')->assertJsonPath('users.0.id', 's9');
+        $data = ['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-12345',
+            'seerr_access' => true, 'request_limit' => 5, 'ends' => now()->addMonth()->format('Y-m-d\TH:i')];
+        $this->from($url)->post($url, $data + ['server' => $silo->id, 'remote' => 's1'])->assertSessionHasErrors('remote');
+        $this->assertFalse(User::where('email', $data['email'])->exists());
+
+        $this->post($url, $data + ['server' => $plex->id, 'remote' => '80'])->assertSessionHasNoErrors();
+        $anna = User::where('email', $data['email'])->sole();
+        $this->assertSame([true, 5, $data['ends']], [$anna->seerr_access, $anna->request_limit, $anna->access_expires_at->format('Y-m-d\TH:i')]);
+        $this->assertSame(['80', 'annaPlex', AccountStatus::Active], [ServerAccount::sole()->remote_id, ServerAccount::sole()->remote_username, ServerAccount::sole()->status]);
+        $account = "/admin/users/{$anna->id}/account";
+        $this->post("$account/server", ['server' => $silo->id, 'remote' => 's9'])->assertRedirect($account);
+        $this->from($url)->post($url, ['email' => 'bo@example.com'] + $data + ['server' => $plex->id, 'remote' => '80'])->assertSessionHasErrors('remote');
+        $this->assertFalse(User::whereEmail('bo@example.com')->exists());
+        $this->assertSame(0, Invitation::count());
+        Notification::assertNothingSent();
+        Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
+
+        $this->actingAs($anna)->flushSession();
+        $this->studio('/my-access', 'MemberAccess')->assertJsonPath('props.accounts.0.name', 'Plex')
+            ->assertJsonPath('props.accounts.0.status', 'active')->assertJsonPath('props.accounts.1.name', 'Silo')
+            ->assertJsonPath('props.accounts.1.status', 'active');
+    }
+
     public function test_an_invitation_can_take_a_user_they_already_have_and_never_deletes_it(): void
     {
         $this->fakeLogin();

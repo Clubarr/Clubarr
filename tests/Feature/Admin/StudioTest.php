@@ -72,6 +72,23 @@ class StudioTest extends TestCase
             ->assertJsonPath('component', 'AdminHome');
     }
 
+    public function test_the_full_admin_directory_shows_their_account_by_default(): void
+    {
+        $admin = $this->admin();
+        $member = User::factory()->create(['name' => 'Member']);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+
+        $this->actingAs($admin);
+        $directory = $this->studio('/admin/users', 'Directory')->assertJsonPath('props.role', 'all')->assertJsonCount(2, 'props.records.data');
+        $directory->assertJsonPath('props.records.data.0.id', $admin->id);
+        $own = $directory->json('props.records.data.0');
+        $this->assertTrue($own['isSelf']);
+        $this->assertTrue($own['isAdmin']);
+        $this->studio('/admin/users?role=members', 'Directory')->assertJsonCount(1, 'props.records.data')->assertJsonPath('props.records.data.0.id', $member->id);
+        $this->studio('/admin/users?role=admins', 'Directory')->assertJsonCount(1, 'props.records.data')
+            ->assertJsonPath('props.records.data.0.id', $admin->id)->assertJsonPath('props.bulkUrl', null);
+    }
+
     public function test_moderators_can_browse_members_without_receiving_server_configuration(): void
     {
         $fullAdmin = $this->admin();
@@ -85,6 +102,7 @@ class StudioTest extends TestCase
         $this->get('/admin/users')
             ->assertOk()->assertJsonCount(1, 'props.records.data')->assertJsonPath('props.records.data.0.id', $member->id)
             ->assertDontSee($fullAdmin->email);
+        $this->get('/admin/users?role=admins')->assertJsonCount(1, 'props.records.data')->assertDontSee($fullAdmin->email);
         $this->get('/admin/media-servers')->assertForbidden();
 
         $this->actingAs($fullAdmin)->get('/admin/media-servers')
