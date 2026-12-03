@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0-beta
+
 - Add Vue screens for member accounts, library access, invitation editing and progress, and media server operations including Plex sign-in.
 - Move the Management dashboard to Vue and give administrators direct access to the tools available to their role.
 
