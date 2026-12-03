@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Move member groups, onboarding guide steps and bundles, maintenance and checks to Vue.
+- Remove the old Filament invitation and media server pages and route their old URLs to Vue.
+
 ## 0.8.0-beta
 
 - Move applications, replacement invitation links and waiting list administration to Vue.

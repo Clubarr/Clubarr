@@ -10,6 +10,8 @@ use App\Http\Controllers\AdminInvitationController;
 use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\AdminMemberBatchController;
 use App\Http\Controllers\AdminMemberController;
+use App\Http\Controllers\AdminOnboardingController;
+use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\AdminServerToolsController;
 use App\Http\Controllers\AdminTicketController;
 use App\Http\Controllers\MemberTwoFactorController;
@@ -52,6 +54,8 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(-9)->url(fn () => route('filament.admin.studio.management')),
                 NavigationItem::make('studio-members')->label(fn () => __('Members'))->icon('heroicon-o-users')->group(NavigationGroup::Members)
                     ->sort(10)->url(fn () => route('filament.admin.studio.members')),
+                NavigationItem::make('studio-groups')->label(fn () => __('Groups'))->icon('heroicon-o-user-group')->group(NavigationGroup::Members)
+                    ->sort(15)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.groups')),
                 NavigationItem::make('studio-invitations')->label(fn () => __('Invitations'))->icon('heroicon-o-ticket')->group(NavigationGroup::Members)
                     ->sort(20)->url(fn () => route('filament.admin.studio.invitations')),
                 NavigationItem::make('studio-extensions')->label(fn () => __('More time'))->icon('heroicon-o-clock')->group(NavigationGroup::Members)
@@ -67,6 +71,12 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(40)->url(fn () => route('filament.admin.studio.wishes')),
                 NavigationItem::make('studio-media-servers')->label(fn () => __('Media servers'))->icon('heroicon-o-server-stack')->group(NavigationGroup::Servers)
                     ->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.servers')),
+                NavigationItem::make('studio-maintenance')->label(fn () => __('Maintenance'))->icon('heroicon-o-wrench-screwdriver')->group(NavigationGroup::Servers)
+                    ->sort(30)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.maintenance')),
+                NavigationItem::make('studio-wizard')->label(fn () => __('Onboarding guide'))->icon('heroicon-o-queue-list')->group(NavigationGroup::Servers)
+                    ->sort(40)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.wizard')),
+                NavigationItem::make('studio-checks')->label(fn () => __('Checks'))->icon('heroicon-o-check-badge')->group(NavigationGroup::System)
+                    ->sort(5)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.checks')),
                 NavigationItem::make('audit-log')->label(fn () => __('Log'))->icon('heroicon-o-clipboard-document-list')
                     ->sort(90)->visible(fn () => AdminRole::full())->url(fn () => route('filament.admin.studio.audit')),
             ])
@@ -81,6 +91,21 @@ class AdminPanelProvider extends PanelProvider
                     Route::redirect('/overview/invitations', '/admin/invitations');
                     Route::get('/management', [AdminManagementController::class, 'show'])->name('studio.management');
                     Route::get('/audit-logs', [AdminAuditController::class, 'show'])->name('studio.audit');
+                    Route::get('/checks', [AdminOperationsController::class, 'checks'])->name('studio.checks');
+                    Route::get('/maintenances', [AdminOperationsController::class, 'maintenance'])->name('studio.maintenance');
+                    Route::post('/maintenances', [AdminOperationsController::class, 'createMaintenance'])->middleware('throttle:10,1,admin-maintenance')->name('studio.maintenance.create');
+                    Route::delete('/maintenances/{maintenance}', [AdminOperationsController::class, 'removeMaintenance'])->name('studio.maintenance.remove');
+                    Route::get('/member-groups', [AdminOnboardingController::class, 'groups'])->name('studio.groups');
+                    Route::post('/member-groups/{group?}', [AdminOnboardingController::class, 'saveGroup'])->name('studio.groups.save');
+                    Route::delete('/member-groups/{group}', [AdminOnboardingController::class, 'removeGroup'])->name('studio.groups.remove');
+                    Route::get('/wizard', [AdminOnboardingController::class, 'steps'])->name('studio.wizard');
+                    Route::post('/wizard/preset', [AdminOnboardingController::class, 'preset'])->name('studio.wizard.preset');
+                    Route::post('/wizard/{step}/move', [AdminOnboardingController::class, 'moveStep'])->name('studio.wizard.move');
+                    Route::post('/wizard/{step?}', [AdminOnboardingController::class, 'saveStep'])->name('studio.wizard.save');
+                    Route::delete('/wizard/{step}', [AdminOnboardingController::class, 'removeStep'])->name('studio.wizard.remove');
+                    Route::get('/wizard-bundles', [AdminOnboardingController::class, 'bundles'])->name('studio.bundles');
+                    Route::post('/wizard-bundles/{bundle?}', [AdminOnboardingController::class, 'saveBundle'])->name('studio.bundles.save');
+                    Route::delete('/wizard-bundles/{bundle}', [AdminOnboardingController::class, 'removeBundle'])->name('studio.bundles.remove');
                     Route::get('/access-requests', [AdminAdmissionsController::class, 'applications'])->name('studio.applications');
                     Route::post('/access-requests/{application}', [AdminAdmissionsController::class, 'decide'])->middleware('throttle:15,1,admin-application')->name('studio.applications.decide');
                     Route::delete('/access-requests/{application}', [AdminAdmissionsController::class, 'removeApplication'])->name('studio.applications.remove');
@@ -116,6 +141,9 @@ class AdminPanelProvider extends PanelProvider
                     Route::get('/users/{member}', [AdminMemberController::class, 'legacy'])->whereNumber('member');
                     Route::get('/users/{member}/edit', [AdminMemberController::class, 'legacy'])->whereNumber('member');
                     Route::get('/media-servers', [StudioController::class, 'servers'])->name('studio.servers');
+                    Route::redirect('/media-servers/manage', '/admin/media-servers');
+                    Route::redirect('/media-servers/create', '/admin/media-servers/new');
+                    Route::redirect('/media-servers/{server}/edit', '/admin/media-servers/{server}/connection');
                     Route::post('/media-servers/connection-test/{server?}', [AdminServerToolsController::class, 'testConnection'])->middleware('throttle:10,1,admin-server-test')->name('studio.servers.test');
                     Route::delete('/media-servers/{server}/connection', [AdminServerToolsController::class, 'remove'])->name('studio.servers.remove');
                     Route::post('/media-servers/plex', [AdminServerToolsController::class, 'plex'])->middleware('throttle:30,1,admin-plex')->name('studio.servers.plex');
@@ -133,6 +161,9 @@ class AdminPanelProvider extends PanelProvider
                     Route::post('/request-settings/{server}/options', [StudioConnectionsController::class, 'requestOptions'])->middleware('throttle:30,1')->name('studio.requests.options');
                     Route::post('/request-settings/{server}', [StudioConnectionsController::class, 'saveRequestConnection'])->middleware('throttle:30,1')->name('studio.requests.save');
                     Route::get('/invitations', [StudioController::class, 'invitations'])->name('studio.invitations');
+                    Route::redirect('/invitations/manage', '/admin/invitations');
+                    Route::redirect('/invitations/create', '/admin/invitations');
+                    Route::redirect('/invitations/{invitation}/edit', '/admin/invitations/{invitation}/details');
                     Route::get('/invitations/{invitation}/details', [AdminInvitationController::class, 'show'])->name('studio.invitations.detail');
                     Route::delete('/invitations/{invitation}/details', [AdminInvitationController::class, 'remove'])->name('studio.invitations.remove');
                     Route::post('/invitations/{invitation}/details', [AdminInvitationController::class, 'update'])->name('studio.invitations.update');

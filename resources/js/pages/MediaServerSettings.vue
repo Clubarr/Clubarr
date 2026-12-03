@@ -168,7 +168,7 @@ function save() {
                     <legend>Plex setup</legend>
                     <div class="row-actions">
                         <button class="button secondary" type="button" :disabled="plexBusy" @click="startPlex">Sign in with Plex</button>
-                        <button class="button secondary" type="button" :disabled="plexBusy || (!signedIn && !server && !form.api_key)" @click="findPlex">Find Plex servers</button>
+                        <button class="button secondary" type="button" :disabled="plexBusy" @click="findPlex">Find Plex servers</button>
                     </div>
                     <p v-if="waiting" class="muted" role="status">Approve Clubarr in the Plex window.</p>
                     <p v-else-if="signedIn" role="status">Signed in as {{ signedIn }}. Leave the token field empty to use this sign-in.</p>
@@ -179,7 +179,7 @@ function save() {
                             <button class="button secondary" :disabled="!item.ok" type="button" @click="form.url = item.uri; if (!form.name) form.name = item.name">{{ item.ok ? 'Use' : 'Unreachable' }}</button>
                         </li>
                     </ul>
-                    <p v-else-if="found" class="muted">No Plex servers found for this account.</p>
+                    <p v-else-if="found" class="muted">No Plex servers found.</p>
                 </fieldset>
                 <label>Internal address<input v-model.trim="form.url" type="url" required placeholder="http://192.168.1.10:8096"></label>
                 <label v-if="form.type !== 'plex'">Address members open<input v-model.trim="form.public_url" type="url" placeholder="Uses the internal address if empty"></label>

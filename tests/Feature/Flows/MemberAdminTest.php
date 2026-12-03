@@ -134,4 +134,17 @@ class MemberAdminTest extends TestCase
             ->assertJsonCount(2, 'props.member.groupNames');
         $this->get('/admin/users/'.$anna->id.'/edit')->assertRedirect('/admin/users/'.$anna->id.'/account');
     }
+
+    public function test_a_group_can_be_created_and_updated_from_vue(): void
+    {
+        $url = '/admin/member-groups';
+        $data = ['name' => 'Family', 'color' => 'success', 'no_end' => false, 'max_streams' => 3, 'seerr_access' => false];
+        $this->from($url)->post($url, $data)->assertRedirect($url);
+        $group = MemberGroup::sole();
+        $anna = $this->member('Anna');
+        $anna->groups()->attach($group);
+        $this->studio($url, 'AdminOnboarding')->assertJsonPath('props.records.data.0.users_count', 1);
+        $this->from($url)->post($url.'/'.$group->id, array_replace($data, ['max_streams' => 5, 'seerr_access' => true]))->assertRedirect($url);
+        $this->assertSame([5, true], [$anna->fresh()->max_streams, $anna->fresh()->seerr_access]);
+    }
 }

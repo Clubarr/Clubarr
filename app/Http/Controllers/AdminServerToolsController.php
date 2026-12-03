@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
 use App\MediaServers\Data\RemoteUser;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
@@ -51,7 +50,14 @@ final class AdminServerToolsController
             if ($data['action'] === 'find') {
                 $token = $data['api_key'] ?? $signIn['token'] ?? $server?->api_key;
                 if (! filled($token)) {
-                    return response()->json(['message' => __('Sign in with Plex to find your servers.')], 422);
+                    $network = PlexFinder::networkOf($request->getHost()) ?? PlexFinder::networkOf(parse_url((string) config('app.url'), PHP_URL_HOST) ?: null);
+                    if ($network === null) {
+                        return response()->json(['message' => __('Sign in with Plex or enter the server address manually.')], 422);
+                    }
+
+                    return response()->json(['servers' => array_map(fn (array $candidate) => $candidate + [
+                        'name' => 'Plex', 'local' => true, 'ok' => true, 'ms' => null,
+                    ], $finder->scan($network))]);
                 }
 
                 return response()->json(['servers' => $finder->fromAccount($token)]);
@@ -110,7 +116,8 @@ final class AdminServerToolsController
             return response()->json(['message' => __('Enter the key for this address.')], 422);
         }
         try {
-            $candidate = new MediaServer(['type' => $type, 'url' => ServerHttp::checkedBase($data['url']), 'api_key' => $key, 'settings' => $server?->settings]);
+            $candidate = new MediaServer(['name' => $server->name ?? $type->label(), 'type' => $type,
+                'url' => ServerHttp::checkedBase($data['url']), 'api_key' => $key, 'settings' => $server?->settings]);
             $driver = $candidate->driver();
             $info = $driver->test();
 
@@ -122,7 +129,7 @@ final class AdminServerToolsController
 
     public function remove(MediaServer $server): RedirectResponse
     {
-        abort_unless(AdminRole::full() && MediaServerResource::canDelete($server), 403);
+        abort_unless(AdminRole::full(), 403);
         $name = $server->name;
         $server->delete();
         Audit::log('server.deleted', null, ['name' => $name]);
@@ -164,6 +171,9 @@ final class AdminServerToolsController
             } else {
                 $selection = $request->validate(['remote' => ['required', 'array', 'list', 'min:1', 'max:100'], 'remote.*' => ['required', 'string', 'distinct', 'max:200']]);
                 $unlinked = array_values(array_filter($users->unlinked($server, fresh: true), fn (RemoteUser $user) => in_array($user->id, $selection['remote'], true)));
+                if ($data['action'] === 'clean' && count($unlinked) !== count($selection['remote'])) {
+                    throw ValidationException::withMessages(['remote' => __('Some selected users are no longer available. Reload the server users before trying again.')]);
+                }
                 if ($data['action'] === 'import') {
                     $rows = $import->import($server, $unlinked);
                     Inertia::flash('imports', $rows);

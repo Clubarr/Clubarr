@@ -4,18 +4,14 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\MediaServers\Pages\ListMediaServers;
 use App\Models\Claim;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class ImportTest extends TestCase
@@ -30,6 +26,7 @@ class ImportTest extends TestCase
     {
         parent::setUp();
         config(['cache.default' => 'database']);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         Notification::fake();
         $this->admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
         $this->admin->is_admin = true;
@@ -46,11 +43,10 @@ class ImportTest extends TestCase
     private function import(array $ids): array
     {
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
-        Livewire::test(ListMediaServers::class)->callAction(TestAction::make('import')->table($this->server), ['remote' => $ids])->assertNotified();
+        $this->post('/admin/media-servers/'.$this->server->id.'/tools', ['action' => 'import', 'remote' => $ids])->assertSessionHas('inertia.flash_data.imports');
         auth()->logout();
 
-        // The codes are only in the notification; make fresh ones for the test.
+        // Claim codes are shown once; make fresh ones after checking the import response.
         return Claim::orderBy('id')->get()->mapWithKeys(function (Claim $claim) {
             $code = $claim->assignCode();
             $claim->save();
@@ -87,7 +83,7 @@ class ImportTest extends TestCase
     {
         $code = $this->import(['u1'])['grandma'];
         $member = User::create(['name' => 'G', 'email' => 'g@example.com', 'password' => 'G-pass-12345']);
-        $this->actingAs($member);
+        $this->actingAs($member)->flushSession();
 
         $this->post('/claim/'.$code)->assertRedirect('/my-access');
 
@@ -116,11 +112,11 @@ class ImportTest extends TestCase
             'jf.local/Users/*' => Http::response(['Id' => 'x', 'Policy' => ['IsAdministrator' => true]]),
         ]);
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
 
         // Members' and administrators' users are not even choices.
-        Livewire::test(ListMediaServers::class)->callAction(TestAction::make('cleanUp')->table($this->server), ['remote' => ['u2', 'admin0']])->assertHasActionErrors(['remote.0', 'remote.1']);
-        Livewire::test(ListMediaServers::class)->callAction(TestAction::make('cleanUp')->table($this->server), ['remote' => ['u1']])->assertNotified();
+        $url = '/admin/media-servers/'.$this->server->id;
+        $this->from($url.'/connection')->post($url.'/tools', ['action' => 'clean', 'remote' => ['u2', 'admin0']])->assertSessionHasErrors('remote');
+        $this->post($url.'/tools', ['action' => 'clean', 'remote' => ['u1']])->assertRedirect($url.'/connection');
 
         Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/Users/u1'));
         Http::assertNotSent(fn ($r) => $r->method() === 'DELETE' && (str_ends_with($r->url(), '/Users/u2') || str_ends_with($r->url(), '/Users/admin0')));

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AccountStatus;
-use App\Filament\Admin\Pages\Checks as ChecksPage;
 use App\Filament\Admin\Pages\MailSettings;
 use App\Models\AuditLog;
 use App\Models\Invitation;
@@ -95,7 +94,7 @@ final class AdminManagementController
         return [
             'rows' => $checks->whereIn('level', ['bad', 'todo'])->values()->all(),
             'advice' => $advice > 0 ? trans_choice(':count suggestion under Checks|:count suggestions under Checks', $advice) : null,
-            'url' => ChecksPage::getUrl(),
+            'url' => route('filament.admin.studio.checks'),
         ];
     }
 

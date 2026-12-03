@@ -1,11 +1,12 @@
 <script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Plus, Search } from 'lucide-vue-next';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import InvitationShare from '../components/InvitationShare.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, search: String, status: String,
-    invitations: Object, createUrl: String, mediaServers: Array, requestsEnabled: Boolean, bulkUrl: String, templates: Array, mailEnabled: Boolean });
+    invitations: Object, createUrl: String, mediaServers: Array, requestsEnabled: Boolean, bulkUrl: String, templates: Array, mailEnabled: Boolean, groups: Array, wizards: Array, discordEnabled: Boolean, defaultExpiry: String });
 const page = usePage();
 const createdLink = computed(() => page.flash.createdLink);
 const notice = computed(() => page.flash.notice);
@@ -17,9 +18,9 @@ const pending = ref(null);
 const acting = ref(false);
 const editor = ref(null);
 const bulkEditor = ref(null);
-const copied = ref(false);
-const form = useForm({ label: '', servers: [], expires: 7, max_uses: 1, access_days: null, seerr_access: false, request_limit: null, template: false, greeting: '', max_streams: null });
-const bulk = useForm({ template_id: null, emails: '', expires: 14 });
+const sourceTemplate = ref('');
+const form = useForm({ label: '', servers: [], expires_at: props.defaultExpiry, member_group_id: '', wizard_bundle_id: '', send_to: '', send_discord: '', max_uses: 1, access_days: null, seerr_access: false, request_limit: null, template: false, greeting: '', max_streams: null });
+const bulk = useForm({ template_id: null, emails: '', expires: 14, greeting: '' });
 const selectedServers = computed(() => new Map(form.servers.map(server => [server.id, server])));
 
 function selectServer(id, checked) {
@@ -31,7 +32,6 @@ function selectServer(id, checked) {
 }
 watch(() => props.search, value => { searchTerm.value = value; });
 watch(() => props.status, value => { status.value = value; });
-watch(createdLink, () => { copied.value = false; });
 
 function filters() {
     return { search: searchTerm.value || undefined, status: status.value || undefined };
@@ -67,16 +67,16 @@ function submitBulk() {
     bulk.post(props.bulkUrl, { onSuccess: () => { bulk.reset(); bulkEditor.value.close(); } });
 }
 
-async function copy() {
-    if (!createdLink.value) return;
-    try {
-        await navigator.clipboard.writeText(createdLink.value);
-        copied.value = true;
-    } catch {
-        const input = document.getElementById('invitation-url');
-        await nextTick();
-        input?.select();
-    }
+function openEditor() {
+    form.resetAndClearErrors();
+    sourceTemplate.value = '';
+    form.template = status.value === 'templates';
+    editor.value.showModal();
+}
+
+function loadTemplate() {
+    const defaults = props.templates.find(template => template.id === sourceTemplate.value)?.defaults;
+    if (defaults) Object.assign(form, JSON.parse(JSON.stringify(defaults)));
 }
 </script>
 
@@ -87,12 +87,11 @@ async function copy() {
             <div class="row-actions">
                 <button class="button secondary" type="button" @click="status = status === 'templates' ? '' : 'templates'; search()">{{ status === 'templates' ? 'All invitations' : 'Templates' }}</button>
                 <button v-if="bulkUrl && templates.length" class="button secondary" type="button" @click="bulkEditor.showModal()">Bulk invitations</button>
-                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="form.template = status === 'templates'; editor.showModal()"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
+                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="openEditor"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
             </div>
         </header>
-        <section v-if="createdLink" class="surface section share" aria-live="polite">
-            <label for="invitation-url">Invitation ready to share</label>
-            <div class="inline"><input id="invitation-url" :value="createdLink" readonly><button class="button secondary" type="button" @click="copy"><Copy :size="16" /> {{ copied ? 'Copied' : 'Copy link' }}</button></div>
+        <section v-if="createdLink" class="surface section">
+            <InvitationShare :link="createdLink" />
         </section>
         <section v-if="batchLinks.length" class="surface section" aria-live="polite">
             <h2>Bulk invitations</h2>
@@ -112,17 +111,17 @@ async function copy() {
                 <label class="sr-only" for="status">Invitation status</label>
                 <select id="status" v-model="status" class="status-filter" @change="search">
                     <option value="">All statuses</option><option value="open">Available</option>
-                    <option value="awaiting">Awaiting approval</option><option value="withdrawn">Withdrawn</option><option value="templates">Templates</option>
+                    <option value="awaiting">Awaiting approval</option><option value="stuck">Joining stalled</option><option value="withdrawn">Withdrawn</option><option value="templates">Templates</option>
                 </select>
                 <button class="button secondary"><Search :size="16" /> Search</button>
             </form>
             <div v-if="invitations.data.length" class="table-wrap">
                 <table>
-                    <thead><tr><th>Invitation</th><th>Uses</th><th>Expires</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                    <thead><tr><th>Invitation</th><th>Uses</th><th class="desktop-expiry">Expires</th><th>Status</th><th aria-label="Actions"></th></tr></thead>
                     <tbody><tr v-for="invite in invitations.data" :key="invite.id">
-                        <td><strong>{{ invite.name }}</strong><small>{{ invite.servers.join(', ') }}</small></td>
+                        <td class="invitation-name"><strong>{{ invite.name }}</strong><small>{{ invite.servers.join(', ') }}</small><small v-if="invite.usedBy.length">Used by {{ invite.usedBy.join(', ') }}</small><small v-if="invite.creator">Invited by {{ invite.creator }}</small><small v-if="invite.expiry" class="mobile-expiry">Expires {{ invite.expiry }}</small></td>
                         <td>{{ invite.uses }} / {{ invite.limit ?? '∞' }}</td>
-                        <td>{{ invite.expiry ?? 'No expiry' }}</td>
+                        <td class="desktop-expiry">{{ invite.expiry ?? 'No expiry' }}</td>
                         <td><span class="pill" :class="{ good: !invite.problem }" :title="invite.problem">{{ invite.state }}</span></td>
                         <td>
                             <div class="row-actions">
@@ -159,6 +158,12 @@ async function copy() {
             <form @submit.prevent="create">
                 <h2 id="create-heading">{{ form.template ? 'New template' : 'New invitation' }}</h2>
                 <label class="checkbox-label"><input v-model="form.template" type="checkbox"> Save as reusable template</label>
+                <label v-if="!form.template && templates.some(template => template.defaults)">Copy settings from a template
+                    <select v-model="sourceTemplate" aria-label="Copy settings from a template" @change="loadTemplate">
+                        <option value="">Choose a template</option>
+                        <option v-for="template in templates.filter(item => item.defaults)" :key="template.id" :value="template.id">{{ template.name }}</option>
+                    </select>
+                </label>
                 <label>Label <input v-model="form.label" maxlength="120" :required="form.template" :placeholder="form.template ? 'Template name' : 'Optional'"></label>
                 <fieldset class="server-options">
                     <legend>Media servers</legend>
@@ -177,11 +182,19 @@ async function copy() {
                     </div>
                 </fieldset>
                 <div class="form-grid">
-                    <label v-if="!form.template">Link expires after (days)<input v-model.number="form.expires" type="number" min="1" max="365" required></label>
-                    <label>Maximum uses<input v-model.number="form.max_uses" type="number" min="1" max="1000" placeholder="Unlimited"></label>
-                    <label>Access duration (days)<input v-model.number="form.access_days" type="number" min="1" max="3650" placeholder="Unlimited"></label>
+                    <label v-if="!form.template">Link expires<input v-model="form.expires_at" type="datetime-local"></label>
+                    <label>Maximum uses<input v-model.number="form.max_uses" type="number" min="1" max="10000" placeholder="Unlimited"></label>
+                    <label>Access duration (days)<input v-model.number="form.access_days" type="number" min="1" max="36500" placeholder="Unlimited"></label>
                 </div>
                 <label>Maximum simultaneous streams<input v-model.number="form.max_streams" type="number" min="1" max="50" placeholder="Unlimited"></label>
+                <div class="form-grid">
+                    <label v-if="groups.length">Member group<select v-model="form.member_group_id" aria-label="Member group"><option value="">None</option><option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option></select></label>
+                    <label v-if="wizards.length">Onboarding guide<select v-model="form.wizard_bundle_id" aria-label="Onboarding guide"><option value="">Standard steps</option><option v-for="bundle in wizards" :key="bundle.id" :value="bundle.id">{{ bundle.name }}</option></select></label>
+                </div>
+                <div v-if="!form.template && (mailEnabled || discordEnabled)" class="form-grid">
+                    <label v-if="mailEnabled">Email the invitation to<input v-model.trim="form.send_to" type="email" maxlength="190"></label>
+                    <label v-if="discordEnabled">Discord user ID<input v-model.trim="form.send_discord" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22"></label>
+                </div>
                 <label>Greeting <textarea v-model.trim="form.greeting" rows="2" maxlength="1000" placeholder="Optional"></textarea></label>
                 <label v-if="requestsEnabled" class="checkbox-label"><input v-model="form.seerr_access" type="checkbox"> Include access to Requests</label>
                 <label v-if="requestsEnabled && form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
@@ -201,6 +214,7 @@ async function copy() {
                 </label>
                 <label>Email addresses<textarea v-model="bulk.emails" required rows="5" maxlength="5000" placeholder="One email per line, up to 25"></textarea></label>
                 <label>Links expire after (days)<input v-model.number="bulk.expires" type="number" min="1" max="365" required></label>
+                <label>Greeting (optional)<textarea v-model.trim="bulk.greeting" rows="2" maxlength="1000"></textarea></label>
                 <ul v-if="bulk.hasErrors" class="errors" role="alert"><li v-for="(error, field) in bulk.errors" :key="field">{{ error }}</li></ul>
                 <div class="dialog-actions">
                     <button class="button secondary" type="button" @click="bulkEditor.close()">Cancel</button>
@@ -210,3 +224,13 @@ async function copy() {
         </dialog>
     </AppShell>
 </template>
+
+<style scoped>
+.table-wrap { position: relative; }
+.invitation-name { overflow-wrap: anywhere; }
+.mobile-expiry { display: none; }
+@media (max-width: 40rem) {
+    .desktop-expiry { display: none; }
+    .mobile-expiry { display: block; }
+}
+</style>

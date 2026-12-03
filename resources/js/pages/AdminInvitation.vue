@@ -3,6 +3,7 @@ import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import InvitationShare from '../components/InvitationShare.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, invitation: Object, servers: Array, groups: Array, wizards: Array, rows: Array, saveUrl: String, actionUrl: String, removeUrl: String, canSend: Boolean, mailEnabled: Boolean, discordEnabled: Boolean });
 const page = usePage();
@@ -50,7 +51,7 @@ function run(name) {
                     <button class="button secondary" :disabled="action.processing">Create invitation</button>
                 </form>
             </template>
-            <label v-if="page.flash.createdLink">Invitation link<input :value="page.flash.createdLink" readonly @focus="$event.target.select()"></label>
+            <InvitationShare v-if="page.flash.createdLink" :link="page.flash.createdLink" />
         </section>
         <section v-if="canSend" class="surface section">
             <h2>Send invitation</h2>
@@ -94,7 +95,19 @@ function run(name) {
             <h2>Invitation progress</h2>
             <div class="row-actions"><button class="button secondary" :disabled="action.processing" @click="run('check')">Check servers</button><button class="button secondary" :disabled="action.processing" @click="run('remind')">Remind members waiting for access</button></div>
             <ul v-if="rows.length" class="lines">
-                <li v-for="row in rows" :key="row.id"><div><strong>{{ row.who || 'Visitor' }}</strong><span>{{ row.opened }}</span><span v-for="note in row.waiting" :key="note">{{ note }}</span></div><span class="pill">{{ row.state }}</span></li>
+                <li v-for="row in rows" :key="row.id">
+                    <div class="progress-entry">
+                        <Link v-if="row.memberUrl" class="text-link" :href="row.memberUrl">{{ row.who }}</Link>
+                        <strong v-else>{{ row.who || 'Visitor' }}</strong>
+                        <span v-if="row.email">{{ row.email }}</span>
+                        <span>Opened {{ row.opened }}</span>
+                        <span v-if="row.accountAt">{{ row.ownAccount ? 'Linked an existing account' : 'Created an account' }} · {{ row.accountAt }}</span>
+                        <span v-for="account in row.accounts" :key="account.id">{{ account.server }} · {{ account.status }}<template v-if="account.username"> ({{ account.username }})</template></span>
+                        <span v-for="note in row.waiting" :key="note">{{ note }}</span>
+                        <span v-if="row.reminded">Reminded {{ row.reminded }}</span>
+                    </div>
+                    <span class="pill">{{ row.state }}</span>
+                </li>
             </ul>
             <p v-else class="muted">Nobody has opened this invitation yet.</p>
         </section>
@@ -105,3 +118,7 @@ function run(name) {
         <p v-for="(error, name) in action.errors" :key="name" class="errors" role="alert">{{ error }}</p>
     </AppShell>
 </template>
+
+<style scoped>
+.progress-entry { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+</style>

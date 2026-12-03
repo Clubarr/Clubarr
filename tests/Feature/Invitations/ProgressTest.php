@@ -4,7 +4,6 @@ namespace Tests\Feature\Invitations;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\Invitations\Pages\ListInvitations;
 use App\Models\Invitation;
 use App\Models\InvitationProgress as Progress;
 use App\Models\MediaServer;
@@ -14,12 +13,9 @@ use App\Notifications\MemberNote;
 use App\Services\Checks;
 use App\Services\InvitationProgress;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class ProgressTest extends TestCase
@@ -65,7 +61,7 @@ class ProgressTest extends TestCase
     {
         $this->fakeJellyfin();
         [$invitation, $code] = $this->invitation();
-        $this->actingAs($this->admin);
+        $this->actingAs($this->admin)->flushSession();
 
         $here = '/join/'.$code;
         $this->studio($here, 'Join')->assertJsonPath('props.invitation.confirmOwn', true);
@@ -74,7 +70,7 @@ class ProgressTest extends TestCase
         $this->post($here.'/sign-out')->assertRedirect($here);
         $this->assertGuest();
 
-        $this->actingAs($this->admin);
+        $this->actingAs($this->admin)->flushSession();
         $this->post($here.'/own')->assertRedirect($here);
         $this->studio($here, 'Join')->assertJsonPath('props.invitation.confirmOwn', false);
         $this->post($here, ['username' => 'adminuser', 'password' => 'Admin-pass-1234', 'password_confirmation' => 'Admin-pass-1234'])->assertRedirect();
@@ -100,12 +96,11 @@ class ProgressTest extends TestCase
         $anna = User::where('email', 'anna@example.com')->sole();
         $this->assertSame([$anna->id, false, 'done'], [$row->user_id, $row->own_account, app(InvitationProgress::class)->state($row)['step']]);
 
-        $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
-        Livewire::test(ListInvitations::class)->assertCanSeeTableRecords([$invitation])->assertSee('Anna')->assertSee('Done')
-            ->mountAction(TestAction::make('progress')->table($invitation))->assertActionMounted(TestAction::make('progress')->table($invitation));
-        $this->view('filament.admin.invitation-progress', ['rows' => $invitation->progress()->with('user')->get()])
-            ->assertSee('anna@example.com')->assertSee('Made an account')->assertSee('Home: Active (anna)', false);
+        $this->actingAs($this->admin)->flushSession();
+        $this->studio('/admin/invitations', 'Invitations')->assertJsonPath('props.invitations.data.0.usedBy.0', 'Anna');
+        $this->studio('/admin/invitations/'.$invitation->id.'/details', 'AdminInvitation')
+            ->assertJsonPath('props.rows.0.email', 'anna@example.com')->assertJsonPath('props.rows.0.state', 'Done')
+            ->assertJsonPath('props.rows.0.accounts.0.username', 'anna');
     }
 
     public function test_stuck_people_show_under_needs_you_and_can_be_reminded_and_checked(): void
@@ -123,13 +118,12 @@ class ProgressTest extends TestCase
         $this->assertSame('waiting', $state['step']);
         $this->assertStringContainsString('not finished on the server\'s page', $state['waiting'][0]);
         $this->assertSame(2, app(InvitationProgress::class)->stuck()->count());
-        Filament::setCurrentPanel('admin');
         $this->assertTrue(collect(app(Checks::class)->all())->contains(fn ($c) => str_contains($c['title'], 'Stuck on joining: 2')));
 
-        $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
-        Livewire::test(ListInvitations::class)->filterTable('stuck')->assertCanSeeTableRecords([$invitation])
-            ->callAction(TestAction::make('progress')->table($invitation)->arguments(['remind' => true]));
+        $this->actingAs($this->admin)->flushSession();
+        $url = '/admin/invitations/'.$invitation->id;
+        $this->studio('/admin/invitations?status=stuck', 'Invitations')->assertJsonPath('props.invitations.data.0.id', $invitation->id);
+        $this->post($url.'/actions', ['action' => 'remind'])->assertRedirect($url.'/details');
         Notification::assertSentTo($bo, MemberNote::class);
         $this->assertNotNull($waiting->fresh()->reminded_at);
         $this->assertFalse(app(InvitationProgress::class)->remind($waiting->fresh())); // not twice a day
@@ -141,7 +135,7 @@ class ProgressTest extends TestCase
             'silo.local/api/v2/admin/users*' => Http::response(['items' => [['id' => 'u9', 'username' => 'bo']]]),
             'silo.local/*' => Http::response([]),
         ]);
-        Livewire::test(ListInvitations::class)->callAction(TestAction::make('progress')->table($invitation)->arguments(['check' => true]));
+        $this->post($url.'/actions', ['action' => 'check'])->assertRedirect($url.'/details');
         $this->assertSame('done', app(InvitationProgress::class)->state($waiting->fresh())['step']);
     }
 }

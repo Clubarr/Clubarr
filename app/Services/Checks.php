@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Filament\Admin\Pages\MailSettings;
 use App\Filament\Admin\Pages\Settings;
-use App\Filament\Admin\Resources\Invitations\InvitationResource;
-use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
 use App\Models\AccessRequest;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
@@ -32,7 +30,7 @@ class Checks
         };
 
         foreach (MediaServer::where('is_enabled', true)->whereNotNull('last_error')->get() as $server) {
-            $add('bad', __(':server does not answer', ['server' => $server->name]), (string) $server->last_error, MediaServerResource::getUrl('edit', ['record' => $server]));
+            $add('bad', __(':server does not answer', ['server' => $server->name]), (string) $server->last_error, route('filament.admin.studio.servers.edit', $server));
         }
         $beat = (int) Cache::get('clubarr:heartbeat', 0);
         $beat === 0 || $beat < now()->subHours(3)->getTimestamp()
@@ -74,7 +72,7 @@ class Checks
             [AccessRequest::where('status', 'pending')->count(), __('applications'), route('filament.admin.studio.applications', ['status' => 'pending'])],
             [ExtensionRequest::where('status', 'pending')->count(), __('requests for more time'), route('filament.admin.studio.extensions')],
             [Ticket::where('status', 'open')->count(), __('tickets waiting for an answer'), route('filament.admin.studio.tickets')],
-            [Invitation::where('awaiting_approval', true)->whereNull('revoked_at')->count(), __('invitations waiting for approval'), InvitationResource::getUrl()],
+            [Invitation::where('awaiting_approval', true)->whereNull('revoked_at')->count(), __('invitations waiting for approval'), route('filament.admin.studio.invitations', ['status' => 'awaiting'])],
         ];
         foreach ($pending as [$count, $what, $url]) {
             if ($count > 0) {
@@ -85,11 +83,11 @@ class Checks
         if ($stuck > 0) {
             $add('todo', trans_choice('Stuck on joining: :count person|Stuck on joining: :count people', $stuck, ['count' => $stuck]),
                 __('Opened an invitation without finishing, or still have to accept a Plex share or finish a Silo user. See who, and remind them.'),
-                InvitationResource::getUrl('index', ['filters' => ['stuck' => ['isActive' => true]]]));
+                route('filament.admin.studio.invitations', ['status' => 'stuck']));
         }
         $unlinked = MediaServer::all()->sum(fn (MediaServer $m) => (int) $m->setting('unlinked', 0));
         if ($unlinked > 0) {
-            $add('todo', __('Users on the servers not in Clubarr: :count', ['count' => $unlinked]), __('Import them, or clean them up, under Media servers.'), MediaServerResource::getUrl());
+            $add('todo', __('Users on the servers not in Clubarr: :count', ['count' => $unlinked]), __('Import them, or clean them up, under Media servers.'), route('filament.admin.studio.servers'));
         }
 
         $order = ['bad' => 0, 'warn' => 1, 'todo' => 2, 'ok' => 3];

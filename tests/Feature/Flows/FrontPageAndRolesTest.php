@@ -4,7 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\Maintenances\Pages\ManageMaintenances;
 use App\Jobs\SendAdminAlert;
 use App\Jobs\SendAnnouncement;
 use App\Models\AccessRequest;
@@ -22,12 +21,10 @@ use App\Services\MemberExport;
 use App\Services\MemberInvites;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class FrontPageAndRolesTest extends TestCase
@@ -87,12 +84,11 @@ class FrontPageAndRolesTest extends TestCase
     public function test_planning_maintenance_tells_the_members(): void
     {
         Queue::fake();
-        Filament::setCurrentPanel('admin');
         $this->actingAs($this->admin);
-        Livewire::test(ManageMaintenances::class)->callAction('create', [
-            'media_server_id' => $this->server->id, 'starts_at' => now()->addDay()->format('Y-m-d H:i'), 'ends_at' => now()->addDay()->addHours(2)->format('Y-m-d H:i'),
+        $this->post('/admin/maintenances', [
+            'media_server_id' => $this->server->id, 'starts_at' => now()->addDay()->format('Y-m-d\TH:i'), 'ends_at' => now()->addDay()->addHours(2)->format('Y-m-d\TH:i'),
             'note' => 'New disks', 'tell' => true,
-        ])->assertHasNoActionErrors();
+        ])->assertRedirect('/admin/maintenances');
 
         $maintenance = Maintenance::sole();
         $this->assertSame([$this->admin->id, true], [$maintenance->created_by, $maintenance->told]);

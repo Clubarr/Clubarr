@@ -4,8 +4,6 @@ namespace Tests\Feature\Invitations;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\Invitations\Pages\CreateInvitation;
-use App\Filament\Admin\Resources\Invitations\Pages\ListInvitations;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -14,14 +12,11 @@ use App\Notifications\InvitationLink;
 use App\Notifications\InvitationUsed;
 use App\Services\MemberInvites;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -51,15 +46,14 @@ class InvitationFeaturesTest extends TestCase
     private function asAdmin(): void
     {
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
     }
 
     private function template(): Invitation
     {
         $this->asAdmin();
-        Livewire::test(CreateInvitation::class)
-            ->fillForm(['label' => 'Family', 'servers' => [$this->server->id], 'access_days' => 60, 'greeting' => 'Welcome to the family!', 'is_template' => true])
-            ->call('create')->assertHasNoFormErrors()->assertNotified('Template saved.');
+        $this->post('/admin/invitations', ['label' => 'Family', 'servers' => [['id' => $this->server->id]],
+            'access_days' => 60, 'greeting' => 'Welcome to the family!', 'template' => true,
+        ])->assertRedirect('/admin/invitations?status=templates');
 
         return Invitation::where('is_template', true)->sole();
     }
@@ -79,9 +73,9 @@ class InvitationFeaturesTest extends TestCase
         $this->assertNotNull($template->problem());
         $this->assertSame(0, Invitation::applyUsable(Invitation::query())->count());
 
-        Livewire::test(ListInvitations::class)->set('activeTab', 'templates')
-            ->callAction(TestAction::make('useTemplate')->table($template), ['label' => 'Mum', 'send_to' => 'mum@example.com'])
-            ->assertNotified('Here is the invitation link');
+        $url = '/admin/invitations/'.$template->id;
+        $this->post($url.'/actions', ['action' => 'use-template', 'label' => 'Mum', 'send_to' => 'mum@example.com'])
+            ->assertRedirect($url.'/details')->assertSessionHas('inertia.flash_data.createdLink');
 
         $invitation = Invitation::where('is_template', false)->sole();
         $this->assertSame([60, 'Welcome to the family!', [$this->server->id]], [$invitation->access_days, $invitation->greeting, $invitation->mediaServers->pluck('id')->all()]);
@@ -95,9 +89,8 @@ class InvitationFeaturesTest extends TestCase
         Notification::fake();
         $template = $this->template();
 
-        Livewire::test(ListInvitations::class)
-            ->callAction('many', ['template' => $template->id, 'emails' => "a@example.com\nb@example.com, a@example.com\nnot-an-email"])
-            ->assertNotified('2 invitations made, 2 mailed.');
+        $this->post('/admin/invitations/bulk', ['template_id' => $template->id, 'emails' => "a@example.com\nb@example.com, a@example.com", 'expires' => 14])
+            ->assertRedirect('/admin/invitations')->assertSessionHas('inertia.flash_data.batchLinks');
 
         $made = Invitation::where('is_template', false)->get();
         $this->assertSame(['a@example.com', 'b@example.com'], $made->pluck('label')->sort()->values()->all());
@@ -110,7 +103,7 @@ class InvitationFeaturesTest extends TestCase
         Notification::fake();
         $template = $this->template();
         $anna = $this->member();
-        $this->actingAs($anna);
+        $this->actingAs($anna)->flushSession();
         $this->get('/invite')->assertForbidden();
 
         app(SiteSettings::class)->set(['member_invites_per_month' => '1', 'member_invite_template_id' => (string) $template->id]);
@@ -204,7 +197,7 @@ class InvitationFeaturesTest extends TestCase
         $this->get(route('filament.app.join-poster', ['key' => str_repeat('a', 24)]))->assertNotFound();
     }
 
-    public function test_the_whole_code_is_shown_again_in_the_list_and_kept_encrypted(): void
+    public function test_the_link_is_revealed_on_request_and_kept_encrypted(): void
     {
         $invitation = new Invitation(['label' => 'For Bo', 'max_uses' => 1]);
         $code = $invitation->assignCode();
@@ -214,6 +207,8 @@ class InvitationFeaturesTest extends TestCase
         $this->assertStringNotContainsString($code, (string) DB::table('invitations')->where('id', $invitation->id)->value('code_secret'));
         $this->assertSame($code, $invitation->fresh()->code());
         $this->asAdmin();
-        Livewire::test(ListInvitations::class)->assertSee($code)->assertTableActionVisible('copyLink', $invitation);
+        $url = '/admin/invitations/'.$invitation->id.'/link';
+        $this->studio('/admin/invitations', 'Invitations')->assertJsonPath('props.invitations.data.0.showLink', url($url))->assertDontSee($code);
+        $this->post($url)->assertRedirect('/admin/invitations')->assertSessionHas('inertia.flash_data.createdLink', url('/join/'.$code));
     }
 }

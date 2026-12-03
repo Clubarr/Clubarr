@@ -6,9 +6,6 @@ use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Filament\Admin\Pages\Integrations;
 use App\Filament\Admin\Pages\Settings;
-use App\Filament\Admin\Resources\Invitations\Pages\CreateInvitation;
-use App\Filament\Admin\Resources\MediaServers\Pages\CreateMediaServer;
-use App\Filament\Admin\Resources\MediaServers\Pages\ListMediaServers;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
@@ -87,10 +84,8 @@ class ServerToolsTest extends TestCase
             'jf.local/System/Info' => Http::response(['ServerName' => 'Home', 'Version' => '10.11.0', 'Id' => 's1']),
             'jf.local/Library/MediaFolders' => Http::response(['Items' => [['Id' => 'a', 'Name' => 'Movies']]]),
         ]);
-        Livewire::test(CreateMediaServer::class)
-            ->fillForm(['type' => 'jellyfin', 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k'])
-            ->callAction(TestAction::make('test')->schemaComponent('serverActions'))
-            ->assertNotified('Connected to Home.');
+        $this->postJson('/admin/media-servers/connection-test', ['type' => 'jellyfin', 'url' => 'http://jf.local', 'api_key' => 'k'])
+            ->assertOk()->assertJsonPath('name', 'Home');
         $this->assertSame(0, MediaServer::count());
     }
 
@@ -107,7 +102,7 @@ class ServerToolsTest extends TestCase
             'jf.local/Users' => Http::response([['Id' => 'u1', 'Name' => 'anna2', 'Policy' => ['IsDisabled' => true]]]),
         ]);
 
-        Livewire::test(ListMediaServers::class)->callAction(TestAction::make('sync')->table($server))->assertNotified();
+        $this->post('/admin/media-servers/'.$server->id.'/tools', ['action' => 'sync'])->assertRedirect('/admin/media-servers/'.$server->id.'/connection');
 
         $this->assertSame([AccountStatus::Disabled, 'anna2'], [$paused->fresh()->status, $paused->fresh()->remote_username]);
         $this->assertSame('10.11.2', $server->fresh()->setting('version'));
@@ -130,11 +125,8 @@ class ServerToolsTest extends TestCase
             '*' => Http::response('', 404),
         ]);
 
-        Livewire::test(CreateMediaServer::class)
-            ->fillForm(['type' => 'plex'])
-            ->callAction(TestAction::make('plexFind')->schemaComponent('serverActions'), ['server' => 'http://192.168.1.235:32401'])
-            ->assertNotified('Address filled in. Add the token, then press Test.')
-            ->assertSchemaStateSet(['url' => 'http://192.168.1.235:32401']);
+        $this->postJson('/admin/media-servers/plex', ['action' => 'find'])->assertOk()
+            ->assertJsonPath('servers.0.uri', 'http://192.168.1.235:32401');
         Http::assertNotSent(fn ($r) => $r->hasHeader('X-Plex-Token'));
         Http::assertNotSent(fn ($r) => ! str_starts_with($r->url(), 'http://192.168.1.'));
     }
@@ -159,10 +151,8 @@ class ServerToolsTest extends TestCase
         $this->assertSame([['https://172-17-0-11.abc.plex.direct:32400', true], ['https://81-1-2-3.abc.plex.direct:32400', false]],
             array_map(fn ($s) => [$s['uri'], $s['ok']], $found));
 
-        Livewire::test(CreateMediaServer::class)
-            ->fillForm(['type' => 'plex', 'api_key' => 'owner-token'])
-            ->callAction(TestAction::make('plexFind')->schemaComponent('serverActions'), ['server' => 'https://172-17-0-11.abc.plex.direct:32400'])
-            ->assertSchemaStateSet(['url' => 'https://172-17-0-11.abc.plex.direct:32400', 'name' => 'WaffleHub']);
+        $this->postJson('/admin/media-servers/plex', ['action' => 'find', 'api_key' => 'owner-token'])->assertOk()
+            ->assertJsonPath('servers.0.uri', 'https://172-17-0-11.abc.plex.direct:32400')->assertJsonPath('servers.0.name', 'WaffleHub');
         // The token goes to plex.tv only.
         Http::assertNotSent(fn ($r) => $r->hasHeader('X-Plex-Token') && ! str_starts_with($r->url(), 'https://plex.tv/'));
     }
@@ -182,21 +172,15 @@ class ServerToolsTest extends TestCase
             '*' => Http::response('', 404),
         ]);
 
-        $page = Livewire::test(CreateMediaServer::class)
-            ->fillForm(['type' => 'plex'])
-            ->callAction(TestAction::make('plexSignIn')->schemaComponent('serverActions'));
-        $page->call('plexCheck'); // not approved yet
-        $this->assertFalse(session()->has('admin.plex.token'));
-        $page->call('plexCheck')->assertNotified('Signed in with Plex as owner.');
-
-        $page->callAction(TestAction::make('plexFind')->schemaComponent('serverActions'), ['server' => 'http://192.168.1.235:32401'])
-            ->assertSchemaStateSet(['url' => 'http://192.168.1.235:32401', 'name' => 'WaffleHub', 'api_key' => null])
-            ->assertDontSee($token);
-
-        $page->call('create')->assertHasNoFormErrors();
+        $url = '/admin/media-servers/plex';
+        $this->postJson($url, ['action' => 'start'])->assertOk();
+        $this->postJson($url, ['action' => 'check'])->assertOk()->assertJsonPath('name', null);
+        $this->postJson($url, ['action' => 'check'])->assertOk()->assertJsonPath('name', 'owner')->assertDontSee($token);
+        $this->postJson($url, ['action' => 'find'])->assertOk()->assertJsonPath('servers.0.uri', 'http://192.168.1.235:32401')->assertDontSee($token);
+        $this->post('/admin/media-servers/new', ['type' => 'plex', 'name' => 'WaffleHub', 'url' => 'http://192.168.1.235:32401', 'is_enabled' => true])->assertRedirect();
 
         $this->assertSame($token, MediaServer::sole()->api_key);
-        $this->assertFalse(session()->has('admin.plex.token'));
+        $this->assertFalse(session()->has('studio.plex'));
     }
 
     public function test_an_invitation_link_can_be_mailed_when_mail_is_set_up(): void
@@ -205,9 +189,8 @@ class ServerToolsTest extends TestCase
         app(SiteSettings::class)->set(['mail_enabled' => '1']);
         $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k']);
 
-        Livewire::test(CreateInvitation::class)
-            ->fillForm(['servers' => [$server->id], 'max_uses' => 1, 'send_to' => 'friend@example.com', 'greeting' => 'Velkommen!'])
-            ->call('create')->assertHasNoFormErrors();
+        $this->post('/admin/invitations', ['servers' => [['id' => $server->id]], 'max_uses' => 1,
+            'send_to' => 'friend@example.com', 'greeting' => 'Velkommen!'])->assertRedirect('/admin/invitations');
 
         Notification::assertSentOnDemand(InvitationLink::class, fn ($n, $channels, $notifiable) => $notifiable->routes['mail'] === 'friend@example.com');
         $this->assertSame(1, Invitation::count());

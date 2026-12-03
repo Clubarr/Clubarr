@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Filament\Admin\Resources\Invitations\InvitationResource;
 use App\Integrations\Discord;
 use App\Models\Invitation;
 use App\Models\InvitationProgress as Progress;
@@ -15,6 +14,7 @@ use App\Services\InvitationMaker;
 use App\Services\InvitationProgress;
 use App\Services\MemberInvites;
 use App\Services\SiteSettings;
+use App\Support\AdminRole;
 use App\Support\StudioLayout;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +29,7 @@ final class AdminInvitationController
 {
     public function show(Request $request, Invitation $invitation, InvitationProgress $progress): Response
     {
-        abort_unless(InvitationResource::canEdit($invitation), 403);
+        abort_unless($request->user()?->is_admin, 403);
         /** @var User $admin */
         $admin = $request->user();
         $available = $this->servers($invitation)->with('libraries')->orderBy('name')->get();
@@ -56,16 +56,25 @@ final class AdminInvitationController
             ]),
             'groups' => MemberGroup::orderBy('name')->get(['id', 'name']),
             'wizards' => WizardBundle::orderBy('name')->get(['id', 'name']),
-            'rows' => $invitation->is_template ? [] : $invitation->progress()->with('user:id,name')->latest('opened_at')->limit(50)->get()
-                ->map(function (Progress $row) use ($progress): array {
+            'rows' => $invitation->is_template ? [] : $invitation->progress()->with('user:id,name,email,is_admin')->latest('opened_at')->limit(50)->get()
+                ->map(function (Progress $row) use ($progress, $admin): array {
                     $state = $progress->state($row);
 
-                    return ['id' => $row->id, 'who' => $row->user?->name, 'opened' => $row->opened_at?->translatedFormat('j M Y, H:i'), 'state' => $state['label'], 'waiting' => $state['waiting']];
+                    return ['id' => $row->id, 'who' => $row->user?->name, 'email' => $row->user?->email,
+                        'memberUrl' => $row->user !== null && (AdminRole::full($admin) || ! $row->user->is_admin)
+                            ? route('filament.admin.studio.members.detail', $row->user) : null,
+                        'opened' => $row->opened_at?->translatedFormat('j M Y, H:i'),
+                        'accountAt' => $row->account_at?->translatedFormat('j M Y, H:i'), 'ownAccount' => $row->own_account,
+                        'reminded' => $row->reminded_at?->diffForHumans(), 'state' => $state['label'], 'waiting' => $state['waiting'],
+                        'accounts' => $state['accounts']->map(fn ($account) => [
+                            'id' => $account->id, 'server' => $account->mediaServer->name, 'status' => $account->status->label(), 'username' => $account->remote_username,
+                        ]),
+                    ];
                 }),
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'discordEnabled' => Discord::fromSettings() !== null,
             'canSend' => app(SiteSettings::class)->get('mail_enabled') === '1' && ! $invitation->is_template && $invitation->isUsable() && $invitation->getRawOriginal('code_secret') !== null,
-            'removeUrl' => InvitationResource::canDelete($invitation) ? route('filament.admin.studio.invitations.remove', $invitation) : null,
+            'removeUrl' => route('filament.admin.studio.invitations.remove', $invitation),
             'saveUrl' => route('filament.admin.studio.invitations.update', $invitation),
             'actionUrl' => route('filament.admin.studio.invitations.action', $invitation),
         ]);
@@ -73,7 +82,7 @@ final class AdminInvitationController
 
     public function update(Request $request, Invitation $invitation): RedirectResponse
     {
-        abort_unless(InvitationResource::canEdit($invitation), 403);
+        abort_unless($request->user()?->is_admin, 403);
         $data = $request->validate([
             'label' => [$invitation->is_template ? 'required' : 'nullable', 'string', 'max:120'],
             'greeting' => ['nullable', 'string', 'max:1000'], 'expires_at' => ['nullable', 'date_format:Y-m-d\TH:i'],
@@ -116,7 +125,7 @@ final class AdminInvitationController
 
     public function action(Request $request, Invitation $invitation, InvitationProgress $progress, MemberInvites $invites, InvitationMaker $maker): RedirectResponse
     {
-        abort_unless(InvitationResource::canEdit($invitation), 403);
+        abort_unless($request->user()?->is_admin, 403);
         $data = $request->validate(['action' => ['required', Rule::in(['approve', 'decline', 'check', 'remind', 'use-template', 'send'])]]);
         if ($data['action'] === 'send') {
             abort_unless(app(SiteSettings::class)->get('mail_enabled') === '1' && $invitation->isUsable() && ($code = $invitation->code()) !== null, 409);
@@ -126,7 +135,7 @@ final class AdminInvitationController
             return $this->done($invitation, implode(' ', array_column($results, 'text')));
         }
         if ($data['action'] === 'use-template') {
-            abort_unless($invitation->is_template && InvitationResource::canCreate(), 403);
+            abort_unless($invitation->is_template, 403);
             $fields = $request->validate([
                 'label' => ['nullable', 'string', 'max:120'],
                 'expires_at' => ['nullable', 'date_format:Y-m-d\TH:i', 'after:now'],
@@ -163,9 +172,9 @@ final class AdminInvitationController
         return $this->done($invitation, __('Reminders sent: :count.', ['count' => $count]));
     }
 
-    public function remove(Invitation $invitation): RedirectResponse
+    public function remove(Request $request, Invitation $invitation): RedirectResponse
     {
-        abort_unless(InvitationResource::canDelete($invitation), 403);
+        abort_unless($request->user()?->is_admin, 403);
         $meta = ['label' => $invitation->label, 'hint' => $invitation->code_hint];
         $status = $invitation->is_template ? 'templates' : null;
         $invitation->delete();

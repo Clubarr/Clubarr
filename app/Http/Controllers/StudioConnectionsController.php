@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
 use App\Integrations\ArrRequests;
 use App\Integrations\Seerr;
 use App\Integrations\Tautulli;
@@ -206,7 +205,7 @@ class StudioConnectionsController
     {
         /** @var User $admin */
         $admin = $request->user();
-        abort_unless(AdminRole::full($admin) && ($server === null ? MediaServerResource::canCreate() : MediaServerResource::canEdit($server)), 403);
+        abort_unless(AdminRole::full($admin), 403);
 
         return Inertia::render('MediaServerSettings', StudioLayout::for($admin, 'servers') + [
             'types' => ServerType::options(),
@@ -218,7 +217,7 @@ class StudioConnectionsController
             'plexPending' => isset(AdminServerToolsController::signIn($request, $server)['pin']),
             'toolsUrl' => $server !== null ? route('filament.admin.studio.servers.tools', $server) : null,
             'testUrl' => route('filament.admin.studio.servers.test', $server === null ? [] : ['server' => $server->id]),
-            'removeUrl' => $server !== null && MediaServerResource::canDelete($server) ? route('filament.admin.studio.servers.remove', $server) : null,
+            'removeUrl' => $server !== null ? route('filament.admin.studio.servers.remove', $server) : null,
             'usersUrl' => $server !== null ? route('filament.admin.studio.servers.users', $server) : null,
             'requestSetupUrl' => $server !== null ? route('filament.admin.studio.requests.settings', ['server' => $server->id]) : null,
         ]);
@@ -226,7 +225,7 @@ class StudioConnectionsController
 
     public function saveServer(Request $request, ServerSync $sync, ?MediaServer $server = null): RedirectResponse
     {
-        abort_unless(AdminRole::full() && ($server === null ? MediaServerResource::canCreate() : MediaServerResource::canEdit($server)), 403);
+        abort_unless(AdminRole::full(), 403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'type' => [$server === null ? 'required' : 'nullable', Rule::enum(ServerType::class)],

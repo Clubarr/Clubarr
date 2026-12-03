@@ -4,7 +4,6 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\MediaServers\Pages\ListMediaServers;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\AuditLog;
 use App\Models\Claim;
@@ -14,13 +13,11 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\AccessManager;
 use App\Services\ServerSync;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
+use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -44,6 +41,7 @@ class AllServersTest extends TestCase
     {
         parent::setUp();
         config(['cache.default' => 'database']);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         Notification::fake();
         $this->admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
         $this->admin->is_admin = true;
@@ -116,12 +114,12 @@ class AllServersTest extends TestCase
         $this->fakeServer($type);
         $server = $this->server($type);
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
 
         // The administrator ("admin0" / "owner") is not offered: sending it anyway imports nothing.
-        Livewire::test(ListMediaServers::class)->callAction(TestAction::make('import')->table($server), ['remote' => ['admin0']]);
+        $url = '/admin/media-servers/'.$server->id.'/tools';
+        $this->post($url, ['action' => 'import', 'remote' => ['admin0']])->assertRedirect();
         $this->assertSame([0, 0], [ServerAccount::count(), Claim::count()]);
-        Livewire::test(ListMediaServers::class)->callAction(TestAction::make('import')->table($server), ['remote' => ['old1']])->assertHasNoFormErrors();
+        $this->post($url, ['action' => 'import', 'remote' => ['old1']])->assertSessionHas('inertia.flash_data.imports');
 
         $knowsEmail = in_array($type, [ServerType::Plex, ServerType::Silo], true);
         if ($knowsEmail) {

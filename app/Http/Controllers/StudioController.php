@@ -3,8 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AccountStatus;
-use App\Filament\Admin\Resources\Invitations\InvitationResource;
-use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
+use App\Integrations\Discord;
 use App\Models\Announcement;
 use App\Models\Invitation;
 use App\Models\Maintenance;
@@ -12,9 +11,11 @@ use App\Models\MediaServer;
 use App\Models\MemberGroup;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Models\WizardBundle;
 use App\Services\AccessManager;
 use App\Services\Audit;
 use App\Services\InvitationMaker;
+use App\Services\InvitationProgress;
 use App\Services\MemberHistory;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
@@ -103,7 +104,7 @@ class StudioController
                 'servers' => MediaServer::query()->where('is_enabled', true)->count(),
             ],
             'servers' => $servers,
-            'addServer' => $servers !== null && MediaServerResource::canCreate() ? route('filament.admin.studio.servers.new') : null,
+            'addServer' => $servers !== null ? route('filament.admin.studio.servers.new') : null,
             'watching' => Inertia::defer(fn () => array_slice(app(Watching::class)->everyoneNow(), 0, 12)),
         ]);
     }
@@ -159,7 +160,7 @@ class StudioController
     {
         /** @var User $admin */
         $admin = $request->user();
-        abort_unless(AdminRole::full($admin) && MediaServerResource::canViewAny(), 403);
+        abort_unless(AdminRole::full($admin), 403);
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $servers = MediaServer::query()->orderBy('name')->orderBy('id');
         if ($search !== '') {
@@ -168,30 +169,31 @@ class StudioController
 
         return Inertia::render('Directory', StudioLayout::for($admin, 'servers') + [
             'title' => 'Media servers', 'search' => $search, 'placeholder' => 'Server name', 'stateLabel' => 'Health',
-            'createUrl' => MediaServerResource::canCreate() ? route('filament.admin.studio.servers.new') : null,
+            'createUrl' => route('filament.admin.studio.servers.new'),
             'createLabel' => 'New server',
             'manageUrl' => null,
             'records' => $servers->paginate(20)->withQueryString()->through(fn (MediaServer $server) => [
                 'id' => $server->id, 'name' => $server->name, 'detail' => $server->type->label(),
                 'state' => $this->serverState($server),
                 'good' => $server->is_enabled && $server->last_checked_at !== null && $server->last_error === null,
-                'manage' => MediaServerResource::canEdit($server) ? route('filament.admin.studio.servers.edit', $server) : null,
+                'manage' => route('filament.admin.studio.servers.edit', $server),
             ]),
         ]);
     }
 
     public function invitations(Request $request): Response
     {
-        abort_unless(InvitationResource::canViewAny(), 403);
+        abort_unless($request->user()?->is_admin, 403);
         /** @var User $admin */
         $admin = $request->user();
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $status = $this->invitationStatus($request);
-        $invitations = Invitation::query()->with('mediaServers')->where('is_template', $status === 'templates')->latest('id');
+        $invitations = Invitation::query()->with(['mediaServers', 'accounts.user:id,name', 'creator:id,name'])->where('is_template', $status === 'templates')->latest('id');
         match ($status) {
             'open' => $invitations->usable(),
             'awaiting' => $invitations->where('awaiting_approval', true)->whereNull('revoked_at'),
             'withdrawn' => $invitations->whereNotNull('revoked_at'),
+            'stuck' => $invitations->whereKey(app(InvitationProgress::class)->stuck()->pluck('invitation_id')->unique()->all()),
             default => null,
         };
         if ($search !== '') {
@@ -204,23 +206,45 @@ class StudioController
             'status' => $status,
             'invitations' => $invitations->paginate(15)->withQueryString()->through($this->invitationRow(...)),
             'requestsEnabled' => app(MediaRequests::class)->configured(),
-            'bulkUrl' => InvitationResource::canCreate() ? route('filament.admin.studio.invitations.bulk') : null,
-            'templates' => InvitationResource::canCreate() ? Invitation::query()->where('is_template', true)->whereHas('mediaServers')->orderBy('label')->get(['id', 'label'])
-                ->map(fn (Invitation $template) => ['id' => $template->id, 'name' => $template->label ?: __('Template #:id', ['id' => $template->id])]) : [],
+            'bulkUrl' => route('filament.admin.studio.invitations.bulk'),
+            'templates' => Invitation::query()->where('is_template', true)->whereHas('mediaServers')->with('mediaServers.libraries')->orderBy('label')->get()
+                ->map($this->invitationTemplate(...)),
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
-            'createUrl' => InvitationResource::canCreate() ? route('filament.admin.studio.invitations.store') : null,
-            'mediaServers' => fn () => InvitationResource::canCreate()
-                ? MediaServer::query()->where('is_enabled', true)->with('libraries')->orderBy('name')->get()->map(fn (MediaServer $server) => [
-                    'id' => $server->id, 'name' => $server->name, 'type' => $server->type->label(),
-                    'libraries' => $server->libraries->map(fn ($library) => ['id' => $library->id, 'name' => $library->name]),
-                ]) : [],
+            'createUrl' => route('filament.admin.studio.invitations.store'),
+            'groups' => MemberGroup::orderBy('name')->get(['id', 'name']),
+            'wizards' => WizardBundle::orderBy('name')->get(['id', 'name']),
+            'discordEnabled' => Discord::fromSettings() !== null,
+            'defaultExpiry' => now()->addDays(7)->startOfHour()->format('Y-m-d\TH:i'),
+            'mediaServers' => fn () => MediaServer::query()->where('is_enabled', true)->with('libraries')->orderBy('name')->get()->map(fn (MediaServer $server) => [
+                'id' => $server->id, 'name' => $server->name, 'type' => $server->type->label(),
+                'libraries' => $server->libraries->map(fn ($library) => ['id' => $library->id, 'name' => $library->name]),
+            ]),
         ]);
+    }
+
+    private function invitationTemplate(Invitation $template): array
+    {
+        $servers = [];
+        $available = true;
+        foreach ($template->mediaServers as $server) {
+            $restricted = $template->libraryIdsFor($server);
+            $libraries = $restricted === null ? [] : $server->libraries->whereIn('external_id', $restricted)->pluck('id')->all();
+            if (! $server->is_enabled || ($restricted !== null && count($libraries) !== count($restricted))) {
+                $available = false;
+            }
+            $servers[] = ['id' => $server->id, 'libraries' => $libraries];
+        }
+
+        return [
+            'id' => $template->id, 'name' => $template->label ?: __('Template #:id', ['id' => $template->id]),
+            'defaults' => $available ? $template->only(['max_uses', 'access_days', 'max_streams', 'seerr_access', 'request_limit',
+                'greeting', 'member_group_id', 'wizard_bundle_id']) + ['servers' => $servers] : null,
+        ];
     }
 
     private function invitationRow(Invitation $invite): array
     {
         $problem = $invite->problem();
-        $canEdit = InvitationResource::canEdit($invite);
         $state = match (true) {
             $invite->is_template => 'Template',
             $invite->revoked_at !== null => 'Withdrawn',
@@ -232,22 +256,24 @@ class StudioController
         return [
             'id' => $invite->id, 'name' => $invite->label ?: __('Invitation #:id', ['id' => $invite->id]),
             'servers' => $invite->mediaServers->pluck('name'),
+            'usedBy' => $invite->accounts->pluck('user.name')->filter()->unique()->values(),
+            'creator' => $invite->by_member ? $invite->creator?->name : null,
             'expiry' => $invite->expires_at?->translatedFormat('j M Y, H:i'),
             'uses' => $invite->uses, 'limit' => $invite->max_uses,
             'problem' => $problem, 'state' => $state,
             'showLink' => $problem === null && $invite->getRawOriginal('code_secret') !== null
                 ? route('filament.admin.studio.invitations.link', $invite) : null,
-            'rotate' => $problem === null && $canEdit
+            'rotate' => $problem === null
                 ? route('filament.admin.studio.invitations.rotate', $invite) : null,
-            'withdraw' => ! $invite->is_template && $invite->revoked_at === null && $canEdit
+            'withdraw' => ! $invite->is_template && $invite->revoked_at === null
                 ? route('filament.admin.studio.invitations.withdraw', $invite) : null,
-            'edit' => $canEdit ? route('filament.admin.studio.invitations.detail', $invite) : null,
+            'edit' => route('filament.admin.studio.invitations.detail', $invite),
         ];
     }
 
     public function storeInvitation(Request $request, InvitationMaker $maker): RedirectResponse
     {
-        abort_unless(InvitationResource::canCreate(), 403);
+        abort_unless($request->user()?->is_admin, 403);
         /** @var User $admin */
         $admin = $request->user();
         $data = $request->validate([
@@ -262,9 +288,14 @@ class StudioController
             'servers.*.libraries.*' => ['integer'],
             'seerr_access' => ['boolean'],
             'request_limit' => ['nullable', 'integer', 'min:0', 'max:1000'],
-            'expires' => ['required', 'integer', 'min:1', 'max:365'],
-            'max_uses' => ['nullable', 'integer', 'min:1', 'max:1000'],
-            'access_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+            'expires' => ['sometimes', 'required', 'integer', 'min:1', 'max:365'],
+            'expires_at' => ['nullable', 'date_format:Y-m-d\TH:i', 'after:now'],
+            'member_group_id' => ['nullable', 'integer', 'exists:member_groups,id'],
+            'wizard_bundle_id' => ['nullable', 'integer', 'exists:wizard_bundles,id'],
+            'send_to' => ['nullable', 'email', 'max:190'],
+            'send_discord' => ['nullable', 'regex:/^\d{15,22}$/'],
+            'max_uses' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'access_days' => ['nullable', 'integer', 'min:1', 'max:36500'],
         ]);
 
         $servers = MediaServer::query()->where('is_enabled', true)->with('libraries')
@@ -285,8 +316,10 @@ class StudioController
         $canRequest = (bool) ($data['seerr_access'] ?? false) && app(MediaRequests::class)->configured();
 
         $template = (bool) ($data['template'] ?? false);
-        [, $code] = $maker->create(
-            ['label' => $data['label'] ?? null, 'expires_at' => $template ? null : now()->addDays($data['expires']),
+        $expires = array_key_exists('expires_at', $data) ? $data['expires_at'] : now()->addDays($data['expires'] ?? 7);
+        [$invitation, $code] = $maker->create(
+            ['label' => $data['label'] ?? null, 'expires_at' => $template ? null : $expires,
+                'member_group_id' => $data['member_group_id'] ?? null, 'wizard_bundle_id' => $data['wizard_bundle_id'] ?? null,
                 'max_uses' => $data['max_uses'] ?? null, 'access_days' => $data['access_days'] ?? null,
                 'greeting' => $data['greeting'] ?? null, 'max_streams' => $data['max_streams'] ?? null,
                 'seerr_access' => $canRequest, 'request_limit' => $canRequest ? ($data['request_limit'] ?? null) : null],
@@ -300,23 +333,32 @@ class StudioController
             return to_route('filament.admin.studio.invitations', ['status' => 'templates']);
         }
 
+        $delivery = $maker->send($invitation, $code, $data['send_to'] ?? null, $data['send_discord'] ?? null, $admin);
+        if ($delivery !== []) {
+            Inertia::flash('notice', implode(' ', array_column($delivery, 'text')));
+        }
+
         return $this->shareInvitation($request, $code);
     }
 
     public function bulkInvitations(Request $request, InvitationMaker $maker): RedirectResponse
     {
-        abort_unless(InvitationResource::canCreate(), 403);
+        abort_unless($request->user()?->is_admin, 403);
         /** @var User $admin */
         $admin = $request->user();
         $data = $request->validate([
             'template_id' => ['required', 'integer'],
             'emails' => ['required', 'string', 'max:5000'],
             'expires' => ['required', 'integer', 'min:1', 'max:365'],
+            'greeting' => ['nullable', 'string', 'max:1000'],
         ]);
         $emails = array_values(array_unique(preg_split('/[\s,;]+/', mb_strtolower(trim($data['emails'])), -1, PREG_SPLIT_NO_EMPTY) ?: []));
         validator(['email' => $emails], ['email' => ['required', 'array', 'min:1', 'max:25'], 'email.*' => ['required', 'email:rfc', 'max:190']])->validate();
         $template = Invitation::query()->where('is_template', true)->findOrFail($data['template_id']);
         [$settings, $pivot] = $maker->setupOf($template);
+        if (filled($data['greeting'] ?? null)) {
+            $settings['greeting'] = $data['greeting'];
+        }
         if ($pivot === [] || MediaServer::query()->whereKey(array_keys($pivot))->where('is_enabled', true)->count() !== count($pivot)) {
             throw ValidationException::withMessages(['template_id' => __('The template must use enabled media servers.')]);
         }
@@ -336,7 +378,7 @@ class StudioController
 
     public function showInvitationLink(Request $request, Invitation $invitation): RedirectResponse
     {
-        abort_unless(InvitationResource::canViewAny(), 403);
+        abort_unless($request->user()?->is_admin, 403);
         $code = $invitation->isUsable() ? $invitation->code() : null;
 
         return $this->shareInvitation($request, $code);
@@ -344,7 +386,7 @@ class StudioController
 
     public function rotateInvitation(Request $request, Invitation $invitation, InvitationMaker $maker): RedirectResponse
     {
-        abort_unless(InvitationResource::canEdit($invitation), 403);
+        abort_unless($request->user()?->is_admin, 403);
         $code = $maker->rotate($invitation);
 
         return $this->shareInvitation($request, $code);
@@ -352,7 +394,7 @@ class StudioController
 
     public function withdrawInvitation(Request $request, Invitation $invitation, InvitationMaker $maker): RedirectResponse
     {
-        abort_unless(InvitationResource::canEdit($invitation), 403);
+        abort_unless($request->user()?->is_admin, 403);
         abort_if($invitation->is_template, 404);
         $maker->withdraw($invitation);
 
@@ -384,7 +426,7 @@ class StudioController
     {
         $status = $request->input('status');
 
-        return in_array($status, ['open', 'awaiting', 'withdrawn', 'templates'], true) ? $status : '';
+        return in_array($status, ['open', 'awaiting', 'withdrawn', 'templates', 'stuck'], true) ? $status : '';
     }
 
     private function serverState(MediaServer $server): string
