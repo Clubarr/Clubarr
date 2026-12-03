@@ -51,15 +51,28 @@ class MediaImageController
     public function tmdb(string $file): Response
     {
         abort_unless(preg_match('/^[A-Za-z0-9._-]{5,64}\.(jpg|png)$/', $file) === 1, 404);
-        $image = Cache::remember('clubarr:tmdb:'.$file, 86400 * 7, function () use ($file) {
+
+        return $this->catalogImage('https://image.tmdb.org/t/p/w300/'.$file);
+    }
+
+    public function tvdb(string $file): Response
+    {
+        abort_unless(strlen($file) <= 220 && preg_match('~^(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:jpg|png)$~D', $file) === 1, 404);
+
+        return $this->catalogImage('https://artworks.thetvdb.com/banners/'.$file);
+    }
+
+    private function catalogImage(string $url): Response
+    {
+        $image = Cache::remember('clubarr:catalog-poster:'.hash('sha256', $url), 86400 * 7, function () use ($url) {
             try {
-                $response = Http::timeout(10)->withOptions(['allow_redirects' => false])->get('https://image.tmdb.org/t/p/w300/'.$file);
+                $response = Http::timeout(10)->withOptions(['allow_redirects' => false])->get($url);
             } catch (Throwable) {
                 return false;
             }
             $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
 
-            return $response->status() === 200 && in_array($type, ['image/jpeg', 'image/png'], true) ? ['type' => $type, 'body' => base64_encode($response->body())] : false;
+            return $response->status() === 200 && in_array($type, ['image/jpeg', 'image/png'], true) && strlen($response->body()) <= 3_000_000 ? ['type' => $type, 'body' => base64_encode($response->body())] : false;
         });
         abort_unless(is_array($image), 404);
 

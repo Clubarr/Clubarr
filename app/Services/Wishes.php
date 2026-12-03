@@ -14,17 +14,20 @@ class Wishes
         return app(SiteSettings::class)->get('wishes_enabled') !== '0';
     }
 
-    public function wish(User $member, string $title, ?string $note): Wish
+    public function wish(User $member, string $title, ?string $note, ?array $catalog = null): Wish
     {
         $title = trim(preg_replace('/\s+/', ' ', $title) ?? '');
         // The same open wish twice is one wish with one more vote.
-        $same = Wish::where('status', 'open')->whereRaw('lower(title) = ?', [mb_strtolower($title)])->first();
+        $open = Wish::where('status', 'open');
+        $same = $catalog === null
+            ? $open->whereNull('catalog')->whereRaw('lower(title) = ?', [mb_strtolower($title)])->first()
+            : $open->where('catalog->provider', $catalog['provider'])->where('catalog->id', $catalog['id'])->first();
         if ($same !== null) {
             $this->vote($same, $member, true);
 
             return $same;
         }
-        $wish = Wish::create(['status' => 'open', 'user_id' => $member->id, 'title' => mb_substr($title, 0, 150), 'note' => filled($note) ? mb_substr(trim($note), 0, 500) : null]);
+        $wish = Wish::create(['status' => 'open', 'user_id' => $member->id, 'title' => mb_substr($title, 0, 150), 'catalog' => $catalog, 'note' => filled($note) ? mb_substr(trim($note), 0, 500) : null]);
         $this->vote($wish, $member, true);
         Audit::log('wish.made', $wish, ['title' => $wish->title], $member->id);
 

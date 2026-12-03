@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\User;
 use App\Services\Branding;
 use App\Services\MemberInvites;
-use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
 use App\Services\Watching;
 use App\Services\Wishes;
@@ -34,7 +33,8 @@ final class StudioLayout
                 'requestSettings' => AdminRole::full($user) ? route('filament.admin.studio.requests.settings') : null,
                 'find' => route('filament.app.studio.find'),
                 'access' => route('filament.app.studio.access'),
-                'requests' => app(MediaRequests::class)->visibleFor($user) ? route('filament.app.studio.requests') : null,
+                'requests' => route('filament.app.studio.requests'),
+                'adminStatistics' => $user->is_admin ? route('filament.admin.studio.statistics') : null,
                 'club' => route('filament.app.studio.club'),
                 'wishes' => Wishes::enabled() ? route('filament.app.studio.wishes') : null,
                 'devices' => app(Watching::class)->enabled() ? route('filament.app.studio.devices') : null,

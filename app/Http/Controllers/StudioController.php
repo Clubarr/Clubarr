@@ -64,7 +64,7 @@ class StudioController
         })->sortBy(fn (array $account) => match ($account['status']) {
             'pending' => 0, 'active' => 1, default => 2,
         })->values();
-        $requestAccess = $layout['urls']['requests'] !== null;
+        $requestAccess = $requests->visibleFor($member);
 
         return Inertia::render('MemberHome', $layout + [
             'accounts' => $accounts,
@@ -158,7 +158,7 @@ class StudioController
         ]);
     }
 
-    public function members(Request $request): Response
+    public function members(Request $request, MediaRequests $mediaRequests): Response
     {
         /** @var User $admin */
         $admin = $request->user();
@@ -187,6 +187,10 @@ class StudioController
             $access === 'disabled' ? $members->whereNotNull('disabled_at') : $members->whereNull('disabled_at');
         }
 
+        $requestFilter = $request->string('request_filter')->value();
+        $requestFilter = in_array($requestFilter, ['ready', 'off', 'exhausted', 'blocked'], true) ? $requestFilter : null;
+        $mediaRequests->directoryStatus($members, $requestFilter);
+
         return Inertia::render('Directory', StudioLayout::for($admin, 'members') + [
             'title' => 'Members', 'search' => $search, 'placeholder' => 'Name or email', 'stateLabel' => 'Status',
             'role' => $full ? $role : null,
@@ -195,6 +199,8 @@ class StudioController
             'groupFilter' => $group > 0 ? $group : null,
             'accessFilter' => in_array($access, ['disabled', 'enabled'], true) ? $access : null,
             'memberGroups' => $groups,
+            'showRequests' => true,
+            'requestFilter' => $requestFilter,
             'canManageGroups' => $full,
             'bulkUrl' => $role !== 'admins' ? route('filament.admin.studio.members.bulk') : null,
             'exportUrl' => $full ? route('filament.admin.studio.members.export') : null,
@@ -202,6 +208,7 @@ class StudioController
             'records' => $members->paginate(20)->withQueryString()->through(fn (User $member) => [
                 'id' => $member->id, 'name' => $member->name, 'detail' => $member->email,
                 'isAdmin' => $member->is_admin, 'isSelf' => $member->is($admin),
+                'requests' => $mediaRequests->directoryRow($member),
                 'state' => $member->disabled_at !== null ? 'Disabled' : ($member->hasAccessExpired() ? 'Access expired' : 'Enabled'),
                 'good' => $member->disabled_at === null && ! $member->hasAccessExpired(),
                 'ends' => $member->access_expires_at?->translatedFormat('j M Y'),

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Keep Requests visible in member navigation and show why requests are unavailable.
+- Add request status and quota filters to Members, and expose membership controls for administrators.
+- Look up wishes using Radarr and Sonarr and save title, year and poster.
+- Add live streams, per-server status, playback details and a recent stream chart to admin statistics.
+
 - Show request permissions, weekly quota and server readiness on member profiles. Let admins edit request access for their own accounts and override group defaults for individual members.
 
 ## 0.14.0-beta

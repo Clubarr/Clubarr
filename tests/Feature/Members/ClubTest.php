@@ -52,6 +52,28 @@ class ClubTest extends TestCase
         $this->actingAs($user)->flushSession();
     }
 
+    public function test_wish_catalog_uses_verified_title_metadata_from_radarr(): void
+    {
+        MediaServer::create(['name' => 'Cinema', 'type' => ServerType::Jellyfin, 'url' => 'https://media.test', 'api_key' => 'private-media-key',
+            'is_enabled' => true, 'request_settings' => ['movie' => ['url' => 'https://radarr.test', 'key' => 'private-arr-key', 'profile' => 1, 'root' => '/films']]]);
+        Http::preventStrayRequests()->fake(['radarr.test/api/v3/movie/lookup?*' => Http::response([
+            ['title' => 'Dune', 'tmdbId' => 438631, 'year' => 2021, 'images' => [
+                ['coverType' => 'poster', 'remoteUrl' => 'https://image.tmdb.org/t/p/original/duNePhoto.jpg'],
+            ]],
+        ])]);
+
+        $this->actingAs($this->anna);
+        $key = $this->getJson('/wishes/lookup?type=movie&q=Dune')->assertOk()->assertJsonPath('results.0.year', 2021)
+            ->assertDontSee('private-arr-key')->json('results.0.key');
+        $other = User::factory()->create();
+        $this->flushSession()->actingAs($other)->post('/wishes', ['catalog_key' => $key])->assertSessionHasErrors('catalog_key');
+        $this->flushSession()->actingAs($this->anna)->post('/wishes', ['catalog_key' => $key, 'title' => 'Incorrect'])->assertRedirect('/wishes');
+        $this->studio('/wishes', 'MemberWishes')->assertJsonPath('props.open.0.title', 'Dune')
+            ->assertJsonPath('props.open.0.poster', route('filament.app.tmdb', 'duNePhoto.jpg'));
+        $this->post('/wishes', ['catalog_key' => $key])->assertRedirect('/wishes');
+        $this->assertDatabaseCount('wishes', 1);
+    }
+
     public function test_members_wish_and_vote_and_the_voters_hear_when_it_is_added(): void
     {
         Notification::fake();

@@ -22,7 +22,7 @@ const types = { movie: 'Films', tv: 'Series' };
 <template>
     <section class="surface section" aria-labelledby="request-access">
         <div class="section-heading">
-            <h2 id="request-access">Request access</h2>
+            <h2 id="request-access" tabindex="-1">Request access</h2>
             <span class="pill" :class="{ good: access.state === 'enabled' }">{{ states[access.state] }}</span>
         </div>
         <dl v-if="access.allowed || $slots.default" class="access-details">

@@ -75,7 +75,7 @@ final class AdminMemberController
             'groups' => $full && $member !== null ? MemberGroup::orderBy('name')->get(['id', 'name']) : [],
             'canChangeRole' => $full && ($member === null || ! $member->is($admin)),
             'saveUrl' => $member === null ? route('filament.admin.studio.members.store') : route('filament.admin.studio.members.update', $member),
-            'accessUrl' => $member !== null ? route('filament.admin.studio.members.access', $member) : null,
+            'accessUrl' => $member !== null && ! $member->is($admin) ? route('filament.admin.studio.members.access', $member) : null,
             'passwordUrl' => $member !== null ? route('filament.admin.studio.members.password', $member) : null,
             'removeUrl' => $member !== null && ! $member->is($admin) ? route('filament.admin.studio.members.remove', $member) : null,
             'linkUrl' => $member !== null ? route('filament.admin.studio.members.link', $member) : null,
@@ -268,7 +268,7 @@ final class AdminMemberController
     public function access(Request $request, User $member, MemberAdmin $access): RedirectResponse
     {
         $this->authorize($request->user(), $member);
-        abort_if($member->is_admin, 403);
+        abort_if($member->is($request->user()), 403);
         $data = $request->validate(['enabled' => ['required', 'boolean']]);
         $errors = $data['enabled'] ? $access->enable($member) : $access->disable($member);
 

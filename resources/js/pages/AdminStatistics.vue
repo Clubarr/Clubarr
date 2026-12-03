@@ -2,22 +2,26 @@
 import { Deferred, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import AdminLivePlayback from '../components/AdminLivePlayback.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, summary: Object, enabled: Boolean, days: Number, statsUrl: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, summary: Object, enabled: Boolean, days: Number, statsUrl: String, liveUrl: String });
 const periods = [7, 30, 90, 365];
+const modes = { 'direct-play': 'Direct Play', 'direct-stream': 'Direct Stream', transcode: 'Transcoding', unknown: 'Unavailable' };
 const charts = computed(() => {
     if (!props.summary) return [];
     return [
-        { label: 'Hours per day', values: Object.entries(props.summary.days), labels: 'day' },
+        { label: props.days === 365 ? 'Hours per month' : 'Hours per day', values: Object.entries(props.summary.days), labels: 'date' },
         { label: 'Hours by time of day', values: Object.entries(props.summary.hours_of_day), labels: 'hour' },
     ].map(chart => ({ ...chart, max: Math.max(1, ...chart.values.map(([, value]) => value)) }));
 });
 const lists = computed(() => props.summary ? [
+    { label: 'Playback mode', items: Object.entries(props.summary.modes ?? {}).map(([mode, count]) => ({ name: modes[mode] ?? mode, value: count + ' plays' })) },
+    { label: 'Media servers', items: (props.summary.servers ?? []).map(row => ({ name: row.name, value: row.hours + ' h · ' + row.plays + ' plays' })) },
     { label: 'Devices', items: Object.entries(props.summary.platforms).map(([name, value]) => ({ name, value: value + ' plays' })) },
     { label: 'Members who watched most', items: props.summary.people.map(person => ({ name: person.name, value: person.hours + ' h' })) },
     { label: 'Most watched titles', items: props.summary.titles.map(title => ({ name: title.title, value: title.hours + ' h' })) },
 ] : []);
-const dateLabel = date => date.slice(5);
+const dateLabel = date => date.length === 7 ? date : date.slice(5);
 </script>
 
 <template>
@@ -28,6 +32,7 @@ const dateLabel = date => date.slice(5);
             <Link v-if="urls.integrations" class="text-link" :href="urls.integrations">Open integrations</Link>
         </section>
         <template v-else>
+            <AdminLivePlayback v-if="liveUrl" :url="liveUrl" />
             <nav class="row-actions" aria-label="Statistics period">
                 <Link v-for="period in periods" :key="period" :href="statsUrl" :data="{ days: period }" class="button"
                     :class="days === period ? 'primary' : 'secondary'" :aria-current="days === period ? 'page' : undefined">{{ period === 365 ? '1 year' : period + ' days' }}</Link>

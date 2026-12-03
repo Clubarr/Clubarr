@@ -1,8 +1,9 @@
 <script setup>
-import { Deferred, router, useForm, usePage } from '@inertiajs/vue3';
+import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Bell, Clapperboard, Play, Search, Sparkles } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import RequestAccess from '../components/RequestAccess.vue';
 import { focusFragment } from '../support/focusFragment.js';
 import { requestStates as states } from '../support/requestStates.js';
 
@@ -10,7 +11,7 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
     catalog: Object, history: Array, remaining: Number, canSubmit: Boolean, submitUrl: String,
     target: Number, targets: Array, type: String, seerrEnabled: Boolean, quoteUrl: String,
-    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number,
+    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String,
 });
 const page = usePage();
 const query = ref(props.search);
@@ -121,6 +122,13 @@ function submitRequest(title) {
                 <span v-else class="muted">Activate media access to send requests.</span>
             </div>
         </header>
+        <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings">
+            <div class="row-actions">
+                <Link v-if="ownAdminUrl" class="button secondary" :href="ownAdminUrl">Edit my request permission</Link>
+                <Link class="text-link" :href="urls.access">Check my media access</Link>
+                <Link v-if="!ownAdminUrl" class="text-link" :href="urls.help">Get help</Link>
+            </div>
+        </RequestAccess>
         <section v-if="catalogEnabled" class="surface section" aria-labelledby="catalog-heading">
             <h2 id="catalog-heading"><Search :size="19" /> Search the catalogue</h2>
             <div v-if="targets.length" class="form-grid request-filters">

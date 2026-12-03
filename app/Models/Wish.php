@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $status open | added | declined
  * @property string|null $answer
  * @property int $votes
+ * @property array|null $catalog
  * @property Carbon|null $decided_at
  * @property Carbon|null $created_at
  */
@@ -26,7 +27,7 @@ class Wish extends Model
 
     protected function casts(): array
     {
-        return ['votes' => 'integer', 'decided_at' => 'datetime'];
+        return ['catalog' => 'array', 'votes' => 'integer', 'decided_at' => 'datetime'];
     }
 
     /** @return BelongsTo<User, $this> */

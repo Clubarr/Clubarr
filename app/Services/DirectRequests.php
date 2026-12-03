@@ -34,10 +34,16 @@ final class DirectRequests
         return array_values(array_filter(['movie', 'tv'], fn (string $type) => ArrRequests::forServer($server, $type) !== null));
     }
 
-    public function enabled(): bool
+    /** @return list<int> */
+    public function destinationIds(): array
     {
         return MediaServer::query()->where('is_enabled', true)->whereNotNull('request_settings')->get()
-            ->contains(fn (MediaServer $server) => $this->types($server) !== []);
+            ->filter(fn (MediaServer $server) => $this->types($server) !== [])->modelKeys();
+    }
+
+    public function enabled(): bool
+    {
+        return $this->destinationIds() !== [];
     }
 
     public function server(User $member, int $id): MediaServer

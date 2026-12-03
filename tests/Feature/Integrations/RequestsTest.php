@@ -115,7 +115,7 @@ class RequestsTest extends TestCase
         ])->assertOk()->assertJsonPath('props.remaining', 1)->assertJsonPath('props.history.0.status', 'available');
 
         $this->anna->forceFill(['seerr_access' => false])->save();
-        $this->get('/requests')->assertForbidden();
+        $this->studio('/requests', 'MemberRequests')->assertJsonPath('props.requestAccess.state', 'not_allowed')->assertJsonPath('props.catalogEnabled', false);
         $this->post('/requests', ['type' => 'movie', 'tmdb' => 603])->assertForbidden();
     }
 }

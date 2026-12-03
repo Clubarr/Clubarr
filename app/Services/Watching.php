@@ -113,6 +113,78 @@ class Watching
         });
     }
 
+    /** A short-lived snapshot for the full-admin live dashboard. */
+    public function live(): array
+    {
+        if (! $this->enabled()) {
+            return ['state' => 'unconfigured', 'streams' => [], 'servers' => [], 'updatedAt' => null];
+        }
+
+        return Cache::remember('clubarr:admin-live-playback', 15, function (): array {
+            try {
+                $active = $this->tracearr?->streams() ?? [];
+            } catch (Throwable) {
+                return ['state' => 'unavailable', 'streams' => [], 'servers' => [], 'updatedAt' => null];
+            }
+            $servers = [];
+            $tracearr = $this->tracearr;
+            if ($tracearr instanceof Tracearr) {
+                try {
+                    $servers = Cache::remember('clubarr:admin-live-servers', 45, $tracearr->servers(...));
+                } catch (Throwable) {
+                    // Individual streams can still identify their servers.
+                }
+            }
+
+            return [
+                'state' => 'online',
+                'updatedAt' => now()->toIso8601String(),
+                'servers' => array_map(fn (array $server) => [
+                    'id' => (string) ($server['server_id'] ?? ''),
+                    'name' => (string) ($server['server_name'] ?? ''),
+                    'type' => (string) ($server['server_type'] ?? ''),
+                    'status' => ! empty($server['historical']) ? 'historical' : (string) ($server['status'] ?? 'unknown'),
+                ], $servers),
+                'streams' => array_map($this->liveStream(...), $active),
+            ];
+        });
+    }
+
+    private function liveStream(array $stream): array
+    {
+        $playback = $stream['playback'] ?? [];
+        $bitrate = $playback['bitrate'] ?? $stream['bitrate'] ?? null;
+        $duration = (int) ($stream['duration_ms'] ?? 0);
+
+        return [
+            'id' => (string) ($stream['id'] ?? ''),
+            'server' => (string) ($stream['server_name'] ?? ucfirst((string) ($stream['server_type'] ?? ''))),
+            'serverId' => (string) ($stream['server_id'] ?? $stream['server_type'] ?? ''),
+            'who' => (string) ($stream['username'] ?? ''),
+            'title' => implode(' · ', array_filter([$stream['show_title'] ?? null, $stream['media_title'] ?? null])),
+            'player' => (string) ($stream['player'] ?? $stream['device'] ?? $stream['platform'] ?? ''),
+            'state' => $playback['state'] ?? $stream['state'] ?? null,
+            'mode' => self::playbackMode($stream),
+            'height' => isset($stream['source_video_height']) && is_numeric($stream['source_video_height']) && $stream['source_video_height'] > 0 ? (int) $stream['source_video_height'] : null,
+            'bitrate' => is_numeric($bitrate) && $bitrate > 0 ? (int) $bitrate : null,
+            'video' => $playback['video'] ?? $stream['stream_video_codec'] ?? $stream['source_video_codec'] ?? null,
+            'audio' => $playback['audio'] ?? $stream['stream_audio_codec'] ?? $stream['source_audio_codec'] ?? null,
+            'progress' => $duration > 0 && isset($stream['progress_ms'])
+                ? min(100, max(0, (int) round(100 * (int) $stream['progress_ms'] / $duration))) : null,
+        ];
+    }
+
+    public static function playbackMode(array $stream): ?string
+    {
+        return $stream['playback']['mode'] ?? match (true) {
+            ($stream['is_transcode'] ?? null) === true || ($stream['video_decision'] ?? null) === 'transcode'
+                || ($stream['audio_decision'] ?? null) === 'transcode' => 'transcode',
+            ($stream['video_decision'] ?? null) === 'copy' || ($stream['audio_decision'] ?? null) === 'copy' => 'direct-stream',
+            ($stream['video_decision'] ?? null) === 'directplay' || ($stream['is_transcode'] ?? null) === false => 'direct-play',
+            default => null,
+        };
+    }
+
     /** @return list<array{title: string, plays: int, people: int}> most watched in 30 days */
     public function topTitles(int $limit = 10): array
     {

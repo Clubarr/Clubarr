@@ -11,6 +11,7 @@ use App\Models\MediaRequest;
 use App\Models\ServerAccount;
 use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -77,6 +78,61 @@ class Requests
             'seerr' => $seerr,
             'servers' => $servers->all(),
         ];
+    }
+
+    /**
+     * @param  Builder<User>  $members
+     */
+    public function directoryStatus(Builder $members, ?string $filter): void
+    {
+        $seerr = $this->enabled();
+        $destinations = $seerr ? [] : app(DirectRequests::class)->destinationIds();
+        $hasDestination = fn ($accounts) => $accounts->where('status', AccountStatus::Active)
+            ->when(! $seerr, fn ($query) => $query->whereIn('media_server_id', $destinations));
+        $now = now();
+        $usage = MediaRequest::query()->whereColumn('user_id', 'users.id')
+            ->where('created_at', '>=', $now->copy()->subDays(self::WINDOW_DAYS))
+            ->selectRaw('COALESCE(SUM(cost - refunded_units), 0)');
+        $members->withExists(['serverAccounts as request_destination' => $hasDestination])
+            ->addSelect(['request_usage' => $usage]);
+
+        if ($filter === null) {
+            return;
+        }
+        $members->where('seerr_access', $filter !== 'off');
+        if ($filter === 'off') {
+            return;
+        }
+        if ($filter === 'blocked') {
+            $members->where(fn ($query) => $query->whereNotNull('disabled_at')
+                ->orWhere('access_expires_at', '<', $now)->orWhereDoesntHave('serverAccounts', $hasDestination));
+
+            return;
+        }
+        $members->whereNull('disabled_at')->where(fn ($query) => $query->whereNull('access_expires_at')
+            ->orWhere('access_expires_at', '>=', $now))->whereHas('serverAccounts', $hasDestination);
+        if ($filter === 'exhausted') {
+            $members->whereNotNull('request_limit')->where('request_limit', '<=', $usage);
+
+            return;
+        }
+        $members->where(fn ($query) => $query->whereNull('request_limit')->orWhere('request_limit', '>', $usage));
+    }
+
+    /** @return array{state: string, remaining: ?int, limit: ?int} */
+    public function directoryRow(User $member): array
+    {
+        $limit = $member->request_limit;
+        $remaining = $limit === null ? null : max(0, $limit - (int) $member->getAttribute('request_usage'));
+        $state = match (true) {
+            ! $member->seerr_access => 'off',
+            $member->disabled_at !== null || $member->hasAccessExpired() => 'inactive',
+            ! $member->getAttribute('request_destination') => 'blocked',
+            $remaining === 0 => 'exhausted',
+            default => 'ready',
+        };
+
+        return ['state' => $state, 'remaining' => $remaining, 'limit' => $limit];
     }
 
     /** How many more the member may request now; null = no limit. */
@@ -187,7 +243,7 @@ class Requests
     }
 
     /** @return list<array> the member's recent requests with title and status */
-    public function recent(User $user, int $limit = 20, string $destination = 'all'): array
+    public function recent(User $user, int $limit = 20, string $destination = 'all', bool $includeSeerr = true): array
     {
         $watchable = $user->hasActiveAccess() ? $user->serverAccounts()->where('status', AccountStatus::Active)
             ->with('mediaServer')->get()->filter(fn ($account) => $account->mediaServer->is_enabled)->keyBy('media_server_id') : collect();
@@ -203,7 +259,7 @@ class Requests
                 ->map(fn (MediaRequest $request) => $this->directHistory($request, $watchable->get($request->media_server_id ?? 0)))->all();
         }
 
-        if ($this->seerr === null || ! in_array($destination, ['all', 'seerr'], true)) {
+        if (! $includeSeerr || $this->seerr === null || ! in_array($destination, ['all', 'seerr'], true)) {
             return $direct;
         }
         $mine = $user->mediaRequests()->whereNull('arr_title_id')->latest('created_at')->limit($limit)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);

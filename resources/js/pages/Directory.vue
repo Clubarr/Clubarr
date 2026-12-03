@@ -6,12 +6,14 @@ import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, title: String, search: String,
     placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, role: String,
-    bulkUrl: String, exportUrl: String, memberGroups: Array, canManageGroups: Boolean, mailEnabled: Boolean, groupFilter: Number, accessFilter: String });
+    bulkUrl: String, exportUrl: String, memberGroups: Array, canManageGroups: Boolean, mailEnabled: Boolean, groupFilter: Number, accessFilter: String, requestFilter: String, showRequests: Boolean });
 const page = usePage();
 const term = ref(props.search);
 const role = ref(props.role);
 const groupFilter = ref(props.groupFilter ?? '');
 const accessFilter = ref(props.accessFilter ?? '');
+const requestFilter = ref(props.requestFilter ?? '');
+const requestStates = { off: 'Off', inactive: 'Access inactive', blocked: 'Needs setup', exhausted: 'Quota used', ready: 'Ready' };
 const batchDialog = ref(null);
 const selected = ref([]);
 const selectable = computed(() => props.records.data.filter(record => !record.isAdmin).map(record => record.id));
@@ -20,13 +22,14 @@ watch(() => props.search, value => { term.value = value; });
 watch(() => props.role, value => { role.value = value; });
 watch(() => props.groupFilter, value => { groupFilter.value = value ?? ''; });
 watch(() => props.accessFilter, value => { accessFilter.value = value ?? ''; });
+watch(() => props.requestFilter, value => { requestFilter.value = value ?? ''; });
 watch(() => props.records.data.map(record => record.id).join(','), () => { selected.value = []; });
 
 function search() {
     selected.value = [];
     router.get(props.urls[props.current], {
         search: term.value || undefined, role: role.value && role.value !== 'all' ? role.value : undefined,
-        group_filter: groupFilter.value || undefined, access_filter: accessFilter.value || undefined,
+        group_filter: groupFilter.value || undefined, access_filter: accessFilter.value || undefined, request_filter: requestFilter.value || undefined,
     }, { preserveState: true, replace: true });
 }
 
@@ -68,6 +71,10 @@ function updateMembers() {
                 <select v-if="memberGroups" v-model="accessFilter" aria-label="Filter by access" @change="search">
                     <option value="">All access states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option>
                 </select>
+                <select v-if="showRequests" v-model="requestFilter" aria-label="Filter by request access" @change="search">
+                    <option value="">All request states</option><option value="ready">Ready</option><option value="off">Off</option>
+                    <option value="blocked">Needs setup or active access</option><option value="exhausted">Quota used</option>
+                </select>
                 <button class="button secondary"><Search :size="16" /> Search</button>
             </form>
             <div v-if="bulkUrl && selected.length" class="row-actions">
@@ -78,12 +85,18 @@ function updateMembers() {
                 <table>
                     <thead><tr>
                         <th v-if="bulkUrl"><input v-if="selectable.length" type="checkbox" aria-label="Select all members on this page" :checked="selected.length === selectable.length" :indeterminate="selected.length > 0 && selected.length < selectable.length" @change="selected = $event.target.checked ? [...selectable] : []"></th>
-                        <th>Name</th><th>{{ stateLabel }}</th><th v-if="memberGroups" class="desktop-expiry">Access ends</th><th aria-label="Actions"></th>
+                        <th>Name</th><th>{{ stateLabel }}</th><th v-if="showRequests">Requests</th><th v-if="memberGroups" class="desktop-expiry">Access ends</th><th aria-label="Actions"></th>
                     </tr></thead>
                     <tbody><tr v-for="record in records.data" :key="record.id">
                         <td v-if="bulkUrl"><input v-if="!record.isAdmin" v-model="selected" type="checkbox" :value="record.id" :aria-label="`Select ${record.name}`"></td>
                         <td class="record-name"><strong>{{ record.name }}<span v-if="record.isSelf"> (you)</span></strong><small>{{ record.detail }}</small><small v-if="record.isAdmin">Administrator</small><small v-if="record.servers?.length">{{ record.servers.join(', ') }}</small><small v-if="record.groups?.length">{{ record.groups.join(', ') }}</small><small v-if="record.ends" class="mobile-expiry">Ends {{ record.ends }}</small></td>
                         <td><span class="pill" :class="{ good: record.good }">{{ record.state }}</span></td>
+                        <td v-if="showRequests">
+                            <Link class="text-link request-state" :href="record.manage + '#request-access'" :aria-label="`Request access for ${record.name}`">
+                                <span class="pill" :class="{ good: record.requests.state === 'ready' }">{{ requestStates[record.requests.state] }}</span>
+                                <small v-if="['ready', 'exhausted'].includes(record.requests.state)">{{ record.requests.limit === null ? 'Unlimited' : `${record.requests.remaining} of ${record.requests.limit} left` }}</small>
+                            </Link>
+                        </td>
                         <td v-if="memberGroups" class="desktop-expiry">{{ record.ends ?? 'No end date' }}</td>
                         <td><Link v-if="record.manage" class="text-link" :href="record.manage" :aria-label="`Manage ${record.name}`"><ArrowUpRight :size="18" /></Link></td>
                     </tr></tbody>
@@ -126,6 +139,7 @@ function updateMembers() {
 
 <style scoped>
 .batch-notice { white-space: pre-line; }
+.request-state { display: grid; justify-items: start; gap: .2rem; }
 .record-name { overflow-wrap: anywhere; }
 .mobile-expiry { display: none; }
 @media (max-width: 40rem) {

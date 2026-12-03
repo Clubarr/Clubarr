@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import AdminExistingServerUser from '../components/AdminExistingServerUser.vue';
 import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
@@ -9,6 +9,7 @@ import RequestAccess from '../components/RequestAccess.vue';
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
     passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String });
 const page = usePage();
+onMounted(() => { if (location.hash === '#request-access') document.getElementById('request-access')?.focus(); });
 const record = props.member;
 const form = useForm({ name: record?.name ?? '', email: record?.email ?? '', password: '', is_admin: record?.is_admin ?? false, admin_role: record?.admin_role ?? 'admin', ends: record?.ends ?? '', max_streams: record?.max_streams ?? null, seerr_access: record?.seerr_access ?? false, request_limit: record?.request_limit ?? null, admin_note: record?.admin_note ?? '', groups: record?.groups ?? [], server: '', remote: '' });
 function requestValues() {
@@ -66,7 +67,7 @@ function removeAccess(url, message) {
     <AppShell :title="member?.name ?? 'New account'" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <div><Link class="text-link" :href="urls.members"><ArrowLeft :size="16" /> Members</Link><h1>{{ member?.name ?? 'New account' }}</h1></div>
-            <button type="button" class="button secondary" v-if="member && !member.is_admin" :disabled="access.processing" @click="changeAccess">{{ member.disabled ? 'Enable access' : 'Disable access' }}</button>
+            <button type="button" class="button secondary" v-if="accessUrl" :disabled="access.processing" @click="changeAccess">{{ member.disabled ? 'Enable access' : 'Disable access' }}</button>
         </header>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section v-if="member" class="surface section">
@@ -118,18 +119,16 @@ function removeAccess(url, message) {
                     <label class="checkbox-label"><input v-model="form.is_admin" type="checkbox"> Admin account</label>
                     <label v-if="form.is_admin">Admin rights<select v-model="form.admin_role"><option value="admin">Full admin</option><option value="moderator">Moderator</option></select></label>
                 </fieldset>
-                <template v-if="!member || !member.is_admin">
-                    <div class="form-grid">
-                        <label>Access ends<input v-model="form.ends" type="datetime-local"></label>
-                        <label>Concurrent streams<input v-model.number="form.max_streams" type="number" min="1" max="50" placeholder="Unlimited"></label>
-                    </div>
-                    <template v-if="!member">
-                        <label class="checkbox-label"><input v-model="form.seerr_access" type="checkbox"> Allow requests</label>
-                        <label v-if="form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
-                    </template>
-                    <fieldset v-if="groups.length" class="server-option"><legend>Groups</legend><label v-for="group in groups" :key="group.id" class="checkbox-label"><input v-model="form.groups" type="checkbox" :value="group.id"> {{ group.name }}</label></fieldset>
-                    <label>Private admin note<textarea v-model="form.admin_note" maxlength="5000" rows="3"></textarea></label>
+                <div class="form-grid">
+                    <label>Access ends<input v-model="form.ends" type="datetime-local"></label>
+                    <label>Concurrent streams<input v-model.number="form.max_streams" type="number" min="1" max="50" placeholder="Unlimited"></label>
+                </div>
+                <template v-if="!member">
+                    <label class="checkbox-label"><input v-model="form.seerr_access" type="checkbox"> Allow requests</label>
+                    <label v-if="form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
                 </template>
+                <fieldset v-if="groups.length" class="server-option"><legend>Groups</legend><label v-for="group in groups" :key="group.id" class="checkbox-label"><input v-model="form.groups" type="checkbox" :value="group.id"> {{ group.name }}</label></fieldset>
+                <label>Private admin note<textarea v-model="form.admin_note" maxlength="5000" rows="3"></textarea></label>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
                 <button class="button primary" :disabled="form.processing || (!member && !!form.server && !form.remote)">{{ member ? 'Save member' : (form.remote ? 'Create member and link access' : 'Create member') }}</button>
             </form>

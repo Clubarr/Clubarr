@@ -64,6 +64,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/challenges/{challenge}/results', [AdminCommunityController::class, 'results'])->middleware('throttle:10,1,admin-challenge-results')->name('studio.challenges.results');
             Route::post('/challenges/{challenge?}', [AdminCommunityController::class, 'saveChallenge'])->name('studio.challenges.save');
             Route::delete('/challenges/{challenge}', [AdminCommunityController::class, 'removeChallenge'])->name('studio.challenges.remove');
+            Route::get('/stats/live', [AdminStatisticsController::class, 'live'])->middleware('throttle:12,1,admin-live-stats')->name('studio.statistics.live');
             Route::get('/stats', [AdminStatisticsController::class, 'show'])->name('studio.statistics');
             Route::get('/announcements', [AdminAnnouncementsController::class, 'index'])->name('studio.announcements');
             Route::get('/announcements/create', [AdminAnnouncementsController::class, 'index'])->name('studio.announcements.create');

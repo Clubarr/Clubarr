@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\DirectRequests;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
+use App\Support\AdminRole;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,11 +28,13 @@ class MediaRequestsController
         /** @var User $member */
         $member = $request->user();
         $targets = $direct->targets($member);
-        abort_unless($service->visibleFor($member), 403);
+        $seerr = $member->seerr_access && $member->hasActiveAccess() && $service->enabled();
 
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $targetId = $request->integer('target', $targets->first()->id ?? 0);
-        abort_if(($request->has('target') && $targetId === 0 && ! $service->enabled()) || ($targetId !== 0 && ! $targets->contains('id', $targetId)), 403);
+        if (($targetId === 0 && ! $seerr) || ($targetId !== 0 && ! $targets->contains('id', $targetId))) {
+            $targetId = $targets->first()->id ?? 0;
+        }
         $target = $targets->firstWhere('id', $targetId);
         $types = $target !== null ? $direct->types($target) : [];
         $type = in_array($request->string('type')->value(), $types, true) ? $request->string('type')->value() : ($types[0] ?? '');
@@ -40,7 +43,7 @@ class MediaRequestsController
         $requestedDestination = $request->string('historyServer')->value();
         $historyDestination = in_array($requestedDestination, array_column($historyDestinations, 'id'), true) ? $requestedDestination : 'all';
         $historyLimit = min(100, max(20, $request->integer('historyLimit', 20)));
-        $canRequest = $service->enabled() || $targets->isNotEmpty();
+        $canRequest = $seerr || $targets->isNotEmpty();
         $linkedServers = $member->serverAccounts()->where('status', AccountStatus::Active)
             ->whereNotNull('remote_id')->pluck('media_server_id');
 
@@ -52,9 +55,11 @@ class MediaRequestsController
                 'id' => $server->id, 'name' => $server->name, 'types' => $direct->types($server),
                 'canVerifyPlayback' => $linkedServers->contains($server->id) && $server->type->can(ChecksRequestPlayback::class),
             ]),
-            'seerrEnabled' => $service->enabled(),
+            'seerrEnabled' => $seerr,
+            'requestAccess' => $canRequest ? null : $service->accessSummary($member),
+            'ownAdminUrl' => AdminRole::full($member) ? route('filament.admin.studio.members.detail', $member).'#request-access' : null,
             'quoteUrl' => route('filament.app.studio.requests.quote'),
-            'catalog' => Inertia::defer(function () use ($service, $direct, $member, $search, $target, $type): array {
+            'catalog' => $canRequest && $search !== '' ? Inertia::defer(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
                     $results = $target === null ? $service->search($member, $search) : $direct->search($target, $search, $type);
 
@@ -67,8 +72,8 @@ class MediaRequestsController
                 } catch (MediaServerException) {
                     return ['results' => [], 'error' => __('The request catalogue is currently unavailable. Try again in a moment.')];
                 }
-            }),
-            'history' => Inertia::defer(fn () => $service->recent($member, $historyLimit, $historyDestination), group: 'history'),
+            }) : null,
+            'history' => Inertia::defer(fn () => $service->recent($member, $historyLimit, $historyDestination, $member->seerr_access), group: 'history'),
             'historyDestinations' => $historyDestinations,
             'historyServer' => $historyDestination,
             'historyLimit' => $historyLimit,

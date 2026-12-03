@@ -70,6 +70,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::post('/club/reactions/{type}/{subject}', [MemberClubController::class, 'react'])->middleware('throttle:120,60,studio-club-react')->name('studio.club.react');
         Route::post('/club/wishes/{wish}/vote', [MemberClubController::class, 'vote'])->middleware('throttle:60,60,studio-club-vote')->name('studio.club.vote');
         Route::get('/wishes', [MemberWishesController::class, 'show'])->name('studio.wishes');
+        Route::get('/wishes/lookup', [MemberWishesController::class, 'lookup'])->middleware('throttle:20,1,studio-wish-lookup')->name('studio.wishes.lookup');
         Route::post('/wishes', [MemberWishesController::class, 'store'])->middleware('throttle:5,1440,studio-wishes-store')->name('studio.wishes.store');
         Route::post('/wishes/{wish}/vote', [MemberWishesController::class, 'vote'])->middleware('throttle:60,60,studio-wishes-vote')->name('studio.wishes.vote');
         Route::get('/requests', [MediaRequestsController::class, 'requests'])->middleware('throttle:30,1')->name('studio.requests');
@@ -78,6 +79,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::post('/requests', [MediaRequestsController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');
         Route::get('/posters/{key}', [MediaImageController::class, 'poster'])->name('poster');
         Route::get('/posters/s/{key}', [MediaImageController::class, 'serverPoster'])->name('server-poster');
+        Route::get('/tvdb/{file}', [MediaImageController::class, 'tvdb'])->where('file', '.+')->middleware('throttle:60,1,studio-tvdb-poster')->name('tvdb');
         Route::get('/tmdb/{file}', [MediaImageController::class, 'tmdb'])->name('tmdb');
         Route::get('/discord/connect', [DiscordLinkController::class, 'connect'])->name('discord.connect');
         Route::get('/discord/callback', [DiscordLinkController::class, 'callback'])->name('discord.callback');

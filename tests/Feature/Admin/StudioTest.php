@@ -263,6 +263,48 @@ class StudioTest extends TestCase
         $this->studio('/my-stats?server=emby', 'MemberStats')->assertJsonPath('props.selectedServer', null);
     }
 
+    public function test_member_directory_filters_by_configuration_and_remaining_quota(): void
+    {
+        $full = $this->admin();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $server = $this->server('Cinema');
+        $server->update(['request_settings' => ['movie' => ['url' => 'https://radarr.test', 'key' => 'private-key', 'profile' => 1, 'root' => '/film']]]);
+        $exhausted = User::factory()->create(['seerr_access' => true, 'request_limit' => 1]);
+        $blocked = User::factory()->create(['seerr_access' => true, 'request_limit' => 3]);
+        $ready = User::factory()->create(['seerr_access' => true, 'request_limit' => 2]);
+        foreach ([$exhausted, $ready] as $user) {
+            $user->serverAccounts()->create(['media_server_id' => $server->id, 'status' => AccountStatus::Active]);
+            $user->mediaRequests()->create(['title' => 'Example', 'tmdb_id' => 1, 'type' => 'movie']);
+        }
+
+        $this->actingAs($full);
+        foreach (['exhausted' => $exhausted, 'blocked' => $blocked, 'ready' => $ready, 'off' => $full] as $filter => $user) {
+            $this->studio('/admin/users?request_filter='.$filter, 'Directory')->assertJsonCount(1, 'props.records.data')
+                ->assertJsonPath('props.records.data.0.id', $user->id)
+                ->assertJsonPath('props.records.data.0.requests.state', $filter)
+                ->assertDontSee('private-key');
+        }
+        $this->studio('/admin/users?request_filter=ready', 'Directory')->assertJsonPath('props.records.data.0.requests.remaining', 1);
+    }
+
+    public function test_full_admin_can_update_and_suspend_another_admin_account(): void
+    {
+        $full = $this->admin();
+        $other = $this->admin();
+        $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $url = '/admin/users/'.$other->id.'/account';
+
+        $this->actingAs($full)->post($url, ['name' => $other->name, 'email' => $other->email, 'max_streams' => 4, 'admin_note' => 'Handled by admin'])->assertRedirect($url);
+        $this->assertSame(4, $other->fresh()->max_streams);
+        $this->post($url.'/access', ['enabled' => false])->assertRedirect($url);
+        $this->assertNotNull($other->fresh()->disabled_at);
+        $this->post($url.'/access', ['enabled' => true])->assertRedirect($url);
+        $this->assertNull($other->fresh()->disabled_at);
+        $this->post('/admin/users/'.$full->id.'/account/access', ['enabled' => false])->assertForbidden();
+        $this->actingAs($moderator)->post($url.'/access', ['enabled' => false])->assertForbidden();
+    }
+
     public function test_admin_can_see_and_change_their_own_request_access(): void
     {
         $admin = $this->admin();

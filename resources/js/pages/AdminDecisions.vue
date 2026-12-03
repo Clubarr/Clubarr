@@ -57,8 +57,9 @@ function remove(record) {
             </form>
             <div v-if="records.data.length" class="decision-list">
                 <article v-for="item in records.data" :key="item.id" class="decision-row">
+                    <img v-if="item.poster" class="wish-poster" :src="item.poster" alt="" loading="lazy">
                     <div class="decision-content">
-                        <h2>{{ item.title }}</h2>
+                        <h2>{{ item.title }}<template v-if="item.year"> · {{ item.year }}</template></h2>
                         <p v-if="item.note" class="note">{{ item.note }}</p>
                         <p v-if="item.answer" class="muted note">{{ item.answer }}</p>
                         <p class="muted">
@@ -98,6 +99,7 @@ function remove(record) {
 </template>
 
 <style scoped>
+.wish-poster { width: 3rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .35rem; }
 .decision-list { margin-top: 1.15rem; }
 .decision-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
 .decision-content { min-width: 0; overflow-wrap: anywhere; }
