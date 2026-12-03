@@ -4,17 +4,13 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\Users\Pages\ListUsers;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\ServerSync;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class SyncTest extends TestCase
@@ -89,11 +85,10 @@ class SyncTest extends TestCase
             'jf.local/Users/a1' => Http::sequence()->push(['Id' => 'a1', 'Policy' => ['IsAdministrator' => false]])->push(null, 204),
             '*' => Http::response('', 404),
         ]);
-        Filament::setCurrentPanel('admin');
 
-        Livewire::test(ListUsers::class)
-            ->callAction(TestAction::make('removeServer')->table($anna), ['account' => $anna->serverAccounts()->where('media_server_id', $this->server->id)->value('id')])
-            ->assertNotified('Removed from Home.');
+        $url = '/admin/users/'.$anna->id.'/account';
+        $account = $anna->serverAccounts()->where('media_server_id', $this->server->id)->sole();
+        $this->delete($url.'/server/'.$account->id)->assertRedirect($url);
 
         $this->assertSame([$keep->id], $anna->serverAccounts()->pluck('id')->all());
         Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/Users/a1'));

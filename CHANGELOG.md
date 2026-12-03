@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Finish moving member administration to Vue, including batch actions, CSV export, password resets and linking existing server accounts.
+
 ## 0.5.0-beta
 
 - Add Vue screens for member accounts, library access, invitation editing and progress, and media server operations including Plex sign-in.

@@ -1,19 +1,47 @@
 <script setup>
-import { usePage, Link, router } from '@inertiajs/vue3';
+import { useForm, usePage, Link, router } from '@inertiajs/vue3';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, title: String, search: String,
-    placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, manageUrl: String, role: String });
+    placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, role: String,
+    bulkUrl: String, exportUrl: String, memberGroups: Array, canManageGroups: Boolean, mailEnabled: Boolean, groupFilter: Number, accessFilter: String });
 const page = usePage();
 const term = ref(props.search);
 const role = ref(props.role);
+const groupFilter = ref(props.groupFilter ?? '');
+const accessFilter = ref(props.accessFilter ?? '');
+const batchDialog = ref(null);
+const selected = ref([]);
+const batch = useForm({ members: [], action: '', days: null, until: '', group: '', subject: '', body: '' });
 watch(() => props.search, value => { term.value = value; });
 watch(() => props.role, value => { role.value = value; });
+watch(() => props.groupFilter, value => { groupFilter.value = value ?? ''; });
+watch(() => props.accessFilter, value => { accessFilter.value = value ?? ''; });
+watch(() => props.records.data.map(record => record.id).join(','), () => { selected.value = []; });
 
 function search() {
-    router.get(props.urls[props.current], { search: term.value || undefined, role: role.value === 'admins' ? 'admins' : undefined }, { preserveState: true, replace: true });
+    selected.value = [];
+    router.get(props.urls[props.current], {
+        search: term.value || undefined, role: role.value === 'admins' ? 'admins' : undefined,
+        group_filter: groupFilter.value || undefined, access_filter: accessFilter.value || undefined,
+    }, { preserveState: true, replace: true });
+}
+
+function openBatch() {
+    batch.reset();
+    batch.clearErrors();
+    batchDialog.value.showModal();
+}
+
+function updateMembers() {
+    if (batch.action === 'remove' && !window.confirm('Delete these Clubarr accounts and remove their access from every media server?')) return;
+    batch.members = [...selected.value];
+    batch.post(props.bulkUrl, {
+        preserveScroll: true,
+        onSuccess: () => { selected.value = []; batchDialog.value.close(); },
+    });
 }
 </script>
 
@@ -22,25 +50,40 @@ function search() {
         <header class="page-header">
             <div><p class="eyebrow">Club management</p><h1>{{ title }}</h1></div>
             <div class="row-actions">
-                <a v-if="manageUrl" class="button secondary" :href="manageUrl">Bulk member tools</a>
+                <a v-if="exportUrl" class="button secondary" :href="exportUrl">Export CSV</a>
                 <Link v-if="createUrl" class="button primary" :href="createUrl"><Plus :size="18" /> {{ createLabel }}</Link>
             </div>
         </header>
-        <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
+        <p v-if="page.flash.notice" class="surface section batch-notice" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
             <form class="search inline" @submit.prevent="search">
                 <label class="sr-only" for="search">{{ placeholder }}</label>
                 <input id="search" v-model="term" type="search" :placeholder="placeholder">
                 <label v-if="role" class="sr-only" for="directory-role">Account type</label>
                 <select v-if="role" id="directory-role" v-model="role" @change="search"><option value="members">Members</option><option value="admins">Administrators</option></select>
+                <select v-if="memberGroups?.length" v-model="groupFilter" aria-label="Filter by group" @change="search">
+                    <option value="">All groups</option><option v-for="group in memberGroups" :key="group.id" :value="group.id">{{ group.name }}</option>
+                </select>
+                <select v-if="memberGroups" v-model="accessFilter" aria-label="Filter by access" @change="search">
+                    <option value="">All access states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option>
+                </select>
                 <button class="button secondary"><Search :size="16" /> Search</button>
             </form>
+            <div v-if="bulkUrl && selected.length" class="row-actions">
+                <button class="button secondary" type="button" @click="openBatch">Actions for {{ selected.length }} selected</button>
+                <button class="text-link" type="button" @click="selected = []">Clear selection</button>
+            </div>
             <div v-if="records.data.length" class="table-wrap">
                 <table>
-                    <thead><tr><th>Name</th><th>{{ stateLabel }}</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                    <thead><tr>
+                        <th v-if="bulkUrl"><input type="checkbox" aria-label="Select all members on this page" :checked="selected.length === records.data.length" :indeterminate="selected.length > 0 && selected.length < records.data.length" @change="selected = $event.target.checked ? records.data.map(record => record.id) : []"></th>
+                        <th>Name</th><th>{{ stateLabel }}</th><th v-if="memberGroups" class="desktop-expiry">Access ends</th><th aria-label="Actions"></th>
+                    </tr></thead>
                     <tbody><tr v-for="record in records.data" :key="record.id">
-                        <td><strong>{{ record.name }}</strong><small>{{ record.detail }}</small></td>
+                        <td v-if="bulkUrl"><input v-model="selected" type="checkbox" :value="record.id" :aria-label="`Select ${record.name}`"></td>
+                        <td class="record-name"><strong>{{ record.name }}</strong><small>{{ record.detail }}</small><small v-if="record.servers?.length">{{ record.servers.join(', ') }}</small><small v-if="record.groups?.length">{{ record.groups.join(', ') }}</small><small v-if="record.ends" class="mobile-expiry">Ends {{ record.ends }}</small></td>
                         <td><span class="pill" :class="{ good: record.good }">{{ record.state }}</span></td>
+                        <td v-if="memberGroups" class="desktop-expiry">{{ record.ends ?? 'No end date' }}</td>
                         <td><Link v-if="record.manage" class="text-link" :href="record.manage" :aria-label="`Manage ${record.name}`"><ArrowUpRight :size="18" /></Link></td>
                     </tr></tbody>
                 </table>
@@ -52,5 +95,40 @@ function search() {
                 <Link v-if="records.next_page_url" class="icon-button" :href="records.next_page_url" aria-label="Next page"><ChevronRight :size="20" /></Link>
             </nav>
         </section>
+        <dialog v-if="bulkUrl" ref="batchDialog" class="surface editor" aria-labelledby="member-batch-heading">
+            <form class="settings-form" @submit.prevent="updateMembers">
+                <h2 id="member-batch-heading">Update {{ selected.length }} selected members</h2>
+                <label>Action
+                    <select v-model="batch.action" aria-label="Action" required>
+                        <option value="" disabled>Choose an action</option>
+                        <option value="extend">Extend access by days</option><option value="set-end">Set access end date</option><option value="clear-end">Remove access end date</option>
+                        <option value="enable">Enable access</option><option value="disable">Disable access</option>
+                        <option v-if="canManageGroups && memberGroups?.length" value="add-group">Add to a group</option>
+                        <option v-if="canManageGroups && memberGroups?.length" value="remove-group">Remove from a group</option>
+                        <option v-if="mailEnabled" value="message">Send a message</option>
+                        <option value="remove">Delete member accounts</option>
+                    </select>
+                </label>
+                <label v-if="batch.action === 'extend'">Days to add<input v-model.number="batch.days" type="number" min="1" max="3650" required></label>
+                <label v-if="batch.action === 'set-end'">Access ends<input v-model="batch.until" type="datetime-local" required></label>
+                <label v-if="['add-group', 'remove-group'].includes(batch.action)">Group<select v-model="batch.group" required><option value="" disabled>Choose a group</option><option v-for="group in memberGroups" :key="group.id" :value="group.id">{{ group.name }}</option></select></label>
+                <template v-if="batch.action === 'message'">
+                    <label>Title<input v-model.trim="batch.subject" maxlength="120" required></label>
+                    <label>Message<textarea v-model.trim="batch.body" maxlength="4000" rows="5" required></textarea></label>
+                </template>
+                <ul v-if="batch.hasErrors" class="errors" role="alert"><li v-for="(error, name) in batch.errors" :key="name">{{ error }}</li></ul>
+                <div class="dialog-actions"><button type="button" class="button secondary" @click="batchDialog.close()">Cancel</button><button class="button primary" :disabled="batch.processing">Apply action</button></div>
+            </form>
+        </dialog>
     </AppShell>
 </template>
+
+<style scoped>
+.batch-notice { white-space: pre-line; }
+.record-name { overflow-wrap: anywhere; }
+.mobile-expiry { display: none; }
+@media (max-width: 40rem) {
+    .desktop-expiry { display: none; }
+    .mobile-expiry { display: block; }
+}
+</style>

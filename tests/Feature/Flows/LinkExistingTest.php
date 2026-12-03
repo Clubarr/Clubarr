@@ -4,20 +4,16 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\Users\Pages\ListUsers;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /** Users that already exist on a server: linked by the member (with its password), by an admin, or on an invitation. */
@@ -85,10 +81,13 @@ class LinkExistingTest extends TestCase
     {
         Http::fake(['jf.local/Users' => Http::response([['Id' => 'j5', 'Name' => 'grandma', 'Policy' => []], ['Id' => 'j1', 'Name' => 'boss', 'Policy' => ['IsAdministrator' => true]]])]);
         $anna = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
-        Filament::setCurrentPanel('admin');
         $this->actingAs($this->admin);
 
-        Livewire::test(ListUsers::class)->callAction(TestAction::make('linkServerUser')->table($anna), ['server' => $this->server->id, 'remote' => 'j5'])->assertHasNoActionErrors();
+        $url = '/admin/users/'.$anna->id.'/account';
+        $this->getJson($url.'/remote-users/'.$this->server->id)->assertOk()
+            ->assertJsonCount(1, 'users')->assertJsonPath('users.0.id', 'j5');
+        $this->from($url)->post($url.'/server', ['server' => $this->server->id, 'remote' => 'j1'])->assertSessionHasErrors('remote');
+        $this->post($url.'/server', ['server' => $this->server->id, 'remote' => 'j5'])->assertRedirect($url);
         $this->assertSame(['j5', 'grandma'], [ServerAccount::sole()->remote_id, ServerAccount::sole()->remote_username]);
     }
 

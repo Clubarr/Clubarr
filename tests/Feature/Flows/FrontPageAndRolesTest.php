@@ -125,8 +125,8 @@ class FrontPageAndRolesTest extends TestCase
         foreach (['/admin/settings', '/admin/integrations', '/admin/alerts', '/admin/api-keys', '/admin/media-servers', '/admin/member-groups', '/admin/audit-logs', '/admin/maintenances', '/admin/users/create'] as $path) {
             $this->get($path)->assertForbidden();
         }
-        $this->get('/admin/users')->assertOk()->assertSee('Anna')->assertDontSee('admin@example.com')->assertDontSee('Export (CSV)');
-        $this->get('/admin/users/'.$member->id.'/edit')->assertOk();
+        $this->get('/admin/users')->assertOk()->assertSee('Anna')->assertDontSee('admin@example.com')->assertDontSee('Export CSV');
+        $this->get('/admin/users/'.$member->id.'/edit')->assertRedirect('/admin/users/'.$member->id.'/account');
         $this->get('/admin/users/'.$this->admin->id.'/edit')->assertNotFound();
         $this->get('/admin/invitations')->assertOk();
     }

@@ -2,18 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\MediaServers\Data\RemoteUser;
+use App\MediaServers\MediaServerException;
 use App\Models\AuditLog;
 use App\Models\Invitation;
+use App\Models\MediaServer;
 use App\Models\MemberGroup;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\AccessManager;
 use App\Services\Audit;
+use App\Services\ExistingUsers;
 use App\Services\GroupRules;
+use App\Services\MemberAccounts;
 use App\Services\MemberAdmin;
 use App\Services\MemberHistory;
+use App\Services\Watching;
 use App\Support\AdminRole;
 use App\Support\StudioLayout;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +29,8 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
+use Throwable;
 
 final class AdminMemberController
 {
@@ -53,15 +62,26 @@ final class AdminMemberController
                 'url' => route('filament.admin.studio.invitations.detail', $invitation),
             ],
             'watchStats' => $member !== null && app(MemberHistory::class)->available($member)
-                ? Inertia::defer(fn () => app(MemberHistory::class)->stats($member)) : null,
+                ? Inertia::defer(fn () => [
+                    ...(app(MemberHistory::class)->stats($member) ?? []),
+                    'devices' => $this->devices($member),
+                ]) : null,
             'groups' => $full && $member !== null ? MemberGroup::orderBy('name')->get(['id', 'name']) : [],
             'canChangeRole' => $full && ($member === null || ! $member->is($admin)),
             'saveUrl' => $member === null ? route('filament.admin.studio.members.store') : route('filament.admin.studio.members.update', $member),
             'accessUrl' => $member !== null ? route('filament.admin.studio.members.access', $member) : null,
+            'passwordUrl' => $member !== null ? route('filament.admin.studio.members.password', $member) : null,
+            'removeUrl' => $member !== null && ! $member->is($admin) ? route('filament.admin.studio.members.remove', $member) : null,
+            'linkUrl' => $member !== null ? route('filament.admin.studio.members.link', $member) : null,
+            'availableServers' => $member === null ? [] : MediaServer::whereNotIn('id', $member->serverAccounts->pluck('media_server_id'))
+                ->orderBy('name')->get(['id', 'name'])->map(fn (MediaServer $server) => [
+                    'id' => $server->id, 'name' => $server->name, 'userUrl' => route('filament.admin.studio.members.remote-users', [$member, $server]),
+                ]),
             'accounts' => $member === null ? [] : $member->serverAccounts->map(fn (ServerAccount $account) => [
                 'id' => $account->id, 'name' => $account->mediaServer->name, 'user' => $account->remote_username,
                 'status' => $account->status->label(),
                 'saveUrl' => $account->remote_id !== null ? route('filament.admin.studio.members.libraries', [$member, $account]) : null,
+                'removeUrl' => route('filament.admin.studio.members.unlink', [$member, $account]),
                 'all' => $account->library_ids === null,
                 'selected' => $account->library_ids ?? [],
                 'libraries' => $account->mediaServer->libraries->map->only(['name', 'external_id']),
@@ -99,6 +119,7 @@ final class AdminMemberController
             $member->save();
             Audit::log($member->is_admin ? 'admin.created' : 'member.created', $member, ['email' => $member->email]);
         } else {
+            $wasExpired = $member->hasAccessExpired();
             DB::transaction(function () use ($admin, $member, $data, $full): void {
                 $member->fill(['name' => $data['name'], 'email' => $data['email']]);
                 $member->forceFill([
@@ -121,6 +142,13 @@ final class AdminMemberController
                 app(GroupRules::class)->apply($member->fresh());
                 Audit::log('member.updated', $member, ['changed' => $changes]);
             });
+            $member->refresh();
+            if ($wasExpired && ! $member->hasAccessExpired() && $member->disabled_at === null) {
+                $errors = app(AccessManager::class)->enableAll($member);
+                if ($errors !== []) {
+                    return $this->done($member, __('Member saved, but some server accounts could not be re-enabled.'));
+                }
+            }
         }
 
         return $this->done($member, __('Member saved.'));
@@ -137,7 +165,7 @@ final class AdminMemberController
         }
         try {
             $access->changeLibraries($account, $data['all'] ? null : $ids);
-        } catch (\RuntimeException $error) {
+        } catch (RuntimeException $error) {
             throw ValidationException::withMessages(['libraries' => $error->getMessage()]);
         }
 
@@ -154,10 +182,96 @@ final class AdminMemberController
         return $this->done($member, $errors ? __('Some servers could not be updated. Check the member’s server accounts.') : __('Access updated.'));
     }
 
+    public function legacy(Request $request, ?User $member = null): RedirectResponse
+    {
+        abort_if($member?->is_admin && ! AdminRole::full($request->user()), 404);
+        $this->authorize($request->user(), $member);
+
+        return $member === null ? to_route('filament.admin.studio.members.new') : to_route('filament.admin.studio.members.detail', $member);
+    }
+
+    public function password(Request $request, User $member, MemberAccounts $accounts): RedirectResponse
+    {
+        $this->authorize($request->user(), $member);
+        $accounts->sendPasswordLink($member);
+        Audit::log('member.password_link', $member);
+
+        return $this->done($member, __('Password link sent.'));
+    }
+
+    public function remoteUsers(Request $request, User $member, MediaServer $server, ExistingUsers $users): JsonResponse
+    {
+        $this->authorize($request->user(), $member);
+        abort_if($member->serverAccounts()->where('media_server_id', $server->id)->exists(), 409);
+
+        return response()->json(['users' => array_map(fn (RemoteUser $user) => [
+            'id' => $user->id, 'name' => $user->username, 'email' => $user->email,
+        ], $users->unlinked($server))])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function link(Request $request, User $member, ExistingUsers $users): RedirectResponse
+    {
+        $this->authorize($request->user(), $member);
+        $data = $request->validate(['server' => ['required', 'integer', 'exists:media_servers,id'], 'remote' => ['required', 'string', 'max:255']]);
+        $server = MediaServer::findOrFail($data['server']);
+        $remote = collect($users->unlinked($server, fresh: true))->first(fn (RemoteUser $user) => $user->id === $data['remote']);
+        if ($remote === null) {
+            throw ValidationException::withMessages(['remote' => __('That user is gone, or linked already.')]);
+        }
+        try {
+            $users->link($member, $server, $remote, 'admin');
+        } catch (RuntimeException $error) {
+            report($error);
+            throw ValidationException::withMessages(['remote' => __('Could not link that account. Refresh the list and try again.')]);
+        }
+
+        return $this->done($member, __('Server user linked.'));
+    }
+
+    public function unlink(Request $request, User $member, ServerAccount $account, AccessManager $access): RedirectResponse
+    {
+        $this->authorize($request->user(), $member);
+        abort_unless($account->user_id === $member->id, 404);
+        try {
+            $access->removeOne($account);
+        } catch (MediaServerException $error) {
+            return $this->done($member, __('Could not remove the server account: :error', ['error' => $error->getMessage()]));
+        }
+
+        return $this->done($member, __('Server access removed.'));
+    }
+
+    public function remove(Request $request, User $member, MemberAdmin $access): RedirectResponse
+    {
+        $this->authorize($request->user(), $member);
+        abort_if($member->is($request->user()), 403);
+        $issues = $access->remove($member);
+        if ($issues !== []) {
+            return $this->done($member, __('Some server accounts could not be removed: :errors', ['errors' => implode(', ', $issues)]));
+        }
+
+        Inertia::flash('notice', __('Member removed.'));
+
+        return to_route('filament.admin.studio.members');
+    }
+
     private function authorize(?User $admin, ?User $member): void
     {
         abort_unless($admin !== null && $admin->is_admin, 403);
         abort_unless(AdminRole::full($admin) || ($member !== null && ! $member->is_admin), 403);
+    }
+
+    private function devices(User $member): array
+    {
+        $watching = app(Watching::class);
+        if (! $watching->enabled()) {
+            return [];
+        }
+        try {
+            return array_slice($watching->devicesOf($member), 0, 6);
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     private function done(User $member, string $notice): RedirectResponse

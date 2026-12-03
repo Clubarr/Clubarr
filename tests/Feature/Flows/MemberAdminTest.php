@@ -4,19 +4,16 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\Filament\Admin\Resources\Users\Pages\ListUsers;
-use App\Filament\Admin\Resources\Users\Pages\ViewUser;
 use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\MemberGroup;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Notifications\PasswordResetLink;
 use App\Services\SiteSettings;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class MemberAdminTest extends TestCase
@@ -35,7 +32,6 @@ class MemberAdminTest extends TestCase
         $this->admin->is_admin = true;
         $this->admin->save();
         $this->actingAs($this->admin);
-        Filament::setCurrentPanel('admin');
         $this->server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k']);
         foreach (['films' => 'Films', 'kids' => 'Kids', 'tv' => 'TV'] as $id => $name) {
             Library::create(['media_server_id' => $this->server->id, 'external_id' => $id, 'name' => $name]);
@@ -56,14 +52,13 @@ class MemberAdminTest extends TestCase
         Http::fake(['jf.local/Users/anna' => Http::response(['Id' => 'anna', 'Policy' => ['IsAdministrator' => false]]), 'jf.local/Users/anna/Policy' => Http::response(null, 204)]);
         $account = $anna->serverAccounts()->sole();
 
-        Livewire::test(ListUsers::class)->callAction(TestAction::make('libraries')->table($anna), ['libs' => [$account->id => ['films', 'tv']]])
-            ->assertNotified('Libraries changed.');
+        $url = '/admin/users/'.$anna->id.'/account';
+        $this->post($url.'/libraries/'.$account->id, ['all' => false, 'libraries' => ['films', 'tv']])->assertRedirect($url);
 
         $this->assertSame(['films', 'tv'], $account->fresh()->library_ids);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/Policy') && $r['EnabledFolders'] === ['films', 'tv'] && $r['EnableAllFolders'] === false);
 
-        // All ticked again = all libraries (also new ones).
-        Livewire::test(ListUsers::class)->callAction(TestAction::make('libraries')->table($anna), ['libs' => [$account->id => ['films', 'kids', 'tv']]]);
+        $this->post($url.'/libraries/'.$account->id, ['all' => true])->assertRedirect($url);
         $this->assertNull($account->fresh()->library_ids);
     }
 
@@ -73,11 +68,15 @@ class MemberAdminTest extends TestCase
         $b = $this->member('Bo');
         Http::fake(['jf.local/Users/*' => Http::response(['Id' => 'x', 'Policy' => ['IsAdministrator' => false]]), 'jf.local/Users/*/Policy' => Http::response(null, 204)]);
 
-        Livewire::test(ListUsers::class)->callTableBulkAction('bulkEnd', [$a, $b, $this->admin], ['days' => 10]);
+        $url = '/admin/users/bulk';
+        $this->from('/admin/users')->post($url, ['action' => 'extend', 'members' => [$a->id, $b->id, $this->admin->id], 'days' => 10])
+            ->assertSessionHasErrors('members');
+        $this->assertNull($a->fresh()->access_expires_at);
+        $this->post($url, ['action' => 'extend', 'members' => [$a->id, $b->id], 'days' => 10])->assertRedirect('/admin/users');
         $this->assertTrue($a->fresh()->access_expires_at->between(now()->addDays(9), now()->addDays(11)));
         $this->assertNull($this->admin->fresh()->access_expires_at);
 
-        Livewire::test(ListUsers::class)->callTableBulkAction('bulkDisable', [$a, $b, $this->admin]);
+        $this->post($url, ['action' => 'disable', 'members' => [$a->id, $b->id]])->assertRedirect('/admin/users');
         $this->assertNotNull($b->fresh()->disabled_at);
         $this->assertNull($this->admin->fresh()->disabled_at);
     }
@@ -94,6 +93,29 @@ class MemberAdminTest extends TestCase
             ->assertJsonPath('props.activity.weeks.11.joined', 1)->assertJsonPath('props.activity.weeks.11.total', 1);
     }
 
+    public function test_member_tools_obey_role_and_account_scope(): void
+    {
+        Notification::fake();
+        $anna = $this->member('Anna');
+        $account = $anna->serverAccounts()->sole();
+        $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        $path = '/admin/users/'.$anna->id.'/account';
+        $adminPath = '/admin/users/'.$this->admin->id.'/account';
+
+        $csv = $this->get('/admin/users/export')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString($anna->email, $csv->streamedContent());
+        $this->delete($adminPath)->assertForbidden();
+        $this->actingAs($moderator)->flushSession();
+        $this->get('/admin/users/export')->assertForbidden();
+        $this->delete($adminPath)->assertForbidden();
+        $this->post($adminPath.'/password')->assertForbidden();
+        $this->post($path.'/password')->assertRedirect($path);
+        Notification::assertSentTo($anna, PasswordResetLink::class);
+        $other = User::factory()->create();
+        $this->delete('/admin/users/'.$other->id.'/account/server/'.$account->id)->assertNotFound();
+        $this->assertModelExists($account);
+    }
+
     public function test_group_rules_apply_and_the_member_page_shows_everything(): void
     {
         $anna = $this->member('Anna');
@@ -101,12 +123,15 @@ class MemberAdminTest extends TestCase
         $family = MemberGroup::create(['name' => 'Family', 'color' => 'success', 'no_end' => true, 'max_streams' => 4]);
         $friends = MemberGroup::create(['name' => 'Friends', 'max_streams' => 2]);
 
-        Livewire::test(ListUsers::class)->callTableBulkAction('bulkGroup', [$anna], ['group' => $friends->id]);
+        $this->from('/admin/users')->post('/admin/users/bulk', ['action' => 'add-group', 'members' => [$anna->id], 'group' => $friends->id])->assertRedirect('/admin/users');
         $this->assertSame(2, $anna->fresh()->max_streams);
-        Livewire::test(ListUsers::class)->callTableBulkAction('bulkGroup', [$anna], ['group' => $family->id]);
+        $this->from('/admin/users')->post('/admin/users/bulk', ['action' => 'add-group', 'members' => [$anna->id], 'group' => $family->id])->assertRedirect('/admin/users');
         $this->assertSame([null, 4], [$anna->fresh()->access_expires_at, $anna->fresh()->max_streams]); // the most generous
 
-        Livewire::test(ViewUser::class, ['record' => $anna->id])
-            ->assertSee('Family')->assertSee('Mum&#039;s friend', false)->assertSee('Home');
+        $this->studio('/admin/users/'.$anna->id.'/account', 'AdminMember')
+            ->assertJsonPath('props.member.admin_note', "Mum's friend")
+            ->assertJsonPath('props.accounts.0.name', 'Home')
+            ->assertJsonCount(2, 'props.member.groupNames');
+        $this->get('/admin/users/'.$anna->id.'/edit')->assertRedirect('/admin/users/'.$anna->id.'/account');
     }
 }

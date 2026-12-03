@@ -4,7 +4,6 @@ namespace App\Filament\Admin\Resources\Tickets\Pages;
 
 use App\Filament\Admin\Resources\AccessRequests\AccessRequestResource;
 use App\Filament\Admin\Resources\Tickets\TicketResource;
-use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Audit;
@@ -96,7 +95,7 @@ class ViewTicket extends Page
                 ->action(fn () => app(Tickets::class)->reopen($this->ticket(), Auth::user() instanceof User ? Auth::user() : null)),
             Action::make('who')->label(fn () => $ticket->user ? __('The member') : __('The application'))->icon('heroicon-m-user')->color('gray')->link()
                 ->visible(fn () => $ticket->user !== null || $ticket->access_request_id !== null)
-                ->url(fn () => $ticket->user ? UserResource::getUrl('view', ['record' => $ticket->user]) : AccessRequestResource::getUrl()),
+                ->url(fn () => $ticket->user ? route('filament.admin.studio.members.detail', $ticket->user) : AccessRequestResource::getUrl()),
         ];
     }
 }

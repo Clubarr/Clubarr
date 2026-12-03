@@ -5,11 +5,11 @@ namespace App\Http\Controllers;
 use App\Enums\AccountStatus;
 use App\Filament\Admin\Resources\Invitations\InvitationResource;
 use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
-use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\Announcement;
 use App\Models\Invitation;
 use App\Models\Maintenance;
 use App\Models\MediaServer;
+use App\Models\MemberGroup;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\AccessManager;
@@ -110,28 +110,47 @@ class StudioController
 
     public function members(Request $request): Response
     {
-        abort_unless(UserResource::canViewAny(), 403);
         /** @var User $admin */
         $admin = $request->user();
+        abort_unless($admin->is_admin, 403);
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $full = AdminRole::full($admin);
         $role = $full && $request->query('role') === 'admins' ? 'admins' : 'members';
-        $members = User::query()->where('is_admin', $role === 'admins')->orderBy('name')->orderBy('id');
+        $group = (int) $request->string('group_filter')->value();
+        $access = $request->query('access_filter');
+        $groups = MemberGroup::orderBy('name')->get(['id', 'name']);
+        $members = User::query()->where('is_admin', $role === 'admins')->with(['groups', 'serverAccounts.mediaServer'])
+            ->orderBy('name')->orderBy('id');
         if ($search !== '') {
             $members->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'));
+        }
+        if ($group > 0) {
+            $members->whereHas('groups', fn ($query) => $query->whereKey($group));
+        }
+        if (in_array($access, ['disabled', 'enabled'], true)) {
+            $access === 'disabled' ? $members->whereNotNull('disabled_at') : $members->whereNull('disabled_at');
         }
 
         return Inertia::render('Directory', StudioLayout::for($admin, 'members') + [
             'title' => 'Members', 'search' => $search, 'placeholder' => 'Name or email', 'stateLabel' => 'Status',
             'role' => $full ? $role : null,
-            'createUrl' => UserResource::canCreate() ? route('filament.admin.studio.members.new') : null,
+            'createUrl' => $full ? route('filament.admin.studio.members.new') : null,
             'createLabel' => 'New member',
-            'manageUrl' => UserResource::getUrl(panel: 'admin'),
+            'groupFilter' => $group > 0 ? $group : null,
+            'accessFilter' => in_array($access, ['disabled', 'enabled'], true) ? $access : null,
+            'memberGroups' => $groups,
+            'canManageGroups' => $full,
+            'bulkUrl' => $role === 'members' ? route('filament.admin.studio.members.bulk') : null,
+            'exportUrl' => $full ? route('filament.admin.studio.members.export') : null,
+            'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'records' => $members->paginate(20)->withQueryString()->through(fn (User $member) => [
                 'id' => $member->id, 'name' => $member->name, 'detail' => $member->email,
                 'state' => $member->disabled_at !== null ? 'Disabled' : ($member->hasAccessExpired() ? 'Access expired' : 'Enabled'),
                 'good' => $member->disabled_at === null && ! $member->hasAccessExpired(),
-                'manage' => UserResource::canView($member) ? route('filament.admin.studio.members.detail', $member) : null,
+                'ends' => $member->access_expires_at?->translatedFormat('j M Y'),
+                'servers' => $member->serverAccounts->map(fn (ServerAccount $account) => $account->mediaServer->name),
+                'groups' => $member->groups->pluck('name'),
+                'manage' => route('filament.admin.studio.members.detail', $member),
             ]),
         ]);
     }

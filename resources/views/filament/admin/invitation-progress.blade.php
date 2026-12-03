@@ -10,7 +10,7 @@
                 <div style="display:flex;justify-content:space-between;gap:.75rem;flex-wrap:wrap;align-items:baseline">
                     <span style="font-weight:600">
                         @if ($row->user)
-                            <a href="{{ \App\Filament\Admin\Resources\Users\UserResource::getUrl('edit', ['record' => $row->user]) }}" style="text-decoration:underline">{{ $row->user->name }}</a>
+                            <a href="{{ route('filament.admin.studio.members.detail', $row->user) }}" style="text-decoration:underline">{{ $row->user->name }}</a>
                             <span class="cb-muted" style="font-weight:400">· {{ $row->user->email }}</span>
                             @if ($row->own_account)<x-filament::badge size="sm" color="warning" style="display:inline-flex;margin-left:.35rem">{{ $row->user->is_admin ? __('An admin\'s own account') : __('Added to an account they had') }}</x-filament::badge>@endif
                         @else

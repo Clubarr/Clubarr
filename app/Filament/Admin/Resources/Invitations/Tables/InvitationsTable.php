@@ -3,7 +3,6 @@
 namespace App\Filament\Admin\Resources\Invitations\Tables;
 
 use App\Filament\Admin\Resources\Invitations\InvitationResource;
-use App\Filament\Admin\Resources\Users\UserResource;
 use App\Integrations\Discord;
 use App\Models\Invitation;
 use App\Models\User;
@@ -81,7 +80,7 @@ class InvitationsTable
                 ->state(fn (Invitation $record) => $record->uses.' / '.($record->max_uses ?? '∞')),
             TextColumn::make('used_by')->visibleFrom('md')->label(__('Used by'))->badge()->color('gray')->placeholder('—')
                 ->state(fn (Invitation $record) => $record->accounts->pluck('user.name')->filter()->unique()->values()->all())
-                ->url(fn (Invitation $record) => ($u = $record->accounts->first()?->user) ? UserResource::getUrl('edit', ['record' => $u]) : null),
+                ->url(fn (Invitation $record) => ($u = $record->accounts->first()?->user) ? route('filament.admin.studio.members.detail', $u) : null),
             TextColumn::make('progress')->visibleFrom('md')->label(__('How far'))->badge()->placeholder('—')
                 ->state(fn (Invitation $record) => self::progress($record)['label'])
                 ->color(fn (Invitation $record) => match (self::progress($record)['step']) {

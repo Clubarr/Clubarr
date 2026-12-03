@@ -1,18 +1,60 @@
 <script setup>
 import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
+import { ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
+    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array });
 const page = usePage();
 const record = props.member;
 const form = useForm({ name: record?.name ?? '', email: record?.email ?? '', password: '', is_admin: record?.is_admin ?? false, admin_role: record?.admin_role ?? 'admin', ends: record?.ends ?? '', max_streams: record?.max_streams ?? null, seerr_access: record?.seerr_access ?? false, request_limit: record?.request_limit ?? null, admin_note: record?.admin_note ?? '', groups: record?.groups ?? [] });
 const access = useForm({ enabled: false });
-const selections = Object.fromEntries(props.accounts.map(account => [account.id, useForm({ all: account.all, libraries: account.selected })]));
+const selections = ref({});
+watch(() => props.accounts, accounts => {
+    selections.value = Object.fromEntries(accounts.map(account => [
+        account.id, selections.value[account.id] ?? useForm({ all: account.all, libraries: account.selected }),
+    ]));
+}, { immediate: true });
+
+const tools = useForm({});
+const link = useForm({ server: '', remote: '' });
+const candidates = ref([]);
+const remoteStatus = ref('');
+const remoteLoading = ref(false);
+watch(() => link.server, async (id, _, invalidate) => {
+    link.remote = '';
+    candidates.value = [];
+    remoteStatus.value = '';
+    remoteLoading.value = false;
+    const url = props.availableServers?.find(server => server.id === id)?.userUrl;
+    if (!url) return;
+    const request = new AbortController();
+    invalidate(() => request.abort());
+    remoteLoading.value = true;
+    try {
+        const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
+        if (!response.ok) throw new Error('Could not load server users.');
+        candidates.value = (await response.json()).users;
+        if (!candidates.value.length) remoteStatus.value = 'No unlinked users found on this server.';
+    } catch (error) {
+        if (!request.signal.aborted) remoteStatus.value = 'Could not load server users.';
+    } finally {
+        if (!request.signal.aborted) remoteLoading.value = false;
+    }
+});
 
 function changeAccess() {
     access.enabled = props.member.disabled;
     if (access.enabled || window.confirm('Disable this member’s access on all media servers?')) access.post(props.accessUrl, { preserveScroll: true });
+}
+
+function sendPassword() {
+    if (window.confirm('Send a Clubarr password reset link to this member?')) tools.post(props.passwordUrl, { preserveScroll: true });
+}
+
+function removeAccess(url, message) {
+    if (window.confirm(message)) tools.delete(url, { preserveScroll: true });
 }
 </script>
 
@@ -73,6 +115,24 @@ function changeAccess() {
                     <p v-if="selections[account.id].errors.libraries" class="errors" role="alert">{{ selections[account.id].errors.libraries }}</p>
                     <button class="button secondary" :disabled="selections[account.id].processing">Save libraries</button>
                 </form>
+                <button class="button secondary" type="button" :disabled="tools.processing" @click="removeAccess(account.removeUrl, `Remove this member’s access to ${account.name}?`)">Remove server access</button>
+            </div>
+            <form v-if="availableServers.length" class="settings-form" @submit.prevent="link.post(linkUrl, { preserveScroll: true, onSuccess: () => link.reset() })">
+                <h3>Link an existing server user</h3>
+                <div class="form-grid">
+                    <label>Server<select v-model="link.server" required><option value="" disabled>Choose a server</option><option v-for="server in availableServers" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
+                    <label>Server user<select v-model="link.remote" :disabled="!candidates.length" required><option value="" disabled>Choose a user</option><option v-for="user in candidates" :key="user.id" :value="user.id">{{ user.name }}{{ user.email ? ' · ' + user.email : '' }}</option></select></label>
+                </div>
+                <p v-if="remoteLoading || remoteStatus" class="muted" role="status">{{ remoteLoading ? 'Loading server users…' : remoteStatus }}</p>
+                <ul v-if="link.hasErrors" class="errors" role="alert"><li v-for="(error, name) in link.errors" :key="name">{{ error }}</li></ul>
+                <button type="submit" class="button secondary" :disabled="link.processing || !link.remote">Link user</button>
+            </form>
+        </section>
+        <section v-if="member" class="surface section">
+            <h2>Account actions</h2>
+            <div class="row-actions">
+                <button type="button" class="button secondary" :disabled="tools.processing" @click="sendPassword">Send password reset link</button>
+                <button v-if="removeUrl" type="button" class="button secondary" :disabled="tools.processing" @click="removeAccess(removeUrl, 'Delete this Clubarr account and remove its access from all media servers?')">Delete account</button>
             </div>
         </section>
         <Deferred v-if="watchStats !== null" data="watchStats">
@@ -83,6 +143,7 @@ function changeAccess() {
                     <li><span>Hours watched, last 7 days</span><strong>{{ watchStats.hours7 }}</strong></li>
                     <li><span>Hours watched, last 30 days</span><strong>{{ watchStats.hours30 }}</strong></li>
                     <li><span>Plays, last 30 days</span><strong>{{ watchStats.plays30 }}</strong></li>
+                    <li v-for="(device, index) in watchStats.devices" :key="index"><strong>{{ device.device }}</strong><span>{{ device.player }}</span></li>
                 </ul>
             </section>
         </Deferred>

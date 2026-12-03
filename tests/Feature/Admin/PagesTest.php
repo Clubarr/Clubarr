@@ -32,7 +32,7 @@ class PagesTest extends TestCase
         $this->actingAs($admin);
 
         foreach (['/admin', '/admin/settings', '/admin/integrations', '/admin/alerts', '/admin/mail-texts', '/admin/stats', '/admin/api-keys',
-            '/admin/maintenances', '/admin/tickets', '/admin/mail', '/admin/mail-log', '/admin/newsletters', '/admin/newsletters/create', '/admin/wishes', '/admin/front-page', '/admin/look', '/admin/pages', '/admin/pages/create', '/admin/pictures', '/admin/club-posts', '/admin/checks', '/admin/movie-nights', '/admin/challenges', '/admin/wizard', '/admin/wizard-bundles', '/admin/users', '/admin/users/'.$member->id, '/admin/member-groups', '/admin/invitations', '/admin/media-servers', '/admin/audit-logs'] as $path) {
+            '/admin/maintenances', '/admin/tickets', '/admin/mail', '/admin/mail-log', '/admin/newsletters', '/admin/newsletters/create', '/admin/wishes', '/admin/front-page', '/admin/look', '/admin/pages', '/admin/pages/create', '/admin/pictures', '/admin/club-posts', '/admin/checks', '/admin/movie-nights', '/admin/challenges', '/admin/wizard', '/admin/wizard-bundles', '/admin/users', '/admin/users/'.$member->id.'/account', '/admin/member-groups', '/admin/invitations', '/admin/media-servers', '/admin/audit-logs'] as $path) {
             $this->get($path)->assertOk();
         }
         $management = $this->studio('/admin/management', 'AdminManagement')->assertJsonPath('props.site.version', config('clubarr.version'))

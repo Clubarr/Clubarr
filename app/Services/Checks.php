@@ -9,7 +9,6 @@ use App\Filament\Admin\Resources\ExtensionRequests\ExtensionRequestResource;
 use App\Filament\Admin\Resources\Invitations\InvitationResource;
 use App\Filament\Admin\Resources\MediaServers\MediaServerResource;
 use App\Filament\Admin\Resources\Tickets\TicketResource;
-use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\AccessRequest;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
@@ -60,7 +59,7 @@ class Checks
         }
         $without = User::where('is_admin', true)->whereNull('app_authentication_secret')->count();
         if ($without > 0) {
-            $add('warn', __('Admins without two-factor sign-in: :count', ['count' => $without]), __('They set it up on My page.'), UserResource::getUrl());
+            $add('warn', __('Admins without two-factor sign-in: :count', ['count' => $without]), __('They set it up on My page.'), route('filament.admin.studio.members', ['role' => 'admins']));
         }
         if (Backups::supported()) {
             $newest = collect(Backups::list())->max('time');
