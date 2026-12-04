@@ -46,6 +46,12 @@ for wanted in ${1:-$(printf '%s\n' "$released" | sed 's/^/v/')}; do
 
   body="$(gh release view "$tag" --json body --jq .body)"
   rest="$(printf '%s\n' "$body" | awk '/<!-- changelog -->/{skip = !skip; next} !skip' | sed -e '/./,$!d')"
+  # A release whose text was written out by hand already opens with these very
+  # notes. Keeping them as the rest would show them twice, so drop that copy.
+  case "$rest" in
+    "$notes") rest="" ;;
+    "$notes"*) rest="$(printf '%s' "${rest#"$notes"}" | sed -e '/./,$!d')" ;;
+  esac
   new="$(printf '<!-- changelog -->\n%s\n<!-- changelog -->\n\n%s' "$notes" "$rest")"
   if [ "$new" = "$body" ]; then
     echo "$tag: up to date"
