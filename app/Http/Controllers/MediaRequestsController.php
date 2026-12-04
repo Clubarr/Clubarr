@@ -90,6 +90,8 @@ class MediaRequestsController
             'catalogEnabled' => $canRequest,
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'remaining' => $service->remaining($member),
+            // The week's allowance, so the page can show how much of it is left.
+            'quotaLimit' => $member->request_limit,
             'canSubmit' => $canRequest && $member->hasActiveAccess(),
             'submitUrl' => route('filament.app.studio.requests.store'),
             'submissionUrl' => route('filament.app.studio.requests.submission', ['key' => 'SUBMISSION_KEY']),

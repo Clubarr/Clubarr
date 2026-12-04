@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rebuild Requests to match: the weekly quota as a ring in the page header, catalogue results as a poster grid with their availability, request history as cards that show progress at a glance, and placeholder cards while a search runs.
 - Rebuild the member home page: a hero with the title to resume, posters and progress for continue watching, server cards that show their state at a glance, and an animated weekly request quota. Sections fade in as they are reached, and everything holds still for members who ask for reduced motion.
 
 ## 0.22.0-beta
