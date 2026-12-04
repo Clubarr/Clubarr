@@ -46,6 +46,22 @@ final class ArrRequests
         return (int) ($title[$this->type === 'movie' ? 'tmdbId' : 'tvdbId'] ?? 0);
     }
 
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, array>
+     */
+    public function libraryRecords(array $ids): array
+    {
+        $records = [];
+        foreach ($this->http->json('GET', $this->path()) as $record) {
+            if (is_array($record) && in_array($id = $this->titleId($record), $ids, true)) {
+                $records[$id] = $record;
+            }
+        }
+
+        return $records;
+    }
+
     /** @return array{metadata: array, record: array|null} */
     public function title(int $id): array
     {

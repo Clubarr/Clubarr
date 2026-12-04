@@ -60,8 +60,18 @@ class DirectRequestsTest extends TestCase
                 ['tmdbId' => 562, 'title' => 'Die Hard', 'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://image.tmdb.org/t/p/original/die-hard.jpg']]],
                 ['tmdbId' => 1573, 'title' => 'Die Hard 2', 'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://other.example.test/die-hard-2.jpg']]],
             ]),
+            'films.test/api/v3/movie' => Http::response([['tmdbId' => 562, 'hasFile' => true]]),
             'series.test/api/v3/series/lookup?*' => Http::response([
                 ['tvdbId' => 501, 'title' => 'Example Series', 'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://artworks.thetvdb.com/banners/series/501/posters/example.jpg']]],
+                ['tvdbId' => 502, 'title' => 'Complete Series'],
+                ['tvdbId' => 503, 'title' => 'Upcoming Series'],
+            ]),
+            'series.test/api/v3/series' => Http::response([
+                ['tvdbId' => 501, 'seasons' => [['seasonNumber' => 1, 'statistics' => ['totalEpisodeCount' => 5, 'episodeFileCount' => 2]]]],
+                ['tvdbId' => 502, 'seasons' => [
+                    ['seasonNumber' => 0, 'statistics' => ['totalEpisodeCount' => 2, 'episodeFileCount' => 0]],
+                    ['seasonNumber' => 1, 'statistics' => ['totalEpisodeCount' => 5, 'episodeFileCount' => 5]],
+                ]],
             ]),
             'image.tmdb.org/t/p/w300/die-hard.jpg' => Http::response('film-poster', 200, ['Content-Type' => 'image/jpeg']),
             'artworks.thetvdb.com/banners/series/501/posters/example.jpg' => Http::response('series-poster', 200, ['Content-Type' => 'image/jpeg']),
@@ -70,9 +80,14 @@ class DirectRequestsTest extends TestCase
         $this->actingAs($member);
         $this->studio('/requests?search=Die+Hard&target='.$films->id.'&type=movie', 'MemberRequests', 'catalog')
             ->assertJsonPath('props.catalog.results.0.poster', route('filament.app.tmdb', 'die-hard.jpg'))
-            ->assertJsonPath('props.catalog.results.1.poster', null)->assertDontSee('other.example.test');
+            ->assertJsonPath('props.catalog.results.0.state', 'available')
+            ->assertJsonPath('props.catalog.results.1.poster', null)
+            ->assertJsonPath('props.catalog.results.1.state', 'none')->assertDontSee('other.example.test');
         $this->studio('/requests?search=Example&target='.$series->id.'&type=tv', 'MemberRequests', 'catalog')
-            ->assertJsonPath('props.catalog.results.0.poster', route('filament.app.tvdb', 'series/501/posters/example.jpg'));
+            ->assertJsonPath('props.catalog.results.0.poster', route('filament.app.tvdb', 'series/501/posters/example.jpg'))
+            ->assertJsonPath('props.catalog.results.0.state', 'partial')
+            ->assertJsonPath('props.catalog.results.1.state', 'available')
+            ->assertJsonPath('props.catalog.results.2.state', 'none');
         $this->get('/tmdb/die-hard.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertSee('film-poster');
         $this->get('/tvdb/series/501/posters/example.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertSee('series-poster');
     }
@@ -94,6 +109,7 @@ class DirectRequestsTest extends TestCase
         Http::preventStrayRequests();
         Http::fake([
             'cinema.test/api/v3/series?*' => Http::response([$series]),
+            'cinema.test/api/v3/series' => Http::response([$series]),
             'cinema.test/api/v3/series/lookup?*' => Http::response([$series]),
             'cinema.test/api/v3/episode?*' => fn () => Http::response($episodeRows()),
             'cinema.test/api/v3/episode/monitor' => Http::response([]),

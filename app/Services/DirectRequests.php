@@ -61,13 +61,49 @@ final class DirectRequests
             return [];
         }
         $arr = $this->connection($server, $type);
+        $titles = array_slice($arr->search($query), 0, 24);
+        if ($titles === []) {
+            return [];
+        }
+
+        try {
+            $records = $arr->libraryRecords(array_map($arr->titleId(...), $titles));
+        } catch (MediaServerException) {
+            $records = [];
+        }
 
         return array_map(fn (array $title) => [
             'type' => $type, 'tmdb' => $arr->titleId($title),
             'title' => (string) ($title['title'] ?? ''), 'year' => (int) ($title['year'] ?? 0),
-            'state' => ! empty($title['hasFile']) ? 'available' : 'none',
+            'state' => $this->catalogueState($type, $records[$arr->titleId($title)] ?? $title),
             'poster' => CatalogPoster::url(CatalogPoster::fromArr($title['images'] ?? [])),
-        ], array_slice($arr->search($query), 0, 24));
+        ], $titles);
+    }
+
+    private function catalogueState(string $type, array $record): string
+    {
+        if ($type === 'movie') {
+            return empty($record['hasFile']) ? 'none' : 'available';
+        }
+
+        $files = 0;
+        $total = 0;
+        $countsKnown = true;
+        foreach ($record['seasons'] ?? [] as $season) {
+            if (! is_array($season) || (int) ($season['seasonNumber'] ?? 0) < 1) {
+                continue;
+            }
+            $stats = $season['statistics'] ?? [];
+            $countsKnown = $countsKnown && isset($stats['totalEpisodeCount'], $stats['episodeFileCount']);
+            $files += (int) ($stats['episodeFileCount'] ?? 0);
+            $total += (int) ($stats['totalEpisodeCount'] ?? 0);
+        }
+
+        return match (true) {
+            $files === 0 => 'none',
+            $countsKnown && $total > 0 && $files >= $total => 'available',
+            default => 'partial',
+        };
     }
 
     /** @return array{title: string, seasons: list<array{number: int, cost: int, episodes: list<int>}>} */

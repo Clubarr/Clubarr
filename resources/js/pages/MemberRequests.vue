@@ -319,8 +319,10 @@ function showSavedRequest() {
                         <p class="muted">{{ title.type === 'tv' ? 'Series' : 'Film' }}<template v-if="title.year"> · {{ title.year }}</template></p>
                     </div>
                     <span v-if="title.state !== 'none'" class="pill" :class="{ good: title.state === 'available' }">{{ states[title.state] }}</span>
-                    <button v-else-if="canSubmit && remaining !== 0" class="button secondary" :disabled="form.processing"
-                        :aria-label="`Request ${title.title}`" @click="startRequest(title)">{{ direct ? (title.type === 'tv' ? 'Choose episodes' : 'Check availability') : 'Review request' }}</button>
+                    <button v-if="(title.state === 'none' || (direct && title.state === 'partial')) && canSubmit && remaining !== 0"
+                        class="button secondary" :disabled="form.processing" :aria-label="`Request ${title.title}`" @click="startRequest(title)">{{
+                            direct ? (title.type === 'tv' ? 'Choose missing episodes' : 'Check availability') : 'Review request'
+                        }}</button>
                 </article>
             </div>
         </section>
