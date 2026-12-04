@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.24.0-beta
+
 - Let applicants choose one, several or all active servers, with or without a configured package.
 - Count Clubarr visits and verified media activity before automatically pausing inactive members and freeing seats.
 - Align the Appearance, front page and settings layouts and improve public sign-in and form controls on narrow screens.
