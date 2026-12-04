@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * the group; with several groups a member gets the most generous rule.
  *
  * @property int $id
+ * @property bool $inactivity_exempt
  * @property string $name
  * @property string $color
  * @property bool $no_end access never ends
@@ -25,7 +26,7 @@ class MemberGroup extends Model
 
     protected function casts(): array
     {
-        return ['no_end' => 'boolean', 'max_streams' => 'integer', 'request_limit' => 'integer', 'seerr_access' => 'boolean'];
+        return ['no_end' => 'boolean', 'inactivity_exempt' => 'boolean', 'max_streams' => 'integer', 'request_limit' => 'integer', 'seerr_access' => 'boolean'];
     }
 
     /** @return BelongsToMany<User, $this> */

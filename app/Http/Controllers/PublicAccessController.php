@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MediaServer;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
+use App\Models\WaitlistEntry;
 use App\Services\Applications;
 use App\Services\SiteSettings;
 use App\Services\Tickets;
@@ -12,6 +13,7 @@ use App\Services\Waitlist;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -79,27 +81,65 @@ final class PublicAccessController
         return to_route('filament.app.apply');
     }
 
-    public function waitlist(SiteSettings $settings): Response
+    public function waitlist(Request $request, SiteSettings $settings): Response
     {
         abort_unless(Waitlist::enabled(), 404);
 
         return Inertia::render('PublicRegistration', [
-            'kind' => 'waitlist', 'storeUrl' => route('filament.app.waitlist.store'), 'hours' => Waitlist::HOURS,
+            'kind' => $request->boolean('return') ? 'return' : 'waitlist', 'storeUrl' => route('filament.app.waitlist.store'), 'hours' => Waitlist::hours(),
+            'perServer' => Waitlist::perServer(),
+            'servers' => Waitlist::offered()->map(fn (MediaServer $server) => ['id' => $server->id, 'name' => $server->name, 'type' => $server->type->label()]),
             'signInUrl' => route('filament.app.auth.login'), 'mailEnabled' => $settings->get('mail_enabled') === '1',
-            'packages' => [], 'questions' => [], 'servers' => [],
+            'packages' => [], 'questions' => [],
         ]);
     }
 
     public function joinWaitlist(Request $request, Waitlist $waitlist): RedirectResponse
     {
         abort_unless(Waitlist::enabled(), 404);
-        $data = $request->validate(self::CONTACT_RULES);
+        $returning = $request->boolean('returning');
+        $perServer = Waitlist::perServer();
+        $available = Waitlist::offered()->pluck('id')->all();
+        $data = $request->validate(self::CONTACT_RULES + [
+            'returning' => ['sometimes', 'boolean'],
+            'servers' => [$perServer || $returning ? 'required' : 'nullable', 'array', 'list'],
+            'servers.*' => ['integer', 'distinct', Rule::in($available)],
+        ]);
         if (blank($data['website'] ?? null)) {
-            $waitlist->join($data['name'], $data['email']);
+            $servers = array_map('intval', $data['servers'] ?? []);
+            if ($returning) {
+                $waitlist->requestReturn($data['email'], $servers);
+            } else {
+                foreach ($perServer ? $servers : [null] as $server) {
+                    $waitlist->join($data['name'], $data['email'], $server);
+                }
+            }
         }
         Inertia::flash('registrationComplete', true);
 
-        return to_route('filament.app.waitlist');
+        return to_route('filament.app.waitlist', $returning ? ['return' => 1] : []);
+    }
+
+    public function restorePage(Request $request, WaitlistEntry $entry): Response
+    {
+        abort_unless($entry->status === 'invited' && $entry->returning_user_id !== null
+            && $entry->invitation_id === (int) $request->query('invitation'), 404);
+
+        return Inertia::render('WaitlistReturn', ['storeUrl' => $request->fullUrl(), 'server' => $entry->mediaServer?->name]);
+    }
+
+    public function restore(Request $request, WaitlistEntry $entry, Waitlist $waitlist): RedirectResponse
+    {
+        try {
+            $waitlist->restore($entry, (int) $request->query('invitation'));
+        } catch (\Throwable $error) {
+            report($error);
+            throw ValidationException::withMessages([
+                'restore' => __('Access could not be restored. If the link is still valid, try again shortly or contact the club.'),
+            ]);
+        }
+
+        return to_route('filament.app.auth.login')->with('signInNotice', __('Your media access has been restored. Sign in to your existing account.'));
     }
 
     public function ticket(string $token): Response

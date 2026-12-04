@@ -5,11 +5,15 @@ namespace App\Models;
 use App\Enums\AccountStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * A member's user on one media server.
  *
  * @property int $id
+ * @property Carbon|null $inactive_warned_at
+ * @property Carbon|null $inactive_paused_at
+ * @property Carbon|null $inactivity_grace_until
  * @property int $user_id
  * @property int $media_server_id
  * @property string|null $remote_id
@@ -30,6 +34,9 @@ class ServerAccount extends Model
     protected function casts(): array
     {
         return [
+            'inactive_warned_at' => 'datetime',
+            'inactive_paused_at' => 'datetime',
+            'inactivity_grace_until' => 'datetime',
             'status' => AccountStatus::class,
             'library_ids' => 'array',
             'claim_url' => 'encrypted',

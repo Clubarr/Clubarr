@@ -234,6 +234,19 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         return $remote;
     }
 
+    /** @return list<string> users currently playing a media item */
+    public function playingUsers(): array
+    {
+        $users = [];
+        foreach ($this->http->json('GET', '/Sessions') as $session) {
+            if (is_array($session) && ! empty($session['NowPlayingItem']) && ! empty($session['UserId'])) {
+                $users[] = (string) $session['UserId'];
+            }
+        }
+
+        return array_values(array_unique($users));
+    }
+
     public function watched(string $remoteId, int $limit = 300): array
     {
         if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $remoteId)) {

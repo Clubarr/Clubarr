@@ -39,7 +39,7 @@ class PagesTest extends TestCase
             ->assertJsonPath('props.current', 'management');
         $tools = collect($management->json('props.tools'))->pluck('links')->flatten(1)->pluck('url');
         $this->assertContains(url('/admin/settings'), $tools);
-        $this->assertContains(url('/admin/settings?tab=automation'), $tools);
+        $this->assertContains(url('/admin/automation'), $tools);
         $this->studio('/admin/settings?tab=automation', 'AdminSettings')->assertJsonPath('props.tab', 'automation')
             ->assertJsonPath('props.groups.0.fields.0.id', 'inactive_days');
         $this->actingAs($member)->flushSession();

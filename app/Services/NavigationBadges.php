@@ -32,7 +32,7 @@ final class NavigationBadges
             ->whereIn('status', [...MediaRequest::ACTIVE, 'available']))->count();
         $reports = ClubPost::query()->where('reports', '>', 0)->count();
         $applications = AccessRequest::query()->where('status', 'pending')->count();
-        $waitlist = WaitlistEntry::query()->where('status', 'waiting')->count();
+        $waitlist = WaitlistEntry::query()->whereIn('status', ['waiting', 'review'])->count();
 
         return [
             'tickets' => $tickets, 'extensions' => $extensions, 'wishes' => $wishes, 'reports' => $reports,

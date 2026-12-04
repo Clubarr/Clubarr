@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property array{days?: int|null, warning?: int|null, activity?: string|null}|null $inactivity_rules
  * @property ServerType $type
  * @property string $name
  * @property string $url
@@ -34,6 +35,7 @@ class MediaServer extends Model
     protected function casts(): array
     {
         return [
+            'inactivity_rules' => 'array',
             'type' => ServerType::class,
             'api_key' => 'encrypted',
             'settings' => 'array',

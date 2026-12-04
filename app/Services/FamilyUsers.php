@@ -65,10 +65,10 @@ class FamilyUsers
     }
 
     /** With the member: 'disable', 'enable' or 'remove' every extra user. Returns what failed. */
-    public function follow(User $member, string $what): array
+    public function follow(User $member, string $what, ?int $serverId = null): array
     {
         $failed = [];
-        foreach ($member->extraUsers()->with('mediaServer')->get() as $extra) {
+        foreach ($member->extraUsers()->when($serverId !== null, fn ($query) => $query->where('media_server_id', $serverId))->with('mediaServer')->get() as $extra) {
             try {
                 $driver = $extra->mediaServer->driver();
                 match ($what) {

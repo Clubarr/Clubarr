@@ -51,6 +51,7 @@ final class AdminMemberController
                 ...$member->only(['name', 'email', 'is_admin', 'admin_role', 'seerr_access', 'request_limit', 'max_streams', 'admin_note']),
                 'ends' => $member->access_expires_at?->format('Y-m-d\TH:i'),
                 'disabled' => $member->disabled_at !== null,
+                'inactivityUrl' => $full && ! $member->is_admin ? route('filament.admin.studio.automation', ['member' => $member->id]) : null,
                 'lastSignIn' => $member->last_login_at?->diffForHumans(),
                 'lastPortalActivity' => $member->last_portal_activity_at?->diffForHumans(),
                 'inactivePausedAt' => $member->inactive_paused_at?->diffForHumans(),

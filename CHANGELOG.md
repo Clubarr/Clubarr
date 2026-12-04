@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an Automation dashboard for server capacity, inactivity rules, warnings, approval and preview. Support member and group exceptions and independent server pauses.
+- Let applicants choose separate server queues. Configure reservation length and return priority, restore paused access from a signed invitation, and retry failed email delivery.
+
 ## 0.24.0-beta
 
 - Let applicants choose one, several or all active servers, with or without a configured package.

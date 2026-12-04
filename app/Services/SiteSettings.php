@@ -148,6 +148,13 @@ class SiteSettings
         // Automation: pause members who watched nothing for this many days (0 = off);
         // delete server users this many days after access ended (0 = off).
         'inactive_days' => '0',
+        'inactivity_scope' => 'membership',
+        'inactivity_mode' => 'automatic',
+        'inactivity_warning_days' => '7',
+        'inactivity_signal' => 'any',
+        'waitlist_per_server' => '0',
+        'waitlist_hold_hours' => '48',
+        'waitlist_return_mode' => 'queue',
         'cleanup_days' => '0',
         // Public "apply to join" page ('1' on), and the template an approved application's invitation copies.
         'apply_enabled' => '0',

@@ -69,28 +69,35 @@ final class AdminAdmissionsController
     public function waitingList(Request $request): Response
     {
         $admin = $this->admin($request);
-        $statuses = ['waiting' => __('Waiting'), 'invited' => __('Invited'), 'joined' => __('Joined'), 'expired' => __('Not used')];
+        $statuses = ['waiting' => __('Waiting'), 'review' => __('Needs approval'), 'invited' => __('Invited'), 'joined' => __('Joined'), 'expired' => __('Not used')];
         $data = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
+            'server' => ['nullable', 'integer', Rule::exists('media_servers', 'id')],
             'status' => ['nullable', Rule::in(['all', ...array_keys($statuses)])],
         ]);
         $status = $data['status'] ?? 'all';
         $search = trim($data['search'] ?? '');
         $template = Waitlist::template();
-        $records = WaitlistEntry::query()
+        $records = WaitlistEntry::with('mediaServer:id,name')
+            ->when(isset($data['server']), fn ($query) => $query->where('media_server_id', $data['server']))
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%')))
-            ->orderBy('id')->paginate(20)->withQueryString();
+            ->orderByDesc('priority')->orderByRaw('COALESCE(queued_at, created_at)')->orderBy('id')->paginate(20)->withQueryString();
 
         return Inertia::render('AdminAdmissions', StudioLayout::for($admin, 'admin-waitlist') + [
             'statuses' => $statuses, 'status' => $status, 'search' => $search,
             'waitingEnabled' => $template !== null && $template->mediaServers->isNotEmpty(),
+            'queueServers' => MediaServer::orderBy('name')->get(['id', 'name']),
+            'queueServer' => isset($data['server']) ? (int) $data['server'] : null,
             'waitingAutoInvite' => Waitlist::autoInviteEnabled(),
-            'waitingSettingsUrl' => AdminRole::full($admin) ? route('filament.admin.studio.settings', ['tab' => 'waitlist']) : null,
+            'waitingSettingsUrl' => AdminRole::full($admin) ? route('filament.admin.studio.automation') : null,
             'records' => $records->through(fn (WaitlistEntry $entry) => [
                 'id' => $entry->id, 'name' => $entry->name, 'email' => $entry->email, 'status' => $entry->status,
-                'time' => $entry->created_at?->diffForHumans(), 'decided' => $entry->invited_at?->diffForHumans(),
+                'queue' => $entry->mediaServer->name ?? ($entry->queue_key === 'shared' ? __('Shared queue') : __('Server no longer available')),
+                'returning' => $entry->returning_user_id !== null, 'priority' => $entry->priority,
+                'deliveryFailed' => $entry->delivery_failed_at?->diffForHumans(),
+                'time' => ($entry->queued_at ?? $entry->created_at)?->diffForHumans(), 'decided' => $entry->invited_at?->diffForHumans(),
                 'inviteUrl' => $entry->invitation_id === null ? null : route('filament.admin.studio.invitations.detail', $entry->invitation_id),
                 'actionUrl' => route('filament.admin.studio.waitlist.invite', $entry),
                 'removeUrl' => route('filament.admin.studio.waitlist.remove', $entry),
@@ -158,7 +165,7 @@ final class AdminAdmissionsController
         try {
             $sent = $waitlist->invite($entry, $template);
 
-            return $this->done($sent ? __('Invitation sent.') : __('This person is no longer waiting for an invitation.'));
+            return $this->done($sent ? __('Invitation sent.') : __('The invitation could not be issued. Check whether the entry is eligible and its servers have room.'));
         } catch (Throwable $error) {
             report($error);
 
@@ -169,6 +176,9 @@ final class AdminAdmissionsController
     public function removeWaiting(Request $request, WaitlistEntry $entry): RedirectResponse
     {
         $this->admin($request);
+        if ($entry->status === 'invited' && $entry->invitation?->uses === 0) {
+            Invitation::whereKey($entry->invitation_id)->where('uses', 0)->update(['revoked_at' => now()]);
+        }
         $entry->delete();
         Audit::log('waitlist.removed', null, ['email' => $entry->email]);
 

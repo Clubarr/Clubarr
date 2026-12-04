@@ -71,6 +71,7 @@ final class AdminSettingsController
             'packages' => array_values(array_filter(is_array($packages) ? $packages : [], 'is_array')),
             'templates' => (object) $templates,
             'appearanceUrl' => route('filament.admin.studio.look'),
+            'automationUrl' => route('filament.admin.studio.automation'),
             'frontPageUrl' => route('filament.admin.studio.front-page'),
         ]);
     }

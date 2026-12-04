@@ -4,17 +4,18 @@ import { ArrowLeft, ArrowRight, Check, ClipboardList, Mail, Ticket } from 'lucid
 import { computed, nextTick, ref, watch } from 'vue';
 import PublicShell from '../components/PublicShell.vue';
 
-const props = defineProps({ kind: String, storeUrl: String, signInUrl: String, mailEnabled: Boolean, packages: Array, servers: Array, questions: Array, hours: Number });
+const props = defineProps({ kind: String, storeUrl: String, signInUrl: String, mailEnabled: Boolean, packages: Array, servers: Array, questions: Array, hours: Number, perServer: Boolean });
 const page = usePage();
 const application = computed(() => props.kind === 'application');
+const returning = computed(() => props.kind === 'return');
 const done = computed(() => page.flash.registrationComplete);
-const title = computed(() => application.value ? 'Apply to join' : 'Join the waiting list');
+const title = computed(() => application.value ? 'Apply to join' : returning.value ? 'Request access again' : 'Join the waiting list');
 const confirmation = ref(null);
 const formElement = ref(null);
 const submissionError = ref('');
-const form = useForm({ name: '', email: '', website: '', package: null, servers: [], answers: props.questions.map(() => ''), message: '' });
+const form = useForm({ name: '', email: '', website: '', package: null, returning: returning.value, servers: [], answers: props.questions.map(() => ''), message: '' });
 const selected = computed(() => form.package === null ? null : props.packages[form.package]);
-const offered = computed(() => selected.value?.servers ?? props.servers);
+const offered = computed(() => selected.value?.servers ?? (application.value || props.perServer || returning.value ? props.servers : []));
 const allSelected = computed(() => offered.value.length > 0 && form.servers.length === offered.value.length);
 const serverError = computed(() => Object.entries(form.errors).find(([key]) => key === 'servers' || key.startsWith('servers.'))?.[1]);
 const otherErrors = computed(() => Object.entries(form.errors).filter(([key]) =>
@@ -63,13 +64,15 @@ function send() {
                 <header class="registration-intro">
                     <h1>{{ title }}</h1>
                     <p v-if="application">Send your details to request access to {{ page.props.branding.name }}.</p>
+                    <p v-else-if="returning">Use your existing account’s email and choose the servers you want back.</p>
                     <p v-else>Leave your contact details and you’ll be added to the waiting list.</p>
                 </header>
 
                 <section v-if="done" class="surface registration-panel confirmation-panel">
                     <span class="confirmation-mark" aria-hidden="true"><Check :size="27" /></span>
-                    <h2 ref="confirmation" tabindex="-1">{{ application ? 'Application received' : 'You’re on the waiting list' }}</h2>
-                    <p v-if="mailEnabled">{{ application ? 'The club will review your application. Check your inbox for a reply or invitation.' : 'Watch your inbox for an invitation when a spot opens.' }}</p>
+                    <h2 ref="confirmation" tabindex="-1">{{ application ? 'Application received' : returning ? 'Request received' : 'You’re on the waiting list' }}</h2>
+                    <p v-if="returning">If your account is eligible, the club will contact you about the next available place.</p>
+                    <p v-else-if="mailEnabled">{{ application ? 'The club will review your application. Check your inbox for a reply or invitation.' : 'Watch your inbox for an invitation when a spot opens.' }}</p>
                     <p v-else>{{ application ? 'The club has your details and can review your application.' : 'The club has your details and can contact you when there’s space.' }}</p>
                     <a class="button secondary" href="/"><ArrowLeft :size="17" aria-hidden="true" /> Back to {{ page.props.branding.name }}</a>
                 </section>
@@ -104,7 +107,7 @@ function send() {
                             <p v-if="form.errors.package" id="package-error" class="field-error" role="alert">{{ form.errors.package }}</p>
                         </fieldset>
                         <fieldset v-if="offered.length" :data-invalid="serverError ? '' : undefined">
-                            <legend>Which servers are you applying for?</legend>
+                            <legend>{{ application ? 'Which servers are you applying for?' : 'Which servers do you want access to?' }}</legend>
                             <p v-if="offered.length === 1" class="server-summary">{{ offered[0].name }} <small class="muted">· {{ offered[0].type }}</small></p>
                             <label v-if="offered.length > 1" class="access-option">
                                 <input type="checkbox" :checked="allSelected" :indeterminate="form.servers.length > 0 && !allSelected" @change="selectAll"
@@ -136,10 +139,11 @@ function send() {
                         <ul v-if="otherErrors.length" class="errors" role="alert"><li v-for="[field, error] in otherErrors" :key="field">{{ error }}</li></ul>
                         <div class="registration-actions">
                             <button class="button primary" :disabled="form.processing">
-                                {{ form.processing ? 'Sending…' : application ? 'Send application' : 'Join the waiting list' }}
+                                {{ form.processing ? 'Sending…' : application ? 'Send application' : returning ? 'Request access' : 'Join the waiting list' }}
                                 <ArrowRight :size="18" aria-hidden="true" />
                             </button>
                             <a class="text-link" :href="signInUrl">Already a member? Sign in</a>
+                            <a v-if="!application && !returning" class="text-link" :href="storeUrl + '?return=1'">Request access again</a>
                         </div>
                     </form>
                 </section>

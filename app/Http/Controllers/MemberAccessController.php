@@ -19,6 +19,7 @@ use App\Services\ExistingUsers;
 use App\Services\MemberHighlights;
 use App\Services\MemberRequests;
 use App\Services\SiteSettings;
+use App\Services\Waitlist;
 use App\Support\AccountSummary;
 use App\Support\StudioLayout;
 use Illuminate\Database\Eloquent\Collection;
@@ -59,6 +60,8 @@ final class MemberAccessController
                 return [
                     'id' => $account->id, 'name' => $server->name, 'type' => $server->type->label(), 'username' => $account->remote_username,
                     'status' => $account->status->value, 'label' => $account->status->label(),
+                    'returnUrl' => $account->status === AccountStatus::Disabled && $account->inactive_paused_at !== null && Waitlist::enabled()
+                        ? route('filament.app.waitlist', ['return' => 1]) : null,
                     'libraries' => $account->library_ids === null ? null : $server->libraries->whereIn('external_id', $account->library_ids)->pluck('name')->values(),
                     'watch' => $active && $server->is_enabled && $canWatch ? $server->watchUrl() : null,
                     'claim' => $canSetUp && $silo && self::validLink($account->claim_url) ? $account->claim_url : null,

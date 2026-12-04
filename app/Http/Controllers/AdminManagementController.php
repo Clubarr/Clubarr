@@ -8,6 +8,7 @@ use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Models\WaitlistEntry;
 use App\Services\Checks;
 use App\Services\SiteSettings;
 use App\Services\UpdateCheck;
@@ -55,17 +56,15 @@ final class AdminManagementController
                 'Site' => ['Front page' => 'front-page', 'Pages' => 'site-pages', 'Pictures' => 'pictures', 'Appearance' => 'look'],
                 'Insights' => $groups['Insights'],
                 'System' => ['Checks' => 'checks', 'Settings' => 'settings',
-                    'Automation' => ['settings', ['tab' => 'automation']], 'Notifications' => 'alerts', 'API keys' => 'api-keys'],
+                    'Automation' => 'automation', 'Notifications' => 'alerts', 'API keys' => 'api-keys'],
             ];
         }
 
         return collect($groups)->map(fn (array $links, string $group) => [
             'label' => __($group),
-            'links' => collect($links)->map(function (string|array $destination, string $label) {
-                [$name, $parameters] = is_string($destination) ? [$destination, []] : $destination;
-
-                return ['label' => __($label), 'url' => route('filament.admin.studio.'.$name, $parameters)];
-            })->values()->all(),
+            'links' => collect($links)->map(fn (string $name, string $label) => [
+                'label' => __($label), 'url' => route('filament.admin.studio.'.$name),
+            ])->values()->all(),
         ])->values()->all();
     }
 
@@ -99,6 +98,12 @@ final class AdminManagementController
     {
         $checks = collect(app(Checks::class)->all());
         $advice = $checks->where('level', 'warn')->count();
+        $failedInvites = WaitlistEntry::whereNotNull('delivery_failed_at')->count();
+        if ($failedInvites > 0) {
+            $checks->prepend(['level' => 'bad', 'title' => __('Waiting list email failed'),
+                'detail' => trans_choice(':count invitation needs a retry.|:count invitations need a retry.', $failedInvites),
+                'url' => route('filament.admin.studio.waitlist')]);
+        }
 
         return [
             'rows' => $checks->whereIn('level', ['bad', 'todo'])->values()->all(),

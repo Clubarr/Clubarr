@@ -71,7 +71,9 @@ function removeAccess(url, message) {
         </header>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section v-if="member" class="surface section">
-            <h2>Membership</h2>
+            <div class="section-heading"><h2>Membership</h2>
+                <Link v-if="member.inactivityUrl" class="text-link" :href="member.inactivityUrl">Inactivity exception</Link>
+            </div>
             <ul class="lines">
                 <li><span>Joined</span><strong>{{ member.joined }}</strong></li>
                 <li v-if="member.lastSignIn"><span>Last sign-in</span><strong>{{ member.lastSignIn }}</strong></li>

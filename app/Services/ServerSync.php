@@ -77,7 +77,7 @@ class ServerSync
             if ($user === null) {
                 // Plex disables access by removing the share. Keep the link so it can be restored.
                 if ($server->type !== ServerType::Plex || $account->status !== AccountStatus::Disabled
-                    || ($account->user->disabled_at === null && ! $account->user->hasAccessExpired())) {
+                    || ($account->inactive_paused_at === null && $account->user->disabled_at === null && ! $account->user->hasAccessExpired())) {
                     $gone[] = $account;
                 }
 
@@ -113,14 +113,13 @@ class ServerSync
         return ['changed' => $changed, 'missing' => count($gone), 'removed' => $held ? 0 : count($gone), 'unlinked' => $unlinked, 'held' => $held];
     }
 
-    /** Notes that a member watched (or signed in) at a time; a warning about being inactive is then void. */
+    /** Notes that a member watched or used a media account. */
     public static function seen(User $member, int $at): void
     {
         if ($at > now()->getTimestamp() + 3600 || ($member->last_seen_at !== null && $member->last_seen_at->getTimestamp() >= $at)) {
             return;
         }
-        $member->forceFill(['last_seen_at' => Carbon::createFromTimestamp($at),
-            'inactive_warned_at' => $member->inactive_warned_at !== null && $member->inactive_warned_at->getTimestamp() < $at ? null : $member->inactive_warned_at])->saveQuietly();
+        $member->forceFill(['last_seen_at' => Carbon::createFromTimestamp($at)])->saveQuietly();
     }
 
     /** A user deleted on the server: the access goes in Clubarr; a member left with none is paused. */

@@ -3,7 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import { KeyRound, UserPlus } from 'lucide-vue-next';
 import PublicShell from '../components/PublicShell.vue';
 
-const props = defineProps({ admin: Boolean, challenge: Boolean, storeUrl: String, verifyUrl: String, cancelUrl: String, resetUrl: String, applyUrl: String, sso: Object, error: String, notice: String });
+const props = defineProps({ admin: Boolean, challenge: Boolean, storeUrl: String, verifyUrl: String, cancelUrl: String, resetUrl: String, applyUrl: String, returnAccessUrl: String, sso: Object, error: String, notice: String });
 const credentials = useForm({ email: '', password: '', remember: false });
 const verification = useForm({ code: '', recovery: false });
 const cancel = useForm({});
@@ -56,6 +56,7 @@ function toggleRecovery() {
                 <p>New to the club?</p>
                 <a class="button secondary" :href="applyUrl"><UserPlus :size="16" aria-hidden="true" /> Apply to join</a>
             </div>
+            <p v-if="returnAccessUrl" class="media-password"><a class="text-link" :href="returnAccessUrl">Request access again</a></p>
             <details v-if="!admin" class="media-password">
                 <summary>Forgot your media server password?</summary>
                 <p class="muted">Sign in to Clubarr, open My access, then choose New password on the media server.</p>

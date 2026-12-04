@@ -8,6 +8,7 @@ use App\Services\Applications;
 use App\Services\LoginGuard;
 use App\Services\SingleSignOn;
 use App\Services\TwoFactor;
+use App\Services\Waitlist;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,6 +46,7 @@ final class SignInController implements HasMiddleware
             'verifyUrl' => url($admin ? '/admin/login/verify' : '/login/verify'),
             'cancelUrl' => url($admin ? '/admin/login/cancel' : '/login/cancel'),
             'resetUrl' => route($admin ? 'filament.admin.auth.password-reset.request' : 'filament.app.auth.password-reset.request'),
+            'returnAccessUrl' => ! $admin && Waitlist::enabled() ? route('filament.app.waitlist', ['return' => 1]) : null,
             'applyUrl' => ! $admin && Applications::enabled() ? route('filament.app.apply') : null,
             'sso' => SingleSignOn::enabled() ? ['url' => route('filament.app.sso.redirect'), 'label' => SingleSignOn::label()] : null,
             'error' => $request->session()->get('signInError'),

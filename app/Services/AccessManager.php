@@ -129,7 +129,8 @@ class AccessManager
                 if ($account->remote_id !== null) {
                     $account->mediaServer->driver()->disable($account->remote_id, (string) $account->remote_username);
                 }
-                $account->update(['status' => AccountStatus::Disabled]);
+                $account->forceFill(['status' => AccountStatus::Disabled]
+                    + ($reason === 'inactivity' ? ['inactive_paused_at' => now()] : []))->save();
                 Audit::log('account.disabled', $account, ['server' => $account->mediaServer->name, 'reason' => $reason]);
             } catch (Throwable $e) {
                 $failed[] = $account->mediaServer->name.': '.$e->getMessage();
@@ -151,7 +152,7 @@ class AccessManager
                 if ($account->remote_id !== null) {
                     $account->mediaServer->driver()->enable($account->remote_id, (string) $account->remote_username, $account->library_ids);
                 }
-                $account->update(['status' => AccountStatus::Active]);
+                $account->forceFill(['status' => AccountStatus::Active, 'inactive_paused_at' => null, 'inactive_warned_at' => null])->save();
                 Audit::log('account.enabled', $account, ['server' => $account->mediaServer->name]);
             } catch (Throwable $e) {
                 $failed[] = $account->mediaServer->name.': '.$e->getMessage();
@@ -162,6 +163,47 @@ class AccessManager
         array_push($failed, ...app(FamilyUsers::class)->follow($user, 'enable'));
 
         return $failed;
+    }
+
+    /** @return list<string> */
+    public function pauseForInactivity(ServerAccount $account): array
+    {
+        $failed = app(FamilyUsers::class)->follow($account->user, 'disable', $account->media_server_id);
+        if ($failed !== []) {
+            return $failed;
+        }
+        try {
+            if ($account->remote_id === null) {
+                return [__('The media account is not linked.')];
+            }
+            $account->mediaServer->driver()->disable($account->remote_id, (string) $account->remote_username);
+            $account->forceFill(['status' => AccountStatus::Disabled, 'inactive_paused_at' => now()])->save();
+
+            return [];
+        } catch (Throwable $error) {
+            return [$error->getMessage()];
+        }
+    }
+
+    public function restoreFromWaitingList(ServerAccount $account): void
+    {
+        $member = $account->user;
+        if ($account->status !== AccountStatus::Disabled || $account->remote_id === null || ! $account->mediaServer->is_enabled
+            || $member->hasAccessExpired() || ($member->disabled_at !== null && $member->inactive_paused_at === null)
+            || ($account->inactive_paused_at === null && $member->inactive_paused_at === null)) {
+            throw new MediaServerException(__('This inactive account can no longer be restored through this invitation.'));
+        }
+        $account->mediaServer->driver()->enable($account->remote_id, (string) $account->remote_username, $account->library_ids);
+        if ($member->inactive_paused_at !== null) {
+            $member->serverAccounts()->where('status', AccountStatus::Disabled)->whereNull('inactive_paused_at')
+                ->update(['inactive_paused_at' => $member->inactive_paused_at]);
+        }
+        $account->forceFill(['status' => AccountStatus::Active, 'inactive_warned_at' => null, 'inactive_paused_at' => null,
+            'inactivity_grace_until' => now()->addDays(7)])->save();
+        $member->forceFill(['disabled_at' => null, 'inactive_paused_at' => null, 'inactive_warned_at' => null,
+            'inactivity_grace_until' => now()->addDays(7)])->save();
+        app(FamilyUsers::class)->follow($member, 'enable', $account->media_server_id);
+        app(DiscordSync::class)->sync($member);
     }
 
     /**

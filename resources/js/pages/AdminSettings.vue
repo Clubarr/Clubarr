@@ -6,7 +6,7 @@ import AdminSectionNav from '../components/AdminSectionNav.vue';
 import AdminSettingFields from '../components/AdminSettingFields.vue';
 import AppShell from '../components/AppShell.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, tab: String, title: String, tabs: Array,
+const props = defineProps({ automationUrl: String, site: Object, viewer: Object, urls: Object, current: String, tab: String, title: String, tabs: Array,
     groups: Array, backup: Object, saveUrl: String, packages: Array, templates: Object, appearanceUrl: String, frontPageUrl: String });
 const page = usePage();
 const form = shallowRef();
@@ -38,6 +38,7 @@ function move(index, offset) {
         <h1>Settings</h1>
         <AdminSectionNav :links="tabs" :current="tab" label="Settings sections" />
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
+        <p v-if="tab === 'automation' || tab === 'waitlist'"><Link class="text-link" :href="automationUrl">Open Automation for server rules, the inactivity preview and waiting list controls</Link></p>
         <AdminBackup v-if="tab === 'backup'" :backup="backup" />
         <form v-else class="settings-form settings-layout" @submit.prevent="save">
             <section v-for="group in groups" :key="group.title" class="surface section settings-form">

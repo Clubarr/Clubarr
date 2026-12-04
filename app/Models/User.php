@@ -44,6 +44,8 @@ use SensitiveParameter;
  * @property Carbon|null $last_seen_at
  * @property Carbon|null $last_portal_activity_at
  * @property Carbon|null $inactive_paused_at
+ * @property bool $inactivity_exempt
+ * @property Carbon|null $inactivity_grace_until
  * @property Carbon|null $inactive_warned_at
  * @property string|null $oidc_sub
  * @property bool $seerr_access
@@ -62,6 +64,8 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'inactivity_exempt' => 'boolean',
+            'inactivity_grace_until' => 'datetime',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',

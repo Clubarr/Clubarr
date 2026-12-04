@@ -84,6 +84,7 @@ function attendance(event) {
                         <h3>{{ account.name }}</h3>
                     </div>
                     <span class="pill" :class="{ good: account.status === 'active', caution: account.status === 'pending' }">{{ account.label }}</span>
+                    <Link v-if="account.returnUrl" class="text-link" :href="account.returnUrl">Request access again</Link>
                     <dl v-if="account.status === 'active'" class="access-details">
                         <dt v-if="account.username">User name</dt><dd v-if="account.username">{{ account.username }}</dd>
                         <dt>Libraries</dt><dd>{{ account.libraries === null ? 'All' : (account.libraries.join(', ') || 'Unavailable') }}</dd>

@@ -51,6 +51,8 @@ Route::middleware(['auth.session', ApplySiteLocale::class, HandleInertiaRequests
     Route::post('/apply', [PublicAccessController::class, 'apply'])->middleware('throttle:5,1,access-application')->name('apply.store');
     Route::get('/waitlist', [PublicAccessController::class, 'waitlist'])->name('waitlist');
     Route::post('/waitlist', [PublicAccessController::class, 'joinWaitlist'])->middleware('throttle:5,1,access-waitlist')->name('waitlist.store');
+    Route::get('/waitlist/return/{entry}', [PublicAccessController::class, 'restorePage'])->middleware('signed')->name('waitlist.restore');
+    Route::post('/waitlist/return/{entry}', [PublicAccessController::class, 'restore'])->middleware(['signed', 'throttle:5,1,waitlist-restore']);
     Route::get('/claim/{code}', [ClaimAccountController::class, 'show'])->middleware('throttle:20,1,claim-view')
         ->where('code', '[A-Za-z0-9\-]{1,80}')->name('claim');
     Route::post('/claim/{code}', [ClaimAccountController::class, 'store'])->middleware('throttle:5,1,claim-store')

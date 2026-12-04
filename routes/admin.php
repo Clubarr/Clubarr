@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminAccessAutomationController;
 use App\Http\Controllers\AdminAdmissionsController;
 use App\Http\Controllers\AdminAnnouncementsController;
 use App\Http\Controllers\AdminAuditController;
@@ -196,6 +197,14 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
                 Route::post('/invitations/{invitation}/withdraw', [StudioController::class, 'withdrawInvitation'])->name('studio.invitations.withdraw');
             });
 
+            Route::prefix('automation')->name('studio.automation')->group(function () {
+                Route::get('/', [AdminAccessAutomationController::class, 'show'])->middleware('throttle:20,1,admin-automation');
+                Route::post('/', [AdminAccessAutomationController::class, 'save'])->name('.save');
+                Route::post('/servers/{server}', [AdminAccessAutomationController::class, 'server'])->name('.server');
+                Route::post('/groups/{group}', [AdminAccessAutomationController::class, 'group'])->name('.group');
+                Route::post('/members/{member}/grace', [AdminAccessAutomationController::class, 'grace'])->name('.grace');
+                Route::post('/members/{member}/pause', [AdminAccessAutomationController::class, 'pause'])->middleware('throttle:20,1,admin-automation-pause')->name('.pause');
+            });
             Route::get('/settings', [AdminSettingsController::class, 'show'])->name('studio.settings');
             Route::post('/settings/{tab}', [AdminSettingsController::class, 'save'])->whereIn('tab', ['general', 'security', 'invites', 'members', 'automation', 'waitlist'])->name('studio.settings.save');
             Route::post('/backups', [AdminSettingsController::class, 'backupNow'])->middleware('throttle:3,1,admin-backup')->name('studio.backup.create');

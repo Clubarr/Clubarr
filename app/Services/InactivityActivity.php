@@ -7,6 +7,7 @@ use App\Enums\ServerType;
 use App\Integrations\Tracearr;
 use App\MediaServers\Contracts\ReadsWatchHistory;
 use App\MediaServers\Data\RemoteUser;
+use App\MediaServers\Drivers\MediaBrowserDriver;
 use App\Models\MediaServer;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -18,17 +19,25 @@ final class InactivityActivity
     /** @var array<int, Collection<string, RemoteUser>|null> */
     private array $users = [];
 
+    /** @var array<int, list<string>> */
+    private array $playing = [];
+
     /** @var array<string, array<string, int>>|null */
     private ?array $plex = null;
 
-    public function latest(User $member, int $since): ?int
+    private ?int $plexSince = null;
+
+    public function latest(User $member, int $since, ?int $serverId = null, string $signal = 'any'): ?int
     {
         $accounts = $member->serverAccounts->where('status', AccountStatus::Active)
             ->concat($member->extraUsers->where('status', AccountStatus::Active));
         $latest = 0;
         foreach ($accounts as $account) {
             $server = $account->mediaServer;
-            if (! $server->is_enabled || $account->remote_id === null) {
+            if ($serverId !== null && $server->id !== $serverId) {
+                continue;
+            }
+            if ($server->last_error !== null || ! $server->is_enabled || $account->remote_id === null) {
                 return null;
             }
             if (! array_key_exists($server->id, $this->users)) {
@@ -38,10 +47,10 @@ final class InactivityActivity
             if ($remote === null || $remote->isDisabled || $remote->isAdmin) {
                 return null;
             }
-            $seen = match ($server->type) {
+            $seen = $signal === 'portal' ? 0 : match ($server->type) {
                 ServerType::Plex => $this->plexActivity($server, $remote->username, $since),
-                ServerType::Silo => $this->siloActivity($server, $remote->id),
-                default => $remote->lastSeen ?? 0,
+                ServerType::Silo => $this->watchActivity($server, $remote->id),
+                default => $signal === 'playback' ? $this->watchActivity($server, $remote->id) : ($remote->lastSeen ?? 0),
             };
             if ($seen === null) {
                 return null;
@@ -62,10 +71,14 @@ final class InactivityActivity
         }
     }
 
-    private function siloActivity(MediaServer $server, string $remoteId): ?int
+    private function watchActivity(MediaServer $server, string $remoteId): ?int
     {
         try {
             $driver = $server->driver();
+            if ($driver instanceof MediaBrowserDriver
+                && in_array($remoteId, $this->playing[$server->id] ??= $driver->playingUsers(), true)) {
+                return now()->timestamp;
+            }
             if ($driver instanceof ReadsWatchHistory) {
                 $play = $driver->watched($remoteId, 1)[0] ?? [];
 
@@ -80,7 +93,10 @@ final class InactivityActivity
 
     private function plexActivity(MediaServer $server, string $username, int $since): ?int
     {
-        $this->plex ??= $this->plexHistory($since);
+        if ($this->plexSince === null || $since < $this->plexSince) {
+            $this->plex = $this->plexHistory($since);
+            $this->plexSince = $since;
+        }
         $history = $this->plex[mb_strtolower($server->name)] ?? null;
 
         return $history === null || $username === '' ? null : ($history[mb_strtolower($username)] ?? 0);

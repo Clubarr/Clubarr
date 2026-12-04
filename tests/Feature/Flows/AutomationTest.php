@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\InvitationLink;
 use App\Notifications\MemberNote;
 use App\Services\AccessManager;
+use App\Services\InactivityActivity;
 use App\Services\InvitationMaker;
 use App\Services\MemberAdmin;
 use App\Services\ServerSync;
@@ -103,6 +104,58 @@ class AutomationTest extends TestCase
         $this->assertFalse($old->serverAccounts()->exists());
         $this->assertNotNull($old->fresh());
         $this->assertTrue($recent->serverAccounts()->exists());
+    }
+
+    public function test_preview_grace_and_approval_can_pause_one_server_without_removing_other_access(): void
+    {
+        Notification::fake();
+        $settings = app(SiteSettings::class);
+        $settings->set(['inactive_days' => '30', 'inactivity_scope' => 'server', 'inactivity_mode' => 'preview']);
+        $member = $this->member('Viewer', ['created_at' => now()->subDays(90)]);
+        $first = $member->serverAccounts()->sole();
+        $first->forceFill(['created_at' => now()->subDays(90), 'inactive_warned_at' => now()->subDays(12)])->save();
+        $elsewhere = MediaServer::create(['type' => ServerType::Emby, 'name' => 'Other', 'url' => 'http://emby.local', 'api_key' => 'k']);
+        $other = $member->serverAccounts()->create(['media_server_id' => $elsewhere->id, 'status' => AccountStatus::Active, 'remote_id' => 'viewer']);
+        Http::fake(['jf.local/Users' => Http::response([['Id' => 'viewer', 'Name' => 'viewer']])]);
+
+        $this->actingAs($this->admin);
+        $url = '/admin/automation';
+        $this->studio($url.'?preview=1', 'AdminAccessAutomation')->assertJsonPath('props.decisions.0.state', 'pause');
+        Artisan::call('clubarr:housekeeping');
+        $this->assertSame(AccountStatus::Active, $first->fresh()->status);
+        $settings->set(['inactivity_mode' => 'approval']);
+        Artisan::call('clubarr:housekeeping');
+        $this->assertSame(AccountStatus::Active, $first->fresh()->status);
+
+        $grace = $url.'/members/'.$member->id.'/grace';
+        $pause = $url.'/members/'.$member->id.'/pause';
+        $this->from($url)->post($grace, ['account' => $first->id, 'days' => 14])->assertRedirect($url);
+        $this->studio($url.'?preview=1', 'AdminAccessAutomation')->assertJsonPath('props.decisions.0.state', 'protected');
+        $this->from($url)->post($pause, ['account' => $first->id])->assertRedirect($url);
+        $this->assertSame(AccountStatus::Active, $first->fresh()->status);
+        $first->refresh()->forceFill(['inactivity_grace_until' => null, 'inactive_warned_at' => now()->subDays(12)])->save();
+        $this->server->forceFill(['last_error' => 'Offline'])->save();
+        $this->studio($url.'?preview=1', 'AdminAccessAutomation')->assertJsonPath('props.decisions.0.state', 'unverified');
+        $this->server->forceFill(['last_error' => null])->save();
+
+        $this->from($url)->post($pause, ['account' => $first->id])->assertRedirect($url);
+        $this->assertSame(AccountStatus::Disabled, $first->fresh()->status);
+        $this->assertSame(AccountStatus::Active, $other->fresh()->status);
+        $this->assertNull($member->fresh()->disabled_at);
+    }
+
+    public function test_an_active_jellyfin_stream_counts_in_playback_only_mode(): void
+    {
+        $member = $this->member('Viewer');
+        Http::fake([
+            'jf.local/Users' => Http::response([['Id' => 'viewer', 'Name' => 'viewer']]),
+            'jf.local/Sessions' => Http::response([['UserId' => 'viewer', 'NowPlayingItem' => ['Id' => 'movie']]]),
+        ]);
+        $member->load(['serverAccounts.mediaServer', 'extraUsers.mediaServer']);
+
+        $this->assertEqualsWithDelta(now()->timestamp, app(InactivityActivity::class)->latest(
+            $member, now()->subDays(30)->timestamp, $this->server->id, 'playback'
+        ), 2);
     }
 
     public function test_suspension_applies_across_servers_and_preserves_a_paused_plex_link(): void

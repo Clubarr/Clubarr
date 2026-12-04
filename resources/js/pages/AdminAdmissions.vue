@@ -7,13 +7,14 @@ import NavBadge from '../components/NavBadge.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, records: Object, statuses: Object, status: String,
-    search: String, focused: Boolean, templates: Array, waitingEnabled: Boolean, waitingAutoInvite: Boolean, waitingSettingsUrl: String });
+    search: String, focused: Boolean, templates: Array, waitingEnabled: Boolean, waitingAutoInvite: Boolean, waitingSettingsUrl: String, queueServers: Array, queueServer: Number });
 const page = usePage();
 const applications = computed(() => props.current === 'admin-applications');
 const title = computed(() => applications.value ? 'Applications' : 'Waiting list');
 const target = computed(() => applications.value ? props.urls.adminApplications : props.urls.adminWaitlist);
 const status = ref(props.status);
 const search = ref(props.search);
+const queueServer = ref(props.queueServer ?? '');
 const editor = ref(null);
 const selected = ref(null);
 const action = useForm({ decision: '', template: '', reason: '' });
@@ -26,7 +27,7 @@ watch(() => props.status, value => { status.value = value; });
 watch(() => props.search, value => { search.value = value; });
 
 function filter() {
-    router.get(target.value, { status: status.value, search: search.value || undefined }, { preserveState: true, replace: true });
+    router.get(target.value, { status: status.value, search: search.value || undefined, server: queueServer.value || undefined }, { preserveState: true, replace: true });
 }
 
 function open(record, decision) {
@@ -68,6 +69,7 @@ function remove(record) {
             <form v-else class="settings-form" @submit.prevent="filter">
                 <div class="form-grid">
                     <label>Name or email<input v-model.trim="search" type="search" maxlength="150"></label>
+                    <label v-if="!applications && queueServers?.length">Server<select v-model="queueServer" aria-label="Server"><option value="">All waiting lists</option><option v-for="server in queueServers" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
                     <label>Status<select v-model="status" aria-label="Status" @change="filter"><option value="all">All statuses</option><option v-for="(label, value) in statuses" :key="value" :value="value">{{ label }}</option></select></label>
                 </div>
                 <button class="button secondary"><Search :size="16" /> Search</button>
@@ -77,6 +79,8 @@ function remove(record) {
                     <div class="entry">
                         <h2>{{ record.name }}</h2>
                         <p class="muted">{{ record.email }}<template v-if="record.time"> · {{ record.time }}</template></p>
+                        <p v-if="record.queue">{{ record.queue }}<template v-if="record.returning"> · Returning member</template><template v-if="record.priority"> · Priority</template></p>
+                        <p v-if="record.deliveryFailed" class="request-error">Email delivery failed {{ record.deliveryFailed }}. The place was released.</p>
                         <p v-if="record.package">{{ record.package }}</p>
                         <p v-if="record.servers?.length">Requested servers <strong>{{ record.servers.join(' · ') }}</strong></p>
                         <p v-if="record.message" class="entry-text">{{ record.message }}</p>
@@ -97,7 +101,7 @@ function remove(record) {
                             <Link v-else class="text-link" :href="urls.invitations">Create a template</Link>
                             <button type="button" class="button secondary" @click="open(record, 'decline')">Decline</button>
                         </template>
-                        <button v-if="!applications && waitingEnabled && ['waiting', 'expired'].includes(record.status)" type="button" class="button primary" @click="open(record, 'waitlist')">Invite now</button>
+                        <button v-if="!applications && waitingEnabled && ['waiting', 'review', 'expired'].includes(record.status)" type="button" class="button primary" @click="open(record, 'waitlist')">{{ record.deliveryFailed ? 'Retry invitation' : record.status === 'review' ? 'Approve return' : 'Invite now' }}</button>
                         <button type="button" class="button secondary" :disabled="removal.processing" @click="remove(record)">{{ applications ? 'Delete application' : 'Remove entry' }}</button>
                     </div>
                 </article>
@@ -114,7 +118,7 @@ function remove(record) {
                     <label>Invitation template<select v-model="action.template" aria-label="Invitation template" required><option value="" disabled>Choose a template</option><option v-for="template in templates" :key="template.id" :value="template.id">{{ template.name }}</option></select></label>
                 </template>
                 <p v-if="action.decision === 'renew'">The new link copies the original invitation’s servers, libraries and limits and expires in 14 days.<template v-if="selected?.original"> Original invitation {{ selected.original }}.</template></p>
-                <p v-if="action.decision === 'waitlist'">This sends a 48-hour invitation now, even when the servers are full.</p>
+                <p v-if="action.decision === 'waitlist'">{{ selected?.returning ? 'The invitation restores access to the selected server if there is a free place.' : 'Send an invitation now. A manual invitation can be sent even when the server is full.' }}</p>
                 <label v-if="action.decision === 'decline'">Optional message<textarea v-model.trim="action.reason" maxlength="1000" rows="3"></textarea></label>
                 <ul v-if="action.hasErrors" class="errors" role="alert"><li v-for="(error, name) in action.errors" :key="name">{{ error }}</li></ul>
                 <div class="dialog-actions">

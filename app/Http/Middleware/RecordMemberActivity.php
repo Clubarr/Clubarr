@@ -18,13 +18,13 @@ final class RecordMemberActivity
             && $response->isSuccessful() && ! $request->headers->has('X-Inertia-Partial-Data')
             && ! $request->headers->has('Purpose') && ! $request->headers->has('Sec-Purpose')
             && ($response->headers->has('X-Inertia') || str_starts_with((string) $response->headers->get('Content-Type'), 'text/html'))
-            && (int) app(SiteSettings::class)->get('inactive_days') > 0) {
+            && ((int) app(SiteSettings::class)->get('inactive_days') > 0 || app(SiteSettings::class)->get('inactivity_scope') === 'server')) {
             $now = now();
             $recent = $now->copy()->subHour();
             if ($member->last_portal_activity_at === null || $member->last_portal_activity_at->lte($recent)) {
                 User::whereKey($member->id)->whereNull('disabled_at')
                     ->where(fn ($query) => $query->whereNull('last_portal_activity_at')->orWhere('last_portal_activity_at', '<=', $recent))
-                    ->update(['last_portal_activity_at' => $now, 'inactive_warned_at' => null]);
+                    ->update(['last_portal_activity_at' => $now]);
             }
         }
 

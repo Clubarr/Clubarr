@@ -9,7 +9,7 @@ use Illuminate\Notifications\Notification;
 
 class WaitlistInvitation extends Notification
 {
-    public function __construct(private string $name, private string $link) {}
+    public function __construct(private string $name, private string $link, private int $hours = Waitlist::HOURS) {}
 
     /** @return list<string> */
     public function via(object $notifiable): array
@@ -24,7 +24,7 @@ class WaitlistInvitation extends Notification
         return (new MailMessage)
             ->subject(__('A seat is free on :site', ['site' => $site]))
             ->greeting(__('Hi :name,', ['name' => $this->name]))
-            ->line(__('You were on the waiting list, and now there is room. The invitation is yours for :hours hours; after that it goes to the next in line.', ['hours' => Waitlist::HOURS]))
+            ->line(__('You were on the waiting list, and now there is room. The invitation is yours for :hours hours; after that it goes to the next in line.', ['hours' => $this->hours]))
             ->action(__('Join :site', ['site' => $site]), $this->link);
     }
 }

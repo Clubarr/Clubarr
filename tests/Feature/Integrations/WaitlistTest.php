@@ -15,6 +15,7 @@ use App\Services\Waitlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class WaitlistTest extends TestCase
@@ -37,7 +38,7 @@ class WaitlistTest extends TestCase
         $this->template->assignCode();
         $this->template->save();
         $this->template->mediaServers()->attach($this->server->id, ['library_ids' => json_encode(['lib1'])]);
-        app(SiteSettings::class)->set(['waitlist_template_id' => (string) $this->template->id]);
+        app(SiteSettings::class)->set(['waitlist_template_id' => (string) $this->template->id, 'mail_enabled' => '1']);
     }
 
     private function seatTaken(): ServerAccount
@@ -144,5 +145,60 @@ class WaitlistTest extends TestCase
     {
         app(SiteSettings::class)->set(['waitlist_template_id' => '']);
         $this->get('/waitlist')->assertNotFound();
+    }
+
+    public function test_a_full_server_does_not_hold_up_a_separate_queue_and_each_offer_uses_its_hold_time(): void
+    {
+        $this->seatTaken();
+        $other = MediaServer::create(['type' => ServerType::Emby, 'name' => 'Other', 'url' => 'http://emby.local', 'api_key' => 'k', 'capacity' => 1]);
+        $this->template->mediaServers()->attach($other->id);
+        app(SiteSettings::class)->set(['waitlist_per_server' => '1', 'waitlist_hold_hours' => '24']);
+        $this->post('/waitlist', ['name' => 'First', 'email' => 'first@example.com', 'servers' => [$this->server->id, $other->id]])
+            ->assertRedirect('/waitlist');
+        $this->assertSame(1, app(Waitlist::class)->tick());
+        $this->assertSame('waiting', WaitlistEntry::where('media_server_id', $this->server->id)->sole()->status);
+        $invitation = WaitlistEntry::where('media_server_id', $other->id)->sole()->invitation;
+        $this->assertSame([$other->id], $invitation->mediaServers->modelKeys());
+        $this->assertEqualsWithDelta(now()->addHours(24)->timestamp, $invitation->expires_at->timestamp, 2);
+    }
+
+    public function test_a_failed_email_releases_the_seat_and_an_admin_can_retry(): void
+    {
+        $settings = app(SiteSettings::class);
+        $settings->set(['admin_2fa_required' => '0', 'mail_enabled' => '0']);
+        $entry = app(Waitlist::class)->join('First', 'first@example.com');
+        $this->assertSame(0, app(Waitlist::class)->tick());
+        $this->assertSame('waiting', $entry->fresh()->status);
+        $this->assertNotNull($entry->fresh()->delivery_failed_at);
+        $this->assertSame(0, Waitlist::held($this->server));
+        $settings->set(['mail_enabled' => '1']);
+        $this->actingAs(User::where('is_admin', true)->sole());
+        $this->from('/admin/waitlist-entries')->post('/admin/waitlist-entries/'.$entry->id.'/invite')->assertRedirect('/admin/waitlist-entries');
+        $this->assertSame('invited', $entry->fresh()->status);
+        $this->assertNull($entry->fresh()->delivery_failed_at);
+    }
+
+    public function test_return_requires_a_signed_invitation_and_restores_the_reserved_server(): void
+    {
+        Http::fake(['jf.local/Users/*' => Http::response(['Id' => 'old', 'Policy' => ['IsAdministrator' => false]])]);
+        app(SiteSettings::class)->set(['waitlist_return_mode' => 'priority']);
+        $account = $this->seatTaken();
+        $account->forceFill(['status' => AccountStatus::Disabled, 'inactive_paused_at' => now()])->save();
+        $member = $account->user;
+        $member->forceFill(['disabled_at' => now(), 'inactive_paused_at' => now()])->save();
+        $this->post('/waitlist', ['name' => $member->name, 'email' => $member->email, 'returning' => true, 'servers' => [$this->server->id]])
+            ->assertRedirect('/waitlist?return=1');
+        $entry = WaitlistEntry::sole();
+        $this->assertTrue($entry->priority);
+        $this->assertSame(1, app(Waitlist::class)->tick());
+        $entry->refresh();
+        $this->post('/waitlist/return/'.$entry->id.'?invitation='.$entry->invitation_id)->assertForbidden();
+        $url = URL::temporarySignedRoute('filament.app.waitlist.restore', $entry->invitation->expires_at, ['entry' => $entry->id, 'invitation' => $entry->invitation_id]);
+        $this->studio($url, 'WaitlistReturn')->assertJsonPath('props.server', $this->server->name);
+        $this->post($url)->assertRedirect('/login');
+        $this->assertNull($member->fresh()->disabled_at);
+        $this->assertSame(AccountStatus::Active, $account->fresh()->status);
+        $this->assertSame('joined', $entry->fresh()->status);
+        $this->get($url)->assertNotFound();
     }
 }

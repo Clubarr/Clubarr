@@ -221,12 +221,20 @@ Open **Admin → Integrations** to configure or test the API connections. The sa
 
 Set **Members at most** on a server. Under Settings → Waiting list choose
 the invitation the waiting list copies (its servers, libraries and limits).
-Share `<APP_URL>/waitlist`. With **Automatically invite the next person when
-a place opens** enabled, Clubarr checks every 10 minutes. A suspension frees
-the member's seat once the media server successfully disables their access.
-When all servers in the selected invitation have room, the first person in
-line receives a 48-hour email invitation. The invitation holds the place until
-it is used or expires. Admins can also invite people manually.
+Share `<APP_URL>/waitlist`. In **Management → System → Automation** you can
+use a shared queue or let visitors select separate server queues. Members who
+choose several servers keep each position independently. Existing entries
+keep their original queue. When automatic invitations are enabled, Clubarr
+checks for places every 10 minutes and reserves each offer for 24, 48, or
+72 hours. Disabled servers and servers with a reported outage are skipped.
+Failed email delivery releases the place and appears under **Needs attention**
+and **Admissions → Waiting list**, where an admin can retry it.
+
+Members paused for inactivity can use **Request access again** on the
+sign-in page or My access. Choose regular queue order, priority for returning
+members, or an admin review. The one-time link in the email restores the
+existing account on the selected server. Admins can manually invite a new
+applicant even when capacity has been reached.
 
 ## Mail
 
@@ -308,12 +316,19 @@ account**), so to try a link yourself, sign out, or use a private window.
 
 ## Automation
 
-Under **Admin → Settings → Automation**, set how many inactive days to allow.
-Visits to Clubarr, Jellyfin and Emby account activity, and Silo and Plex
-playback count. Plex needs a matching online server in Tracearr. Clubarr
-skips the pause if it cannot verify activity for a linked account.
-Members receive up to seven days' notice before the pause. Successfully
-paused server accounts release their seats for the waiting list.
+Use **Management → System → Automation** to choose whole-membership pauses
+or separate pauses for each server. A server rule can override the number
+of inactive days, warning days and activity signal. Choose media and portal
+activity, playback history only, or Clubarr logins and visits. Plex playback
+needs a matching online server in Tracearr. When a linked account cannot be
+verified, the decision waits for data.
+
+**Preview** shows pending decisions and their reasons. **Preview only** sends
+no warnings and pauses no accounts. **Approve pauses here** sends warnings
+on schedule and requires an administrator to approve a pause. Group and
+member exceptions protect access, and an administrator can give a member or
+one server account extra time. Successfully paused server accounts release
+their seats for the waiting list.
 
 The separate expiry setting removes media accounts a set number of days
 after access ends. Both checks run daily at 05:13. Set either to 0 to turn

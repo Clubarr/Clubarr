@@ -6,6 +6,7 @@ use App\MediaServers\Data\PlexIdentity;
 use App\MediaServers\Data\RemoteUser;
 use App\Models\Invitation;
 use App\Models\User;
+use App\Models\WaitlistEntry;
 use App\Notifications\InvitationUsed;
 use App\Notifications\Welcome;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +127,10 @@ class Redeemer
     public static function checkSeats(Invitation $invitation, ?User $existing): void
     {
         if ($invitation->from_waitlist) {
+            if (WaitlistEntry::where('invitation_id', $invitation->id)->whereNotNull('returning_user_id')->exists()) {
+                throw new InvitationProblem(__('Use the return link sent by email to restore this account.'));
+            }
+
             return;
         }
         $have = $existing?->serverAccounts()->pluck('media_server_id')->all() ?? [];
