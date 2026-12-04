@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.20.0-beta
+
 - Show playback and request actions per destination in the catalogue, and add progress, deadlines and watch links to recent requests on the member home page.
 - Show live playback and bitrate in Management, add an admin request and import queue, and explain request access per server on member accounts.
 - Show library confirmation for queued wishes and link directly to posting, moderation and settings from Club.
