@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.19.0-beta
+
+- Show catalogue and request history errors in their own sections with separate retry buttons.
+- Mark films and complete series already in the selected Radarr or Sonarr library as available and let members request missing episodes for partially available series.
+
 ## 0.18.0-beta
 
 - Show film and series posters in the Radarr and Sonarr request catalogues.
