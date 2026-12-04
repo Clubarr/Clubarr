@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rebuild the member home page: a hero with the title to resume, posters and progress for continue watching, server cards that show their state at a glance, and an animated weekly request quota. Sections fade in as they are reached, and everything holds still for members who ask for reduced motion.
+
 ## 0.22.0-beta
 
 - Use one shared request pipeline with Radarr for films and Sonarr for series, or Seerr for both. Show links to accessible media libraries and let members with quota start a request from a wish.

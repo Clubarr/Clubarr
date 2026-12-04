@@ -165,7 +165,7 @@ class MemberHistory
             'top' => Watching::summarize($plays, 365)['titles'][0]['title'] ?? null];
     }
 
-    /** @return list<array{key: string, title: string, year: int|null, server: string, percent: int, watch: string}> */
+    /** @return list<array{key: string, title: string, year: int|null, server: string, percent: int, watch: string, poster: string}> */
     public function resume(User $user, int $limit = 12): array
     {
         if (! $user->hasActiveAccess()) {
@@ -177,8 +177,10 @@ class MemberHistory
             ->take($limit)->values()->all();
         $registered = app(NewOnServers::class)->registerRows($rows);
 
+        // The poster goes through Clubarr (/posters/s/{key}), so the browser never calls a media server.
         return array_map(fn (array $out, array $row) => $out + [
             'percent' => max(0, min(100, (int) $row['percent'])), 'watch' => $servers[$row['server_id']]->mediaServer->watchUrl(),
+            'poster' => route('filament.app.server-poster', ['key' => $out['key']]),
         ], $registered, $rows);
     }
 
