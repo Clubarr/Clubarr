@@ -209,4 +209,28 @@ class FrontPageAndRolesTest extends TestCase
         $made = Invitation::where('is_template', false)->sole();
         $this->assertSame([[$second->id], 30], [$made->mediaServers->pluck('id')->all(), $made->access_days]);
     }
+
+    public function test_public_applicants_choose_servers_without_an_application_package(): void
+    {
+        Notification::fake();
+        $silo = MediaServer::create(['type' => ServerType::Silo, 'name' => 'Silo', 'url' => 'http://silo.local', 'api_key' => 'k']);
+        $hidden = MediaServer::create(['type' => ServerType::Emby, 'name' => 'Hidden', 'url' => 'http://emby.local', 'api_key' => 'k', 'is_enabled' => false]);
+        app(SiteSettings::class)->set(['apply_enabled' => '1']);
+
+        $this->studio('/apply', 'PublicRegistration')->assertJsonCount(2, 'props.servers')->assertJsonPath('props.packages', []);
+        $details = ['name' => 'Sam', 'email' => 'sam@example.com'];
+        $this->post('/apply', $details)->assertSessionHasErrors('servers');
+        $this->post('/apply', $details + ['servers' => [$hidden->id]])->assertSessionHasErrors('servers.0');
+        $this->post('/apply', $details + ['servers' => [$silo->id]])->assertRedirect('/apply');
+
+        $this->actingAs($this->admin);
+        $application = AccessRequest::sole();
+        $this->assertSame([$silo->id], $application->server_ids);
+        $this->studio('/admin/access-requests', 'AdminAdmissions')->assertJsonPath('props.records.data.0.servers', ['Silo']);
+        [$template] = app(InvitationMaker::class)->create(['label' => 'Both'], [
+            $silo->id => ['library_ids' => null], $this->server->id => ['library_ids' => null],
+        ], $this->admin, template: true);
+        app(Applications::class)->approve($application, $template);
+        $this->assertSame([$silo->id], $application->fresh()->invitation->mediaServers->modelKeys());
+    }
 }

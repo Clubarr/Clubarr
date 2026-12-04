@@ -19,10 +19,11 @@ use App\Http\Controllers\StudioController;
 use App\Http\Middleware\ApplySiteLocale;
 use App\Http\Middleware\EnsureActiveMember;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RecordMemberActivity;
 use App\Http\Middleware\ShowLandingPage;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveMember::class, ApplySiteLocale::class, HandleInertiaRequests::class])
+Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveMember::class, ApplySiteLocale::class, HandleInertiaRequests::class, RecordMemberActivity::class])
     ->name('filament.app.')
     ->group(function () {
         Route::get('/find', [StudioController::class, 'library'])->middleware('throttle:30,1,studio-library')->name('studio.find');

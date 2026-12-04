@@ -14,6 +14,7 @@ use App\Notifications\InvitationLink;
 use App\Notifications\MemberNote;
 use App\Services\InvitationMaker;
 use App\Services\SiteSettings;
+use App\Services\Waitlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
@@ -54,16 +55,38 @@ class AutomationTest extends TestCase
         app(SiteSettings::class)->set(['inactive_days' => '30']);
         $idle = $this->member('Idle', ['last_seen_at' => now()->subDays(40), 'created_at' => now()->subDays(90)]);
         $busy = $this->member('Busy', ['last_seen_at' => now()->subDay(), 'created_at' => now()->subDays(90)]);
+        $returning = $this->member('Returning', ['last_seen_at' => now()->subDays(40), 'created_at' => now()->subDays(90)]);
+        $unverified = $this->member('Unverified', ['created_at' => now()->subDays(90), 'inactive_warned_at' => now()->subDays(10)]);
+        Http::fake(['jf.local/Users' => Http::response([
+            ['Id' => 'idle', 'Name' => 'idle'], ['Id' => 'returning', 'Name' => 'returning'],
+        ])]);
 
         Artisan::call('clubarr:housekeeping');
         Notification::assertSentTo($idle, MemberNote::class);
         $this->assertNull($idle->fresh()->disabled_at);
         Notification::assertNotSentTo($busy, MemberNote::class);
 
+        $this->server->update(['capacity' => 4]);
+        [$waitlistInvite] = app(InvitationMaker::class)->create(['label' => 'Waiting list'], [
+            $this->server->id => ['library_ids' => null],
+        ], $this->admin);
+        app(SiteSettings::class)->set(['waitlist_template_id' => (string) $waitlistInvite->id]);
+        $waiting = app(Waitlist::class)->join('Guest', 'guest@example.com');
+        $this->assertSame(0, app(Waitlist::class)->tick());
+
         $this->travel(7)->days();
+        $this->actingAs($returning)->get('/my-access')->assertOk();
+        $this->assertNotNull($returning->fresh()->last_portal_activity_at);
         Artisan::call('clubarr:housekeeping');
         $this->assertNotNull($idle->fresh()->disabled_at);
+        $this->assertNotNull($idle->fresh()->inactive_paused_at);
         $this->assertNull($busy->fresh()->disabled_at);
+        $this->assertNull($returning->fresh()->disabled_at);
+        $this->assertNull($returning->fresh()->inactive_warned_at);
+        $this->assertNull($unverified->fresh()->disabled_at);
+        $this->assertSame(3, $this->server->seatsTaken());
+        $this->assertSame(1, app(Waitlist::class)->tick());
+        $this->assertSame('invited', $waiting->fresh()->status);
     }
 
     public function test_server_users_are_deleted_the_set_days_after_access_ended_and_the_account_stays(): void

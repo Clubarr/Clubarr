@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Let applicants choose one, several or all active servers, with or without a configured package.
+- Count Clubarr visits and verified media activity before automatically pausing inactive members and freeing seats.
+- Align the Appearance, front page and settings layouts and improve public sign-in and form controls on narrow screens.
+
 ## 0.23.0-beta
 
 - Rebuild Requests to match: the weekly quota as a ring in the page header, catalogue results as a poster grid with their availability, request history as cards that show progress at a glance, and placeholder cards while a search runs.

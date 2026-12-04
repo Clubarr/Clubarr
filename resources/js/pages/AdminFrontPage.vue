@@ -51,12 +51,13 @@ function save() {
         <header class="page-header"><h1>Front page</h1><a v-if="enabled || siteOpensAt || applicationsOpenAt" class="button secondary" :href="publicUrl" target="_blank" rel="noopener">Open public address</a></header>
         <AdminWebsiteNav :sections="sections" :current="current" />
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
-        <form class="settings-form" @submit.prevent="save">
-            <section class="surface section settings-form">
+        <form class="settings-form front-editor" @submit.prevent="save">
+            <section class="surface section settings-form front-visibility">
+                <h2>Visibility</h2>
                 <label class="checkbox-label"><input v-model="form.landing_enabled" type="checkbox"> Show a front page to visitors</label>
                 <label class="checkbox-label"><input v-model="form.landing_posters" type="checkbox"> Allow public posters from media servers</label>
             </section>
-            <section class="surface section settings-form">
+            <section class="surface section settings-form front-schedule">
                 <h2>Opening countdowns</h2>
                 <div class="form-grid">
                     <label>Site opens<input v-model="form.landing_opens_at" type="datetime-local"></label>
@@ -136,3 +137,12 @@ function save() {
         </form>
     </AppShell>
 </template>
+
+<style scoped>
+.front-editor { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; gap: 1rem; }
+.front-editor > .settings-form, .front-editor > .section > .settings-form { max-width: none; }
+.front-editor > :not(.front-visibility, .front-schedule) { grid-column: 1 / -1; }
+@media (max-width: 62rem) {
+    .front-editor { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

@@ -1,6 +1,6 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3';
-import { KeyRound } from 'lucide-vue-next';
+import { KeyRound, UserPlus } from 'lucide-vue-next';
 import PublicShell from '../components/PublicShell.vue';
 
 const props = defineProps({ admin: Boolean, challenge: Boolean, storeUrl: String, verifyUrl: String, cancelUrl: String, resetUrl: String, applyUrl: String, sso: Object, error: String, notice: String });
@@ -52,8 +52,11 @@ function toggleRecovery() {
                 <button class="button primary" :disabled="credentials.processing">Sign in</button>
                 <a class="text-link" :href="resetUrl">Forgot your Clubarr password?</a>
             </form>
-            <p v-if="applyUrl"><a class="text-link" :href="applyUrl">Apply to join</a></p>
-            <details v-if="!admin">
+            <div v-if="applyUrl" class="sign-in-apply">
+                <p>New to the club?</p>
+                <a class="button secondary" :href="applyUrl"><UserPlus :size="16" aria-hidden="true" /> Apply to join</a>
+            </div>
+            <details v-if="!admin" class="media-password">
                 <summary>Forgot your media server password?</summary>
                 <p class="muted">Sign in to Clubarr, open My access, then choose New password on the media server.</p>
             </details>
@@ -62,5 +65,9 @@ function toggleRecovery() {
 </template>
 
 <style scoped>
+.sign-in-apply { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.media-password { margin-top: .9rem; }
+.media-password summary { cursor: pointer; color: var(--quiet); font-size: .85rem; }
+.media-password p { margin-top: .45rem; }
 .public-form .remember-login { display: flex; align-items: center; gap: .45rem; }
 </style>

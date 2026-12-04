@@ -42,6 +42,8 @@ use SensitiveParameter;
  * @property bool $digest
  * @property Carbon|null $digest_sent_at
  * @property Carbon|null $last_seen_at
+ * @property Carbon|null $last_portal_activity_at
+ * @property Carbon|null $inactive_paused_at
  * @property Carbon|null $inactive_warned_at
  * @property string|null $oidc_sub
  * @property bool $seerr_access
@@ -82,6 +84,8 @@ class User extends Authenticatable
             'seerr_access' => 'boolean',
             'digest_sent_at' => 'datetime',
             'last_seen_at' => 'datetime',
+            'last_portal_activity_at' => 'datetime',
+            'inactive_paused_at' => 'datetime',
             'inactive_warned_at' => 'datetime',
         ];
     }

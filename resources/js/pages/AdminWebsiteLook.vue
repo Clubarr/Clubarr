@@ -1,6 +1,6 @@
 <script setup>
 import { useForm, usePage } from '@inertiajs/vue3';
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import AdminWebsiteNav from '../components/AdminWebsiteNav.vue';
 
@@ -8,6 +8,8 @@ const props = defineProps({ site: Object, viewer: Object, urls: Object, current:
     fonts: Array, pictures: Array, logo: String, icon: String, saveUrl: String, assetUrls: Object });
 const page = usePage();
 const form = useForm({ ...props.settings });
+const themeAccents = { foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' };
+const accent = computed(() => /^#[0-9a-f]{6}$/i.test(form.brand_color) ? form.brand_color : themeAccents[form.theme]);
 const uploads = { logo: useForm({ file: null }), icon: useForm({ file: null }) };
 const removal = useForm({});
 watch(() => props.settings, value => {
@@ -34,21 +36,28 @@ function remove(asset) {
 
 <template>
     <AppShell title="Appearance" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <h1>Appearance</h1>
+        <header class="page-header"><h1>Appearance</h1></header>
         <AdminWebsiteNav :sections="sections" :current="current" />
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
-        <form class="settings-form" @submit.prevent="save">
+        <form class="appearance-layout" @submit.prevent="save">
             <section class="surface section settings-form">
                 <h2>Theme</h2>
                 <div class="form-grid">
                     <label>Theme<select v-model="form.theme" aria-label="Theme" required><option v-for="(label, value) in themes" :key="value" :value="value">{{ label }}</option></select></label>
                     <label>Font<select v-model="form.font" aria-label="Font"><option value="">Theme default</option><option v-for="font in fonts" :key="font">{{ font }}</option></select></label>
-                    <label>Accent colour<input v-model.trim="form.brand_color" placeholder="#e7ae54" maxlength="7" pattern="#[0-9a-fA-F]{6}"></label>
+                    <div class="accent-setting">
+                        <label for="accent-code">Accent colour</label>
+                        <div class="accent-input">
+                            <input type="color" :value="accent" aria-label="Pick accent colour" @input="form.brand_color = $event.target.value">
+                            <input id="accent-code" v-model.trim="form.brand_color" :placeholder="themeAccents[form.theme]" maxlength="7" pattern="#[0-9a-fA-F]{6}">
+                        </div>
+                        <button v-if="form.brand_color" class="button secondary" type="button" @click="form.brand_color = ''">Use theme colour</button>
+                    </div>
                 </div>
                 <label class="checkbox-label"><input v-model="form.animations" type="checkbox"> Enable animations</label>
             </section>
             <section class="surface section settings-form">
-                <h2>Sign-in background</h2>
+                <h2>Public page background</h2>
                 <label>Background<select v-model="form.bg_mode" aria-label="Background"><option value="theme">Theme default</option><option value="image">Picture</option><option value="posters">Server posters</option><option value="gradient">Two colours</option></select></label>
                 <label v-if="form.bg_mode === 'image'">Picture<select v-model="form.bg_image" aria-label="Picture" required><option value="">Choose a picture</option><option v-for="image in pictures" :key="image.key" :value="image.key">{{ image.name }}</option></select></label>
                 <div v-if="form.bg_mode === 'gradient'" class="form-grid">
@@ -57,12 +66,12 @@ function remove(asset) {
                 </div>
                 <label class="checkbox-label"><input v-model="form.bg_everywhere" type="checkbox"> Also use this background on invitations, applications and the waiting list</label>
             </section>
-            <section class="surface section settings-form">
+            <section class="surface section settings-form wide-setting">
                 <h2>Custom CSS</h2>
                 <label>Stylesheet<textarea v-model="form.custom_css" rows="8" maxlength="20000"></textarea></label>
             </section>
-            <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
-            <button type="submit" class="button primary" :disabled="form.processing">Save appearance</button>
+            <ul v-if="form.hasErrors" class="errors wide-setting" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
+            <div class="wide-setting"><button type="submit" class="button primary" :disabled="form.processing">Save appearance</button></div>
         </form>
         <section class="surface section">
             <h2>Logo and app icon</h2>
@@ -84,5 +93,11 @@ function remove(asset) {
 </template>
 
 <style scoped>
+.appearance-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; }
+.appearance-layout > .settings-form { max-width: none; align-content: start; }
+.wide-setting { grid-column: 1 / -1; }
+.accent-setting { grid-column: 1 / -1; display: grid; gap: .35rem; justify-items: start; }
+.accent-input { display: grid; grid-template-columns: 2.75rem minmax(0, 10rem); gap: .5rem; }
+.accent-input input[type="color"] { height: 100%; padding: .25rem; cursor: pointer; }
 .asset-grid img { max-width: 100%; max-height: 5rem; object-fit: contain; justify-self: start; }
 </style>

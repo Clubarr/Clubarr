@@ -22,10 +22,10 @@ final class Theme
     public static function options(): array
     {
         return [
-            'streaming' => __('Streaming: dark, posters in the background, glass cards'),
-            'midnight' => __('Midnight: navy cards and bold colours'),
-            'classic' => __('Classic: light or dark, plain'),
-            'foyer' => __('Foyer: graphite and a warm light, calm tables (Clubarr\'s own)'),
+            'streaming' => __('Streaming'),
+            'midnight' => __('Midnight'),
+            'classic' => __('Classic'),
+            'foyer' => __('Foyer'),
         ];
     }
 

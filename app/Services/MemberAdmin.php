@@ -14,11 +14,11 @@ class MemberAdmin
     public function __construct(private AccessManager $access, private DiscordSync $discord) {}
 
     /** @return list<string> */
-    public function disable(User $user): array
+    public function disable(User $user, bool $inactivity = false): array
     {
-        $user->forceFill(['disabled_at' => now()])->save();
+        $user->forceFill(['disabled_at' => now(), 'inactive_paused_at' => $inactivity ? now() : $user->inactive_paused_at])->save();
         Audit::log('member.disabled', $user);
-        $failed = $this->access->disableAll($user, 'disabled by admin');
+        $failed = $this->access->disableAll($user, $inactivity ? 'inactivity' : 'disabled by admin');
         $this->discord->sync($user);
 
         return $failed;
@@ -27,7 +27,7 @@ class MemberAdmin
     /** @return list<string> */
     public function enable(User $user): array
     {
-        $user->forceFill(['disabled_at' => null])->save();
+        $user->forceFill(['disabled_at' => null, 'inactive_paused_at' => null, 'inactive_warned_at' => null])->save();
         Audit::log('member.enabled', $user);
         $failed = $user->hasAccessExpired() ? [] : $this->access->enableAll($user);
         $this->discord->sync($user);

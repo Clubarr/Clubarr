@@ -77,7 +77,8 @@ function remove(record) {
                     <div class="entry">
                         <h2>{{ record.name }}</h2>
                         <p class="muted">{{ record.email }}<template v-if="record.time"> · {{ record.time }}</template></p>
-                        <p v-if="record.package || record.servers?.length">{{ [record.package, ...(record.servers ?? [])].filter(Boolean).join(' · ') }}</p>
+                        <p v-if="record.package">{{ record.package }}</p>
+                        <p v-if="record.servers?.length">Requested servers <strong>{{ record.servers.join(' · ') }}</strong></p>
                         <p v-if="record.message" class="entry-text">{{ record.message }}</p>
                         <dl v-if="record.answers?.length" class="answers">
                             <div v-for="(answer, index) in record.answers" :key="index"><dt>{{ answer.q }}</dt><dd class="entry-text">{{ answer.a }}</dd></div>

@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Models\AccessRequest;
 use App\Models\Invitation;
+use App\Models\MediaServer;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\PlainNote;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -29,6 +32,13 @@ class Applications
         return app(SiteSettings::class)->get('apply_enabled') === '1';
     }
 
+    /** @return Collection<int, MediaServer> */
+    public static function servers(?Invitation $template = null): Collection
+    {
+        return ($template === null ? MediaServer::query()->where('is_enabled', true)->get() : $template->mediaServers
+            ->filter(fn (MediaServer $server) => $server->is_enabled))->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
+    }
+
     /**
      * What applicants can choose from: the admin's packages, each made from a
      * template, with the template's servers (they may leave some out).
@@ -45,7 +55,7 @@ class Applications
         $out = [];
         foreach ($rows as $row) {
             $template = $templates->get((int) ($row['template_id'] ?? 0));
-            if ($template !== null && filled($row['label'] ?? null)) {
+            if ($template !== null && filled($row['label'] ?? null) && self::servers($template)->isNotEmpty()) {
                 $out[] = ['label' => mb_substr((string) $row['label'], 0, 80), 'description' => mb_substr((string) ($row['description'] ?? ''), 0, 300), 'template' => $template];
             }
         }
@@ -65,7 +75,7 @@ class Applications
      * Stores an application; the same answer whether the email is known or not.
      *
      * @param  array<int, mixed>  $answers  by the number of the question
-     * @param  list<int>  $serverIds  the package's servers they want (empty: all of them)
+     * @param  list<int>  $serverIds  the offered servers they want
      */
     public function apply(string $name, string $email, ?string $message, array $answers = [], ?int $package = null, array $serverIds = []): void
     {
@@ -76,11 +86,13 @@ class Applications
         $request = new AccessRequest(['name' => mb_substr(trim($name), 0, 100), 'email' => $email, 'message' => filled($message) ? mb_substr(trim((string) $message), 0, 1000) : null]);
         $chosen = $package !== null ? (self::packages()[$package] ?? null) : null;
         if ($chosen !== null) {
-            $offered = $chosen['template']->mediaServers->pluck('id')->all();
-            $wanted = array_values(array_intersect($offered, array_map('intval', $serverIds)));
             $request->package = $chosen['label'];
             $request->template_id = $chosen['template']->id;
-            $request->server_ids = $wanted !== [] && count($wanted) < count($offered) ? $wanted : null;
+        }
+        $offered = self::servers($chosen['template'] ?? null)->pluck('id')->all();
+        $wanted = array_values(array_intersect($offered, $serverIds));
+        if ($wanted !== [] || count($offered) === 1) {
+            $request->server_ids = $wanted ?: $offered;
         }
         $request->answers = collect(self::questions())->map(fn (string $q, int $i) => ['q' => $q, 'a' => mb_substr(trim((string) ($answers[$i] ?? '')), 0, 1000)])->all() ?: null;
         $request->save();
@@ -146,9 +158,14 @@ class Applications
         }
         $maker = app(InvitationMaker::class);
         [$settings, $pivot] = $maker->setupOf($template);
-        // Only the servers they asked for, when they left some out (and the template has them).
-        if ($request->server_ids !== null && $request->template_id === $template->id) {
-            $pivot = array_intersect_key($pivot, array_flip($request->server_ids)) ?: $pivot;
+        if ($request->server_ids !== null) {
+            $offered = self::servers($template)->pluck('id')->all();
+            if (array_diff($request->server_ids, $offered) !== []) {
+                throw ValidationException::withMessages([
+                    'template' => __('Choose a template that includes every server requested. A requested server may have been disabled.'),
+                ]);
+            }
+            $pivot = array_intersect_key($pivot, array_flip($request->server_ids));
         }
         $by = Auth::user() instanceof User ? Auth::user() : null;
         [$invitation, $code] = $maker->create(['label' => $request->name, 'max_uses' => 1, 'expires_at' => now()->addDays(14)] + $settings, $pivot, $by);

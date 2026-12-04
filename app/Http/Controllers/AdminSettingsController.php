@@ -229,7 +229,7 @@ final class AdminSettingsController
                 ]),
             ],
             'automation' => [$group('Access and data retention', [
-                $number('inactive_days', 'Pause inactive members after (days)', 3650, 'Members receive a notice a week before. Plex requires Tracearr watch history. Set to 0 to disable.'),
+                $number('inactive_days', 'Pause inactive members after (days)', 3650, 'Streaming, recent media account activity and visits to Clubarr keep access active. Members get up to seven days’ notice. Plex needs a matching online server in Tracearr. Set to 0 to turn off automatic pauses.'),
                 $number('cleanup_days', 'Remove server access after expiry (days)', 3650, 'The Clubarr account remains. Set to 0 to disable.'),
                 $number('retention_log_days', 'Audit log retention (days)', 3650, $retention),
                 $number('retention_invitations_days', 'Expired and used invitations retention (days)', 3650, $retention),

@@ -39,7 +39,7 @@ function move(index, offset) {
         <AdminSectionNav :links="tabs" :current="tab" label="Settings sections" />
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <AdminBackup v-if="tab === 'backup'" :backup="backup" />
-        <form v-else class="settings-form" @submit.prevent="save">
+        <form v-else class="settings-form settings-layout" @submit.prevent="save">
             <section v-for="group in groups" :key="group.title" class="surface section settings-form">
                 <h2>{{ group.title }}</h2>
                 <p v-if="group.help" class="muted">{{ group.help }}</p>
@@ -51,7 +51,7 @@ function move(index, offset) {
             </section>
             <section v-if="tab === 'invites'" class="surface section settings-form">
                 <h2>Choices for applicants</h2>
-                <p class="muted">Each choice uses the servers, libraries and limits of its invitation template.</p>
+                <p class="muted">By default, applicants choose from all active servers. Add choices to offer access packages with specific servers, libraries and limits.</p>
                 <fieldset v-for="(row, index) in form.apply_packages" :key="index" class="settings-form package">
                     <legend>{{ row.label || 'Application choice' }}</legend>
                     <label>Name <input v-model="row.label" required maxlength="80"></label>
@@ -71,7 +71,7 @@ function move(index, offset) {
                 <button class="button secondary" type="button" :disabled="form.apply_packages.length >= 10 || !Object.keys(templates).length"
                     @click="form.apply_packages.push({ label: '', template_id: '', description: '' })">Add a choice</button>
             </section>
-            <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
+            <ul v-if="form.hasErrors" class="errors settings-errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
             <button class="button primary" :disabled="form.processing">Save settings</button>
         </form>
     </AppShell>
@@ -80,4 +80,7 @@ function move(index, offset) {
 <style scoped>
 .package { border: 1px solid var(--line); padding: .8rem; border-radius: .7rem; min-width: 0; }
 .settings-form .section { margin-bottom: 0; }
+.settings-layout { max-width: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); align-items: start; gap: 1rem; }
+.settings-layout > .section { max-width: none; }
+.settings-layout > :is(button, .settings-errors) { grid-column: 1 / -1; }
 </style>

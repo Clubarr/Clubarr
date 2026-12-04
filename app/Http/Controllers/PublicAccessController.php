@@ -29,6 +29,10 @@ final class PublicAccessController
             return redirect(url('/').'#opening-times');
         }
         abort_unless(Applications::enabled(), 404);
+        $packages = Applications::packages();
+        $serverDetails = static fn (MediaServer $server) => [
+            'id' => $server->id, 'name' => $server->name, 'type' => $server->type->label(),
+        ];
 
         return Inertia::render('PublicRegistration', [
             'kind' => 'application',
@@ -39,10 +43,9 @@ final class PublicAccessController
             'packages' => array_map(static fn (array $package) => [
                 'label' => $package['label'],
                 'description' => $package['description'],
-                'servers' => $package['template']->mediaServers->map(static fn (MediaServer $server) => [
-                    'id' => $server->id, 'name' => $server->name, 'type' => $server->type->label(),
-                ]),
-            ], Applications::packages()),
+                'servers' => Applications::servers($package['template'])->map($serverDetails),
+            ], $packages),
+            'servers' => $packages === [] ? Applications::servers()->map($serverDetails) : [],
         ]);
     }
 
@@ -57,7 +60,8 @@ final class PublicAccessController
         }
         $packageId = $request->input('package');
         $package = is_numeric($packageId) ? ($packages[(int) $packageId] ?? null) : null;
-        $serverIds = $package === null ? [] : $package['template']->mediaServers->pluck('id')->all();
+        $serverIds = $package !== null || $packages === []
+            ? Applications::servers($package['template'] ?? null)->pluck('id')->all() : [];
         $data = $request->validate(self::CONTACT_RULES + $answers + [
             'answers' => ['nullable', 'array', 'max:5'],
             'message' => ['nullable', 'string', 'max:1000'],
@@ -82,7 +86,7 @@ final class PublicAccessController
         return Inertia::render('PublicRegistration', [
             'kind' => 'waitlist', 'storeUrl' => route('filament.app.waitlist.store'), 'hours' => Waitlist::HOURS,
             'signInUrl' => route('filament.app.auth.login'), 'mailEnabled' => $settings->get('mail_enabled') === '1',
-            'packages' => [], 'questions' => [],
+            'packages' => [], 'questions' => [], 'servers' => [],
         ]);
     }
 

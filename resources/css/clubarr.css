@@ -70,7 +70,8 @@ h3 { font-size: 1.13rem; }
 .inline { display: flex; flex-wrap: wrap; gap: .55rem; }
 .inline input { flex: 1 1 12rem; }
 input, select { min-width: 0; padding: .55rem .65rem; border: 1px solid var(--quiet); background: var(--base); color: var(--foreground); border-radius: .55rem; }
-input:not([type=checkbox]), select { width: 100%; }
+input:not([type=checkbox], [type=radio]), select { width: 100%; }
+input:is([type=checkbox], [type=radio]) { flex: none; accent-color: var(--accent); }
 .search { max-width: 29rem; margin-bottom: 1rem; }
 .share label { display: block; margin-bottom: .6rem; font-weight: 700; }
 .table-wrap { overflow-x: auto; }
@@ -145,6 +146,11 @@ td:last-child { text-align: right; }
 .episode-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .45rem; border: 1px solid var(--line); border-radius: .65rem; max-height: 9rem; overflow: auto; }
 .editor .episode-picker label { display: flex; align-items: center; gap: .4rem; }
 textarea { font: inherit; padding: .55rem .65rem; border: 1px solid var(--quiet); background: var(--base); color: var(--foreground); border-radius: .55rem; resize: vertical; }
+
+@media (max-width: 550px) {
+    .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .dialog-actions { flex-wrap: wrap; }
+}
 
 .access-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem .85rem; margin: .2rem 0 .45rem; font-size: .88rem; }
 .access-details dt { color: var(--quiet); }

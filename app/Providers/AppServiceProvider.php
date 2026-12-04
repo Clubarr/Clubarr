@@ -57,7 +57,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(Login::class, function (Login $event) {
             if ($event->user instanceof User) {
-                $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
+                $event->user->forceFill(['last_login_at' => now(), 'inactive_warned_at' => null])->saveQuietly();
                 LoginGuard::signedIn($event->user);
             }
         });

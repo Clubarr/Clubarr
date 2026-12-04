@@ -305,11 +305,16 @@ account**), so to try a link yourself, sign out, or use a private window.
 
 ## Automation
 
-Admin → Settings → Automation: **inactive members** (nothing watched for
-the days set: a mail a week before, then paused; last watched comes from
-Jellyfin/Emby, or Tracearr, which is needed for Plex) and **after access
-ends** (delete their users on the servers after the days set). Both run
-daily at 05:13; 0 turns them off. Servers are synced every 15 minutes.
+Under **Admin → Settings → Automation**, set how many inactive days to allow.
+Visits to Clubarr, Jellyfin and Emby account activity, and Silo and Plex
+playback count. Plex needs a matching online server in Tracearr. Clubarr
+skips the pause if it cannot verify activity for a linked account.
+Members receive up to seven days' notice before the pause. Successfully
+paused server accounts release their seats for the waiting list.
+
+The separate expiry setting removes media accounts a set number of days
+after access ends. Both checks run daily at 05:13. Set either to 0 to turn
+it off. Servers are synced every 15 minutes.
 
 **Old data** is removed every night after the days set (0 keeps it): the
 log (365), invitations that ended or were used up (90; never templates),
@@ -337,12 +342,12 @@ sign out everywhere else.
 
 ## Applications
 
-Settings → Invitations → Apply to join: open the public `/apply` page and
-choose the template an approved application's invitation copies, the
-choices applicants pick from (each made from a template; they may leave out
-servers), and your own questions (one per line, at most 5). The
-sign-in page then shows "Apply to join". Applications are under
-Admin → Applications.
+Enable the public `/apply` page under **Settings → Invitations**. Applicants
+can select one, several, or all active media servers. Optional packages
+limit the choices to the servers in the selected invitation template.
+Add your own questions in Settings, up to five. Review the selection in
+**Admin → Admissions** and approve it with a template that includes every
+requested server. The resulting invitation includes the selected servers.
 
 ## Single sign-on
 

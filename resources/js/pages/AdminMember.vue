@@ -75,6 +75,8 @@ function removeAccess(url, message) {
             <ul class="lines">
                 <li><span>Joined</span><strong>{{ member.joined }}</strong></li>
                 <li v-if="member.lastSignIn"><span>Last sign-in</span><strong>{{ member.lastSignIn }}</strong></li>
+                <li v-if="member.lastPortalActivity"><span>Last visit to Clubarr</span><strong>{{ member.lastPortalActivity }}</strong></li>
+                <li v-if="member.inactivePausedAt"><span>Paused for inactivity</span><strong>{{ member.inactivePausedAt }}</strong></li>
                 <li v-if="member.lastWatched"><span>Last watched</span><strong>{{ member.lastWatched }}</strong></li>
                 <li v-if="source"><span>Invitation</span><Link class="text-link" :href="source.url">{{ source.name }}{{ source.creator ? ' · ' + source.creator : '' }}</Link></li>
                 <li v-if="member.groupNames.length"><span>Groups</span><strong>{{ member.groupNames.join(', ') }}</strong></li>

@@ -52,6 +52,8 @@ final class AdminMemberController
                 'ends' => $member->access_expires_at?->format('Y-m-d\TH:i'),
                 'disabled' => $member->disabled_at !== null,
                 'lastSignIn' => $member->last_login_at?->diffForHumans(),
+                'lastPortalActivity' => $member->last_portal_activity_at?->diffForHumans(),
+                'inactivePausedAt' => $member->inactive_paused_at?->diffForHumans(),
                 'groups' => $member->groups->modelKeys(),
                 'groupNames' => $member->groups->pluck('name'),
                 'joined' => $member->created_at->translatedFormat('j M Y'),

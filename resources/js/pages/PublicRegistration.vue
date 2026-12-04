@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, ClipboardList, Mail, Ticket } from 'lucid
 import { computed, nextTick, ref, watch } from 'vue';
 import PublicShell from '../components/PublicShell.vue';
 
-const props = defineProps({ kind: String, storeUrl: String, signInUrl: String, mailEnabled: Boolean, packages: Array, questions: Array, hours: Number });
+const props = defineProps({ kind: String, storeUrl: String, signInUrl: String, mailEnabled: Boolean, packages: Array, servers: Array, questions: Array, hours: Number });
 const page = usePage();
 const application = computed(() => props.kind === 'application');
 const done = computed(() => page.flash.registrationComplete);
@@ -14,14 +14,21 @@ const formElement = ref(null);
 const submissionError = ref('');
 const form = useForm({ name: '', email: '', website: '', package: null, servers: [], answers: props.questions.map(() => ''), message: '' });
 const selected = computed(() => form.package === null ? null : props.packages[form.package]);
+const offered = computed(() => selected.value?.servers ?? props.servers);
+const allSelected = computed(() => offered.value.length > 0 && form.servers.length === offered.value.length);
 const serverError = computed(() => Object.entries(form.errors).find(([key]) => key === 'servers' || key.startsWith('servers.'))?.[1]);
 const otherErrors = computed(() => Object.entries(form.errors).filter(([key]) =>
     !['name', 'email', 'package', 'message', 'servers'].includes(key) && !key.startsWith('servers.') && !/^answers\.\d+$/.test(key)));
 
-watch(selected, entry => {
-    form.servers = entry?.servers.map(server => server.id) ?? [];
+watch(offered, servers => {
+    form.servers = servers.length === 1 ? [servers[0].id] : [];
     form.clearErrors('package', 'servers');
-});
+}, { immediate: true });
+
+function selectAll(event) {
+    form.servers = event.target.checked ? offered.value.map(server => server.id) : [];
+    form.clearErrors('servers');
+}
 watch(done, async received => {
     if (!received) return;
     await nextTick();
@@ -39,7 +46,7 @@ function submitFailed() {
 
 function send() {
     submissionError.value = '';
-    if (selected.value?.servers.length > 1 && !form.servers.length) {
+    if (offered.value.length > 1 && !form.servers.length) {
         form.setError('servers', 'Choose at least one server.');
         focusError();
         return;
@@ -96,9 +103,15 @@ function send() {
                             </label>
                             <p v-if="form.errors.package" id="package-error" class="field-error" role="alert">{{ form.errors.package }}</p>
                         </fieldset>
-                        <fieldset v-if="selected?.servers.length > 1" :data-invalid="serverError ? '' : undefined">
-                            <legend>Choose servers</legend>
-                            <label v-for="server in selected.servers" :key="server.id" class="access-option">
+                        <fieldset v-if="offered.length" :data-invalid="serverError ? '' : undefined">
+                            <legend>Which servers are you applying for?</legend>
+                            <p v-if="offered.length === 1" class="server-summary">{{ offered[0].name }} <small class="muted">· {{ offered[0].type }}</small></p>
+                            <label v-if="offered.length > 1" class="access-option">
+                                <input type="checkbox" :checked="allSelected" :indeterminate="form.servers.length > 0 && !allSelected" @change="selectAll"
+                                    :aria-describedby="serverError ? 'servers-error' : undefined">
+                                <span>Select all servers</span>
+                            </label>
+                            <label v-for="server in offered.length > 1 ? offered : []" :key="server.id" class="access-option">
                                 <input v-model="form.servers" type="checkbox" :value="server.id" @change="form.clearErrors('servers')"
                                     :aria-describedby="serverError ? 'servers-error' : undefined">
                                 <span>{{ server.name }} <small class="muted">· {{ server.type }}</small></span>
@@ -182,6 +195,7 @@ function send() {
 .registration-form [aria-invalid="true"] { border-color: #f9b9b1; }
 .registration-form fieldset { display: grid; gap: .55rem; margin: 0; padding: 0; min-width: 0; border: 0; }
 .registration-form legend { font-weight: 700; margin-bottom: .45rem; }
+.server-summary { margin: 0; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .6rem; }
 .registration-form .access-option { display: flex; gap: .65rem; align-items: baseline; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .6rem; }
 .access-option span > span { display: block; font-weight: 400; }
 .access-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
