@@ -141,7 +141,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/users/{member}/account/remote-users/{server}', [AdminMemberController::class, 'remoteUsers'])->middleware('throttle:20,1,admin-member-remote-users')->name('studio.members.remote-users');
             Route::post('/users/{member}/account/server', [AdminMemberController::class, 'link'])->middleware('throttle:10,1,admin-member-link')->name('studio.members.link');
             Route::post('/users/{member}/account/server/{account}/{action}', [AdminMemberController::class, 'serverAction'])
-                ->whereIn('action', ['check', 'remind', 'replace-link'])->middleware('throttle:10,1,admin-member-server-action')->name('studio.members.server-action');
+                ->whereIn('action', ['check', 'remind', 'replace-link', 'apply-libraries', 'copy-libraries', 'sync-access'])
+                ->middleware('throttle:10,1,admin-member-server-action')->name('studio.members.server-action');
             Route::delete('/users/{member}/account/server/{account}', [AdminMemberController::class, 'unlink'])->middleware('throttle:10,1,admin-member-unlink')->name('studio.members.unlink');
             Route::delete('/users/{member}/account', [AdminMemberController::class, 'remove'])->middleware('throttle:10,1,admin-member-remove')->name('studio.members.remove');
             Route::get('/users/{member}', [AdminMemberController::class, 'legacy'])->whereNumber('member');

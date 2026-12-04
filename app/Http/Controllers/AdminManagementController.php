@@ -32,7 +32,7 @@ final class AdminManagementController
             'tools' => $this->tools($full),
             'setup' => $this->setup($full),
             'metrics' => $this->metrics(),
-            'liveUrl' => $full && app(Watching::class)->enabled() ? route('filament.admin.studio.statistics.live') : null,
+            'liveUrl' => $full ? route('filament.admin.studio.statistics.live') : null,
             'update' => UpdateCheck::available(),
             'attention' => $full ? Inertia::defer($this->attention(...)) : null,
             'activity' => Inertia::defer($this->activity(...)),

@@ -97,16 +97,21 @@ function removeAccess(url, message) {
                         <span class="pill" :class="{ good: ['active', 'confirmed'].includes(account.state), caution: !['active', 'confirmed'].includes(account.state) }">{{ account.status }}</span>
                     </header>
                     <dl class="server-facts">
+                        <div v-if="account.remoteState"><dt>Access in Clubarr</dt><dd>{{ account.savedAccess }}</dd></div>
                         <div><dt>Libraries in Clubarr</dt><dd>{{ account.savedLibraries ?? 'Selection unknown' }}</dd></div>
                         <div v-if="account.remoteLibraries !== null"><dt>Libraries on the server</dt><dd>{{ account.remoteLibraries }}</dd></div>
                         <div v-if="account.lastCheck"><dt>Last checked</dt><dd>{{ account.lastCheck }} · {{ account.remoteState }}</dd></div>
                     </dl>
                     <p v-if="account.libraryDifference" class="difference">The server’s library permissions differ from the saved selection.</p>
+                    <p v-if="account.accessDifference" class="difference">The account’s enabled status differs between Clubarr and the server.</p>
                     <p v-if="page.flash.serverNotice?.account === account.id" class="server-notice" role="status">{{ page.flash.serverNotice.text }}</p>
                     <div class="server-actions">
                         <button v-if="account.checkUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.checkUrl)"><RefreshCw :size="15" aria-hidden="true" /> {{ selectedAccount === account.id ? 'Working…' : 'Check this server' }}</button>
                         <button v-if="account.remindUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.remindUrl)"><Mail :size="15" aria-hidden="true" /> Email setup reminder</button>
                         <button v-if="account.replaceUrl" class="button primary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.replaceUrl)">Create new Silo link</button>
+                        <button v-if="account.applyLibrariesUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.applyLibrariesUrl)">Apply Clubarr libraries to server</button>
+                        <button v-if="account.copyLibrariesUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.copyLibrariesUrl)">Save server libraries in Clubarr</button>
+                        <button v-if="account.syncAccessUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.syncAccessUrl)">Apply Clubarr access to server</button>
                         <Link v-if="account.inviteUrl" class="text-link" :href="account.inviteUrl">View invitation <ArrowUpRight :size="15" aria-hidden="true" /></Link>
                     </div>
                     <details class="server-management">

@@ -6,6 +6,7 @@ use App\Enums\AccountStatus;
 use App\Integrations\Tautulli;
 use App\Integrations\Tracearr;
 use App\Integrations\WatchSource;
+use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -117,37 +118,84 @@ class Watching
     public function live(): array
     {
         if (! $this->enabled()) {
-            return ['state' => 'unconfigured', 'streams' => [], 'servers' => [], 'updatedAt' => null];
+            return ['state' => 'unconfigured', 'streams' => [], 'servers' => $this->liveServers([]), 'updatedAt' => null];
         }
 
         return Cache::remember('clubarr:admin-live-playback', 15, function (): array {
-            try {
-                $active = $this->tracearr?->streams() ?? [];
-            } catch (Throwable) {
-                return ['state' => 'unavailable', 'streams' => [], 'servers' => [], 'updatedAt' => null];
-            }
-            $servers = [];
             $tracearr = $this->tracearr;
+            $reported = [];
             if ($tracearr instanceof Tracearr) {
                 try {
-                    $servers = Cache::remember('clubarr:admin-live-servers', 45, $tracearr->servers(...));
+                    $reported = Cache::remember('clubarr:admin-live-servers', 45, $tracearr->servers(...));
                 } catch (Throwable) {
                     // Individual streams can still identify their servers.
                 }
             }
+            $servers = $this->liveServers($reported);
+            try {
+                $active = $tracearr?->streams() ?? [];
+            } catch (Throwable) {
+                $last = Cache::get('clubarr:admin-live-last-success', []);
 
-            return [
+                return ['state' => 'unavailable', 'streams' => $last['streams'] ?? [], 'servers' => $servers, 'updatedAt' => $last['updatedAt'] ?? null];
+            }
+
+            $plex = $tracearr instanceof Tautulli ? collect($servers)->where('type', 'plex') : collect();
+            if ($plex->count() === 1) {
+                $onlyPlex = $plex->first();
+                foreach ($active as &$stream) {
+                    $stream['server_id'] = $onlyPlex['id'];
+                    $stream['server_name'] = $onlyPlex['name'];
+                }
+                unset($stream);
+                $servers[$plex->keys()->first()]['reportsStreams'] = true;
+            }
+
+            $snapshot = [
                 'state' => 'online',
                 'updatedAt' => now()->toIso8601String(),
-                'servers' => array_map(fn (array $server) => [
-                    'id' => (string) ($server['server_id'] ?? ''),
-                    'name' => (string) ($server['server_name'] ?? ''),
-                    'type' => (string) ($server['server_type'] ?? ''),
-                    'status' => ! empty($server['historical']) ? 'historical' : (string) ($server['status'] ?? 'unknown'),
-                ], $servers),
+                'servers' => $servers,
                 'streams' => array_map($this->liveStream(...), $active),
             ];
+            Cache::put('clubarr:admin-live-last-success', ['streams' => $snapshot['streams'], 'updatedAt' => $snapshot['updatedAt']], 300);
+
+            return $snapshot;
         });
+    }
+
+    private function liveServers(array $reported): array
+    {
+        $local = MediaServer::where('is_enabled', true)->orderBy('name')->get()
+            ->groupBy(fn (MediaServer $server) => $server->type->value.'|'.mb_strtolower($server->name));
+        $servers = [];
+        foreach ($reported as $row) {
+            $id = (string) ($row['server_id'] ?? '');
+            if ($id === '') {
+                continue;
+            }
+            $name = (string) ($row['server_name'] ?? '');
+            $type = strtolower((string) ($row['server_type'] ?? ''));
+            $status = ! empty($row['historical']) ? 'historical' : (string) ($row['status'] ?? 'unknown');
+            $key = $type.'|'.mb_strtolower($name);
+            $matches = $local->get($key);
+            $match = $matches?->count() === 1 ? $matches->first() : null;
+            if ($match !== null) {
+                $local->forget($key);
+            }
+            $servers[] = [
+                'id' => $id, 'name' => $name, 'type' => $type, 'status' => $status,
+                'checkedAt' => $match?->last_checked_at?->toIso8601String(), 'reportsStreams' => $status === 'up',
+            ];
+        }
+        foreach ($local->collapse() as $server) {
+            $servers[] = [
+                'id' => 'clubarr-'.$server->id, 'name' => $server->name, 'type' => $server->type->value,
+                'status' => $server->last_checked_at === null ? 'unknown' : ($server->last_error === null ? 'up' : 'down'),
+                'checkedAt' => $server->last_checked_at?->toIso8601String(), 'reportsStreams' => false,
+            ];
+        }
+
+        return $servers;
     }
 
     private function liveStream(array $stream): array
@@ -160,7 +208,7 @@ class Watching
             'id' => (string) ($stream['id'] ?? ''),
             'server' => (string) ($stream['server_name'] ?? ucfirst((string) ($stream['server_type'] ?? ''))),
             'serverId' => (string) ($stream['server_id'] ?? $stream['server_type'] ?? ''),
-            'who' => (string) ($stream['username'] ?? ''),
+            'who' => (string) ($stream['username'] ?? $stream['user']['username'] ?? ''),
             'title' => implode(' · ', array_filter([$stream['show_title'] ?? null, $stream['media_title'] ?? null])),
             'player' => (string) ($stream['player'] ?? $stream['device'] ?? $stream['platform'] ?? ''),
             'state' => $playback['state'] ?? $stream['state'] ?? null,
@@ -169,6 +217,8 @@ class Watching
             'bitrate' => is_numeric($bitrate) && $bitrate > 0 ? (int) $bitrate : null,
             'video' => $playback['video'] ?? $stream['stream_video_codec'] ?? $stream['source_video_codec'] ?? null,
             'audio' => $playback['audio'] ?? $stream['stream_audio_codec'] ?? $stream['source_audio_codec'] ?? null,
+            'hardware' => ($playback['hwDecode'] ?? null) === true || ($playback['hwEncode'] ?? null) === true
+                || ($stream['transcode_hw_decoding'] ?? null) === true || ($stream['transcode_hw_encoding'] ?? null) === true,
             'progress' => $duration > 0 && isset($stream['progress_ms'])
                 ? min(100, max(0, (int) round(100 * (int) $stream['progress_ms'] / $duration))) : null,
         ];

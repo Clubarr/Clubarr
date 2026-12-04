@@ -18,6 +18,8 @@ use Throwable;
 
 class Waitlist
 {
+    public const SEAT_LOCK = 'clubarr:waitlist-seats';
+
     public const HOURS = 48;
 
     public static function hours(): int
@@ -107,14 +109,21 @@ class Waitlist
     /** Runs every 10 minutes. A full or offline server does not hold up the other queues. */
     public function tick(): int
     {
-        foreach (WaitlistEntry::with('invitation')->where('status', 'invited')->lazyById(100) as $entry) {
-            $invitation = $entry->invitation;
-            if (($invitation->uses ?? 0) > 0) {
-                $entry->forceFill(['status' => 'joined'])->save();
-            } elseif ($invitation === null || $invitation->revoked_at !== null || $invitation->expires_at?->isPast()) {
-                $entry->forceFill(['status' => 'expired'])->save();
-                Audit::log('waitlist.expired', $entry, [], null);
+        $checked = Cache::lock(self::SEAT_LOCK, 120)->get(function (): bool {
+            foreach (WaitlistEntry::with('invitation')->where('status', 'invited')->lazyById(100) as $entry) {
+                $invitation = $entry->invitation;
+                if (($invitation->uses ?? 0) > 0) {
+                    $entry->forceFill(['status' => 'joined'])->save();
+                } elseif ($invitation === null || $invitation->revoked_at !== null || $invitation->expires_at?->isPast()) {
+                    $entry->forceFill(['status' => 'expired'])->save();
+                    Audit::log('waitlist.expired', $entry, [], null);
+                }
             }
+
+            return true;
+        });
+        if ($checked !== true) {
+            return 0;
         }
         $template = self::template();
         if (! self::autoInviteEnabled() || $template === null || $template->mediaServers->isEmpty()) {
@@ -152,7 +161,7 @@ class Waitlist
 
     public function invite(WaitlistEntry $entry, Invitation $template, bool $automatic = false): bool
     {
-        $held = Cache::lock('clubarr:waitlist-seats', 30)->get(fn () => DB::transaction(function () use ($entry, $template, $automatic) {
+        $held = Cache::lock(self::SEAT_LOCK, 30)->get(fn () => DB::transaction(function () use ($entry, $template, $automatic) {
             $entry->refresh();
             $servers = $this->destinations($entry, $template);
             $requireSpace = $automatic || $entry->returning_user_id !== null;
@@ -206,7 +215,7 @@ class Waitlist
 
     public function restore(WaitlistEntry $entry, int $invitationId): void
     {
-        Cache::lock('clubarr:waitlist-restore:'.$entry->id, 120)->block(2, function () use ($entry, $invitationId) {
+        Cache::lock(self::SEAT_LOCK, 300)->block(2, function () use ($entry, $invitationId) {
             $entry->refresh();
             $invitation = $entry->invitation;
             $member = $entry->returningUser;

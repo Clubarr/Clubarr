@@ -52,6 +52,24 @@ class SiloDriver implements MediaServerDriver, ReadsWatchHistory, ShowsPosters, 
         return array_map(fn (array $a) => $this->remoteUser($a), $this->pages('/api/v2/admin/users'));
     }
 
+    public function observedUser(string $remoteId): ?RemoteUser
+    {
+        try {
+            $user = $this->http->json('GET', '/api/v2/admin/users/'.rawurlencode($remoteId));
+        } catch (MediaServerException $error) {
+            if ($error->status === 404) {
+                return null;
+            }
+
+            throw $error;
+        }
+        if ((string) ($user['id'] ?? '') !== $remoteId || ! is_bool($user['enabled'] ?? null)) {
+            throw new MediaServerException(__('The server did not return this account’s status.'));
+        }
+
+        return $this->remoteUser($user);
+    }
+
     public function createClaim(?array $libraryIds): Claim
     {
         $body = ['delivery' => 'link', 'role' => 'user', 'note' => 'Clubarr'];

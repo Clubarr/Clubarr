@@ -36,7 +36,7 @@ final class AdminAdmissionsController
         $applicationId = isset($data['application_id']) ? (int) $data['application_id'] : null;
         $status = $applicationId === null ? ($data['status'] ?? 'all') : 'all';
         $search = trim($data['search'] ?? '');
-        $records = AccessRequest::with(['renewing:id,label,code_hint', 'ticket:id,access_request_id'])
+        $records = AccessRequest::with(['renewing:id,label,code_hint', 'ticket:id,access_request_id', 'invitation.mediaServers'])
             ->when($applicationId !== null, fn ($query) => $query->whereKey($applicationId))
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
@@ -60,6 +60,11 @@ final class AdminAdmissionsController
                 'original' => $entry->renewing->label ?? $entry->renewing?->code_hint,
                 'ticketUrl' => $entry->ticket === null ? null : route('filament.admin.studio.tickets.show', $entry->ticket),
                 'inviteUrl' => $entry->invitation_id === null ? null : route('filament.admin.studio.invitations.detail', $entry->invitation_id),
+                'inviteProblem' => $entry->invitation?->problem(),
+                'emailPending' => $entry->status === 'approved' && $entry->invitation?->sent_at === null && $entry->invitation_id !== null,
+                'retryEmail' => $entry->status === 'approved' && $entry->invitation?->sent_at === null
+                    && $entry->invitation?->isUsable() && $entry->invitation->getRawOriginal('code_secret') !== null
+                    && app(SiteSettings::class)->get('mail_enabled') === '1',
                 'actionUrl' => route('filament.admin.studio.applications.decide', $entry),
                 'removeUrl' => route('filament.admin.studio.applications.remove', $entry),
             ]),
@@ -78,7 +83,7 @@ final class AdminAdmissionsController
         $status = $data['status'] ?? 'all';
         $search = trim($data['search'] ?? '');
         $template = Waitlist::template();
-        $records = WaitlistEntry::with('mediaServer:id,name')
+        $records = WaitlistEntry::with(['mediaServer:id,name', 'invitation.mediaServers'])
             ->when(isset($data['server']), fn ($query) => $query->where('media_server_id', $data['server']))
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
@@ -99,6 +104,9 @@ final class AdminAdmissionsController
                 'deliveryFailed' => $entry->delivery_failed_at?->diffForHumans(),
                 'time' => ($entry->queued_at ?? $entry->created_at)?->diffForHumans(), 'decided' => $entry->invited_at?->diffForHumans(),
                 'inviteUrl' => $entry->invitation_id === null ? null : route('filament.admin.studio.invitations.detail', $entry->invitation_id),
+                'heldUntil' => $entry->status === 'invited' && $entry->invitation?->isUsable()
+                    ? $entry->invitation->expires_at?->translatedFormat('j M Y, H:i') : null,
+                'inviteProblem' => $entry->status === 'invited' ? $entry->invitation?->problem() : null,
                 'actionUrl' => route('filament.admin.studio.waitlist.invite', $entry),
                 'removeUrl' => route('filament.admin.studio.waitlist.remove', $entry),
             ]),
@@ -109,12 +117,22 @@ final class AdminAdmissionsController
     {
         $this->admin($request);
         $data = $request->validate([
-            'decision' => ['required', Rule::in(['approve', 'renew', 'decline'])],
+            'decision' => ['required', Rule::in(['approve', 'renew', 'decline', 'retry-email'])],
             'template' => ['exclude_unless:decision,approve', 'required', 'integer', Rule::exists('invitations', 'id')->where('is_template', true)],
             'reason' => ['exclude_unless:decision,decline', 'nullable', 'string', 'max:1000'],
         ]);
 
         return $this->withApplication($application, function (AccessRequest $current) use ($data, $applications): string {
+            if ($data['decision'] === 'retry-email') {
+                $invitation = $current->invitation;
+                if ($current->status !== 'approved' || $invitation === null || $invitation->sent_at !== null
+                    || ! $invitation->isUsable() || ($code = $invitation->code()) === null) {
+                    return __('This invitation is no longer available for an email retry.');
+                }
+
+                return $applications->sendApproval($current, $invitation, $code) ? __('Invitation sent.')
+                    : __('The invitation email could not be sent. Check the email settings and retry.');
+            }
             if ($current->status !== 'pending') {
                 return __('This application has already been decided.');
             }

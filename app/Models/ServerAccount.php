@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $remote_username
  * @property AccountStatus $status
  * @property array<int, string>|null $library_ids
+ * @property bool $library_access_known
  * @property string|null $claim_url
  * @property string|null $claim_id
  * @property-read MediaServer $mediaServer
@@ -27,7 +28,7 @@ use Illuminate\Support\Carbon;
  */
 class ServerAccount extends Model
 {
-    protected $fillable = ['user_id', 'media_server_id', 'invitation_id', 'remote_id', 'remote_username', 'status', 'library_ids', 'claim_url', 'claim_id'];
+    protected $fillable = ['user_id', 'media_server_id', 'invitation_id', 'remote_id', 'remote_username', 'status', 'library_ids', 'library_access_known', 'claim_url', 'claim_id'];
 
     protected $hidden = ['claim_url'];
 
@@ -39,8 +40,14 @@ class ServerAccount extends Model
             'inactivity_grace_until' => 'datetime',
             'status' => AccountStatus::class,
             'library_ids' => 'array',
+            'library_access_known' => 'boolean',
             'claim_url' => 'encrypted',
         ];
+    }
+
+    public function knowsLibraryAccess(): bool
+    {
+        return $this->library_access_known || $this->invitation_id !== null || $this->library_ids !== null;
     }
 
     /** @return BelongsTo<User, $this> */

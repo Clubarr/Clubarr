@@ -25,20 +25,29 @@ final class MemberServerSupport
         $check = Cache::get($this->cacheKey($account));
         $state = $this->accessState($member, $account, $check['state'] ?? null);
         $pending = $account->status === AccountStatus::Pending;
+        $libraryDifference = $this->libraryDifference($account, $check ?? []);
+        $accessDifference = $this->accessDifference($account, $check['state'] ?? null, $member);
         $canComplete = $pending && in_array($server->type, [ServerType::Silo, ServerType::Plex], true) && $server->is_enabled && $member->disabled_at === null && ! $member->hasAccessExpired();
         $parameters = [$member, $account];
 
         return [
             'id' => $account->id, 'name' => $server->name, 'type' => $server->type->label(), 'user' => $account->remote_username,
             'state' => $state, 'status' => self::message($state),
+            'savedAccess' => $pending ? __('Setup pending') : ($this->shouldEnable($account, $member) ? __('Enabled') : __('Disabled')),
             'lastCheck' => isset($check['at']) ? Carbon::createFromTimestamp($check['at'])->diffForHumans() : null,
             'remoteState' => isset($check['state']) ? self::message($check['state']) : null,
             'remoteLibraries' => isset($check['all']) ? $this->libraryNames($account, $check['all'] ? null : $check['libraries']) : null,
-            'savedLibraries' => $account->invitation_id === null && $account->library_ids === null
+            'savedLibraries' => ! $account->knowsLibraryAccess()
                 ? null : $this->libraryNames($account, $account->library_ids),
-            'libraryDifference' => isset($check['all']) && ($account->invitation_id !== null || $account->library_ids !== null)
-                && ($check['all'] !== ($account->library_ids === null) || ($account->library_ids !== null
-                    && (array_diff($check['libraries'], $account->library_ids) !== [] || array_diff($account->library_ids, $check['libraries']) !== []))),
+            'libraryDifference' => $libraryDifference,
+            'accessDifference' => $accessDifference,
+            'applyLibrariesUrl' => $server->is_enabled && $libraryDifference && $this->shouldEnable($account, $member)
+                && ($check['state'] ?? null) === 'confirmed' && $server->type->can(ChangesLibraries::class)
+                ? route('filament.admin.studio.members.server-action', [...$parameters, 'apply-libraries']) : null,
+            'copyLibrariesUrl' => $server->is_enabled && isset($check['all']) && ($libraryDifference || ! $account->knowsLibraryAccess())
+                ? route('filament.admin.studio.members.server-action', [...$parameters, 'copy-libraries']) : null,
+            'syncAccessUrl' => $server->is_enabled && $accessDifference
+                ? route('filament.admin.studio.members.server-action', [...$parameters, 'sync-access']) : null,
             'checkUrl' => $server->is_enabled && ($account->remote_id !== null
                 || ($pending && ($server->type === ServerType::Plex || $account->claim_id !== null)))
                 ? route('filament.admin.studio.members.server-action', [...$parameters, 'check']) : null,
@@ -53,9 +62,72 @@ final class MemberServerSupport
                 ? route('filament.admin.studio.members.libraries', $parameters) : null,
             'removeUrl' => route('filament.admin.studio.members.unlink', $parameters),
             'all' => $account->library_ids === null, 'selected' => $account->library_ids ?? [],
-            'selectionUnknown' => $account->invitation_id === null && $account->library_ids === null,
+            'selectionUnknown' => ! $account->knowsLibraryAccess(),
             'libraries' => $server->libraries->map->only(['name', 'external_id']),
         ];
+    }
+
+    private function shouldEnable(ServerAccount $account, ?User $member = null): bool
+    {
+        $member ??= $account->user;
+
+        return $account->status === AccountStatus::Active && $member->disabled_at === null && ! $member->hasAccessExpired();
+    }
+
+    private function accessDifference(ServerAccount $account, ?string $state, ?User $member = null): bool
+    {
+        return $account->status !== AccountStatus::Pending
+            && in_array($state, ['confirmed', 'remote_disabled'], true)
+            && ($state === 'confirmed') !== $this->shouldEnable($account, $member);
+    }
+
+    private function libraryDifference(ServerAccount $account, array $check): bool
+    {
+        return isset($check['all']) && $account->knowsLibraryAccess()
+            && ($check['all'] !== ($account->library_ids === null) || ($account->library_ids !== null
+                && (array_diff($check['libraries'], $account->library_ids) !== [] || array_diff($account->library_ids, $check['libraries']) !== [])));
+    }
+
+    public function reconcile(ServerAccount $account, string $action): string
+    {
+        $result = Cache::lock('clubarr:account-reconcile:'.$account->id, 120)->get(function () use ($account, $action): string {
+            $account->refresh()->load(['user', 'mediaServer']);
+            if ($account->status === AccountStatus::Pending || $account->remote_id === null || ! $account->mediaServer->is_enabled) {
+                throw new MediaServerException(__('Check this linked account before reconciling its access.'));
+            }
+            $checked = Cache::get($this->cacheKey($account));
+            $snapshot = $this->observe($account);
+            if ($checked === null || array_diff_key($checked, ['at' => true]) !== $snapshot) {
+                $this->saveObservation($account, $snapshot);
+
+                return __('The server access changed. Review the current result before making a change.');
+            }
+
+            $driver = $account->mediaServer->driver();
+            if ($action === 'copy-libraries' && isset($snapshot['all'])) {
+                $account->update(['library_ids' => $snapshot['all'] ? null : $snapshot['libraries'], 'library_access_known' => true]);
+            } elseif ($action === 'apply-libraries' && $this->shouldEnable($account) && $snapshot['state'] === 'confirmed'
+                && $this->libraryDifference($account, $snapshot) && $driver instanceof ChangesLibraries) {
+                $driver->setLibraries($account->remote_id, $account->library_ids);
+            } elseif ($action === 'sync-access' && $this->accessDifference($account, $snapshot['state'])) {
+                $username = (string) $account->remote_username;
+                if ($this->shouldEnable($account)) {
+                    $driver->enable($account->remote_id, $username, $account->library_ids);
+                } else {
+                    $driver->disable($account->remote_id, $username);
+                }
+            } else {
+                throw new MediaServerException(__('This change is no longer available. Review the account first.'));
+            }
+            Audit::log('account.access_reconciled', $account, ['action' => $action, 'server' => $account->mediaServer->name]);
+
+            return __('Access updated. :status', ['status' => $this->check($account)]);
+        });
+        if ($result === false) {
+            throw new MediaServerException(__('This account is already being updated. Try again shortly.'));
+        }
+
+        return $result;
     }
 
     private function accessState(User $member, ServerAccount $account, ?string $checked): string
@@ -122,10 +194,15 @@ final class MemberServerSupport
             report($error);
             $snapshot = ['state' => 'check_failed'];
         }
-        Cache::put($this->cacheKey($account), $snapshot + ['at' => now()->timestamp], now()->addDays(7));
+        $this->saveObservation($account, $snapshot);
         Audit::log('account.access_checked', $account->user, ['server' => $account->mediaServer->name, 'state' => $snapshot['state']]);
 
         return self::message($snapshot['state']);
+    }
+
+    private function saveObservation(ServerAccount $account, array $snapshot): void
+    {
+        Cache::put($this->cacheKey($account), $snapshot + ['at' => now()->timestamp], now()->addDays(7));
     }
 
     /** @return array{state: string, all?: ?bool, libraries?: list<string>} */
@@ -155,6 +232,11 @@ final class MemberServerSupport
             return $remote === null ? ['state' => 'remote_missing'] : [
                 'state' => $remote['enabled'] ? 'confirmed' : 'remote_disabled', 'all' => $remote['all'], 'libraries' => $remote['libraries'],
             ];
+        }
+        if ($driver instanceof SiloDriver) {
+            $remote = $driver->observedUser($account->remote_id);
+
+            return ['state' => $remote === null ? 'remote_missing' : ($remote->isDisabled ? 'remote_disabled' : 'confirmed')];
         }
         foreach ($driver->users() as $user) {
             if ($user->id === $account->remote_id) {
@@ -207,7 +289,7 @@ final class MemberServerSupport
 
     private function cacheKey(ServerAccount $account): string
     {
-        $revision = hash('sha256', json_encode([$account->status, $account->remote_id, $account->claim_id, $account->library_ids, $account->updated_at]));
+        $revision = hash('sha256', json_encode([$account->status, $account->remote_id, $account->claim_id, $account->library_ids, $account->knowsLibraryAccess(), $account->updated_at]));
 
         return 'clubarr:member-server-check:'.$account->id.':'.$revision;
     }

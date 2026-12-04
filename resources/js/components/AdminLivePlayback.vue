@@ -14,13 +14,14 @@ const health = { up: 'Online', down: 'Offline', historical: 'Historical', unknow
 const servers = computed(() => {
     const rows = new Map((snapshot.value?.servers ?? []).map(row => [row.id, { ...row, count: 0 }]));
     for (const stream of snapshot.value?.streams ?? []) {
-        const row = rows.get(stream.serverId) ?? { id: stream.serverId, name: stream.server, status: 'unknown', count: 0 };
+        const row = rows.get(stream.serverId) ?? { id: stream.serverId, name: stream.server, status: 'unknown', count: 0, reportsStreams: false };
         row.count++;
         rows.set(row.id, row);
     }
     return [...rows.values()];
 });
 const visible = computed(() => (snapshot.value?.streams ?? []).filter(stream => !server.value || stream.serverId === server.value));
+const selectedServer = computed(() => servers.value.find(row => row.id === server.value));
 const transcodes = computed(() => visible.value.filter(stream => stream.mode === 'transcode').length);
 const bandwidth = computed(() => {
     const rows = visible.value.filter(stream => stream.bitrate !== null);
@@ -49,8 +50,8 @@ async function refresh() {
         const data = await response.json();
         if (signal.aborted) return;
         failed.value = data.state === 'unavailable';
-        if (failed.value) return;
         snapshot.value = data;
+        if (server.value && !selectedServer.value) server.value = '';
         if (data.state !== 'online' || data.updatedAt === samples.value.at(-1)?.at) return;
 
         const grouped = new Map();
@@ -83,17 +84,24 @@ onUnmounted(() => {
         <header class="section-heading live-head">
             <div>
                 <h2 id="admin-live">Live playback</h2>
-                <p v-if="failed" class="muted" role="status">Playback data is temporarily unavailable.</p>
+                <p v-if="failed" class="muted" role="status">Playback updates are temporarily unavailable.<template v-if="snapshot?.updatedAt"> Last successful update {{ time(snapshot.updatedAt) }}.</template></p>
                 <p v-else-if="!snapshot" class="muted" role="status">Loading live playback…</p>
+                <p v-else-if="snapshot.state === 'unconfigured'" class="muted">Connect Tracearr or Tautulli under Integrations to see active streams.</p>
                 <p v-else-if="snapshot.updatedAt" class="muted">Updated {{ time(snapshot.updatedAt) }}</p>
             </div>
             <label v-if="servers.length > 1">Server
                 <select v-model="server"><option value="">All servers</option><option v-for="row in servers" :key="row.id" :value="row.id">{{ row.name }}</option></select>
             </label>
         </header>
-        <template v-if="snapshot?.state === 'online'">
+        <ul v-if="servers.length" class="lines live-servers">
+            <li v-for="row in servers" :key="row.id">
+                <div><strong>{{ row.name }}</strong><span>{{ health[row.status] ?? health.unknown }}<template v-if="row.checkedAt"> · Clubarr checked {{ time(row.checkedAt) }}</template></span></div>
+                <span class="pill">{{ failed ? 'Live count unavailable' : row.count || row.reportsStreams ? `${row.count} streams` : 'No live stream data' }}</span>
+            </li>
+        </ul>
+        <template v-if="snapshot?.state === 'online' || snapshot?.updatedAt">
             <dl class="live-numbers">
-                <div><dt>Active streams</dt><dd>{{ visible.length }}</dd></div>
+                <div><dt>{{ failed ? 'Last reported streams' : 'Active streams' }}</dt><dd>{{ visible.length }}</dd></div>
                 <div><dt>Transcoding</dt><dd>{{ transcodes }}</dd></div>
                 <div><dt>Reported bitrate</dt><dd>{{ bandwidth === null ? '—' : number.format(bandwidth / 1000) + ' Mbps' }}</dd></div>
             </dl>
@@ -120,21 +128,20 @@ onUnmounted(() => {
                 </div>
                 <div class="chart-labels muted"><span>{{ time(chart[0].at) }}</span><span>{{ time(chart.at(-1).at) }}</span></div>
             </div>
-            <ul v-if="servers.length" class="lines live-servers">
-                <li v-for="row in servers" :key="row.id"><div><strong>{{ row.name }}</strong><span>{{ health[row.status] ?? health.unknown }}</span></div><span class="pill">{{ row.count }} streams</span></li>
-            </ul>
-            <h3>Who’s watching</h3>
+            <h3>{{ failed ? 'Last reported viewers' : 'Who’s watching' }}</h3>
             <ul v-if="visible.length" class="lines">
                 <li v-for="stream in visible" :key="stream.id" class="stream">
                     <div><strong>{{ stream.title }}</strong><span>{{ [stream.who, stream.server, stream.player].filter(Boolean).join(' · ') }}</span></div>
                     <div>
                         <span class="pill" :class="{ caution: stream.state === 'buffering' || stream.mode === 'transcode' }">{{ [modes[stream.mode], stream.state].filter(Boolean).join(' · ') || 'Playback details unavailable' }}</span>
                         <span v-if="stream.video || stream.audio || stream.bitrate || stream.height" class="muted">{{ [stream.video, stream.audio, stream.height && stream.height + 'p source', stream.bitrate && number.format(stream.bitrate / 1000) + ' Mbps'].filter(Boolean).join(' · ') }}</span>
+                        <span v-if="stream.mode === 'transcode' && stream.hardware" class="muted">Hardware acceleration reported</span>
                         <progress v-if="stream.progress !== null" :value="stream.progress" max="100" :aria-label="stream.title + ' progress'"></progress>
                     </div>
                 </li>
             </ul>
-            <p v-else class="muted">No active streams{{ server ? ' on this server' : '' }}.</p>
+            <p v-else-if="!failed" class="muted">{{ selectedServer?.status === 'down' ? 'This server is offline.'
+                : selectedServer && !selectedServer.reportsStreams ? 'No live stream data for this server.' : 'No active streams reported.' }}</p>
         </template>
     </section>
 </template>

@@ -222,7 +222,7 @@ class AccessManager
             }
             $driver->setLibraries($account->remote_id, $libraryIds);
         }
-        $account->update(['library_ids' => $libraryIds]);
+        $account->update(['library_ids' => $libraryIds, 'library_access_known' => true]);
         Audit::log('account.libraries_changed', $account, ['server' => $account->mediaServer->name, 'libraries' => $libraryIds === null ? 'all' : count($libraryIds)]);
     }
 

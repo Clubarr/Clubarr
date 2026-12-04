@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Notifications\InvitationUsed;
 use App\Notifications\Welcome;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -29,12 +30,26 @@ class Redeemer
      */
     public function redeem(Invitation $invitation, ?User $existing, ?array $newAccount, string $username, ?string $serverPassword, ?array $plex, array $linked = []): User
     {
-        self::checkSeats($invitation, $existing);
-        $this->reserve($invitation);
         $user = $existing ?? new User(['name' => $newAccount['name'], 'email' => $newAccount['email'], 'password' => $newAccount['password']]);
-
-        try {
+        $made = Cache::lock(Waitlist::SEAT_LOCK, 300)->get(function () use ($invitation, $existing, $user, $username, $serverPassword, $plex, $linked): array {
             $invitation->load('mediaServers');
+            self::checkSeats($invitation, $existing);
+            $this->reserve($invitation);
+
+            return $this->provision($user, $invitation, $username, $serverPassword, $plex, $linked);
+        });
+        if ($made === false) {
+            throw new InvitationProblem(__('Clubarr is setting up another invitation. Please try again in a moment.'));
+        }
+
+        $this->complete($user, $invitation, $made, $existing === null);
+
+        return $user;
+    }
+
+    private function provision(User $user, Invitation $invitation, string $username, ?string $serverPassword, ?array $plex, array $linked): array
+    {
+        try {
             $made = $this->access->provision($user, $invitation, $username, $serverPassword, $plex, $linked);
         } catch (Throwable $e) {
             $this->release($invitation);
@@ -77,6 +92,11 @@ class Redeemer
             throw $e;
         }
 
+        return $made;
+    }
+
+    private function complete(User $user, Invitation $invitation, array $made, bool $welcome): void
+    {
         Audit::log('invitation.redeemed', $invitation, ['servers' => array_map(fn ($r) => $r['server']->name, $made)], $user->id);
         if ($invitation->member_group_id !== null) {
             $user->groups()->syncWithoutDetaching([$invitation->member_group_id]);
@@ -98,7 +118,7 @@ class Redeemer
                 }
             });
         }
-        if ($existing === null) {
+        if ($welcome) {
             try {
                 $user->notify(new Welcome);
             } catch (Throwable $e) {
@@ -106,7 +126,6 @@ class Redeemer
             }
         }
 
-        return $user;
     }
 
     /** Mails the one who made the invitation (admin or member) that it was used. */

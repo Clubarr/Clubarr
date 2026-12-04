@@ -84,6 +84,43 @@ class MemberAdminTest extends TestCase
         $this->assertSame(['films'], $account->fresh()->library_ids);
     }
 
+    public function test_admin_can_reconcile_only_the_selected_linked_account(): void
+    {
+        $anna = $this->member('Anna');
+        $linked = $anna->serverAccounts()->sole();
+        $policy = ['IsDisabled' => false, 'EnableAllFolders' => true, 'EnabledFolders' => []];
+        Http::preventStrayRequests()->fake([
+            'jf.local/Users/anna' => function () use (&$policy) {
+                return Http::response(['Id' => 'anna', 'Policy' => $policy]);
+            },
+            'jf.local/Users/anna/Policy' => function ($request) use (&$policy) {
+                $policy = $request->data();
+
+                return Http::response(null, 204);
+            },
+        ]);
+        $url = '/admin/users/'.$anna->id.'/account';
+        $action = $url.'/server/'.$linked->id.'/';
+        $this->post($action.'check')->assertRedirect();
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.0.savedLibraries', null)
+            ->assertJsonPath('props.accounts.0.remoteLibraries', 'All libraries');
+        $this->post($action.'copy-libraries')->assertRedirect();
+        $this->assertTrue($linked->fresh()->knowsLibraryAccess());
+        Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+
+        $policy['EnableAllFolders'] = false;
+        $policy['EnabledFolders'] = ['kids'];
+        $this->post($action.'check')->assertRedirect();
+        $this->post($action.'apply-libraries')->assertRedirect();
+        $this->assertTrue($policy['EnableAllFolders']);
+
+        $policy['IsDisabled'] = true;
+        $this->post($action.'check')->assertRedirect();
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.0.accessDifference', true);
+        $this->post($action.'sync-access')->assertRedirect();
+        $this->assertFalse($policy['IsDisabled']);
+    }
+
     public function test_admin_emails_and_checks_the_member_plex_step_without_touching_other_access(): void
     {
         Notification::fake();

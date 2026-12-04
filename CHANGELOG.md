@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.28.0-beta
+
+- Coordinate invitation redemption and waiting-list reservations so simultaneous requests cannot claim the same last place. Show reservation expiry in Admissions and retry failed application emails using the original invitation.
+- Compare Clubarr access with the live account on each media server and reconcile individual accounts. For Jellyfin and Emby, copy observed libraries into Clubarr or apply the saved selection to the server.
+- Keep server health and the time of the last successful playback update visible during a telemetry outage. Mark previous stream data as last reported and show hardware acceleration when reported.
+
 ## 0.27.0-beta
 
 - Show watch links for playable films and distinguish missing episodes from episodes that are already requested. Check current availability again when submitting a request.

@@ -21,6 +21,7 @@ const action = useForm({ decision: '', template: '', reason: '' });
 const removal = useForm({});
 const actionLabel = computed(() => ({
     approve: 'Invite applicant', renew: 'Send a replacement link', decline: 'Decline application', waitlist: 'Invite from the waiting list',
+    'retry-email': 'Retry invitation email',
 })[action.decision]);
 
 watch(() => props.status, value => { status.value = value; });
@@ -81,6 +82,9 @@ function remove(record) {
                         <p class="muted">{{ record.email }}<template v-if="record.time"> · {{ record.time }}</template></p>
                         <p v-if="record.queue">{{ record.queue }}<template v-if="record.returning"> · Returning member</template><template v-if="record.priority"> · Priority</template></p>
                         <p v-if="record.deliveryFailed" class="request-error">Email delivery failed {{ record.deliveryFailed }}. The place was released.</p>
+                        <p v-if="record.emailPending" class="request-error">Invitation email not sent.</p>
+                        <p v-if="record.inviteProblem" class="muted">{{ record.inviteProblem }}</p>
+                        <p v-if="record.heldUntil">Place reserved until {{ record.heldUntil }}</p>
                         <p v-if="record.package">{{ record.package }}</p>
                         <p v-if="record.servers?.length">Requested servers <strong>{{ record.servers.join(' · ') }}</strong></p>
                         <p v-if="record.message" class="entry-text">{{ record.message }}</p>
@@ -101,6 +105,7 @@ function remove(record) {
                             <Link v-else class="text-link" :href="urls.invitations">Create a template</Link>
                             <button type="button" class="button secondary" @click="open(record, 'decline')">Decline</button>
                         </template>
+                        <button v-if="record.retryEmail" type="button" class="button secondary" @click="open(record, 'retry-email')">Retry invitation email</button>
                         <button v-if="!applications && waitingEnabled && ['waiting', 'review', 'expired'].includes(record.status)" type="button" class="button primary" @click="open(record, 'waitlist')">{{ record.deliveryFailed ? 'Retry invitation' : record.status === 'review' ? 'Approve return' : 'Invite now' }}</button>
                         <button type="button" class="button secondary" :disabled="removal.processing" @click="remove(record)">{{ applications ? 'Delete application' : 'Remove entry' }}</button>
                     </div>

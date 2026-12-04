@@ -10,6 +10,9 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Notifications\WaitlistInvitation;
+use App\Services\InvitationMaker;
+use App\Services\InvitationProblem;
+use App\Services\Redeemer;
 use App\Services\SiteSettings;
 use App\Services\Waitlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,6 +93,47 @@ class WaitlistTest extends TestCase
         $this->assertSame(1, $waitlist->tick());
         $this->assertSame('expired', $first->fresh()->status);
         $this->assertSame('invited', WaitlistEntry::where('email', 'second@example.com')->value('status'));
+    }
+
+    public function test_overlapping_invitation_links_cannot_take_the_same_last_place(): void
+    {
+        $this->server->update(['type' => ServerType::Silo, 'url' => 'http://silo.local']);
+        $maker = app(InvitationMaker::class);
+        $pivot = [$this->server->id => ['library_ids' => null]];
+        [$first] = $maker->create(['max_uses' => 1], $pivot, null);
+        [$second, $secondCode] = $maker->create(['max_uses' => 1, 'expires_at' => now()->addHour()], $pivot, null);
+        $secondData = ['name' => 'Second', 'email' => 'second@example.com', 'password' => 'Second-pass-123'];
+        $redeem = app(Redeemer::class);
+        $attempted = false;
+        $waiting = app(Waitlist::class)->join('Waiting', 'wait@example.com');
+        Http::preventStrayRequests()->fake([
+            'silo.local/api/v2/admin/invitations' => function () use ($redeem, $second, $secondData, &$attempted) {
+                $attempted = true;
+                try {
+                    $redeem->redeem($second, null, $secondData, 'second', null, null);
+                    $this->fail('A competing request must not reserve the place.');
+                } catch (InvitationProblem $error) {
+                    $this->assertStringContainsString('try again', $error->getMessage());
+                }
+                $this->assertSame(0, app(Waitlist::class)->tick());
+
+                return Http::response(['invitation' => ['id' => 1], 'claim_url' => 'https://silo.local/claim/fixture']);
+            },
+        ]);
+        $redeem->redeem($first, null, ['name' => 'First', 'email' => 'first@example.com', 'password' => 'First-pass-123'], 'first', null, null);
+        $this->assertTrue($attempted);
+        $this->assertSame(1, $this->server->seatsTaken());
+        $this->assertSame('waiting', $waiting->fresh()->status);
+        try {
+            $redeem->redeem($second, null, $secondData, 'second', null, null);
+            $this->fail('The last place has already been taken.');
+        } catch (InvitationProblem $error) {
+            $this->assertTrue($error->full);
+        }
+        $this->travel(2)->hours();
+        $this->studio('/join/'.$secondCode, 'Join')->assertSee('expired');
+        $this->assertSame(0, $second->fresh()->uses);
+        Http::assertSentCount(1);
     }
 
     public function test_the_public_page_says_the_same_for_a_known_email_and_ignores_bots(): void

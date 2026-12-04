@@ -278,6 +278,7 @@ final class AdminMemberController
                 'check' => $support->check($account),
                 'remind' => $support->remind($account),
                 'replace-link' => $support->replaceLink($account),
+                'apply-libraries', 'copy-libraries', 'sync-access' => $support->reconcile($account, $action),
             };
         } catch (MediaServerException $error) {
             $notice = $error->getMessage();

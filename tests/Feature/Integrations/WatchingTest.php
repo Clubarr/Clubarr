@@ -93,20 +93,31 @@ class WatchingTest extends TestCase
     public function test_live_admin_playback_exposes_tracearr_details_without_private_fields(): void
     {
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $failed = false;
         Http::preventStrayRequests()->fake([
-            'tr.local/api/v2/public/streams' => Http::response(['data' => [[
-                'id' => 'one', 'server_id' => 's1', 'server_name' => 'Cinema', 'server_type' => 'silo',
-                'media_title' => 'Film', 'state' => 'buffering', 'is_transcode' => true,
-                'username' => 'anna', 'bitrate' => 3600, 'progress_ms' => 2000, 'duration_ms' => 4000,
-                'stream_video_codec' => 'h264', 'ip_address' => '192.0.2.50',
-            ]]]),
+            'tr.local/api/v2/public/streams' => function () use (&$failed) {
+                return $failed ? Http::response(null, 503) : Http::response(['data' => [[
+                    'id' => 'one', 'server_id' => 's1', 'server_name' => 'Cinema', 'server_type' => 'silo',
+                    'media_title' => 'Film', 'state' => 'buffering', 'is_transcode' => true,
+                    'username' => 'anna', 'bitrate' => 3600, 'progress_ms' => 2000, 'duration_ms' => 4000,
+                    'stream_video_codec' => 'h264', 'ip_address' => '192.0.2.50',
+                ]]]);
+            },
             'tr.local/api/v2/public/servers' => Http::response(['data' => [[
                 'server_id' => 's1', 'server_name' => 'Cinema', 'server_type' => 'silo', 'status' => 'up',
+            ], [
+                'server_id' => 's2', 'server_name' => 'Offline Plex', 'server_type' => 'plex', 'status' => 'down',
             ]]]),
         ]);
-        $this->actingAs(User::where('is_admin', true)->sole())->getJson('/admin/stats/live')->assertOk()
+        $live = $this->actingAs(User::where('is_admin', true)->sole())->getJson('/admin/stats/live')->assertOk()
             ->assertJsonPath('streams.0.mode', 'transcode')->assertJsonPath('streams.0.progress', 50)
-            ->assertJsonPath('streams.0.bitrate', 3600)->assertJsonPath('servers.0.status', 'up')->assertDontSee('192.0.2.50');
+            ->assertJsonPath('streams.0.bitrate', 3600)->assertJsonPath('servers.0.status', 'up')
+            ->assertJsonPath('servers.0.reportsStreams', true)->assertJsonPath('servers.1.reportsStreams', false)->assertDontSee('192.0.2.50');
+        $failed = true;
+        $this->travel(20)->seconds();
+        $this->getJson('/admin/stats/live')->assertOk()->assertJsonPath('state', 'unavailable')
+            ->assertJsonPath('updatedAt', $live->json('updatedAt'))->assertJsonPath('streams.0.who', 'anna')
+            ->assertJsonPath('servers.1.status', 'down');
         $moderator = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
         $this->flushSession()->actingAs($moderator)->getJson('/admin/stats/live')->assertForbidden();
     }

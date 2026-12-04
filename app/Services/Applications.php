@@ -171,10 +171,20 @@ class Applications
         [$invitation, $code] = $maker->create(['label' => $request->name, 'max_uses' => 1, 'expires_at' => now()->addDays(14)] + $settings, $pivot, $by);
         $request->forceFill(['status' => 'approved', 'invitation_id' => $invitation->id, 'decided_by' => $by?->id, 'decided_at' => now()])->save();
         Audit::log('access.approved', $request, ['name' => $request->name]);
-        $delivery = $maker->send($invitation, $code, $request->email, null, $by);
+        $this->sendApproval($request, $invitation, $code);
+    }
+
+    public function sendApproval(AccessRequest $request, Invitation $invitation, string $code): bool
+    {
+        $by = Auth::user() instanceof User ? Auth::user() : null;
+        $delivery = app(InvitationMaker::class)->send($invitation, $code, $request->email, null, $by);
         if ($delivery[0]['ok'] ?? false) {
             $this->closeConversation($request, __('Welcome! Your invitation is on its way by mail.'));
+
+            return true;
         }
+
+        return false;
     }
 
     public function decline(AccessRequest $request, ?string $reason): void

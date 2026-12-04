@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class AutomationTest extends TestCase
@@ -209,6 +210,29 @@ class AutomationTest extends TestCase
         $invitation = Invitation::where('is_template', false)->sole();
         $this->assertSame([1, 30], [$invitation->max_uses, $invitation->access_days]);
         Notification::assertSentOnDemand(InvitationLink::class, fn ($n, $c, $notifiable) => $notifiable->routes['mail'] === 'cleo@example.com');
+    }
+
+    public function test_an_approved_application_can_retry_delivery_without_making_a_second_link(): void
+    {
+        [$template] = app(InvitationMaker::class)->create(['label' => 'Friends'], [$this->server->id => ['library_ids' => null]], $this->admin, template: true);
+        app(SiteSettings::class)->set(['mail_enabled' => '1']);
+        Notification::shouldReceive('send')->once()
+            ->andThrow(new TransportException('SMTP unavailable'));
+        $application = AccessRequest::create(['name' => 'Cleo', 'email' => 'cleo@example.com']);
+        $url = '/admin/access-requests';
+        $action = $url.'/'.$application->id;
+        $this->actingAs($this->admin)->from($url)->post($action, ['decision' => 'approve', 'template' => $template->id])->assertRedirect($url);
+        $invitation = $application->fresh()->invitation;
+        $this->assertNull($invitation->sent_at);
+        $this->studio($url, 'AdminAdmissions')->assertJsonPath('props.records.data.0.emailPending', true);
+        Notification::fake();
+        $this->studio($url, 'AdminAdmissions')->assertJsonPath('props.records.data.0.retryEmail', true);
+        $this->post($action, ['decision' => 'retry-email'])->assertRedirect($url);
+        $this->post($action, ['decision' => 'retry-email'])->assertRedirect($url);
+        $this->assertNotNull($invitation->fresh()->sent_at);
+        $this->assertSame($invitation->id, $application->fresh()->invitation_id);
+        $this->assertSame(1, Invitation::where('is_template', false)->count());
+        Notification::assertSentOnDemandTimes(InvitationLink::class, 1);
     }
 
     public function test_old_data_is_removed_as_set_but_templates_and_used_invitations_stay(): void
