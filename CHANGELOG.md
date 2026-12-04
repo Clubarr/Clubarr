@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.26.0-beta
+
 - Show each member’s media server status and saved library access in one place. Check a single server, compare observed Jellyfin or Emby libraries, send a setup reminder, or replace an unavailable Silo setup link.
 - Link directly to a member’s server setup from invitation progress.
 
