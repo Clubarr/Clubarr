@@ -65,7 +65,7 @@ class MediaRequestsController
             'catalog' => $canRequest && $search !== '' ? Inertia::optional(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
                     if ($target !== null) {
-                        return ['results' => $direct->search($target, $search, $type), 'error' => null];
+                        return ['results' => $direct->search($target, $search, $type, $member), 'error' => null];
                     }
 
                     return ['results' => array_map(function (array $title): array {
@@ -108,7 +108,7 @@ class MediaRequestsController
         try {
             $target = $direct->server($member, (int) $data['target']);
 
-            return response()->json($direct->quote($target, $data['type'], (int) $data['tmdb']))->header('Cache-Control', 'private, no-store');
+            return response()->json($direct->quote($target, $data['type'], (int) $data['tmdb'], $member))->header('Cache-Control', 'private, no-store');
         } catch (MediaServerException $error) {
             abort_if($error->status === 403, 403);
 
@@ -127,6 +127,16 @@ class MediaRequestsController
         }
 
         return back();
+    }
+
+    public function watch(Request $request, MediaRequest $mediaRequest, DirectRequests $direct): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $url = $direct->watchRequest($member, $mediaRequest);
+        abort_if($url === null, 404);
+
+        return redirect()->away($url);
     }
 
     public function submission(Request $request, string $key): JsonResponse

@@ -46,7 +46,7 @@ class Wishes
         });
     }
 
-    /** @return array{status: string, label: string, server: ?string, season: ?int, imported: int, total: int}|null */
+    /** @return array{status: string, label: string, server: ?string, season: ?int, imported: int, total: int, checking: bool}|null */
     public static function requestProgress(Wish $wish): ?array
     {
         $request = $wish->mediaRequest;
@@ -55,17 +55,17 @@ class Wishes
         }
 
         return [
-            'status' => (string) $request->status,
+            'status' => $request->ready_at !== null ? 'ready' : (string) $request->status,
             'label' => match ($request->status) {
                 'queued' => __('Queued'),
                 'processing', 'partial' => __('Awaiting import'),
-                'available' => __('Imported'),
+                'available' => $request->ready_at !== null ? __('Ready on the server') : __('Imported · awaiting library confirmation'),
                 'expired' => __('Deadline reached'),
                 'cancelled' => __('Connection unavailable'),
                 default => __('Status unavailable'),
             },
             'server' => $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
-            'imported' => $request->fulfilled_units, 'total' => $request->cost,
+            'imported' => $request->fulfilled_units, 'total' => $request->cost, 'checking' => $request->next_check_at !== null,
         ];
     }
 

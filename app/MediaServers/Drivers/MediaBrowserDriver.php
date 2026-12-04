@@ -2,6 +2,7 @@
 
 namespace App\MediaServers\Drivers;
 
+use App\Enums\ServerType;
 use App\MediaServers\Contracts\ChangesLibraries;
 use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\Contracts\CreatesUsers;
@@ -132,7 +133,7 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         return $this->remoteUser($user);
     }
 
-    public function searchLibrary(ServerAccount $account, string $query): ?array
+    public function searchLibrary(ServerAccount $account, string $query, bool $withProviderIds = false): ?array
     {
         $remote = $this->verifiedLibraryUser($account);
         if ($remote === null) {
@@ -140,7 +141,7 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         }
         $found = $this->http->json('GET', '/Users/'.$remote.'/Items', [
             'SearchTerm' => $query, 'Recursive' => 'true', 'IncludeItemTypes' => 'Movie,Series', 'Limit' => 20,
-        ])['Items'] ?? null;
+        ] + ($withProviderIds ? ['Fields' => 'ProviderIds,MediaSources,RecursiveItemCount'] : []))['Items'] ?? null;
         if (! is_array($found)) {
             return null;
         }
@@ -149,9 +150,18 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
             $id = (string) ($item['Id'] ?? '');
             $title = trim((string) ($item['Name'] ?? ''));
             $type = $item['Type'] ?? '';
-            if ($title !== '' && preg_match('/^[A-Za-z0-9-]{1,64}$/', $id) && in_array($type, ['Movie', 'Series'], true)) {
+            if ($title !== '' && preg_match('/^[A-Za-z0-9-]{1,64}$/', $id) && in_array($type, ['Movie', 'Series'], true)
+                && (! $withProviderIds || (empty($item['IsVirtualItem']) && ($item['LocationType'] ?? null) !== 'Virtual'
+                    && ($type === 'Movie' ? ! empty($item['MediaSources']) : (int) ($item['RecursiveItemCount'] ?? 0) > 0)))) {
                 $items[$id] = ['id' => $id, 'title' => $title, 'type' => $type === 'Movie' ? 'movie' : 'series',
                     'year' => isset($item['ProductionYear']) ? (int) $item['ProductionYear'] : null, 'watch' => $this->server->watchUrl()];
+                if ($withProviderIds) {
+                    $items[$id]['providerId'] = (int) ($item['ProviderIds'][$type === 'Movie' ? 'Tmdb' : 'Tvdb'] ?? 0);
+                    $base = explode('#', $this->server->openUrl(), 2)[0];
+                    $web = preg_match('~/web/index\.html$~i', $base) ? $base
+                        : (preg_match('~/web/?$~i', $base) ? rtrim($base, '/').'/index.html' : rtrim($base, '/').'/web/index.html');
+                    $items[$id]['watch'] = $web.($this->server->type === ServerType::Emby ? '#!/item?id=' : '#/details?id=').rawurlencode($id);
+                }
             }
         }
 

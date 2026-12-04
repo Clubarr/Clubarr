@@ -101,6 +101,7 @@ class StudioConnectionsController
         return Inertia::render('RequestSettings', StudioLayout::for($admin, 'request-settings') + [
             'expiryDays' => (int) $settings->get('request_expiry_days'),
             'selectedServer' => $request->integer('server'),
+            'queueUrl' => route('filament.admin.studio.requests.queue'),
             'policyUrl' => route('filament.admin.studio.requests.policy'),
             'servers' => MediaServer::query()->orderBy('name')->get()->map(fn (MediaServer $server) => [
                 'id' => $server->id, 'name' => $server->name, 'enabled' => $server->is_enabled,

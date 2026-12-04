@@ -8,6 +8,7 @@ use App\Integrations\Seerr;
 use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
+use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -78,6 +79,37 @@ class Requests
             'seerr' => $seerr,
             'servers' => $servers->all(),
         ];
+    }
+
+    /** @return list<array{id: int, name: string, access: string, connections: list<string>, blockedBy: ?string}> */
+    public function serverAccess(User $member): array
+    {
+        $direct = app(DirectRequests::class);
+        $accounts = $member->loadMissing('serverAccounts')->serverAccounts->keyBy('media_server_id');
+
+        return MediaServer::query()->orderBy('name')->get()->map(function (MediaServer $server) use ($member, $accounts, $direct): array {
+            $account = $accounts->get($server->id);
+            $access = match (true) {
+                ! $server->is_enabled => __('Server disabled'),
+                $account === null => __('No linked media account'),
+                default => $account->status->label(),
+            };
+            $types = $direct->types($server);
+
+            return [
+                'id' => $server->id,
+                'name' => $server->name,
+                'access' => $access,
+                'connections' => array_map(fn (string $type) => $type === 'movie' ? 'Radarr' : 'Sonarr', $types),
+                'blockedBy' => match (true) {
+                    $member->disabled_at !== null || $member->hasAccessExpired() => __('Membership inactive'),
+                    ! $member->seerr_access => __('Request permission off'),
+                    ! $server->is_enabled || $account?->status !== AccountStatus::Active => __('Media access required'),
+                    $types === [] => __('No Arr destination'),
+                    default => null,
+                },
+            ];
+        })->all();
     }
 
     /**
@@ -314,6 +346,7 @@ class Requests
             'playable' => count($playable), 'episodes' => $episodes,
             'canVerify' => $account !== null && $account->remote_id !== null && $account->mediaServer->type->can(ChecksRequestPlayback::class),
             'watch' => $playable !== [] ? $account->mediaServer->watchUrl() : null,
+            'watchLink' => $playable !== [] ? route('filament.app.studio.requests.watch', $request->id) : null,
             'open' => $account !== null && $request->fulfilled_units > 0 && $playable === [] ? $account->mediaServer->watchUrl() : null,
             'readUrl' => $playable !== [] && $request->ready_at !== null && $request->ready_read_at === null
                 ? route('filament.app.studio.requests.read', $request->id) : null,

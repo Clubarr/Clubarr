@@ -29,6 +29,8 @@ let submissionKey = null;
 const form = useForm({ type: '', tmdb: 0, search: '', target: 0, season: null, cost: null, episodes: null, email: false, submission_key: null });
 const direct = computed(() => props.target > 0);
 const destination = computed(() => props.targets.find(server => server.id === props.target));
+const selectedTarget = ref(0);
+const requestDestination = computed(() => props.targets.find(server => server.id === selectedTarget.value));
 const error = computed(() => Object.values(form.errors)[0]);
 const quote = ref(null);
 const quoteError = ref('');
@@ -43,6 +45,10 @@ let quoteRequest;
 const episodeStates = {
     ready: 'Ready to watch', imported: 'Imported', refunded: 'Quota returned',
     queued: 'Queued', pending: 'Awaiting import', unknown: 'Status unavailable',
+};
+const destinationStates = {
+    series_in_library: 'In library', imported: 'Imported · awaiting library confirmation',
+    partial: 'Partly imported', no_destination: 'Requests unavailable', unverified: 'Arr availability unverified',
 };
 watch([() => props.history, historyLoading], async ([history, loading]) => {
     if (!history || loading) return;
@@ -143,8 +149,9 @@ function searchCatalog(target = props.target, type = props.type) {
     });
 }
 
-async function startRequest(title) {
+async function startRequest(title, target = props.target) {
     selectedTitle.value = title;
+    selectedTarget.value = target;
     submissionKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
     submission.value = null;
     verification.value = '';
@@ -165,7 +172,7 @@ async function loadQuote(title) {
     quoteRequest = request;
     try {
         const url = new URL(props.quoteUrl, window.location.origin);
-        url.search = new URLSearchParams({ target: props.target, type: title.type, tmdb: title.tmdb });
+        url.search = new URLSearchParams({ target: selectedTarget.value, type: title.type, tmdb: title.tmdb });
         const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
         if (!response.ok) {
             const data = await response.json().catch(() => null);
@@ -223,7 +230,7 @@ function submitRequest(title) {
         form.type = title.type;
         form.tmdb = title.tmdb;
         form.search = props.search;
-        form.target = props.target;
+        form.target = selectedTarget.value;
         form.season = direct.value ? selectedSeason.value : null;
         form.cost = direct.value ? cost.value : null;
         form.episodes = direct.value && title.type === 'tv' ? [...selectedEpisodes.value] : null;
@@ -279,7 +286,7 @@ function showSavedRequest() {
         <section v-if="catalogEnabled" class="surface section" aria-labelledby="catalog-heading">
             <h2 id="catalog-heading"><Search :size="19" /> Search the catalogue</h2>
             <div v-if="targets.length" class="form-grid request-filters">
-                <label for="request-target">Destination
+                <label for="request-target">Catalogue source
                     <select id="request-target" :value="target" :disabled="searching" @change="searchCatalog(Number($event.target.value), '')">
                         <option v-for="server in targets" :key="server.id" :value="server.id">{{ server.name }}</option>
                         <option v-if="seerrEnabled" :value="0">Seerr</option>
@@ -318,11 +325,23 @@ function showSavedRequest() {
                     <div><h3>{{ title.title }}</h3>
                         <p class="muted">{{ title.type === 'tv' ? 'Series' : 'Film' }}<template v-if="title.year"> · {{ title.year }}</template></p>
                     </div>
-                    <span v-if="title.state !== 'none'" class="pill" :class="{ good: title.state === 'available' }">{{ states[title.state] }}</span>
-                    <button v-if="(title.state === 'none' || (direct && title.state === 'partial')) && canSubmit && remaining !== 0"
-                        class="button secondary" :disabled="form.processing" :aria-label="`Request ${title.title}`" @click="startRequest(title)">{{
-                            direct ? (title.type === 'tv' ? 'Choose missing episodes' : 'Check availability') : 'Review request'
-                        }}</button>
+                    <ul v-if="title.destinations?.length" class="catalog-destinations">
+                        <li v-for="server in title.destinations" :key="server.id">
+                            <strong>{{ server.name }}</strong>
+                            <span v-if="destinationStates[server.state]" class="muted">{{ destinationStates[server.state] }}</span>
+                            <a v-if="server.watch" class="text-link" :aria-label="`Watch ${title.title} on ${server.name}`"
+                                :href="server.watch" target="_blank" rel="noopener noreferrer">Watch now</a>
+                            <button v-if="server.canRequest && canSubmit && remaining !== 0" class="button secondary"
+                                :disabled="form.processing" :aria-label="`Request ${title.title} on ${server.name}`" @click="startRequest(title, server.id)">
+                                {{ title.type === 'tv' ? 'Choose missing episodes' : 'Request film' }}
+                            </button>
+                        </li>
+                    </ul>
+                    <template v-else>
+                        <span v-if="title.state !== 'none'" class="pill" :class="{ good: title.state === 'available' }">{{ states[title.state] }}</span>
+                        <button v-else-if="canSubmit && remaining !== 0" class="button secondary"
+                            :disabled="form.processing" :aria-label="`Request ${title.title}`" @click="startRequest(title)">Review request</button>
+                    </template>
                 </article>
             </div>
         </section>
@@ -374,7 +393,7 @@ function showSavedRequest() {
                             </ul>
                         </details>
                         <div v-if="entry.watch || entry.open || entry.readUrl" class="inline">
-                            <a v-if="entry.watch" class="button secondary" :href="entry.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" /> Watch on {{ entry.server }}</a>
+                            <a v-if="entry.watch" class="button secondary" :href="entry.watchLink ?? entry.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" /> Watch on {{ entry.server }}</a>
                             <a v-else-if="entry.open" class="button secondary" :href="entry.open" target="_blank" rel="noopener noreferrer">Open {{ entry.server }}</a>
                             <button v-if="entry.readUrl" class="button secondary" type="button"
                                 @click="router.post(entry.readUrl, {}, { preserveScroll: true, onSuccess: loadSections })">Mark as seen</button>
@@ -388,7 +407,7 @@ function showSavedRequest() {
         <dialog ref="dialog" class="surface editor" aria-labelledby="request-confirmation" @close="closeRequest" @cancel="form.processing && $event.preventDefault()">
             <form v-if="selectedTitle" @submit.prevent="submitRequest(selectedTitle)">
                 <h2 id="request-confirmation">{{ selectedTitle.title }}</h2>
-                <p class="muted">{{ destination?.name ?? 'Seerr' }}</p>
+                <p class="muted">{{ requestDestination?.name ?? 'Seerr' }}</p>
                 <p v-if="!direct">
                     <strong>Uses 1 request</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template>
                     <template v-if="selectedTitle.type === 'tv'">. Sends the whole series to Seerr.</template>
@@ -416,7 +435,7 @@ function showSavedRequest() {
                     <p aria-live="polite"><strong>{{ cost ? `Uses ${cost} ${cost === 1 ? 'request' : 'requests'}` : 'Select episodes to continue' }}</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template></p>
                     <p v-if="remaining !== null && cost > remaining" class="request-error">Your remaining quota is too low for this request.</p>
                 </template>
-                <label v-if="destination?.canVerifyPlayback && mailEnabled && cost" class="inline request-email">
+                <label v-if="requestDestination?.canVerifyPlayback && mailEnabled && cost" class="inline request-email">
                     <input v-model="form.email" type="checkbox" :disabled="form.processing || !!submitError"> Email me when it’s ready to watch
                 </label>
                 <p v-if="error" class="request-error" role="alert">{{ error }}</p>
@@ -443,6 +462,10 @@ function showSavedRequest() {
 </template>
 
 <style scoped>
+.catalog-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.catalog-destinations { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.catalog-destinations li { display: grid; gap: .3rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.catalog-destinations .button { justify-self: start; white-space: normal; text-align: left; }
 .request-progress { width: min(12rem, 100%); height: .4rem; accent-color: var(--accent); }
 .history-heading { align-items: end; flex-wrap: wrap; }
 .history-heading label { margin: 0; min-width: min(100%, 12rem); }

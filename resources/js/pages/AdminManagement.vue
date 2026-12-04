@@ -3,9 +3,10 @@ import { Deferred, Link } from '@inertiajs/vue3';
 import { ArrowRight, ArrowUpRight, Check, CircleAlert } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import AdminLivePlayback from '../components/AdminLivePlayback.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, tools: Array, setup: Array,
-    metrics: Array, update: Object, attention: Object, activity: Object });
+    metrics: Array, update: Object, attention: Object, activity: Object, liveUrl: String });
 
 const peak = computed(() => Math.max(1, ...((props.activity?.weeks ?? []).map(week => week.total))));
 const playbackModes = { 'direct-play': 'Direct Play', 'direct-stream': 'Direct Stream', transcode: 'Transcoding' };
@@ -18,6 +19,7 @@ const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
             <h1>Management</h1>
             <Link class="button secondary" :href="urls.overview">Overview <ArrowRight :size="17" /></Link>
         </header>
+        <AdminLivePlayback v-if="liveUrl" :url="liveUrl" />
 
         <section v-if="update" class="surface section management-update" role="status">
             <div>

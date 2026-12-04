@@ -122,7 +122,7 @@ function remove(record) {
                     <div class="row-actions">
                         <span class="pill" :class="{ good: ['added', 'approved'].includes(item.status) }">{{ item.label }}</span>
                         <button v-if="item.queueUrl && targets?.some(server => server.types.includes(item.catalogType))"
-                            type="button" class="button primary" @click="openQueue(item)">Send to Sonarr or Radarr</button>
+                            type="button" class="button primary" @click="openQueue(item)">Approve and request</button>
                         <template v-if="['open', 'pending'].includes(item.status) && !item.inProgress">
                             <button type="button" class="button primary" @click="open(item, isWish ? 'added' : 'approved')">{{ isWish ? 'Mark as added' : 'Approve' }}</button>
                             <button type="button" class="button secondary" @click="open(item, 'declined')">Decline</button>

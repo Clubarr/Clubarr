@@ -4,6 +4,7 @@ namespace Tests\Feature\Members;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
+use App\MediaServers\Contracts\SearchesLibrary;
 use App\Models\MediaServer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,12 +73,22 @@ class LibrarySearchTest extends TestCase
                 ['ratingKey' => '66', 'title' => 'Arrival', 'type' => 'movie', 'librarySectionID' => 3],
                 ['ratingKey' => '67', 'title' => 'Hidden film', 'type' => 'movie', 'librarySectionID' => 4],
             ]]]]]),
+            'plex.example.test/library/metadata/66?*' => Http::response(['MediaContainer' => ['Metadata' => [
+                ['ratingKey' => '66', 'Guid' => [['id' => 'tmdb://329865']], 'Media' => [['id' => 1]]],
+            ]]]),
         ]);
 
         $this->studio('/find?q=Arrival', 'MemberLibrary', 'matches')->assertJsonPath('props.matches.groups.0.items.0.title', 'Arrival')
             ->assertJsonCount(1, 'props.matches.groups.0.items')
             ->assertDontSee('Hidden film')->assertDontSee('member-token');
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/hubs/search?') && $request->hasHeader('X-Plex-Token', 'member-token'));
+        $account = $member->serverAccounts()->sole();
+        $driver = $account->mediaServer->driver();
+        $this->assertInstanceOf(SearchesLibrary::class, $driver);
+        $items = $driver->searchLibrary($account, 'Arrival', withProviderIds: true);
+        $this->assertSame(329865, $items[0]['providerId'] ?? null);
+        $this->assertCount(1, $items);
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/library/metadata/66?') && $request->hasHeader('X-Plex-Token', 'member-token'));
     }
 
     public function test_rechecking_and_prefilling_support_require_the_members_own_server(): void

@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property int $fulfilled_units
  * @property int $refunded_units
  * @property string|null $status
+ * @property string|null $last_error
  * @property Carbon $created_at
  * @property Carbon|null $expires_at
  * @property Carbon|null $next_check_at
@@ -46,7 +47,7 @@ class MediaRequest extends Model
 
     protected $fillable = ['user_id', 'wish_id', 'submission_key', 'type', 'tmdb_id', 'title', 'media_server_id', 'arr_title_id', 'server_name',
         'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at',
-        'imported_episodes', 'playable_episodes', 'email_when_ready', 'ready_at', 'ready_read_at'];
+        'imported_episodes', 'playable_episodes', 'email_when_ready', 'ready_at', 'ready_read_at', 'last_error'];
 
     protected function casts(): array
     {

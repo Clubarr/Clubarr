@@ -59,6 +59,7 @@ final class AdminMemberController
                 'requests' => $member->mediaRequests()->latest('id')->limit(8)->get(['id', 'title', 'status']),
             ],
             'requestAccess' => $member === null ? null : app(MediaRequests::class)->accessSummary($member),
+            'requestServers' => $member === null ? [] : app(MediaRequests::class)->serverAccess($member),
             'requestOverrides' => $member->request_overrides ?? [],
             'requestRules' => $member === null ? null : $this->requestRules($member),
             'requestAccessUrl' => $member === null ? null : route('filament.admin.studio.members.requests', $member),

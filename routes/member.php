@@ -78,6 +78,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             ->middleware('throttle:30,1,studio-request-submissions')->name('studio.requests.submission');
         Route::get('/requests/quote', [MediaRequestsController::class, 'quoteRequest'])->middleware('throttle:30,1')->name('studio.requests.quote');
         Route::post('/requests/{mediaRequest}/read', [MediaRequestsController::class, 'read'])->whereNumber('mediaRequest')->middleware('throttle:30,1')->name('studio.requests.read');
+        Route::get('/requests/{mediaRequest}/watch', [MediaRequestsController::class, 'watch'])->whereNumber('mediaRequest')->middleware('throttle:20,1')->name('studio.requests.watch');
         Route::post('/requests', [MediaRequestsController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');
         Route::get('/posters/{key}', [MediaImageController::class, 'poster'])->name('poster');
         Route::get('/posters/s/{key}', [MediaImageController::class, 'serverPoster'])->name('server-poster');

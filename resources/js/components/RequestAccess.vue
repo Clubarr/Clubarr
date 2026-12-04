@@ -1,7 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
 
-defineProps({ access: Object, url: String, settingsUrl: String });
+defineProps({ access: Object, url: String, settingsUrl: String, showServers: { type: Boolean, default: true } });
 
 const states = {
     enabled: 'Enabled',
@@ -33,7 +33,7 @@ const types = { movie: 'Films', tv: 'Series' };
             </template>
         </dl>
         <slot />
-        <ul v-if="access.servers.length" class="lines request-servers">
+        <ul v-if="showServers && access.servers.length" class="lines request-servers">
             <li v-for="server in access.servers" :key="server.id">
                 <div>
                     <strong>{{ server.name }}</strong>

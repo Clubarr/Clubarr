@@ -51,7 +51,7 @@ function clearLookup() {
 const vote = useForm({ on: false });
 
 const polling = usePoll(30000, { only: ['open'] }, { autoStart: false });
-watch(() => props.open.some(wish => ['queued', 'processing', 'partial'].includes(wish.request?.status)),
+watch(() => props.open.some(wish => wish.request?.checking),
     active => active ? polling.start() : polling.stop(), { immediate: true });
 
 function submit() {
@@ -92,7 +92,7 @@ function toggle(entry) {
             <h2>Recently decided</h2>
             <ul class="lines">
                 <li v-for="entry in decided" :key="entry.id">
-                    <div class="wish-title"><img v-if="entry.poster" :src="entry.poster" alt="" loading="lazy"><div><strong>{{ entry.title }}</strong><span v-if="entry.year">{{ entry.year }}</span><span v-if="entry.answer">{{ entry.answer }}</span></div></div>
+                    <div class="wish-title"><img v-if="entry.poster" :src="entry.poster" alt="" loading="lazy"><div><strong>{{ entry.title }}</strong><span v-if="entry.year">{{ entry.year }}</span><span v-if="entry.answer">{{ entry.answer }}</span><span v-if="entry.request">{{ entry.request.server }} · {{ entry.request.label }}</span></div></div>
                     <span class="pill" :class="{ good: entry.added }">{{ entry.status }}</span>
                 </li>
             </ul>

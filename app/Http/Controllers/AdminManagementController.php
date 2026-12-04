@@ -31,6 +31,7 @@ final class AdminManagementController
             'tools' => $this->tools($full),
             'setup' => $this->setup($full),
             'metrics' => $this->metrics(),
+            'liveUrl' => $full && app(Watching::class)->enabled() ? route('filament.admin.studio.statistics.live') : null,
             'update' => UpdateCheck::available(),
             'attention' => $full ? Inertia::defer($this->attention(...)) : null,
             'activity' => Inertia::defer($this->activity(...)),
@@ -48,7 +49,7 @@ final class AdminManagementController
             $groups = [
                 'Members' => ['Groups' => 'groups'],
                 'Community' => $groups['Community'],
-                'Servers' => ['Maintenance' => 'maintenance', 'Onboarding guide' => 'wizard'],
+                'Servers' => ['Request queue' => 'requests.queue', 'Maintenance' => 'maintenance', 'Onboarding guide' => 'wizard'],
                 'Mail' => ['Mail settings' => 'mail', 'Mail texts' => 'mail-texts', 'Messages' => 'announcements',
                     'Newsletters' => 'newsletters', 'Mail log' => 'mail-log'],
                 'Site' => ['Front page' => 'front-page', 'Pages' => 'site-pages', 'Pictures' => 'pictures', 'Appearance' => 'look'],

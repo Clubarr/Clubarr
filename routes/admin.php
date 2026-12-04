@@ -13,6 +13,7 @@ use App\Http\Controllers\AdminMemberController;
 use App\Http\Controllers\AdminNewsletterController;
 use App\Http\Controllers\AdminOnboardingController;
 use App\Http\Controllers\AdminOperationsController;
+use App\Http\Controllers\AdminRequestQueueController;
 use App\Http\Controllers\AdminServerToolsController;
 use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\AdminStatisticsController;
@@ -167,6 +168,13 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/connections/{provider}', [StudioConnectionsController::class, 'saveIntegration'])
                 ->whereIn('provider', ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'])->middleware('throttle:20,1')->name('studio.integrations.save');
             Route::get('/request-settings', [StudioConnectionsController::class, 'requestSettings'])->name('studio.requests.settings');
+            Route::get('/request-queue', [AdminRequestQueueController::class, 'show'])->name('studio.requests.queue');
+            Route::get('/request-queue/{server}/{type}', [AdminRequestQueueController::class, 'issues'])->whereIn('type', ['movie', 'tv'])
+                ->middleware('throttle:20,1,admin-request-queue')->name('studio.requests.queue.issues');
+            Route::post('/request-queue/{server}/{type}', [AdminRequestQueueController::class, 'refresh'])->whereIn('type', ['movie', 'tv'])
+                ->middleware('throttle:5,1,admin-request-queue-refresh')->name('studio.requests.queue.refresh');
+            Route::post('/request-queue/{mediaRequest}/retry', [AdminRequestQueueController::class, 'retry'])->whereNumber('mediaRequest')
+                ->middleware('throttle:10,1,admin-request-retry')->name('studio.requests.queue.retry');
             Route::post('/request-settings', [StudioConnectionsController::class, 'saveRequestPolicy'])->name('studio.requests.policy');
             Route::post('/request-settings/{server}/options', [StudioConnectionsController::class, 'requestOptions'])->middleware('throttle:30,1')->name('studio.requests.options');
             Route::post('/request-settings/{server}', [StudioConnectionsController::class, 'saveRequestConnection'])->middleware('throttle:30,1')->name('studio.requests.save');

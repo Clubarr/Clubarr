@@ -82,12 +82,21 @@ class ClubTest extends TestCase
             'is_enabled' => true, 'request_settings' => ['movie' => ['url' => 'https://radarr.test', 'key' => 'secret', 'profile' => 1, 'root' => '/films']]]);
         $wish = Wish::create(['user_id' => $this->anna->id, 'title' => 'Dune', 'status' => 'open', 'votes' => 1,
             'catalog' => ['type' => 'movie', 'provider' => 'tmdb', 'id' => 438631]]);
+        $wish->voters()->attach($this->anna);
+        $this->anna->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => 'voter', 'status' => AccountStatus::Active]);
         $imported = false;
+        $playable = false;
         Http::preventStrayRequests()->fake([
             'radarr.test/api/v3/movie?*' => function () use (&$imported) {
                 return Http::response([['title' => 'Dune', 'id' => 12, 'tmdbId' => 438631, 'hasFile' => $imported, 'monitored' => true]]);
             },
             'radarr.test/api/v3/command' => Http::response(['id' => 10], 201),
+            'media.test/Users/voter' => Http::response(['Id' => 'voter', 'Policy' => ['IsDisabled' => false, 'IsAdministrator' => false]]),
+            'media.test/Users/voter/Items?*' => function () use (&$playable) {
+                return Http::response(['Items' => $playable ? [
+                    ['Id' => 'dune', 'Type' => 'Movie', 'ProviderIds' => ['Tmdb' => '438631'], 'MediaSources' => [['Id' => 'film']]],
+                ] : []]);
+            },
         ]);
         $path = '/admin/wishes/'.$wish->id;
         $payload = ['target' => $server->id, 'season' => 0, 'cost' => 1];
@@ -106,7 +115,12 @@ class ClubTest extends TestCase
         $this->artisan('clubarr:check-requests')->assertSuccessful();
         $this->flushSession()->actingAs($this->anna);
         $this->studio('/wishes', 'MemberWishes')->assertJsonPath('props.open.0.request.status', 'available')
-            ->assertJsonPath('props.open.0.request.label', 'Imported')->assertDontSee('secret');
+            ->assertJsonPath('props.open.0.request.label', 'Imported · awaiting library confirmation')->assertDontSee('secret');
+        $playable = true;
+        $this->travel(61)->minutes();
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->studio('/wishes', 'MemberWishes')->assertJsonPath('props.open.0.request.status', 'ready')
+            ->assertJsonPath('props.open.0.request.checking', false);
         $this->assertDatabaseCount('media_requests', 1);
         $this->assertSame($wish->id, MediaRequest::sole()->wish_id);
     }

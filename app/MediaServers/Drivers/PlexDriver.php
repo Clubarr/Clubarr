@@ -98,7 +98,7 @@ class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecent
         return array_slice(array_values($items), 0, $limit);
     }
 
-    public function searchLibrary(ServerAccount $account, string $query): ?array
+    public function searchLibrary(ServerAccount $account, string $query, bool $withProviderIds = false): ?array
     {
         $access = $this->libraryAccess($account);
         if ($access === null) {
@@ -110,12 +110,36 @@ class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecent
             return null;
         }
 
+        $details = collect();
+        if ($withProviderIds && $matches !== []) {
+            $keys = array_column($matches, 'ratingKey');
+            $metadata = $client->json('GET', '/library/metadata/'.implode(',', $keys), ['includeGuids' => 1])['MediaContainer']['Metadata'] ?? [];
+            $details = collect(array_filter($metadata, 'is_array'))->keyBy('ratingKey');
+            $matches = array_values(array_filter($matches, function (array $item) use ($details): bool {
+                $detail = $details->get($item['ratingKey']);
+
+                return $item['type'] === 'movie' ? ! empty($detail['Media']) : (int) ($detail['leafCount'] ?? 0) > 0;
+            }));
+        }
+
         return array_map(fn (array $item) => [
             'id' => (string) $item['ratingKey'], 'title' => (string) $item['title'],
             'type' => $item['type'] === 'movie' ? 'movie' : 'series',
             'year' => isset($item['year']) ? (int) $item['year'] : null,
             'watch' => 'https://app.plex.tv/desktop/#!/server/'.rawurlencode($machine).'/details?key='.rawurlencode('/library/metadata/'.$item['ratingKey']),
-        ], array_slice($matches, 0, 20));
+        ] + ($withProviderIds ? ['providerId' => $this->providerId($details->get($item['ratingKey']), $item['type'])] : []), array_slice($matches, 0, 20));
+    }
+
+    private function providerId(array $detail, string $type): int
+    {
+        $prefix = $type === 'movie' ? 'tmdb://' : 'tvdb://';
+        foreach (array_column(array_filter($detail['Guid'] ?? [], 'is_array'), 'id') as $id) {
+            if (is_string($id) && str_starts_with($id, $prefix)) {
+                return (int) substr($id, strlen($prefix));
+            }
+        }
+
+        return 0;
     }
 
     public function playableRequestEpisodes(ServerAccount $account, MediaRequest $request, array $imported): ?array

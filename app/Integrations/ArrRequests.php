@@ -62,6 +62,45 @@ final class ArrRequests
         return $records;
     }
 
+    /** @return array{items: list<array{title: string, status: string, detail: list<string>}>, more: bool} */
+    public function queueIssues(): array
+    {
+        $size = 100;
+        $queue = $this->http->json('GET', '/queue', [
+            'page' => 1, 'pageSize' => $size, 'sortKey' => 'timeleft', 'sortDirection' => 'ascending',
+        ]);
+        if (! is_array($queue['records'] ?? null)) {
+            throw new MediaServerException(__('The download queue is unavailable.'));
+        }
+
+        $issues = [];
+        foreach (array_filter($queue['records'], 'is_array') as $row) {
+            $state = (string) ($row['trackedDownloadState'] ?? $row['status'] ?? '');
+            $health = strtolower((string) ($row['trackedDownloadStatus'] ?? ''));
+            if (! in_array($health, ['warning', 'error'], true)
+                && ! in_array(strtolower($state), ['failed', 'importfailed', 'importpending', 'stalled', 'warning', 'error'], true)
+                && ! in_array(strtolower((string) ($row['status'] ?? '')), ['failed', 'stalled', 'warning', 'error'], true)) {
+                continue;
+            }
+            $detail = collect($row['statusMessages'] ?? [])->filter(fn ($message) => is_array($message))
+                ->flatMap(fn (array $message) => (array) ($message['messages'] ?? []))
+                ->push($row['errorMessage'] ?? null)->filter(fn ($message) => is_string($message) && trim($message) !== '')
+                ->map(fn (string $message) => mb_substr($message, 0, 250))->unique()->take(4)->values()->all();
+            $issues[] = [
+                'title' => mb_substr((string) ($row['title'] ?? __('Untitled download')), 0, 250),
+                'status' => $state,
+                'detail' => $detail,
+            ];
+        }
+
+        return ['items' => $issues, 'more' => (int) ($queue['totalRecords'] ?? 0) > $size];
+    }
+
+    public function refreshDownloads(): void
+    {
+        $this->http->send('POST', '/command', json: ['name' => 'RefreshMonitoredDownloads']);
+    }
+
     /** @return array{metadata: array, record: array|null} */
     public function title(int $id): array
     {

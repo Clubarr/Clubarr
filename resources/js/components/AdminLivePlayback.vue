@@ -28,9 +28,14 @@ const bandwidth = computed(() => {
 });
 const chart = computed(() => samples.value.map(sample => {
     const streams = server.value ? (sample.servers[server.value] ?? []) : Object.values(sample.servers).flat();
-    return { at: sample.at, count: streams.length, transcodes: streams.filter(mode => mode === 'transcode').length };
+    const rates = streams.map(stream => stream.bitrate).filter(rate => rate !== null);
+    return {
+        at: sample.at, count: streams.length, transcodes: streams.filter(stream => stream.mode === 'transcode').length,
+        bitrate: streams.length && !rates.length ? null : rates.reduce((sum, rate) => sum + rate, 0) / 1000,
+    };
 }));
 const peak = computed(() => Math.max(1, ...chart.value.map(row => row.count)));
+const peakBitrate = computed(() => Math.max(1, ...chart.value.map(row => row.bitrate ?? 0)));
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const time = value => new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -51,7 +56,7 @@ async function refresh() {
         const grouped = new Map();
         for (const stream of data.streams) {
             if (!grouped.has(stream.serverId)) grouped.set(stream.serverId, []);
-            grouped.get(stream.serverId).push(stream.mode);
+            grouped.get(stream.serverId).push({ mode: stream.mode, bitrate: stream.bitrate });
         }
         samples.value = [...samples.value, { at: data.updatedAt, servers: Object.fromEntries(grouped) }].slice(-20);
     } catch {
@@ -104,6 +109,17 @@ onUnmounted(() => {
                 </div>
                 <div class="chart-labels muted"><span>{{ time(chart[0].at) }}</span><span>{{ time(chart.at(-1).at) }}</span></div>
             </div>
+            <div v-if="chart.length" class="live-chart">
+                <h3>Reported bitrate since opening this page</h3>
+                <div class="stack" role="list" aria-label="Recent reported bitrate">
+                    <div v-for="row in chart" :key="row.at" class="slot" role="listitem"
+                        :aria-label="`${time(row.at)} · ${row.bitrate === null ? 'Unavailable' : number.format(row.bitrate) + ' Mbps'}`"
+                        :title="`${time(row.at)} · ${row.bitrate === null ? 'Unavailable' : number.format(row.bitrate) + ' Mbps'}`">
+                        <span v-if="row.bitrate !== null" class="bitrate-bar" :style="{ height: (row.bitrate / peakBitrate * 100) + '%' }"></span>
+                    </div>
+                </div>
+                <div class="chart-labels muted"><span>{{ time(chart[0].at) }}</span><span>{{ time(chart.at(-1).at) }}</span></div>
+            </div>
             <ul v-if="servers.length" class="lines live-servers">
                 <li v-for="row in servers" :key="row.id"><div><strong>{{ row.name }}</strong><span>{{ health[row.status] ?? health.unknown }}</span></div><span class="pill">{{ row.count }} streams</span></li>
             </ul>
@@ -134,6 +150,7 @@ onUnmounted(() => {
 .stack { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: .25rem; height: 5rem; border-bottom: 1px solid var(--line); }
 .slot { display: flex; flex-direction: column-reverse; justify-content: flex-start; }
 .active-bar { background: var(--accent); }
+.bitrate-bar { background: var(--accent); min-height: 2px; }
 .transcode-bar { background: #e68777; }
 .legend { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: .35rem; font-size: .8rem; }
 .legend i { display: inline-block; width: .65rem; height: .65rem; margin-right: .25rem; }

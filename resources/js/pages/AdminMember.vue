@@ -7,7 +7,7 @@ import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
-    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String });
+    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array });
 const page = usePage();
 onMounted(() => { if (location.hash === '#request-access') document.getElementById('request-access')?.focus(); });
 const record = props.member;
@@ -80,7 +80,7 @@ function removeAccess(url, message) {
                 <li v-if="member.groupNames.length"><span>Groups</span><strong>{{ member.groupNames.join(', ') }}</strong></li>
             </ul>
         </section>
-        <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings">
+        <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings" :show-servers="false">
             <form class="settings-form" @submit.prevent="saveRequests">
                 <label v-if="requestRules.seerr_access.length || requestOverrides.includes('seerr_access')" class="checkbox-label">
                     <input v-model="requests.override_access" type="checkbox"> Set request permission for this member
@@ -100,6 +100,19 @@ function removeAccess(url, message) {
                 <ul v-if="requests.hasErrors" class="errors" role="alert"><li v-for="(error, name) in requests.errors" :key="name">{{ error }}</li></ul>
                 <button class="button primary" :disabled="requests.processing || !requests.isDirty">Save request access</button>
             </form>
+            <h3>Direct requests by server</h3>
+            <ul v-if="requestServers.length" class="lines">
+                <li v-for="server in requestServers" :key="server.id">
+                    <div>
+                        <strong>{{ server.name }}</strong>
+                        <span>{{ server.access }} · {{ server.connections.length ? server.connections.join(' + ') + ' configured' : 'No Arr connection configured' }}</span>
+                    </div>
+                    <span class="pill" :class="{ good: !server.blockedBy && requestAccess.remaining !== 0 }">{{
+                        server.blockedBy ?? (requestAccess.remaining === 0 ? 'Quota exhausted' : 'Can request')
+                    }}</span>
+                </li>
+            </ul>
+            <p v-else class="muted">No media servers configured.</p>
         </RequestAccess>
         <section class="surface section">
             <h2>{{ member ? 'Account details' : 'Add a member manually' }}</h2>

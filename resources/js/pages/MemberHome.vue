@@ -124,8 +124,18 @@ const states = { active: 'Ready to watch', pending: 'Setup needed', inactive: 'A
                         <h3>Recent requests</h3>
                         <ul class="lines">
                             <li v-for="entry in recentRequests" :key="entry.key">
-                                <div><strong>{{ entry.title }}</strong><span v-if="entry.server" class="muted">{{ entry.server }}</span></div>
-                                <span class="pill" :class="{ good: entry.status === 'available' }">{{ requestStates[entry.status] ?? entry.status }}</span>
+                                <div>
+                                    <strong>{{ entry.title }}<template v-if="entry.season"> · Season {{ entry.season }}</template></strong>
+                                    <span v-if="entry.server" class="muted">{{ entry.server }}</span>
+                                    <span v-if="entry.season && entry.canVerify" class="muted">{{ entry.playable }} of {{ entry.cost }} episodes ready</span>
+                                    <span v-if="entry.refund" class="muted">{{ entry.refund }} {{ entry.refund === 1 ? 'request returned' : 'requests returned' }}</span>
+                                    <span v-else-if="entry.deadline && ['queued', 'processing', 'imported', 'partial_ready'].includes(entry.status) && entry.fulfilled < entry.cost" class="muted">Quota return deadline {{ entry.deadline }}</span>
+                                </div>
+                                <div>
+                                    <span class="pill" :class="{ good: entry.status === 'available' }">{{ requestStates[entry.status] ?? entry.status }}</span>
+                                    <a v-if="entry.watch" class="text-link" :href="entry.watchLink ?? entry.watch" target="_blank" rel="noopener noreferrer">Watch on {{ entry.server }}</a>
+                                    <Link v-else class="text-link" :href="urls.requests + '#' + (entry.anchor ?? 'history-heading')">View status</Link>
+                                </div>
                             </li>
                         </ul>
                         <a class="text-link" :href="urls.requests + '#history-heading'">All requests <ArrowUpRight :size="16" /></a>

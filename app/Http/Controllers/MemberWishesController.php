@@ -31,10 +31,11 @@ final class MemberWishesController
                 'request' => Wishes::requestProgress($wish),
                 'voted' => in_array($wish->id, $votes, true), 'voteUrl' => route('filament.app.studio.wishes.vote', $wish),
             ]),
-            'decided' => Wish::query()->where('status', '!=', 'open')->where('decided_at', '>', now()->subDays(60))
+            'decided' => Wish::query()->with('mediaRequest')->where('status', '!=', 'open')->where('decided_at', '>', now()->subDays(60))
                 ->latest('decided_at')->limit(30)->get()->map(fn (Wish $wish) => [
                     'id' => $wish->id, 'title' => $wish->title, 'poster' => CatalogPoster::url($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'answer' => $wish->answer,
                     'status' => Wish::statuses()[$wish->status] ?? $wish->status, 'added' => $wish->status === 'added',
+                    'request' => Wishes::requestProgress($wish),
                 ]),
             'catalogTypes' => array_keys(array_filter($catalog->sources())),
             'lookupUrl' => route('filament.app.studio.wishes.lookup'),

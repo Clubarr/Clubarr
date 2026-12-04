@@ -169,6 +169,80 @@ class DirectRequestsTest extends TestCase
         $this->assertSame(2, app(Requests::class)->remaining($member));
     }
 
+    public function test_catalogue_distinguishes_playback_from_import_on_each_members_server(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $one = $this->server('One', 'movie');
+        $two = $this->server('Two', 'movie');
+        $other = $this->server('Private', 'movie');
+        $member = $this->member($one, $two);
+        $member->serverAccounts()->where('media_server_id', $one->id)->update(['remote_id' => 'one-viewer']);
+        $member->serverAccounts()->where('media_server_id', $two->id)->update(['remote_id' => 'two-viewer']);
+        $title = ['tmdbId' => 562, 'title' => 'Die Hard'];
+        Http::preventStrayRequests()->fake([
+            'one.test/api/v3/movie/lookup?*' => Http::response([$title]),
+            'one.test/api/v3/movie' => Http::response([]),
+            'two.test/api/v3/movie' => Http::response([$title + ['hasFile' => true]]),
+            'media.example.test/Users/one-viewer' => Http::response([
+                'Id' => 'one-viewer', 'Policy' => ['IsDisabled' => false, 'IsAdministrator' => false],
+            ]),
+            'media.example.test/Users/two-viewer' => Http::response([
+                'Id' => 'two-viewer', 'Policy' => ['IsDisabled' => false, 'IsAdministrator' => false],
+            ]),
+            'media.example.test/Users/one-viewer/Items?*' => Http::response(['Items' => [
+                ['Id' => 'film-1', 'Name' => 'Die Hard', 'Type' => 'Movie', 'ProviderIds' => ['Tmdb' => '562'], 'MediaSources' => [['Id' => 'file']]],
+            ]]),
+            'media.example.test/Users/two-viewer/Items?*' => Http::response(['Items' => [
+                ['Id' => 'film-2', 'Name' => 'Die Hard', 'Type' => 'Movie', 'ProviderIds' => ['Tmdb' => '563'], 'MediaSources' => [['Id' => 'file']]],
+            ]]),
+        ]);
+
+        $this->actingAs($member);
+        $this->studio('/requests?search=Die+Hard&target='.$one->id, 'MemberRequests', 'catalog')
+            ->assertJsonCount(2, 'props.catalog.results.0.destinations')
+            ->assertJsonPath('props.catalog.results.0.destinations.0.state', 'playable')
+            ->assertJsonPath('props.catalog.results.0.destinations.0.watch', 'https://media.example.test/web/index.html#/details?id=film-1')
+            ->assertJsonPath('props.catalog.results.0.destinations.0.canRequest', false)
+            ->assertJsonPath('props.catalog.results.0.destinations.1.state', 'imported')
+            ->assertJsonPath('props.catalog.results.0.destinations.1.watch', null)
+            ->assertJsonPath('props.catalog.results.0.destinations.1.canRequest', false)->assertDontSee($other->name);
+    }
+
+    public function test_only_full_admins_can_see_download_errors_and_ask_arr_to_recheck(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $server = $this->server('Cinema', 'movie');
+        $member = $this->member($server);
+        $url = '/admin/request-queue/'.$server->id.'/movie';
+        $entry = $member->mediaRequests()->create([
+            'type' => 'movie', 'title' => 'Queued film', 'tmdb_id' => 101, 'arr_title_id' => 101, 'media_server_id' => $server->id,
+            'cost' => 1, 'status' => 'queued', 'last_error' => 'send', 'expires_at' => now()->addDay(), 'next_check_at' => now()->addHour(),
+        ]);
+        $retryUrl = '/admin/request-queue/'.$entry->id.'/retry';
+        Http::preventStrayRequests()->fake([
+            'cinema.test/api/v3/queue?*' => Http::response(['records' => [
+                ['title' => 'Needs attention', 'trackedDownloadStatus' => 'warning', 'trackedDownloadState' => 'importFailed',
+                    'statusMessages' => [['messages' => ['No files found for import']]]],
+                ['title' => 'Ordinary download', 'status' => 'downloading'],
+            ], 'totalRecords' => 2]),
+            'cinema.test/api/v3/command' => Http::response([], 201),
+        ]);
+        $this->actingAs($member)->getJson($url)->assertForbidden();
+        $this->postJson($url)->assertForbidden();
+        $this->post($retryUrl)->assertForbidden();
+        Http::assertNothingSent();
+
+        $this->flushSession()->actingAs($admin)->getJson($url)->assertOk()
+            ->assertJsonCount(1, 'items')->assertJsonPath('items.0.detail.0', 'No files found for import');
+        $this->postJson($url)->assertAccepted();
+        Http::assertSent(fn (ClientRequest $request) => $request->method() === 'POST' && $request['name'] === 'RefreshMonitoredDownloads');
+        $this->from('/admin/request-queue')->post($retryUrl)->assertRedirect('/admin/request-queue');
+        $this->assertTrue($entry->fresh()->next_check_at->lte(now()));
+        $this->assertDatabaseCount('media_requests', 1);
+        $this->assertSame(4, app(Requests::class)->remaining($member));
+    }
+
     public function test_retried_submission_can_be_confirmed_and_does_not_consume_quota_twice(): void
     {
         User::factory()->create(['is_admin' => true]);
