@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Show each member’s media server status and saved library access in one place. Check a single server, compare observed Jellyfin or Emby libraries, send a setup reminder, or replace an unavailable Silo setup link.
+- Link directly to a member’s server setup from invitation progress.
+
 ## 0.25.0-beta
 
 - Add an Automation dashboard for server capacity, inactivity rules, warnings, approval and preview. Support member and group exceptions and independent server pauses.

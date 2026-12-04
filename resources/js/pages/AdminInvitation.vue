@@ -115,7 +115,10 @@ function run(name) {
                         <span v-if="row.email">{{ row.email }}</span>
                         <span>Opened {{ row.opened }}</span>
                         <span v-if="row.accountAt">{{ row.ownAccount ? 'Linked an existing account' : 'Created an account' }} · {{ row.accountAt }}</span>
-                        <span v-for="account in row.accounts" :key="account.id">{{ account.server }} · {{ account.status }}<template v-if="account.username"> ({{ account.username }})</template></span>
+                        <span v-for="account in row.accounts" :key="account.id">
+                            {{ account.server }} · {{ account.status }}<template v-if="account.username"> ({{ account.username }})</template>
+                            <Link v-if="account.setupUrl" class="text-link" :href="account.setupUrl" :aria-label="'Manage setup for ' + account.server">Manage setup</Link>
+                        </span>
                         <span v-for="note in row.waiting" :key="note">{{ note }}</span>
                         <span v-if="row.reminded">Reminded {{ row.reminded }}</span>
                     </div>

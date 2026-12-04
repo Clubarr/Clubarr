@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AccountStatus;
 use App\Integrations\Discord;
 use App\Models\AuditLog;
 use App\Models\Invitation;
@@ -72,6 +73,9 @@ final class AdminInvitationController
                         'reminded' => $row->reminded_at?->diffForHumans(), 'state' => $state['label'], 'waiting' => $state['waiting'],
                         'accounts' => $state['accounts']->map(fn ($account) => [
                             'id' => $account->id, 'server' => $account->mediaServer->name, 'status' => $account->status->label(), 'username' => $account->remote_username,
+                            'setupUrl' => $account->status === AccountStatus::Pending && $row->user !== null
+                                && (AdminRole::full($admin) || ! $row->user->is_admin)
+                                ? route('filament.admin.studio.members.detail', $row->user).'#server-account-'.$account->id : null,
                         ]),
                     ];
                 }),

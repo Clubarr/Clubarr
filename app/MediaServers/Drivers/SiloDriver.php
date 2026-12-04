@@ -70,9 +70,35 @@ class SiloDriver implements MediaServerDriver, ReadsWatchHistory, ShowsPosters, 
 
     public function claimedUser(string $claimId): ?RemoteUser
     {
-        foreach ($this->pages('/api/v2/admin/invitations') as $invitation) {
-            if ((string) ($invitation['id'] ?? '') === $claimId && ($invitation['status'] ?? '') === 'accepted' && ! empty($invitation['accepted_user_id'])) {
-                return $this->remoteUser($this->http->json('GET', '/api/v2/admin/users/'.rawurlencode((string) $invitation['accepted_user_id'])));
+        $invitation = $this->findClaim($claimId);
+        if (($invitation['status'] ?? '') === 'accepted' && ! empty($invitation['accepted_user_id'])) {
+            return $this->remoteUser($this->http->json('GET', '/api/v2/admin/users/'.rawurlencode((string) $invitation['accepted_user_id'])));
+        }
+
+        return null;
+    }
+
+    public function claimState(string $claimId): string
+    {
+        $invitation = $this->findClaim($claimId, requireCompleteList: true);
+        if ($invitation === null) {
+            return 'missing';
+        }
+        $status = (string) ($invitation['status'] ?? '');
+        if ($status === 'accepted') {
+            return 'accepted';
+        }
+        $expires = strtotime((string) ($invitation['expires_at'] ?? ''));
+
+        return in_array($status, ['expired', 'revoked', 'cancelled', 'canceled'], true)
+            || ($expires !== false && $expires <= now()->timestamp) ? 'expired' : 'waiting';
+    }
+
+    private function findClaim(string $claimId, bool $requireCompleteList = false): ?array
+    {
+        foreach ($this->pages('/api/v2/admin/invitations', $requireCompleteList) as $invitation) {
+            if ((string) ($invitation['id'] ?? '') === $claimId) {
+                return $invitation;
             }
         }
 
@@ -259,18 +285,26 @@ class SiloDriver implements MediaServerDriver, ReadsWatchHistory, ShowsPosters, 
         return $this->profileId;
     }
 
-    private function pages(string $path): array
+    private function pages(string $path, bool $requireCompleteList = false): array
     {
         $items = [];
         $cursor = null;
         do {
             $page = $this->http->json('GET', $path, ['limit' => 200] + ($cursor !== null ? ['cursor' => $cursor] : []));
+            if ($requireCompleteList && ! is_array($page['items'] ?? null)) {
+                throw new MediaServerException(__('Silo did not return its invitation list. The existing link was kept.'));
+            }
             foreach ($page['items'] ?? [] as $item) {
                 if (is_array($item)) {
                     $items[] = $item;
                 }
             }
-            $cursor = ! empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
+            $more = ! empty($page['page']['has_more']);
+            $next = $more ? ($page['page']['next_cursor'] ?? null) : null;
+            if ($requireCompleteList && $more && (! is_string($next) || $next === '' || $next === $cursor || count($items) >= 50000)) {
+                throw new MediaServerException(__('Silo did not return the complete invitation list. The existing link was kept.'));
+            }
+            $cursor = $next;
         } while ($cursor !== null && count($items) < 50000);
 
         return $items;

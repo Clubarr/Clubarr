@@ -310,6 +310,13 @@ finish on Silo's page). People stuck for 2 days show under "Needs you";
 most), and **Check with the servers** looks again at once (Clubarr also does
 every hour). Opened links nobody joined with are forgotten after 90 days.
 
+Use **Manage setup** on a pending server in the invitation progress to open
+that server card under the member. **Check this server** verifies only that
+account. Jellyfin and Emby can report actual library permissions for comparison
+with Clubarr's saved selection. For a pending Plex share, an admin can email
+the member a setup reminder. An expired or missing Silo link can be replaced
+from the same card. The member gets the new link from **My access**.
+
 Opening an invitation link while signed in adds it to that account. An admin
 is asked first (**Sign out and join as someone new**, or **Add it to my own
 account**), so to try a link yourself, sign out, or use a private window.

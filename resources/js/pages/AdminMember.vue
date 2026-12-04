@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft, ArrowUpRight, Mail, RefreshCw, Server } from 'lucide-vue-next';
 import { onMounted, ref, watch } from 'vue';
 import AdminExistingServerUser from '../components/AdminExistingServerUser.vue';
 import AppShell from '../components/AppShell.vue';
@@ -9,7 +9,10 @@ import RequestAccess from '../components/RequestAccess.vue';
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
     passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array });
 const page = usePage();
-onMounted(() => { if (location.hash === '#request-access') document.getElementById('request-access')?.focus(); });
+onMounted(() => {
+    const id = location.hash.slice(1);
+    if (id === 'request-access' || /^server-account-\d+$/.test(id)) document.getElementById(id)?.focus();
+});
 const record = props.member;
 const form = useForm({ name: record?.name ?? '', email: record?.email ?? '', password: '', is_admin: record?.is_admin ?? false, admin_role: record?.admin_role ?? 'admin', ends: record?.ends ?? '', max_streams: record?.max_streams ?? null, seerr_access: record?.seerr_access ?? false, request_limit: record?.request_limit ?? null, admin_note: record?.admin_note ?? '', groups: record?.groups ?? [], server: '', remote: '' });
 function requestValues() {
@@ -41,6 +44,13 @@ watch(() => props.accounts, accounts => {
     ]));
 }, { immediate: true });
 
+const serverAction = useForm({});
+const selectedAccount = ref(null);
+function runServerAction(account, url) {
+    selectedAccount.value = account.id;
+    serverAction.post(url, { preserveScroll: true, onFinish: () => { selectedAccount.value = null; } });
+}
+
 const tools = useForm({});
 const link = useForm({ server: '', remote: '' });
 function fillFromServer(user) {
@@ -70,6 +80,58 @@ function removeAccess(url, message) {
             <button type="button" class="button secondary" v-if="accessUrl" :disabled="access.processing" @click="changeAccess">{{ member.disabled ? 'Enable access' : 'Disable access' }}</button>
         </header>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
+        <section v-if="member" class="surface section" aria-labelledby="server-access-heading">
+            <div class="section-heading access-heading">
+                <h2 id="server-access-heading"><Server :size="18" aria-hidden="true" /> Media server access</h2>
+                <a v-if="requestAccess" href="#request-access" class="text-link">Request permission and quota <ArrowUpRight :size="15" aria-hidden="true" /></a>
+            </div>
+            <p v-if="!accounts.length" class="muted">No server accounts.</p>
+            <ul v-else class="server-cards">
+                <li v-for="account in accounts" :id="'server-account-' + account.id" :key="account.id" tabindex="-1" class="server-card">
+                    <header class="server-card-head">
+                        <div>
+                            <span class="muted">{{ account.type }}</span>
+                            <h3>{{ account.name }}</h3>
+                            <p v-if="account.user" class="muted">{{ account.user }}</p>
+                        </div>
+                        <span class="pill" :class="{ good: ['active', 'confirmed'].includes(account.state), caution: !['active', 'confirmed'].includes(account.state) }">{{ account.status }}</span>
+                    </header>
+                    <dl class="server-facts">
+                        <div><dt>Libraries in Clubarr</dt><dd>{{ account.savedLibraries ?? 'Selection unknown' }}</dd></div>
+                        <div v-if="account.remoteLibraries !== null"><dt>Libraries on the server</dt><dd>{{ account.remoteLibraries }}</dd></div>
+                        <div v-if="account.lastCheck"><dt>Last checked</dt><dd>{{ account.lastCheck }} · {{ account.remoteState }}</dd></div>
+                    </dl>
+                    <p v-if="account.libraryDifference" class="difference">The server’s library permissions differ from the saved selection.</p>
+                    <p v-if="page.flash.serverNotice?.account === account.id" class="server-notice" role="status">{{ page.flash.serverNotice.text }}</p>
+                    <div class="server-actions">
+                        <button v-if="account.checkUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.checkUrl)"><RefreshCw :size="15" aria-hidden="true" /> {{ selectedAccount === account.id ? 'Working…' : 'Check this server' }}</button>
+                        <button v-if="account.remindUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.remindUrl)"><Mail :size="15" aria-hidden="true" /> Email setup reminder</button>
+                        <button v-if="account.replaceUrl" class="button primary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.replaceUrl)">Create new Silo link</button>
+                        <Link v-if="account.inviteUrl" class="text-link" :href="account.inviteUrl">View invitation <ArrowUpRight :size="15" aria-hidden="true" /></Link>
+                    </div>
+                    <details class="server-management">
+                        <summary>Manage access</summary>
+                        <form v-if="account.saveUrl" class="settings-form" @submit.prevent="selections[account.id].post(account.saveUrl, { preserveScroll: true })">
+                            <label class="checkbox-label"><input v-model="selections[account.id].all" type="checkbox"> Allow all libraries</label>
+                            <p v-if="account.selectionUnknown" class="muted">Clubarr has no stored library selection for this account. Save only if you want to apply new permissions on the server.</p>
+                            <div v-if="!selections[account.id].all" class="library-list">
+                                <label v-for="library in account.libraries" :key="library.external_id"><input v-model="selections[account.id].libraries" type="checkbox" :value="library.external_id"> {{ library.name }}</label>
+                            </div>
+                            <p v-if="selections[account.id].errors.libraries" class="errors" role="alert">{{ selections[account.id].errors.libraries }}</p>
+                            <button class="button secondary" :disabled="selections[account.id].processing">Save libraries</button>
+                        </form>
+                        <button class="button secondary danger" type="button" :disabled="tools.processing" @click="removeAccess(account.removeUrl, `Remove this member’s access to ${account.name}?`)">Remove server access</button>
+                    </details>
+                </li>
+            </ul>
+            <form v-if="availableServers.length" class="settings-form" @submit.prevent="link.post(linkUrl, { preserveScroll: true, onSuccess: () => link.reset() })">
+                <h3>Link an existing server user</h3>
+                <p class="muted">Add access this member already has on another server.</p>
+                <AdminExistingServerUser :servers="availableServers" :form="link" />
+                <ul v-if="link.hasErrors" class="errors" role="alert"><li v-for="(error, name) in link.errors" :key="name">{{ error }}</li></ul>
+                <button type="submit" class="button secondary" :disabled="link.processing || !link.remote">Link user</button>
+            </form>
+        </section>
         <section v-if="member" class="surface section">
             <div class="section-heading"><h2>Membership</h2>
                 <Link v-if="member.inactivityUrl" class="text-link" :href="member.inactivityUrl">Inactivity exception</Link>
@@ -151,30 +213,6 @@ function removeAccess(url, message) {
             </form>
         </section>
         <section v-if="member" class="surface section">
-            <h2>Media server access</h2>
-            <p v-if="!accounts.length" class="muted">No server accounts.</p>
-            <div v-for="account in accounts" :key="account.id" class="server-option">
-                <h3>{{ account.name }}</h3><p class="muted">{{ account.user }} · {{ account.status }}</p>
-                <form v-if="account.saveUrl" class="settings-form" @submit.prevent="selections[account.id].post(account.saveUrl, { preserveScroll: true })">
-                    <label class="checkbox-label"><input v-model="selections[account.id].all" type="checkbox"> Allow all libraries</label>
-                    <p v-if="account.selectionUnknown" class="muted">Clubarr has no stored library selection for this account. Save only if you want to apply new permissions on the server.</p>
-                    <div v-if="!selections[account.id].all" class="library-list">
-                        <label v-for="library in account.libraries" :key="library.external_id"><input v-model="selections[account.id].libraries" type="checkbox" :value="library.external_id"> {{ library.name }}</label>
-                    </div>
-                    <p v-if="selections[account.id].errors.libraries" class="errors" role="alert">{{ selections[account.id].errors.libraries }}</p>
-                    <button class="button secondary" :disabled="selections[account.id].processing">Save libraries</button>
-                </form>
-                <button class="button secondary" type="button" :disabled="tools.processing" @click="removeAccess(account.removeUrl, `Remove this member’s access to ${account.name}?`)">Remove server access</button>
-            </div>
-            <form v-if="availableServers.length" class="settings-form" @submit.prevent="link.post(linkUrl, { preserveScroll: true, onSuccess: () => link.reset() })">
-                <h3>Link an existing server user</h3>
-                <p class="muted">Add access this member already has on another server.</p>
-                <AdminExistingServerUser :servers="availableServers" :form="link" />
-                <ul v-if="link.hasErrors" class="errors" role="alert"><li v-for="(error, name) in link.errors" :key="name">{{ error }}</li></ul>
-                <button type="submit" class="button secondary" :disabled="link.processing || !link.remote">Link user</button>
-            </form>
-        </section>
-        <section v-if="member" class="surface section">
             <h2>Account actions</h2>
             <div class="row-actions">
                 <button type="button" class="button secondary" :disabled="tools.processing" @click="sendPassword">Send password reset link</button>
@@ -199,3 +237,25 @@ function removeAccess(url, message) {
         </div>
     </AppShell>
 </template>
+
+<style scoped>
+.access-heading h2 { margin: 0; }
+.server-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: .85rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.server-card { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--base); padding: 1rem; scroll-margin-top: 1.25rem; }
+.server-card-head, .server-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .65rem; }
+.server-card-head { justify-content: space-between; }
+.server-card-head h3, .server-card-head p, .server-facts dd { overflow-wrap: anywhere; }
+.server-facts { display: grid; gap: .4rem; margin: .8rem 0; }
+.server-facts > div { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: .25rem .6rem; }
+.server-facts dt { color: var(--quiet); font-size: .82rem; }
+.server-facts dd { margin: 0; font-size: .86rem; }
+.server-actions { align-items: center; margin: .75rem 0; }
+.difference, .server-notice { margin-top: .6rem; padding: .6rem .75rem; border-inline-start: 2px solid var(--accent); background: var(--panel); font-size: .86rem; }
+.server-management { padding-top: .7rem; border-top: 1px solid var(--line); }
+.server-management summary { cursor: pointer; color: var(--quiet); font-size: .86rem; }
+.server-management .settings-form, .server-management > button { margin-top: .75rem; }
+@media (max-width: 34rem) {
+    .server-facts > div { grid-template-columns: 1fr; }
+}
+
+</style>

@@ -9,6 +9,7 @@ use App\Models\MediaServer;
 use App\Models\MemberGroup;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Notifications\MemberNote;
 use App\Notifications\PasswordResetLink;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,6 +61,69 @@ class MemberAdminTest extends TestCase
 
         $this->post($url.'/libraries/'.$account->id, ['all' => true])->assertRedirect($url);
         $this->assertNull($account->fresh()->library_ids);
+    }
+
+    public function test_admin_checks_one_server_and_sees_observed_library_differences(): void
+    {
+        $anna = $this->member('Anna', ['films']);
+        $account = $anna->serverAccounts()->sole();
+        $other = $this->member('Other')->serverAccounts()->sole();
+        Http::fake(['jf.local/Users/anna' => Http::response(['Id' => 'anna', 'Policy' => [
+            'IsDisabled' => false, 'EnableAllFolders' => false, 'EnabledFolders' => ['kids'],
+        ]])]);
+
+        $url = '/admin/users/'.$anna->id.'/account';
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.0.savedLibraries', 'Films')
+            ->assertJsonPath('props.accounts.0.remoteLibraries', null);
+        Http::assertNothingSent();
+        $this->post($url.'/server/'.$other->id.'/check')->assertNotFound();
+        $this->post($url.'/server/'.$account->id.'/check')->assertRedirect($url.'#server-account-'.$account->id);
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.0.remoteLibraries', 'Kids')
+            ->assertJsonPath('props.accounts.0.libraryDifference', true)->assertJsonPath('props.accounts.0.state', 'confirmed');
+        Http::assertSentCount(1);
+        $this->assertSame(['films'], $account->fresh()->library_ids);
+    }
+
+    public function test_admin_emails_and_checks_the_member_plex_step_without_touching_other_access(): void
+    {
+        Notification::fake();
+        app(SiteSettings::class)->set(['mail_enabled' => '1']);
+        $anna = $this->member('Anna');
+        $plex = MediaServer::create(['type' => ServerType::Plex, 'name' => 'Plex', 'url' => 'http://plex.local', 'api_key' => 'plex-token', 'settings' => ['machine_id' => 'home']]);
+        $account = $anna->serverAccounts()->create(['media_server_id' => $plex->id, 'status' => AccountStatus::Pending, 'remote_id' => '42', 'remote_username' => 'anna-plex']);
+        Http::fake(['clients.plex.tv/api/v2/shared_servers/owned/accepted' => Http::response([[
+            'machineIdentifier' => 'home', 'invitedId' => 42, 'invited' => ['username' => 'anna-plex'],
+        ]])]);
+        $url = '/admin/users/'.$anna->id.'/account';
+        $action = $url.'/server/'.$account->id;
+
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.1.state', 'plex_waiting');
+        $this->post($action.'/remind')->assertRedirect();
+        $this->post($action.'/remind')->assertRedirect();
+        Notification::assertSentToTimes($anna, MemberNote::class, 1);
+        $this->post($action.'/check')->assertRedirect($url.'#server-account-'.$account->id);
+        $this->assertSame(AccountStatus::Active, $account->fresh()->status);
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.1.remindUrl', null);
+        Http::assertSentCount(1);
+    }
+
+    public function test_admin_can_replace_an_expired_silo_link_without_exposing_it_in_admin(): void
+    {
+        $anna = $this->member('Anna');
+        $silo = MediaServer::create(['type' => ServerType::Silo, 'name' => 'Silo', 'url' => 'http://silo.local', 'api_key' => 'silo-token']);
+        $account = $anna->serverAccounts()->create(['media_server_id' => $silo->id, 'status' => AccountStatus::Pending, 'claim_id' => '12', 'claim_url' => 'http://silo.local/invite/OLDPRIVATE']);
+        Http::fake(fn ($request) => $request->method() === 'GET'
+            ? Http::response(['items' => [['id' => 12, 'status' => 'expired'], ['id' => 13, 'status' => 'pending']]])
+            : Http::response(['invitation' => ['id' => 13], 'claim_url' => 'http://silo.local/invite/NEWPRIVATE']));
+        $url = '/admin/users/'.$anna->id.'/account';
+        $action = $url.'/server/'.$account->id;
+        $this->post($action.'/check')->assertRedirect();
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.1.state', 'silo_link_expired');
+        $this->post($action.'/replace-link')->assertRedirect($url.'#server-account-'.$account->id);
+        $this->post($action.'/replace-link')->assertRedirect();
+        $this->assertSame('13', $account->fresh()->claim_id);
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.1.state', 'silo_waiting')->assertDontSee('NEWPRIVATE');
+        $this->assertCount(1, Http::recorded(fn ($request) => $request->method() === 'POST'));
     }
 
     public function test_bulk_end_date_and_pause_never_touch_the_admin_doing_it(): void

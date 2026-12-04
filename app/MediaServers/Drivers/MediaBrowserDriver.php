@@ -389,6 +389,32 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         return $policy;
     }
 
+    /** @return array{enabled: bool, all: ?bool, libraries: list<string>}|null */
+    public function observedAccess(string $remoteId): ?array
+    {
+        try {
+            $user = $this->http->json('GET', '/Users/'.rawurlencode($remoteId));
+        } catch (MediaServerException $error) {
+            if ($error->status === 404) {
+                return null;
+            }
+
+            throw $error;
+        }
+        $policy = $user['Policy'] ?? [];
+        if (($user['Id'] ?? null) !== $remoteId || ! is_bool($policy['IsDisabled'] ?? null)) {
+            throw new MediaServerException(__('The server did not return this account’s policy.'));
+        }
+        $all = $policy['EnableAllFolders'] ?? null;
+
+        return [
+            'enabled' => ! $policy['IsDisabled'],
+            'all' => $all === true ? true : ($all === false && is_array($policy['EnabledFolders'] ?? null) ? false : null),
+            'libraries' => $all === false && is_array($policy['EnabledFolders'] ?? null)
+                ? array_values(array_map('strval', array_filter($policy['EnabledFolders'], 'is_scalar'))) : [],
+        ];
+    }
+
     /** @param array<int, string>|null $libraryIds */
     private function withLibraries(array $policy, ?array $libraryIds): array
     {

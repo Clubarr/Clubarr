@@ -17,6 +17,7 @@ use App\Services\GroupRules;
 use App\Services\MemberAccounts;
 use App\Services\MemberAdmin;
 use App\Services\MemberHistory;
+use App\Services\MemberServerSupport;
 use App\Services\Requests as MediaRequests;
 use App\Services\Watching;
 use App\Support\AdminRole;
@@ -36,7 +37,7 @@ use Throwable;
 
 final class AdminMemberController
 {
-    public function show(Request $request, ?User $member = null): Response
+    public function show(Request $request, MemberServerSupport $support, ?User $member = null): Response
     {
         /** @var User $admin */
         $admin = $request->user();
@@ -90,16 +91,7 @@ final class AdminMemberController
                     'userUrl' => $member === null ? route('filament.admin.studio.members.new.remote-users', $server)
                         : route('filament.admin.studio.members.remote-users', [$member, $server]),
                 ]),
-            'accounts' => $member === null ? [] : $member->serverAccounts->map(fn (ServerAccount $account) => [
-                'id' => $account->id, 'name' => $account->mediaServer->name, 'user' => $account->remote_username,
-                'status' => $account->status->label(),
-                'saveUrl' => $account->remote_id !== null ? route('filament.admin.studio.members.libraries', [$member, $account]) : null,
-                'removeUrl' => route('filament.admin.studio.members.unlink', [$member, $account]),
-                'all' => $account->library_ids === null,
-                'selectionUnknown' => $account->invitation_id === null && $account->library_ids === null,
-                'selected' => $account->library_ids ?? [],
-                'libraries' => $account->mediaServer->libraries->map->only(['name', 'external_id']),
-            ]),
+            'accounts' => $member === null ? [] : $member->serverAccounts->map(fn (ServerAccount $account) => $support->summary($member, $account)),
             'events' => $member === null ? [] : AuditLog::query()->where(fn ($query) => $query->where('actor_id', $member->id)
                 ->orWhere(fn ($subject) => $subject->where('subject_type', $member->getMorphClass())->where('subject_id', $member->id)))
                 ->latest('id')->limit(15)->get()->map(fn (AuditLog $entry) => [
@@ -274,6 +266,28 @@ final class AdminMemberController
         }
 
         return $this->done($member, __('Libraries updated.'));
+    }
+
+    public function serverAction(Request $request, User $member, ServerAccount $account, string $action, MemberServerSupport $support): RedirectResponse
+    {
+        $this->authorize($request->user(), $member);
+        abort_unless($account->user_id === $member->id, 404);
+        abort_unless($account->mediaServer->is_enabled, 409);
+        try {
+            $notice = match ($action) {
+                'check' => $support->check($account),
+                'remind' => $support->remind($account),
+                'replace-link' => $support->replaceLink($account),
+            };
+        } catch (MediaServerException $error) {
+            $notice = $error->getMessage();
+        } catch (Throwable $error) {
+            report($error);
+            $notice = __('This server action could not be completed. Check the server connection and try again.');
+        }
+        Inertia::flash('serverNotice', ['account' => $account->id, 'text' => $notice]);
+
+        return redirect(route('filament.admin.studio.members.detail', $member).'#server-account-'.$account->id, 303);
     }
 
     public function access(Request $request, User $member, MemberAdmin $access): RedirectResponse

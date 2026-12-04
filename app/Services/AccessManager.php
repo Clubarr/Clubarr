@@ -10,6 +10,7 @@ use App\MediaServers\Contracts\UsesClaimLinks;
 use App\MediaServers\Data\Claim;
 use App\MediaServers\Data\PlexIdentity;
 use App\MediaServers\Data\RemoteUser;
+use App\MediaServers\Drivers\SiloDriver;
 use App\MediaServers\MediaServerException;
 use App\Models\Invitation;
 use App\Models\MediaServer;
@@ -267,36 +268,88 @@ class AccessManager
     }
 
     /** Pending Silo links and Plex shares that the member has taken in the meantime. */
-    public function refreshPending(ServerAccount $account): void
+    public function refreshPending(ServerAccount $account, bool $throwOnFailure = false): void
     {
         if ($account->status !== AccountStatus::Pending || ! $account->mediaServer->is_enabled) {
             return;
         }
         try {
-            $driver = $account->mediaServer->driver();
-            if (! ($driver instanceof UsesClaimLinks && $account->claim_id !== null) && ! $driver instanceof SharesWithPlexAccounts) {
-                return;
-            }
-            Cache::put('clubarr:access-check:'.$account->id, now()->timestamp, now()->addDays(30));
-            if ($driver instanceof UsesClaimLinks && $account->claim_id !== null) {
-                $remote = $driver->claimedUser($account->claim_id);
-                if ($remote !== null) {
-                    $this->finishPending($account, $remote);
-                    Audit::log('account.claimed', $account, ['server' => $account->mediaServer->name], $account->user_id);
+            $locked = Cache::lock('clubarr:pending-account:'.$account->id, 120)->get(function () use ($account) {
+                $account->refresh();
+                if ($account->status === AccountStatus::Pending && $account->mediaServer->is_enabled) {
+                    $this->checkPending($account);
                 }
-            } elseif ($driver instanceof SharesWithPlexAccounts) {
-                // Known by ID after "Sign in with Plex"; by the email or name the member typed otherwise.
-                $typed = mb_strtolower((string) $account->remote_username);
-                $remote = collect($driver->users())->first(fn ($u) => $account->remote_id !== null
-                    ? $u->id === $account->remote_id
-                    : $typed !== '' && in_array($typed, [mb_strtolower($u->username), mb_strtolower((string) $u->email)], true));
-                if ($remote !== null && $remote->id !== '') {
-                    $this->finishPending($account, $remote);
-                }
+
+                return true;
+            });
+            if ($locked !== true && $throwOnFailure) {
+                throw new MediaServerException(__('This server account is already being checked. Try again shortly.'));
             }
-        } catch (Throwable $e) {
-            Log::info('Clubarr: pending account '.$account->id.' not checked: '.$e->getMessage());
+        } catch (Throwable $error) {
+            if ($throwOnFailure) {
+                throw $error;
+            }
+            Log::info('Clubarr: pending account '.$account->id.' not checked: '.$error->getMessage());
         }
+    }
+
+    private function checkPending(ServerAccount $account): void
+    {
+        $driver = $account->mediaServer->driver();
+        if (! ($driver instanceof UsesClaimLinks && $account->claim_id !== null) && ! $driver instanceof SharesWithPlexAccounts) {
+            return;
+        }
+        Cache::put('clubarr:access-check:'.$account->id, now()->timestamp, now()->addDays(30));
+        if ($driver instanceof UsesClaimLinks && $account->claim_id !== null) {
+            $remote = $driver->claimedUser($account->claim_id);
+            if ($remote !== null) {
+                $this->finishPending($account, $remote);
+                Audit::log('account.claimed', $account, ['server' => $account->mediaServer->name], $account->user_id);
+            }
+        } elseif ($driver instanceof SharesWithPlexAccounts) {
+            // Known by ID after "Sign in with Plex"; by the email or name the member typed otherwise.
+            $typed = mb_strtolower((string) $account->remote_username);
+            $remote = collect($driver->users())->first(fn ($u) => $account->remote_id !== null
+                ? $u->id === $account->remote_id
+                : $typed !== '' && in_array($typed, [mb_strtolower($u->username), mb_strtolower((string) $u->email)], true));
+            if ($remote !== null && $remote->id !== '') {
+                $this->finishPending($account, $remote);
+            }
+        }
+    }
+
+    /** Replace a missing or expired Silo link without replacing a usable or already accepted one. */
+    public function replaceUnavailableClaim(ServerAccount $account): bool
+    {
+        $result = Cache::lock('clubarr:pending-account:'.$account->id, 120)->get(function () use ($account) {
+            $account->refresh()->load(['user', 'mediaServer']);
+            $driver = $account->mediaServer->driver();
+            if ($account->status !== AccountStatus::Pending || ! $account->mediaServer->is_enabled
+                || $account->user->disabled_at !== null || $account->user->hasAccessExpired() || ! $driver instanceof SiloDriver) {
+                throw new MediaServerException(__('This server account is not eligible for a new setup link.'));
+            }
+            if ($account->claim_id !== null) {
+                $state = $driver->claimState($account->claim_id);
+                if ($state === 'accepted') {
+                    $this->checkPending($account);
+
+                    return 'accepted';
+                }
+                if (! in_array($state, ['expired', 'missing'], true)) {
+                    throw new MediaServerException(__('The member still has a usable Silo link. Send a setup reminder instead.'));
+                }
+            }
+            $claim = $driver->createClaim($account->library_ids);
+            $account->update(['claim_url' => $claim->url, 'claim_id' => $claim->id]);
+            Audit::log('account.new_claim', $account, ['server' => $account->mediaServer->name]);
+
+            return 'replaced';
+        });
+        if ($result === false) {
+            throw new MediaServerException(__('This server account is already being checked. Try again shortly.'));
+        }
+
+        return $result === 'replaced';
     }
 
     private function finishPending(ServerAccount $account, RemoteUser $remote): void
