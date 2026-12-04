@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Guide admins through single-use links, shareable invitations and templates, with a review of selected servers, libraries, expiry and limits before sharing.
+- Show unread support conversations for members and staff. Add navigation counts for reports, pending approvals, ready requests and other actions that need attention.
+
 ## 0.20.0-beta
 
 - Show playback and request actions per destination in the catalogue, and add progress, deadlines and watch links to recent requests on the member home page.

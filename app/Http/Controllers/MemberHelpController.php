@@ -6,6 +6,7 @@ use App\Models\ServerAccount;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Models\User;
+use App\Services\TicketReads;
 use App\Services\Tickets;
 use App\Services\WizardSteps;
 use App\Support\StudioLayout;
@@ -18,7 +19,7 @@ use Inertia\Response;
 
 final class MemberHelpController
 {
-    public function show(Request $request, WizardSteps $guides): Response
+    public function show(Request $request, WizardSteps $guides, TicketReads $reads): Response
     {
         /** @var User $member */
         $member = $request->user();
@@ -27,26 +28,46 @@ final class MemberHelpController
         $servers = $member->serverAccounts()->with('mediaServer')->get()->map(fn (ServerAccount $account) => [
             'id' => $account->media_server_id, 'name' => $account->mediaServer->name,
         ]);
+        $tickets = Ticket::where('user_id', $member->id)->with(['mediaServer', 'messages.author'])
+            ->latest('last_activity_at')->latest('id')->paginate(30)->withQueryString();
+        $unread = $reads->unreadByTicket($member, false, $tickets->getCollection()->modelKeys());
 
         return Inertia::render('MemberHelp', StudioLayout::for($member, 'help') + [
             'guides' => $guides->forDisplay($member),
-            'tickets' => Ticket::where('user_id', $member->id)->with(['mediaServer', 'messages.author'])
-                ->latest('last_activity_at')->limit(30)->get()->map(fn (Ticket $ticket) => [
-                    'id' => $ticket->id, 'subject' => $ticket->subject, 'status' => Ticket::statuses()[$ticket->status],
-                    'closed' => $ticket->status === 'closed', 'category' => Ticket::categories()[$ticket->category],
-                    'date' => $ticket->created_at?->translatedFormat('j M Y'), 'server' => $ticket->mediaServer?->name,
-                    'replyUrl' => route('filament.app.studio.help.reply', $ticket), 'closeUrl' => route('filament.app.studio.help.close', $ticket),
-                    'messages' => $ticket->messages->map(fn (TicketMessage $message) => [
-                        'id' => $message->id, 'staff' => $message->from_staff, 'byMail' => $message->via === 'mail',
-                        'author' => $message->from_staff ? ($message->author->name ?? __('Us')) : $member->name,
-                        'date' => $message->created_at?->translatedFormat('j M, H:i'), 'body' => $message->body,
-                    ]),
+            'ticketPages' => [
+                'prev_page_url' => $tickets->previousPageUrl(), 'next_page_url' => $tickets->nextPageUrl(),
+                'current_page' => $tickets->currentPage(), 'last_page' => $tickets->lastPage(),
+            ],
+            'tickets' => $tickets->getCollection()->map(fn (Ticket $ticket) => [
+                'id' => $ticket->id, 'subject' => $ticket->subject, 'status' => Ticket::statuses()[$ticket->status],
+                'closed' => $ticket->status === 'closed', 'category' => Ticket::categories()[$ticket->category],
+                'date' => $ticket->created_at?->translatedFormat('j M Y'), 'server' => $ticket->mediaServer?->name,
+                'replyUrl' => route('filament.app.studio.help.reply', $ticket), 'closeUrl' => route('filament.app.studio.help.close', $ticket),
+                'readUrl' => route('filament.app.studio.help.read', $ticket), 'unread' => $unread[$ticket->id] ?? 0,
+                'latestMessage' => (int) $ticket->messages->max('id'),
+                'messages' => $ticket->messages->map(fn (TicketMessage $message) => [
+                    'id' => $message->id, 'staff' => $message->from_staff, 'byMail' => $message->via === 'mail',
+                    'author' => $message->from_staff ? ($message->author->name ?? __('Us')) : $member->name,
+                    'date' => $message->created_at?->translatedFormat('j M, H:i'), 'body' => $message->body,
                 ]),
+            ]),
             'categories' => Arr::except(Ticket::categories(), 'application'),
             'servers' => $servers,
             'reportServer' => $servers->contains('id', $server) ? $server : null,
             'storeUrl' => route('filament.app.studio.help.store'),
         ]);
+    }
+
+    public function read(Request $request, Ticket $ticket, TicketReads $reads): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        abort_unless($ticket->user_id === $member->id, 404);
+        $data = $request->validate(['through' => ['required', 'integer', 'min:1']]);
+        abort_unless($ticket->messages()->whereKey($data['through'])->exists(), 404);
+        $reads->readThrough($ticket, $member, (int) $data['through']);
+
+        return back(303);
     }
 
     public function store(Request $request, Tickets $tickets): RedirectResponse

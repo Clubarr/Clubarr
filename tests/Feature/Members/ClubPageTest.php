@@ -102,11 +102,17 @@ class ClubPageTest extends TestCase
         $this->get('/club')->assertOk()->assertDontSee('Something rude');
 
         $this->as($this->admin);
-        $this->studio('/admin/club-posts?filter=reported', 'AdminCommunity')->assertJsonPath('props.records.data.0.reports', 3);
+        $this->studio('/admin/club-posts?filter=reported', 'AdminCommunity')->assertJsonPath('props.records.data.0.reports', 3)
+            ->assertJsonPath('props.navigationBadges.reports', 1);
         $this->from('/admin/club-posts')->post('/admin/club-posts/'.$post->id, ['keep' => true])->assertRedirect('/admin/club-posts');
         $this->assertSame([0, null], [$post->fresh()->reports, $post->fresh()->hidden_at]);
         $this->as($bo);
         $this->get('/club')->assertOk()->assertSee('Something rude');
+        $this->post('/club/posts/'.$post->id.'/report')->assertRedirect('/club');
+        $this->as($this->admin);
+        $this->getJson('/admin/navigation/updates')->assertJsonPath('reports', 1);
+        $this->from('/admin/club-posts')->post('/admin/club-posts/'.$post->id, ['keep' => false])->assertRedirect('/admin/club-posts');
+        $this->getJson('/admin/navigation/updates')->assertJsonPath('reports', 0);
     }
 
     public function test_staff_can_plan_a_movie_night_and_manage_a_challenge(): void

@@ -1,16 +1,21 @@
 <script setup>
-import { useForm, usePage } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, MessageSquarePlus } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import NavBadge from '../components/NavBadge.vue';
+import PortalPagination from '../components/PortalPagination.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, guides: Array, tickets: Array, categories: Object, servers: Array, reportServer: Number, storeUrl: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, guides: Array, tickets: Array, ticketPages: Object,
+    categories: Object, servers: Array, reportServer: Number, storeUrl: String });
 const page = usePage();
 const editor = ref(null);
 const report = useForm({ category: props.reportServer ? 'account' : 'playback', server: props.reportServer ?? null, subject: '', body: '' });
 const selectedTicket = ref(null);
 const response = useForm({ body: '' });
 const close = useForm({});
+const readError = ref('');
+const markPending = new Set();
 onMounted(() => { if (props.reportServer) editor.value.showModal(); });
 
 function send() {
@@ -24,6 +29,32 @@ function answer(ticket) {
 
 function reply(ticket) {
     response.post(ticket.replyUrl, { preserveScroll: true, onSuccess: () => { response.reset(); selectedTicket.value = null; } });
+}
+
+function markRead(ticket, event) {
+    if (!event.currentTarget.open || !ticket.unread || markPending.has(ticket.id)) return;
+    markPending.add(ticket.id);
+    readError.value = '';
+    router.post(ticket.readUrl, { through: ticket.latestMessage }, {
+        preserveScroll: true,
+        onHttpException: markFailed,
+        onNetworkError: markFailed,
+        onFinish: () => markPending.delete(ticket.id),
+    });
+}
+
+function markFailed() {
+    readError.value = 'Could not mark the conversation as read. Close it and open it again to retry.';
+    return false;
+}
+
+function refreshTickets() {
+    readError.value = '';
+    const refreshFailed = () => {
+        readError.value = 'Could not refresh the conversations. Try again.';
+        return false;
+    };
+    router.reload({ only: ['tickets', 'ticketPages', 'navigationBadges'], onHttpException: refreshFailed, onNetworkError: refreshFailed });
 }
 </script>
 
@@ -45,10 +76,14 @@ function reply(ticket) {
             </details>
         </section>
         <section class="surface section">
-            <h2>Your support conversations</h2>
+            <div class="section-heading">
+                <h2>Your support conversations</h2>
+                <button class="button secondary" type="button" @click="refreshTickets">Refresh conversations</button>
+            </div>
+            <p v-if="readError" class="request-error" role="alert">{{ readError }}</p>
             <p v-if="!tickets.length" class="muted">No conversations yet.</p>
-            <details v-for="ticket in tickets" :key="ticket.id" class="help-entry" :open="!ticket.closed">
-                <summary>{{ ticket.subject }} <span class="pill">{{ ticket.status }}</span></summary>
+            <details v-for="ticket in tickets" :key="ticket.id" class="help-entry" @toggle="markRead(ticket, $event)">
+                <summary>{{ ticket.subject }} <span class="pill">{{ ticket.status }}</span> <NavBadge :count="ticket.unread" label="unread messages" /></summary>
                 <p class="muted">{{ [ticket.category, ticket.date, ticket.server].filter(Boolean).join(' · ') }}</p>
                 <ol class="lines">
                     <li v-for="message in ticket.messages" :key="message.id">
@@ -72,6 +107,7 @@ function reply(ticket) {
                     <button v-if="!ticket.closed" class="button secondary" type="button" :disabled="close.processing" @click="close.post(ticket.closeUrl, { preserveScroll: true })">Mark as solved</button>
                 </div>
             </details>
+            <PortalPagination :records="ticketPages" label="Your support pages" />
         </section>
         <dialog ref="editor" class="surface editor" aria-labelledby="help-report">
             <form @submit.prevent="send">

@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AccessRequest;
+use App\Models\ClubPost;
+use App\Models\ExtensionRequest;
+use App\Models\Invitation;
+use App\Models\MediaRequest;
+use App\Models\User;
+use App\Models\WaitlistEntry;
+use App\Models\Wish;
+use App\Support\AdminRole;
+
+final class NavigationBadges
+{
+    public function __construct(private TicketReads $reads) {}
+
+    /** @return array<string, int> */
+    public function for(User $viewer, bool $staff): array
+    {
+        if (! $staff || ! $viewer->is_admin) {
+            return [
+                'help' => $this->reads->unreadTickets($viewer, false),
+                'requests' => app(Requests::class)->unreadReady($viewer),
+            ];
+        }
+
+        $tickets = $this->reads->unreadTickets($viewer, true);
+        $extensions = ExtensionRequest::query()->where('status', 'pending')->whereHas('user', fn ($query) => $query->where('is_admin', false))->count();
+        $wishes = Wish::query()->where('status', 'open')->whereDoesntHave('mediaRequest', fn ($query) => $query
+            ->whereIn('status', [...MediaRequest::ACTIVE, 'available']))->count();
+        $reports = ClubPost::query()->where('reports', '>', 0)->count();
+        $applications = AccessRequest::query()->where('status', 'pending')->count();
+        $waitlist = WaitlistEntry::query()->where('status', 'waiting')->count();
+
+        return [
+            'tickets' => $tickets, 'extensions' => $extensions, 'wishes' => $wishes, 'reports' => $reports,
+            'applications' => $applications, 'waitlist' => $waitlist,
+            'admin-tickets' => $tickets + $extensions + $wishes + $reports,
+            'admin-applications' => $applications + $waitlist,
+            'invitations' => Invitation::query()->where('awaiting_approval', true)->whereNull('revoked_at')->count(),
+            'request-settings' => AdminRole::full($viewer) ? MediaRequest::query()->whereNotNull('arr_title_id')
+                ->whereNotNull('last_error')->whereIn('status', MediaRequest::ACTIVE)->count() : 0,
+        ];
+    }
+}

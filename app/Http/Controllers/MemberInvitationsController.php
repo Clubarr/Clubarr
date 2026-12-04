@@ -28,16 +28,20 @@ final class MemberInvitationsController
             'mailEnabled' => $settings->get('mail_enabled') === '1',
             'storeUrl' => route('filament.app.studio.invite.store'),
             'invitations' => Invitation::where('created_by', $member->id)->where('by_member', true)
-                ->with('accounts.user')->latest()->limit(20)->get()->map(static function (Invitation $invitation): array {
+                ->with(['accounts.user', 'mediaServers'])->latest()->limit(20)->get()->map(static function (Invitation $invitation): array {
                     $joined = $invitation->accounts->pluck('user.name')->filter()->unique()->implode(', ');
 
                     return [
                         'id' => $invitation->id,
                         'label' => $invitation->label,
                         'date' => $invitation->created_at?->translatedFormat('j M'),
+                        'expiry' => $invitation->expires_at?->translatedFormat('j M Y, H:i'),
+                        'servers' => $invitation->mediaServers->pluck('name'),
+                        'joined' => $joined !== '',
                         'status' => match (true) {
                             $joined !== '' => __('Joined: :name', ['name' => $joined]),
                             $invitation->awaiting_approval => __('Awaiting approval'),
+                            $invitation->revoked_at !== null => __('Withdrawn'),
                             $invitation->isUsable() => __('Waiting'),
                             default => __('Expired'),
                         },

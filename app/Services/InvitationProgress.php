@@ -9,6 +9,7 @@ use App\Models\InvitationProgress as Progress;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Throwable;
 
@@ -90,16 +91,28 @@ class InvitationProgress
     /** @return Collection<int, Progress> who stopped half-way, a while ago: opened without joining, or joined and waiting */
     public function stuck(?Invitation $invitation = null): Collection
     {
+        return $this->stuckQuery()->with(['invitation', 'user'])
+            ->when($invitation, fn ($q) => $q->where('invitation_id', $invitation->id))
+            ->latest('opened_at')->get();
+    }
+
+    /** @return Builder<Progress> */
+    public function stalledInvitationIds(): Builder
+    {
+        return $this->stuckQuery()->select('invitation_id')->distinct();
+    }
+
+    /** @return Builder<Progress> */
+    private function stuckQuery(): Builder
+    {
         $before = now()->subDays(self::STUCK_AFTER_DAYS);
 
-        return Progress::with(['invitation', 'user'])
-            ->when($invitation, fn ($q) => $q->where('invitation_id', $invitation->id))
+        return Progress::query()
             ->where('opened_at', '>', now()->subDays(30))
             ->where(fn ($q) => $q->where(fn ($q) => $q->whereNull('account_at')->where('opened_at', '<', $before))
                 ->orWhere(fn ($q) => $q->where('account_at', '<', $before)->whereNotNull('user_id')
                     ->whereExists(fn ($e) => $e->selectRaw('1')->from('server_accounts')->whereColumn('server_accounts.user_id', 'invitation_progress.user_id')
-                        ->whereColumn('server_accounts.invitation_id', 'invitation_progress.invitation_id')->where('server_accounts.status', AccountStatus::Pending->value))))
-            ->latest('opened_at')->get();
+                        ->whereColumn('server_accounts.invitation_id', 'invitation_progress.invitation_id')->where('server_accounts.status', AccountStatus::Pending->value))));
     }
 
     /** Reminds someone who joined and is waiting (mail, Discord, phone); once a day at most. */

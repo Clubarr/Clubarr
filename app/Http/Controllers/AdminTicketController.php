@@ -6,6 +6,7 @@ use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\Audit;
+use App\Services\TicketReads;
 use App\Services\Tickets;
 use App\Support\AdminRole;
 use App\Support\StudioLayout;
@@ -17,7 +18,7 @@ use Inertia\Response;
 
 final class AdminTicketController
 {
-    public function index(Request $request): Response
+    public function index(Request $request, TicketReads $reads): Response
     {
         $admin = $this->admin($request);
         $statuses = Ticket::statuses();
@@ -25,7 +26,7 @@ final class AdminTicketController
         $priorities = Ticket::priorities();
         $data = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
-            'status' => ['nullable', Rule::in(['all', ...array_keys($statuses)])],
+            'status' => ['nullable', Rule::in(['all', 'unread', ...array_keys($statuses)])],
             'category' => ['nullable', Rule::in(array_keys($categories))],
             'priority' => ['nullable', Rule::in(array_keys($priorities))],
             'assignee' => ['nullable', 'integer', 'min:1'],
@@ -34,12 +35,16 @@ final class AdminTicketController
         $search = trim($data['search'] ?? '');
         $status = $data['status'] ?? 'open';
         $tickets = Ticket::with(['user:id,name', 'assignee:id,name', 'mediaServer:id,name'])
-            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->when($status === 'unread', fn ($query) => $query->whereIn('id', $reads->unreadTicketIds($admin, true)))
+            ->when(! in_array($status, ['all', 'unread'], true), fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->where('subject', 'like', '%'.$search.'%'))
             ->when(isset($data['category']), fn ($query) => $query->where('category', $data['category']))
             ->when(isset($data['priority']), fn ($query) => $query->where('priority', $data['priority']))
             ->when(($data['mine'] ?? false) || isset($data['assignee']), fn ($query) => $query->where('assigned_to', ($data['mine'] ?? false) ? $admin->id : $data['assignee']))
             ->orderByDesc('last_activity_at')->orderByDesc('id');
+
+        $tickets = $tickets->paginate(20)->withQueryString();
+        $unread = $reads->unreadByTicket($admin, true, $tickets->getCollection()->modelKeys());
 
         return Inertia::render('AdminTickets', StudioLayout::for($admin, 'admin-tickets') + [
             'statuses' => $statuses, 'categories' => $categories, 'priorities' => $priorities,
@@ -49,19 +54,24 @@ final class AdminTicketController
                 'priority' => $data['priority'] ?? '', 'assignee' => isset($data['assignee']) ? (int) $data['assignee'] : '',
                 'mine' => (bool) ($data['mine'] ?? false),
             ],
-            'tickets' => $tickets->paginate(20)->withQueryString()->through(fn (Ticket $ticket) => [
+            'tickets' => $tickets->through(fn (Ticket $ticket) => [
                 'id' => $ticket->id, 'subject' => $ticket->subject, 'who' => $ticket->who(), 'server' => $ticket->mediaServer?->name,
                 'status' => $ticket->status, 'category' => $ticket->category, 'priority' => $ticket->priority,
                 'assignee' => $ticket->assignee?->name, 'activity' => $ticket->last_activity_at?->diffForHumans(),
                 'url' => route('filament.admin.studio.tickets.show', $ticket),
+                'unread' => $unread[$ticket->id] ?? 0,
             ]),
         ]);
     }
 
-    public function show(Request $request, Ticket $ticket): Response
+    public function show(Request $request, Ticket $ticket, TicketReads $reads): Response
     {
         $admin = $this->admin($request);
         $ticket->load(['user:id,name,email,is_admin', 'assignee:id,name', 'mediaServer:id,name']);
+        $messages = $ticket->messages()->with('author:id,name')->reorder('id', 'desc')->paginate(30);
+        if ($messages->currentPage() === 1) {
+            $reads->readThrough($ticket, $admin, (int) $messages->getCollection()->max('id'));
+        }
 
         return Inertia::render('AdminTicket', StudioLayout::for($admin, 'admin-tickets') + [
             'ticket' => [
@@ -72,12 +82,11 @@ final class AdminTicketController
                     : ($ticket->access_request_id !== null ? route('filament.admin.studio.applications', ['application_id' => $ticket->access_request_id]) : null),
                 'personLabel' => $ticket->user !== null ? __('View member') : __('View application'),
             ],
-            'messages' => $ticket->messages()->with('author:id,name')->reorder('id', 'desc')
-                ->paginate(30)->through(fn (TicketMessage $message) => [
-                    'id' => $message->id, 'body' => $message->body, 'staff' => $message->from_staff, 'via' => $message->via,
-                    'author' => $message->author->name ?? ($message->from_staff ? __('Staff') : $ticket->who()),
-                    'time' => $message->created_at?->translatedFormat('j M Y, H:i'),
-                ]),
+            'messages' => $messages->through(fn (TicketMessage $message) => [
+                'id' => $message->id, 'body' => $message->body, 'staff' => $message->from_staff, 'via' => $message->via,
+                'author' => $message->author->name ?? ($message->from_staff ? __('Staff') : $ticket->who()),
+                'time' => $message->created_at?->translatedFormat('j M Y, H:i'),
+            ]),
             'staff' => $this->staff(),
             'categories' => Ticket::categories(), 'priorities' => Ticket::priorities(), 'statuses' => Ticket::statuses(),
             'updateUrl' => route('filament.admin.studio.tickets.update', $ticket),

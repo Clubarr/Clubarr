@@ -135,7 +135,12 @@ class StudioTest extends TestCase
         $this->withHeaders($this->inertiaHeaders())->get('/admin/invitations?search=Friends')->assertOk()
             ->assertJsonPath('component', 'Invitations')
             ->assertJsonPath('props.invitations.data.0.name', 'Friends')
+            ->assertJsonPath('props.invitations.data.0.accessDays', 30)
+            ->assertJsonPath('props.totals.open', 1)
             ->assertJsonMissingPath('props.invitations.data.0.code_secret');
+        $invite->update(['expires_at' => now()->subHour()]);
+        $this->studio('/admin/invitations?status=expired', 'Invitations')
+            ->assertJsonPath('props.invitations.data.0.state', 'Expired')->assertJsonPath('props.totals.open', 0);
     }
 
     public function test_admin_can_use_a_vue_template_for_single_use_invitation_links(): void

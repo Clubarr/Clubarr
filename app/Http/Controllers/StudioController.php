@@ -19,11 +19,13 @@ use App\Services\InvitationMaker;
 use App\Services\InvitationProgress;
 use App\Services\LibrarySearch;
 use App\Services\MemberHistory;
+use App\Services\NavigationBadges;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
 use App\Services\Watching;
 use App\Support\AdminRole;
 use App\Support\StudioLayout;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -34,6 +36,15 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class StudioController
 {
+    public function navigation(Request $request, NavigationBadges $badges): JsonResponse
+    {
+        /** @var User $viewer */
+        $viewer = $request->user();
+
+        return response()->json($badges->for($viewer, $request->routeIs('filament.admin.*')))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function member(Request $request, MediaRequests $requests, MemberHistory $history): Response
     {
         /** @var User $member */
@@ -251,23 +262,37 @@ class StudioController
         $admin = $request->user();
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $status = $this->invitationStatus($request);
+        $stalled = app(InvitationProgress::class)->stalledInvitationIds();
+        $liveLinks = Invitation::query()->where('is_template', false)->whereNull('revoked_at');
         $invitations = Invitation::query()->with(['mediaServers', 'accounts.user:id,name,disabled_at,access_expires_at', 'creator:id,name'])
             ->withMax('discordDeliveries', 'created_at')->where('is_template', $status === 'templates')->latest('id');
         match ($status) {
             'open' => $invitations->usable(),
             'awaiting' => $invitations->where('awaiting_approval', true)->whereNull('revoked_at'),
             'withdrawn' => $invitations->whereNotNull('revoked_at'),
-            'stuck' => $invitations->whereKey(app(InvitationProgress::class)->stuck()->pluck('invitation_id')->unique()->all()),
+            'stuck' => $invitations->whereNull('revoked_at')->whereIn('id', $stalled),
+            'expired' => $invitations->whereNull('revoked_at')->where('awaiting_approval', false)->where('expires_at', '<=', now()),
+            'used' => $invitations->whereNull('revoked_at')->where('awaiting_approval', false)
+                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->whereNotNull('max_uses')->whereColumn('uses', '>=', 'max_uses'),
             default => null,
         };
         if ($search !== '') {
             $invitations->where(fn ($query) => $query->where('label', 'like', '%'.$search.'%')
-                ->orWhereHas('mediaServers', fn ($servers) => $servers->where('name', 'like', '%'.$search.'%')));
+                ->orWhere('sent_to', 'like', '%'.$search.'%')
+                ->orWhereHas('mediaServers', fn ($servers) => $servers->where('name', 'like', '%'.$search.'%'))
+                ->orWhereHas('accounts.user', fn ($users) => $users->where('name', 'like', '%'.$search.'%')));
         }
 
         return Inertia::render('Invitations', StudioLayout::for($admin, 'invitations') + [
             'search' => $search,
             'status' => $status,
+            'totals' => [
+                'open' => Invitation::query()->usable()->count(),
+                'awaiting' => (clone $liveLinks)->where('awaiting_approval', true)->count(),
+                'stuck' => (clone $liveLinks)->whereIn('id', $stalled)->count(),
+                'templates' => Invitation::query()->where('is_template', true)->count(),
+            ],
             'invitations' => $invitations->paginate(15)->withQueryString()->through($this->invitationRow(...)),
             'requestsEnabled' => app(MediaRequests::class)->configured(),
             'bulkUrl' => route('filament.admin.studio.invitations.bulk'),
@@ -279,6 +304,8 @@ class StudioController
             'wizards' => WizardBundle::orderBy('name')->get(['id', 'name']),
             'discordEnabled' => Discord::fromSettings() !== null,
             'defaultExpiry' => now()->addDays(7)->startOfHour()->format('Y-m-d\TH:i'),
+            'expiryPresets' => collect([1, 7, 30])->mapWithKeys(fn (int $days) => [$days => now()->addDays($days)->format('Y-m-d\TH:i')]),
+            'timeZone' => (string) config('app.timezone'),
             'mediaServers' => fn () => MediaServer::query()->where('is_enabled', true)->with('libraries')->orderBy('name')->get()->map(fn (MediaServer $server) => [
                 'id' => $server->id, 'name' => $server->name, 'type' => $server->type->label(),
                 'libraries' => $server->libraries->map(fn ($library) => ['id' => $library->id, 'name' => $library->name]),
@@ -313,6 +340,8 @@ class StudioController
             $invite->is_template => 'Template',
             $invite->revoked_at !== null => 'Withdrawn',
             $invite->awaiting_approval => 'Awaiting approval',
+            $invite->expires_at?->isPast() => 'Expired',
+            $invite->max_uses !== null && $invite->uses >= $invite->max_uses => 'Limit reached',
             $problem === null => 'Available',
             default => 'Unavailable',
         };
@@ -328,6 +357,7 @@ class StudioController
             'creator' => $invite->by_member ? $invite->creator?->name : null,
             'expiry' => $invite->expires_at?->translatedFormat('j M Y, H:i'),
             'uses' => $invite->uses, 'limit' => $invite->max_uses, 'template' => $invite->is_template,
+            'accessDays' => $invite->access_days, 'canRequest' => $invite->seerr_access,
             'delivery' => $invite->deliverySummary(),
             'activeAccounts' => $available->where('status', AccountStatus::Active)->count(),
             'waitingAccounts' => $available->where('status', AccountStatus::Pending)->count(),
@@ -497,7 +527,7 @@ class StudioController
     {
         $status = $request->input('status');
 
-        return in_array($status, ['open', 'awaiting', 'withdrawn', 'templates', 'stuck'], true) ? $status : '';
+        return in_array($status, ['open', 'awaiting', 'withdrawn', 'templates', 'stuck', 'expired', 'used'], true) ? $status : '';
     }
 
     private function serverState(MediaServer $server): string

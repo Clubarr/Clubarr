@@ -2,6 +2,7 @@
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import NavBadge from '../components/NavBadge.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, servers: Array, expiryDays: Number, selectedServer: Number, policyUrl: String, queueUrl: String,
@@ -63,7 +64,10 @@ function saveConnection() {
 
 <template>
     <AppShell title="Request settings" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Request settings</h1><Link :href="queueUrl" class="button secondary">Request queue</Link></header>
+        <header class="page-header">
+            <h1>Request settings</h1>
+            <Link :href="queueUrl" class="button secondary">Request queue <NavBadge :count="page.props.navigationBadges?.['request-settings']" /></Link>
+        </header>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
             <h2>Automatic quota return</h2>

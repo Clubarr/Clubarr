@@ -4,6 +4,7 @@ import { ArrowUpRight, Search } from 'lucide-vue-next';
 import { reactive, watch } from 'vue';
 import AdminSupportNav from '../components/AdminSupportNav.vue';
 import AppShell from '../components/AppShell.vue';
+import NavBadge from '../components/NavBadge.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, tickets: Object, filters: Object, statuses: Object, categories: Object, priorities: Object, staff: Array });
@@ -23,7 +24,7 @@ function search() {
             <form class="settings-form" @submit.prevent="search">
                 <label>Subject<input v-model.trim="filters.search" type="search" maxlength="150"></label>
                 <div class="form-grid">
-                    <label>Status<select v-model="filters.status" aria-label="Status"><option value="all">All statuses</option><option v-for="(label, value) in statuses" :key="value" :value="value">{{ label }}</option></select></label>
+                    <label>Status<select v-model="filters.status" aria-label="Status"><option value="all">All statuses</option><option value="unread">Unread</option><option v-for="(label, value) in statuses" :key="value" :value="value">{{ label }}</option></select></label>
                     <label>Category<select v-model="filters.category" aria-label="Category"><option value="">All categories</option><option v-for="(label, value) in categories" :key="value" :value="value">{{ label }}</option></select></label>
                     <label>Priority<select v-model="filters.priority" aria-label="Priority"><option value="">All priorities</option><option v-for="(label, value) in priorities" :key="value" :value="value">{{ label }}</option></select></label>
                     <label>Assigned to<select v-model="filters.assignee" aria-label="Assigned to" :disabled="filters.mine"><option value="">Anyone</option><option v-for="person in staff" :key="person.id" :value="person.id">{{ person.name }}</option></select></label>
@@ -34,7 +35,7 @@ function search() {
             <div v-if="tickets.data.length" class="ticket-list">
                 <Link v-for="ticket in tickets.data" :key="ticket.id" :href="ticket.url" class="ticket-row">
                     <div class="ticket-label">
-                        <strong>{{ ticket.subject }}</strong>
+                        <strong>{{ ticket.subject }} <NavBadge :count="ticket.unread" label="unread messages" /></strong>
                         <small class="muted">{{ [ticket.who, ticket.server, categories[ticket.category], ticket.assignee].filter(Boolean).join(' · ') }}</small>
                     </div>
                     <div class="row-actions">

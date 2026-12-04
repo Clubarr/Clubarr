@@ -49,6 +49,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
 
         Route::middleware(RequireAdminTwoFactor::class)->group(function () {
             Route::get('/', [StudioController::class, 'overview'])->name('studio.overview');
+            Route::get('/navigation/updates', [StudioController::class, 'navigation'])->middleware('throttle:30,1,admin-navigation')->name('studio.navigation');
             Route::redirect('/overview', '/admin');
             Route::redirect('/overview/members', '/admin/users');
             Route::redirect('/overview/servers', '/admin/media-servers');

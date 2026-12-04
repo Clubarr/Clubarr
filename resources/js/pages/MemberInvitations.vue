@@ -1,42 +1,20 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Copy, UserPlus } from 'lucide-vue-next';
-import { computed, nextTick, ref, watch } from 'vue';
+import { ArrowLeft, UserPlus } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import InvitationShare from '../components/InvitationShare.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, remaining: Number, validDays: Number, mailEnabled: Boolean, storeUrl: String, invitations: Array });
 const page = usePage();
 const invitation = computed(() => page.flash.memberInvitation);
 const editor = ref(null);
-const linkInput = ref(null);
-const copied = ref(false);
-const qr = ref('');
-const hasShare = typeof navigator.share === 'function';
 const form = useForm({ email: '', greeting: '' });
-
-watch(invitation, () => { copied.value = false; qr.value = ''; });
 
 function submit() {
     form.post(props.storeUrl, { onSuccess: () => { form.reset(); editor.value.close(); } });
 }
 
-async function copy() {
-    try {
-        await navigator.clipboard.writeText(invitation.value.url);
-        copied.value = true;
-    } catch {
-        await nextTick();
-        linkInput.value?.select();
-    }
-}
-
-function showQr() {
-    qr.value = window.clubarrQr(invitation.value.url);
-}
-
-function share() {
-    window.clubarrShare(props.site.name, 'Open the link to join.', invitation.value.url);
-}
 </script>
 
 <template>
@@ -52,14 +30,7 @@ function share() {
             <h2>Invitation link</h2>
             <p v-if="invitation.pending">The link works after an admin approves it.</p>
             <p class="muted">Copy the link now. It is shown once.</p>
-            <label for="friend-link" class="sr-only">Invitation URL</label>
-            <div class="inline">
-                <input id="friend-link" ref="linkInput" :value="invitation.url" readonly>
-                <button type="button" class="button secondary" @click="copy"><Copy :size="16" /> {{ copied ? 'Copied' : 'Copy link' }}</button>
-                <button v-if="hasShare" type="button" class="button secondary" @click="share">Share</button>
-                <button v-if="!qr" type="button" class="button secondary" @click="showQr">Show QR code</button>
-            </div>
-            <div v-if="qr" class="invite-qr" role="img" aria-label="Invitation QR code" v-html="qr"></div>
+            <InvitationShare :link="invitation.url" />
             <ul v-if="invitation.results.length">
                 <li v-for="(result, index) in invitation.results" :key="index">{{ result.text }}</li>
             </ul>
@@ -72,8 +43,12 @@ function share() {
             <h2>Your invitations</h2>
             <ul v-if="invitations.length" class="lines">
                 <li v-for="item in invitations" :key="item.id">
-                    <div><strong>{{ item.label }}</strong><span>{{ item.date }}</span></div>
-                    <span class="pill">{{ item.status }}</span>
+                    <div>
+                        <strong>{{ item.label || 'Friend invitation' }}</strong>
+                        <span v-if="item.servers.length">{{ item.servers.join(' · ') }}</span>
+                        <span v-if="item.date">Created {{ item.date }}<template v-if="item.expiry"> · Expires {{ item.expiry }}</template></span>
+                    </div>
+                    <span class="pill" :class="{ good: item.joined }">{{ item.status }}</span>
                 </li>
             </ul>
             <p v-else class="muted">You have no invitations yet.</p>
@@ -94,8 +69,3 @@ function share() {
         </dialog>
     </AppShell>
 </template>
-
-<style scoped>
-.invite-qr { width: min(100%, 12rem); margin-block: 1rem; padding: .5rem; border-radius: .5rem; background: white; }
-.invite-qr :deep(svg) { display: block; width: 100%; }
-</style>

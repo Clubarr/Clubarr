@@ -1,7 +1,8 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, ListChecks, LogOut, MessagesSquare, PanelsTopLeft, Plug, Search, Server, Sparkles, Star, Ticket, UserRound, Users } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
+import NavBadge from './NavBadge.vue';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
 const admin = computed(() => !['home', 'access', 'find', 'requests', 'stats', 'wishes', 'club', 'help', 'devices', 'invite', 'account'].includes(props.current));
@@ -32,8 +33,42 @@ const nav = computed(() => admin.value
         ...(props.viewer.admin ? [{ key: 'overview', label: 'Admin', icon: PanelsTopLeft, url: props.urls.overview, inertia: true }] : []),
     ]);
 const page = usePage();
+const badges = ref(page.props.navigationBadges ?? {});
+provide('navigationBadges', badges);
+let polling;
+let pending;
+watch(() => page.props.navigationBadges, value => {
+    pending?.abort();
+    badges.value = value ?? {};
+});
+async function refreshBadges() {
+    if (pending || document.hidden || !props.urls.navigationUpdates) return;
+    const request = new AbortController();
+    pending = request;
+    try {
+        const response = await fetch(props.urls.navigationUpdates, { headers: { Accept: 'application/json' }, signal: request.signal });
+        if (!response.ok || response.redirected) return;
+        const values = await response.json();
+        if (!request.signal.aborted) badges.value = values;
+    } catch {
+        // Keep the last counts while temporarily offline.
+    } finally {
+        if (pending === request) pending = null;
+    }
+}
+onMounted(() => {
+    polling = setInterval(refreshBadges, 30000);
+    document.addEventListener('visibilitychange', refreshBadges);
+    window.addEventListener('focus', refreshBadges);
+});
+onUnmounted(() => {
+    clearInterval(polling);
+    pending?.abort();
+    document.removeEventListener('visibilitychange', refreshBadges);
+    window.removeEventListener('focus', refreshBadges);
+});
 const activeNav = computed(() => {
-    if (['admin-extensions', 'admin-wishes'].includes(props.current)) return 'admin-tickets';
+    if (['admin-extensions', 'admin-wishes', 'club-moderation'].includes(props.current)) return 'admin-tickets';
     if (props.current === 'admin-waitlist') return 'admin-applications';
     if (['devices', 'invite'].includes(props.current)) return 'access';
     return props.current;
@@ -55,6 +90,7 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
                 <component :is="item.inertia ? Link : 'a'" v-for="item in nav" :key="item.key" :href="item.url"
                     class="nav-link" :aria-current="item.key === activeNav ? 'page' : undefined">
                     <component :is="item.icon" :size="18" /> <span>{{ item.label }}</span>
+                    <NavBadge class="nav-count" :count="badges[item.key]" />
                 </component>
             </nav>
             <div class="sidebar-account">
@@ -81,3 +117,7 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
         </main>
     </div>
 </template>
+
+<style scoped>
+.nav-count { margin-inline-start: auto; }
+</style>

@@ -54,24 +54,28 @@ class Club
     /** One report per member; enough reports hide it until an admin looks. */
     public function report(ClubPost $post, User $by): void
     {
-        if ($post->user_id === $by->id || DB::table('club_reports')->where(['club_post_id' => $post->id, 'user_id' => $by->id])->exists()) {
-            return;
-        }
-        DB::table('club_reports')->insert(['club_post_id' => $post->id, 'user_id' => $by->id]);
-        $reports = DB::table('club_reports')->where('club_post_id', $post->id)->count();
-        $post->forceFill(['reports' => $reports, 'hidden_at' => $reports >= ClubPost::HIDE_AFTER_REPORTS ? ($post->hidden_at ?? now()) : $post->hidden_at])->save();
-        Audit::log('club.reported', $post, ['reports' => $reports], $by->id);
+        DB::transaction(function () use ($post, $by): void {
+            $current = ClubPost::query()->lockForUpdate()->find($post->id);
+            if ($current === null || $current->hidden_at !== null || $current->user_id === $by->id) {
+                return;
+            }
+            if (DB::table('club_reports')->insertOrIgnore(['club_post_id' => $current->id, 'user_id' => $by->id]) === 0) {
+                return;
+            }
+            $reports = DB::table('club_reports')->where('club_post_id', $current->id)->count();
+            $current->forceFill(['reports' => $reports, 'hidden_at' => $reports >= ClubPost::HIDE_AFTER_REPORTS ? now() : null])->save();
+            Audit::log('club.reported', $current, ['reports' => $reports], $by->id);
+        });
     }
 
     /** An admin's decision: keep it (shown again, reports cleared) or hide it. */
     public function moderate(ClubPost $post, bool $keep): void
     {
-        if ($keep) {
-            DB::table('club_reports')->where('club_post_id', $post->id)->delete();
-            $post->forceFill(['reports' => 0, 'hidden_at' => null])->save();
-        } else {
-            $post->forceFill(['hidden_at' => now()])->save();
-        }
+        DB::transaction(function () use ($post, $keep): void {
+            $current = ClubPost::query()->lockForUpdate()->findOrFail($post->id);
+            DB::table('club_reports')->where('club_post_id', $current->id)->delete();
+            $current->forceFill(['reports' => 0, 'hidden_at' => $keep ? null : now()])->save();
+        });
         Audit::log($keep ? 'club.kept' : 'club.hidden', $post);
     }
 

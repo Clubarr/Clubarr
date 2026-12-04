@@ -2,6 +2,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import AdminSupportNav from '../components/AdminSupportNav.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, records: Object,
@@ -78,6 +79,7 @@ async function results(record) {
 
 <template>
     <AppShell :title="section.label" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <AdminSupportNav v-if="posts" :urls="urls" :current="current" />
         <header class="page-header">
             <h1>{{ section.label }}</h1>
             <button v-if="!posts" type="button" class="button primary" @click="edit()">{{ nights ? 'Plan a movie night' : 'New challenge' }}</button>

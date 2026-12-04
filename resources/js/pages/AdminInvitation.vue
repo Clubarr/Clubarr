@@ -30,7 +30,13 @@ function run(name) {
 
 <template>
     <AppShell :title="invitation.label || 'Invitation details'" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><div><Link class="text-link" :href="urls.invitations"><ArrowLeft :size="16" /> Invitations</Link><h1>{{ invitation.label || 'Invitation details' }}</h1></div></header>
+        <header class="page-header">
+            <div><Link class="text-link" :href="urls.invitations"><ArrowLeft :size="16" /> Invitations</Link><h1>{{ invitation.label || 'Invitation details' }}</h1></div>
+            <div v-if="!invitation.template" class="row-actions">
+                <a class="button secondary" href="#invitation-progress">Joining progress</a>
+                <a class="button secondary" href="#invitation-settings">Access settings</a>
+            </div>
+        </header>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section v-if="invitation.awaiting || invitation.template" class="surface section">
             <template v-if="invitation.awaiting">
@@ -51,7 +57,9 @@ function run(name) {
                     <button class="button secondary" :disabled="action.processing">Create invitation</button>
                 </form>
             </template>
-            <InvitationShare v-if="page.flash.createdLink" :link="page.flash.createdLink" />
+        </section>
+        <section v-if="page.flash.createdLink" class="surface section" aria-label="Share invitation">
+            <InvitationShare :link="page.flash.createdLink" />
         </section>
         <section v-if="canSend" class="surface section">
             <h2>Send invitation</h2>
@@ -60,7 +68,7 @@ function run(name) {
                 <button class="button secondary" :disabled="action.processing">Send by email</button>
             </form>
         </section>
-        <section class="surface section">
+        <section id="invitation-settings" class="surface section">
             <h2>{{ invitation.template ? 'Template settings' : 'Invitation settings' }}</h2>
             <form class="settings-form" @submit.prevent="form.post(saveUrl, { preserveScroll: true })">
                 <label>Name<input v-model.trim="form.label" maxlength="120" :required="invitation.template"></label>
@@ -91,7 +99,7 @@ function run(name) {
                 <button class="button primary" :disabled="form.processing || !form.servers.length">Save changes</button>
             </form>
         </section>
-        <section v-if="!invitation.template" class="surface section">
+        <section v-if="!invitation.template" id="invitation-progress" class="surface section">
             <h2>Invitation progress</h2>
             <p v-if="!delivery.length" class="muted">No recorded email or Discord delivery. Links shared manually can still be opened and redeemed.</p>
             <ul v-else class="lines" aria-label="Recorded delivery">

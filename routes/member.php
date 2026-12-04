@@ -28,6 +28,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::get('/find', [StudioController::class, 'library'])->middleware('throttle:30,1,studio-library')->name('studio.find');
         Route::get('/my-stats', [StudioController::class, 'statistics'])->name('studio.stats');
         Route::get('/', [StudioController::class, 'member'])->name('studio.home');
+        Route::get('/navigation/updates', [StudioController::class, 'navigation'])->middleware('throttle:30,1,member-navigation')->name('studio.navigation');
         Route::redirect('/home', '/');
         Route::redirect('/home/statistics', '/my-stats');
         Route::redirect('/my-stats/details', '/my-stats');
@@ -61,6 +62,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::get('/help', [MemberHelpController::class, 'show'])->name('studio.help');
         Route::post('/help', [MemberHelpController::class, 'store'])->middleware('throttle:5,60,studio-help-store')->name('studio.help.store');
         Route::post('/help/{ticket}/reply', [MemberHelpController::class, 'reply'])->middleware('throttle:10,60,studio-help-reply')->name('studio.help.reply');
+        Route::post('/help/{ticket}/read', [MemberHelpController::class, 'read'])->middleware('throttle:30,1,studio-help-read')->name('studio.help.read');
         Route::post('/help/{ticket}/close', [MemberHelpController::class, 'close'])->middleware('throttle:20,1,studio-help-close')->name('studio.help.close');
         Route::get('/club', [MemberClubController::class, 'show'])->name('studio.club');
         Route::post('/club/posts', [MemberClubController::class, 'store'])->middleware('throttle:10,1440,studio-club-store')->name('studio.club.store');

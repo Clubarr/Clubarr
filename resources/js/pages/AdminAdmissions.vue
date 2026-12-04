@@ -3,6 +3,7 @@ import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import NavBadge from '../components/NavBadge.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, records: Object, statuses: Object, status: String,
@@ -51,8 +52,8 @@ function remove(record) {
     <AppShell :title="title" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <h1>{{ title }}</h1>
         <nav class="row-actions" aria-label="Admissions sections">
-            <Link :href="urls.adminApplications" class="button" :class="applications ? 'primary' : 'secondary'" :aria-current="applications ? 'page' : undefined">Applications</Link>
-            <Link :href="urls.adminWaitlist" class="button" :class="applications ? 'secondary' : 'primary'" :aria-current="applications ? undefined : 'page'">Waiting list</Link>
+            <Link :href="urls.adminApplications" class="button" :class="applications ? 'primary' : 'secondary'" :aria-current="applications ? 'page' : undefined">Applications <NavBadge :count="page.props.navigationBadges?.applications" /></Link>
+            <Link :href="urls.adminWaitlist" class="button" :class="applications ? 'secondary' : 'primary'" :aria-current="applications ? undefined : 'page'">Waiting list <NavBadge :count="page.props.navigationBadges?.waitlist" /></Link>
         </nav>
         <div v-if="page.flash.notice" class="surface section" role="status">
             {{ page.flash.notice }}
