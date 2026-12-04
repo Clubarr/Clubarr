@@ -54,15 +54,18 @@ final class AdminManagementController
                     'Newsletters' => 'newsletters', 'Mail log' => 'mail-log'],
                 'Site' => ['Front page' => 'front-page', 'Pages' => 'site-pages', 'Pictures' => 'pictures', 'Appearance' => 'look'],
                 'Insights' => $groups['Insights'],
-                'System' => ['Checks' => 'checks', 'Settings' => 'settings', 'Notifications' => 'alerts', 'API keys' => 'api-keys'],
+                'System' => ['Checks' => 'checks', 'Settings' => 'settings',
+                    'Automation' => ['settings', ['tab' => 'automation']], 'Notifications' => 'alerts', 'API keys' => 'api-keys'],
             ];
         }
 
         return collect($groups)->map(fn (array $links, string $group) => [
             'label' => __($group),
-            'links' => collect($links)->map(fn (string $name, string $label) => [
-                'label' => __($label), 'url' => route('filament.admin.studio.'.$name),
-            ])->values()->all(),
+            'links' => collect($links)->map(function (string|array $destination, string $label) {
+                [$name, $parameters] = is_string($destination) ? [$destination, []] : $destination;
+
+                return ['label' => __($label), 'url' => route('filament.admin.studio.'.$name, $parameters)];
+            })->values()->all(),
         ])->values()->all();
     }
 

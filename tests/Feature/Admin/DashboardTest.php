@@ -53,6 +53,7 @@ class DashboardTest extends TestCase
         $tools = collect($management->json('props.tools'))->pluck('links')->flatten(1)->pluck('url');
         $management->assertJsonPath('props.urls.adminTickets', url('/admin/tickets'));
         $this->assertNotContains(url('/admin/settings'), $tools);
+        $this->assertNotContains(url('/admin/settings?tab=automation'), $tools);
         $this->assertNotContains(url('/admin/audit-logs'), $tools);
     }
 

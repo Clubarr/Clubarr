@@ -37,7 +37,11 @@ class PagesTest extends TestCase
         }
         $management = $this->studio('/admin/management', 'AdminManagement')->assertJsonPath('props.site.version', config('clubarr.version'))
             ->assertJsonPath('props.current', 'management');
-        $this->assertContains(url('/admin/settings'), collect($management->json('props.tools'))->pluck('links')->flatten(1)->pluck('url'));
+        $tools = collect($management->json('props.tools'))->pluck('links')->flatten(1)->pluck('url');
+        $this->assertContains(url('/admin/settings'), $tools);
+        $this->assertContains(url('/admin/settings?tab=automation'), $tools);
+        $this->studio('/admin/settings?tab=automation', 'AdminSettings')->assertJsonPath('props.tab', 'automation')
+            ->assertJsonPath('props.groups.0.fields.0.id', 'inactive_days');
         $this->actingAs($member)->flushSession();
         foreach (['/', '/profile', '/my-stats', '/help'] as $path) {
             $this->followingRedirects()->get($path)->assertOk();
