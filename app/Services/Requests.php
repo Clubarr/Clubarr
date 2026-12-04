@@ -35,14 +35,23 @@ class Requests
         return $this->seerr !== null;
     }
 
+    public function usesSeerr(): bool
+    {
+        return match (app(SiteSettings::class)->get('request_provider')) {
+            'seerr' => true,
+            'arr' => false,
+            default => $this->enabled() && app(DirectRequests::class)->sharedSources() === [],
+        };
+    }
+
     public function availableFor(?User $user): bool
     {
-        return $user?->seerr_access === true && ($this->enabled() || app(DirectRequests::class)->targets($user)->isNotEmpty());
+        return $user?->seerr_access === true && ($this->usesSeerr() ? $this->enabled() : app(DirectRequests::class)->targets($user)->isNotEmpty());
     }
 
     public function configured(): bool
     {
-        return $this->enabled() || app(DirectRequests::class)->enabled();
+        return $this->usesSeerr() ? $this->enabled() : app(DirectRequests::class)->sharedSources() !== [];
     }
 
     /** @return array{allowed: bool, limit: ?int, remaining: ?int, state: string, seerr: bool, servers: list<array{id: int, name: string, state: string, types: list<string>}>} */
@@ -51,6 +60,7 @@ class Requests
         $active = $member->disabled_at === null && ! $member->hasAccessExpired();
         $direct = app(DirectRequests::class);
         $accounts = $member->loadMissing('serverAccounts.mediaServer')->serverAccounts;
+        $types = $this->usesSeerr() ? [] : array_keys($direct->sharedSources());
         $servers = $accounts->map(fn (ServerAccount $account) => [
             'id' => $account->media_server_id,
             'name' => $account->mediaServer->name,
@@ -58,15 +68,15 @@ class Requests
                 ! $account->mediaServer->is_enabled => 'unavailable',
                 default => $account->status->value,
             },
-            'types' => $direct->types($account->mediaServer),
+            'types' => $types,
         ])->sortBy('name')->values();
-        $seerr = $this->enabled();
+        $seerr = $this->usesSeerr() && $this->enabled();
         $remaining = $member->seerr_access ? $this->remaining($member) : null;
         $state = match (true) {
             ! $member->seerr_access => 'not_allowed',
             ! $active => 'inactive',
             ! $accounts->contains('status', AccountStatus::Active) => 'no_access',
-            ! $seerr && ! $servers->contains(fn (array $server) => $server['state'] === 'active' && $server['types'] !== []) => 'no_destination',
+            ! $seerr && ($this->usesSeerr() || $direct->targets($member)->isEmpty()) => 'no_destination',
             $remaining === 0 => 'quota_exhausted',
             default => 'enabled',
         };
@@ -84,28 +94,30 @@ class Requests
     /** @return list<array{id: int, name: string, access: string, connections: list<string>, blockedBy: ?string}> */
     public function serverAccess(User $member): array
     {
-        $direct = app(DirectRequests::class);
+        $types = $this->usesSeerr() && $this->enabled() ? ['seerr']
+            : ($this->usesSeerr() ? [] : array_keys(app(DirectRequests::class)->sharedSources()));
         $accounts = $member->loadMissing('serverAccounts')->serverAccounts->keyBy('media_server_id');
 
-        return MediaServer::query()->orderBy('name')->get()->map(function (MediaServer $server) use ($member, $accounts, $direct): array {
+        return MediaServer::query()->orderBy('name')->get()->map(function (MediaServer $server) use ($member, $accounts, $types): array {
             $account = $accounts->get($server->id);
             $access = match (true) {
                 ! $server->is_enabled => __('Server disabled'),
                 $account === null => __('No linked media account'),
                 default => $account->status->label(),
             };
-            $types = $direct->types($server);
 
             return [
                 'id' => $server->id,
                 'name' => $server->name,
                 'access' => $access,
-                'connections' => array_map(fn (string $type) => $type === 'movie' ? 'Radarr' : 'Sonarr', $types),
+                'connections' => array_map(fn (string $type) => match ($type) {
+                    'movie' => 'Radarr', 'tv' => 'Sonarr', default => 'Seerr'
+                }, $types),
                 'blockedBy' => match (true) {
                     $member->disabled_at !== null || $member->hasAccessExpired() => __('Membership inactive'),
                     ! $member->seerr_access => __('Request permission off'),
                     ! $server->is_enabled || $account?->status !== AccountStatus::Active => __('Media access required'),
-                    $types === [] => __('No Arr destination'),
+                    $types === [] => __('No shared request source'),
                     default => null,
                 },
             ];
@@ -117,10 +129,10 @@ class Requests
      */
     public function directoryStatus(Builder $members, ?string $filter): void
     {
-        $seerr = $this->enabled();
-        $destinations = $seerr ? [] : app(DirectRequests::class)->destinationIds();
+        $configured = $this->configured();
         $hasDestination = fn ($accounts) => $accounts->where('status', AccountStatus::Active)
-            ->when(! $seerr, fn ($query) => $query->whereIn('media_server_id', $destinations));
+            ->whereHas('mediaServer', fn ($query) => $query->where('is_enabled', true))
+            ->when(! $configured, fn ($query) => $query->whereRaw('1 = 0'));
         $now = now();
         $usage = MediaRequest::query()->whereNull('wish_id')->whereColumn('user_id', 'users.id')
             ->where('created_at', '>=', $now->copy()->subDays(self::WINDOW_DAYS))
@@ -273,7 +285,7 @@ class Requests
         }
 
         return $member->mediaRequests()->whereNotNull('ready_at')->whereNull('ready_read_at')
-            ->whereIn('media_server_id', $member->serverAccounts()->where('status', AccountStatus::Active)
+            ->whereIn(DB::raw('COALESCE(playback_server_id, media_server_id)'), $member->serverAccounts()->where('status', AccountStatus::Active)
                 ->whereHas('mediaServer', fn ($query) => $query->where('is_enabled', true))->select('media_server_id'))->count();
     }
 
@@ -291,7 +303,7 @@ class Requests
                 $query->where('media_server_id', (int) $destination);
             }
             $direct = $query->latest('created_at')->latest('id')->limit($limit)->get()
-                ->map(fn (MediaRequest $request) => $this->directHistory($request, $watchable->get($request->media_server_id ?? 0)))->all();
+                ->map(fn (MediaRequest $request) => $this->directHistory($request, $watchable->get($request->playback_server_id ?? $request->media_server_id ?? 0)))->all();
         }
 
         if (! $includeSeerr || $this->seerr === null || ! in_array($destination, ['all', 'seerr'], true)) {

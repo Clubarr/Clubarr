@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\AccountStatus;
-use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
@@ -29,33 +27,35 @@ class MediaRequestsController
     {
         /** @var User $member */
         $member = $request->user();
-        $targets = $direct->targets($member);
-        $seerr = $member->seerr_access && $member->hasActiveAccess() && $service->enabled();
+        $usesSeerr = $service->usesSeerr();
+        $targets = $usesSeerr ? collect() : $direct->targets($member);
+        $seerr = $usesSeerr && $member->seerr_access && $member->hasActiveAccess() && $service->enabled();
 
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
-        $targetId = $request->integer('target', $targets->first()->id ?? 0);
-        if (($targetId === 0 && ! $seerr) || ($targetId !== 0 && ! $targets->contains('id', $targetId))) {
-            $targetId = $targets->first()->id ?? 0;
-        }
-        $target = $targets->firstWhere('id', $targetId);
-        $types = $target !== null ? $direct->types($target) : [];
+        $sources = $targets->isEmpty() ? [] : $direct->sharedSources();
+        $types = array_keys($sources);
         $type = in_array($request->string('type')->value(), $types, true) ? $request->string('type')->value() : ($types[0] ?? '');
+        $target = $sources[$type] ?? null;
+        $targetId = $target->id ?? 0;
 
         $historyDestinations = $service->historyDestinations($member);
         $requestedDestination = $request->string('historyServer')->value();
         $historyDestination = in_array($requestedDestination, array_column($historyDestinations, 'id'), true) ? $requestedDestination : 'all';
         $historyLimit = min(100, max(20, $request->integer('historyLimit', 20)));
         $canRequest = $seerr || $targets->isNotEmpty();
-        $linkedServers = $member->serverAccounts()->where('status', AccountStatus::Active)
-            ->whereNotNull('remote_id')->pluck('media_server_id');
+        $canVerifyPlayback = $target !== null && $direct->playbackAccounts($member)->isNotEmpty();
 
         return Inertia::render('MemberRequests', StudioLayout::for($member, 'requests') + [
             'search' => $search,
+            'requestTitleId' => $request->integer('titleId'),
+            'requestTitleType' => $request->string('type')->value(),
             'target' => $targetId,
             'type' => $type,
+            'contentTypes' => $types,
+            'canVerifyPlayback' => $canVerifyPlayback,
             'targets' => $targets->map(fn (MediaServer $server) => [
                 'id' => $server->id, 'name' => $server->name, 'types' => $direct->types($server),
-                'canVerifyPlayback' => $linkedServers->contains($server->id) && $server->type->can(ChecksRequestPlayback::class),
+                'canVerifyPlayback' => $canVerifyPlayback,
             ]),
             'seerrEnabled' => $seerr,
             'requestAccess' => $canRequest ? null : $service->accessSummary($member),
@@ -65,7 +65,7 @@ class MediaRequestsController
             'catalog' => $canRequest && $search !== '' ? Inertia::optional(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
                     if ($target !== null) {
-                        return ['results' => $direct->search($target, $search, $type, $member), 'error' => null];
+                        return ['results' => $direct->search($target, $search, $type), 'error' => null];
                     }
 
                     return ['results' => array_map(function (array $title): array {
@@ -82,6 +82,7 @@ class MediaRequestsController
                     return ['results' => [], 'error' => __('The request catalogue is currently unavailable. Try again in a moment.')];
                 }
             }) : null,
+            'playback' => $canVerifyPlayback && $search !== '' ? Inertia::optional(fn () => $direct->watchMatches($member, $search, $type)) : null,
             'history' => Inertia::optional(fn () => $service->recent($member, $historyLimit, $historyDestination, $member->seerr_access)),
             'historyDestinations' => $historyDestinations,
             'historyServer' => $historyDestination,
@@ -95,10 +96,11 @@ class MediaRequestsController
         ]);
     }
 
-    public function quoteRequest(Request $request, DirectRequests $direct): JsonResponse
+    public function quoteRequest(Request $request, DirectRequests $direct, MediaRequests $service): JsonResponse
     {
         /** @var User $member */
         $member = $request->user();
+        abort_if($service->usesSeerr(), 403);
         $data = $request->validate([
             'target' => ['required', 'integer', 'min:1'],
             'type' => ['required', Rule::in(['movie', 'tv'])],
@@ -106,7 +108,7 @@ class MediaRequestsController
         ]);
 
         try {
-            $target = $direct->server($member, (int) $data['target']);
+            $target = $direct->server($member, (int) $data['target'], $data['type']);
 
             return response()->json($direct->quote($target, $data['type'], (int) $data['tmdb'], $member))->header('Cache-Control', 'private, no-store');
         } catch (MediaServerException $error) {
@@ -169,6 +171,7 @@ class MediaRequestsController
             'submission_key' => ['nullable', 'string', 'regex:/^[a-f0-9]{32}$/D'],
         ]);
         $target = (int) ($data['target'] ?? 0);
+        abort_unless(($target === 0) === $service->usesSeerr(), 403);
         $submissionKey = $data['submission_key'] ?? null;
         if ($submissionKey !== null) {
             Log::withContext(['request_submission' => $submissionKey]);

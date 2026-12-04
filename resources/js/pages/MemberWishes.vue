@@ -1,10 +1,11 @@
 <script setup>
 import { Link, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { Plus } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import { focusFragment } from '../support/focusFragment.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, open: Array, decided: Array, storeUrl: String, catalogTypes: Array, lookupUrl: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, open: Array, decided: Array, storeUrl: String, catalogTypes: Array, lookupUrl: String, canRequest: Boolean });
 const page = usePage();
 const editor = ref(null);
 const form = useForm({ title: '', note: '', catalog_key: null });
@@ -51,6 +52,7 @@ function clearLookup() {
 const vote = useForm({ on: false });
 
 const polling = usePoll(30000, { only: ['open'] }, { autoStart: false });
+onMounted(() => focusFragment(/^wish-\d+$/));
 watch(() => props.open.some(wish => wish.request?.checking),
     active => active ? polling.start() : polling.stop(), { immediate: true });
 
@@ -68,7 +70,7 @@ function toggle(entry) {
         <header class="page-header">
             <div><h1>Wishes</h1><p class="muted">Suggest a title for the club to vote on.</p></div>
             <div class="row-actions">
-                <Link class="button secondary" :href="urls.requests">Make a request</Link>
+                <Link v-if="canRequest" class="button secondary" :href="urls.requests">Make a request</Link>
                 <button type="button" class="button primary" @click="editor.showModal()"><Plus :size="18" /> Wish for a title</button>
             </div>
         </header>
@@ -76,14 +78,17 @@ function toggle(entry) {
         <section class="surface section">
             <h2>Open wishes</h2>
             <ul v-if="open.length" class="lines">
-                <li v-for="entry in open" :key="entry.id">
+                <li v-for="entry in open" :id="'wish-' + entry.id" :key="entry.id" tabindex="-1">
                     <div class="wish-title"><img v-if="entry.poster" :src="entry.poster" alt="" loading="lazy"><div><strong>{{ entry.title }}</strong><span v-if="entry.year">{{ entry.year }}</span><span v-if="entry.note">{{ entry.note }}</span>
                         <span v-if="entry.request">{{ entry.request.server }} · {{ entry.request.label }}<template v-if="entry.request.season"> · Season {{ entry.request.season }} · {{ entry.request.imported }}/{{ entry.request.total }} imported</template></span>
                     </div></div>
                     <span class="pill" :class="{ good: entry.voted }">{{ entry.votes }} {{ entry.votes === 1 ? 'vote' : 'votes' }}</span>
-                    <button class="button secondary" type="button" :aria-pressed="entry.voted" :disabled="vote.processing" @click="toggle(entry)">
-                        {{ entry.voted ? 'Remove vote' : 'Vote' }}
-                    </button>
+                    <div class="row-actions wish-actions">
+                        <Link v-if="entry.requestUrl" class="button secondary" :href="entry.requestUrl">Request title</Link>
+                        <button class="button secondary" type="button" :aria-pressed="entry.voted" :disabled="vote.processing" @click="toggle(entry)">
+                            {{ entry.voted ? 'Remove vote' : 'Vote' }}
+                        </button>
+                    </div>
                 </li>
             </ul>
             <p v-else class="muted">No wishes yet.</p>
@@ -91,7 +96,7 @@ function toggle(entry) {
         <section v-if="decided.length" class="surface section">
             <h2>Recently decided</h2>
             <ul class="lines">
-                <li v-for="entry in decided" :key="entry.id">
+                <li v-for="entry in decided" :id="'wish-' + entry.id" :key="entry.id" tabindex="-1">
                     <div class="wish-title"><img v-if="entry.poster" :src="entry.poster" alt="" loading="lazy"><div><strong>{{ entry.title }}</strong><span v-if="entry.year">{{ entry.year }}</span><span v-if="entry.answer">{{ entry.answer }}</span><span v-if="entry.request">{{ entry.request.server }} · {{ entry.request.label }}</span></div></div>
                     <span class="pill" :class="{ good: entry.added }">{{ entry.status }}</span>
                 </li>
@@ -126,6 +131,7 @@ function toggle(entry) {
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <div class="dialog-actions">
                     <button type="button" class="button secondary" @click="editor.close()">Cancel</button>
+                    <Link v-if="chosen?.requestUrl" class="button secondary" :href="chosen.requestUrl">Request instead</Link>
                     <button class="button primary" :disabled="form.processing">Send wish</button>
                 </div>
             </form>
@@ -135,7 +141,10 @@ function toggle(entry) {
 
 <style scoped>
 .wish-title { display: flex; align-items: center; gap: .65rem; min-width: 0; overflow-wrap: anywhere; }
-.wish-title img { width: 2.8rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .35rem; flex: none; }
+.wish-title img { width: clamp(2.8rem, 8vw, 4.2rem); aspect-ratio: 2 / 3; object-fit: cover; border-radius: .45rem; flex: none; }
+.lines > li { flex-wrap: wrap; }
+.lines > li .wish-actions { display: flex; flex: 0 1 auto; }
+.catalogue { border: 1px solid var(--line); border-radius: .65rem; padding: .8rem; min-width: 0; }
 .catalogue .lines { max-height: 15rem; overflow: auto; }
 .catalogue .lines button { width: 100%; justify-content: flex-start; text-align: left; }
 </style>

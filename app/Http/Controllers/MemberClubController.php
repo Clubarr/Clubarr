@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Wish;
 use App\Services\ActivityFeed;
 use App\Services\Club;
+use App\Services\NewOnServers;
 use App\Services\Wishes;
 use App\Support\AdminRole;
 use App\Support\StudioLayout;
@@ -18,11 +19,13 @@ use Inertia\Response;
 
 final class MemberClubController
 {
-    public function show(Request $request, Club $club, ActivityFeed $feed): Response
+    public function show(Request $request, Club $club, ActivityFeed $feed, NewOnServers $new): Response
     {
         /** @var User $viewer */
         $viewer = $request->user();
         $items = $feed->for($viewer, 20);
+        $posters = $viewer->hasActiveAccess() ? collect($new->forMember($viewer))
+            ->unique(fn (array $title) => mb_strtolower($title['title']).'|'.$title['year'])->take(6)->values()->all() : [];
         $posts = Club::postsEnabled()
             ? ClubPost::query()->visible()->whereNull('parent_id')->with(['author', 'comments.author'])->latest('id')->limit(40)->get()
             : collect();
@@ -39,13 +42,18 @@ final class MemberClubController
             'commentUrl' => route('filament.app.studio.club.comment', $post),
         ])->all();
         foreach ($items as $index => $item) {
+            if ($posters !== [] && $item['kind'] === 'new_titles') {
+                continue;
+            }
             $type = match ($item['kind']) {
                 'message' => 'message', 'wish_added' => 'wish', default => null,
             };
             $entries[] = [
                 'key' => 'activity-'.$index, 'kind' => $item['kind'], 'title' => $item['text'],
-                'anchor' => $type === 'message' ? 'message-'.$item['id'] : null,
-                'body' => $item['body'], 'url' => $type === 'message' ? null : $item['url'],
+                'anchor' => match ($item['kind']) {
+                    'message' => 'message-'.$item['id'], 'new_titles' => 'club-library', default => null,
+                },
+                'body' => $item['body'], 'url' => $type === 'message' ? null : $item['url'], 'poster' => $item['poster'] ?? null,
                 'date' => $item['when']?->diffForHumans(), 'when' => $item['when']?->getTimestamp() ?? PHP_INT_MAX,
                 'reactions' => (object) ($type !== null ? ($reactions[$type][$item['id']] ?? []) : []),
                 'reactionUrl' => $type !== null ? $this->reactionUrl($type, (int) $item['id']) : null,
@@ -57,6 +65,10 @@ final class MemberClubController
 
         return Inertia::render('MemberClub', StudioLayout::for($viewer, 'club') + [
             'entries' => $entries, 'canWrite' => Club::canWrite($viewer),
+            'posters' => array_map(fn (array $item) => $item + [
+                'image' => route('filament.app.server-poster', $item['key']),
+                'find' => route('filament.app.studio.find', ['q' => $item['title']]),
+            ], $posters),
             'postsEnabled' => Club::postsEnabled(),
             'adminLinks' => $viewer->is_admin ? array_filter([
                 ['name' => __('Moderate posts'), 'url' => route('filament.admin.studio.club-posts')],

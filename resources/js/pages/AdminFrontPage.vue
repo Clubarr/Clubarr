@@ -5,7 +5,7 @@ import AppShell from '../components/AppShell.vue';
 import AdminWebsiteNav from '../components/AdminWebsiteNav.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, sections: Array, enabled: Boolean, posters: Boolean,
-    blocks: Array, pictures: Array, saveUrl: String, publicUrl: String });
+    blocks: Array, pictures: Array, saveUrl: String, publicUrl: String, siteOpensAt: String, applicationsOpenAt: String });
 const page = usePage();
 const options = {
     hero: 'Hero', text: 'Text', image: 'Picture', posters: 'Posters', status: 'Server status',
@@ -17,7 +17,14 @@ const defaults = {
 };
 let nextId = 0;
 const block = (type, data = {}) => ({ id: ++nextId, type, data: { ...(defaults[type] ?? {}), ...JSON.parse(JSON.stringify(data)) } });
+function localDate(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const form = useForm({ landing_enabled: props.enabled, landing_posters: props.posters,
+    landing_opens_at: localDate(props.siteOpensAt), apply_opens_at: localDate(props.applicationsOpenAt),
     landing_blocks: props.blocks.map(entry => block(entry.type, entry.data)) });
 const kind = ref('hero');
 
@@ -32,20 +39,31 @@ function addItem(entry) {
 }
 
 function save() {
-    form.transform(data => ({ ...data, landing_blocks: data.landing_blocks.map(({ type, data }) => ({ type, data })) }))
+    const timestamp = value => value ? new Date(value).toISOString().replace(/\.\d{3}Z$/, '+00:00') : null;
+    form.transform(data => ({ ...data, landing_blocks: data.landing_blocks.map(({ type, data }) => ({ type, data })),
+        landing_opens_at: timestamp(data.landing_opens_at), apply_opens_at: timestamp(data.apply_opens_at) }))
         .post(props.saveUrl, { preserveScroll: true });
 }
 </script>
 
 <template>
     <AppShell title="Front page" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Front page</h1><a v-if="enabled" class="button secondary" :href="publicUrl" target="_blank" rel="noopener">Open public address</a></header>
+        <header class="page-header"><h1>Front page</h1><a v-if="enabled || siteOpensAt || applicationsOpenAt" class="button secondary" :href="publicUrl" target="_blank" rel="noopener">Open public address</a></header>
         <AdminWebsiteNav :sections="sections" :current="current" />
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <form class="settings-form" @submit.prevent="save">
             <section class="surface section settings-form">
                 <label class="checkbox-label"><input v-model="form.landing_enabled" type="checkbox"> Show a front page to visitors</label>
                 <label class="checkbox-label"><input v-model="form.landing_posters" type="checkbox"> Allow public posters from media servers</label>
+            </section>
+            <section class="surface section settings-form">
+                <h2>Opening countdowns</h2>
+                <div class="form-grid">
+                    <label>Site opens<input v-model="form.landing_opens_at" type="datetime-local"></label>
+                    <label>Applications open<input v-model="form.apply_opens_at" type="datetime-local"></label>
+                </div>
+                <p class="muted">Times use your browser’s time zone ({{ timezone }}). Leave a date blank to skip that countdown. Applications must be enabled under Settings → Invitations.</p>
+                <p v-if="form.errors.landing_opens_at || form.errors.apply_opens_at" class="errors">{{ form.errors.landing_opens_at ?? form.errors.apply_opens_at }}</p>
             </section>
             <section class="surface section settings-form">
                 <h2>Page blocks</h2>

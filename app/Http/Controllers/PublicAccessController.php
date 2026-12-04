@@ -6,6 +6,7 @@ use App\Models\MediaServer;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Services\Applications;
+use App\Services\SiteSettings;
 use App\Services\Tickets;
 use App\Services\Waitlist;
 use Illuminate\Http\RedirectResponse;
@@ -22,13 +23,18 @@ final class PublicAccessController
         'website' => ['nullable', 'string', 'max:1000'],
     ];
 
-    public function application(): Response
+    public function application(SiteSettings $settings): Response|RedirectResponse
     {
+        if (Applications::acceptsApplications() && ! Applications::enabled()) {
+            return redirect(url('/').'#opening-times');
+        }
         abort_unless(Applications::enabled(), 404);
 
         return Inertia::render('PublicRegistration', [
             'kind' => 'application',
             'storeUrl' => route('filament.app.apply.store'),
+            'signInUrl' => route('filament.app.auth.login'),
+            'mailEnabled' => $settings->get('mail_enabled') === '1',
             'questions' => Applications::questions(),
             'packages' => array_map(static fn (array $package) => [
                 'label' => $package['label'],
@@ -69,12 +75,13 @@ final class PublicAccessController
         return to_route('filament.app.apply');
     }
 
-    public function waitlist(): Response
+    public function waitlist(SiteSettings $settings): Response
     {
         abort_unless(Waitlist::enabled(), 404);
 
         return Inertia::render('PublicRegistration', [
             'kind' => 'waitlist', 'storeUrl' => route('filament.app.waitlist.store'), 'hours' => Waitlist::HOURS,
+            'signInUrl' => route('filament.app.auth.login'), 'mailEnabled' => $settings->get('mail_enabled') === '1',
             'packages' => [], 'questions' => [],
         ]);
     }

@@ -1,10 +1,12 @@
 <script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Clapperboard, Film, Megaphone, MessageSquare, Star, Users, Wrench } from 'lucide-vue-next';
+import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import { focusFragment } from '../support/focusFragment.js';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, canWrite: Boolean,
-    postsEnabled: Boolean, adminLinks: Array, emojis: Array, storeUrl: String });
+    postsEnabled: Boolean, adminLinks: Array, emojis: Array, storeUrl: String, posters: Array });
 const page = usePage();
 const editor = ref(null);
 const confirmation = ref(null);
@@ -13,6 +15,8 @@ const pending = ref(null);
 const form = useForm({ body: '' });
 const action = useForm({});
 const interaction = useForm({});
+const activityIcons = { post: MessageSquare, wish_new: Star, wish_added: Star, message: Megaphone, new_titles: Film, new_members: Users, maintenance: Wrench };
+onMounted(() => focusFragment(/^club-library$/));
 
 function write(post = null) {
     selected.value = post;
@@ -45,24 +49,43 @@ function interact(url, data) {
                 <button v-if="canWrite" type="button" class="button primary" @click="write()">Write a post</button>
             </div>
         </header>
-        <section v-if="adminLinks.length || !canWrite" class="surface section">
-            <h2 v-if="adminLinks.length">Manage the club</h2>
+        <section v-if="!canWrite || adminLinks.length" class="club-tools">
+            <details v-if="adminLinks.length">
+                <summary>Manage the club</summary>
+                <div class="row-actions">
+                    <Link v-for="item in adminLinks" :key="item.url" class="button secondary" :href="item.url">{{ item.name }}</Link>
+                </div>
+            </details>
             <p v-if="!canWrite" class="muted">{{ postsEnabled ? 'An active membership is required to post or comment.' : 'Posts and comments are disabled in Club settings.' }}</p>
-            <div v-if="adminLinks.length" class="row-actions">
-                <Link v-for="item in adminLinks" :key="item.url" class="button secondary" :href="item.url">{{ item.name }}</Link>
+        </section>
+        <section v-if="posters.length" id="club-library" class="surface section" aria-labelledby="club-library-heading" tabindex="-1">
+            <h2 id="club-library-heading">New on your servers</h2>
+            <div class="club-posters">
+                <Link v-for="item in posters" :key="item.key" :href="item.find" class="club-poster">
+                    <span class="poster-image">
+                        <Clapperboard :size="22" aria-hidden="true" />
+                        <img :src="item.image" alt="" loading="lazy" @error="$event.target.hidden = true">
+                    </span>
+                    <strong>{{ item.title }}</strong>
+                    <small class="muted">{{ item.server }}<template v-if="item.year"> · {{ item.year }}</template></small>
+                </Link>
             </div>
         </section>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <p v-if="!entries.length" class="surface section muted">{{ canWrite ? 'Start the conversation with a post.' : 'No club activity yet.' }}</p>
-        <article v-for="entry in entries" :id="entry.anchor" :key="entry.key" class="surface section notice">
-            <div class="section-heading">
+        <section v-if="entries.length" class="club-feed" aria-labelledby="club-feed-heading">
+            <h2 id="club-feed-heading">Club activity</h2>
+        <article v-for="entry in entries" :id="entry.anchor" :key="entry.key" class="surface section club-entry">
+            <div class="club-entry-heading">
+                <img v-if="entry.poster" class="entry-poster" :src="entry.poster" alt="" loading="lazy" @error="$event.target.hidden = true">
+                <span v-else class="entry-icon"><component :is="activityIcons[entry.kind] ?? MessageSquare" :size="20" aria-hidden="true" /></span>
                 <div>
                     <strong v-if="entry.kind === 'post'">{{ entry.author }}</strong>
                     <a v-else-if="entry.url" :href="entry.url" class="text-link">{{ entry.title }}</a>
                     <strong v-else>{{ entry.title }}</strong>
                     <span v-if="entry.admin" class="pill">Admin</span>
                 </div>
-                <span v-if="entry.date" class="muted">{{ entry.date }}</span>
+                    <span v-if="entry.date" class="muted entry-date">{{ entry.date }}</span>
             </div>
             <p v-if="entry.body">{{ entry.body }}</p>
             <div v-if="entry.reactionUrl" class="club-actions inline">
@@ -85,6 +108,7 @@ function interact(url, data) {
                 <button v-if="entry.reportUrl" type="button" class="button secondary" @click="confirm(entry, 'report')">Report</button>
             </div>
         </article>
+        </section>
         <dialog ref="editor" class="surface editor" aria-labelledby="club-editor-title">
             <form @submit.prevent="submit">
                 <h2 id="club-editor-title">{{ selected ? 'Write a comment' : 'Write a post' }}</h2>
@@ -107,3 +131,20 @@ function interact(url, data) {
         </dialog>
     </AppShell>
 </template>
+
+<style scoped>
+.club-tools details { display: grid; border-top: 1px solid var(--line); padding-block: .65rem; }
+.club-tools summary { width: fit-content; cursor: pointer; color: var(--quiet); font-weight: 650; }
+.club-tools .row-actions { justify-content: flex-start; margin-top: .75rem; }
+.club-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: .85rem; }
+.club-poster { display: grid; align-content: start; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+.club-poster:hover strong { color: var(--accent); }
+.poster-image { position: relative; display: grid; place-items: center; aspect-ratio: 2 / 3; overflow: hidden; border-radius: .55rem; background: var(--base); color: var(--quiet); }
+.poster-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.club-feed { display: grid; gap: .75rem; }
+.club-entry { display: grid; gap: .75rem; }
+.club-entry-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .85rem; overflow-wrap: anywhere; }
+.entry-poster { width: 3.25rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .4rem; }
+.entry-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .6rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+.entry-date { margin-inline-start: auto; }
+</style>

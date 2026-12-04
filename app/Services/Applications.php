@@ -21,6 +21,11 @@ class Applications
 {
     public static function enabled(): bool
     {
+        return self::acceptsApplications() && ! Landing::opensAt('apply_opens_at')?->isFuture();
+    }
+
+    public static function acceptsApplications(): bool
+    {
         return app(SiteSettings::class)->get('apply_enabled') === '1';
     }
 

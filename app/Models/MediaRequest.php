@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $wish_id
  * @property string|null $submission_key
  * @property int|null $media_server_id
+ * @property int|null $playback_server_id
  * @property int|null $arr_title_id
  * @property string|null $server_name
  * @property int|null $season_number

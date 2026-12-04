@@ -7,6 +7,7 @@ use App\Models\MediaServer;
 use App\Models\SiteImage;
 use App\Models\SitePage;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Throwable;
 
@@ -24,6 +25,19 @@ class Landing
     public static function enabled(): bool
     {
         return app(SiteSettings::class)->get('landing_enabled') === '1';
+    }
+
+    public static function opensAt(string $key): ?Carbon
+    {
+        $value = app(SiteSettings::class)->get($key);
+
+        return filled($value) ? Carbon::parse($value) : null;
+    }
+
+    public static function visible(): bool
+    {
+        return self::enabled() || self::opensAt('landing_opens_at')?->isFuture()
+            || (Applications::acceptsApplications() && self::opensAt('apply_opens_at') !== null);
     }
 
     /** @return list<array{type: string, data: array<string, mixed>}> the blocks as set, or made from the settings of before */
@@ -45,7 +59,20 @@ class Landing
     /** @return array<string, mixed> for the front page view */
     public function data(): array
     {
-        return $this->common() + ['blocks' => array_values(array_filter(array_map(fn (array $b) => $this->prepare($b), self::blocks())))];
+        $site = self::opensAt('landing_opens_at');
+        $applications = Applications::acceptsApplications() ? self::opensAt('apply_opens_at') : null;
+        $prelaunch = $site?->isFuture() ?? false;
+        $schedule = array_filter([
+            __('Site opens') => $prelaunch ? $site : null,
+            __('Applications open') => $applications?->isFuture() ? $applications : null,
+        ]);
+
+        return $this->common() + [
+            'prelaunch' => $prelaunch || ! self::enabled(), 'schedule' => $schedule, 'serverTime' => now()->getTimestamp(),
+            'applicationPending' => $applications?->isFuture() ?? false,
+            'applicationScheduledOpen' => $applications !== null && ! $applications->isFuture(),
+            'blocks' => $prelaunch || ! self::enabled() ? [] : array_values(array_filter(array_map(fn (array $b) => $this->prepare($b), self::blocks()))),
+        ];
     }
 
     public function page(string $slug): Response

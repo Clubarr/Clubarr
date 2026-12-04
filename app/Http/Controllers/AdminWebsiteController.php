@@ -36,6 +36,7 @@ final class AdminWebsiteController
             'enabled' => Landing::enabled(), 'posters' => $settings->get('landing_posters') === '1',
             'blocks' => Landing::blocks(), 'pictures' => $this->imageOptions(),
             'saveUrl' => route('filament.admin.studio.front-page.save'), 'publicUrl' => url('/'),
+            'siteOpensAt' => $settings->get('landing_opens_at'), 'applicationsOpenAt' => $settings->get('apply_opens_at'),
         ]);
     }
 
@@ -44,6 +45,8 @@ final class AdminWebsiteController
         $this->admin($request);
         $rules = [
             'landing_enabled' => ['required', 'boolean'], 'landing_posters' => ['required', 'boolean'],
+            'landing_opens_at' => ['sometimes', 'nullable', 'date_format:Y-m-d\TH:i:sP'],
+            'apply_opens_at' => ['sometimes', 'nullable', 'date_format:Y-m-d\TH:i:sP'],
             'landing_blocks' => ['present', 'array', 'list', 'max:30'],
             'landing_blocks.*' => ['required', 'array:type,data'],
             'landing_blocks.*.type' => ['required', Rule::in(Landing::BLOCKS)],
@@ -63,7 +66,7 @@ final class AdminWebsiteController
             'landing_enabled' => $base['landing_enabled'] ? '1' : '0',
             'landing_posters' => $base['landing_posters'] ? '1' : '0',
             'landing_blocks' => json_encode($blocks, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-        ]);
+        ] + collect($base)->only(['landing_opens_at', 'apply_opens_at'])->map(fn ($value) => (string) $value)->all());
 
         return $this->done('front-page', __('Front page saved.'));
     }

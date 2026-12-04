@@ -10,6 +10,7 @@ use App\Models\Wish;
 use App\Services\Audit;
 use App\Services\DirectRequests;
 use App\Services\MemberRequests;
+use App\Services\Requests;
 use App\Services\Wishes;
 use App\Support\AdminRole;
 use App\Support\CatalogPoster;
@@ -57,8 +58,10 @@ final class AdminDecisionsController
         $status = $data['status'] ?? 'open';
         $search = trim($data['search'] ?? '');
         $sort = $data['sort'] ?? 'votes';
-        $targets = AdminRole::full($admin) ? MediaServer::query()->whereIn('id', $direct->destinationIds())->orderBy('name')->get()
-            ->map(fn (MediaServer $server) => ['id' => $server->id, 'name' => $server->name, 'types' => $direct->types($server)])->all() : [];
+        $targets = AdminRole::full($admin) && ! app(Requests::class)->usesSeerr()
+            ? collect($direct->sharedSources())->map(fn (MediaServer $server, string $type) => [
+                'id' => $server->id, 'name' => $type === 'movie' ? 'Radarr' : 'Sonarr', 'types' => [$type],
+            ])->values()->all() : [];
         $records = Wish::with(['user:id,name', 'mediaRequest'])
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$search.'%'))

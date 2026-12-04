@@ -77,6 +77,8 @@ class SiteSettings
         'help_text' => '',
         // The public front page (see Landing).
         'landing_enabled' => '0',
+        'landing_opens_at' => '',
+        'apply_opens_at' => '',
         'landing_text' => '',
         'landing_posters' => '0',
         'landing_status' => '1',
@@ -96,6 +98,9 @@ class SiteSettings
         'radarr_url' => '',
         'radarr_api_key' => '',
         'request_expiry_days' => '3',
+        'request_provider' => 'auto',
+        'request_movie_server' => '',
+        'request_tv_server' => '',
         // Overseerr/Jellyseerr: requests.
         'seerr_url' => '',
         'seerr_api_key' => '',

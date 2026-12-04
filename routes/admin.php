@@ -177,6 +177,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/request-queue/{mediaRequest}/retry', [AdminRequestQueueController::class, 'retry'])->whereNumber('mediaRequest')
                 ->middleware('throttle:10,1,admin-request-retry')->name('studio.requests.queue.retry');
             Route::post('/request-settings', [StudioConnectionsController::class, 'saveRequestPolicy'])->name('studio.requests.policy');
+            Route::post('/request-settings/sources', [StudioConnectionsController::class, 'saveRequestSources'])->name('studio.requests.sources');
             Route::post('/request-settings/{server}/options', [StudioConnectionsController::class, 'requestOptions'])->middleware('throttle:30,1')->name('studio.requests.options');
             Route::post('/request-settings/{server}', [StudioConnectionsController::class, 'saveRequestConnection'])->middleware('throttle:30,1')->name('studio.requests.save');
             Route::get('/invitations', [StudioController::class, 'invitations'])->name('studio.invitations');

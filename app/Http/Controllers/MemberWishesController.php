@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\MediaServers\MediaServerException;
 use App\Models\User;
 use App\Models\Wish;
+use App\Services\Requests as MediaRequests;
 use App\Services\WishCatalog;
 use App\Services\Wishes;
 use App\Support\CatalogPoster;
@@ -18,17 +19,21 @@ use Inertia\Response;
 
 final class MemberWishesController
 {
-    public function show(Request $request, WishCatalog $catalog): Response
+    public function show(Request $request, WishCatalog $catalog, MediaRequests $requests): Response
     {
         abort_unless(Wishes::enabled(), 403);
         /** @var User $member */
         $member = $request->user();
         $votes = $member->belongsToMany(Wish::class, 'wish_votes')->pluck('wishes.id')->map(fn ($id) => (int) $id)->all();
+        $canRequest = $member->hasActiveAccess() && $requests->availableFor($member) && $requests->remaining($member) !== 0;
+        $usesSeerr = $requests->usesSeerr();
 
         return Inertia::render('MemberWishes', StudioLayout::for($member, 'wishes') + [
             'open' => Wish::query()->with('mediaRequest')->where('status', 'open')->orderByDesc('votes')->orderByDesc('id')->limit(60)->get()->map(fn (Wish $wish) => [
                 'id' => $wish->id, 'title' => $wish->title, 'poster' => CatalogPoster::url($wish->catalog['poster'] ?? null), 'year' => $wish->catalog['year'] ?? null, 'note' => $wish->note, 'votes' => $wish->votes,
                 'request' => Wishes::requestProgress($wish),
+                'requestUrl' => $canRequest && ! $wish->requestInProgress() && $wish->mediaRequest?->status !== 'available'
+                    ? WishCatalog::requestUrl($wish->title, $wish->catalog, $usesSeerr) : null,
                 'voted' => in_array($wish->id, $votes, true), 'voteUrl' => route('filament.app.studio.wishes.vote', $wish),
             ]),
             'decided' => Wish::query()->with('mediaRequest')->where('status', '!=', 'open')->where('decided_at', '>', now()->subDays(60))
@@ -38,6 +43,7 @@ final class MemberWishesController
                     'request' => Wishes::requestProgress($wish),
                 ]),
             'catalogTypes' => array_keys(array_filter($catalog->sources())),
+            'canRequest' => $canRequest,
             'lookupUrl' => route('filament.app.studio.wishes.lookup'),
             'storeUrl' => route('filament.app.studio.wishes.store'),
         ]);

@@ -16,7 +16,6 @@ const serverStates = {
     disabled: 'Media access disabled',
     unavailable: 'Media server disabled',
 };
-const types = { movie: 'Films', tv: 'Series' };
 </script>
 
 <template>
@@ -37,13 +36,11 @@ const types = { movie: 'Films', tv: 'Series' };
             <li v-for="server in access.servers" :key="server.id">
                 <div>
                     <strong>{{ server.name }}</strong>
-                    <span v-if="serverStates[server.state]">{{ serverStates[server.state] }}</span>
-                    <span v-if="server.types.length">{{ server.types.map(type => types[type]).join(' · ') }}</span>
-                    <span v-else>No direct requests configured</span>
+                    <span>{{ serverStates[server.state] ?? 'Active media access' }}</span>
                 </div>
             </li>
         </ul>
-        <p v-if="access.seerr" class="muted">Seerr is configured separately and checks the linked account when a request is sent.</p>
+        <p v-if="access.seerr" class="muted">Seerr handles requests for the club and checks your linked account when you submit one.</p>
         <div v-if="url || settingsUrl" class="row-actions request-links">
             <Link v-if="url" class="button secondary" :href="url">Open requests</Link>
             <Link v-if="settingsUrl" class="text-link" :href="settingsUrl">Request settings</Link>

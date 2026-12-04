@@ -46,6 +46,15 @@
         .posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(30%, 120px), 1fr)); gap: 12px; }
         .posters img { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 10px; background: #18181b; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
         .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; }
+        .countdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; max-width: 960px; }
+        .countdowns time { color: var(--muted); }
+        .countdown-actions { grid-column: 1 / -1; text-align: center; }
+        .countdown-actions .btn:disabled { opacity: .7; cursor: default; }
+        .countdown-units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; margin-top: .9rem; }
+        .countdown-units[hidden] { display: none; }
+        .countdown-units span { display: grid; text-align: center; padding: .5rem .15rem; border: 1px solid var(--line); border-radius: var(--radius); }
+        .countdown-units strong { color: var(--accent); font-variant-numeric: tabular-nums; font-size: clamp(1.25rem, 3vw, 2rem); }
+        .countdown-units small { color: var(--muted); font-size: .73rem; }
         .row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.06); }
         .row:first-of-type { border-top: 0; }
         .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }

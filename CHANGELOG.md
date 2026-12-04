@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.22.0-beta
+
+- Use one shared request pipeline with Radarr for films and Sonarr for series, or Seerr for both. Show links to accessible media libraries and let members with quota start a request from a wish.
+- Retry transient catalogue errors and load playback links separately.
+- Show posters in Club and link activity to the relevant wish or new titles.
+- Schedule separate opening times for the public home page and applications. Enable the application link when applications open.
+- Refresh the application form, invitation editor, member group colours and support conversations.
+
 ## 0.21.0-beta
 
 - Guide admins through single-use links, shareable invitations and templates, with a review of selected servers, libraries, expiry and limits before sharing.

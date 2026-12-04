@@ -140,5 +140,7 @@ function refreshTickets() {
 .help-entry summary { cursor: pointer; font-weight: 650; }
 .help-entry summary .pill { margin-inline-start: .4rem; }
 .help-message { white-space: pre-wrap; overflow-wrap: anywhere; }
-.help-reply { display: grid; gap: .75rem; }
+.help-reply { display: grid; gap: .75rem; margin-top: 1rem; }
+.help-reply label { display: grid; gap: .45rem; font-weight: 650; }
+.help-reply textarea { width: 100%; min-height: 7rem; }
 </style>

@@ -415,12 +415,18 @@ function librarySummary(server) {
 .card-actions { margin-top: auto; padding-top: .35rem; }
 .card-more summary, .invite-advanced summary { cursor: pointer; color: var(--quiet); }
 .card-more div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
-.invitation-editor { width: min(100% - 1.5rem, 43rem); }
+.invitation-editor { width: min(100% - 1.5rem, 63rem); max-height: min(90dvh, 58rem); padding: clamp(1rem, 3vw, 2rem); }
+.invitation-editor h2 { font-size: clamp(1.35rem, 3vw, 1.9rem); }
 .editor-steps { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
 .editor-steps li { padding: .35rem .65rem; border-radius: .45rem; color: var(--quiet); }
 .editor-steps li[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--base)); }
 .invite-kinds, .review { display: grid; gap: .55rem; }
-.kind-option { margin: 0; display: flex; align-items: center; gap: .55rem; border: 1px solid var(--line); border-radius: .65rem; padding: .65rem; cursor: pointer; }
+.invite-kinds, .invitation-editor .server-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin: 0; padding: 0; border: 0; min-width: 0; }
+.invitation-editor .server-options { display: grid; gap: .55rem; }
+.invitation-editor .kind-option:not(.library-list label) { margin: 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-content: start; align-items: start; gap: .55rem; border: 1px solid var(--line); border-radius: .65rem; padding: .8rem; cursor: pointer; }
+.invitation-editor .server-option .checkbox-label:not(.library-list label), .invitation-editor .checkbox-label:not(.library-list label) { display: flex; align-items: center; gap: .55rem; }
+.invitation-editor input:is([type="radio"], [type="checkbox"]) { width: auto; margin: .2rem 0 0; accent-color: var(--accent); }
+.invitation-editor .dialog-actions { position: sticky; bottom: -.25rem; z-index: 1; background: var(--panel); padding: .85rem 0 .4rem; border-top: 1px solid var(--line); }
 .kind-option input { width: auto; }
 .kind-option small { display: block; font-size: .82rem; }
 .library-mode { margin: .5rem 0 .25rem; }

@@ -6,12 +6,14 @@ import NavBadge from '../components/NavBadge.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, servers: Array, expiryDays: Number, selectedServer: Number, policyUrl: String, queueUrl: String,
+    sources: Object, sourcesUrl: String,
 });
 const page = usePage();
 const serverId = ref(props.servers.find(server => server.id === props.selectedServer)?.id ?? props.servers[0]?.id ?? null);
 const provider = ref('movie');
 const selected = computed(() => props.servers.find(server => server.id === serverId.value));
 const policy = useForm({ days: props.expiryDays });
+const sourcesForm = useForm({ ...props.sources });
 const form = useForm({ type: 'movie', enabled: false, url: '', key: '', profile: null, root: '' });
 const options = ref(null);
 const optionsError = ref('');
@@ -70,6 +72,29 @@ function saveConnection() {
         </header>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
+            <h2>Shared request source</h2>
+            <form class="settings-form" @submit.prevent="sourcesForm.post(sourcesUrl, { preserveScroll: true })">
+                <label>Send requests through
+                    <select v-model="sourcesForm.provider">
+                        <option value="auto">Automatic · Arr when configured, otherwise Seerr</option>
+                        <option value="arr">Radarr for films and Sonarr for series</option>
+                        <option value="seerr">Seerr</option>
+                    </select>
+                </label>
+                <div v-if="sourcesForm.provider !== 'seerr'" class="form-grid">
+                    <label v-for="[type, label] in [['movie', 'Radarr · Films'], ['tv', 'Sonarr · Series']]" :key="type">{{ label }}
+                        <select v-model="sourcesForm[type]">
+                            <option :value="null">First configured connection</option>
+                            <option v-for="server in servers.filter(server => server.enabled && server.connections[type].enabled)" :key="server.id" :value="server.id">{{ server.name }}</option>
+                        </select>
+                    </label>
+                </div>
+                <p class="muted">Members send one request to the shared library. Playback links still reflect each member’s available servers.</p>
+                <ul v-if="sourcesForm.hasErrors" class="errors" role="alert"><li v-for="(error, field) in sourcesForm.errors" :key="field">{{ error }}</li></ul>
+                <button class="button primary" :disabled="sourcesForm.processing">Save shared source</button>
+            </form>
+        </section>
+        <section class="surface section">
             <h2>Automatic quota return</h2>
             <form class="settings-form" @submit.prevent="policy.post(policyUrl, { preserveScroll: true })">
                 <label for="expiry-days">Request deadline in days</label>
@@ -83,7 +108,7 @@ function saveConnection() {
         </section>
 
         <section class="surface section">
-            <h2>Connect a request destination</h2>
+            <h2>Configure an Arr connection</h2>
             <p v-if="!servers.length" class="muted">Add a media server before setting up Requests.</p>
             <form v-else class="settings-form" @submit.prevent="saveConnection">
                 <div class="form-grid">

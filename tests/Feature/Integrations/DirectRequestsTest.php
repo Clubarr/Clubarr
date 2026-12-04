@@ -169,7 +169,7 @@ class DirectRequestsTest extends TestCase
         $this->assertSame(2, app(Requests::class)->remaining($member));
     }
 
-    public function test_catalogue_distinguishes_playback_from_import_on_each_members_server(): void
+    public function test_shared_catalogue_checks_only_one_arr_source_and_fetches_playback_separately(): void
     {
         User::factory()->create(['is_admin' => true]);
         $one = $this->server('One', 'movie');
@@ -182,7 +182,6 @@ class DirectRequestsTest extends TestCase
         Http::preventStrayRequests()->fake([
             'one.test/api/v3/movie/lookup?*' => Http::response([$title]),
             'one.test/api/v3/movie' => Http::response([]),
-            'two.test/api/v3/movie' => Http::response([$title + ['hasFile' => true]]),
             'media.example.test/Users/one-viewer' => Http::response([
                 'Id' => 'one-viewer', 'Policy' => ['IsDisabled' => false, 'IsAdministrator' => false],
             ]),
@@ -198,14 +197,15 @@ class DirectRequestsTest extends TestCase
         ]);
 
         $this->actingAs($member);
-        $this->studio('/requests?search=Die+Hard&target='.$one->id, 'MemberRequests', 'catalog')
-            ->assertJsonCount(2, 'props.catalog.results.0.destinations')
-            ->assertJsonPath('props.catalog.results.0.destinations.0.state', 'playable')
-            ->assertJsonPath('props.catalog.results.0.destinations.0.watch', 'https://media.example.test/web/index.html#/details?id=film-1')
-            ->assertJsonPath('props.catalog.results.0.destinations.0.canRequest', false)
-            ->assertJsonPath('props.catalog.results.0.destinations.1.state', 'imported')
-            ->assertJsonPath('props.catalog.results.0.destinations.1.watch', null)
-            ->assertJsonPath('props.catalog.results.0.destinations.1.canRequest', false)->assertDontSee($other->name);
+        $this->studio('/requests?search=Die+Hard&target='.$two->id, 'MemberRequests')
+            ->assertJsonPath('props.target', $one->id)->assertJsonMissingPath('props.catalog')->assertJsonMissingPath('props.playback');
+        $this->studio('/requests?search=Die+Hard&target='.$two->id, 'MemberRequests', 'catalog')
+            ->assertJsonPath('props.catalog.results.0.title', 'Die Hard');
+        Http::assertSentCount(2);
+        $this->studio('/requests?search=Die+Hard&target='.$two->id, 'MemberRequests', 'playback')
+            ->assertJsonCount(1, 'props.playback.562')
+            ->assertJsonPath('props.playback.562.0.watch', 'https://media.example.test/web/index.html#/details?id=film-1')
+            ->assertDontSee($other->name);
     }
 
     public function test_only_full_admins_can_see_download_errors_and_ask_arr_to_recheck(): void
@@ -286,14 +286,14 @@ class DirectRequestsTest extends TestCase
             ->assertDontSee('private diagnostic');
     }
 
-    public function test_requests_choose_between_two_servers_and_deliver_a_movie_for_one_unit(): void
+    public function test_shared_requests_use_one_connection_and_confirm_playback_on_another_server(): void
     {
         User::factory()->create(['is_admin' => true]);
         $one = $this->server('One', 'movie');
         $two = $this->server('Two', 'movie');
-        $member = $this->member($one, $two);
-        $member->serverAccounts()->where('media_server_id', $two->id)->firstOrFail()->update(['remote_id' => 'member-two']);
-        app(SiteSettings::class)->set(['mail_enabled' => '1']);
+        $member = $this->member($one);
+        $member->serverAccounts()->where('media_server_id', $one->id)->firstOrFail()->update(['remote_id' => 'member-two']);
+        app(SiteSettings::class)->set(['mail_enabled' => '1', 'request_movie_server' => (string) $two->id]);
         Notification::fake();
         $movie = ['id' => 18, 'tmdbId' => 601, 'title' => 'Example Film'];
         $ready = false;
@@ -310,7 +310,8 @@ class DirectRequestsTest extends TestCase
             },
         ]);
         $this->actingAs($member)->get('/requests', $this->inertia())
-            ->assertOk()->assertJsonCount(2, 'props.targets');
+            ->assertOk()->assertJsonCount(1, 'props.targets')->assertJsonPath('props.target', $two->id);
+        $this->post('/requests', ['target' => $one->id, 'type' => 'movie', 'tmdb' => 601, 'season' => 0, 'cost' => 1])->assertForbidden();
         $this->post('/requests', ['target' => $two->id, 'type' => 'movie', 'tmdb' => 601, 'season' => 0, 'cost' => 1, 'email' => true])
             ->assertRedirect('/requests?target='.$two->id.'&type=movie');
         $this->artisan('clubarr:check-requests')->assertSuccessful();
@@ -335,14 +336,14 @@ class DirectRequestsTest extends TestCase
         Notification::assertSentToTimes($member, RequestedMediaReady::class, 1);
         $this->studio('/', 'MemberHome')->assertJsonPath('props.readyRequests', 1);
         $this->studio('/', 'MemberHome', 'recentRequests')->assertJsonPath('props.recentRequests.0.title', 'Example Film')
-            ->assertJsonPath('props.recentRequests.0.status', 'available')->assertJsonPath('props.recentRequests.0.server', 'Two')
-            ->assertJsonPath('props.recentRequests.0.watch', $two->watchUrl());
+            ->assertJsonPath('props.recentRequests.0.status', 'available')->assertJsonPath('props.recentRequests.0.server', 'One')
+            ->assertJsonPath('props.recentRequests.0.watch', $one->watchUrl());
 
         $member->mediaRequests()->create(['type' => 'movie', 'tmdb_id' => 601, 'arr_title_id' => 601, 'title' => $movie['title'],
             'media_server_id' => $one->id, 'server_name' => $one->name, 'cost' => 1, 'status' => 'queued']);
         $this->studio('/requests', 'MemberRequests', 'history')->assertJsonCount(2, 'props.history');
         $this->studio('/requests?historyServer='.$two->id, 'MemberRequests', 'history')->assertJsonCount(1, 'props.history')
-            ->assertJsonPath('props.history.0.server', 'Two');
+            ->assertJsonPath('props.history.0.server', 'One');
         $other = $this->member($two);
         $this->actingAs($other)->post('/requests/'.$saved->id.'/read')->assertNotFound();
         $this->actingAs($member)->post('/requests/'.$saved->id.'/read')->assertRedirect();

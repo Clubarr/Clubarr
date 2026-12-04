@@ -103,6 +103,12 @@ class StudioConnectionsController
             'selectedServer' => $request->integer('server'),
             'queueUrl' => route('filament.admin.studio.requests.queue'),
             'policyUrl' => route('filament.admin.studio.requests.policy'),
+            'sourcesUrl' => route('filament.admin.studio.requests.sources'),
+            'sources' => [
+                'provider' => $settings->get('request_provider'),
+                'movie' => (int) $settings->get('request_movie_server') ?: null,
+                'tv' => (int) $settings->get('request_tv_server') ?: null,
+            ],
             'servers' => MediaServer::query()->orderBy('name')->get()->map(fn (MediaServer $server) => [
                 'id' => $server->id, 'name' => $server->name, 'enabled' => $server->is_enabled,
                 'saveUrl' => route('filament.admin.studio.requests.save', $server),
@@ -126,6 +132,33 @@ class StudioConnectionsController
         app(SiteSettings::class)->set(['request_expiry_days' => (string) $data['days']]);
         Audit::log('request.policy_updated', null, ['days' => (int) $data['days']]);
         Inertia::flash('notice', __('Request deadline saved.'));
+
+        return to_route('filament.admin.studio.requests.settings');
+    }
+
+    public function saveRequestSources(Request $request): RedirectResponse
+    {
+        abort_unless(AdminRole::full(), 403);
+        $data = $request->validate([
+            'provider' => ['required', Rule::in(['auto', 'arr', 'seerr'])],
+            'movie' => ['nullable', 'integer', 'min:1'],
+            'tv' => ['nullable', 'integer', 'min:1'],
+        ]);
+        foreach (['movie', 'tv'] as $type) {
+            if (! empty($data[$type])) {
+                $server = MediaServer::query()->where('is_enabled', true)->find($data[$type]);
+                if ($server === null || ArrRequests::forServer($server, $type) === null) {
+                    throw ValidationException::withMessages([$type => __('Choose an enabled and configured connection.')]);
+                }
+            }
+        }
+        app(SiteSettings::class)->set([
+            'request_provider' => $data['provider'],
+            'request_movie_server' => (string) ($data['movie'] ?? ''),
+            'request_tv_server' => (string) ($data['tv'] ?? ''),
+        ]);
+        Audit::log('request.sources_updated', null, ['provider' => $data['provider']]);
+        Inertia::flash('notice', __('Shared request source saved.'));
 
         return to_route('filament.admin.studio.requests.settings');
     }

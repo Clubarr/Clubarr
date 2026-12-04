@@ -81,6 +81,30 @@ class FrontPageAndRolesTest extends TestCase
         Queue::assertNotPushed(SendAdminAlert::class);
     }
 
+    public function test_front_page_and_applications_open_on_their_own_schedules(): void
+    {
+        $this->travelTo(now()->startOfHour());
+        app(SiteSettings::class)->set([
+            'landing_enabled' => '1', 'landing_text' => 'Public club details', 'apply_enabled' => '1',
+            'landing_opens_at' => now()->addHour()->toIso8601String(),
+            'apply_opens_at' => now()->addHours(2)->toIso8601String(),
+        ]);
+        $this->get('/')->assertOk()->assertSee('Site opens')->assertSee('Applications open')
+            ->assertSee('Applications not open yet')->assertDontSee('Public club details')->assertDontSee('Apply to join');
+        $this->get('/apply')->assertRedirect(url('/').'#opening-times');
+        $payload = ['name' => 'Sam', 'email' => 'sam@example.com'];
+        $this->post('/apply', $payload)->assertNotFound();
+        $this->assertDatabaseCount('access_requests', 0);
+
+        $this->travel(1)->hours();
+        $this->get('/')->assertOk()->assertSee('Public club details')->assertDontSee('Site opens')->assertDontSee('Apply to join');
+        $this->travel(1)->hours();
+        $this->get('/')->assertOk()->assertSee('Apply to join')->assertDontSee('Applications not open yet');
+        $this->get('/apply')->assertOk();
+        $this->post('/apply', $payload)->assertRedirect('/apply');
+        $this->assertDatabaseCount('access_requests', 1);
+    }
+
     public function test_planning_maintenance_tells_the_members(): void
     {
         Queue::fake();

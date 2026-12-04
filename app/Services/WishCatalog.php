@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Integrations\ArrRequests;
 use App\MediaServers\MediaServerException;
-use App\Models\MediaServer;
 use App\Models\User;
 use App\Support\CatalogPoster;
 use Illuminate\Support\Facades\Cache;
@@ -15,16 +14,14 @@ final class WishCatalog
     public function sources(): array
     {
         $sources = ['movie' => null, 'tv' => null];
-        foreach (MediaServer::query()->where('is_enabled', true)->whereNotNull('request_settings')->orderBy('id')->get() as $server) {
-            foreach (array_keys($sources) as $type) {
-                $sources[$type] ??= ArrRequests::forServer($server, $type);
-            }
+        foreach (app(DirectRequests::class)->sharedSources() as $type => $server) {
+            $sources[$type] = ArrRequests::forServer($server, $type);
         }
 
         return $sources;
     }
 
-    /** @return list<array{key: string, title: string, year: ?int, poster: ?string}> */
+    /** @return list<array{key: string, title: string, year: ?int, poster: ?string, requestUrl: ?string}> */
     public function lookup(User $member, string $type, string $query): array
     {
         $source = $this->sources()[$type];
@@ -33,6 +30,9 @@ final class WishCatalog
         }
 
         $results = [];
+        $requests = app(Requests::class);
+        $canRequest = $member->hasActiveAccess() && $requests->availableFor($member) && $requests->remaining($member) !== 0;
+        $usesSeerr = $requests->usesSeerr();
         foreach (array_slice($source->search($query), 0, 12) as $row) {
             $title = mb_substr(trim((string) ($row['title'] ?? '')), 0, 150);
             if ($title === '') {
@@ -50,10 +50,19 @@ final class WishCatalog
             Cache::put('clubarr:wish-title:'.$member->id.':'.$key, $metadata, now()->addMinutes(30));
             $results[] = [
                 'key' => $key, 'title' => $title, 'year' => $metadata['year'], 'poster' => CatalogPoster::url($metadata['poster']),
+                'requestUrl' => $canRequest ? self::requestUrl($title, $metadata, $usesSeerr) : null,
             ];
         }
 
         return $results;
+    }
+
+    public static function requestUrl(string $title, ?array $metadata, bool $usesSeerr): string
+    {
+        $type = $metadata['type'] ?? null;
+        $id = $usesSeerr && $type === 'tv' ? null : ($metadata['id'] ?? null);
+
+        return route('filament.app.studio.requests', array_filter(['search' => mb_substr($title, 0, 100), 'type' => $type, 'titleId' => $id]));
     }
 
     public function selected(User $member, string $key): ?array

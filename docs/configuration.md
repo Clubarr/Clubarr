@@ -365,9 +365,14 @@ films or Sonarr for series. Load the quality profiles and root folders from
 the service, select the ones that belong to that media server, and save.
 An address already entered under **Integrations** can reuse its saved API key.
 
-Enable **Allow requests** on an invitation or member. A member can choose
-among configured servers on which they have active access. Their weekly quota
-is shared across these destinations and Seerr. A direct film request uses one
+Under **Shared request source**, choose the Radarr and Sonarr connections
+for your shared library, or select Seerr for both films and series. In
+Automatic mode, Clubarr uses configured Radarr or Sonarr connections first,
+and Seerr when neither is configured.
+
+Enable **Allow requests** on an invitation or member. Members with active
+media access use the same request pipeline and see links to libraries where
+they can play titles. Their weekly quota covers all requests. A direct film request uses one
 request. A direct series request uses one request per aired episode still
 missing among the episodes selected. Clubarr reads Sonarr's public series metadata
 when a show has not yet been added to Sonarr. The member sees how many requests

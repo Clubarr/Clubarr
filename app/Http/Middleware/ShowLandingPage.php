@@ -12,9 +12,10 @@ class ShowLandingPage
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->isMethod('GET') && $request->path() === '/' && $request->user() === null && Landing::enabled()) {
+        if ($request->isMethod('GET') && $request->path() === '/' && $request->user() === null && Landing::visible()) {
             // It runs before ApplySiteLocale, so in the site's language here too.
-            return (new ApplySiteLocale)->handle($request, fn () => response()->view('landing', app(Landing::class)->data()));
+            return (new ApplySiteLocale)->handle($request, fn () => response()->view('landing', app(Landing::class)->data())
+                ->header('Cache-Control', 'no-cache, private'));
         }
 
         return $next($request);

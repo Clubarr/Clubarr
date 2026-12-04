@@ -2,6 +2,39 @@
 @extends('site.layout')
 
 @section('content')
+    @if ($prelaunch)
+        <section class="hero">
+            @if ($logo)<img class="logo" src="{{ $logo }}" alt="">@endif
+            <h1>{{ $site }}</h1>
+            @include('site.join-buttons')
+        </section>
+    @endif
+    @if ($schedule !== [])
+        <section class="block countdowns" id="opening-times" aria-label="{{ __('Opening times') }}" data-server-time="{{ $serverTime }}">
+            @foreach ($schedule as $label => $date)
+                <article class="card" data-opens="{{ $date->getTimestamp() }}">
+                    <h2>{{ $label }}</h2>
+                    <time datetime="{{ $date->toIso8601String() }}">{{ $date->format('j M Y, H:i T') }}</time>
+                    <div class="countdown-units" hidden>
+                        @foreach (['Days', 'Hours', 'Minutes', 'Seconds'] as $unit)
+                            <span><strong>00</strong><small>{{ __($unit) }}</small></span>
+                        @endforeach
+                    </div>
+                </article>
+            @endforeach
+            @if ($applicationPending)
+                <div class="countdown-actions">
+                    <button class="btn" type="button" disabled>{{ __('Applications not open yet') }}</button>
+                </div>
+            @endif
+        </section>
+        <script src="{{ asset('js/clubarr-countdown.js') }}?v={{ config('clubarr.version') }}" defer></script>
+    @endif
+    @if ($applicationScheduledOpen && $apply)
+        <section class="block countdown-actions" id="{{ $schedule === [] ? 'opening-times' : 'apply-open' }}">
+            <a class="btn primary" href="{{ $apply }}">{{ __('Apply to join') }}</a>
+        </section>
+    @endif
     @foreach ($blocks as $block)
         @php($d = $block['data'])
         @switch($block['type'])

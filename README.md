@@ -29,7 +29,7 @@ Silo servers.** Self-hosted, one Docker container. *Beta.*
   mail a few days before.
 - **Tracearr**: members see what plays on their users (and stop it), their
   devices, hours watched and posters; a limit on streams at the same time.
-- **Requests** through Sonarr and Radarr per media server, or through Seerr. Direct requests count missing episodes individually and return quota for unavailable titles at the deadline.
+- **Requests** use a shared Radarr connection for films and Sonarr for series, or Seerr for both. Direct requests count missing episodes individually and return quota for unavailable titles at the deadline.
 - **Discord**: members link their account and get a role while they have
   access.
 - **Member limit per server** and a **waiting list** that invites the next

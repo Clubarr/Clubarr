@@ -9,8 +9,8 @@ import { requestStates as states } from '../support/requestStates.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
-    catalog: Object, history: Array, remaining: Number, canSubmit: Boolean, submitUrl: String, submissionUrl: String,
-    target: Number, targets: Array, type: String, seerrEnabled: Boolean, quoteUrl: String,
+    catalog: Object, history: Array, playback: [Object, Array], remaining: Number, canSubmit: Boolean, submitUrl: String, submissionUrl: String,
+    target: Number, type: String, contentTypes: Array, canVerifyPlayback: Boolean, quoteUrl: String, requestTitleId: Number, requestTitleType: String,
     catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String,
 });
 const page = usePage();
@@ -19,18 +19,17 @@ const selfPermission = useForm({ seerr_access: true, override_access: true, retu
 const searching = ref(false);
 const catalogLoading = ref(false);
 const historyLoading = ref(false);
+const playbackLoading = ref(false);
 const searchError = ref('');
 const catalogError = ref('');
 const historyError = ref('');
+const playbackError = ref('');
 const submitError = ref('');
 const submission = ref(null);
 const verification = ref('');
 let submissionKey = null;
 const form = useForm({ type: '', tmdb: 0, search: '', target: 0, season: null, cost: null, episodes: null, email: false, submission_key: null });
 const direct = computed(() => props.target > 0);
-const destination = computed(() => props.targets.find(server => server.id === props.target));
-const selectedTarget = ref(0);
-const requestDestination = computed(() => props.targets.find(server => server.id === selectedTarget.value));
 const error = computed(() => Object.values(form.errors)[0]);
 const quote = ref(null);
 const quoteError = ref('');
@@ -46,10 +45,23 @@ const episodeStates = {
     ready: 'Ready to watch', imported: 'Imported', refunded: 'Quota returned',
     queued: 'Queued', pending: 'Awaiting import', unknown: 'Status unavailable',
 };
-const destinationStates = {
-    series_in_library: 'In library', imported: 'Imported · awaiting library confirmation',
-    partial: 'Partly imported', no_destination: 'Requests unavailable', unverified: 'Arr availability unverified',
-};
+const watchLinks = title => props.playback?.[title.tmdb] ?? [];
+const requestState = title => title.state === 'available' && direct.value && !watchLinks(title).length
+    ? 'Imported · awaiting library confirmation' : states[title.state];
+const requestable = title => (title.state === 'none' || (direct.value && title.state === 'partial'))
+    && (title.type !== 'movie' || !watchLinks(title).length);
+let openedWish = false;
+watch(() => [props.catalog, props.playback, playbackError.value], () => {
+    loadPlayback();
+    if (openedWish || !props.requestTitleId || !props.canSubmit || props.remaining === 0
+        || (props.canVerifyPlayback && props.playback === undefined && !playbackError.value)) return;
+    const match = props.catalog?.results.find(title => title.tmdb === props.requestTitleId && title.type === props.requestTitleType && requestable(title));
+    if (match) {
+        openedWish = true;
+        startRequest(match);
+    }
+});
+
 watch([() => props.history, historyLoading], async ([history, loading]) => {
     if (!history || loading) return;
     await nextTick();
@@ -66,22 +78,35 @@ function inlineFailure(message, target) {
 const sections = {
     catalog: { loading: catalogLoading, error: catalogError, message: 'Catalogue search failed.' },
     history: { loading: historyLoading, error: historyError, message: 'Could not load your request history.' },
+    playback: { loading: playbackLoading, error: playbackError, message: 'Playback links could not be checked.' },
 };
 
-function reloadSection(section, extra = []) {
+function reloadSection(section, extra = [], retry = true) {
     const state = sections[section];
     if (state.loading.value) return;
     const { loading, error: target, message } = state;
     target.value = '';
     loading.value = true;
+    let retrying = false;
     router.reload({
         only: [section, ...extra],
         deferredProps: true,
         preserveErrors: true,
         onCancelToken: token => { state.cancel = token.cancel; },
-        onHttpException: inlineFailure(message, target),
+        onHttpException: response => {
+            if (section === 'catalog' && retry && response?.status >= 500) {
+                retrying = true;
+                state.timer = window.setTimeout(() => {
+                    state.timer = null;
+                    loading.value = false;
+                    reloadSection(section, extra, false);
+                }, 700);
+                return false;
+            }
+            return inlineFailure(message, target)(response);
+        },
         onNetworkError: inlineFailure(message, target),
-        onFinish: () => { loading.value = false; state.cancel = null; },
+        onFinish: () => { if (!retrying) loading.value = false; state.cancel = null; },
     });
 }
 
@@ -93,13 +118,28 @@ function loadHistory() {
     if (props.history === undefined) reloadSection('history');
 }
 
+function loadPlayback() {
+    if (props.canVerifyPlayback && props.catalog?.results.length && props.playback === undefined && !playbackError.value) {
+        reloadSection('playback');
+    }
+}
+
 function loadSections() {
     loadCatalog();
     loadHistory();
+    if (props.playback === undefined) playbackError.value = '';
+    loadPlayback();
 }
 
 function cancelSectionLoads() {
-    Object.values(sections).forEach(state => state.cancel?.());
+    Object.values(sections).forEach(state => {
+        state.cancel?.();
+        if (state.timer) {
+            clearTimeout(state.timer);
+            state.timer = null;
+            state.loading.value = false;
+        }
+    });
 }
 
 let removeNavigationListener;
@@ -149,9 +189,8 @@ function searchCatalog(target = props.target, type = props.type) {
     });
 }
 
-async function startRequest(title, target = props.target) {
+async function startRequest(title) {
     selectedTitle.value = title;
-    selectedTarget.value = target;
     submissionKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
     submission.value = null;
     verification.value = '';
@@ -172,7 +211,7 @@ async function loadQuote(title) {
     quoteRequest = request;
     try {
         const url = new URL(props.quoteUrl, window.location.origin);
-        url.search = new URLSearchParams({ target: selectedTarget.value, type: title.type, tmdb: title.tmdb });
+        url.search = new URLSearchParams({ target: props.target, type: title.type, tmdb: title.tmdb });
         const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
         if (!response.ok) {
             const data = await response.json().catch(() => null);
@@ -230,7 +269,7 @@ function submitRequest(title) {
         form.type = title.type;
         form.tmdb = title.tmdb;
         form.search = props.search;
-        form.target = selectedTarget.value;
+        form.target = props.target;
         form.season = direct.value ? selectedSeason.value : null;
         form.cost = direct.value ? cost.value : null;
         form.episodes = direct.value && title.type === 'tv' ? [...selectedEpisodes.value] : null;
@@ -269,7 +308,7 @@ function showSavedRequest() {
             <div v-if="catalogEnabled" class="surface request-allowance">
                 <template v-if="canSubmit">
                     <strong>{{ remaining === null ? 'Unlimited' : remaining }}</strong>
-                    <span class="muted">{{ remaining === null ? 'requests' : `remaining this week${targets.length ? ' across all servers' : ''}` }}</span>
+                    <span class="muted">{{ remaining === null ? 'requests' : 'remaining this week' }}</span>
                 </template>
                 <span v-else class="muted">Activate media access to send requests.</span>
             </div>
@@ -285,14 +324,8 @@ function showSavedRequest() {
         </RequestAccess>
         <section v-if="catalogEnabled" class="surface section" aria-labelledby="catalog-heading">
             <h2 id="catalog-heading"><Search :size="19" /> Search the catalogue</h2>
-            <div v-if="targets.length" class="form-grid request-filters">
-                <label for="request-target">Catalogue source
-                    <select id="request-target" :value="target" :disabled="searching" @change="searchCatalog(Number($event.target.value), '')">
-                        <option v-for="server in targets" :key="server.id" :value="server.id">{{ server.name }}</option>
-                        <option v-if="seerrEnabled" :value="0">Seerr</option>
-                    </select>
-                </label>
-                <label v-if="destination && destination.types.length > 1" for="request-type">Content type
+            <div v-if="contentTypes.length > 1" class="form-grid request-filters">
+                <label for="request-type">Content type
                     <select id="request-type" :value="type" :disabled="searching" @change="searchCatalog(target, $event.target.value)">
                         <option value="movie">Films</option><option value="tv">Series</option>
                     </select>
@@ -309,6 +342,8 @@ function showSavedRequest() {
 
         <section v-if="catalogEnabled && search" class="surface section" aria-labelledby="results-heading">
             <h2 id="results-heading">Results for “{{ search }}”</h2>
+            <p v-if="playbackLoading" class="muted" role="status">Checking your playback links…</p>
+            <p v-else-if="playbackError" class="muted" role="status">{{ playbackError }}</p>
             <p v-if="catalogLoading" class="muted" role="status">Searching…</p>
             <div v-else-if="catalogError || catalog?.error">
                 <p class="request-error" role="alert">{{ catalogError || catalog.error }}</p>
@@ -325,23 +360,18 @@ function showSavedRequest() {
                     <div><h3>{{ title.title }}</h3>
                         <p class="muted">{{ title.type === 'tv' ? 'Series' : 'Film' }}<template v-if="title.year"> · {{ title.year }}</template></p>
                     </div>
-                    <ul v-if="title.destinations?.length" class="catalog-destinations">
-                        <li v-for="server in title.destinations" :key="server.id">
-                            <strong>{{ server.name }}</strong>
-                            <span v-if="destinationStates[server.state]" class="muted">{{ destinationStates[server.state] }}</span>
-                            <a v-if="server.watch" class="text-link" :aria-label="`Watch ${title.title} on ${server.name}`"
-                                :href="server.watch" target="_blank" rel="noopener noreferrer">Watch now</a>
-                            <button v-if="server.canRequest && canSubmit && remaining !== 0" class="button secondary"
-                                :disabled="form.processing" :aria-label="`Request ${title.title} on ${server.name}`" @click="startRequest(title, server.id)">
-                                {{ title.type === 'tv' ? 'Choose missing episodes' : 'Request film' }}
-                            </button>
+                    <ul v-if="watchLinks(title).length" class="catalog-destinations">
+                        <li v-for="server in watchLinks(title)" :key="server.id">
+                            <a class="text-link" :aria-label="`Watch ${title.title} on ${server.name}`"
+                                :href="server.watch" target="_blank" rel="noopener noreferrer">Watch on {{ server.name }}</a>
                         </li>
                     </ul>
-                    <template v-else>
-                        <span v-if="title.state !== 'none'" class="pill" :class="{ good: title.state === 'available' }">{{ states[title.state] }}</span>
-                        <button v-else-if="canSubmit && remaining !== 0" class="button secondary"
-                            :disabled="form.processing" :aria-label="`Request ${title.title}`" @click="startRequest(title)">Review request</button>
-                    </template>
+                    <span v-if="title.state !== 'none' && (title.state !== 'available' || !watchLinks(title).length)"
+                        class="pill" :class="{ good: title.state === 'available' }">{{ requestState(title) }}</span>
+                    <button v-if="requestable(title) && canSubmit && remaining !== 0 && !playbackLoading" class="button secondary"
+                        type="button" :disabled="form.processing" :aria-label="`Request ${title.title}`" @click="startRequest(title)">
+                        {{ direct && title.type === 'tv' ? 'Choose missing episodes' : 'Request' }}
+                    </button>
                 </article>
             </div>
         </section>
@@ -407,7 +437,7 @@ function showSavedRequest() {
         <dialog ref="dialog" class="surface editor" aria-labelledby="request-confirmation" @close="closeRequest" @cancel="form.processing && $event.preventDefault()">
             <form v-if="selectedTitle" @submit.prevent="submitRequest(selectedTitle)">
                 <h2 id="request-confirmation">{{ selectedTitle.title }}</h2>
-                <p class="muted">{{ requestDestination?.name ?? 'Seerr' }}</p>
+                <p class="muted">{{ direct ? 'Shared media library' : 'Seerr' }}</p>
                 <p v-if="!direct">
                     <strong>Uses 1 request</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template>
                     <template v-if="selectedTitle.type === 'tv'">. Sends the whole series to Seerr.</template>
@@ -435,7 +465,7 @@ function showSavedRequest() {
                     <p aria-live="polite"><strong>{{ cost ? `Uses ${cost} ${cost === 1 ? 'request' : 'requests'}` : 'Select episodes to continue' }}</strong><template v-if="remaining !== null"> · {{ remaining }} remaining this week</template></p>
                     <p v-if="remaining !== null && cost > remaining" class="request-error">Your remaining quota is too low for this request.</p>
                 </template>
-                <label v-if="requestDestination?.canVerifyPlayback && mailEnabled && cost" class="inline request-email">
+                <label v-if="canVerifyPlayback && mailEnabled && cost" class="inline request-email">
                     <input v-model="form.email" type="checkbox" :disabled="form.processing || !!submitError"> Email me when it’s ready to watch
                 </label>
                 <p v-if="error" class="request-error" role="alert">{{ error }}</p>
@@ -475,7 +505,7 @@ function showSavedRequest() {
 .history-entry h3, .history-entry p { margin: 0; }
 .history-progress { display: grid; gap: .25rem; }
 .episode-details summary { cursor: pointer; color: var(--accent); }
-.request-email { justify-content: flex-start; }
+.editor label.request-email { display: flex; align-items: center; justify-content: flex-start; gap: .55rem; }
 .request-email input { width: auto; }
 .request-allowance { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem; padding: .65rem .85rem; }
 .request-allowance strong { font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }

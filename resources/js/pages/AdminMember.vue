@@ -100,12 +100,12 @@ function removeAccess(url, message) {
                 <ul v-if="requests.hasErrors" class="errors" role="alert"><li v-for="(error, name) in requests.errors" :key="name">{{ error }}</li></ul>
                 <button class="button primary" :disabled="requests.processing || !requests.isDirty">Save request access</button>
             </form>
-            <h3>Direct requests by server</h3>
+            <h3>Media access for shared requests</h3>
             <ul v-if="requestServers.length" class="lines">
                 <li v-for="server in requestServers" :key="server.id">
                     <div>
                         <strong>{{ server.name }}</strong>
-                        <span>{{ server.access }} · {{ server.connections.length ? server.connections.join(' + ') + ' configured' : 'No Arr connection configured' }}</span>
+                        <span>{{ server.access }}</span>
                     </div>
                     <span class="pill" :class="{ good: !server.blockedBy && requestAccess.remaining !== 0 }">{{
                         server.blockedBy ?? (requestAccess.remaining === 0 ? 'Quota exhausted' : 'Can request')
