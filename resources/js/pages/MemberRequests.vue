@@ -1,7 +1,7 @@
 <script setup>
-import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Bell, Clapperboard, Play, Search, Sparkles } from 'lucide-vue-next';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 import { focusFragment } from '../support/focusFragment.js';
@@ -17,7 +17,10 @@ const page = usePage();
 const query = ref(props.search);
 const selfPermission = useForm({ seerr_access: true, override_access: true, return_to_requests: true });
 const searching = ref(false);
+const catalogLoading = ref(false);
+const historyLoading = ref(false);
 const searchError = ref('');
+const catalogError = ref('');
 const historyError = ref('');
 const submitError = ref('');
 const submission = ref(null);
@@ -41,8 +44,8 @@ const episodeStates = {
     ready: 'Ready to watch', imported: 'Imported', refunded: 'Quota returned',
     queued: 'Queued', pending: 'Awaiting import', unknown: 'Status unavailable',
 };
-onMounted(() => focusFragment(/^(history-heading|request-\d+)$/));
-watch(() => props.history, async () => {
+watch([() => props.history, historyLoading], async ([history, loading]) => {
+    if (!history || loading) return;
     await nextTick();
     focusFragment(/^request-\d+$/);
 });
@@ -54,14 +57,58 @@ function inlineFailure(message, target) {
     };
 }
 
-function reloadSection(section, target, message) {
+const sections = {
+    catalog: { loading: catalogLoading, error: catalogError, message: 'Catalogue search failed.' },
+    history: { loading: historyLoading, error: historyError, message: 'Could not load your request history.' },
+};
+
+function reloadSection(section, extra = []) {
+    const state = sections[section];
+    if (state.loading.value) return;
+    const { loading, error: target, message } = state;
     target.value = '';
+    loading.value = true;
     router.reload({
-        only: [section],
+        only: [section, ...extra],
+        deferredProps: true,
+        preserveErrors: true,
+        onCancelToken: token => { state.cancel = token.cancel; },
         onHttpException: inlineFailure(message, target),
         onNetworkError: inlineFailure(message, target),
+        onFinish: () => { loading.value = false; state.cancel = null; },
     });
 }
+
+function loadCatalog() {
+    if (props.catalogEnabled && props.search && props.catalog === undefined) reloadSection('catalog');
+}
+
+function loadHistory() {
+    if (props.history === undefined) reloadSection('history');
+}
+
+function loadSections() {
+    loadCatalog();
+    loadHistory();
+}
+
+function cancelSectionLoads() {
+    Object.values(sections).forEach(state => state.cancel?.());
+}
+
+let removeNavigationListener;
+onMounted(() => {
+    removeNavigationListener = router.on('start', event => {
+        if (!event.detail.visit.async) cancelSectionLoads();
+    });
+    loadSections();
+    focusFragment(/^(history-heading|request-\d+)$/);
+});
+onUnmounted(() => {
+    removeNavigationListener?.();
+    cancelSectionLoads();
+});
+watch(() => page.url, loadSections);
 
 function filterHistory(server, limit = 20) {
     historyError.value = '';
@@ -74,6 +121,7 @@ function filterHistory(server, limit = 20) {
     }, {
         preserveScroll: true,
         preserveState: true,
+        onSuccess: loadSections,
         onHttpException: inlineFailure('Could not load your request history.', historyError),
         onNetworkError: inlineFailure('Could not load your request history.', historyError),
     });
@@ -88,6 +136,7 @@ function searchCatalog(target = props.target, type = props.type) {
         preserveState: true,
         replace: true,
         onStart: () => { searching.value = true; searchError.value = ''; },
+        onSuccess: loadSections,
         onHttpException: inlineFailure('Catalogue search failed.', searchError),
         onNetworkError: inlineFailure('Catalogue search failed. Check your connection and try again.', searchError),
         onFinish: () => { searching.value = false; },
@@ -187,8 +236,12 @@ function submitRequest(title) {
         onError: () => {
             submitError.value = '';
             verification.value = '';
+            loadSections();
         },
-        onSuccess: () => dialog.value?.close(),
+        onSuccess: () => {
+            dialog.value?.close();
+            loadSections();
+        },
     });
 }
 
@@ -196,12 +249,9 @@ function showSavedRequest() {
     const anchor = submission.value.anchor;
     dialog.value.close();
     window.location.hash = anchor;
-    router.reload({
-        only: ['history', 'remaining'],
-        onSuccess: () => focusFragment(/^(history-heading|request-\d+)$/),
-        onHttpException: inlineFailure('Could not load your request history.', historyError),
-        onNetworkError: inlineFailure('Could not load your request history.', historyError),
-    });
+    sections.history.cancel?.();
+    reloadSection('history', ['remaining']);
+    focusFragment(/^(history-heading|request-\d+)$/);
 }
 </script>
 
@@ -220,7 +270,7 @@ function showSavedRequest() {
         <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings">
             <div class="row-actions">
                 <button v-if="enableOwnUrl" type="button" class="button primary" :disabled="selfPermission.processing"
-                    @click="selfPermission.post(enableOwnUrl)">Enable requests for my account</button>
+                    @click="selfPermission.post(enableOwnUrl, { onSuccess: loadSections })">Enable requests for my account</button>
                 <Link v-if="ownAdminUrl" class="button secondary" :href="ownAdminUrl">Edit my request permission</Link>
                 <Link class="text-link" :href="urls.access">Check my media access</Link>
                 <Link v-if="!ownAdminUrl" class="text-link" :href="urls.help">Get help</Link>
@@ -252,33 +302,27 @@ function showSavedRequest() {
 
         <section v-if="catalogEnabled && search" class="surface section" aria-labelledby="results-heading">
             <h2 id="results-heading">Results for “{{ search }}”</h2>
-            <Deferred data="catalog">
-                <template #fallback><p class="muted" role="status">Searching…</p></template>
-                <template #rescue="{ reloading }">
-                    <p class="request-error" role="alert">{{ searchError || 'The catalogue search failed.' }}</p>
-                    <button class="button secondary" type="button" :disabled="reloading" @click="reloadSection('catalog', searchError, 'Catalogue search failed.')">Retry catalogue search</button>
-                </template>
-                <div v-if="catalog.error">
-                    <p class="request-error" role="alert">{{ catalog.error }}</p>
-                    <button class="button secondary" type="button" @click="reloadSection('catalog', searchError, 'Catalogue search failed.')">Retry catalogue search</button>
-                </div>
-                <p v-else-if="!catalog.results.length" class="muted">No matching titles.</p>
-                <div v-else class="catalog-grid">
-                    <article v-for="title in catalog.results" :key="`${title.type}-${title.tmdb}`" class="catalog-card">
-                        <div class="catalog-poster">
-                            <Clapperboard :size="24" aria-hidden="true" />
-                            <img v-if="title.poster" :key="title.poster" :src="title.poster" alt="" loading="lazy"
-                                @error="$event.target.hidden = true">
-                        </div>
-                        <div><h3>{{ title.title }}</h3>
-                            <p class="muted">{{ title.type === 'tv' ? 'Series' : 'Film' }}<template v-if="title.year"> · {{ title.year }}</template></p>
-                        </div>
-                        <span v-if="title.state !== 'none'" class="pill" :class="{ good: title.state === 'available' }">{{ states[title.state] }}</span>
-                        <button v-else-if="canSubmit && remaining !== 0" class="button secondary" :disabled="form.processing"
-                            :aria-label="`Request ${title.title}`" @click="startRequest(title)">{{ direct ? (title.type === 'tv' ? 'Choose episodes' : 'Check availability') : 'Review request' }}</button>
-                    </article>
-                </div>
-            </Deferred>
+            <p v-if="catalogLoading" class="muted" role="status">Searching…</p>
+            <div v-else-if="catalogError || catalog?.error">
+                <p class="request-error" role="alert">{{ catalogError || catalog.error }}</p>
+                <button class="button secondary" type="button" @click="reloadSection('catalog')">Retry catalogue search</button>
+            </div>
+            <p v-else-if="catalog && !catalog.results.length" class="muted">No matching titles.</p>
+            <div v-else-if="catalog" class="catalog-grid">
+                <article v-for="title in catalog.results" :key="`${title.type}-${title.tmdb}`" class="catalog-card">
+                    <div class="catalog-poster">
+                        <Clapperboard :size="24" aria-hidden="true" />
+                        <img v-if="title.poster" :key="title.poster" :src="title.poster" alt="" loading="lazy"
+                            @error="$event.target.hidden = true">
+                    </div>
+                    <div><h3>{{ title.title }}</h3>
+                        <p class="muted">{{ title.type === 'tv' ? 'Series' : 'Film' }}<template v-if="title.year"> · {{ title.year }}</template></p>
+                    </div>
+                    <span v-if="title.state !== 'none'" class="pill" :class="{ good: title.state === 'available' }">{{ states[title.state] }}</span>
+                    <button v-else-if="canSubmit && remaining !== 0" class="button secondary" :disabled="form.processing"
+                        :aria-label="`Request ${title.title}`" @click="startRequest(title)">{{ direct ? (title.type === 'tv' ? 'Choose episodes' : 'Check availability') : 'Review request' }}</button>
+                </article>
+            </div>
         </section>
 
         <section class="surface section" aria-labelledby="history-heading">
@@ -291,14 +335,13 @@ function showSavedRequest() {
                     </select>
                 </label>
             </div>
-            <p v-if="historyError" class="request-error" role="alert">{{ historyError }}</p>
-            <Deferred data="history">
-                <template #rescue="{ reloading }">
-                    <p class="request-error" role="alert">Your request history could not be loaded.</p>
-                    <button class="button secondary" type="button" :disabled="reloading" @click="reloadSection('history', historyError, 'Could not load your request history.')">Retry history</button>
-                </template>
-                <template #fallback><p class="muted" role="status">Loading requests…</p></template>
-                <ul v-if="history.length" class="request-history">
+            <p v-if="historyLoading" class="muted" role="status">Loading requests…</p>
+            <div v-else-if="historyError">
+                <p class="request-error" role="alert">{{ historyError }}</p>
+                <button class="button secondary" type="button" @click="reloadSection('history')">Retry history</button>
+            </div>
+            <template v-else-if="history">
+                <ul v-if="history?.length" class="request-history">
                     <li v-for="entry in history" :id="entry.anchor" :key="entry.key" :tabindex="entry.anchor ? -1 : undefined">
                         <div class="history-entry">
                             <div>
@@ -331,13 +374,14 @@ function showSavedRequest() {
                         <div v-if="entry.watch || entry.open || entry.readUrl" class="inline">
                             <a v-if="entry.watch" class="button secondary" :href="entry.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" /> Watch on {{ entry.server }}</a>
                             <a v-else-if="entry.open" class="button secondary" :href="entry.open" target="_blank" rel="noopener noreferrer">Open {{ entry.server }}</a>
-                            <button v-if="entry.readUrl" class="button secondary" type="button" @click="router.post(entry.readUrl, {}, { preserveScroll: true })">Mark as seen</button>
+                            <button v-if="entry.readUrl" class="button secondary" type="button"
+                                @click="router.post(entry.readUrl, {}, { preserveScroll: true, onSuccess: loadSections })">Mark as seen</button>
                         </div>
                     </li>
                 </ul>
                 <p v-else class="muted">{{ historyServer === 'all' ? 'Your submitted requests will appear here.' : 'No requests for this server.' }}</p>
-                <button v-if="history.length >= historyLimit && historyLimit < 100" class="button secondary" type="button" @click="filterHistory(historyServer, historyLimit + 20)">Show older requests</button>
-            </Deferred>
+                <button v-if="history?.length >= historyLimit && historyLimit < 100" class="button secondary" type="button" @click="filterHistory(historyServer, historyLimit + 20)">Show older requests</button>
+            </template>
         </section>
         <dialog ref="dialog" class="surface editor" aria-labelledby="request-confirmation" @close="closeRequest" @cancel="form.processing && $event.preventDefault()">
             <form v-if="selectedTitle" @submit.prevent="submitRequest(selectedTitle)">

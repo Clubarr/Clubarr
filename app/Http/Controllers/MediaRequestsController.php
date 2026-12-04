@@ -21,6 +21,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class MediaRequestsController
 {
@@ -61,7 +62,7 @@ class MediaRequestsController
             'enableOwnUrl' => ! $member->seerr_access && AdminRole::full($member) ? route('filament.admin.studio.members.requests', $member) : null,
             'ownAdminUrl' => AdminRole::full($member) ? route('filament.admin.studio.members.detail', $member).'#request-access' : null,
             'quoteUrl' => route('filament.app.studio.requests.quote'),
-            'catalog' => $canRequest && $search !== '' ? Inertia::defer(function () use ($service, $direct, $member, $search, $target, $type): array {
+            'catalog' => $canRequest && $search !== '' ? Inertia::optional(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
                     if ($target !== null) {
                         return ['results' => $direct->search($target, $search, $type), 'error' => null];
@@ -73,11 +74,15 @@ class MediaRequestsController
 
                         return $title;
                     }, $service->search($member, $search)), 'error' => null];
-                } catch (MediaServerException) {
+                } catch (Throwable $error) {
+                    if (! $error instanceof MediaServerException) {
+                        report($error);
+                    }
+
                     return ['results' => [], 'error' => __('The request catalogue is currently unavailable. Try again in a moment.')];
                 }
-            }, rescue: true) : null,
-            'history' => Inertia::defer(fn () => $service->recent($member, $historyLimit, $historyDestination, $member->seerr_access), group: 'history', rescue: true),
+            }) : null,
+            'history' => Inertia::optional(fn () => $service->recent($member, $historyLimit, $historyDestination, $member->seerr_access)),
             'historyDestinations' => $historyDestinations,
             'historyServer' => $historyDestination,
             'historyLimit' => $historyLimit,

@@ -178,15 +178,22 @@ class DirectRequestsTest extends TestCase
         $this->flushSession()->actingAs($other)->getJson($receipt)->assertOk()->assertJsonPath('request', null);
     }
 
-    public function test_an_unexpected_catalogue_failure_is_rescued_as_a_deferred_property(): void
+    public function test_catalogue_and_history_are_loaded_explicitly_and_catalogue_failures_are_safe_to_display(): void
     {
         User::factory()->create(['is_admin' => true]);
         $server = $this->server('Cinema', 'movie');
         Http::preventStrayRequests()->fake(['cinema.test/api/v3/movie/lookup?*' => fn () => throw new \RuntimeException('private diagnostic')]);
 
         $this->actingAs($this->member($server));
+        $this->studio('/requests?search=Example', 'MemberRequests')
+            ->assertJsonMissingPath('deferredProps')
+            ->assertJsonMissingPath('props.catalog')
+            ->assertJsonMissingPath('props.history');
         $this->studio('/requests?search=Example', 'MemberRequests', 'catalog')
-            ->assertJsonPath('rescuedProps', ['catalog'])->assertDontSee('private diagnostic');
+            ->assertOk()
+            ->assertJsonPath('props.catalog.results', [])
+            ->assertJsonPath('props.catalog.error', 'The request catalogue is currently unavailable. Try again in a moment.')
+            ->assertDontSee('private diagnostic');
     }
 
     public function test_requests_choose_between_two_servers_and_deliver_a_movie_for_one_unit(): void
