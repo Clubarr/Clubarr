@@ -71,11 +71,11 @@ class Waitlist
             }
         }
         $template = self::template();
-        if ($template === null || $template->mediaServers->isEmpty()) {
+        if (! self::autoInviteEnabled() || $template === null || $template->mediaServers->isEmpty()) {
             return 0;
         }
         $invited = 0;
-        while ($template->mediaServers->every(fn (MediaServer $s) => ! self::isFull($s))) {
+        while ($template->mediaServers->every(fn (MediaServer $s) => $s->is_enabled && ! self::isFull($s))) {
             $entry = WaitlistEntry::where('status', 'waiting')->orderBy('id')->first();
             if ($entry === null) {
                 break;
@@ -95,6 +95,11 @@ class Waitlist
         }
 
         return $invited;
+    }
+
+    public static function autoInviteEnabled(): bool
+    {
+        return app(SiteSettings::class)->get('waitlist_auto_invite') === '1';
     }
 
     /** Sends the entry an invitation copied from the template. */

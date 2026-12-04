@@ -236,9 +236,10 @@ final class AdminSettingsController
                 $number('retention_requests_days', 'Closed requests and waiting list retention (days)', 3650, $retention),
             ])],
             'waitlist' => [$group('Waiting list', [
+                $toggle('waitlist_auto_invite', 'Automatically invite the next person when a place opens', 'Clubarr checks every 10 minutes, including after a member is paused. The next person receives a 48-hour invitation when all servers in the selected invitation have room.'),
                 $select('waitlist_template_id', 'Invitation to copy', Invitation::where('from_waitlist', false)->with('mediaServers')->latest()->limit(200)->get()
                     ->mapWithKeys(fn (Invitation $invite) => [$invite->id => ($invite->label ?: $invite->code_hint.'…').' · '.$invite->mediaServers->pluck('name')->implode(', ')])->all(),
-                    ['nullable', 'integer', Rule::exists('invitations', 'id')->where('from_waitlist', false)], 'When a server with a member limit has room, the next person receives a 48-hour invitation. Leave empty to turn off /waitlist.'),
+                    ['nullable', 'integer', Rule::exists('invitations', 'id')->where('from_waitlist', false)], 'Sets the servers, libraries and limits for the waiting list. Leave empty to turn off /waitlist.'),
             ])],
             default => [],
         };

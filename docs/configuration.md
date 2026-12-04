@@ -221,9 +221,12 @@ Open **Admin → Integrations** to configure or test the API connections. The sa
 
 Set **Members at most** on a server. Under Settings → Waiting list choose
 the invitation the waiting list copies (its servers, libraries and limits).
-Share `<APP_URL>/waitlist`. Every 10 minutes, when there is room, the first
-in line gets an invitation by mail, valid 48 hours; unused, it goes to the
-next. A waiting-list invitation keeps its seat while it is valid.
+Share `<APP_URL>/waitlist`. With **Automatically invite the next person when
+a place opens** enabled, Clubarr checks every 10 minutes. A suspension frees
+the member's seat once the media server successfully disables their access.
+When all servers in the selected invitation have room, the first person in
+line receives a 48-hour email invitation. The invitation holds the place until
+it is used or expires. Admins can also invite people manually.
 
 ## Mail
 

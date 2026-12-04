@@ -112,6 +112,7 @@ class SiteSettings
         'discord_role_id' => '',
         // Waiting list: the invitation its invitations copy ('' = off).
         'waitlist_template_id' => '',
+        'waitlist_auto_invite' => '1',
         // Alerts to the admins' Discord channel: the webhook (secret) and the events, comma separated.
         'alerts_webhook_url' => '',
         'alerts_events' => null,

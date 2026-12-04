@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AccountStatus;
+use App\Enums\ServerType;
 use App\MediaServers\Data\ServerInfo;
 use App\MediaServers\MediaServerException;
 use App\Models\ExtraUser;
@@ -74,7 +75,11 @@ class ServerSync
         foreach ($accounts as $account) {
             $user = $remote->get((string) $account->remote_id);
             if ($user === null) {
-                $gone[] = $account;
+                // Plex disables access by removing the share. Keep the link so it can be restored.
+                if ($server->type !== ServerType::Plex || $account->status !== AccountStatus::Disabled
+                    || ($account->user->disabled_at === null && ! $account->user->hasAccessExpired())) {
+                    $gone[] = $account;
+                }
 
                 continue;
             }

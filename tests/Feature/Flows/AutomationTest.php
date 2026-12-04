@@ -12,7 +12,10 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use App\Notifications\InvitationLink;
 use App\Notifications\MemberNote;
+use App\Services\AccessManager;
 use App\Services\InvitationMaker;
+use App\Services\MemberAdmin;
+use App\Services\ServerSync;
 use App\Services\SiteSettings;
 use App\Services\Waitlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,6 +103,32 @@ class AutomationTest extends TestCase
         $this->assertFalse($old->serverAccounts()->exists());
         $this->assertNotNull($old->fresh());
         $this->assertTrue($recent->serverAccounts()->exists());
+    }
+
+    public function test_suspension_applies_across_servers_and_preserves_a_paused_plex_link(): void
+    {
+        $member = $this->member('Viewer');
+        $plex = MediaServer::create(['type' => ServerType::Plex, 'name' => 'Plex', 'url' => 'http://plex.local', 'api_key' => 'k', 'settings' => ['machine_id' => 'home']]);
+        $plexAccount = $member->serverAccounts()->create(['media_server_id' => $plex->id, 'remote_id' => '42', 'remote_username' => 'viewer', 'status' => AccountStatus::Active]);
+        $silo = MediaServer::create(['type' => ServerType::Silo, 'name' => 'Silo', 'url' => 'http://silo.local', 'api_key' => 'k']);
+        $claim = $member->serverAccounts()->create(['media_server_id' => $silo->id, 'claim_id' => '7', 'status' => AccountStatus::Pending]);
+        Http::fake([
+            'clients.plex.tv/api/v2/shared_servers/owned/accepted' => Http::sequence()
+                ->push([['id' => 3, 'invitedId' => 42, 'machineIdentifier' => 'home']])
+                ->push([['id' => 4, 'invitedId' => 43, 'machineIdentifier' => 'home']]),
+            'clients.plex.tv/api/v2/shared_servers/3' => Http::response(null, 204),
+            'silo.local/api/v2/admin/invitations*' => Http::response(['items' => [['id' => 7, 'status' => 'accepted', 'accepted_user_id' => 'new-user']]]),
+            'silo.local/api/v2/admin/users/new-user' => Http::response(['id' => 'new-user', 'username' => 'viewer', 'role' => 'user', 'enabled' => true], 200, ['ETag' => '1']),
+        ]);
+
+        $this->assertSame([], app(MemberAdmin::class)->disable($member));
+        $this->assertSame(0, $this->server->seatsTaken());
+        $this->assertSame(0, $plex->seatsTaken());
+        $this->assertSame(0, app(ServerSync::class)->syncUsers($plex)['missing']);
+        $this->assertSame(AccountStatus::Disabled, $plexAccount->fresh()->status);
+        app(AccessManager::class)->refreshPending($claim);
+        $this->assertSame(AccountStatus::Disabled, $claim->fresh()->status);
+        Http::assertSent(fn ($request) => $request->method() === 'PUT' && str_contains($request->url(), '/admin/users/new-user') && $request['enabled'] === false);
     }
 
     public function test_apply_to_join_then_an_admin_invites_from_a_template(): void

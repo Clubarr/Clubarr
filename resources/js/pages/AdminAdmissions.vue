@@ -7,7 +7,7 @@ import NavBadge from '../components/NavBadge.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, records: Object, statuses: Object, status: String,
-    search: String, focused: Boolean, templates: Array, waitingEnabled: Boolean, waitingSettingsUrl: String });
+    search: String, focused: Boolean, templates: Array, waitingEnabled: Boolean, waitingAutoInvite: Boolean, waitingSettingsUrl: String });
 const page = usePage();
 const applications = computed(() => props.current === 'admin-applications');
 const title = computed(() => applications.value ? 'Applications' : 'Waiting list');
@@ -60,10 +60,10 @@ function remove(record) {
             <Link v-if="page.flash.admissionInvitation" class="text-link" :href="page.flash.admissionInvitation">Open invitation</Link>
         </div>
         <section class="surface section">
-            <p v-if="!applications && !waitingEnabled" class="muted">
-                Choose an invitation with media servers to enable waiting list invitations.
-                <a v-if="waitingSettingsUrl" class="text-link" :href="waitingSettingsUrl">Waiting list settings</a>
-            </p>
+            <div v-if="!applications" class="section-heading">
+                <p class="muted">{{ !waitingEnabled ? 'Choose an invitation with media servers to enable the waiting list.' : waitingAutoInvite ? 'Automatic invitations are on.' : 'Automatic invitations are off.' }}</p>
+                <Link v-if="waitingSettingsUrl" class="text-link" :href="waitingSettingsUrl">Waiting list settings</Link>
+            </div>
             <Link v-if="focused" class="text-link" :href="urls.adminApplications">Show all applications</Link>
             <form v-else class="settings-form" @submit.prevent="filter">
                 <div class="form-grid">

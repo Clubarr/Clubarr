@@ -114,6 +114,32 @@ class WaitlistTest extends TestCase
         Notification::assertSentOnDemandTimes(WaitlistInvitation::class, 1);
     }
 
+    public function test_admins_can_turn_automatic_invitations_off_without_closing_the_waiting_list(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $waitlist = app(Waitlist::class);
+        $entry = $waitlist->join('First', 'first@example.com');
+        $this->actingAs(User::where('is_admin', true)->sole());
+        $settingsUrl = '/admin/settings/waitlist';
+        $values = ['waitlist_template_id' => $this->template->id];
+
+        $this->post($settingsUrl, $values + ['waitlist_auto_invite' => false])->assertRedirect('/admin/settings?tab=waitlist');
+        $this->assertSame(0, $waitlist->tick());
+        $this->assertSame('waiting', $entry->fresh()->status);
+        $this->assertTrue(Waitlist::enabled());
+        $this->studio('/admin/waitlist-entries', 'AdminAdmissions')->assertJsonPath('props.waitingAutoInvite', false);
+        Notification::assertNothingSent();
+
+        $secondServer = MediaServer::create(['type' => ServerType::Emby, 'name' => 'Second server', 'url' => 'http://emby.local', 'api_key' => 'k', 'is_enabled' => false]);
+        $this->template->mediaServers()->attach($secondServer->id);
+        $this->post($settingsUrl, $values + ['waitlist_auto_invite' => true])->assertRedirect('/admin/settings?tab=waitlist');
+        $this->assertSame(0, $waitlist->tick());
+        $secondServer->update(['is_enabled' => true]);
+        $this->assertSame(1, $waitlist->tick());
+        $this->assertSame('invited', $entry->fresh()->status);
+        $this->assertEqualsCanonicalizing([$this->server->id, $secondServer->id], $entry->fresh()->invitation->mediaServers->modelKeys());
+    }
+
     public function test_the_page_is_gone_without_a_template(): void
     {
         app(SiteSettings::class)->set(['waitlist_template_id' => '']);

@@ -239,7 +239,7 @@ class AccessManager
             if ($driver instanceof UsesClaimLinks && $account->claim_id !== null) {
                 $remote = $driver->claimedUser($account->claim_id);
                 if ($remote !== null) {
-                    $account->update(['remote_id' => $remote->id, 'remote_username' => $remote->username, 'status' => AccountStatus::Active, 'claim_url' => null]);
+                    $this->finishPending($account, $remote);
                     Audit::log('account.claimed', $account, ['server' => $account->mediaServer->name], $account->user_id);
                 }
             } elseif ($driver instanceof SharesWithPlexAccounts) {
@@ -249,11 +249,22 @@ class AccessManager
                     ? $u->id === $account->remote_id
                     : $typed !== '' && in_array($typed, [mb_strtolower($u->username), mb_strtolower((string) $u->email)], true));
                 if ($remote !== null && $remote->id !== '') {
-                    $account->update(['remote_id' => $remote->id, 'remote_username' => $remote->username, 'status' => AccountStatus::Active]);
+                    $this->finishPending($account, $remote);
                 }
             }
         } catch (Throwable $e) {
             Log::info('Clubarr: pending account '.$account->id.' not checked: '.$e->getMessage());
         }
+    }
+
+    private function finishPending(ServerAccount $account, RemoteUser $remote): void
+    {
+        $member = $account->user()->firstOrFail();
+        $paused = $member->disabled_at !== null || $member->hasAccessExpired();
+        if ($paused && ! $remote->isDisabled) {
+            $account->mediaServer->driver()->disable($remote->id, $remote->username);
+        }
+        $account->update(['remote_id' => $remote->id, 'remote_username' => $remote->username,
+            'status' => $paused || $remote->isDisabled ? AccountStatus::Disabled : AccountStatus::Active, 'claim_url' => null]);
     }
 }
