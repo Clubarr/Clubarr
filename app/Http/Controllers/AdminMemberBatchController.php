@@ -14,6 +14,8 @@ use App\Support\AdminRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -36,6 +38,12 @@ final class AdminMemberBatchController
     public function update(Request $request, MemberAdmin $access, GroupRules $rules): RedirectResponse
     {
         abort_unless($request->user()?->is_admin, 403);
+        $actor = (int) $request->user()->getAuthIdentifier();
+        if ($request->has('retry')) {
+            $data = $request->validate(['retry' => ['required', 'uuid']]);
+
+            return $this->retry($access, $actor, $data['retry']);
+        }
         $data = $request->validate([
             'action' => ['required', Rule::in(['extend', 'set-end', 'clear-end', 'enable', 'disable', 'add-group', 'remove-group', 'message', 'remove'])],
             'members' => ['required', 'array', 'list', 'min:1', 'max:20'],
@@ -87,7 +95,7 @@ final class AdminMemberBatchController
                 default => [],
             };
             if ($issues !== []) {
-                $failures[] = $member->name.' — '.implode(', ', $issues);
+                $failures[$member->id] = $this->failure($member, $issues);
             }
         }
 
@@ -97,10 +105,69 @@ final class AdminMemberBatchController
         if ($action === 'message') {
             Audit::log('message.mailed_selected', null, ['members' => $members->count(), 'title' => $fields['subject']]);
         }
-        Inertia::flash('notice', $failures === []
-            ? trans_choice('Action completed for one member.|Action completed for :count members.', $members->count())
-            : __('Some servers could not be changed.')."\n".implode("\n", $failures));
+        $this->result($actor, $action, $members->count(), $failures);
 
         return back();
+    }
+
+    private function retry(MemberAdmin $access, int $actor, string $token): RedirectResponse
+    {
+        $key = 'clubarr:member-batch:'.$actor.':'.$token;
+        $batch = Cache::lock($key.':lock', 30)->get(fn () => Cache::pull($key));
+        if (! is_array($batch)) {
+            Inertia::flash('notice', __('This retry has expired or was already used. Review current access on the member page.'));
+
+            return back(303);
+        }
+
+        $failures = [];
+        $skipped = 0;
+        $members = User::where('is_admin', false)->whereKey(array_keys($batch['members']))->get()->keyBy('id');
+        foreach ($batch['members'] as $id => $state) {
+            $member = $members->get($id);
+            if ($member === null || $this->memberState($member) !== $state) {
+                $skipped++;
+
+                continue;
+            }
+            $issues = $access->retry($member, $batch['action']);
+            if ($issues !== []) {
+                $failures[$id] = $this->failure($member, $issues);
+            }
+        }
+        $this->result($actor, $batch['action'], count($batch['members']) - $skipped, $failures, $skipped);
+
+        return back(303);
+    }
+
+    private function memberState(User $member): array
+    {
+        return ['disabled' => $member->disabled_at?->timestamp, 'end' => $member->access_expires_at?->timestamp];
+    }
+
+    private function failure(User $member, array $issues): array
+    {
+        return [
+            'state' => $this->memberState($member),
+            'member' => $member->name, 'issues' => $issues,
+            'url' => route('filament.admin.studio.members.detail', $member),
+        ];
+    }
+
+    private function result(int $actor, string $action, int $attempted, array $failures, int $skipped = 0): void
+    {
+        Inertia::flash('notice', trans_choice('Action completed for one member.|Action completed for :count members.', $attempted - count($failures))
+            .($skipped > 0 ? ' '.__(':count skipped because their account or access settings changed.', ['count' => $skipped]) : ''));
+        if ($failures === []) {
+            return;
+        }
+
+        $token = (string) Str::uuid();
+        Cache::put('clubarr:member-batch:'.$actor.':'.$token, [
+            'action' => $action, 'members' => array_map(fn (array $failure) => $failure['state'], $failures),
+        ], now()->addMinutes(15));
+        Inertia::flash('memberBatchFailures', ['retry' => $token, 'rows' => array_values(array_map(fn (array $failure) => [
+            'member' => $failure['member'], 'issues' => $failure['issues'], 'url' => $failure['url'],
+        ], $failures))]);
     }
 }

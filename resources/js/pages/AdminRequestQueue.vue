@@ -86,6 +86,7 @@ onUnmounted(() => pending?.abort());
                     <div>
                         <strong>{{ entry.title }} · {{ entry.server }}</strong>
                         <span>{{ entry.error }}</span>
+                        <span v-if="entry.nextRetry">Next automatic check {{ entry.nextRetry }}</span>
                         <span v-if="entry.refund">{{ entry.refund }} {{ entry.refund === 1 ? 'request returned' : 'requests returned' }}</span>
                         <span v-else-if="entry.deadline">Deadline {{ entry.deadline }}</span>
                     </div>

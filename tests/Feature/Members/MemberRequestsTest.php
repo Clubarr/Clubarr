@@ -88,7 +88,8 @@ class MemberRequestsTest extends TestCase
 
         $this->asAdmin();
         $url = '/admin/tickets/'.$ticket->id;
-        $this->getJson('/admin/navigation/updates')->assertOk()->assertJsonPath('tickets', 1);
+        $this->getJson('/admin/navigation/updates')->assertOk()->assertJsonPath('tickets', 1)
+            ->assertJsonPath('ticketsLink', url($url));
         $this->studio('/admin/tickets?status=unread', 'AdminTickets')->assertJsonPath('props.tickets.data.0.id', $ticket->id)
             ->assertJsonPath('props.tickets.data.0.unread', 1);
         $this->studio($url, 'AdminTicket')->assertJsonPath('props.messages.data.0.body', 'Spinner forever')
@@ -109,7 +110,9 @@ class MemberRequestsTest extends TestCase
         $this->assertSame('open', $ticket->fresh()->status);
 
         $this->asMember();
-        $help = $this->studio('/help', 'MemberHelp')->assertJsonPath('props.tickets.0.messages.1.body', 'Fixed it, try again')
+        $help = $this->studio('/help?ticket='.$ticket->id, 'MemberHelp')->assertJsonPath('props.focusedTicket', $ticket->id)
+            ->assertJsonPath('props.navigationBadges.helpLink', url('/help?ticket='.$ticket->id))
+            ->assertJsonPath('props.tickets.0.messages.1.body', 'Fixed it, try again')
             ->assertJsonPath('props.tickets.0.unread', 1)->assertJsonPath('props.navigationBadges.help', 1);
         $read = '/help/'.$ticket->id.'/read';
         $first = $help->json('props.tickets.0.messages.0.id');
@@ -124,7 +127,7 @@ class MemberRequestsTest extends TestCase
 
         $bo = User::create(['name' => 'Bo', 'email' => 'bo@example.com', 'password' => 'x']);
         $this->actingAs($bo)->flushSession();
-        $this->studio('/help', 'MemberHelp')->assertJsonCount(0, 'props.tickets');
+        $this->studio('/help?ticket='.$ticket->id, 'MemberHelp')->assertJsonCount(0, 'props.tickets');
         $this->post($read, ['through' => $latest])->assertNotFound();
         $this->post("/help/{$ticket->id}/reply", ['body' => 'Not mine'])->assertNotFound();
         $this->assertSame(3, $ticket->messages()->count());

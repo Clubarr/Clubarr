@@ -136,7 +136,15 @@ class DirectRequestsTest extends TestCase
         $request = MediaRequest::query()->sole();
         $this->assertSame([2, 3, 4, 5], $request->episode_numbers);
         $this->assertSame(1, app(Requests::class)->remaining($member));
-        $this->getJson($quote($server->id))->assertJsonCount(0, 'seasons');
+        $catalog = '/requests?search=Example&type=tv';
+        $nextMember = $this->member($server);
+        $this->actingAs($nextMember);
+        $this->studio($catalog, 'MemberRequests', 'catalog')
+            ->assertJsonPath('props.catalog.results.0.state', 'queued');
+        $this->getJson($quote($server->id))->assertJsonCount(0, 'seasons')->assertJsonPath('state', 'queued');
+        $this->post('/requests', array_replace($data, ['cost' => 1, 'episodes' => [4]]))->assertSessionHasErrors('request');
+        $this->assertSame(5, app(Requests::class)->remaining($nextMember));
+        $this->actingAs($member);
         $this->artisan('clubarr:check-requests')->assertSuccessful();
         Http::assertSent(fn (ClientRequest $request) => $request->method() === 'PUT'
             && $request->url() === 'http://cinema.test/api/v3/episode/monitor'
@@ -163,10 +171,18 @@ class DirectRequestsTest extends TestCase
         $this->getJson($quote($server->id))->assertJsonPath('seasons.0.episodes', [4, 5]);
         $this->post('/requests', array_replace($data, ['cost' => 1, 'episodes' => [6]]))->assertSessionHasErrors('request');
         $this->post('/requests', array_replace($data, ['cost' => 1, 'episodes' => [5]]))->assertRedirect();
-        $this->getJson($quote($server->id))->assertJsonPath('seasons.0.episodes', [4]);
+        $this->studio($catalog, 'MemberRequests', 'catalog')
+            ->assertJsonPath('props.catalog.results.0.inProgress', true);
+        $this->getJson($quote($server->id))->assertJsonPath('seasons.0.episodes', [4])->assertJsonPath('inProgress', true);
         $single = MediaRequest::latest('id')->firstOrFail();
         $this->assertSame([5], $single->episode_numbers);
         $this->assertSame(2, app(Requests::class)->remaining($member));
+        $found = [1, 2, 3, 4, 5];
+        $this->studio($catalog, 'MemberRequests', 'catalog')
+            ->assertJsonPath('props.catalog.results.0.state', 'aired_available')
+            ->assertJsonPath('props.catalog.results.0.inProgress', false);
+        $this->getJson($quote($server->id))
+            ->assertJsonCount(0, 'seasons')->assertJsonPath('state', 'aired_available');
     }
 
     public function test_shared_catalogue_checks_only_one_arr_source_and_fetches_playback_separately(): void

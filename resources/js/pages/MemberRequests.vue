@@ -38,6 +38,7 @@ const direct = computed(() => props.target > 0);
 const error = computed(() => Object.values(form.errors)[0]);
 const quote = ref(null);
 const quoteError = ref('');
+const checkedTitles = ref({});
 const selectedSeason = ref(null);
 const selectedEpisodes = ref([]);
 const dialog = ref(null);
@@ -47,10 +48,31 @@ const cost = computed(() => !selectedTitle.value ? null : !direct.value ? 1 :
     selectedTitle.value.type === 'tv' ? selectedEpisodes.value.length : season.value?.cost ?? null);
 let quoteRequest;
 const watchLinks = title => props.playback?.[title.tmdb] ?? [];
-const requestState = title => title.state === 'available' && direct.value && !watchLinks(title).length
-    ? 'Imported · awaiting library confirmation' : states[title.state];
-const requestable = title => (title.state === 'none' || (direct.value && title.state === 'partial'))
+const availabilityMessages = {
+    queued: 'Already requested · in progress',
+    available: 'Imported into the shared library',
+    aired_available: 'All aired episodes are in the shared library',
+    playable: 'Already available to watch',
+    not_aired: 'No aired episodes to request yet',
+    unknown: 'Availability needs checking',
+};
+const seerrAvailabilityMessages = {
+    processing: 'Already requested · in progress',
+    requested: 'Already requested',
+};
+const titleKey = title => `${title.type}-${title.tmdb}`;
+const availability = title => checkedTitles.value[titleKey(title)] ?? title;
+const requestState = title => {
+    const state = availability(title).state;
+    if (watchLinks(title).length && (title.type === 'movie' || state === 'available' || state === 'playable')) return '';
+    return (direct.value ? availabilityMessages[state] : seerrAvailabilityMessages[state]) ?? states[state];
+};
+const requestable = title => (availability(title).state === 'none'
+    || (direct.value && ['partial', 'unknown'].includes(availability(title).state)))
     && (title.type !== 'movie' || !watchLinks(title).length);
+const requestLabel = title => direct.value && availability(title).state === 'unknown' ? 'Check availability'
+    : direct.value && title.type === 'tv' ? 'Choose missing episodes' : 'Request';
+watch(() => props.catalog, () => { checkedTitles.value = {}; });
 let openedWish = false;
 watch(() => [props.catalog, props.playback, playbackError.value], () => {
     loadPlayback();
@@ -224,6 +246,7 @@ async function loadQuote(title) {
         if (request.signal.aborted) return;
         if (!Array.isArray(data.seasons)) throw new Error('Invalid availability response.');
         quote.value = data;
+        if (typeof data.state === 'string') checkedTitles.value[titleKey(title)] = data;
         selectedSeason.value = data.seasons[0]?.number ?? null;
     } catch (error) {
         if (!request.signal.aborted) {
@@ -283,6 +306,7 @@ function submitRequest(title) {
         onError: () => {
             submitError.value = '';
             verification.value = '';
+            if (direct.value) loadQuote(title);
             loadSections();
         },
         onSuccess: () => {
@@ -350,7 +374,10 @@ function showSavedRequest() {
             <section class="surface section" aria-labelledby="results-heading">
             <h2 id="results-heading">Results for “{{ search }}”</h2>
             <p v-if="playbackLoading" class="muted" role="status">Checking your playback links…</p>
-            <p v-else-if="playbackError" class="muted" role="status">{{ playbackError }}</p>
+            <div v-else-if="playbackError">
+                <p class="muted" role="status">{{ playbackError }}</p>
+                <button class="button secondary" type="button" @click="reloadSection('playback')">Retry playback check</button>
+            </div>
             <CatalogGridSkeleton v-if="catalogLoading" />
             <div v-else-if="catalogError || catalog?.error">
                 <p class="request-error" role="alert">{{ catalogError || catalog.error }}</p>
@@ -359,15 +386,16 @@ function showSavedRequest() {
             <p v-else-if="catalog && !catalog.results.length" class="muted">No matching titles.</p>
             <div v-else-if="catalog" class="catalog-grid">
                 <CatalogCard
-                    v-for="title in catalog.results" :key="`${title.type}-${title.tmdb}`"
+                    v-for="title in catalog.results" :key="titleKey(title)"
                     :title="title"
                     :label="title.type === 'tv' ? 'Series' : 'Film'"
                     :state="requestState(title)"
-                    :state-good="title.state === 'available'"
-                    :show-state="title.state !== 'none' && (title.state !== 'available' || !watchLinks(title).length)"
+                    :state-good="['available', 'aired_available', 'playable'].includes(availability(title).state)"
+                    :show-state="!!requestState(title)"
+                    :in-progress="availability(title).inProgress && availability(title).state !== 'queued'"
                     :watch-links="watchLinks(title)"
                     :can-request="requestable(title) && canSubmit && remaining !== 0 && !playbackLoading"
-                    :request-label="direct && title.type === 'tv' ? 'Choose missing episodes' : 'Request'"
+                    :request-label="requestLabel(title)"
                     :busy="form.processing"
                     @request="startRequest(title)"
                 />
@@ -418,8 +446,9 @@ function showSavedRequest() {
                     <button class="button secondary" type="button" @click="loadQuote(selectedTitle)">Retry availability check</button>
                 </div>
                 <p v-else-if="!quote" class="muted" role="status">Checking availability…</p>
-                <p v-else-if="!quote.seasons.length" class="muted">There is nothing to request. The title may already be available or in progress.</p>
+                <p v-else-if="!quote.seasons.length" class="muted" role="status">{{ availabilityMessages[quote.state] ?? 'No titles or episodes left to request.' }}</p>
                 <template v-else>
+                    <p v-if="quote.inProgress" class="muted">Episodes already requested are excluded from this selection.</p>
                     <label v-if="selectedTitle.type === 'tv'">Season
                         <select v-model="selectedSeason" :disabled="form.processing || !!submitError">
                             <option v-for="season in quote.seasons" :key="season.number" :value="season.number">

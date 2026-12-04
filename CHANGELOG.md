@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.27.0-beta
+
+- Show watch links for playable films and distinguish missing episodes from episodes that are already requested. Check current availability again when submitting a request.
+- Open unread support conversations directly from the navigation badge and link notification emails to the relevant ticket.
+- Show Plex and Arr retry information and recent mail delivery failures under Management checks.
+- Filter members by media server, preview who a bulk change affects, and retry failed member changes without applying an access extension twice.
+
 ## 0.26.0-beta
 
 - Show each member’s media server status and saved library access in one place. Check a single server, compare observed Jellyfin or Emby libraries, send a setup reminder, or replace an unavailable Silo setup link.

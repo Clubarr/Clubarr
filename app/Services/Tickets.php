@@ -91,7 +91,7 @@ class Tickets
     {
         $subject = __('Answer: :subject', ['subject' => $ticket->subject]).' '.$ticket->mailTag();
         if ($ticket->user !== null) {
-            MemberRequests::tell($ticket->user, $subject, $message->body."\n\n".__('Answer on your Help page: :url', ['url' => route('filament.app.studio.help')]));
+            MemberRequests::tell($ticket->user, $subject, $message->body."\n\n".__('Answer on your Help page: :url', ['url' => route('filament.app.studio.help', ['ticket' => $ticket->id])]));
 
             return;
         }
@@ -109,6 +109,7 @@ class Tickets
         try {
             Notification::route('mail', $ticket->guest_email)->notify(new TicketNote((string) $ticket->guest_name, str_contains($subject, $ticket->mailTag()) ? $subject : $subject.' '.$ticket->mailTag(), $text, route('filament.app.ticket.guest', ['token' => $token])));
         } catch (Throwable $e) {
+            MailLog::deliveryFailed();
             report($e);
         }
     }

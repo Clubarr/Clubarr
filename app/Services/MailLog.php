@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\SentMail;
 use App\Models\User;
 use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -20,6 +21,22 @@ class MailLog
     public const KEEP_WORDS = ['Welcome', 'AccessEndingSoon', 'AccessEnded', 'MemberNote', 'MemberMessage', 'PlainNote', 'WeeklyNew', 'NewSignIn', 'TicketNote', 'NewsletterMail'];
 
     private const MAX_BYTES = 300_000;
+
+    public static function deliveryFailed(bool $exhausted = false): void
+    {
+        Cache::put('clubarr:mail-delivery-failure', ['time' => now()->timestamp, 'exhausted' => $exhausted], now()->addDays(7));
+    }
+
+    /** @return array{time: int, exhausted: bool}|null */
+    public static function latestDeliveryFailure(): ?array
+    {
+        return Cache::get('clubarr:mail-delivery-failure');
+    }
+
+    public static function clearDeliveryFailure(): void
+    {
+        Cache::forget('clubarr:mail-delivery-failure');
+    }
 
     public function record(MessageSent $event): void
     {

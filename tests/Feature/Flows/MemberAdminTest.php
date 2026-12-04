@@ -145,6 +145,37 @@ class MemberAdminTest extends TestCase
         $this->assertNull($this->admin->fresh()->disabled_at);
     }
 
+    public function test_batch_retry_only_reconciles_failed_members_without_extending_twice(): void
+    {
+        $anna = $this->member('Anna');
+        $bo = $this->member('Bo');
+        User::factory()->create(['name' => 'No server']);
+        $directory = '/admin/users?server_filter='.$this->server->id;
+        $this->studio($directory, 'Directory')->assertJsonCount(2, 'props.records.data');
+        ServerAccount::query()->update(['status' => AccountStatus::Disabled]);
+        $fail = true;
+        Http::preventStrayRequests()->fake([
+            'jf.local/Users/anna/Policy' => function () use (&$fail) {
+                return Http::response(null, $fail ? 503 : 204);
+            },
+            'jf.local/Users/bo/Policy' => Http::response(null, 204),
+            'jf.local/Users/*' => Http::response(['Id' => 'x', 'Policy' => ['IsAdministrator' => false]]),
+        ]);
+        $url = '/admin/users/bulk';
+        $this->from($directory)->post($url, ['action' => 'extend', 'members' => [$anna->id, $bo->id], 'days' => 10])
+            ->assertRedirect($directory)->assertSessionHas('inertia.flash_data.memberBatchFailures');
+        $result = session('inertia.flash_data.memberBatchFailures');
+        $this->assertSame(['Anna'], array_column($result['rows'], 'member'));
+        $this->assertSame(AccountStatus::Active, $bo->serverAccounts()->sole()->status);
+        $end = $anna->fresh()->access_expires_at->timestamp;
+        $fail = false;
+        $this->post($url, ['retry' => $result['retry']])->assertRedirect($directory);
+        $this->assertSame(AccountStatus::Active, $anna->serverAccounts()->sole()->status);
+        $this->assertSame($end, $anna->fresh()->access_expires_at->timestamp);
+        $this->post($url, ['retry' => $result['retry']])->assertRedirect($directory);
+        $this->assertCount(1, Http::recorded(fn ($request) => str_contains($request->url(), '/bo/Policy')));
+    }
+
     public function test_the_dashboard_shows_members_watching_and_events(): void
     {
         $this->member('Anna');

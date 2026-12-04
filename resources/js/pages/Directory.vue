@@ -6,30 +6,47 @@ import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, title: String, search: String,
     placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, role: String,
-    bulkUrl: String, exportUrl: String, memberGroups: Array, canManageGroups: Boolean, mailEnabled: Boolean, groupFilter: Number, accessFilter: String, requestFilter: String, showRequests: Boolean });
+    bulkUrl: String, exportUrl: String, memberGroups: Array, canManageGroups: Boolean, mailEnabled: Boolean, groupFilter: Number, accessFilter: String,
+    requestFilter: String, showRequests: Boolean, filterServers: Array, serverFilter: Number });
 const page = usePage();
 const term = ref(props.search);
 const role = ref(props.role);
 const groupFilter = ref(props.groupFilter ?? '');
 const accessFilter = ref(props.accessFilter ?? '');
 const requestFilter = ref(props.requestFilter ?? '');
+const serverFilter = ref(props.serverFilter ?? '');
 const requestStates = { off: 'Off', inactive: 'Access inactive', blocked: 'Needs setup', exhausted: 'Quota used', ready: 'Ready' };
 const batchDialog = ref(null);
 const selected = ref([]);
 const selectable = computed(() => props.records.data.filter(record => !record.isAdmin).map(record => record.id));
+const selectedMembers = computed(() => props.records.data.filter(record => selected.value.includes(record.id)));
 const batch = useForm({ members: [], action: '', days: null, until: '', group: '', subject: '', body: '' });
+const retry = useForm({});
+const batchImpact = {
+    disable: 'Suspends these members and their active accounts across their media servers.',
+    enable: 'Restores access on their media servers if their Clubarr access has not expired.',
+    extend: 'Adds days to each current end date, or to today if access already expired or has no end date.',
+    'set-end': 'Applies this end date to every selected member.',
+    'clear-end': 'Removes the access end date for each selected member.',
+    remove: 'Deletes these member accounts and removes their access from every linked media server.',
+    'add-group': 'Adds the selected members to the group and applies its rules.',
+    'remove-group': 'Removes the selected members from the group.',
+    message: 'Sends the message to the selected members.',
+};
 watch(() => props.search, value => { term.value = value; });
 watch(() => props.role, value => { role.value = value; });
 watch(() => props.groupFilter, value => { groupFilter.value = value ?? ''; });
 watch(() => props.accessFilter, value => { accessFilter.value = value ?? ''; });
 watch(() => props.requestFilter, value => { requestFilter.value = value ?? ''; });
+watch(() => props.serverFilter, value => { serverFilter.value = value ?? ''; });
 watch(() => props.records.data.map(record => record.id).join(','), () => { selected.value = []; });
 
 function search() {
     selected.value = [];
     router.get(props.urls[props.current], {
         search: term.value || undefined, role: role.value && role.value !== 'all' ? role.value : undefined,
-        group_filter: groupFilter.value || undefined, access_filter: accessFilter.value || undefined, request_filter: requestFilter.value || undefined,
+        group_filter: groupFilter.value || undefined, access_filter: accessFilter.value || undefined,
+        request_filter: requestFilter.value || undefined, server_filter: serverFilter.value || undefined,
     }, { preserveState: true, replace: true });
 }
 
@@ -59,6 +76,16 @@ function updateMembers() {
             </div>
         </header>
         <p v-if="page.flash.notice" class="surface section batch-notice" role="status">{{ page.flash.notice }}</p>
+        <section v-if="page.flash.memberBatchFailures" class="surface section" aria-labelledby="batch-failures">
+            <h2 id="batch-failures">Media server changes needing a retry</h2>
+            <ul class="lines">
+                <li v-for="row in page.flash.memberBatchFailures.rows" :key="row.url">
+                    <div><Link class="text-link" :href="row.url">{{ row.member }}</Link><p v-for="issue in row.issues" :key="issue">{{ issue }}</p></div>
+                </li>
+            </ul>
+            <button type="button" class="button secondary" :disabled="retry.processing"
+                @click="retry.transform(() => ({ retry: page.flash.memberBatchFailures.retry })).post(bulkUrl, { preserveScroll: true })">Retry failed members</button>
+        </section>
         <section class="surface section">
             <form class="search inline" @submit.prevent="search">
                 <label class="sr-only" for="search">{{ placeholder }}</label>
@@ -70,6 +97,9 @@ function updateMembers() {
                 </select>
                 <select v-if="memberGroups" v-model="accessFilter" aria-label="Filter by access" @change="search">
                     <option value="">All access states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option>
+                </select>
+                <select v-if="filterServers?.length" v-model="serverFilter" aria-label="Filter by media server" @change="search">
+                    <option value="">All media servers</option><option v-for="server in filterServers" :key="server.id" :value="server.id">{{ server.name }}</option>
                 </select>
                 <select v-if="showRequests" v-model="requestFilter" aria-label="Filter by request access" @change="search">
                     <option value="">All request states</option><option value="ready">Ready</option><option value="off">Off</option>
@@ -131,6 +161,16 @@ function updateMembers() {
                     <label>Message<textarea v-model.trim="batch.body" maxlength="4000" rows="5" required></textarea></label>
                 </template>
                 <ul v-if="batch.hasErrors" class="errors" role="alert"><li v-for="(error, name) in batch.errors" :key="name">{{ error }}</li></ul>
+                <section v-if="batch.action" class="batch-preview" aria-label="Affected members">
+                    <h3>Affected members</h3>
+                    <p class="muted">{{ batchImpact[batch.action] }}</p>
+                    <ul class="lines">
+                        <li v-for="member in selectedMembers" :key="member.id">
+                            <strong>{{ member.name }}</strong>
+                            <span class="muted">{{ member.servers?.join(', ') || 'No linked servers' }}</span>
+                        </li>
+                    </ul>
+                </section>
                 <div class="dialog-actions"><button type="button" class="button secondary" @click="batchDialog.close()">Cancel</button><button class="button primary" :disabled="batch.processing">Apply action</button></div>
             </form>
         </dialog>
@@ -139,6 +179,7 @@ function updateMembers() {
 
 <style scoped>
 .batch-notice { white-space: pre-line; }
+.batch-preview { overflow-wrap: anywhere; }
 .request-state { display: grid; justify-items: start; gap: .2rem; }
 .record-name { overflow-wrap: anywhere; }
 .mobile-expiry { display: none; }

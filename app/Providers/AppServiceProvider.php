@@ -15,11 +15,13 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -46,6 +48,11 @@ class AppServiceProvider extends ServiceProvider
             app(SiteSettings::class)->refresh();
             app(SiteMail::class)->apply();
             $this->applySiteLocale();
+        });
+        Queue::failing(function (JobFailed $event): void {
+            if ($event->exception instanceof TransportExceptionInterface) {
+                MailLog::deliveryFailed(exhausted: true);
+            }
         });
 
         // The API: per key presented (or none) and per IP, so guessing keys is slow too.

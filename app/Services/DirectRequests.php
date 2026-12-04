@@ -16,6 +16,7 @@ use App\Notifications\RequestedMediaReady;
 use App\Support\CatalogPoster;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Cache;
 
 final class DirectRequests
@@ -92,19 +93,39 @@ final class DirectRequests
         try {
             $records = $arr->libraryRecords($ids);
         } catch (MediaServerException) {
-            $records = [];
+            $records = null;
         }
 
-        $queued = $type === 'movie' ? MediaRequest::query()->where('type', $type)->whereIn('arr_title_id', $ids)
-            ->whereIn('status', MediaRequest::ACTIVE)->pluck('arr_title_id')->all() : [];
+        $queued = MediaRequest::query()->where('type', $type)->whereIn('arr_title_id', $ids)
+            ->whereIn('status', MediaRequest::ACTIVE)->get()->groupBy('arr_title_id');
 
         return array_map(function (array $title) use ($arr, $type, $records, $queued): array {
             $id = $arr->titleId($title);
+            $record = $records[$id] ?? null;
+            $state = $records === null ? 'unknown' : $this->catalogueState($type, $record ?? $title);
+            $pending = $queued->get($id);
+            $inProgress = false;
+            if ($pending !== null && $state !== 'available') {
+                if ($type === 'movie') {
+                    $state = 'queued';
+                } else {
+                    $inProgress = true;
+                    if ($records !== null) {
+                        try {
+                            $availability = $this->arrAvailability($type, $id, $arr, $record, $pending);
+                            $state = $availability['seasons'] === [] ? $availability['state'] : $state;
+                            $inProgress = $availability['inProgress'];
+                        } catch (MediaServerException) {
+                            $state = 'unknown';
+                        }
+                    }
+                }
+            }
 
             return [
                 'type' => $type, 'tmdb' => $id,
                 'title' => (string) ($title['title'] ?? ''), 'year' => (int) ($title['year'] ?? 0),
-                'state' => in_array($id, $queued, true) ? 'queued' : $this->catalogueState($type, $records[$id] ?? $title),
+                'state' => $state, 'inProgress' => $inProgress && $state !== 'queued',
                 'poster' => CatalogPoster::url(CatalogPoster::fromArr($title['images'] ?? [])),
             ];
         }, $titles);
@@ -187,17 +208,21 @@ final class DirectRequests
         };
     }
 
-    /** @return array{title: string, seasons: list<array{number: int, cost: int, episodes: list<int>}>} */
+    /** @return array{title: string, state: string, inProgress: bool, seasons: list<array{number: int, cost: int, episodes: list<int>}>} */
     public function quote(MediaServer $server, string $type, int $id, ?User $member = null): array
     {
         $arr = $this->connection($server, $type);
         $title = $arr->title($id);
         $seasons = [];
-        foreach ($this->missing($type, $id, $arr, $title, $member) as $season => $episodes) {
+        $availability = $this->availability($type, $id, $arr, $title, $member);
+        foreach ($availability['seasons'] as $season => $episodes) {
             $seasons[] = ['number' => $season, 'cost' => count($episodes), 'episodes' => $episodes];
         }
 
-        return ['title' => (string) ($title['metadata']['title'] ?? ''), 'seasons' => $seasons];
+        return [
+            'title' => (string) ($title['metadata']['title'] ?? ''), 'state' => $availability['state'],
+            'inProgress' => $availability['inProgress'], 'seasons' => $seasons,
+        ];
     }
 
     public function submit(User $member, int $serverId, string $type, int $id, int $season, int $expectedCost, ?array $selection = null, bool $email = false, ?string $submissionKey = null): void
@@ -241,7 +266,8 @@ final class DirectRequests
         Cache::lock($key, 180)->block(2, function () use ($member, $server, $type, $id, $season, $expectedCost, $selection, $email, $wish, $submissionKey): void {
             $arr = $this->connection($server, $type);
             $title = $arr->title($id);
-            $episodes = $this->missing($type, $id, $arr, $title, $wish === null ? $member : null)[$season] ?? [];
+            $availability = $this->availability($type, $id, $arr, $title, $wish === null ? $member : null);
+            $episodes = $availability['seasons'][$season] ?? [];
             if ($type === 'tv' && $selection !== null) {
                 $episodes = array_values(array_intersect($episodes, $selection));
                 if (count($episodes) !== count($selection)) {
@@ -341,27 +367,52 @@ final class DirectRequests
         return ArrRequests::forServer($server, $type) ?? throw new MediaServerException(__('That content type is not configured for this server.'));
     }
 
-    /** @return array<int, list<int>> Requested episode numbers, indexed by season. Movies use season 0. */
-    private function missing(string $type, int $id, ArrRequests $arr, array $title, ?User $member = null): array
+    /** @return array{state: string, inProgress: bool, seasons: array<int, list<int>>} */
+    private function availability(string $type, int $id, ArrRequests $arr, array $title, ?User $member): array
     {
         $existing = MediaRequest::query()->where('type', $type)
-            ->where('arr_title_id', $id)->whereIn('status', MediaRequest::ACTIVE)->get()->groupBy('season_number');
-
-        if ($type === 'movie') {
-            $seasons = empty($title['record']['hasFile']) && $existing->isEmpty() ? [0 => [0]] : [];
-
-            return $this->excludePlayable($type, $id, $title, $seasons, $member);
+            ->where('arr_title_id', $id)->whereIn('status', MediaRequest::ACTIVE)->get();
+        $availability = $this->arrAvailability($type, $id, $arr, $title['record'], $existing);
+        $missing = $this->excludePlayable($type, $id, $title, $availability['seasons'], $member);
+        if ($availability['seasons'] !== [] && $missing === []) {
+            $availability['state'] = $availability['inProgress'] ? 'queued' : 'playable';
         }
 
-        $requested = $existing->map(fn ($requests) => $requests->flatMap(fn (MediaRequest $request) => $request->episode_numbers ?? [])->all());
+        return array_replace($availability, ['seasons' => $missing]);
+    }
+
+    /**
+     * @param  SupportCollection<int, MediaRequest>  $existing
+     * @return array{state: string, inProgress: bool, seasons: array<int, list<int>>}
+     */
+    private function arrAvailability(string $type, int $id, ArrRequests $arr, ?array $record, SupportCollection $existing): array
+    {
+        if ($type === 'movie') {
+            $available = ! empty($record['hasFile']);
+            $pending = ! $available && $existing->isNotEmpty();
+            $state = $available ? 'available' : ($pending ? 'queued' : 'none');
+
+            return ['state' => $state, 'inProgress' => $pending, 'seasons' => $state === 'none' ? [0 => [0]] : []];
+        }
+
+        $requested = $existing->groupBy('season_number')
+            ->map(fn ($requests) => $requests->flatMap(fn (MediaRequest $request) => $request->episode_numbers ?? [])->all());
         $seasons = [];
+        $available = false;
+        $pending = false;
         $today = now('UTC')->toDateString();
-        foreach ($arr->episodes($id, $title['record']) as $episode) {
+        foreach ($arr->episodes($id, $record) as $episode) {
             $season = (int) ($episode['seasonNumber'] ?? 0);
             $number = (int) ($episode['episodeNumber'] ?? 0);
             $aired = (string) ($episode['airDate'] ?? '');
-            if ($season > 0 && $number > 0 && $aired !== '' && $aired <= $today
-                && empty($episode['hasFile']) && ! in_array($number, $requested->get($season, []), true)) {
+            if ($season < 1 || $number < 1) {
+                continue;
+            }
+            if (! empty($episode['hasFile'])) {
+                $available = true;
+            } elseif (in_array($number, $requested->get($season, []), true)) {
+                $pending = true;
+            } elseif ($aired !== '' && $aired <= $today) {
                 $seasons[$season][$number] = $number;
             }
         }
@@ -370,7 +421,14 @@ final class DirectRequests
             sort($episodes);
         }
 
-        return $this->excludePlayable($type, $id, $title, $seasons, $member);
+        $state = match (true) {
+            $seasons !== [] => $available ? 'partial' : 'none',
+            $pending => 'queued',
+            $available => 'aired_available',
+            default => 'not_aired',
+        };
+
+        return ['state' => $state, 'inProgress' => $pending, 'seasons' => $seasons];
     }
 
     /** @param  array<int, list<int>>  $seasons

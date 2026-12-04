@@ -35,6 +35,13 @@ const nav = computed(() => admin.value
 const page = usePage();
 const badges = ref(page.props.navigationBadges ?? {});
 provide('navigationBadges', badges);
+function navigationUrl(item) {
+    if (item.key === 'help') return badges.value.helpLink ?? item.url;
+    if (item.key === 'admin-tickets' && badges.value.tickets === badges.value['admin-tickets']) {
+        return badges.value.ticketsLink ?? item.url;
+    }
+    return item.url;
+}
 let polling;
 let pending;
 watch(() => page.props.navigationBadges, value => {
@@ -87,7 +94,7 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
                 <span>{{ site.name }}</span>
             </Link>
             <nav aria-label="Main navigation">
-                <component :is="item.inertia ? Link : 'a'" v-for="item in nav" :key="item.key" :href="item.url"
+                <component :is="item.inertia ? Link : 'a'" v-for="item in nav" :key="item.key" :href="navigationUrl(item)"
                     class="nav-link" :aria-current="item.key === activeNav ? 'page' : undefined">
                     <component :is="item.icon" :size="18" /> <span>{{ item.label }}</span>
                     <NavBadge class="nav-count" :count="badges[item.key]" />

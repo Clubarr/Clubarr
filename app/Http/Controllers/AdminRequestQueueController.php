@@ -36,6 +36,8 @@ final class AdminRequestQueueController
             ->latest('id')->paginate(20)->through(fn (MediaRequest $entry) => [
                 'id' => $entry->id, 'title' => $entry->title, 'server' => $entry->server_name, 'status' => $entry->status,
                 'deadline' => $entry->expires_at?->translatedFormat('j M Y, H:i'), 'refund' => $entry->refunded_units,
+                'nextRetry' => $entry->last_error !== null && in_array($entry->status, MediaRequest::ACTIVE, true)
+                    && $entry->expires_at?->isFuture() ? $entry->next_check_at?->translatedFormat('j M Y, H:i') : null,
                 'error' => match ($entry->last_error) {
                     'send' => __('Arr could not accept this request.'),
                     'check' => __('Clubarr could not read import progress from Arr.'),

@@ -248,6 +248,13 @@ class Requests
                 if ($title === null) {
                     throw new MediaServerException(__('That title can\'t be requested.'));
                 }
+                if ($title['state'] !== 'none') {
+                    throw new MediaServerException(match ($title['state']) {
+                        'available' => __('This title is already available.'),
+                        'partial' => __('Part of this series is already available.'),
+                        default => __('This title has already been requested.'),
+                    });
+                }
                 $this->seerr->request($this->seerrUser($user), $type, $tmdb);
                 MediaRequest::create(['user_id' => $user->id, 'submission_key' => $submissionKey, 'type' => $type, 'tmdb_id' => $tmdb, 'title' => mb_substr($title['title'], 0, 250)]);
                 Audit::log('request.made', $user, ['title' => $title['title'], 'type' => $type]);

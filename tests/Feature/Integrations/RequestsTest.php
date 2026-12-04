@@ -35,7 +35,18 @@ class RequestsTest extends TestCase
         Http::fake([
             'seerr.local/api/v1/settings/main' => Http::response(['mediaServerType' => 2]),
             'seerr.local/api/v1/user?*' => Http::response(['results' => [['id' => 7, 'jellyfinUserId' => 'jf-anna']]]),
-            'seerr.local/api/v1/movie/*' => Http::response(['id' => 603, 'title' => 'The Matrix', 'releaseDate' => '1999-03-31', 'posterPath' => '/m.jpg']),
+            'seerr.local/api/v1/movie/*' => function (Request $request) {
+                $id = (int) basename($request->url());
+
+                return Http::response([
+                    'id' => $id, 'title' => 'The Matrix', 'releaseDate' => '1999-03-31', 'posterPath' => '/m.jpg',
+                    'mediaInfo' => ['status' => match ($id) {
+                        605 => 3,
+                        606 => 5,
+                        default => 1,
+                    }],
+                ]);
+            },
             'seerr.local/api/v1/request' => Http::response(['id' => 1], 201),
             'seerr.local/api/v1/search?*' => Http::response(['results' => [['id' => 603, 'mediaType' => 'movie', 'title' => 'The Matrix']]]),
             'seerr.local/api/v1/request?*' => Http::response(['results' => [['media' => ['tmdbId' => 603, 'mediaType' => 'movie', 'status' => 5]]]]),
@@ -46,7 +57,7 @@ class RequestsTest extends TestCase
     {
         $requests = new Requests;
         $requests->request($this->anna, 'movie', 603);
-        $requests->request($this->anna, 'movie', 603);
+        $requests->request($this->anna, 'movie', 604);
 
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/api/v1/request')
             && $r->header('X-API-User')[0] === '7' && $r['mediaId'] === 603 && $r->header('X-Api-Key')[0] === 'sk');
@@ -55,6 +66,18 @@ class RequestsTest extends TestCase
 
         $this->expectException(MediaServerException::class);
         $requests->request($this->anna, 'movie', 603);
+    }
+
+    public function test_a_stale_search_cannot_submit_a_title_now_available_or_in_progress_in_seerr(): void
+    {
+        User::factory()->create(['is_admin' => true]);
+        $this->actingAs($this->anna);
+        $this->post('/requests', ['type' => 'movie', 'tmdb' => 605])
+            ->assertSessionHasErrors(['request' => 'This title has already been requested.']);
+        $this->post('/requests', ['type' => 'movie', 'tmdb' => 606])
+            ->assertSessionHasErrors(['request' => 'This title is already available.']);
+        $this->assertDatabaseCount('media_requests', 0);
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/api/v1/request'));
     }
 
     public function test_old_requests_and_no_limit(): void

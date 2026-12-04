@@ -7,6 +7,7 @@ defineProps({
     state: String,
     stateGood: Boolean,
     showState: Boolean,
+    inProgress: Boolean,
     watchLinks: { type: Array, default: () => [] },
     canRequest: Boolean,
     requestLabel: String,
@@ -27,6 +28,7 @@ defineEmits(['request']);
             <h3>{{ title.title }}</h3>
             <p class="muted">{{ label }}<template v-if="title.year"> · {{ title.year }}</template></p>
             <span v-if="showState" class="pill state" :class="{ good: stateGood }">{{ state }}</span>
+            <span v-if="inProgress" class="pill state">Episodes in progress</span>
 
             <ul v-if="watchLinks.length" class="destinations">
                 <li v-for="server in watchLinks" :key="server.id">

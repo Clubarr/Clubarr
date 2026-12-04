@@ -25,15 +25,21 @@ final class MemberHelpController
         $member = $request->user();
 
         $server = $request->integer('server');
+        $focused = $request->integer('ticket');
+        $onlyUnread = $focused < 1 && $request->boolean('unread');
         $servers = $member->serverAccounts()->with('mediaServer')->get()->map(fn (ServerAccount $account) => [
             'id' => $account->media_server_id, 'name' => $account->mediaServer->name,
         ]);
         $tickets = Ticket::where('user_id', $member->id)->with(['mediaServer', 'messages.author'])
+            ->when($focused > 0, fn ($query) => $query->whereKey($focused))
+            ->when($onlyUnread, fn ($query) => $query->whereIn('id', $reads->unreadTicketIds($member, false)))
             ->latest('last_activity_at')->latest('id')->paginate(30)->withQueryString();
         $unread = $reads->unreadByTicket($member, false, $tickets->getCollection()->modelKeys());
 
         return Inertia::render('MemberHelp', StudioLayout::for($member, 'help') + [
             'guides' => $guides->forDisplay($member),
+            'focusedTicket' => $focused > 0 ? $focused : null,
+            'onlyUnread' => $onlyUnread,
             'ticketPages' => [
                 'prev_page_url' => $tickets->previousPageUrl(), 'next_page_url' => $tickets->nextPageUrl(),
                 'current_page' => $tickets->currentPage(), 'last_page' => $tickets->lastPage(),
@@ -44,6 +50,7 @@ final class MemberHelpController
                 'date' => $ticket->created_at?->translatedFormat('j M Y'), 'server' => $ticket->mediaServer?->name,
                 'replyUrl' => route('filament.app.studio.help.reply', $ticket), 'closeUrl' => route('filament.app.studio.help.close', $ticket),
                 'readUrl' => route('filament.app.studio.help.read', $ticket), 'unread' => $unread[$ticket->id] ?? 0,
+                'url' => route('filament.app.studio.help', ['ticket' => $ticket->id]),
                 'latestMessage' => (int) $ticket->messages->max('id'),
                 'messages' => $ticket->messages->map(fn (TicketMessage $message) => [
                     'id' => $message->id, 'staff' => $message->from_staff, 'byMail' => $message->via === 'mail',

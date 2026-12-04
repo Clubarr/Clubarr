@@ -73,6 +73,7 @@ class MemberRequests
         try {
             $user->notify(new MemberNote($subject, $text));
         } catch (Throwable $e) {
+            MailLog::deliveryFailed();
             report($e);
         }
     }

@@ -183,6 +183,7 @@ class StudioController
         } : 'members';
         $group = (int) $request->string('group_filter')->value();
         $access = $request->query('access_filter');
+        $server = $request->integer('server_filter');
         $groups = MemberGroup::orderBy('name')->get(['id', 'name']);
         $members = User::query()->when($role !== 'all', fn ($query) => $query->where('is_admin', $role === 'admins'))
             ->with(['groups', 'serverAccounts.mediaServer'])
@@ -193,6 +194,10 @@ class StudioController
         }
         if ($group > 0) {
             $members->whereHas('groups', fn ($query) => $query->whereKey($group));
+        }
+        if ($server > 0) {
+            $members->whereHas('serverAccounts', fn ($query) => $query->where('media_server_id', $server)
+                ->where('status', AccountStatus::Active));
         }
         if (in_array($access, ['disabled', 'enabled'], true)) {
             $access === 'disabled' ? $members->whereNotNull('disabled_at') : $members->whereNull('disabled_at');
@@ -209,6 +214,8 @@ class StudioController
             'createLabel' => 'Add member',
             'groupFilter' => $group > 0 ? $group : null,
             'accessFilter' => in_array($access, ['disabled', 'enabled'], true) ? $access : null,
+            'serverFilter' => $server > 0 ? $server : null,
+            'filterServers' => MediaServer::query()->orderBy('name')->get(['id', 'name']),
             'memberGroups' => $groups,
             'showRequests' => true,
             'requestFilter' => $requestFilter,

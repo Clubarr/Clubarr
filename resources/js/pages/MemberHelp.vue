@@ -1,5 +1,5 @@
 <script setup>
-import { router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, MessageSquarePlus } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -7,7 +7,7 @@ import NavBadge from '../components/NavBadge.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, guides: Array, tickets: Array, ticketPages: Object,
-    categories: Object, servers: Array, reportServer: Number, storeUrl: String });
+    categories: Object, servers: Array, reportServer: Number, storeUrl: String, focusedTicket: Number, onlyUnread: Boolean });
 const page = usePage();
 const editor = ref(null);
 const report = useForm({ category: props.reportServer ? 'account' : 'playback', server: props.reportServer ?? null, subject: '', body: '' });
@@ -32,7 +32,7 @@ function reply(ticket) {
 }
 
 function markRead(ticket, event) {
-    if (!event.currentTarget.open || !ticket.unread || markPending.has(ticket.id)) return;
+    if (!event.currentTarget.open || !ticket.unread || markPending.has(ticket.id) || props.onlyUnread) return;
     markPending.add(ticket.id);
     readError.value = '';
     router.post(ticket.readUrl, { through: ticket.latestMessage }, {
@@ -77,12 +77,16 @@ function refreshTickets() {
         </section>
         <section class="surface section">
             <div class="section-heading">
-                <h2>Your support conversations</h2>
+                <h2>{{ onlyUnread ? 'Unread conversations' : 'Your support conversations' }}</h2>
+                <Link v-if="focusedTicket || onlyUnread" :href="urls.help" class="text-link">All conversations</Link>
                 <button class="button secondary" type="button" @click="refreshTickets">Refresh conversations</button>
             </div>
             <p v-if="readError" class="request-error" role="alert">{{ readError }}</p>
             <p v-if="!tickets.length" class="muted">No conversations yet.</p>
-            <details v-for="ticket in tickets" :key="ticket.id" class="help-entry" @toggle="markRead(ticket, $event)">
+            <Link v-if="onlyUnread" v-for="ticket in tickets" :key="ticket.id" :href="ticket.url" class="help-entry unread-ticket">
+                {{ ticket.subject }} <NavBadge :count="ticket.unread" label="unread messages" />
+            </Link>
+            <details v-else v-for="ticket in tickets" :key="ticket.id" :open="ticket.id === focusedTicket || undefined" class="help-entry" @toggle="markRead(ticket, $event)">
                 <summary>{{ ticket.subject }} <span class="pill">{{ ticket.status }}</span> <NavBadge :count="ticket.unread" label="unread messages" /></summary>
                 <p class="muted">{{ [ticket.category, ticket.date, ticket.server].filter(Boolean).join(' · ') }}</p>
                 <ol class="lines">
@@ -137,6 +141,7 @@ function refreshTickets() {
 
 <style scoped>
 .help-entry { padding-block: .9rem; border-top: 1px solid var(--line); }
+.unread-ticket { display: flex; justify-content: space-between; gap: .75rem; }
 .help-entry summary { cursor: pointer; font-weight: 650; }
 .help-entry summary .pill { margin-inline-start: .4rem; }
 .help-message { white-space: pre-wrap; overflow-wrap: anywhere; }

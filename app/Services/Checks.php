@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AccessRequest;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
+use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\Ticket;
 use App\Models\User;
@@ -28,7 +29,14 @@ class Checks
         };
 
         foreach (MediaServer::where('is_enabled', true)->whereNotNull('last_error')->get() as $server) {
-            $add('bad', __(':server does not answer', ['server' => $server->name]), (string) $server->last_error, route('filament.admin.studio.servers.edit', $server));
+            $add('bad', __(':server does not answer', ['server' => $server->name]), $server->last_error.' '.__('Clubarr checks enabled media servers every 5 minutes. Check the connection settings if it stays offline.'), route('filament.admin.studio.servers.edit', $server));
+        }
+        $arrFailures = MediaRequest::query()->whereNotNull('arr_title_id')->whereNotNull('last_error')
+            ->whereIn('status', MediaRequest::ACTIVE)->where('expires_at', '>', now())->count();
+        if ($arrFailures > 0) {
+            $add('bad', __(':count request(s) waiting for Arr to respond', ['count' => $arrFailures]),
+                __('Clubarr retries these requests until their deadline. Open the request queue for the reason and next retry.'),
+                route('filament.admin.studio.requests.queue'));
         }
         $beat = (int) Cache::get('clubarr:heartbeat', 0);
         $beat === 0 || $beat < now()->subHours(3)->getTimestamp()
@@ -43,6 +51,10 @@ class Checks
         }
         if ($s->get('mail_enabled') !== '1') {
             $add('warn', __('Mail is off'), __('No welcome mails, password links, reminders or invitations by mail.'), route('filament.admin.studio.mail'));
+        } elseif (($mail = MailLog::latestDeliveryFailure()) !== null) {
+            $add('bad', __('Mail delivery failed'), __('Last failure :when.', ['when' => now()->setTimestamp($mail['time'])->diffForHumans()])
+                .' '.($mail['exhausted'] ? __('The queue has stopped retrying this job.') : __('This send was not retried automatically.'))
+                .' '.__('Check SMTP and send a test message.'), route('filament.admin.studio.mail'));
         }
         if (! str_starts_with((string) config('app.url'), 'https://')) {
             $add('warn', __('Not on https'), __('APP_URL is :url. Behind a reverse proxy with https, set APP_URL and SESSION_SECURE_COOKIE=true.', ['url' => (string) config('app.url')]));

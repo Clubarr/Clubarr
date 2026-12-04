@@ -44,6 +44,16 @@ class MemberAdmin
         return ! $user->hasAccessExpired() && $user->disabled_at === null ? $this->access->enableAll($user) : [];
     }
 
+    /** Reconcile a failed batch change without applying the local change a second time. @return list<string> */
+    public function retry(User $user, string $action): array
+    {
+        return match ($action) {
+            'disable' => $this->access->disableAll($user, 'disabled by admin'),
+            'remove' => $this->remove($user),
+            default => $user->disabled_at === null && ! $user->hasAccessExpired() ? $this->access->enableAll($user) : [],
+        };
+    }
+
     /** Removes the member's users everywhere and then the member; kept when a server failed. @return list<string> */
     public function remove(User $user): array
     {

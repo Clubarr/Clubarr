@@ -92,11 +92,15 @@ final class AdminMailController
                 if ($data['action'] === 'smtp') {
                     app(SiteMail::class)->apply();
                     Mail::raw(__('This is a test from :site. Mail works.', ['site' => $settings->get('site_name')]), fn ($mail) => $mail->to($admin->email)->subject(__('Test mail')));
+                    MailLog::clearDeliveryFailure();
                     $notice = __('Test mail sent to :email.', ['email' => $admin->email]);
                 } else {
                     $notice = __('The mailbox works: :count unread.', ['count' => app(Imap::class)->test()]);
                 }
             } catch (Throwable) {
+                if ($data['action'] === 'smtp') {
+                    MailLog::deliveryFailed();
+                }
                 Inertia::flash('problem', $data['action'] === 'smtp' ? __('The test mail could not be sent. Check the SMTP settings.') : __('Could not read the mailbox. Check the IMAP settings.'));
             }
         }
