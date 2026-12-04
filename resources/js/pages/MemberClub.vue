@@ -1,9 +1,10 @@
 <script setup>
-import { router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, canWrite: Boolean, emojis: Array, storeUrl: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, canWrite: Boolean,
+    postsEnabled: Boolean, adminLinks: Array, emojis: Array, storeUrl: String });
 const page = usePage();
 const editor = ref(null);
 const confirmation = ref(null);
@@ -38,11 +39,21 @@ function interact(url, data) {
 <template>
     <AppShell title="Club" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
-            <h1>Club</h1>
-            <button v-if="canWrite" type="button" class="button primary" @click="write()">Write a post</button>
+            <div><h1>Club</h1><p class="muted">Talk with other members and follow announcements, movie nights and wishes.</p></div>
+            <div class="row-actions">
+                <Link v-if="urls.wishes" class="button secondary" :href="urls.wishes">Browse wishes</Link>
+                <button v-if="canWrite" type="button" class="button primary" @click="write()">Write a post</button>
+            </div>
         </header>
+        <section v-if="adminLinks.length || !canWrite" class="surface section">
+            <h2 v-if="adminLinks.length">Manage the club</h2>
+            <p v-if="!canWrite" class="muted">{{ postsEnabled ? 'An active membership is required to post or comment.' : 'Posts and comments are disabled in Club settings.' }}</p>
+            <div v-if="adminLinks.length" class="row-actions">
+                <Link v-for="item in adminLinks" :key="item.url" class="button secondary" :href="item.url">{{ item.name }}</Link>
+            </div>
+        </section>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
-        <p v-if="!entries.length" class="surface section muted">Nothing has been posted yet.</p>
+        <p v-if="!entries.length" class="surface section muted">{{ canWrite ? 'Start the conversation with a post.' : 'No club activity yet.' }}</p>
         <article v-for="entry in entries" :id="entry.anchor" :key="entry.key" class="surface section notice">
             <div class="section-heading">
                 <div>

@@ -46,6 +46,18 @@ class ClubPageTest extends TestCase
         $this->actingAs($user)->flushSession();
     }
 
+    public function test_club_explains_when_posts_are_disabled_and_exposes_admin_actions(): void
+    {
+        app(SiteSettings::class)->set(['club_posts' => '0']);
+        $this->as($this->admin);
+        $this->studio('/club', 'MemberClub')->assertJsonPath('props.postsEnabled', false)
+            ->assertJsonPath('props.canWrite', false)
+            ->assertJsonPath('props.adminLinks.3.url', route('filament.admin.studio.settings', ['tab' => 'members']));
+
+        $this->as($this->members[0]);
+        $this->studio('/club', 'MemberClub')->assertJsonPath('props.adminLinks', []);
+    }
+
     public function test_members_post_comment_and_react_and_only_counts_are_shown(): void
     {
         [$anna, $bo] = $this->members;
