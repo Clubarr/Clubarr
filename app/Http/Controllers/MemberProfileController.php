@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AccountStatus;
+use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\ExtraUser;
 use App\Models\MediaServer;
@@ -112,6 +113,21 @@ final class MemberProfileController
             'watchStats' => Inertia::defer(fn () => $this->watchStats($member)),
             'notice' => $request->session()->get('profileNotice'),
         ]);
+    }
+
+    /** The member's own language, or back to the site's (empty). */
+    public function locale(Request $request): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $data = $request->validate(['locale' => ['nullable', 'string', Rule::in(array_keys(ApplySiteLocale::LOCALES))]]);
+        $locale = filled($data['locale'] ?? null) ? (string) $data['locale'] : null;
+        if ($member->locale !== $locale) {
+            $member->forceFill(['locale' => $locale])->save();
+            Audit::log('member.locale_changed', $member, ['locale' => $locale ?? 'site'], $member->id);
+        }
+
+        return back();
     }
 
     public function action(Request $request, string $action): HttpResponse

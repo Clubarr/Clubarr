@@ -10,6 +10,8 @@
         $public = request()->routeIs('filament.*.auth.login', 'filament.*.auth.password-reset.*', 'filament.app.setup', 'filament.app.apply', 'filament.app.waitlist', 'filament.app.claim', 'filament.app.ticket.guest', 'filament.app.join');
         $font = Theme::font();
         $fontFamily = strtolower(str_replace(' ', '-', $font));
+        // The member pages (Phase 4) use the club's font too; the admin area keeps the system font.
+        $member = ! $public && ! request()->routeIs('filament.admin.*');
     @endphp
     <meta name="theme-color" content="{{ $look['bg'] }}">
     <link rel="icon" href="{{ Theme::iconUrl() }}">
@@ -25,6 +27,9 @@
             .clubarr-public-backdrop { position: fixed; inset: 0; pointer-events: none; }
             body:not(:has(.public-layout)) .clubarr-public-backdrop { display: none; }
         </style>
+    @elseif ($member)
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ $fontFamily }}:400,500,600,700&display=swap">
+        <style>:root { --member-font: '{{ $font }}', ui-sans-serif, system-ui, sans-serif; }</style>
     @endif
     <link rel="stylesheet" href="{{ Theme::baseStylesheet() }}">
     @if (Theme::stylesheet())
@@ -43,7 +48,7 @@
     </style>
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/qrcode.js') }}" defer></script>
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/clubarr-share.js') }}" defer></script>
-    <script nonce="{{ Vite::cspNonce() }}">try { var t = localStorage.getItem('cx-theme'); document.documentElement.dataset.cxTheme = t === 'dark' || t === 'light' ? t : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') } catch (e) {}</script>
+    <script nonce="{{ Vite::cspNonce() }}">try { var t = localStorage.getItem('cx-theme'); document.documentElement.dataset.cxTheme = t === 'dark' || t === 'light' ? t : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); var m = localStorage.getItem('mx-theme'); document.documentElement.dataset.mxTheme = m === 'dark' || m === 'light' ? m : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') } catch (e) {}</script>
     @vite('resources/js/clubarr.js')
     {{ Theme::customCss() }}
     @inertiaHead

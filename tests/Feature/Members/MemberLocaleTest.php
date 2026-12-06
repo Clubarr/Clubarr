@@ -43,7 +43,8 @@ class MemberLocaleTest extends TestCase
 
         $response = $this->studio('/help', 'MemberHelp')->assertJsonPath('props.locale', 'da');
         $this->assertSame(count($danish), count($response->json('props.translations')));
-        $this->assertSame($danish['Preferences saved.'], $response->json('props.translations')['Preferences saved.']);
+        $english = array_key_first($danish);
+        $this->assertSame($danish[$english], $response->json('props.translations')[$english]);
     }
 
     public function test_member_locale_overrides_site_locale(): void
@@ -64,6 +65,30 @@ class MemberLocaleTest extends TestCase
 
         $this->studio('/help', 'MemberHelp')->assertJsonPath('props.locale', 'da');
         $this->assertNull($member->preferredLocale());
+    }
+
+    public function test_member_chooses_a_language_and_can_go_back_to_the_sites(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'en']);
+        $member = $this->member();
+        $this->actingAs($member);
+        $this->studio('/help', 'MemberHelp')->assertJsonPath('props.urls.locale', route('filament.app.profile.locale'));
+
+        $this->from('/help')->post('/profile/locale', ['locale' => 'da'])->assertRedirect('/help');
+        $this->assertSame('da', $member->fresh()->locale);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'member.locale_changed', 'actor_id' => $member->id]);
+
+        $this->from('/help')->post('/profile/locale', ['locale' => ''])->assertRedirect('/help');
+        $this->assertNull($member->fresh()->locale);
+    }
+
+    public function test_a_language_clubarr_does_not_have_is_refused(): void
+    {
+        $member = $this->member();
+        $this->actingAs($member);
+
+        $this->from('/help')->post('/profile/locale', ['locale' => 'xx'])->assertSessionHasErrors('locale');
+        $this->assertNull($member->fresh()->locale);
     }
 
     public function test_translations_are_sent_once_per_language(): void
