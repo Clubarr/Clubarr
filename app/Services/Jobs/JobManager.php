@@ -91,7 +91,7 @@ final class JobManager
     public function failed(?string $queue = null, string $search = '', int $page = 1, int $perPage = 25): array
     {
         $query = DB::table('failed_jobs')->when($queue !== null, fn ($q) => $q->where('queue', $queue))
-            ->when($search !== '', fn ($q) => $q->where('payload', 'like', '%"displayName":"%'.addcslashes($search, '%_\\').'%'));
+            ->when($search !== '', fn ($q) => $q->whereLike('payload', '%"displayName":"%'.addcslashes($search, '%_\\').'%'));
         $total = (clone $query)->count();
         $rows = $query->orderByDesc('failed_at')->orderByDesc('id')->forPage(max(1, $page), $perPage)
             ->get(['uuid', 'queue', 'payload', 'exception', 'failed_at'])

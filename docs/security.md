@@ -179,15 +179,26 @@ settings saved. Never passwords or keys.
 - Mail texts written by the admin are plain text; names filled in are
   escaped like everything else in the mails.
 
-## Front page, moderators and exports
+## Staff roles, front page and exports
 
 - The front page is off by default. It shows only what you turn on; posters
   have no titles and are served only to the visitor they were listed for.
   Your text is plain text.
-- Moderators can't open settings, servers, groups, API keys or the log (the
-  pages refuse them), never see or change admins, and can't export members.
-- The CSV export is for full admins only and is logged. A cell starting
-  with = + - or @ gets a ' first, so a spreadsheet never runs it.
+- Staff roles: a full admin (no role) may do everything. Every other role
+  is a list of permissions (`App\Support\Permission`), checked on the
+  server for every admin route (`AuthorizeAdminRoute`; a route without an
+  entry is for full admins only) and again in controllers for finer actions.
+  Moderators keep exactly what they had: no settings, servers, groups, API
+  keys or log, never admins, no member export.
+- Only full admins make roles and API keys. Someone allowed to give roles
+  gives only roles within their own permissions and never touches a full
+  admin. Disabled staff lose every permission.
+- Job errors shown in Jobs & queues are cleaned: keys, tokens, emails and
+  paths are replaced. Backup verify and restore preview open copies
+  read-only and change nothing.
+- The member and audit log CSV exports need their own permission and are
+  logged. A cell starting with = + - or @ gets a ' first, so a spreadsheet
+  never runs it.
 - A member's invitation waiting for approval keeps its code and the
   friend's email encrypted, and only until it is decided.
 

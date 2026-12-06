@@ -48,8 +48,8 @@ final class AdminDashboardController
 
     /**
      * The search in the top bar: members, invitations, servers and support
-     * conversations the admin may open, at most 5 of each. Pages are found
-     * in the browser from the navigation.
+     * conversations the admin may open, at most 5 of each, ignoring case on
+     * every database. Pages are found in the browser from the navigation.
      */
     public function search(Request $request): JsonResponse
     {
@@ -62,7 +62,7 @@ final class AdminDashboardController
         $like = '%'.addcslashes($q, '%_\\').'%';
         $results = [];
         if (AdminRole::can($admin, Permission::MEMBERS_VIEW)) {
-            User::query()->where(fn (Builder $w) => $w->where('name', 'like', $like)->orWhere('email', 'like', $like))
+            User::query()->where(fn (Builder $w) => $w->whereLike('name', $like)->orWhereLike('email', $like))
                 ->when(! AdminRole::can($admin, Permission::ADMINS), fn (Builder $w) => $w->where('is_admin', false))
                 ->orderBy('name')->limit(5)->get(['id', 'name', 'email', 'is_admin', 'admin_role', 'disabled_at'])
                 ->each(function (User $user) use (&$results, $admin) {
@@ -72,19 +72,19 @@ final class AdminDashboardController
                 });
         }
         if (AdminRole::can($admin, Permission::INVITATIONS)) {
-            Invitation::query()->where('is_template', false)->where('label', 'like', $like)->latest('id')->limit(5)->get(['id', 'label'])
+            Invitation::query()->where('is_template', false)->whereLike('label', $like)->latest('id')->limit(5)->get(['id', 'label'])
                 ->each(function (Invitation $invitation) use (&$results) {
                     $results[] = ['type' => 'invitation', 'label' => (string) $invitation->label, 'detail' => __('Invitation'), 'url' => route('filament.admin.studio.invitations.detail', $invitation)];
                 });
         }
         if (AdminRole::can($admin, Permission::SERVERS)) {
-            MediaServer::query()->where('name', 'like', $like)->orderBy('name')->limit(5)->get(['id', 'name', 'type'])
+            MediaServer::query()->whereLike('name', $like)->orderBy('name')->limit(5)->get(['id', 'name', 'type'])
                 ->each(function (MediaServer $server) use (&$results) {
                     $results[] = ['type' => 'server', 'label' => $server->name, 'detail' => $server->type->label(), 'url' => route('filament.admin.studio.servers.edit', $server)];
                 });
         }
         if (AdminRole::can($admin, Permission::SUPPORT)) {
-            Ticket::query()->where('subject', 'like', $like)->latest('id')->limit(5)->get(['id', 'subject', 'status'])
+            Ticket::query()->whereLike('subject', $like)->latest('id')->limit(5)->get(['id', 'subject', 'status'])
                 ->each(function (Ticket $ticket) use (&$results) {
                     $results[] = ['type' => 'ticket', 'label' => (string) $ticket->subject, 'detail' => __('Support').' · '.$ticket->status, 'url' => route('filament.admin.studio.tickets.show', $ticket)];
                 });

@@ -11,6 +11,7 @@ use App\Support\StudioLayout;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -116,8 +117,8 @@ final class AdminAuditController
             ->when($f['to'] !== null, fn (Builder $q) => $q->where('created_at', '<=', Carbon::parse($f['to'])->endOfDay()))
             ->when($f['search'] !== '', function (Builder $q) use ($like) {
                 $q->where(function (Builder $q) use ($like) {
-                    $q->where('action', 'like', $like)->orWhere('ip', 'like', $like)->orWhere('meta', 'like', $like)
-                        ->orWhereHas('actor', fn (Builder $a) => $a->where('email', 'like', $like)->orWhere('name', 'like', $like));
+                    $q->whereLike('action', $like)->orWhereLike('ip', $like)->orWhereLike(DB::raw(DB::getDriverName() === 'pgsql' ? 'CAST(meta AS TEXT)' : 'meta'), $like)
+                        ->orWhereHas('actor', fn (Builder $a) => $a->whereLike('email', $like)->orWhereLike('name', $like));
                 });
             })
             ->orderBy('created_at', $f['oldest'] ? 'asc' : 'desc')->orderBy('id', $f['oldest'] ? 'asc' : 'desc');

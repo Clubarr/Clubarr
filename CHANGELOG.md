@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Redesign the admin area as the Admin Control Center: light and dark mode, a collapsible sidebar grouped by area, Ctrl/Cmd+K search for pages, members, invitations, servers and support, and consistent tables, forms, dialogs, status badges, skeletons and empty states. Member pages are unchanged.
+- Add a dashboard with a prioritized attention list, membership, invitation, waiting-list, request and backup numbers, media server status, weekly charts, recent activity and quick actions.
+- Add System health (database and WAL, disk space, queue workers, scheduler, backups, media servers, outside services, installed and newest version) and Jobs & queues (running, waiting and failed jobs per queue, history, timings, retry without secrets in errors).
+- Add a Backup center: scheduled backups (every 6 or 12 hours, daily or weekly) with how many to keep, a second folder, verifying a backup without restoring it, and a restore preview before a confirmed restore.
+- Filter the audit log by text, area, action, person and dates, and export it as CSV.
+- Add staff roles with granular permissions (Support, Operator, Auditor and custom roles), checked on the server for every admin route. Existing admins and moderators keep exactly what they had.
+
 - Run on Alpine 3.24 and PHP 8.4, and install dependencies against the PHP the image runs. Stop gracefully within 30 seconds; the Unraid template and Compose example allow for it.
 - Copy the database to `/config/backups` before an update migrates it, and stop instead of migrating if the copy can't be made. Restore it under Settings → Backup.
 - Run SQLite in WAL mode with a busy timeout, so pages, the queue and the scheduler no longer block each other. Index every foreign key. Restores are safe in WAL mode and restart the queue worker.

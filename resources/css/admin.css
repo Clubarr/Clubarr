@@ -19,7 +19,7 @@
     --cx-line-strong: #c9ced8;
     --cx-text: #151821;
     --cx-muted: #5a6273;
-    --cx-faint: #7b8394;
+    --cx-faint: #646c7d;
     --cx-accent: #5b45e0;
     --cx-accent-ink: #4a35c9;
     --cx-accent-soft: #eeebfd;
@@ -34,6 +34,7 @@
     --cx-info-soft: #e8effc;
     --cx-off: #6b7280;
     --cx-chart: #6a55ea;
+    --cx-chart-fail: #b42318;
     --cx-chart-grid: #e7e9ee;
     --cx-shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 8px 24px rgb(16 24 40 / 10%);
     --cx-radius: 10px;
@@ -66,7 +67,8 @@
     --cx-info: #79a3ff;
     --cx-info-soft: #18264a;
     --cx-off: #8a91a0;
-    --cx-chart: #9b8cff;
+    --cx-chart: #8b7af7;
+    --cx-chart-fail: #ec5f53;
     --cx-chart-grid: #262b35;
     --cx-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 45%);
 }
@@ -277,11 +279,11 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx-meter.is-warn > span { background: var(--cx-warn); }
 .cx-meter.is-fail > span { background: var(--cx-fail); }
 
-/* Charts */
+/* Charts: the two series colours pass the dataviz palette checks (lightness, CVD, contrast) in both modes. */
 .cx-chart { position: relative; }
 .cx-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .cx-chart .cx-bar { fill: var(--cx-chart); }
-.cx-chart .cx-bar.is-fail { fill: var(--cx-fail); }
+.cx-chart .cx-bar.is-fail { fill: var(--cx-chart-fail); }
 .cx-chart .cx-bar-hit { fill: transparent; cursor: default; }
 .cx-chart .cx-bar-hit:hover + .cx-bar, .cx-chart .cx-bar-group:hover .cx-bar { opacity: .82; }
 .cx-chart .cx-grid-line { stroke: var(--cx-chart-grid); stroke-width: 1; }
@@ -292,7 +294,7 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .5rem; color: var(--cx-muted); font-size: .75rem; }
 .cx-legend span { display: inline-flex; align-items: center; gap: .35rem; }
 .cx-legend i { width: .65rem; height: .65rem; border-radius: 2px; background: var(--cx-chart); }
-.cx-legend i.is-fail { background: var(--cx-fail); }
+.cx-legend i.is-fail { background: var(--cx-chart-fail); }
 
 /* Dialogs and the search */
 .cx-dialog { width: min(calc(100% - 2rem), 32rem); padding: 0; border: 1px solid var(--cx-line); border-radius: 12px; background: var(--cx-surface); color: var(--cx-text); box-shadow: var(--cx-shadow); }

@@ -23,7 +23,7 @@ login, admin roles and two-factor setup.
 - `/` is the member home and server list.
 - `/requests` lets eligible members choose a media server, see their weekly quota and follow requests through Sonarr, Radarr or Seerr.
 - `/my-stats` shows the member’s viewing history for the last 30 days or 12 months.
-- `/admin` is the new admin overview, with member and server directories.
+- `/admin` is the Admin Control Center dashboard; `/admin/system`, `/admin/jobs`, `/admin/backups`, `/admin/roles` and `/admin/audit-logs` are the system pages. Every admin page renders in `components/admin/AdminLayout.vue` (via `AppShell`), styled by `resources/css/admin.css` (scoped to `.cx`, light and dark).
 - `/admin/media-servers` and `/admin/connections` configure servers and API integrations. Direct requests are configured under `/admin/request-settings`.
 - `/admin/invitations` supports multi-server invitations, library selection, templates, bulk invitations, and copying, rotating or withdrawing links.
 
@@ -39,9 +39,11 @@ The admin navigation links to these pages. Sign-in, setup, account security and 
 | `app/Http/Controllers/Api/` | The REST API (`routes/api.php`, docs/api.md); keys are checked by `AuthenticateApiKey`. |
 | `routes/admin.php` | Admin routes, including settings, backups, SMTP, IMAP, mail texts, mail log and newsletters. |
 | `routes/member.php`, `routes/public-access.php` | Member pages, login, account security, invitations and setup. |
-| `resources/js/` | Vue pages, navigation and shared UI. |
+| `resources/js/` | Vue pages, navigation and shared UI. Admin building blocks (panels, stats, status badges, dialogs, the bar chart, the search) are in `components/admin/`; formatting helpers in `support/format.js`. |
+| `app/Support/Permission.php`, `AdminRole.php`, `app/Http/Middleware/AuthorizeAdminRoute.php` | Staff permissions. Every named admin route maps to a permission in `AuthorizeAdminRoute::MAP`; a route missing there is for full admins only, and `PermissionsTest` fails until it is added. Check finer actions with `AdminRole::can($user, Permission::...)`. |
+| `app/Services/Jobs/`, `app/Services/Admin/Dashboard.php` | The job manager (history in `job_runs`, failed jobs, retries, cleaned errors) and the dashboard's numbers and attention list. |
 | `app/Models/`, `app/Enums/` | Data. Secrets use the `encrypted` cast. |
-| `app/Console/Commands/` | `clubarr:check-access` (hourly), `clubarr:check-servers` (every 5 minutes; also fetches "New on the server"), `clubarr:stream-limits`, `clubarr:waitlist`, `clubarr:backup` (nightly), `clubarr:check-update` (daily), `clubarr:setup-token`. |
+| `app/Console/Commands/` | `clubarr:check-access` (hourly), `clubarr:check-servers` (every 5 minutes; also fetches "New on the server"), `clubarr:stream-limits`, `clubarr:waitlist`, `clubarr:backup` (`--scheduled` every 10 minutes: backs up when the schedule under Backups says one is due), `clubarr:check-update` (daily), `clubarr:setup-token`. |
 | `app/Jobs/` | Queued work: admin alerts (one job per channel) and messages to members. |
 | `docker/` | The container: entrypoint, nginx, PHP-FPM, supervisord. |
 | `lang/da.json` | Danish, for older texts; new texts are English only. A test checks the placeholders of the lines there. |
@@ -61,7 +63,9 @@ The admin navigation links to these pages. Sign-in, setup, account security and 
 `.github/workflows/tests.yml` runs on every pull request and push:
 
 - PHPUnit on PHP 8.3 and 8.4, Pint, Larastan, `composer audit` and
-  `npm audit`, and the Vue build.
+  `npm audit`, the Vue build and `npm test` (admin components and helpers
+  with `node --test`; `.vue` files compile with Vue's own compiler through
+  `tests/js/vue-loader.mjs`, so no test packages are needed).
 - The same tests on PostgreSQL 17 and MariaDB 11, with the migrations run
   up, one step back and up again.
 - The Docker image built for amd64 and arm64, then
