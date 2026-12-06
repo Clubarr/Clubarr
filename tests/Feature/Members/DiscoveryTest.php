@@ -100,4 +100,74 @@ class DiscoveryTest extends TestCase
         // No Seerr and no request destination: the requests page has nothing to request, so nothing to discover.
         $this->studio('/requests', 'MemberRequests')->assertJsonPath('props.discover', null);
     }
+
+    private function seerr(): void
+    {
+        app(SiteSettings::class)->set(['seerr_url' => 'http://seerr.local', 'seerr_api_key' => 'sk']);
+    }
+
+    public function test_title_details_require_request_access(): void
+    {
+        $this->get('/requests/title/movie/603')->assertRedirect();
+
+        // Seerr is not configured and no request destination exists: nothing to request.
+        $this->actingAs($this->anna)->getJson('/requests/title/movie/603')->assertForbidden();
+        Http::assertNothingSent();
+    }
+
+    public function test_title_details_mark_available_and_requested(): void
+    {
+        $this->seerr();
+        $bob = User::create(['name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'Member-pass-1']);
+        Http::fake([
+            'seerr.local/api/v1/movie/603' => Http::response(['id' => 603, 'title' => 'The Matrix', 'releaseDate' => '1999-03-31', 'overview' => 'A hacker wakes up.', 'runtime' => 136,
+                'genres' => [['id' => 28, 'name' => 'Action'], ['id' => 878, 'name' => 'Science Fiction']], 'posterPath' => '/abcde.jpg', 'mediaInfo' => ['status' => 5]]),
+            'seerr.local/api/v1/tv/1399' => Http::response(['id' => 1399, 'name' => 'Dark', 'firstAirDate' => '2017-12-01', 'overview' => 'Time.', 'episodeRunTime' => [50], 'genres' => [], 'posterPath' => '/dark1.jpg']),
+            'seerr.local/api/v1/movie/7' => Http::response(['id' => 7, 'title' => 'Other', 'releaseDate' => '2001-01-01', 'posterPath' => '/o7777.jpg']),
+        ]);
+        $this->requested($this->anna, 'tv', 1399, 'Dark');
+        $this->requested($bob, 'movie', 7, 'Other');
+        $this->actingAs($this->anna);
+
+        $matrix = $this->getJson('/requests/title/movie/603')->assertOk()->json('title');
+        $this->assertSame(['type' => 'movie', 'id' => 603, 'name' => 'The Matrix', 'year' => 1999, 'overview' => 'A hacker wakes up.',
+            'poster' => route('filament.app.tmdb', ['file' => 'abcde.jpg']), 'genres' => ['Action', 'Science Fiction'], 'runtime' => 136,
+            'status' => 'available', 'requested_by_me' => false], $matrix);
+
+        $dark = $this->getJson('/requests/title/tv/1399')->assertOk()->json('title');
+        $this->assertSame('requested', $dark['status']);
+        $this->assertTrue($dark['requested_by_me']);
+        $this->assertSame(50, $dark['runtime']);
+
+        $other = $this->getJson('/requests/title/movie/7')->assertOk()->json('title');
+        $this->assertSame('requestable', $other['status']);
+        $this->assertFalse($other['requested_by_me']);
+    }
+
+    public function test_title_details_answer_404_for_an_unknown_title(): void
+    {
+        $this->seerr();
+        Http::fake(['seerr.local/*' => Http::response(['message' => 'nope'], 404)]);
+
+        $this->actingAs($this->anna)->getJson('/requests/title/movie/1')->assertNotFound();
+    }
+
+    public function test_title_details_are_safe_when_the_integration_fails(): void
+    {
+        $this->seerr();
+        Http::fake(['seerr.local/*' => fn () => throw new \RuntimeException('secret-host-detail')]);
+
+        $response = $this->actingAs($this->anna)->getJson('/requests/title/movie/603')->assertOk();
+        $this->assertNull($response->json('title'));
+        $this->assertSame('The request catalogue is currently unavailable. Try again in a moment.', $response->json('error'));
+        $this->assertStringNotContainsString('secret-host-detail', $response->getContent());
+    }
+
+    public function test_title_details_never_return_outside_image_urls(): void
+    {
+        $this->seerr();
+        Http::fake(['seerr.local/*' => Http::response(['id' => 5, 'title' => 'Evil', 'posterPath' => 'https://evil.example/x.jpg'])]);
+
+        $this->assertNull($this->actingAs($this->anna)->getJson('/requests/title/movie/5')->assertOk()->json('title.poster'));
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Integrations\Seerr;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
@@ -123,6 +124,51 @@ class MediaRequestsController
 
             return response()->json(['message' => __('Could not check availability. Try again in a moment.')], 409);
         }
+    }
+
+    /** Details for one title on the requests page; only for members who may request. */
+    public function title(Request $request, string $type, int $id, MediaRequests $service, DirectRequests $direct): JsonResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $usesSeerr = $service->usesSeerr();
+        $targets = $usesSeerr ? collect() : $direct->targets($member);
+        $seerr = $usesSeerr && $member->seerr_access && $member->hasActiveAccess() && $service->enabled();
+        abort_unless($seerr || $targets->isNotEmpty(), 403);
+
+        try {
+            if ($usesSeerr) {
+                $found = Seerr::fromSettings()?->details($type, $id);
+                $title = $found === null ? null : [
+                    'name' => $found['title'], 'year' => $found['year'], 'overview' => $found['overview'],
+                    'poster' => $found['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($found['poster'], '/')]) : null,
+                    'genres' => $found['genres'], 'runtime' => $found['runtime'],
+                    'state' => match ($found['state']) {
+                        'available', 'partial' => 'available', 'requested', 'processing' => 'requested', 'blocked' => 'unavailable', default => 'requestable',
+                    },
+                ];
+                $mine = $member->mediaRequests()->where('type', $type)->where('tmdb_id', $id)->exists();
+            } else {
+                $source = $direct->sharedSources()[$type] ?? null;
+                $title = $source !== null && $targets->contains($source) ? $direct->details($source, $type, $id, $member) : null;
+                $mine = $member->mediaRequests()->where('type', $type)->where('arr_title_id', $id)->exists();
+            }
+        } catch (Throwable $error) {
+            if (! $error instanceof MediaServerException) {
+                report($error);
+            }
+
+            return response()->json(['title' => null, 'error' => __('The request catalogue is currently unavailable. Try again in a moment.')])->header('Cache-Control', 'private, no-store');
+        }
+        abort_if($title === null, 404);
+
+        $status = $title['state'] === 'requestable' && $mine ? 'requested' : $title['state'];
+
+        return response()->json(['title' => [
+            'type' => $type, 'id' => $id, 'name' => $title['name'], 'year' => $title['year'], 'overview' => $title['overview'],
+            'poster' => $title['poster'], 'genres' => $title['genres'], 'runtime' => $title['runtime'],
+            'status' => $status, 'requested_by_me' => $mine,
+        ]])->header('Cache-Control', 'private, no-store');
     }
 
     public function read(Request $request, int $mediaRequest): RedirectResponse

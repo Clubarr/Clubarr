@@ -106,6 +106,12 @@ final class ArrRequests
     /** @return array{metadata: array, record: array|null} */
     public function title(int $id): array
     {
+        return $this->find($id) ?? throw new MediaServerException(__('That title is no longer available to request.'));
+    }
+
+    /** @return array{metadata: array, record: array|null}|null */
+    public function find(int $id): ?array
+    {
         $record = $this->record($id);
         if ($record !== null) {
             return ['metadata' => $record, 'record' => $record];
@@ -119,7 +125,7 @@ final class ArrRequests
             }
         }
 
-        throw new MediaServerException(__('That title is no longer available to request.'));
+        return null;
     }
 
     public function record(int $id): ?array

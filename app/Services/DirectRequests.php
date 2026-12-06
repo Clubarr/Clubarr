@@ -226,6 +226,37 @@ final class DirectRequests
         ];
     }
 
+    /**
+     * What the details card shows for one title; null when the server does not know it.
+     *
+     * @return array{name: string, year: ?int, overview: string, poster: ?string, genres: list<string>, runtime: ?int, state: string}|null
+     */
+    public function details(MediaServer $server, string $type, int $id, User $member): ?array
+    {
+        $arr = $this->connection($server, $type);
+        $title = $arr->find($id);
+        if ($title === null) {
+            return null;
+        }
+        $meta = $title['metadata'];
+        $state = $this->availability($type, $id, $arr, $title, $member)['state'];
+        $runtime = (int) ($meta['runtime'] ?? 0);
+
+        return [
+            'name' => (string) ($meta['title'] ?? ''), 'year' => (int) ($meta['year'] ?? 0) ?: null,
+            'overview' => mb_substr(trim((string) ($meta['overview'] ?? '')), 0, 2000),
+            'poster' => CatalogPoster::url(CatalogPoster::fromArr($meta['images'] ?? [])),
+            'genres' => array_values(array_filter(array_map(fn ($genre) => is_string($genre) ? trim($genre) : '', (array) ($meta['genres'] ?? [])))),
+            'runtime' => $runtime > 0 ? $runtime : null,
+            'state' => match ($state) {
+                'available', 'playable', 'aired_available' => 'available',
+                'queued' => 'requested',
+                'not_aired' => 'unavailable',
+                default => 'requestable',
+            },
+        ];
+    }
+
     public function submit(User $member, int $serverId, string $type, int $id, int $season, int $expectedCost, ?array $selection = null, bool $email = false, ?string $submissionKey = null): void
     {
         try {
