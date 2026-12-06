@@ -14,6 +14,10 @@ class MemberLocaleTest extends TestCase
 
     private function member(?string $locale = null): User
     {
+        // Setup is done once there is an admin (RequireSetup).
+        $admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
+        $admin->is_admin = true;
+        $admin->save();
         $member = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
         $member->forceFill(['access_expires_at' => now()->addMonth(), 'locale' => $locale])->save();
 

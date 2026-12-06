@@ -101,13 +101,13 @@ class User extends Authenticatable implements HasLocalePreference
         ];
     }
 
-    /** @return HasMany<ServerAccount, $this> */
     /** The member's own language when it is one Clubarr has; mails to them use it too. */
     public function preferredLocale(): ?string
     {
         return is_string($this->locale) && isset(ApplySiteLocale::LOCALES[$this->locale]) ? $this->locale : null;
     }
 
+    /** @return HasMany<ServerAccount, $this> */
     public function serverAccounts(): HasMany
     {
         return $this->hasMany(ServerAccount::class);
