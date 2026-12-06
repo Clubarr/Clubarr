@@ -58,6 +58,8 @@ final class Permission
 
     public const ADMINS = 'admins.manage';
 
+    public const AUTOMATION = 'automation.manage';
+
     /**
      * Every permission, by group, with what it allows (shown when a role is edited).
      *
@@ -94,6 +96,7 @@ final class Permission
                 self::AUDIT => __('Audit log'),
                 self::AUDIT_EXPORT => __('Export the audit log'),
                 self::SETTINGS => __('Settings, automation, notifications and the onboarding guide'),
+                self::AUTOMATION => __('Workflows: build, test, run and approve automations'),
                 self::MAIL => __('Mail settings, mail texts, the mail log and newsletters'),
                 self::WEBSITE => __('Front page, pages, pictures and appearance'),
                 self::ADMINS => __('Give other staff a role (never more than one\'s own)'),

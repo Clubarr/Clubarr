@@ -41,6 +41,7 @@ final class StudioLayout
                 'requestQueue' => $staff && AdminRole::can($user, Permission::REQUESTS) ? route('filament.admin.studio.requests.queue') : null,
                 'system' => $staff && AdminRole::can($user, Permission::SYSTEM) ? route('filament.admin.studio.system') : null,
                 'jobs' => $staff && AdminRole::can($user, Permission::SYSTEM) ? route('filament.admin.studio.jobs') : null,
+                'workflows' => $staff && AdminRole::can($user, Permission::AUTOMATION) ? route('filament.admin.studio.workflows') : null,
                 'backups' => $staff && AdminRole::can($user, Permission::BACKUPS_VIEW) ? route('filament.admin.studio.backups') : null,
                 'roles' => $staff && AdminRole::can($user, Permission::ADMINS) ? route('filament.admin.studio.roles') : null,
                 'settings' => $staff && AdminRole::can($user, Permission::SETTINGS) ? route('filament.admin.studio.settings') : null,

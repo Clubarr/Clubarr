@@ -27,6 +27,7 @@ use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminSystemHealthController;
 use App\Http\Controllers\AdminTicketController;
 use App\Http\Controllers\AdminWebsiteController;
+use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\SignInController;
@@ -60,6 +61,27 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/search', [AdminDashboardController::class, 'search'])->middleware('throttle:60,1,admin-search')->name('studio.search');
             Route::get('/system', [AdminSystemHealthController::class, 'show'])->name('studio.system');
             Route::get('/jobs', [AdminJobsController::class, 'show'])->name('studio.jobs');
+
+            Route::prefix('workflows')->name('studio.workflows')->group(function () {
+                Route::get('/', [AdminWorkflowsController::class, 'index']);
+                Route::post('/', [AdminWorkflowsController::class, 'store'])->middleware('throttle:20,1,admin-workflows')->name('.store');
+                Route::post('/import', [AdminWorkflowsController::class, 'import'])->middleware('throttle:10,1,admin-workflows')->name('.import');
+                Route::post('/check', [AdminWorkflowsController::class, 'check'])->middleware('throttle:120,1,admin-workflows-check')->name('.validate-draft');
+                Route::get('/members', [AdminWorkflowsController::class, 'members'])->middleware('throttle:60,1,admin-workflows-members')->name('.members');
+                Route::get('/runs/{run}', [AdminWorkflowsController::class, 'showRun'])->name('.runs.show');
+                Route::post('/runs/{run}/retry', [AdminWorkflowsController::class, 'retry'])->middleware('throttle:30,1,admin-workflows')->name('.runs.retry');
+                Route::post('/runs/{run}/approve', [AdminWorkflowsController::class, 'approve'])->middleware('throttle:30,1,admin-workflows')->name('.runs.approve');
+                Route::post('/runs/{run}/cancel', [AdminWorkflowsController::class, 'cancel'])->middleware('throttle:30,1,admin-workflows')->name('.runs.cancel');
+                Route::get('/{workflow}', [AdminWorkflowsController::class, 'edit'])->name('.edit');
+                Route::put('/{workflow}', [AdminWorkflowsController::class, 'update'])->middleware('throttle:60,1,admin-workflows-save')->name('.update');
+                Route::post('/{workflow}/check', [AdminWorkflowsController::class, 'check'])->middleware('throttle:120,1,admin-workflows-check')->name('.validate');
+                Route::post('/{workflow}/enable', [AdminWorkflowsController::class, 'enable'])->name('.enable');
+                Route::post('/{workflow}/disable', [AdminWorkflowsController::class, 'disable'])->name('.disable');
+                Route::post('/{workflow}/run', [AdminWorkflowsController::class, 'run'])->middleware('throttle:20,1,admin-workflows-run')->name('.run');
+                Route::post('/{workflow}/versions/{version}/restore', [AdminWorkflowsController::class, 'restore'])->name('.restore');
+                Route::get('/{workflow}/export', [AdminWorkflowsController::class, 'export'])->name('.export');
+                Route::delete('/{workflow}', [AdminWorkflowsController::class, 'destroy'])->name('.destroy');
+            });
             Route::post('/jobs/retry', [AdminJobsController::class, 'retry'])->middleware('throttle:30,1,admin-jobs-retry')->name('studio.jobs.retry');
             Route::post('/jobs/retry-all', [AdminJobsController::class, 'retryAll'])->middleware('throttle:5,1,admin-jobs-retry-all')->name('studio.jobs.retry-all');
             Route::post('/jobs/forget', [AdminJobsController::class, 'forget'])->middleware('throttle:30,1,admin-jobs-forget')->name('studio.jobs.forget');
