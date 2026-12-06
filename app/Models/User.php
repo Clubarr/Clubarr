@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AccountStatus;
 use App\Http\Middleware\ApplySiteLocale;
+use App\Services\SiteSettings;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
@@ -101,10 +102,21 @@ class User extends Authenticatable implements HasLocalePreference
         ];
     }
 
-    /** The member's own language when it is one Clubarr has; mails to them use it too. */
-    public function preferredLocale(): ?string
+    /** The language the member chose themselves, when it is one Clubarr has. */
+    public function ownLocale(): ?string
     {
         return is_string($this->locale) && isset(ApplySiteLocale::LOCALES[$this->locale]) ? $this->locale : null;
+    }
+
+    /**
+     * The language of mails to them: their own, or else the site's. Never the language of
+     * whoever's request happens to send the mail (Laravel falls back to the current locale).
+     */
+    public function preferredLocale(): ?string
+    {
+        $site = (string) app(SiteSettings::class)->get('locale');
+
+        return $this->ownLocale() ?? (isset(ApplySiteLocale::LOCALES[$site]) ? $site : null);
     }
 
     /** @return HasMany<ServerAccount, $this> */

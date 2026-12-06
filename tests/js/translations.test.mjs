@@ -1,0 +1,50 @@
+// Every text the member side shows through t()/tc() has a Danish line with the
+// same placeholders (Phase 4, decision D7). Admin pages keep the older rule
+// (English is enough), so only member files are scanned.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const danish = JSON.parse(readFileSync(join(root, 'lang/da.json'), 'utf8'));
+
+// Member pages move to the new look one by one; each one that has is listed here.
+export const MEMBER_PAGES = [];
+
+function files(dir) {
+    return readdirSync(dir).flatMap(name => {
+        const path = join(dir, name);
+        return statSync(path).isDirectory() ? files(path) : path.endsWith('.vue') || path.endsWith('.js') ? [path] : [];
+    });
+}
+
+function texts() {
+    const sources = [...files(join(root, 'resources/js/components/member')), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
+    const found = new Map();
+    // t('…') and tc('…'), single-quoted, with escaped quotes allowed.
+    const call = /\bt[c]?\(\s*'((?:[^'\\]|\\.)*)'/g;
+    for (const file of sources) {
+        for (const match of readFileSync(file, 'utf8').matchAll(call)) {
+            found.set(match[1].replace(/\\'/g, "'"), file.slice(root.length));
+        }
+    }
+    return found;
+}
+
+const placeholders = text => (text.match(/:[a-z_]+/gi) ?? []).map(p => p.toLowerCase()).sort();
+
+test('member texts are found at all', () => {
+    assert.ok(texts().size > 20);
+});
+
+test('every member text has a Danish line', () => {
+    const missing = [...texts()].filter(([text]) => typeof danish[text] !== 'string' || danish[text] === '').map(([text, file]) => `${file}: ${text}`);
+    assert.deepEqual(missing, []);
+});
+
+test('Danish lines keep the placeholders of the English text', () => {
+    const wrong = [...texts().keys()].filter(text => danish[text] && placeholders(text).join() !== placeholders(danish[text]).join());
+    assert.deepEqual(wrong, []);
+});

@@ -295,6 +295,20 @@ button.mx-title-card { padding: 0; border: 0; background: none; font: inherit; t
 .mx-choice button:hover { border-color: var(--mx-text); }
 .mx-choice button[aria-pressed="true"] { border-color: var(--mx-accent); background: var(--mx-accent-soft); box-shadow: inset 0 0 0 1px var(--mx-accent); }
 
+/*
+ * Older shared pieces from clubarr.css that member pages still use, with colours
+ * made for a dark page only: inside .mx they follow the member tokens, so they
+ * read in light and dark until each page has moved to the components above.
+ */
+.mx :is(.errors, .danger, .request-error) { color: var(--mx-fail); }
+.mx :is(.eyebrow, .text-link, .request-message, .welcome-mark, .server-mark), .mx .period-picker [aria-pressed="true"], .mx :is(.section h2 svg, .metric svg, .nav-link[aria-current] svg) { color: var(--mx-accent-text); }
+.mx .pill { color: var(--mx-off); background: var(--mx-off-soft); }
+.mx .pill.good { color: var(--mx-ok); background: var(--mx-ok-soft); }
+.mx .icon-button:hover { color: var(--mx-text); background: var(--mx-sunken); }
+.mx .catalog-poster { background: var(--mx-sunken); color: var(--mx-muted); }
+.mx .secondary { background: var(--mx-surface); border-color: var(--mx-control); color: var(--mx-text); }
+.mx .eyebrow { text-transform: none; letter-spacing: 0; font-size: .8125rem; }
+
 @media (prefers-reduced-motion: reduce) {
     .mx *, .mx *::before, .mx *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

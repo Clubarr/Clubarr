@@ -22,7 +22,8 @@ watch(() => props.open, async open => {
 }, { immediate: true });
 
 function closed() {
-    emit('close');
+    // Escape already asked to close (cancel); closing then fires this again, so only tell once.
+    if (props.open) emit('close');
     opener?.focus?.();
     opener = null;
 }

@@ -2,9 +2,15 @@
 
 namespace Tests\Feature\Members;
 
+use App\Http\Middleware\ApplySiteLocale;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
+use App\Notifications\PlainNote;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /** The member pages' texts come from lang/*.json, in the site's language or the member's own. */
@@ -64,7 +70,49 @@ class MemberLocaleTest extends TestCase
         $this->actingAs($member);
 
         $this->studio('/help', 'MemberHelp')->assertJsonPath('props.locale', 'da');
-        $this->assertNull($member->preferredLocale());
+        $this->assertNull($member->ownLocale());
+        $this->assertSame('da', $member->preferredLocale());
+    }
+
+    public function test_mail_to_a_member_without_a_choice_is_in_the_sites_language_whoever_sends_it(): void
+    {
+        Notification::fake();
+        app(SiteSettings::class)->set(['locale' => 'da']);
+        $member = $this->member();
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $admin->forceFill(['locale' => 'en'])->save();
+        app()->setLocale('en'); // as during the English-speaking admin's request
+
+        $member->notify(new PlainNote('Subject', 'Anna', 'Text'));
+        Notification::assertSentTo($member, PlainNote::class, fn ($notification, $channels, $notifiable, $locale) => $locale === 'da');
+    }
+
+    public function test_admin_pages_stay_in_the_sites_language(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'da']);
+        $this->member();
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $admin->forceFill(['locale' => 'en'])->save();
+
+        $request = Request::create('/admin');
+        $request->setUserResolver(fn () => $admin);
+        $route = new Route('GET', '/admin', []);
+        $route->name('filament.admin.studio.overview');
+        $request->setRouteResolver(fn () => $route);
+        (new ApplySiteLocale)->handle($request, fn () => response('ok'));
+
+        $this->assertSame('da', app()->getLocale());
+    }
+
+    public function test_once_props_are_left_out_when_the_browser_has_them(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'da']);
+        $this->actingAs($this->member());
+        $key = array_key_first($this->studio('/help', 'MemberHelp')->json('onceProps'));
+
+        $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(Request::create('/help')) ?? '', 'X-Inertia-Except-Once-Props' => $key];
+        $response = $this->get('/help', $headers)->assertOk();
+        $this->assertArrayNotHasKey('translations', $response->json('props'));
     }
 
     public function test_member_chooses_a_language_and_can_go_back_to_the_sites(): void

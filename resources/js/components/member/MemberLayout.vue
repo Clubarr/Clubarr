@@ -1,7 +1,7 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, Languages, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Star, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { locale, t } from '../../support/i18n.js';
 import { readMemberTheme, toggleMemberTheme } from '../../support/memberTheme.js';
 
@@ -55,6 +55,11 @@ function chooseLocale(code) {
     router.post(props.urls.locale, { locale: code }, { preserveScroll: true, onFinish: () => closeMenu() });
 }
 
+// Screen readers pronounce the page in its language; it changes without a full reload.
+watch(() => page.props?.locale, code => {
+    if (code && typeof document !== 'undefined') document.documentElement.lang = code;
+}, { immediate: true });
+
 let stopNavigate;
 onMounted(() => {
     theme.value = readMemberTheme();
@@ -92,7 +97,7 @@ onUnmounted(() => {
                         <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />
                     </button>
                     <div ref="menu" class="mx-menu">
-                        <button ref="menuButton" type="button" class="mx-menu-btn" aria-haspopup="true" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="mx-account-menu" @click="menuOpen = !menuOpen">
+                        <button ref="menuButton" type="button" class="mx-menu-btn" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="mx-account-menu" @click="menuOpen = !menuOpen">
                             <span class="mx-avatar" aria-hidden="true">{{ initials }}</span>
                             <span class="mx-sr">{{ t('Account menu for :name', { name: viewer?.name ?? '' }) }}</span>
                         </button>
