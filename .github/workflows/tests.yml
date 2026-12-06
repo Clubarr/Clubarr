@@ -173,8 +173,12 @@ jobs:
           outputs: type=cacheonly
           cache-from: type=gha
 
-      - name: Image size
-        run: docker image inspect clubarr-next:ci --format '{{.Size}}' | awk '{printf "%.0f MB\n", $1/1000000}'
+      - name: Image size (this build and the release, measured the same way)
+        run: |
+          docker pull -q ghcr.io/lolles1911/clubarr-next:beta
+          for image in ghcr.io/lolles1911/clubarr-next:beta clubarr-next:ci; do
+            docker image inspect "$image" --format '{{.Size}}' | awk -v i="$image" '{printf "%s: %.0f MB\n", i, $1/1000000}'
+          done
 
       - name: Update from the release, health, stop, restart, fresh install
         run: bash .github/scripts/container-smoke.sh clubarr-next:ci
