@@ -16,7 +16,7 @@ class HealthTest extends TestCase
 
     public function test_up_fails_when_the_database_can_not_be_opened(): void
     {
-        config(['database.connections.sqlite.database' => sys_get_temp_dir().'/clubarr-missing-'.bin2hex(random_bytes(4)).'/clubarr.sqlite']);
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => sys_get_temp_dir().'/clubarr-missing-'.bin2hex(random_bytes(4)).'/clubarr.sqlite']);
         DB::purge('sqlite');
 
         $this->get('/up')->assertStatus(500);

@@ -30,7 +30,8 @@ class BackupsTest extends TestCase
         $this->dir = sys_get_temp_dir().'/clubarr-backup-test-'.bin2hex(random_bytes(4));
         mkdir($this->dir);
         touch($this->dir.'/clubarr.sqlite');
-        config(['database.connections.sqlite.database' => $this->dir.'/clubarr.sqlite', 'clubarr.backup_path' => $this->dir.'/backups']);
+        // Backups are for SQLite: these tests use their own file, whatever database the other tests use.
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $this->dir.'/clubarr.sqlite', 'clubarr.backup_path' => $this->dir.'/backups']);
         DB::purge('sqlite');
         Artisan::call('migrate', ['--force' => true]);
     }

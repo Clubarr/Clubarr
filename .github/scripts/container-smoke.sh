@@ -29,7 +29,8 @@ wait_healthy() {
     done
     fail "$1 was not healthy within 3 minutes"
 }
-artisan() { local c="$1"; shift; docker exec -u clubarr "$c" php /app/artisan "$@"; }
+# As the programs run (supervisord gives them HOME=/tmp; the clubarr user has no home).
+artisan() { local c="$1"; shift; docker exec -u clubarr -e HOME=/tmp "$c" php /app/artisan "$@"; }
 
 echo "== 1. Update from $RELEASED, keeping its data"
 docker pull -q "$RELEASED"

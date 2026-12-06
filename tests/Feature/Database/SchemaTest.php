@@ -36,6 +36,8 @@ class SchemaTest extends TestCase
         $this->assertSame('wal', strtolower((string) $config['journal_mode']));
         $this->assertSame('IMMEDIATE', strtoupper((string) $config['transaction_mode']));
         $this->assertGreaterThanOrEqual(5000, (int) $config['busy_timeout']);
-        $this->assertSame(1, (int) DB::selectOne('PRAGMA foreign_keys')->foreign_keys);
+        if (DB::getDriverName() === 'sqlite') {
+            $this->assertSame(1, (int) DB::selectOne('PRAGMA foreign_keys')->foreign_keys);
+        }
     }
 }
