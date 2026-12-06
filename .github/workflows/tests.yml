@@ -134,12 +134,12 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci && npm run build
-      - name: Migrations on an empty database, then back and forth
+      - name: Migrations on an empty database, all undone, and again
         run: |
           cp .env.example .env
           php artisan key:generate
           php artisan migrate --force
-          php artisan migrate:rollback --step=1 --force
+          php artisan migrate:reset --force
           php artisan migrate --force
       - name: Tests
         run: php artisan test
