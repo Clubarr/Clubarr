@@ -3,12 +3,20 @@
 namespace Tests;
 
 use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // A relation loaded once per model in a loop (N+1) fails the test; eager-load it instead.
+        Model::preventLazyLoading();
+    }
+
     protected function memberAccess(bool $highlights = false): TestResponse
     {
         return $this->studio('/my-access', 'MemberAccess', $highlights ? 'highlights' : null);
