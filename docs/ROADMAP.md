@@ -13,7 +13,8 @@ published, a database that copes with several users at once, and updates that
 can always be undone.
 
 - Alpine 3.24 and PHP 8.4; dependencies installed against the real PHP
-  (no `--ignore-platform-reqs`); smaller image; graceful stop in 30 s.
+  (no `--ignore-platform-reqs`); tests, docs and sources left out of the
+  image; graceful stop in 30 s.
 - CI on every pull request: PHP 8.3 and 8.4, PostgreSQL 17 and MariaDB 11,
   the Docker image built for amd64 and arm64 and checked by updating the last
   release, stopping and restarting it. Releases are only pushed after the

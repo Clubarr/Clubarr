@@ -34,8 +34,9 @@ at a time.
 `alpine:3.20` has had no security updates since 1 April 2026, so nginx,
 OpenSSL and the PHP packages in the image were frozen.
 **Fix:** `alpine:3.24` with PHP 8.4 (Alpine's packages, amd64 and arm64; every
-extension was checked to exist on both architectures). Commit "Docker: Alpine
-3.24 and PHP 8.4, …".
+extension was checked to exist on both architectures). The image grows from
+50 to 54 MB (measured the same way in CI), the newer packages outweighing
+what is now left out. Commit "Docker: Alpine 3.24 and PHP 8.4, …".
 
 ### H2. Dependencies installed without checking the PHP they run on — Fixed
 The vendor stage used the `composer:2.8` image, whose PHP is not the
