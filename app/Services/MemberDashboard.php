@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AccountStatus;
+use App\Models\ExtensionRequest;
 use App\Models\ServerAccount;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -24,7 +25,7 @@ class MemberDashboard
 
     /**
      * @param  Collection<int, ServerAccount>  $accounts  the member's accounts with mediaServer loaded
-     * @return array{state: string, expires: ?string, daysLeft: ?int, servers: int, canAskForTime: bool, pausedUntil: ?string}
+     * @return array{state: string, expires: ?string, daysLeft: ?int, servers: int, canAskForTime: bool, extensionPending: bool, pausedUntil: ?string}
      */
     public function membership(User $member, Collection $accounts): array
     {
@@ -46,6 +47,7 @@ class MemberDashboard
             'daysLeft' => $days === null ? null : max(0, $days),
             'servers' => $active,
             'canAskForTime' => MemberRequests::canAskForTime($member),
+            'extensionPending' => ExtensionRequest::where('user_id', $member->id)->where('status', 'pending')->exists(),
             'pausedUntil' => $member->self_pause_until?->translatedFormat('j F Y'),
         ];
     }
@@ -54,7 +56,7 @@ class MemberDashboard
      * What needs the member's attention, most urgent first.
      *
      * @param  Collection<int, ServerAccount>  $accounts
-     * @param  array{state: string, daysLeft: ?int, canAskForTime: bool, pausedUntil: ?string}  $membership
+     * @param  array{state: string, daysLeft: ?int, canAskForTime: bool, extensionPending: bool, pausedUntil: ?string}  $membership
      * @return list<array{key: string, tone: string, params: array<string, string|int>, action: ?array{kind: string, url: string}}>
      */
     public function warnings(User $member, Collection $accounts, array $membership): array
@@ -67,7 +69,10 @@ class MemberDashboard
             $warnings[] = ['key' => $key, 'tone' => $tone, 'params' => $params, 'action' => $action];
         };
 
-        match ($membership['state']) {
+        // Already asked for more time: say it is waiting, rather than asking again.
+        $waiting = $membership['extensionPending'] && in_array($membership['state'], ['expired', 'ending'], true);
+        match ($waiting ? 'waiting' : $membership['state']) {
+            'waiting' => $add('extension_pending', 'info'),
             'expired' => $add('expired', 'fail', [], $askOrHelp),
             'ending' => $add('ending', 'warn', ['days' => (int) $membership['daysLeft']], $askOrHelp),
             'paused' => $add('paused', 'info', ['date' => (string) $membership['pausedUntil']], ['kind' => 'account', 'url' => route('filament.app.auth.profile')]),

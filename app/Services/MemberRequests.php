@@ -6,6 +6,8 @@ use App\Models\ExtensionRequest;
 use App\Models\User;
 use App\Notifications\MemberNote;
 use App\Support\MemberNotifications;
+use Closure;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use RuntimeException;
 use Throwable;
@@ -51,22 +53,27 @@ class MemberRequests
         if ($user->disabled_at === null) {
             app(AccessManager::class)->enableAll($user);
         }
-        self::tell($user, __('Your access is extended'), __('Good news: your access now lasts until :date.', ['date' => $user->access_expires_at->translatedFormat(__('j F Y'))]), MemberNotifications::MEMBERSHIP);
+        self::tell($user, fn () => __('Your access is extended'), fn () => __('Good news: your access now lasts until :date.', ['date' => $user->access_expires_at?->translatedFormat(__('j F Y'))]), MemberNotifications::MEMBERSHIP);
     }
 
     public function decline(ExtensionRequest $request, ?string $reason): void
     {
         $request->forceFill(['status' => 'declined', 'decided_by' => Auth::id(), 'decided_at' => now()])->save();
         Audit::log('extension.declined', $request->user);
-        self::tell($request->user, __('About your request for more time'), filled($reason) ? (string) $reason : __('Your access will not be extended this time.'), MemberNotifications::MEMBERSHIP);
+        self::tell($request->user, fn () => __('About your request for more time'), fn () => filled($reason) ? (string) $reason : __('Your access will not be extended this time.'), MemberNotifications::MEMBERSHIP);
     }
 
     /**
      * A plain-text note to a member by mail (when mail is set up), Discord and push, each only
      * when the member wants this kind of message there (MemberNotifications); never throws.
+     * Give the words as closures to have them written in the member's own language.
+     *
+     * @param  string|Closure(): string  $subject
+     * @param  string|Closure(): string  $text
      */
-    public static function tell(User $user, string $subject, string $text, string $event = MemberNotifications::SYSTEM): void
+    public static function tell(User $user, string|Closure $subject, string|Closure $text, string $event = MemberNotifications::SYSTEM): void
     {
+        [$subject, $text] = App::withLocale($user->preferredLocale() ?? App::getLocale(), fn () => [(string) value($subject), (string) value($text)]);
         // Also as a Discord message, for members who linked Discord.
         if (MemberNotifications::wants($user, $event, 'discord')) {
             app(DiscordSync::class)->tell($user, '**'.$subject."**\n".$text);

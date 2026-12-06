@@ -109,7 +109,7 @@ final class InactivityAutomation
                 $target->forceFill(['inactive_warned_at' => null])->saveQuietly();
             } elseif ($result['state'] === 'warn') {
                 $target->forceFill(['inactive_warned_at' => now()])->saveQuietly();
-                MemberRequests::tell($member, __('Access inactivity warning'), __('Your access to :target is due to pause from :date. Use the activity allowed by your club to keep your place.', [
+                MemberRequests::tell($member, fn () => __('Access inactivity warning'), fn () => __('Your access to :target is due to pause from :date. Use the activity allowed by your club to keep your place.', [
                     'target' => $account?->mediaServer->name ?? __('the club'), 'date' => Carbon::createFromTimestamp($result['due'])->format('j M Y, H:i T'),
                 ]), MemberNotifications::MEMBERSHIP);
                 $counts['warned']++;
@@ -137,7 +137,7 @@ final class InactivityAutomation
                 'server' => $account?->mediaServer->name, 'failed' => count($failed),
             ]);
             if ($paused) {
-                MemberRequests::tell($member, __('Your access is paused'), __('Your access to :target was paused after inactivity. You can ask for access again on the waiting list.', ['target' => $account?->mediaServer->name ?? __('the club')]), MemberNotifications::MEMBERSHIP);
+                MemberRequests::tell($member, fn () => __('Your access is paused'), fn () => __('Your access to :target was paused after inactivity. You can ask for access again on the waiting list.', ['target' => $account?->mediaServer->name ?? __('the club')]), MemberNotifications::MEMBERSHIP);
             }
 
             return $paused;

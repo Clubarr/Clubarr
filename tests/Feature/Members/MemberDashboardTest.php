@@ -7,6 +7,7 @@ use App\Enums\ServerType;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\MemberRequests;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -56,8 +57,7 @@ class MemberDashboardTest extends TestCase
             ->assertJsonPath('props.membership.expires', $member->access_expires_at->translatedFormat('j F Y'))
             ->assertJsonPath('props.warnings', [])
             // What the page had before stays.
-            ->assertJsonPath('props.accounts.0.status', 'active')
-            ->assertJsonPath('props.expired', false);
+            ->assertJsonPath('props.accounts.0.status', 'active');
     }
 
     public function test_a_membership_without_an_end_has_no_days(): void
@@ -104,6 +104,21 @@ class MemberDashboardTest extends TestCase
             ->assertJsonPath('props.warnings.0.key', 'ending')
             ->assertJsonPath('props.warnings.0.tone', 'warn')
             ->assertJsonPath('props.warnings.0.params.days', 5);
+    }
+
+    public function test_a_waiting_request_for_more_time_is_shown_instead_of_asking_again(): void
+    {
+        $member = $this->member('+5 days');
+        app(MemberRequests::class)->askForTime($member, null);
+        $this->actingAs($member);
+
+        $this->studio('/', 'MemberHome')
+            ->assertJsonPath('props.membership.state', 'ending')
+            ->assertJsonPath('props.membership.extensionPending', true)
+            ->assertJsonPath('props.membership.canAskForTime', false)
+            ->assertJsonPath('props.warnings.0.key', 'extension_pending')
+            ->assertJsonPath('props.warnings.0.tone', 'info')
+            ->assertJsonPath('props.warnings.0.action', null);
     }
 
     public function test_setup_to_finish_and_unavailable_servers_are_named(): void
@@ -170,6 +185,9 @@ class MemberDashboardTest extends TestCase
         $this->studio('/', 'MemberHome');
         $few = count(DB::getQueryLog());
 
+        // A new session: auth.session signs out a session whose user changes.
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
         $this->actingAs($this->member('+2 months', array_fill(0, 5, AccountStatus::Active)));
         DB::flushQueryLog();
         $this->studio('/', 'MemberHome');

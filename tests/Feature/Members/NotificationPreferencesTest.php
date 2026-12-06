@@ -117,6 +117,30 @@ class NotificationPreferencesTest extends TestCase
         $this->assertNotNull($this->anna->fresh()->expiry_warned_at);
     }
 
+    public function test_expiry_warning_reaches_a_member_who_only_wants_push(): void
+    {
+        MemberNotifications::save($this->anna, ['membership' => ['mail' => false, 'discord' => false]]);
+        $this->anna->forceFill(['access_expires_at' => now()->addDays(2)])->save();
+
+        $this->artisan('clubarr:check-access')->assertSuccessful();
+        Notification::assertNotSentTo($this->anna, AccessEndingSoon::class);
+        $this->assertSame(0, $this->discordMessages());
+        $this->assertSame(1, DB::table('push_messages')->where('user_id', $this->anna->id)->count());
+    }
+
+    public function test_messages_are_written_in_the_members_own_language(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'en']);
+        $this->anna->forceFill(['locale' => 'da'])->save();
+
+        MemberRequests::tell($this->anna->fresh(), fn () => __('Your access is extended'), fn () => __('Your access is paused'), MemberNotifications::MEMBERSHIP);
+        $danish = json_decode((string) file_get_contents(lang_path('da.json')), true);
+        $push = DB::table('push_messages')->where('user_id', $this->anna->id)->first();
+        $this->assertSame($danish['Your access is extended'], $push->title);
+        $this->assertSame($danish['Your access is paused'], $push->body);
+        $this->assertSame('en', app()->getLocale());
+    }
+
     public function test_security_mails_ignore_preferences(): void
     {
         MemberNotifications::save($this->anna, array_fill_keys(MemberNotifications::EVENTS, ['mail' => false, 'discord' => false, 'push' => false]));

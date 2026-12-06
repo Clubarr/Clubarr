@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Notifications\InvitationUsed;
 use App\Notifications\Welcome;
+use App\Support\MemberNotifications;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -132,7 +133,8 @@ class Redeemer
     private function tellCreator(Invitation $invitation, User $user): void
     {
         $creator = $invitation->creator;
-        if ($creator === null || $creator->id === $user->id || $creator->disabled_at !== null || app(SiteSettings::class)->get('mail_enabled') !== '1') {
+        if ($creator === null || $creator->id === $user->id || $creator->disabled_at !== null || app(SiteSettings::class)->get('mail_enabled') !== '1'
+            || (! $creator->is_admin && ! MemberNotifications::wants($creator, MemberNotifications::ACCESS, 'mail'))) {
             return;
         }
         try {

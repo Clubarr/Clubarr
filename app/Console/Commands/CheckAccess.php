@@ -14,8 +14,11 @@ use App\Services\DiscordSync;
 use App\Services\MemberRequests;
 use App\Services\SelfService;
 use App\Services\SiteSettings;
+use App\Services\WebPush;
 use App\Support\MemberNotifications;
+use Closure;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -39,10 +42,8 @@ class CheckAccess extends Command
                 if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'mail')) {
                     $this->send($user, new AccessEndingSoon);
                 }
-                if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'discord')) {
-                    $discord->tell($user, __('Your access to :site ends on :date. Want to keep watching? Ask the person who invited you.',
-                        ['site' => app(SiteSettings::class)->get('site_name'), 'date' => $user->access_expires_at?->translatedFormat(__('j F Y'))]));
-                }
+                $this->tellElsewhere($user, $discord, fn () => __('Your access ends soon'), fn () => __('Your access to :site ends on :date. Want to keep watching? Ask the person who invited you.',
+                    ['site' => app(SiteSettings::class)->get('site_name'), 'date' => $user->access_expires_at?->translatedFormat(__('j F Y'))]));
                 $user->forceFill(['expiry_warned_at' => now()])->saveQuietly();
             });
 
@@ -50,7 +51,7 @@ class CheckAccess extends Command
         MovieNight::with('attendees')->where('reminded', false)->whereBetween('starts_at', [now(), now()->addHours(2)])->each(function (MovieNight $night) {
             $night->forceFill(['reminded' => true])->save();
             foreach ($night->attendees as $member) {
-                MemberRequests::tell($member, __('Movie night soon: :title', ['title' => $night->title]), __('It starts :time.', ['time' => $night->starts_at->translatedFormat(__('l j F, H:i'))]).($night->note ? "\n\n".$night->note : ''), MemberNotifications::OPERATIONS);
+                MemberRequests::tell($member, fn () => __('Movie night soon: :title', ['title' => $night->title]), fn () => __('It starts :time.', ['time' => $night->starts_at->translatedFormat(__('l j F, H:i'))]).($night->note ? "\n\n".$night->note : ''), MemberNotifications::OPERATIONS);
             }
         });
 
@@ -68,9 +69,7 @@ class CheckAccess extends Command
                     if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'mail')) {
                         $this->send($user, new AccessEnded);
                     }
-                    if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'discord')) {
-                        $discord->tell($user, __('Your access to :site has ended', ['site' => app(SiteSettings::class)->get('site_name')]).'.');
-                    }
+                    $this->tellElsewhere($user, $discord, fn () => __('Your access has ended'), fn () => __('Your access to :site has ended', ['site' => app(SiteSettings::class)->get('site_name')]).'.');
                 }
                 $ended++;
             });
@@ -86,6 +85,24 @@ class CheckAccess extends Command
         $this->info('Access checked; '.$ended.' ended.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The membership message by Discord and push, as the member chose, in their own language
+     * (the mail goes as a notification, which follows their language by itself).
+     *
+     * @param  Closure(): string  $subject
+     * @param  Closure(): string  $text
+     */
+    private function tellElsewhere(User $user, DiscordSync $discord, Closure $subject, Closure $text): void
+    {
+        [$subject, $text] = App::withLocale($user->preferredLocale() ?? App::getLocale(), fn () => [$subject(), $text()]);
+        if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'discord')) {
+            $discord->tell($user, $text);
+        }
+        if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'push')) {
+            app(WebPush::class)->tell($user, $subject, $text);
+        }
     }
 
     private function send(User $user, object $notification): void

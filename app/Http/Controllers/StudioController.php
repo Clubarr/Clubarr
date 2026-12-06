@@ -87,8 +87,6 @@ class StudioController
             'fresh' => Inertia::defer(fn () => $dashboard->fresh($member), group: 'discover'),
             'upcoming' => Inertia::defer(fn () => $dashboard->upcoming($member), group: 'discover'),
             'accounts' => $accounts,
-            'expires' => $member->access_expires_at?->translatedFormat('j M Y'),
-            'expired' => $member->hasAccessExpired(),
             'requestQuota' => $requestAccess ? [
                 'limit' => $member->request_limit, 'remaining' => $requests->remaining($member),
                 'canSubmit' => $canWatch && $serverAccounts->contains('status', AccountStatus::Active),

@@ -11,12 +11,12 @@ import MxStatus from '../components/member/MxStatus.vue';
 import MxTicket from '../components/member/MxTicket.vue';
 import ServerTile from '../components/member/ServerTile.vue';
 import TitleRail from '../components/member/TitleRail.vue';
-import { mark, t, tc } from '../support/i18n.js';
+import { locale, mark, t, tc } from '../support/i18n.js';
 import { requestStatus } from '../support/requestStatus.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
-    accounts: Array, expires: String, expired: Boolean, membership: Object, warnings: Array,
+    accounts: Array, membership: Object, warnings: Array,
     announcements: Array, maintenance: Array, readyRequests: Number, requestQuota: Object,
     recentRequests: Array, resume: Array, stats: Object, fresh: Array, upcoming: Array,
 });
@@ -31,26 +31,28 @@ const ticket = computed(() => {
     if (state === 'expired') return { tone: 'fail', title: t('Your access has ended'), body: m.value.expires ? t('It ended on :date.', { date: m.value.expires }) : null };
     if (state === 'paused') return { tone: 'muted', title: t('Your access is paused'), body: m.value.pausedUntil ? t('It starts again on :date.', { date: m.value.pausedUntil }) : null };
     if (state === 'none') return { tone: 'muted', title: t('You are not on a server yet'), body: t('Open your invitation link, or ask the club for one.') };
-    if (state === 'unlimited') return { tone: 'accent', title: t('Member of :site', { site: props.site?.name ?? '' }), body: t('Your membership has no end date.'), stub: m.value.servers, stubLabel: tc('{1} server|[0,*] servers', m.value.servers) };
+    const servers = m.value.servers > 0 ? tc('{1} You can watch on one server.|[2,*] You can watch on :count servers.', m.value.servers) : t('None of your servers is ready to watch yet.');
+    if (state === 'unlimited') return { tone: 'accent', title: t('Member of :site', { site: props.site?.name ?? '' }), body: `${t('Your membership has no end date.')} ${servers}`, stub: m.value.servers || null, stubLabel: tc('{1} server|[2,*] servers', m.value.servers) };
     return {
         tone: state === 'ending' ? 'warn' : 'accent',
         title: t('Member until :date', { date: m.value.expires }),
-        body: tc('{1} You can watch on one server.|[0,*] You can watch on :count servers.', m.value.servers),
+        body: servers,
         stub: m.value.daysLeft,
-        stubLabel: tc('{1} day left|[0,*] days left', m.value.daysLeft ?? 0),
+        stubLabel: tc('{0} last day|{1} day left|[2,*] days left', m.value.daysLeft ?? 0),
     };
 });
 
 const WARNINGS = {
     expired: () => [t('Your access has ended'), t('Ask for more time to keep watching.')],
-    ending: w => [tc('{1} Your access ends tomorrow|[0,*] Your access ends in :count days', w.params.days), t('Ask for more time before it ends.')],
+    ending: w => [tc('{0} Your access ends today|{1} Your access ends tomorrow|[2,*] Your access ends in :count days', w.params.days), t('Ask for more time before it ends.')],
+    extension_pending: () => [t('Your request for more time is waiting'), t('The club will answer soon. You can keep watching until then.')],
     paused: w => [t('Your access is paused until :date', { date: w.params.date }), null],
     no_servers: () => [t('No media server yet'), t('When your invitation is used, your servers show up here.')],
     setup: w => [t('Finish setting up :server', { server: w.params.server }), t('One step is left before you can watch.')],
     unavailable: w => [t(':server is unavailable right now', { server: w.params.server }), t('The club is working on it. Try again later.')],
 };
 const ACTIONS = { ask_time: mark('Ask for more time'), help: mark('Contact the club'), account: mark('My account'), setup: mark('Finish setup') };
-const notices = computed(() => props.warnings.map(warning => {
+const notices = computed(() => props.warnings.filter(warning => !['expired', 'paused'].includes(warning.key)).map(warning => {
     const [title, body] = (WARNINGS[warning.key] ?? (() => [warning.key, null]))(warning);
     return { ...warning, title, body, actionLabel: warning.action ? t(ACTIONS[warning.action.kind] ?? mark('Open')) : null };
 }));
@@ -102,7 +104,7 @@ const quotaText = computed(() => {
             <MxNotice v-for="notice in notices" :key="notice.key + (notice.params.server ?? '')" :tone="notice.tone" :title="notice.title">
                 <p v-if="notice.body">{{ notice.body }}</p>
                 <template v-if="notice.action" #actions>
-                    <a class="mx-btn mx-btn-small" :href="notice.action.url">{{ notice.actionLabel }}</a>
+                    <Link class="mx-btn mx-btn-small" :href="notice.action.url">{{ notice.actionLabel }}</Link>
                 </template>
             </MxNotice>
             <MxNotice v-if="readyRequests" tone="ok" :title="tc('{1} A request is ready to watch|[2,*] :count requests are ready to watch', readyRequests)">
@@ -180,8 +182,8 @@ const quotaText = computed(() => {
                     <Deferred data="stats">
                         <template #fallback><MxSkeleton :lines="2" /></template>
                         <dl v-if="stats" class="mx-facts">
-                            <div><dt>{{ t('Hours watched') }}</dt><dd>{{ stats.hours30.toLocaleString() }}</dd></div>
-                            <div><dt>{{ t('Plays') }}</dt><dd>{{ stats.plays30.toLocaleString() }}</dd></div>
+                            <div><dt>{{ t('Hours watched') }}</dt><dd>{{ stats.hours30.toLocaleString(locale()) }}</dd></div>
+                            <div><dt>{{ t('Plays') }}</dt><dd>{{ stats.plays30.toLocaleString(locale()) }}</dd></div>
                             <div v-if="stats.top" style="grid-column: 1 / -1"><dt>{{ t('Most watched this year') }}</dt><dd>{{ stats.top }}</dd></div>
                         </dl>
                         <p v-else class="mx-muted mx-small">{{ t('Your watch time shows here once the club shares it.') }}</p>
