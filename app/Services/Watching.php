@@ -493,12 +493,7 @@ class Watching
         if (! is_string($path) || ! $this->enabled()) {
             return null;
         }
-        $image = Cache::remember('clubarr:poster:'.$key, 86400, function () use ($path) {
-            $found = $this->tracearr->poster($path);
 
-            return $found ? ['type' => $found['type'], 'body' => base64_encode($found['body'])] : false;
-        });
-
-        return is_array($image) ? ['type' => $image['type'], 'body' => base64_decode($image['body'])] : null;
+        return PosterCache::remember('clubarr:poster:'.$key, 86400, fn () => $this->tracearr->poster($path) ?: null);
     }
 }
