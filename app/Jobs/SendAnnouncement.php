@@ -9,6 +9,7 @@ use App\Services\DiscordSync;
 use App\Services\SendLease;
 use App\Services\SiteMail;
 use App\Services\SiteSettings;
+use App\Support\MemberNotifications;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -56,7 +57,7 @@ class SendAnnouncement implements ShouldQueue
                 /** @var iterable<User> $users */
                 foreach ($users as $user) {
                     $mailed = $discorded = 0;
-                    if ($mail) {
+                    if ($mail && MemberNotifications::wants($user, MemberNotifications::SYSTEM, 'mail')) {
                         try {
                             $user->notify(new MemberMessage($announcement));
                             $mailed = 1;
@@ -64,7 +65,7 @@ class SendAnnouncement implements ShouldQueue
                             Log::info('Clubarr: message '.$announcement->id.' not mailed to user '.$user->id.': '.class_basename($e));
                         }
                     }
-                    if ($announcement->by_discord && $user->discord_id !== null && $discord->enabled()) {
+                    if ($announcement->by_discord && $user->discord_id !== null && $discord->enabled() && MemberNotifications::wants($user, MemberNotifications::SYSTEM, 'discord')) {
                         $discord->tell($user, '**'.$announcement->title."**\n".$announcement->body);
                         $discorded = 1;
                     }

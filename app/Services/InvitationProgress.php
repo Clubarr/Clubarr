@@ -9,6 +9,7 @@ use App\Models\InvitationProgress as Progress;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Support\MemberNotifications;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Throwable;
@@ -122,9 +123,9 @@ class InvitationProgress
         if ($state['step'] !== 'waiting' || $row->user === null || ($row->reminded_at?->gt(now()->subDay()) ?? false)) {
             return false;
         }
-        MemberRequests::tell($row->user, __('One step left'), __('You are almost in. Still to do: :what. Open your page to finish: :url', [
+        MemberRequests::tell($row->user, fn () => __('One step left'), fn () => __('You are almost in. Still to do: :what. Open your page to finish: :url', [
             'what' => implode('; ', $state['waiting']), 'url' => route('filament.app.studio.access'),
-        ]));
+        ]), MemberNotifications::ACCESS);
         $row->forceFill(['reminded_at' => now()])->save();
         Audit::log('invitation.reminded_step', $row->invitation, ['user' => $row->user->email]);
 

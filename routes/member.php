@@ -42,6 +42,8 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::post('/profile/actions/{action}', [MemberProfileController::class, 'action'])
             ->whereIn('action', ['update', 'sessions', 'preferences', 'delete', 'family', 'remove-family', 'pause', 'resume', 'move'])
             ->middleware('throttle:10,1,member-profile')->name('profile.action');
+        Route::post('/profile/notifications', [MemberProfileController::class, 'notifications'])->middleware('throttle:20,1,member-notifications')->name('profile.notifications');
+        Route::post('/profile/locale', [MemberProfileController::class, 'locale'])->middleware('throttle:10,1,member-locale')->name('profile.locale');
         Route::prefix('profile/two-factor')->name('profile.two-factor.')->middleware('throttle:10,1,member-two-factor')->group(function () {
             Route::post('/start', [MemberTwoFactorController::class, 'start'])->name('start');
             Route::post('/enable', [MemberTwoFactorController::class, 'enable'])->name('enable');
@@ -56,6 +58,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::post('/my-access/extension', [MemberAccessController::class, 'extension'])->middleware('throttle:5,60,studio-access-extension')->name('studio.access.extension');
         Route::post('/my-access/events/{night}', [MemberAccessController::class, 'attendance'])->middleware('throttle:20,1,studio-access-attendance')->name('studio.access.attendance');
         Route::get('/get-started', [MemberStartController::class, 'show'])->name('studio.start');
+        Route::post('/get-started/progress', [MemberStartController::class, 'progress'])->middleware('throttle:30,1,studio-start-progress')->name('studio.start.progress');
         Route::get('/invite', [MemberInvitationsController::class, 'show'])->name('studio.invite');
         Route::post('/invite', [MemberInvitationsController::class, 'store'])->middleware('throttle:5,1,studio-member-invite')->name('studio.invite.store');
         Route::get('/my-devices', [MemberDevicesController::class, 'show'])->name('studio.devices');
@@ -80,6 +83,8 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::get('/requests/submissions/{key}', [MediaRequestsController::class, 'submission'])->where('key', '[a-f0-9]{32}')
             ->middleware('throttle:30,1,studio-request-submissions')->name('studio.requests.submission');
         Route::get('/requests/quote', [MediaRequestsController::class, 'quoteRequest'])->middleware('throttle:30,1')->name('studio.requests.quote');
+        Route::get('/requests/title/{type}/{id}', [MediaRequestsController::class, 'title'])->where('type', 'movie|tv')->where('id', '[0-9]{1,9}')
+            ->middleware('throttle:30,1')->name('studio.requests.title');
         Route::post('/requests/{mediaRequest}/read', [MediaRequestsController::class, 'read'])->whereNumber('mediaRequest')->middleware('throttle:30,1')->name('studio.requests.read');
         Route::get('/requests/{mediaRequest}/watch', [MediaRequestsController::class, 'watch'])->whereNumber('mediaRequest')->middleware('throttle:20,1')->name('studio.requests.watch');
         Route::post('/requests', [MediaRequestsController::class, 'storeRequest'])->middleware('throttle:20,60')->name('studio.requests.store');

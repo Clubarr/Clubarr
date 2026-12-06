@@ -316,7 +316,7 @@ class Requests
         if (! $includeSeerr || $this->seerr === null || ! in_array($destination, ['all', 'seerr'], true)) {
             return $direct;
         }
-        $mine = $user->mediaRequests()->whereNull('arr_title_id')->latest('created_at')->limit($limit)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
+        $mine = $user->mediaRequests()->whereNull('arr_title_id')->whereNull('wish_id')->latest('created_at')->limit($limit)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
         try {
             $rows = $this->seerr->requestsOf($this->seerrUser($user), $limit);
             foreach ($rows as $index => &$row) {
@@ -326,7 +326,13 @@ class Requests
             }
             unset($row);
         } catch (MediaServerException) {
-            return $direct;
+            // Seerr isn't answering: the member's requests are still theirs. Show what Clubarr saved,
+            // marked stale, with the status unknown (only Seerr knows it), never an empty list.
+            $rows = $mine->values()->map(fn (MediaRequest $request) => [
+                'type' => $request->type, 'tmdb' => (int) $request->tmdb_id, 'title' => $request->title,
+                'date' => $request->created_at->toIso8601String(), 'status' => 'unknown',
+                'key' => 'saved-'.$request->id, 'server' => 'Seerr', 'stale' => true,
+            ])->all();
         }
 
         return collect([...$direct, ...$rows])->sortByDesc('date')->take($limit)->values()->all();
@@ -360,6 +366,7 @@ class Requests
 
         return [
             'key' => 'arr-'.$request->id, 'anchor' => 'request-'.$request->id, 'title' => $request->title, 'status' => $status,
+            'type' => $request->type, 'tmdb' => (int) $request->arr_title_id,
             'server' => $account?->mediaServer->name ?? $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
             'cost' => $request->cost, 'fulfilled' => $request->fulfilled_units, 'refund' => $request->refunded_units,
             'playable' => count($playable), 'episodes' => $episodes,

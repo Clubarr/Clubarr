@@ -1,10 +1,17 @@
 <script setup>
 import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowUpRight, Clapperboard, Play } from 'lucide-vue-next';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { ArrowUpRight, KeyRound, Play, Server } from 'lucide-vue-next';
+import { computed, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import AccessHighlights from '../components/AccessHighlights.vue';
+import MxDialog from '../components/member/MxDialog.vue';
+import MxEmpty from '../components/member/MxEmpty.vue';
+import MxNotice from '../components/member/MxNotice.vue';
+import MxSection from '../components/member/MxSection.vue';
+import MxSkeleton from '../components/member/MxSkeleton.vue';
+import MxStatus from '../components/member/MxStatus.vue';
 import { focusFragment } from '../support/focusFragment.js';
+import { t } from '../support/i18n.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, summary: Object, expired: Boolean,
@@ -12,7 +19,7 @@ const props = defineProps({
     extensionPending: Boolean, helpText: String, highlights: Object,
 });
 const page = usePage();
-const dialog = ref(null);
+const dialogOpen = ref(false);
 const mode = ref('');
 const selected = ref(null);
 const password = useForm({ password: '', password_confirmation: '' });
@@ -20,27 +27,26 @@ const link = useForm({ server: null, username: '', password: '' });
 const extension = useForm({ note: '' });
 const form = computed(() => ({ password, link, extension })[mode.value]);
 const title = computed(() => ({
-    password: `New password for ${selected.value?.name}`,
-    link: 'Link an existing server account',
-    extension: 'Ask for more time',
-})[mode.value]);
+    password: t('New password for :name', { name: selected.value?.name }),
+    link: t('Link an existing server account'),
+    extension: t('Ask for more time'),
+})[mode.value] ?? '');
 const renew = useForm({});
 const check = useForm({});
 onMounted(() => focusFragment(/^server-\d+$/));
 
-async function open(which, account = null) {
+function open(which, account = null) {
     selected.value = account;
     mode.value = which;
     form.value.reset();
     form.value.clearErrors();
-    await nextTick();
-    dialog.value.showModal();
+    dialogOpen.value = true;
 }
 function save() {
     const url = { password: selected.value?.password.url, link: props.linkUrl, extension: props.extensionUrl }[mode.value];
     form.value.post(url, {
         preserveScroll: true,
-        onSuccess: () => { form.value.reset(); dialog.value.close(); },
+        onSuccess: () => { form.value.reset(); dialogOpen.value = false; },
     });
 }
 function changePassword(account) {
@@ -50,108 +56,115 @@ function changePassword(account) {
         open('password', account);
     }
 }
+const statusOf = account => ({ active: 'active', pending: 'pending' }[account.status] ?? 'inactive');
 function attendance(event) {
     router.post(event.url, { coming: !event.coming }, { preserveScroll: true });
 }
 </script>
 
 <template>
-    <AppShell title="My access" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <div>
-                <h1>My access</h1>
-                <p v-if="summary.ends" class="expiry">{{ expired ? 'Access ended' : 'Access ends' }} {{ summary.ends }}</p>
+    <AppShell :title="t('My access')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <header class="mx-head">
+            <div class="mx-head-text">
+                <h1>{{ t('My access') }}</h1>
+                <p v-if="summary.ends" class="acc-expiry"><MxStatus v-if="expired" status="expired" />{{ expired ? t('Access ended') : t('Access ends') }} {{ summary.ends }}</p>
             </div>
-            <div class="row-actions">
-                <a class="button secondary" :href="urls.join">Enter invitation code</a>
-                <button v-if="linkable.length" class="button secondary" type="button" @click="open('link')">Link an existing account</button>
-                <button v-if="extensionUrl" class="button secondary" type="button" @click="open('extension')">Ask for more time</button>
+            <div class="mx-head-actions">
+                <a class="mx-btn" :href="urls.join">{{ t('Enter invitation code') }}</a>
+                <button v-if="linkable.length" class="mx-btn" type="button" @click="open('link')">{{ t('Link an existing account') }}</button>
+                <button v-if="extensionUrl" class="mx-btn" type="button" @click="open('extension')">{{ t('Ask for more time') }}</button>
             </div>
         </header>
-        <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
-        <p v-if="renew.errors.access" class="surface section request-error" role="alert">{{ renew.errors.access }}</p>
-        <p v-if="extensionPending" class="muted">Your request for more time is awaiting a decision.</p>
-        <article v-for="announcement in announcements" :key="announcement.id" class="surface section notice">
-            <h2>{{ announcement.title }}</h2><p>{{ announcement.body }}</p>
-        </article>
-        <section>
-            <div class="section-heading"><h2>Your servers</h2></div>
-            <div v-if="accounts.length" class="member-grid">
-                <article v-for="account in accounts" :id="`server-${account.id}`" :key="account.id" class="surface member-card" tabindex="-1">
-                    <div class="server-mark"><Clapperboard :size="22" /></div>
-                    <div>
-                        <span class="muted">{{ account.type }}</span>
-                        <h3>{{ account.name }}</h3>
+        <MxNotice v-if="page.flash.notice" tone="ok" :title="page.flash.notice" role="status" />
+        <MxNotice v-if="renew.errors.access" tone="fail" :title="renew.errors.access" />
+        <MxNotice v-if="extensionPending" tone="info" :title="t('Your request for more time is awaiting a decision.')" />
+        <MxNotice v-for="announcement in announcements" :key="announcement.id" tone="info" :title="announcement.title">{{ announcement.body }}</MxNotice>
+
+        <MxSection :title="t('Your servers')">
+            <div v-if="accounts.length" class="mx-grid acc-grid">
+                <article v-for="account in accounts" :id="`server-${account.id}`" :key="account.id" class="mx-card acc-card" :class="`is-${account.status}`" tabindex="-1">
+                    <div class="acc-head">
+                        <div class="acc-name">
+                            <h3>{{ account.name }}</h3>
+                            <span class="mx-muted mx-small">{{ account.type }}</span>
+                        </div>
+                        <MxStatus :status="statusOf(account)" :label="account.label" />
                     </div>
-                    <span class="pill" :class="{ good: account.status === 'active', caution: account.status === 'pending' }">{{ account.label }}</span>
-                    <Link v-if="account.returnUrl" class="text-link" :href="account.returnUrl">Request access again</Link>
-                    <dl v-if="account.status === 'active'" class="access-details">
-                        <dt v-if="account.username">User name</dt><dd v-if="account.username">{{ account.username }}</dd>
-                        <dt>Libraries</dt><dd>{{ account.libraries === null ? 'All' : (account.libraries.join(', ') || 'Unavailable') }}</dd>
+                    <Link v-if="account.returnUrl" class="mx-link" :href="account.returnUrl">{{ t('Request access again') }}</Link>
+                    <dl v-if="account.status === 'active'" class="mx-facts">
+                        <div v-if="account.username"><dt>{{ t('User name') }}</dt><dd>{{ account.username }}</dd></div>
+                        <div><dt>{{ t('Libraries') }}</dt><dd>{{ account.libraries === null ? t('All') : (account.libraries.join(', ') || t('Unavailable')) }}</dd></div>
                     </dl>
-                    <p v-if="account.plex" class="muted">Accept the invitation in Plex to finish setting up access.</p>
-                    <p v-if="account.status === 'pending' && account.lastCheck" class="muted">Last checked {{ account.lastCheck }}</p>
-                    <p v-if="account.status === 'disabled'" class="muted">This account is paused. Contact the person who invited you.</p>
-                    <div class="inline">
-                        <a v-if="account.watch" class="button primary" :href="account.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" /> Watch now</a>
-                        <a v-if="account.claim" class="button primary" :href="account.claim" target="_blank" rel="noopener noreferrer">Finish setup <ArrowUpRight :size="16" /></a>
-                        <a v-if="account.plex" class="button secondary" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">Open Plex invitations <ArrowUpRight :size="16" /></a>
-                        <button v-if="account.renew" class="button secondary" type="button" :disabled="renew.processing" @click="renew.post(account.renew, { preserveScroll: true })">Get a new link</button>
-                        <button v-if="account.checkUrl" class="button secondary" type="button" :disabled="check.processing" @click="check.post(account.checkUrl, { preserveScroll: true })">Check access again</button>
-                        <a v-if="account.status !== 'active'" class="button secondary" :href="account.helpUrl">Get help</a>
-                        <button v-if="account.password" class="button secondary" type="button" :disabled="renew.processing" @click="changePassword(account)">New password</button>
+                    <p v-if="account.plex" class="acc-note">{{ t('Accept the invitation in Plex to finish setting up access.') }}</p>
+                    <p v-if="account.status === 'pending' && account.lastCheck" class="mx-muted mx-small">{{ t('Last checked :when', { when: account.lastCheck }) }}</p>
+                    <p v-if="account.status === 'disabled'" class="acc-note">{{ t('This account is paused. Contact the person who invited you.') }}</p>
+                    <div class="acc-actions">
+                        <a v-if="account.watch" class="mx-btn mx-btn-primary" :href="account.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" aria-hidden="true" />{{ t('Watch now') }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                        <a v-if="account.claim" class="mx-btn mx-btn-primary" :href="account.claim" target="_blank" rel="noopener noreferrer">{{ t('Finish setup') }}<ArrowUpRight :size="16" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                        <a v-if="account.plex" class="mx-btn" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">{{ t('Open Plex invitations') }}<ArrowUpRight :size="16" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                        <button v-if="account.renew" class="mx-btn" type="button" :disabled="renew.processing" @click="renew.post(account.renew, { preserveScroll: true })">{{ t('Get a new link') }}</button>
+                        <button v-if="account.checkUrl" class="mx-btn" type="button" :disabled="check.processing" @click="check.post(account.checkUrl, { preserveScroll: true })">{{ t('Check access again') }}</button>
+                        <a v-if="account.status !== 'active'" class="mx-btn" :href="account.helpUrl">{{ t('Get help') }}</a>
+                        <button v-if="account.password" class="mx-btn" type="button" :disabled="renew.processing" @click="changePassword(account)"><KeyRound :size="16" aria-hidden="true" />{{ t('New password') }}</button>
                     </div>
                 </article>
             </div>
-            <div v-else class="surface section">
-                <h3>No media access yet</h3>
-                <p class="muted">Open the invitation you received, or enter its code above.</p>
-            </div>
-        </section>
+            <MxEmpty v-else :icon="Server" :title="t('No media access yet')" :body="t('Open the invitation you received, or enter its code above.')" />
+        </MxSection>
 
-        <section v-if="summary.groups.length || summary.requests !== null || urls.inviteFriend || urls.devices" class="surface section">
-            <h2>Membership</h2>
-            <dl class="access-details">
-                <dt v-if="summary.groups.length">Groups</dt><dd v-if="summary.groups.length">{{ summary.groups.join(', ') }}</dd>
-                <dt v-if="summary.requests !== null">Requests</dt><dd v-if="summary.requests !== null">{{ summary.requests }}</dd>
-                <dt v-if="summary.invites !== null">Friend invitations left</dt><dd v-if="summary.invites !== null">{{ summary.invites }}</dd>
-            </dl>
-            <div class="inline">
-                <Link v-if="urls.inviteFriend" class="text-link" :href="urls.inviteFriend">Invite a friend</Link>
-                <Link v-if="urls.devices" class="text-link" :href="urls.devices">My devices</Link>
+        <MxSection v-if="summary.groups.length || summary.requests !== null || urls.inviteFriend || urls.devices" :title="t('Membership')">
+            <div class="mx-card acc-member">
+                <dl class="mx-facts">
+                    <div v-if="summary.groups.length"><dt>{{ t('Groups') }}</dt><dd>{{ summary.groups.join(', ') }}</dd></div>
+                    <div v-if="summary.requests !== null"><dt>{{ t('Requests') }}</dt><dd>{{ summary.requests }}</dd></div>
+                    <div v-if="summary.invites !== null"><dt>{{ t('Friend invitations left') }}</dt><dd>{{ summary.invites }}</dd></div>
+                </dl>
+                <div v-if="urls.inviteFriend || urls.devices" class="acc-actions">
+                    <Link v-if="urls.inviteFriend" class="mx-btn mx-btn-quiet" :href="urls.inviteFriend">{{ t('Invite a friend') }}</Link>
+                    <Link v-if="urls.devices" class="mx-btn mx-btn-quiet" :href="urls.devices">{{ t('My devices') }}</Link>
+                </div>
             </div>
-        </section>
+        </MxSection>
 
         <Deferred data="highlights">
-            <template #fallback><p class="muted" role="status">Loading member activity…</p></template>
+            <template #fallback><MxSkeleton :lines="4" :label="t('Loading member activity…')" /></template>
             <AccessHighlights :data="highlights" :urls="urls" @attendance="attendance" />
         </Deferred>
-        <section v-if="helpText" class="surface section notice"><h2>Getting started</h2><p>{{ helpText }}</p></section>
+        <MxNotice v-if="helpText" tone="info" :title="t('Getting started')">{{ helpText }}</MxNotice>
 
-        <dialog ref="dialog" class="surface editor" aria-labelledby="access-dialog-title">
-            <form v-if="form" @submit.prevent="save">
-                <h2 id="access-dialog-title">{{ title }}</h2>
+        <MxDialog :open="dialogOpen" :title="title" @close="dialogOpen = false">
+            <form v-if="form" id="access-form" class="mx-form acc-form" @submit.prevent="save">
                 <template v-if="mode === 'password'">
-                    <label>New password<input v-model="password.password" type="password" minlength="10" autocomplete="new-password" required></label>
-                    <label>Password again<input v-model="password.password_confirmation" type="password" autocomplete="new-password" required></label>
+                    <label class="mx-field"><span>{{ t('New password') }}</span><input v-model="password.password" class="mx-input" type="password" minlength="10" autocomplete="new-password" required></label>
+                    <label class="mx-field"><span>{{ t('Password again') }}</span><input v-model="password.password_confirmation" class="mx-input" type="password" autocomplete="new-password" required></label>
                 </template>
                 <template v-else-if="mode === 'link'">
-                    <label>Server<select v-model="link.server" required><option :value="null" disabled>Choose a server</option><option v-for="server in linkable" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
-                    <label>User name on the server<input v-model="link.username" maxlength="100" required></label>
-                    <label>Password on the server<input v-model="link.password" type="password" maxlength="200" autocomplete="current-password" required></label>
+                    <label class="mx-field"><span>{{ t('Server') }}</span><select v-model="link.server" required><option :value="null" disabled>{{ t('Choose a server') }}</option><option v-for="server in linkable" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
+                    <label class="mx-field"><span>{{ t('User name on the server') }}</span><input v-model="link.username" class="mx-input" maxlength="100" required></label>
+                    <label class="mx-field"><span>{{ t('Password on the server') }}</span><input v-model="link.password" class="mx-input" type="password" maxlength="200" autocomplete="current-password" required></label>
                 </template>
-                <label v-else>Note (optional)<textarea v-model="extension.note" rows="3" maxlength="1000"></textarea></label>
-                <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
-                <div class="dialog-actions">
-                    <button class="button secondary" type="button" @click="dialog.close()">Cancel</button>
-                    <button class="button primary" :disabled="form.processing">{{ mode === 'extension' ? 'Send request' : 'Save' }}</button>
-                </div>
+                <label v-else class="mx-field"><span>{{ t('Note (optional)') }}</span><textarea v-model="extension.note" rows="3" maxlength="1000"></textarea></label>
+                <ul v-if="form.hasErrors" class="mx-error" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
             </form>
-        </dialog>
+            <template #actions>
+                <button type="button" class="mx-btn" @click="dialogOpen = false">{{ t('Cancel') }}</button>
+                <button v-if="form" class="mx-btn mx-btn-primary" type="submit" form="access-form" :disabled="form.processing">{{ mode === 'extension' ? t('Send request') : t('Save') }}</button>
+            </template>
+        </MxDialog>
     </AppShell>
 </template>
 
 <style scoped>
-.member-card { scroll-margin-top: 1rem; }
-.member-card:focus, .member-card:target { outline: 2px solid var(--accent); outline-offset: 3px; }
+.acc-expiry { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.acc-grid { --mx-col: 22rem; }
+.acc-card { display: grid; gap: .8rem; align-content: start; scroll-margin-top: 1rem; }
+.acc-card:focus, .acc-card:target { outline: 2px solid var(--mx-accent); outline-offset: 3px; }
+.acc-card.is-disabled { background: var(--mx-raised); }
+.acc-card p, .acc-card h3 { margin: 0; }
+.acc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.acc-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.acc-note { color: var(--mx-text); }
+.acc-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.acc-member { display: grid; gap: 1rem; }
+.acc-form { max-width: none; }
 </style>

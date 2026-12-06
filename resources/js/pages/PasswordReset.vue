@@ -1,6 +1,8 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
+import MxNotice from '../components/member/MxNotice.vue';
 import PublicShell from '../components/PublicShell.vue';
+import { t } from '../support/i18n.js';
 
 const props = defineProps({ storeUrl: String, loginUrl: String, resetting: Boolean });
 const page = usePage();
@@ -12,17 +14,30 @@ function submit() {
 </script>
 
 <template>
-    <PublicShell :title="resetting ? 'Choose a new password' : 'Reset your password'">
-        <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
-        <form v-else class="public-form" @submit.prevent="submit">
+    <PublicShell :title="resetting ? t('Choose a new password') : t('Reset your password')">
+        <div aria-live="polite"><MxNotice v-if="page.flash.notice" tone="ok">{{ page.flash.notice }}</MxNotice></div>
+        <form v-if="!page.flash.notice" class="mx-form" @submit.prevent="submit">
             <template v-if="resetting">
-                <label>New password<input v-model="form.password" type="password" minlength="10" autocomplete="new-password" required></label>
-                <label>Confirm password<input v-model="form.password_confirmation" type="password" minlength="10" autocomplete="new-password" required></label>
+                <div class="mx-field">
+                    <label for="reset-password">{{ t('New password') }}</label>
+                    <input id="reset-password" v-model="form.password" class="mx-input" type="password" minlength="10" autocomplete="new-password" required>
+                </div>
+                <div class="mx-field">
+                    <label for="reset-confirmation">{{ t('Confirm password') }}</label>
+                    <input id="reset-confirmation" v-model="form.password_confirmation" class="mx-input" type="password" minlength="10" autocomplete="new-password" required>
+                </div>
             </template>
-            <label v-else>Email<input v-model.trim="form.email" type="email" maxlength="190" autocomplete="email" required></label>
-            <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
-            <button class="button primary" :disabled="form.processing">{{ resetting ? 'Save new password' : 'Send reset link' }}</button>
+            <div v-else class="mx-field">
+                <label for="reset-email">{{ t('Email') }}</label>
+                <input id="reset-email" v-model.trim="form.email" class="mx-input" type="email" maxlength="190" autocomplete="email" required>
+            </div>
+            <ul v-if="form.hasErrors" class="mx-error reset-errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
+            <button class="mx-btn mx-btn-primary" :disabled="form.processing">{{ resetting ? t('Save new password') : t('Send reset link') }}</button>
         </form>
-        <p><Link class="text-link" :href="loginUrl">Back to sign-in</Link></p>
+        <p><Link class="mx-link" :href="loginUrl">{{ t('Back to sign-in') }}</Link></p>
     </PublicShell>
 </template>
+
+<style scoped>
+.reset-errors { margin: 0; padding-left: 1.1rem; }
+</style>

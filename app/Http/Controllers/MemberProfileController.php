@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AccountStatus;
+use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\ExtraUser;
 use App\Models\MediaServer;
@@ -16,10 +17,12 @@ use App\Services\FamilyUsers;
 use App\Services\MemberHistory;
 use App\Services\Requests as MediaRequests;
 use App\Services\SelfService;
+use App\Services\SingleSignOn;
 use App\Services\SiteSettings;
 use App\Services\WebPush;
 use App\Support\AccountSummary;
 use App\Support\DeviceName;
+use App\Support\MemberNotifications;
 use App\Support\StudioLayout;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
@@ -73,6 +76,15 @@ final class MemberProfileController
                 'newsletter' => $member->newsletter, 'episodes' => $member->episode_alerts,
                 'episodeAlerts' => $settings->get('episode_alerts') !== '0',
             ],
+            // Only the button's name and whether this account is linked: never the provider's settings or the subject.
+            'sso' => SingleSignOn::enabled() && (SingleSignOn::forMembers() || $member->is_admin)
+                ? ['label' => SingleSignOn::label(), 'linked' => $member->oidc_sub !== null] : null,
+            'notifications' => [
+                'channels' => MemberNotifications::availableChannels($member),
+                'matrix' => (object) MemberNotifications::matrix($member),
+                'discordLinkable' => MemberNotifications::discordLinkable($member),
+                'save' => route('filament.app.profile.notifications'),
+            ],
             'discord' => app(DiscordSync::class)->enabled() ? [
                 'linked' => $member->discord_id !== null, 'username' => $member->discord_username,
                 'connect' => route('filament.app.discord.connect'), 'disconnect' => route('filament.app.discord.disconnect'),
@@ -112,6 +124,42 @@ final class MemberProfileController
             'watchStats' => Inertia::defer(fn () => $this->watchStats($member)),
             'notice' => $request->session()->get('profileNotice'),
         ]);
+    }
+
+    /** Which kinds of message come by mail, Discord and push, for the signed-in member only. */
+    public function notifications(Request $request): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $request->validate([
+            'preferences' => ['required', 'array:'.implode(',', MemberNotifications::EVENTS)],
+            'preferences.*' => ['array:'.implode(',', MemberNotifications::CHANNELS)],
+            'preferences.*.*' => ['boolean'],
+        ]);
+        $input = [];
+        foreach ((array) $request->input('preferences') as $event => $channels) {
+            foreach ((array) $channels as $channel => $on) {
+                $input[$event][$channel] = filter_var($on, FILTER_VALIDATE_BOOLEAN);
+            }
+        }
+        MemberNotifications::save($member, $input);
+
+        return back()->with('profileNotice', __('Notification settings saved.'));
+    }
+
+    /** The member's own language, or back to the site's (empty). */
+    public function locale(Request $request): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $data = $request->validate(['locale' => ['nullable', 'string', Rule::in(array_keys(ApplySiteLocale::LOCALES))]]);
+        $locale = filled($data['locale'] ?? null) ? (string) $data['locale'] : null;
+        if ($member->locale !== $locale) {
+            $member->forceFill(['locale' => $locale])->save();
+            Audit::log('member.locale_changed', $member, ['locale' => $locale ?? 'site'], $member->id);
+        }
+
+        return back();
     }
 
     public function action(Request $request, string $action): HttpResponse

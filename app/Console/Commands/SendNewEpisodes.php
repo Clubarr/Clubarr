@@ -7,6 +7,7 @@ use App\Services\MemberHistory;
 use App\Services\MemberRequests;
 use App\Services\NewOnServers;
 use App\Services\SiteSettings;
+use App\Support\MemberNotifications;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -45,7 +46,7 @@ class SendNewEpisodes extends Command
                 if ($fresh->isEmpty()) {
                     return;
                 }
-                MemberRequests::tell($user, __('New episodes of your shows'), __('New on the server: :shows. Enjoy!', ['shows' => $fresh->implode(', ')]));
+                MemberRequests::tell($user, fn () => __('New episodes of your shows'), fn () => __('New on the server: :shows. Enjoy!', ['shows' => $fresh->implode(', ')]), MemberNotifications::REQUEST_STATUS);
                 $told++;
             } catch (Throwable $e) {
                 report($e);

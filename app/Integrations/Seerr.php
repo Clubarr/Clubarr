@@ -94,6 +94,24 @@ class Seerr
         return $rows;
     }
 
+    /**
+     * What is popular right now (Seerr's own trending list), films and series only.
+     *
+     * @return list<array{type: string, tmdb: int, title: string, year: ?int, poster: ?string, state: string}>
+     */
+    public function trending(): array
+    {
+        $answer = $this->http->json('GET', '/discover/trending', ['page' => 1]);
+        $rows = [];
+        foreach ($answer['results'] ?? [] as $result) {
+            if (is_array($result) && in_array($result['mediaType'] ?? '', ['movie', 'tv'], true)) {
+                $rows[] = $this->row($result['mediaType'], $result);
+            }
+        }
+
+        return $rows;
+    }
+
     /** @return list<array{type: string, tmdb: int, title: string, status: string, date: string}> the member's requests, newest first */
     public function requestsOf(int $user, int $count = 20): array
     {
@@ -139,6 +157,34 @@ class Seerr
         }
     }
 
+    /**
+     * One title with what the member's details card shows; null when Seerr does not know it.
+     *
+     * @return array{type: string, tmdb: int, title: string, year: ?int, poster: ?string, state: string, overview: string, genres: list<string>, runtime: ?int}|null
+     */
+    public function details(string $type, int $tmdb): ?array
+    {
+        if (! in_array($type, ['movie', 'tv'], true)) {
+            return null;
+        }
+        try {
+            $item = $this->http->json('GET', '/'.$type.'/'.$tmdb);
+        } catch (MediaServerException $e) {
+            if ($e->status === 404) {
+                return null;
+            }
+
+            throw $e;
+        }
+        $runtime = (int) ($type === 'movie' ? ($item['runtime'] ?? 0) : (($item['episodeRunTime'] ?? [])[0] ?? 0));
+        $genres = array_values(array_filter(array_map(fn ($genre) => is_array($genre) ? trim((string) ($genre['name'] ?? '')) : '', (array) ($item['genres'] ?? []))));
+
+        return $this->row($type, $item) + [
+            'overview' => mb_substr(trim((string) ($item['overview'] ?? '')), 0, 2000),
+            'genres' => $genres, 'runtime' => $runtime > 0 ? $runtime : null,
+        ];
+    }
+
     /** Requests a movie, or every season of a show, as the member. */
     public function request(int $user, string $type, int $tmdb): void
     {
@@ -152,7 +198,7 @@ class Seerr
         $date = (string) ($item['releaseDate'] ?? $item['firstAirDate'] ?? '');
         $poster = (string) ($item['posterPath'] ?? '');
         $state = match ((int) ($item['mediaInfo']['status'] ?? 1)) {
-            5 => 'available', 4 => 'partial', 3 => 'processing', 2 => 'requested', default => 'none',
+            6 => 'blocked', 5 => 'available', 4 => 'partial', 3 => 'processing', 2 => 'requested', default => 'none',
         };
 
         return [

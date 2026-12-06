@@ -46,6 +46,9 @@ class MediaRequest extends Model
 
     public const AWAITING_PLAYBACK = ['available', 'expired'];
 
+    /** Ended without the title: it can be asked for again, and it says nothing about what the club wants. */
+    public const CLOSED = ['declined', 'cancelled', 'expired'];
+
     protected $fillable = ['user_id', 'wish_id', 'submission_key', 'type', 'tmdb_id', 'title', 'media_server_id', 'arr_title_id', 'server_name',
         'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at',
         'imported_episodes', 'playable_episodes', 'email_when_ready', 'ready_at', 'ready_read_at', 'last_error'];

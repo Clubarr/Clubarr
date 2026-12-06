@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Notifications\InvitationUsed;
 use App\Notifications\Welcome;
+use App\Support\MemberNotifications;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -105,6 +106,8 @@ class Redeemer
         // The link kept for a reminder is not needed any more.
         $invitation->forceFill(['reminder_link' => null])->save();
         $this->tellCreator($invitation, $user);
+        // Getting started shows the steps for the new servers, until the member has done them.
+        app(MemberOnboarding::class)->start($user);
         app(DiscordSync::class)->sync($user);
         // Their own user in Overseerr/Jellyseerr right away (on the queue: Seerr can be slow).
         if ($user->seerr_access && app(Requests::class)->enabled()) {
@@ -132,7 +135,8 @@ class Redeemer
     private function tellCreator(Invitation $invitation, User $user): void
     {
         $creator = $invitation->creator;
-        if ($creator === null || $creator->id === $user->id || $creator->disabled_at !== null || app(SiteSettings::class)->get('mail_enabled') !== '1') {
+        if ($creator === null || $creator->id === $user->id || $creator->disabled_at !== null || app(SiteSettings::class)->get('mail_enabled') !== '1'
+            || (! $creator->is_admin && ! MemberNotifications::wants($creator, MemberNotifications::ACCESS, 'mail'))) {
             return;
         }
         try {

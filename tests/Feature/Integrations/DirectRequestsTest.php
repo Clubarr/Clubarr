@@ -291,8 +291,9 @@ class DirectRequestsTest extends TestCase
         Http::preventStrayRequests()->fake(['cinema.test/api/v3/movie/lookup?*' => fn () => throw new \RuntimeException('private diagnostic')]);
 
         $this->actingAs($this->member($server));
+        // Only the discovery rails load by themselves after the page; the catalogue and history never do.
         $this->studio('/requests?search=Example', 'MemberRequests')
-            ->assertJsonMissingPath('deferredProps')
+            ->assertJsonPath('deferredProps', ['discover' => ['discover']])
             ->assertJsonMissingPath('props.catalog')
             ->assertJsonMissingPath('props.history');
         $this->studio('/requests?search=Example', 'MemberRequests', 'catalog')

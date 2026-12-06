@@ -6,16 +6,19 @@ use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\MemberOnboarding;
 use App\Services\SiteSettings;
 use App\Services\WizardSteps;
 use App\Support\StudioLayout;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 final class MemberStartController
 {
-    public function show(Request $request, WizardSteps $guides, SiteSettings $settings): Response
+    public function show(Request $request, WizardSteps $guides, SiteSettings $settings, MemberOnboarding $onboarding): Response
     {
         /** @var User $member */
         $member = $request->user();
@@ -41,6 +44,22 @@ final class MemberStartController
                     'username' => $account->remote_username,
                 ]),
             'helpText' => $settings->get('help_text'),
+            'onboarding' => $onboarding->state($member, $serverIds ?: null) + ['save' => route('filament.app.studio.start.progress')],
         ]);
+    }
+
+    /** The device the member chose and the steps they ticked off; only their own. */
+    public function progress(Request $request, MemberOnboarding $onboarding): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $data = $request->validate([
+            'device' => ['sometimes', 'nullable', Rule::in(MemberOnboarding::DEVICES)],
+            'done' => ['sometimes', 'array', 'max:3'],
+            'done.*' => [Rule::in(MemberOnboarding::TICKED)],
+        ]);
+        $onboarding->record($member, $data);
+
+        return back();
     }
 }

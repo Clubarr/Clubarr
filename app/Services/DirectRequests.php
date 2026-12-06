@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Wish;
 use App\Notifications\RequestedMediaReady;
 use App\Support\CatalogPoster;
+use App\Support\MemberNotifications;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
@@ -222,6 +223,37 @@ final class DirectRequests
         return [
             'title' => (string) ($title['metadata']['title'] ?? ''), 'state' => $availability['state'],
             'inProgress' => $availability['inProgress'], 'seasons' => $seasons,
+        ];
+    }
+
+    /**
+     * What the details card shows for one title; null when the server does not know it.
+     *
+     * @return array{name: string, year: ?int, overview: string, poster: ?string, genres: list<string>, runtime: ?int, state: string}|null
+     */
+    public function details(MediaServer $server, string $type, int $id, User $member): ?array
+    {
+        $arr = $this->connection($server, $type);
+        $title = $arr->find($id);
+        if ($title === null) {
+            return null;
+        }
+        $meta = $title['metadata'];
+        $state = $this->availability($type, $id, $arr, $title, $member)['state'];
+        $runtime = (int) ($meta['runtime'] ?? 0);
+
+        return [
+            'name' => (string) ($meta['title'] ?? ''), 'year' => (int) ($meta['year'] ?? 0) ?: null,
+            'overview' => mb_substr(trim((string) ($meta['overview'] ?? '')), 0, 2000),
+            'poster' => CatalogPoster::url(CatalogPoster::fromArr($meta['images'] ?? [])),
+            'genres' => array_values(array_filter(array_map(fn ($genre) => is_string($genre) ? trim($genre) : '', (array) ($meta['genres'] ?? [])))),
+            'runtime' => $runtime > 0 ? $runtime : null,
+            'state' => match ($state) {
+                'available', 'playable', 'aired_available' => 'available',
+                'queued' => 'requested',
+                'not_aired' => 'unavailable',
+                default => 'requestable',
+            },
         ];
     }
 
@@ -584,7 +616,7 @@ final class DirectRequests
 
         $request->ready_at = now();
         $request->save();
-        if ($request->email_when_ready && app(SiteSettings::class)->get('mail_enabled') === '1') {
+        if ($request->email_when_ready && app(SiteSettings::class)->get('mail_enabled') === '1' && MemberNotifications::wants($member, MemberNotifications::REQUEST_STATUS, 'mail')) {
             $member->notify(new RequestedMediaReady($request->id));
         }
     }

@@ -27,13 +27,14 @@ class DashboardTest extends TestCase
         parent::setUp();
         config(['queue.default' => 'database']);
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
-        $this->admin = User::factory()->create(['is_admin' => true, 'name' => 'Head Admin']);
+        $this->admin = User::factory()->create(['is_admin' => true, 'name' => 'Head Admin', 'email' => 'head@example.com']);
     }
 
     private function member(string $name, ?string $ends = null): User
     {
         $server = MediaServer::firstOrCreate(['name' => 'Cinema'], ['type' => 'jellyfin', 'url' => 'http://cinema.test', 'api_key' => 'secret-key-1']);
-        $user = User::factory()->create(['name' => $name, 'access_expires_at' => $ends]);
+        // A fixed email: the admin search matches email too, and a random one could contain the search word.
+        $user = User::factory()->create(['name' => $name, 'email' => strtolower(str_replace(' ', '.', $name)).'@example.com', 'access_expires_at' => $ends]);
         $user->serverAccounts()->create(['media_server_id' => $server->id, 'status' => AccountStatus::Active, 'remote_id' => $name]);
 
         return $user;
@@ -90,14 +91,14 @@ class DashboardTest extends TestCase
     public function test_search_finds_only_what_the_admin_may_open(): void
     {
         $this->member('Anna Jensen');
-        $other = User::factory()->create(['is_admin' => true, 'name' => 'Anna Admin']);
+        $other = User::factory()->create(['is_admin' => true, 'name' => 'Anna Admin', 'email' => 'second-admin@example.com']);
         $this->actingAs($this->admin);
         $results = $this->getJson('/admin/search?q=anna')->assertOk()->json('results');
         $this->assertEqualsCanonicalizing(['Anna Jensen', 'Anna Admin'], array_column($results, 'label'));
         $this->getJson('/admin/search?q=a')->assertJsonCount(0, 'results');
         $this->getJson('/admin/search?q=cine')->assertJsonPath('results.0.type', 'server');
 
-        $support = User::factory()->create(['is_admin' => true, 'admin_role' => AdminRole::SUPPORT]);
+        $support = User::factory()->create(['is_admin' => true, 'admin_role' => AdminRole::SUPPORT, 'email' => 'support@example.com']);
         $this->flushSession();
         $this->app['auth']->forgetGuards();
         $this->actingAs($support);

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Integrations\Seerr;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\DirectRequests;
+use App\Services\Discovery;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
@@ -62,6 +64,11 @@ class MediaRequestsController
             'enableOwnUrl' => ! $member->seerr_access && AdminRole::full($member) ? route('filament.admin.studio.members.requests', $member) : null,
             'ownAdminUrl' => AdminRole::full($member) ? route('filament.admin.studio.members.detail', $member).'#request-access' : null,
             'quoteUrl' => route('filament.app.studio.requests.quote'),
+            'titleUrl' => route('filament.app.studio.requests.title', ['type' => 'TITLE_TYPE', 'id' => 'TITLE_ID']),
+            // Popular and coming titles (Phase 4); choosing one searches for it below.
+            'discover' => $canRequest ? Inertia::defer(fn () => [
+                'popular' => app(Discovery::class)->popular($member), 'upcoming' => app(Discovery::class)->upcoming($member),
+            ], group: 'discover') : null,
             'catalog' => $canRequest && $search !== '' ? Inertia::optional(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
                     if ($target !== null) {
@@ -118,6 +125,53 @@ class MediaRequestsController
 
             return response()->json(['message' => __('Could not check availability. Try again in a moment.')], 409);
         }
+    }
+
+    /** Details for one title on the requests page; only for members who may request. */
+    public function title(Request $request, string $type, int $id, MediaRequests $service, DirectRequests $direct): JsonResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $usesSeerr = $service->usesSeerr();
+        $targets = $usesSeerr ? collect() : $direct->targets($member);
+        $seerr = $usesSeerr && $member->seerr_access && $member->hasActiveAccess() && $service->enabled();
+        abort_unless($seerr || $targets->isNotEmpty(), 403);
+        // A declined, cancelled or expired request is not "mine": the title can be asked for again.
+        $open = fn ($query) => $query->whereNull('status')->orWhereNotIn('status', MediaRequest::CLOSED);
+
+        try {
+            if ($usesSeerr) {
+                $found = Seerr::fromSettings()?->details($type, $id);
+                $title = $found === null ? null : [
+                    'name' => $found['title'], 'year' => $found['year'], 'overview' => $found['overview'],
+                    'poster' => $found['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($found['poster'], '/')]) : null,
+                    'genres' => $found['genres'], 'runtime' => $found['runtime'],
+                    'state' => match ($found['state']) {
+                        'available' => 'available', 'partial' => 'partial', 'requested', 'processing' => 'requested', 'blocked' => 'unavailable', default => 'requestable',
+                    },
+                ];
+                $mine = $member->mediaRequests()->where('type', $type)->where('tmdb_id', $id)->where($open)->exists();
+            } else {
+                $source = $direct->sharedSources()[$type] ?? null;
+                $title = $source !== null && $targets->contains($source) ? $direct->details($source, $type, $id, $member) : null;
+                $mine = $member->mediaRequests()->where('type', $type)->where('arr_title_id', $id)->where($open)->exists();
+            }
+        } catch (Throwable $error) {
+            if (! $error instanceof MediaServerException) {
+                report($error);
+            }
+
+            return response()->json(['title' => null, 'error' => __('The request catalogue is currently unavailable. Try again in a moment.')])->header('Cache-Control', 'private, no-store');
+        }
+        abort_if($title === null, 404);
+
+        $status = $title['state'] === 'requestable' && $mine ? 'requested' : $title['state'];
+
+        return response()->json(['title' => [
+            'type' => $type, 'id' => $id, 'name' => $title['name'], 'year' => $title['year'], 'overview' => $title['overview'],
+            'poster' => $title['poster'], 'genres' => $title['genres'], 'runtime' => $title['runtime'],
+            'status' => $status, 'requested_by_me' => $mine,
+        ]])->header('Cache-Control', 'private, no-store');
     }
 
     public function read(Request $request, int $mediaRequest): RedirectResponse
