@@ -53,7 +53,7 @@ echo "== 2. Health, programs and database"
 code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)"
 [ "$code" -lt 500 ] || fail "/ answered $code"
 procs="$(docker exec clubarr-new ps -o args)"
-for p in "php-fpm: master" "nginx: master" "schedule:work" "queue:work"; do
+for p in "php-fpm: master" "nginx: master" "schedule:work" "queue:work --queue=critical,default" "queue:work --queue=bulk"; do
     echo "$procs" | grep -q "$p" || fail "$p is not running"
 done
 mode="$(docker exec -u clubarr clubarr-new php -r 'echo (new PDO("sqlite:/config/clubarr.sqlite"))->query("PRAGMA journal_mode")->fetchColumn();')"

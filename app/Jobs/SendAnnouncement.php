@@ -28,7 +28,10 @@ class SendAnnouncement implements ShouldQueue
 
     public int $timeout = 1800;
 
-    public function __construct(public int $announcementId) {}
+    public function __construct(public int $announcementId)
+    {
+        $this->onQueue(QueueNames::BULK);
+    }
 
     public function handle(DiscordSync $discord): void
     {
