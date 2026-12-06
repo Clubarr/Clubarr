@@ -83,7 +83,8 @@ wait_healthy clubarr-new
 echo "== 5. Fresh install with PUID 99 / PGID 100 (Unraid)"
 docker run -d --name clubarr-fresh -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" >/dev/null
 wait_healthy clubarr-fresh
-docker logs clubarr-fresh 2>&1 | grep -qi "setup token" || fail "no setup token in the log"
+# Not grep -q: it stops at the match, docker logs then gets SIGPIPE and pipefail fails the check at random.
+docker logs clubarr-fresh 2>&1 | grep -i "setup token" >/dev/null || fail "no setup token in the log"
 [ "$(inside clubarr-fresh "stat -c '%u:%g' /config/clubarr.sqlite")" = "99:100" ] || fail "the database is not owned by 99:100"
 [ "$(inside clubarr-fresh "stat -c '%a' /config/app.key")" = "600" ] || fail "app.key is readable by others"
 [ -z "$(inside clubarr-fresh 'ls /config/backups 2>/dev/null')" ] || fail "a new installation made a backup"
