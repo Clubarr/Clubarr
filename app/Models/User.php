@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\AccountStatus;
+use App\Http\Middleware\ApplySiteLocale;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -50,8 +52,11 @@ use SensitiveParameter;
  * @property string|null $oidc_sub
  * @property bool $seerr_access
  * @property string|null $admin_note
+ * @property string|null $locale the member's own language (a key of ApplySiteLocale::LOCALES); null: the site's
+ * @property array<string, array<string, bool>>|null $notification_preferences see MemberNotifications; null: everything on
+ * @property array{device?: string|null, done?: list<string>, completed_at?: string|null}|null $onboarding see MemberOnboarding
  */
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -83,6 +88,8 @@ class User extends Authenticatable
             'max_streams' => 'integer',
             'request_limit' => 'integer',
             'request_overrides' => 'array',
+            'notification_preferences' => 'array',
+            'onboarding' => 'array',
             'seerr_user_id' => 'integer',
             'digest' => 'boolean',
             'seerr_access' => 'boolean',
@@ -95,6 +102,12 @@ class User extends Authenticatable
     }
 
     /** @return HasMany<ServerAccount, $this> */
+    /** The member's own language when it is one Clubarr has; mails to them use it too. */
+    public function preferredLocale(): ?string
+    {
+        return is_string($this->locale) && isset(ApplySiteLocale::LOCALES[$this->locale]) ? $this->locale : null;
+    }
+
     public function serverAccounts(): HasMany
     {
         return $this->hasMany(ServerAccount::class);
