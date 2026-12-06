@@ -15,6 +15,7 @@ use App\Services\SiteSettings;
 use App\Services\UpdateCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -140,18 +141,31 @@ class AlertsAndUpdatesTest extends TestCase
         app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK]);
         config(['clubarr.version' => '0.3.0-beta']);
         Http::fake(['api.github.com/*' => Http::response([
-            ['tag_name' => 'v0.3.1-beta', 'html_url' => 'https://github.com/Lolles1911/Clubarr-/releases/tag/v0.3.1-beta', 'draft' => false],
+            ['tag_name' => 'v0.3.1-beta', 'html_url' => 'https://github.com/Lolles1911/Clubarr-next/releases/tag/v0.3.1-beta', 'draft' => false],
             ['tag_name' => 'v9.9.9', 'draft' => true],
             ['tag_name' => 'v0.2.3-beta', 'draft' => false],
         ])]);
 
         $this->assertSame('0.3.1-beta', app(UpdateCheck::class)->run()['version']);
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/Lolles1911/Clubarr-next/releases?per_page=20');
         app(UpdateCheck::class)->run();
         Queue::assertPushed(SendAdminAlert::class, 1);
         $this->studio('/admin/management', 'AdminManagement')->assertJsonPath('props.update.version', '0.3.1-beta')->assertJsonPath('props.site.version', '0.3.0-beta');
 
         app(SiteSettings::class)->set(['update_check' => '0', 'internal_latest_version' => '']);
         $this->assertNull(app(UpdateCheck::class)->run());
+    }
+
+    public function test_a_redirect_from_github_is_not_taken_as_no_new_version(): void
+    {
+        // A renamed repository answers 301; it must not look like "nothing new" (the check never follows redirects).
+        config(['clubarr.version' => '0.3.0-beta']);
+        Http::fake(['api.github.com/*' => Http::response('', 301, ['Location' => 'https://api.github.com/repositories/1/releases'])]);
+        Log::spy();
+
+        $this->assertNull(app(UpdateCheck::class)->run());
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_contains($message, 'HTTP 301'))->once();
+        $this->assertSame('', (string) app(SiteSettings::class)->get('internal_latest_version'));
     }
 
     public function test_mail_texts_written_by_the_admin_are_used_and_empty_means_the_default(): void

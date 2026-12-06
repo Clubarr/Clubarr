@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -12,7 +13,16 @@ use Throwable;
  */
 class UpdateCheck
 {
-    public const RELEASES = 'https://api.github.com/repos/Lolles1911/Clubarr-/releases?per_page=20';
+    /** The public releases list of config('clubarr.repository'). */
+    public static function releasesUrl(): string
+    {
+        return 'https://api.github.com/repos/'.config('clubarr.repository').'/releases?per_page=20';
+    }
+
+    public static function releasesPage(): string
+    {
+        return 'https://github.com/'.config('clubarr.repository').'/releases';
+    }
 
     /** The newest release when it is newer than this one: [version, url], else null. */
     public static function available(): ?array
@@ -31,10 +41,19 @@ class UpdateCheck
             return null;
         }
         try {
-            $releases = Http::timeout(10)->withoutRedirecting()->acceptJson()->get(self::RELEASES)->throw()->json();
-        } catch (Throwable) {
+            $response = Http::timeout(10)->withoutRedirecting()->acceptJson()->get(self::releasesUrl());
+        } catch (Throwable $e) {
+            Log::info('Clubarr: update check failed: '.class_basename($e));
+
             return null;
         }
+        // A redirect (a renamed repository) or an error is not "no new version": say so in the log.
+        if (! $response->successful()) {
+            Log::warning('Clubarr: update check got HTTP '.$response->status().' from GitHub; no new version is known.');
+
+            return null;
+        }
+        $releases = $response->json();
         $newest = null;
         foreach (is_array($releases) ? $releases : [] as $release) {
             $version = ltrim((string) ($release['tag_name'] ?? ''), 'vV');
@@ -43,7 +62,7 @@ class UpdateCheck
             }
             if ($newest === null || version_compare($version, $newest['version'], '>')) {
                 $url = (string) ($release['html_url'] ?? '');
-                $newest = ['version' => $version, 'url' => str_starts_with($url, 'https://github.com/') ? $url : 'https://github.com/Lolles1911/Clubarr-/releases'];
+                $newest = ['version' => $version, 'url' => str_starts_with($url, self::releasesPage().'/') ? $url : self::releasesPage()];
             }
         }
         if ($newest === null || $newest['version'] === $s->get('internal_latest_version')) {
