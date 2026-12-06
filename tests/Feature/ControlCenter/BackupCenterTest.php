@@ -68,6 +68,32 @@ class BackupCenterTest extends TestCase
         $this->assertTrue(Backups::due());
     }
 
+    public function test_a_new_installation_an_update_or_a_restart_never_backs_up_at_once(): void
+    {
+        // A new installation, started in the afternoon: the scheduler looks, nothing is made until the next night.
+        Carbon::setTestNow('2027-01-10 15:00:00');
+        $this->artisan('clubarr:backup', ['--scheduled' => true])->assertSuccessful();
+        Carbon::setTestNow('2027-01-10 15:10:00');
+        $this->artisan('clubarr:backup', ['--scheduled' => true])->assertSuccessful();
+        $this->assertSame([], Backups::list());
+        Carbon::setTestNow('2027-01-11 03:50:00');
+        $this->assertTrue(Backups::due());
+
+        // An update: only the copy before migrating exists, and it does not count as a scheduled one.
+        app(SiteSettings::class)->set(['internal_backup_since' => '']);
+        File::ensureDirectoryExists($this->dir.'/backups');
+        touch($this->dir.'/backups/clubarr-before-update-0.30.0-beta-2027-01-11-155000.sqlite');
+        Carbon::setTestNow('2027-01-11 15:55:00');
+        $this->assertFalse(Backups::due(), 'started after the nightly time: waits for tomorrow');
+
+        // After an update from a version with the old nightly job, its newest copy is where the schedule counts from.
+        app(SiteSettings::class)->set(['internal_backup_since' => '', 'backup_schedule' => '6h']);
+        touch($this->dir.'/backups/clubarr-2027-01-11-120000.sqlite', Carbon::parse('2027-01-11 12:00:00')->getTimestamp());
+        $this->assertFalse(Backups::due());
+        Carbon::setTestNow('2027-01-11 17:56:00');
+        $this->assertTrue(Backups::due());
+    }
+
     public function test_admins_set_the_schedule_and_a_second_folder_that_gets_copies(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
