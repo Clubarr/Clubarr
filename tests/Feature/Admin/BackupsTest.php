@@ -9,10 +9,12 @@ use App\Models\User;
 use App\Services\Backups;
 use App\Services\InvitationMaker;
 use App\Services\SiteSettings;
+use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
 use Tests\TestCase;
@@ -149,5 +151,34 @@ class BackupsTest extends TestCase
         }
         $this->assertSame('Kept', app(SiteSettings::class)->get('site_name'));
         $this->assertInstanceOf(Encrypter::class, app('encrypter'));
+    }
+
+    public function test_the_database_runs_in_wal_mode_and_a_restore_never_replays_the_old_log(): void
+    {
+        $this->assertSame('wal', strtolower((string) DB::selectOne('PRAGMA journal_mode')->journal_mode));
+        User::create(['name' => 'Kept', 'email' => 'kept@example.com', 'password' => 'Member-pass-1']);
+        $name = app(Backups::class)->automatic();
+
+        // After the backup: a row written by another process (the queue worker), left in the -wal file.
+        User::create(['name' => 'Later', 'email' => 'later@example.com', 'password' => 'Member-pass-1']);
+        $other = new \PDO('sqlite:'.$this->dir.'/clubarr.sqlite');
+        $other->exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; UPDATE users SET name = 'Changed elsewhere'");
+        $this->assertGreaterThan(0, filesize($this->dir.'/clubarr.sqlite-wal'));
+
+        $signals = [];
+        Event::listen(KeyWritten::class, function (KeyWritten $e) use (&$signals) {
+            if ($e->key === 'illuminate:queue:restart') {
+                $signals[] = $e->key;
+            }
+        });
+        app(Backups::class)->restoreAutomatic($name);
+        $other = null;
+
+        $this->assertSame(['Kept'], User::pluck('name')->all());
+        $this->assertSame('ok', DB::selectOne('PRAGMA integrity_check')->integrity_check);
+        $this->assertTrue(! file_exists($this->dir.'/clubarr.sqlite-wal') || filesize($this->dir.'/clubarr.sqlite-wal') === 0
+            || DB::selectOne('PRAGMA wal_checkpoint')->busy === 0);
+        // The queue worker was told to restart (in the database it was using before the swap).
+        $this->assertCount(1, $signals);
     }
 }
