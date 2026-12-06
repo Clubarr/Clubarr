@@ -35,7 +35,7 @@ final class AdminStatisticsController
                     $summary['days'] = collect($summary['days'])->groupBy(fn (float $hours, string $date) => substr($date, 0, 7), preserveKeys: true)
                         ->map(fn ($hours) => round($hours->sum(), 1))->all();
                 }
-                $summary['servers'] = collect($plays)->groupBy(fn (array $play) => $play['server_id'] ?? $play['server_name'] ?? $play['server_type'] ?? '')
+                $summary['servers'] = collect($plays)->groupBy(fn (array $play): string => (string) ($play['server_id'] ?? $play['server_name'] ?? $play['server_type'] ?? ''))
                     ->map(fn ($rows) => [
                         'name' => (string) ($rows->first()['server_name'] ?? ucfirst((string) ($rows->first()['server_type'] ?? ''))),
                         'plays' => $rows->count(),

@@ -52,6 +52,7 @@ final class AdminWebsiteController
             'landing_blocks.*.type' => ['required', Rule::in(Landing::BLOCKS)],
             'landing_blocks.*.data' => ['present', 'array'],
         ];
+        /** @var array<string, mixed> $base */
         $base = $request->validate($rules);
         $blocks = [];
         foreach ($base['landing_blocks'] as $index => $block) {

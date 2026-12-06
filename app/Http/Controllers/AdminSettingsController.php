@@ -98,6 +98,7 @@ final class AdminSettingsController
                 'apply_packages.*.description' => ['nullable', 'string', 'max:300'],
             ];
         }
+        /** @var array<string, mixed> $data */
         $data = $request->validate($rules);
         $previous2fa = $settings->get('admin_2fa_required');
         $values = collect($data)->reject(fn ($value, string $key) => in_array($key, SiteSettings::SECRET, true) && blank($value))

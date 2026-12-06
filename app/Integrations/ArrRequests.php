@@ -82,7 +82,9 @@ final class ArrRequests
                 && ! in_array(strtolower((string) ($row['status'] ?? '')), ['failed', 'stalled', 'warning', 'error'], true)) {
                 continue;
             }
-            $detail = collect($row['statusMessages'] ?? [])->filter(fn ($message) => is_array($message))
+            /** @var array<int, mixed> $messages */
+            $messages = is_array($row['statusMessages'] ?? null) ? $row['statusMessages'] : [];
+            $detail = collect($messages)->filter(fn ($message) => is_array($message))
                 ->flatMap(fn (array $message) => (array) ($message['messages'] ?? []))
                 ->push($row['errorMessage'] ?? null)->filter(fn ($message) => is_string($message) && trim($message) !== '')
                 ->map(fn (string $message) => mb_substr($message, 0, 250))->unique()->take(4)->values()->all();
