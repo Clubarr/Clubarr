@@ -3,24 +3,34 @@
 Resuming in a new session: read [phase-4-member-experience.md](phase-4-member-experience.md) (plan, audit, decisions D1–D7), then this file, then `git status` and `git log --oneline main..HEAD`, and continue from **Next step** below.
 
 - Worktree: `/data/Clubarr-next/.claude/worktrees/feature+member-experience`, branch `feature/member-experience` (from `origin/main` `6ef18cf`, 0.31.0-beta).
-- PHP: a static PHP 8.4 at `~/.local/php/php` and `~/.local/php/composer.phar` (installed by the owner). Run tests with `~/.local/php/php artisan test`.
+- PHP: not installed on this machine yet (the owner was given a command to install a static PHP 8.4 under `~/.local/php`). Until then the PHP suite runs in CI on every push.
 - CI: every push to `feature/member-experience` runs the full workflow (the owner allowed pushes during the phase). No PR until the end.
 
 ## Current phase
 
-Milestone 1 – Foundations (not started).
+Milestone 5 – Onboarding (next). Milestones 1–4 done and reviewed (M4 review comes with M5).
 
 ## Done
 
 - [x] Audit, Phase 3 verified as merged (PR #10, CI green on `main`), worktree and branch, plan written.
+- [x] Task 1.1 Translation bridge: `support/i18n.js` (`t`, `tc`, `locale`), shared `locale`/`locales`/`translations` (once prop per language + release), `users.locale` preferred by `ApplySiteLocale`, `POST /profile/locale`.
+- [x] Task 1.2 Migration `2027_01_10_000100_member_experience_preferences` (locale, notification_preferences, onboarding), `User implements HasLocalePreference`.
+- [x] Task 1.3 `resources/css/member.css` (`.mx`, light/dark, `--mx-control` 3:1 borders), `components/member/*` (MemberLayout, MxStatus, MxPoster, MxEmpty, MxSkeleton, MxNotice, MxSection, MxTicket, MxToggle, MxTabs, MxDialog), `AppShell` → `MemberLayout` for member pages, `data-mx-theme` before paint, club font on member pages.
+- [x] Task 2.1 `App\Support\MemberNotifications` + every call site tagged (see the commit "Notifications: …").
+- [x] Task 2.2 `POST /profile/notifications`, profile prop `notifications` {channels, matrix, discordLinkable, save}.
+- [x] M1 review fixes: `User::ownLocale()` vs `preferredLocale()` (own or the site's), admin routes in the site's language, legacy colour overrides in `member.css`, `<html lang>` sync, `tests/js/translations.test.mjs` (+ `mark()`), Danish shell.
+- [x] Task 3.1 `App\Services\MemberDashboard` (membership, warnings as keys, deferred stats/fresh/upcoming), `StudioController::member`.
+- [x] Task 3.2 `MemberHome.vue` (ticket, quick actions, notices, rails, servers, requests, watch time), `ServerTile`, `TitleRail`, `support/requestStatus.js`; old HomeHero/ServerCard/ResumeRail/RequestList removed.
+- [x] M2–M3 review fixes: push for expiry/ended, `tell()` takes closures (member's language), `InvitationUsed` respects access mail, `extension_pending` warning, 'today' forms.
+- [x] Task 4.1 `MemberProfile.vue` as tabs (overview, profile + language, security: `TwoFactorPanel`, SSO, browsers; notifications: `NotificationMatrix`, `PushToggle`, Discord, regular mails; membership: pause, move, family, delete), `sso` prop. Old ProfileTwoFactor/ProfilePush removed.
 
 ## In progress
 
-- [ ] Task 1.1 Frontend translation bridge
+- [ ] Milestone 5: onboarding (Task 5.1 `MemberOnboarding` service + tests, then 5.2 pages)
 
 ## Remaining
 
-Tasks 1.1–1.3, 2.1–2.2, 3.1–3.2, 4.1, 5.1–5.2, 6.1–6.2, 7.1, 8.1–8.4 (see the plan).
+Tasks 5.1–5.2, 6.1–6.2, 7.1, 8.1–8.4 (see the plan). Also: the PHP side of 8.1 (Danish lines for every `__()` that reaches members: tell() texts, notifications, member controllers).
 
 ## Acceptance criteria
 
@@ -55,11 +65,29 @@ See D1–D7 in the plan.
 |---|---|---|
 | 2026-12-06 baseline | `npm test` | 13 pass, 0 fail |
 | 2026-12-06 baseline | `npm run build` | ok |
-| 2026-12-06 baseline | `php artisan test` | not run yet: no PHP on the machine |
+| 2026-12-06 baseline | `php artisan test` | not run locally: no PHP on the machine; CI on `main` 0.31.0-beta green |
+| 2026-12-06 `086dd38` (M1) | CI: PHP 8.3, 8.4, PostgreSQL 17, MariaDB 11 | 338 passed each; Larastan, Pint, Docker build+update+restart green |
+| 2026-12-06 `086dd38` (M1) | `npm test` | 30 pass |
+| 2026-12-06 `47666625826` (M2) | CI all jobs | green |
+| 2026-12-06 `478da86` (M3–M4 + fixes) | `npm test` | 35 pass; CI see the run for this commit |
 
 ## Known bugs
 
-None yet.
+- Member pages not yet migrated (M3–M7) render inside the new shell with the old `clubarr.css` pieces; some of those (`.pill`, hover colours) are hard-coded for dark and look off in light mode until each page is moved over.
+
+## Deliberate limits (document in the audit)
+
+- Announcements go by the channels the admin picks (mail, Discord), filtered by the member's `system` choice; they are not pushed.
+- Ready-to-watch stays mail only (per-request 'email me' box) plus the in-app badge; turning off `request_status` mail also stops it.
+- Texts typed by staff (ticket answers, batch messages, wish answers) stay in the language they were written in.
+- Components planned but not needed so far: MxCard/MxStat/MxField (CSS classes do the job), ThemeToggle (inside MemberLayout).
+
+## Debugging notes
+
+- CI run 47667440670: the query-count test switched user in one session; `auth.session` signs that out (302). Fresh session in the test.
+
+- CI run 47665484467: (1) `MemberLocaleTest` got 302 because `RequireSetup` sends everything to /setup until an admin exists; the tests now create one. (2) Larastan: inserting `preferredLocale()` separated `serverAccounts()` from its `@return HasMany<ServerAccount, $this>` docblock; restored.
+- CI run 47665863298: the test expected a Danish line that `da.json` doesn't have; it now uses the first line in the file.
 
 ## Blockers
 
@@ -68,4 +96,4 @@ None yet.
 
 ## Next step
 
-Task 1.1: write `tests/js/i18n.test.mjs`, then `resources/js/support/i18n.js`.
+Check CI for `478da86`. Then Task 5.1: `App\Services\MemberOnboarding` (steps from real account state, `users.onboarding` {device, done[], completed_at}), `POST /get-started/progress`, tests in `tests/Feature/Members/MemberOnboardingTest.php`; then 5.2 (`MemberStart.vue` stepper, `Join.vue` and public pages on the member look). Review M4+M5 together.
