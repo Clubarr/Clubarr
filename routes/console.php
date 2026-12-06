@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('clubarr:check-requests')->everyMinute()->withoutOverlapping();
+Schedule::command('clubarr:workflows')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:check-access')->hourly()->withoutOverlapping();
 Schedule::command('clubarr:stream-limits')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:waitlist')->everyTenMinutes()->withoutOverlapping();

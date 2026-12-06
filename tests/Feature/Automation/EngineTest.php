@@ -1,0 +1,303 @@
+<?php
+
+namespace Tests\Feature\Automation;
+
+use App\Automation\EventBus;
+use App\Automation\Executor;
+use App\Automation\Limits;
+use App\Automation\Runs;
+use App\Automation\Scheduler;
+use App\Jobs\RunWorkflow;
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Models\Workflow;
+use App\Models\WorkflowRun;
+use App\Models\WorkflowRunStep;
+use App\Services\Audit;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\Support\Automation\BuildsWorkflows;
+use Tests\Support\Automation\RecordAction;
+use Tests\TestCase;
+
+class EngineTest extends TestCase
+{
+    use BuildsWorkflows, RefreshDatabase;
+
+    private User $anna;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->registerTestNodes();
+        $this->anna = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
+    }
+
+    private function tick(): array
+    {
+        return app(Scheduler::class)->tick(now());
+    }
+
+    private function onEnded(array $steps): Workflow
+    {
+        return $this->workflow($this->chain('trigger.event', ['event' => 'member.access_ended'], $steps));
+    }
+
+    public function test_an_event_starts_a_run_for_its_member_and_every_step_is_recorded(): void
+    {
+        $workflow = $this->onEnded([['test.record', ['label' => 'first']], ['test.record', ['label' => 'second']]]);
+
+        Audit::log('member.access_ended', $this->anna);
+
+        $run = WorkflowRun::sole();
+        $this->assertSame([WorkflowRun::SUCCEEDED, 'event', $workflow->id, $this->anna->id], [$run->status, $run->trigger, $run->workflow_id, $run->subject_id]);
+        $this->assertSame([['node' => 'first', 'member' => $this->anna->id], ['node' => 'second', 'member' => $this->anna->id]], RecordAction::$calls);
+        $this->assertSame(['t' => 'succeeded', 'n0' => 'succeeded', 'n1' => 'succeeded'], $run->steps()->orderBy('id')->pluck('status', 'node_id')->all());
+        $this->assertNotNull($run->event_id);
+    }
+
+    public function test_other_events_and_disabled_workflows_start_nothing(): void
+    {
+        $this->onEnded([['test.record', ['label' => 'x']]]);
+        $this->workflow($this->chain('trigger.event', ['event' => 'member.disabled'], [['test.record', ['label' => 'off']]]), false);
+
+        Audit::log('member.enabled', $this->anna);
+        Audit::log('member.disabled', $this->anna);
+
+        $this->assertSame(0, WorkflowRun::count());
+    }
+
+    public function test_a_condition_sends_the_run_down_its_yes_or_no_side(): void
+    {
+        foreach ([true => 'yes', false => 'no'] as $answer => $expected) {
+            RecordAction::reset();
+            $graph = $this->chain('trigger.manual', [], [['test.answer', ['answer' => (bool) $answer]]]);
+            $graph['nodes'][] = ['id' => 'yes', 'type' => 'test.record', 'config' => ['label' => 'yes']];
+            $graph['nodes'][] = ['id' => 'no', 'type' => 'test.record', 'config' => ['label' => 'no']];
+            $graph['edges'][] = ['id' => 'y', 'source' => 'n0', 'target' => 'yes', 'branch' => 'true'];
+            $graph['edges'][] = ['id' => 'f', 'source' => 'n0', 'target' => 'no', 'branch' => 'false'];
+            $workflow = $this->workflow($graph);
+
+            app(Runs::class)->start($workflow, 'manual', $this->anna, 'manual:'.$expected);
+
+            $this->assertSame([$expected], array_column(RecordAction::$calls, 'node'));
+        }
+    }
+
+    public function test_the_same_event_never_runs_a_workflow_twice(): void
+    {
+        $this->onEnded([['test.record', ['label' => 'once']]]);
+        Audit::log('member.access_ended', $this->anna);
+
+        app(EventBus::class)->record(AuditLog::query()->where('action', 'member.access_ended')->sole());
+
+        $this->assertSame(1, WorkflowRun::count());
+        $this->assertCount(1, RecordAction::$calls);
+    }
+
+    public function test_a_failing_step_is_retried_with_growing_waits_and_then_goes_on(): void
+    {
+        $this->onEnded([['test.record', ['label' => 'flaky']], ['test.record', ['label' => 'after']]]);
+        RecordAction::$failures['flaky'] = 2;
+
+        Audit::log('member.access_ended', $this->anna);
+        $run = WorkflowRun::sole();
+        $this->assertSame(WorkflowRun::WAITING, $run->status);
+        $this->assertEqualsWithDelta(now()->addSeconds(60)->getTimestamp(), $run->resume_at->getTimestamp(), 2);
+
+        $this->travel(30)->seconds();
+        $this->tick();
+        $this->assertSame(WorkflowRun::WAITING, $run->fresh()->status, 'not yet due');
+
+        $this->travel(31)->seconds();
+        $this->tick();
+        $run->refresh();
+        $this->assertSame(WorkflowRun::WAITING, $run->status);
+        $this->assertEqualsWithDelta(now()->addSeconds(120)->getTimestamp(), $run->resume_at->getTimestamp(), 2, 'the wait doubles');
+
+        $this->travel(121)->seconds();
+        $this->tick();
+        $run->refresh();
+        $this->assertSame(WorkflowRun::SUCCEEDED, $run->status);
+        $this->assertSame(['flaky', 'after'], array_column(RecordAction::$calls, 'node'));
+        $this->assertSame(3, $run->steps()->where('node_id', 'n0')->value('attempt'));
+    }
+
+    public function test_a_step_that_cannot_succeed_fails_the_run_at_once_and_is_audited(): void
+    {
+        $this->onEnded([['test.record', ['label' => 'x', 'fail' => 'permanent']], ['test.record', ['label' => 'never']]]);
+
+        Audit::log('member.access_ended', $this->anna);
+
+        $run = WorkflowRun::sole();
+        $this->assertSame(WorkflowRun::FAILED, $run->status);
+        $this->assertStringContainsString('Member has no account', (string) $run->error);
+        $this->assertSame([], RecordAction::$calls);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'workflow.failed', 'subject_id' => $run->workflow_id]);
+    }
+
+    public function test_retries_stop_after_the_attempts_allowed(): void
+    {
+        $this->onEnded([['test.record', ['label' => 'down', 'attempts' => 2]]]);
+        RecordAction::$failures['down'] = 5;
+
+        Audit::log('member.access_ended', $this->anna);
+        $this->travel(61)->seconds();
+        $this->tick();
+
+        $run = WorkflowRun::sole();
+        $this->assertSame(WorkflowRun::FAILED, $run->status);
+        $this->assertSame(WorkflowRunStep::FAILED, $run->steps()->where('node_id', 'n0')->value('status'));
+    }
+
+    public function test_a_wait_is_kept_in_the_database_and_the_run_goes_on_after_it(): void
+    {
+        $this->onEnded([['flow.delay', ['amount' => 2, 'unit' => 'hours']], ['test.record', ['label' => 'later']]]);
+
+        Audit::log('member.access_ended', $this->anna);
+        $this->assertSame(WorkflowRun::WAITING, WorkflowRun::sole()->status);
+
+        $this->travel(119)->minutes();
+        $this->tick();
+        $this->assertSame([], RecordAction::$calls);
+
+        $this->travel(2)->minutes();
+        $this->tick();
+        $this->assertSame(WorkflowRun::SUCCEEDED, WorkflowRun::sole()->status);
+        $this->assertSame(['later'], array_column(RecordAction::$calls, 'node'));
+    }
+
+    public function test_a_dry_run_only_previews_and_changes_nothing(): void
+    {
+        $workflow = $this->onEnded([['flow.delay', ['amount' => 1, 'unit' => 'days']], ['test.destructive', ['label' => 'remove']]]);
+
+        $run = app(Runs::class)->start($workflow, 'manual', $this->anna, 'dry:1', [], 0, null, true);
+
+        $run->refresh();
+        $this->assertSame(WorkflowRun::SUCCEEDED, $run->status);
+        $this->assertSame([], RecordAction::$calls);
+        $this->assertSame('Would record remove', $run->steps()->where('node_id', 'n1')->value('output')['summary']);
+        $this->assertSame(['t' => 'succeeded', 'n0' => 'preview', 'n1' => 'preview'], $run->steps()->orderBy('id')->pluck('status', 'node_id')->all());
+    }
+
+    public function test_a_destructive_step_can_wait_for_an_admins_approval(): void
+    {
+        $this->onEnded([['test.destructive', ['label' => 'remove', 'require_approval' => true]]]);
+
+        Audit::log('member.access_ended', $this->anna);
+        $run = WorkflowRun::sole();
+        $this->assertSame(WorkflowRun::AWAITING_APPROVAL, $run->status);
+        $this->assertSame([], RecordAction::$calls);
+        $this->tick();
+        $this->assertSame([], RecordAction::$calls, 'the scheduler does not approve');
+
+        $run->forceFill(['approved_at' => now(), 'status' => WorkflowRun::QUEUED])->save();
+        RunWorkflow::dispatch($run->id);
+
+        $this->assertSame(WorkflowRun::SUCCEEDED, $run->fresh()->status);
+        $this->assertSame(['remove'], array_column(RecordAction::$calls, 'node'));
+    }
+
+    public function test_workflows_that_start_each_other_stop_at_the_depth_limit_and_never_start_themselves(): void
+    {
+        $this->workflow($this->chain('trigger.event', ['event' => 'server.down'], [['test.record', ['label' => 'a', 'log' => 'server.up']]]), name: 'A');
+        $this->workflow($this->chain('trigger.event', ['event' => 'server.up'], [['test.record', ['label' => 'b', 'log' => 'server.down']]]), name: 'B');
+        $self = $this->workflow($this->chain('trigger.event', ['event' => 'waitlist.joined'], [['test.record', ['label' => 'self', 'log' => 'waitlist.joined']]]), name: 'Self');
+
+        Audit::log('server.down');
+
+        $this->assertSame(Limits::MAX_DEPTH + 1, WorkflowRun::query()->where('workflow_id', '!=', $self->id)->count());
+        $this->assertSame(Limits::MAX_DEPTH, (int) WorkflowRun::query()->max('depth'));
+
+        Audit::log('waitlist.joined');
+        $this->assertSame(1, WorkflowRun::query()->where('workflow_id', $self->id)->count());
+    }
+
+    public function test_runs_wait_for_a_free_place_when_the_limit_is_reached(): void
+    {
+        $locks = [];
+        for ($i = 0; $i < Limits::concurrency(); $i++) {
+            $locks[] = tap(Cache::lock('clubarr:workflow-slot:'.$i, 60))->get();
+        }
+        $this->onEnded([['test.record', ['label' => 'queued']]]);
+
+        Audit::log('member.access_ended', $this->anna);
+        $this->assertSame(WorkflowRun::QUEUED, WorkflowRun::sole()->status);
+        $this->assertSame([], RecordAction::$calls);
+
+        foreach ($locks as $lock) {
+            $lock->release();
+        }
+        (new RunWorkflow(WorkflowRun::sole()->id))->handle(app(Executor::class));
+        $this->assertSame(WorkflowRun::SUCCEEDED, WorkflowRun::sole()->status);
+    }
+
+    public function test_a_run_left_running_by_a_restart_is_picked_up_and_finished_without_repeating_done_steps(): void
+    {
+        $workflow = $this->onEnded([['test.record', ['label' => 'done']], ['test.record', ['label' => 'interrupted']]]);
+        $run = WorkflowRun::create(['workflow_id' => $workflow->id, 'workflow_version_id' => $workflow->active_version_id, 'status' => WorkflowRun::RUNNING,
+            'trigger' => 'event', 'subject_type' => $this->anna->getMorphClass(), 'subject_id' => $this->anna->id, 'idempotency_key' => 'restart', 'cursor' => ['n1']]);
+        WorkflowRunStep::create(['workflow_run_id' => $run->id, 'node_id' => 'n0', 'type' => 'test.record', 'status' => 'succeeded', 'attempt' => 1]);
+        WorkflowRunStep::create(['workflow_run_id' => $run->id, 'node_id' => 'n1', 'type' => 'test.record', 'status' => 'running', 'attempt' => 1]);
+
+        $this->tick();
+        $this->assertSame(WorkflowRun::RUNNING, $run->fresh()->status, 'not stale yet');
+
+        $this->travel(11)->minutes();
+        $this->assertSame(1, $this->tick()['recovered']);
+
+        $this->assertSame(WorkflowRun::SUCCEEDED, $run->fresh()->status);
+        $this->assertSame(['interrupted'], array_column(RecordAction::$calls, 'node'));
+    }
+
+    public function test_a_schedule_runs_once_per_slot(): void
+    {
+        $this->travelTo(now()->setTime(7, 59));
+        $this->workflow($this->chain('trigger.schedule', ['every' => 'daily', 'time' => '08:00'], [['test.record', ['label' => 'daily']]]));
+
+        $this->tick();
+        $this->assertSame(0, WorkflowRun::count());
+
+        $this->travelTo(now()->setTime(8, 1));
+        $this->tick();
+        $this->tick();
+        $this->travelTo(now()->setTime(17, 0));
+        $this->tick();
+        $this->assertSame(1, WorkflowRun::count());
+
+        $this->travelTo(now()->addDay()->setTime(8, 0));
+        $this->tick();
+        $this->assertSame(2, WorkflowRun::count());
+    }
+
+    public function test_a_membership_window_runs_once_per_member_and_end_date(): void
+    {
+        $this->anna->forceFill(['access_expires_at' => now()->addDays(5)])->save();
+        $later = User::create(['name' => 'Bo', 'email' => 'bo@example.com', 'password' => 'Member-pass-1']);
+        $later->forceFill(['access_expires_at' => now()->addDays(30)])->save();
+        $this->workflow($this->chain('trigger.membership_window', ['when' => 'before', 'days' => 7], [['test.record', ['label' => 'remind']]]));
+
+        $this->tick();
+        $this->tick();
+        $this->assertSame([['node' => 'remind', 'member' => $this->anna->id]], RecordAction::$calls);
+
+        $this->anna->forceFill(['access_expires_at' => now()->addDays(6)])->save();
+        $this->tick();
+        $this->assertCount(2, RecordAction::$calls, 'a new end date reminds again');
+    }
+
+    public function test_a_destructive_sweep_over_the_limit_waits_for_approval_and_alerts(): void
+    {
+        foreach (range(1, Limits::sweep() + 2) as $i) {
+            User::create(['name' => 'M'.$i, 'email' => "m{$i}@example.com", 'password' => 'Member-pass-1'])->forceFill(['access_expires_at' => now()->subDays(4)])->save();
+        }
+        $this->workflow($this->chain('trigger.membership_window', ['when' => 'after', 'days' => 3], [['test.destructive', ['label' => 'remove']]]));
+
+        $counts = $this->tick();
+
+        $this->assertSame(Limits::sweep() + 2, $counts['held']);
+        $this->assertSame(Limits::sweep() + 2, WorkflowRun::query()->where('status', WorkflowRun::AWAITING_APPROVAL)->count());
+        $this->assertSame([], RecordAction::$calls);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'workflow.sweep_held']);
+    }
+}

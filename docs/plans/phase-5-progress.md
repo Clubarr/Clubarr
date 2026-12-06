@@ -10,23 +10,26 @@
 - [x] Audit of existing automation, drivers, events, jobs, notifications, permissions, admin UI (in the plan).
 - [x] Plan written (decisions D1–D12, node catalogue, milestones M1–M6).
 
+- [x] M1 engine core: migration `2027_02_01_000100_create_workflows` (workflows, versions, runs, steps), `app/Automation` (Node/Trigger/Condition/Action, Registry, Catalogue, Capabilities from driver interfaces, Graph validation, Executor, Runs, EventBus from `Audit::log`, Scheduler, Limits, Workflows), `RunWorkflow` job (per-run lock, concurrency slots), `clubarr:workflows` every minute; triggers event/schedule/membership window/manual; flow delay/stop. Tests: `GraphTest` (7), `EngineTest` (16): events, branches, idempotency, backoff retries, attempt limit, delay, dry-run, approval, depth limit and self-trigger, concurrency, restart recovery, schedule slots, membership window, sweep hold.
+
 ## In progress
 
-- [ ] M1 engine core.
+- [ ] M2 node catalogue.
 
 ## Remaining
 
-M2 node catalogue, M3 admin API, M4 builder, M5 dashboard, M6 verification and delivery.
+M3 admin API, M4 builder, M5 dashboard, M6 verification and delivery.
 
 ## Test results
 
 | When | What | Result |
 |---|---|---|
+| M1 | full suite, Pint, Larastan, build | 442 passed; clean |
 
 ## Known problems / blockers
 
-None.
+- `vendor`/`node_modules` must be real copies in a worktree (a symlinked `vendor` autoloads the other worktree's app code).
 
 ## Next step
 
-M1: migrations and models, Registry, Graph validation, Executor, RunWorkflow, EventBus from Audit::log, clubarr:workflows. Tests first.
+M2: conditions (member, server, account, event field, time window), actions (membership, media on AccessManager/MemberAdmin/ServerSync, invite, notify member/admins, Seerr approve/decline with stored request id), destructive guard fields (require_approval, attempts, continue_on_error on every action), `workflow.*` alerts in AdminAlerts. Tests with Plex/Jellyfin/Emby/Silo faked over HTTP.
