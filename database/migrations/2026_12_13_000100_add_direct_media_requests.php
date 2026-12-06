@@ -29,10 +29,12 @@ return new class extends Migration
 
     public function down(): void
     {
+        // The foreign key first: MySQL/MariaDB use the destination index for it and refuse to drop that index before.
+        Schema::table('media_requests', fn (Blueprint $table) => $table->dropForeign(['media_server_id']));
         Schema::table('media_requests', function (Blueprint $table) {
             $table->dropIndex('media_requests_destination_index');
             $table->dropIndex(['next_check_at']);
-            $table->dropConstrainedForeignId('media_server_id');
+            $table->dropColumn('media_server_id');
             $table->dropColumn(['arr_title_id', 'server_name', 'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at']);
         });
         Schema::table('media_servers', fn (Blueprint $table) => $table->dropColumn('request_settings'));

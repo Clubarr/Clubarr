@@ -17,6 +17,10 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('media_requests', function (Blueprint $table) {
+            // MySQL/MariaDB use this index for the user_id foreign key: give it its own before removing this one.
+            if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+                $table->index('user_id');
+            }
             $table->dropUnique(['user_id', 'submission_key']);
             $table->dropColumn('submission_key');
         });
