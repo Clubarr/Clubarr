@@ -89,12 +89,13 @@ html:has(.mx), body:has(.mx) { background: var(--mx-bg); color-scheme: light; }
     -webkit-font-smoothing: antialiased;
 }
 .mx :focus-visible { outline: 2px solid var(--mx-accent-text); outline-offset: 2px; border-radius: 4px; }
-.mx h1, .mx h2, .mx h3 { font-family: var(--mx-display); color: var(--mx-text); letter-spacing: -.02em; overflow-wrap: anywhere; }
-.mx h1 { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.4rem); line-height: 1.12; font-weight: 700; }
-.mx h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 650; }
-.mx h3 { font-size: 1rem; line-height: 1.3; font-weight: 650; }
-.mx p { max-width: 70ch; }
-.mx a { color: inherit; }
+/* Element rules in :where() so any component class (same weight, later in the file) wins over them. */
+.mx :where(h1, h2, h3) { font-family: var(--mx-display); color: var(--mx-text); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.mx :where(h1) { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.4rem); line-height: 1.12; font-weight: 700; }
+.mx :where(h2) { font-size: 1.25rem; line-height: 1.25; font-weight: 650; }
+.mx :where(h3) { font-size: 1rem; line-height: 1.3; font-weight: 650; }
+.mx :where(p) { max-width: 70ch; }
+.mx :where(a) { color: inherit; }
 .mx .mx-link { color: var(--mx-accent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .mx .mx-link:hover { text-decoration-thickness: 2px; }
 .mx .mx-muted { color: var(--mx-muted); }
