@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Database;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use ReflectionClass;
 use Tests\TestCase;
 
 /** The database schema after every migration. */
@@ -28,6 +30,27 @@ class SchemaTest extends TestCase
         }
 
         $this->assertSame([], $missing, 'Foreign keys without an index: add one in a migration.');
+    }
+
+    public function test_every_encrypted_attribute_is_stored_in_a_text_column(): void
+    {
+        // An encrypted value is 200+ characters; SQLite ignores a varchar's length, PostgreSQL and MariaDB don't.
+        $narrow = [];
+        foreach (glob(app_path('Models/*.php')) ?: [] as $file) {
+            $class = 'App\\Models\\'.basename($file, '.php');
+            if (! is_subclass_of($class, Model::class) || (new ReflectionClass($class))->isAbstract()) {
+                continue;
+            }
+            $model = new $class;
+            foreach ($model->getCasts() as $column => $cast) {
+                if (str_starts_with((string) $cast, 'encrypted') && Schema::hasColumn($model->getTable(), $column)
+                    && ! in_array(Schema::getColumnType($model->getTable(), $column), ['text', 'mediumtext', 'longtext'], true)) {
+                    $narrow[] = $model->getTable().'.'.$column.' ('.Schema::getColumnType($model->getTable(), $column).')';
+                }
+            }
+        }
+
+        $this->assertSame([], $narrow, 'Encrypted attributes in columns that may be too short.');
     }
 
     public function test_sqlite_is_configured_for_concurrent_use(): void
