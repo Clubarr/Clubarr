@@ -152,8 +152,10 @@ final class AdminSystemController
         $admin = $this->admin($request);
 
         return Inertia::render('AdminApiKeys', StudioLayout::for($admin, 'api-keys') + [
-            'keys' => ApiKey::with('creator:id,name')->latest('id')->get()->map(fn (ApiKey $key) => [
+            'keys' => ApiKey::with('creator:id,name,is_admin,admin_role,disabled_at')->latest('id')->get()->map(fn (ApiKey $key) => [
                 'id' => $key->id, 'name' => $key->name, 'hint' => $key->hint, 'canInvite' => $key->can_invite,
+                // false when the admin who made it is no longer an active full admin: the key is refused.
+                'active' => $key->usable(),
                 'creator' => $key->creator?->name, 'lastUsed' => $key->last_used_at?->diffForHumans(),
                 'created' => $key->created_at?->toDateString(), 'revokeUrl' => route('filament.admin.studio.api-keys.remove', $key),
             ]),
