@@ -117,7 +117,9 @@ final class AdminAuditController
             ->when($f['to'] !== null, fn (Builder $q) => $q->where('created_at', '<=', Carbon::parse($f['to'])->endOfDay()))
             ->when($f['search'] !== '', function (Builder $q) use ($like) {
                 $q->where(function (Builder $q) use ($like) {
-                    $q->whereLike('action', $like)->orWhereLike('ip', $like)->orWhereLike(DB::raw(DB::getDriverName() === 'pgsql' ? 'CAST(meta AS TEXT)' : 'meta'), $like)
+                    $q->whereLike('action', $like)->orWhereLike('ip', $like)
+                        // The details are JSON: text on PostgreSQL only after a cast, and a binary (case-sensitive) collation on MariaDB.
+                        ->orWhereRaw((DB::getDriverName() === 'pgsql' ? 'LOWER(CAST(meta AS TEXT))' : 'LOWER(meta)').' LIKE ?', [mb_strtolower($like)])
                         ->orWhereHas('actor', fn (Builder $a) => $a->whereLike('email', $like)->orWhereLike('name', $like));
                 });
             })
