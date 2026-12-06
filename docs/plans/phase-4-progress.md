@@ -53,7 +53,8 @@ Milestone 6 – Discovery and requests (in progress). Milestones 1–4 done and 
 ## In progress
 
 - [x] Final review (Sonnet) of the 7.1 and MemberAccess commits: no behaviour, security or accessibility regression (forms, confirmations, v-html sources checked); two minor i18n points fixed (hour unit on My access, spoken hours in the statistics chart).
-- [ ] CI on the last push, then the PR against main (no merge).
+- [x] CI green on `b31057d` (run 47693023424: PHP 8.3, 8.4, PostgreSQL 17, MariaDB 11, Larastan, Docker build/update/restart). Two flaky checks from earlier phases fixed on the way: the Docker fresh-install check (`grep -q` under pipefail, `c35b069`) and the admin search test (random factory emails, `b31057d`).
+- [x] PR against main opened (not merged, tagged, released or deployed).
 
 ## Acceptance criteria
 
@@ -69,7 +70,7 @@ The Definition of Done from the brief (section 13), checked off here as it is me
 - [x] Light and dark mode work
 - [x] Danish and English complete
 - [x] Existing functionality kept (full suite green)
-- [ ] Docker build verified (CI)
+- [x] Docker build verified (CI)
 - [x] Upgrade from Phase 3 tested (migration test + CI container update)
 - [x] Documentation updated
 - [x] Code review done, no known critical bugs or security problems
@@ -124,6 +125,6 @@ See D1–D7 in the plan.
 
 ## Next step
 
-Final review findings (verify, fix), push, wait for CI (all six jobs), then open the PR against main with the audit summary. Do not merge, tag, release or deploy. Local status: 419 PHP tests, 51 JS tests, Pint, Larastan, build all green.
+Phase 4 is complete on the branch; the PR waits for the owner's review and merge. Nothing else is open.
 
 Demo for browser checks: `php -S 127.0.0.1:8897` in `public/` with `DB_DATABASE=$S/p4.sqlite`; member sofie@example.com / Member-pass-1234 (locale da now); Seerr and Tracearr point at the dead 127.0.0.1:9 on purpose; member invites on; posts, wishes, a movie night and a ticket seeded. Scripts in `$S/shots`: `p4all.mjs [out] [da]`, `english.mjs`, `a11y.mjs`.
