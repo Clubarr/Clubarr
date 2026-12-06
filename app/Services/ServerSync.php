@@ -11,6 +11,7 @@ use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\Health\Heartbeats;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -109,6 +110,8 @@ class ServerSync
             ->concat(ExtraUser::where('media_server_id', $server->id)->pluck('remote_id'))->map(fn ($id) => (string) $id)->all();
         $unlinked = $remote->reject(fn ($u) => $u->isAdmin || $u->id === '' || in_array($u->id, $linked, true))->count();
         MediaServer::whereKey($server->id)->update(['settings' => json_encode(array_merge($server->fresh()->settings ?? [], ['unlinked' => $unlinked]))]);
+
+        Heartbeats::mark('sync:'.$server->id);
 
         return ['changed' => $changed, 'missing' => count($gone), 'removed' => $held ? 0 : count($gone), 'unlinked' => $unlinked, 'held' => $held];
     }

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 // The REST API (docs/api.md). Prefixed /api by the framework.
 Route::prefix('v1')->middleware(['throttle:clubarr-api', AuthenticateApiKey::class])->group(function () {
     Route::get('/status', [V1Controller::class, 'status']);
+    Route::get('/health', [V1Controller::class, 'health']);
     Route::get('/members', [V1Controller::class, 'members']);
     Route::get('/invitations', [V1Controller::class, 'invitations']);
     Route::post('/invitations', [V1Controller::class, 'createInvitation'])->middleware('throttle:clubarr-api-write');

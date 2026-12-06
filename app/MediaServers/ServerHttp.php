@@ -2,6 +2,7 @@
 
 namespace App\MediaServers;
 
+use App\Services\Health\IntegrationHealth;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -67,8 +68,14 @@ final class ServerHttp
                 'json' => $json,
             ], fn ($v) => $v !== null));
         } catch (ConnectionException) {
-            throw new MediaServerException(__('Could not reach :name at :url.', ['name' => $this->name, 'url' => $this->base]));
+            $error = __('Could not reach :name at :url.', ['name' => $this->name, 'url' => $this->base]);
+            IntegrationHealth::record($this->name, $this->base, false, null, $error);
+
+            throw new MediaServerException($error);
         }
+        // 404 is an answer about one thing (a user, an item), not about the service being unwell.
+        IntegrationHealth::record($this->name, $this->base, $response->status() < 300 || $response->status() === 404, $response->status(),
+            $response->status() < 300 ? null : 'HTTP '.$response->status().' for '.strtoupper($method).' /'.ltrim($path, '/'));
 
         if ($response->status() === 401 || $response->status() === 403) {
             throw new MediaServerException(__(':name refused the key (:status). Check the key, and that it has admin rights.', ['name' => $this->name, 'status' => $response->status()]), $response->status());

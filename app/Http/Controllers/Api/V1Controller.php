@@ -9,6 +9,7 @@ use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\Audit;
+use App\Services\Health\SystemHealth;
 use App\Services\InvitationMaker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,17 @@ use Illuminate\Http\Request;
  */
 class V1Controller
 {
+    /** For monitors (Uptime Kuma and the like): the overall status and each part's, without the details. */
+    public function health(SystemHealth $health): JsonResponse
+    {
+        $snapshot = $health->snapshot();
+
+        return response()->json([
+            'status' => $snapshot['status'], 'version' => $snapshot['version'], 'checked_at' => $snapshot['checked_at'],
+            'components' => array_map(fn (array $part) => $part['status'], $snapshot['components']),
+        ], $snapshot['status'] === 'fail' ? 503 : 200);
+    }
+
     public function status(): JsonResponse
     {
         return response()->json([

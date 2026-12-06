@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
 use App\Models\User;
+use App\Services\Health\Heartbeats;
 use App\Services\LoginGuard;
 use App\Services\MailLog;
 use App\Services\SetupState;
@@ -13,10 +14,12 @@ use App\Services\SiteSettings;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -38,6 +41,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // /up (the container's health check) fails when the database can't be read, not only when PHP runs.
         Event::listen(DiagnosingHealth::class, fn () => DB::select('select 1'));
+        // Heartbeats for system health: each queue worker on every loop, the scheduler when a task starts.
+        Event::listen(Looping::class, fn (Looping $event) => Heartbeats::beat('queue:'.$event->queue));
+        Event::listen(ScheduledTaskStarting::class, fn () => Heartbeats::beat('scheduler'));
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
 
         $this->app->booted(function () {
