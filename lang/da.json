@@ -24,6 +24,7 @@
     ":days days": ":days dage",
     ":fulfilled of :cost imported · Check availability on :server": ":fulfilled af :cost importeret · Tjek tilgængelighed på :server",
     ":hours h": ":hours t",
+    ":hours hours": ":hours timer",
     ":imported/:total imported": ":imported/:total importeret",
     ":kind by :channel": ":kind via :channel",
     ":libraries libraries; :changed members updated.": ":libraries biblioteker; :changed medlemmer opdateret.",

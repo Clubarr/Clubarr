@@ -78,7 +78,7 @@ function changeServer(event) {
                         <div class="stats-scale" aria-hidden="true"><span>{{ hours(max) }}</span><span>{{ hours(max / 2) }}</span><span>{{ hours(0) }}</span></div>
                         <ol class="stats-bars" :aria-label="range === 'month' ? t('Hours by date') : t('Hours by month')">
                             <li v-for="bar in bars" :key="bar.date" :title="`${bar.label} · ${hours(bar.hours)}`">
-                                <span class="mx-sr">{{ bar.label }}: {{ hours(bar.hours) }}</span>
+                                <span class="mx-sr">{{ bar.label }}: {{ t(':hours hours', { hours: bar.hours }) }}</span>
                                 <span class="stats-bar" aria-hidden="true" :style="{ height: `${bar.hours ? Math.max(2, bar.hours / max * 100) : 0}%` }"></span>
                             </li>
                         </ol>

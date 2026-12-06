@@ -52,7 +52,8 @@ Milestone 6 – Discovery and requests (in progress). Milestones 1–4 done and 
 
 ## In progress
 
-- [ ] Final review (Sonnet) of the 7.1 and MemberAccess commits; then push, CI, PR against main (no merge).
+- [x] Final review (Sonnet) of the 7.1 and MemberAccess commits: no behaviour, security or accessibility regression (forms, confirmations, v-html sources checked); two minor i18n points fixed (hour unit on My access, spoken hours in the statistics chart).
+- [ ] CI on the last push, then the PR against main (no merge).
 
 ## Acceptance criteria
 
@@ -71,7 +72,7 @@ The Definition of Done from the brief (section 13), checked off here as it is me
 - [ ] Docker build verified (CI)
 - [x] Upgrade from Phase 3 tested (migration test + CI container update)
 - [x] Documentation updated
-- [ ] Code review done, no known critical bugs or security problems
+- [x] Code review done, no known critical bugs or security problems
 
 ## Architecture decisions
 

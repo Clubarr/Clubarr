@@ -52,8 +52,8 @@ defineEmits(['attendance']);
     <MxSection v-if="data.stats" :title="t('Viewing statistics')">
         <template #actions><a class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.stats">{{ t('More statistics') }}</a></template>
         <dl class="mx-facts mx-card">
-            <div><dt>{{ t('Watched, 7 days') }}</dt><dd>{{ data.stats.hours7 }} h</dd></div>
-            <div><dt>{{ t('Watched, 30 days') }}</dt><dd>{{ data.stats.hours30 }} h</dd></div>
+            <div><dt>{{ t('Watched, 7 days') }}</dt><dd>{{ t(':hours h', { hours: data.stats.hours7 }) }}</dd></div>
+            <div><dt>{{ t('Watched, 30 days') }}</dt><dd>{{ t(':hours h', { hours: data.stats.hours30 }) }}</dd></div>
             <div><dt>{{ t('Plays, 30 days') }}</dt><dd>{{ data.stats.plays30 }}</dd></div>
         </dl>
     </MxSection>
