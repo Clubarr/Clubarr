@@ -38,19 +38,25 @@ health snapshot (`SystemHealth`) for Phase 3.
 Left for later: Larastan iterable types and levels 7–8; image scanning and
 signed images; a circuit breaker for servers that are down.
 
-## 3. Admin Control Center
+## 3. Admin Control Center — done on `claude/admin-control-center-phase-3-f3hnj3`
 
-One place to see and steer the club, built on `SystemHealth` (schema 1).
+See [admin-control-center.md](audit/admin-control-center.md). The Phase 3
+work covers:
 
-- A dashboard of what needs attention across servers, members, requests,
-  mail and jobs, with direct actions.
-- Job and queue view: running, waiting and failed jobs, with retry.
-- System health: database size and WAL, disk space in `/config`, backups and
-  their age, scheduler heartbeat, versions.
-- Backups: scheduled downloads to another location, verify a backup without
-  restoring it, restore preview.
-- Audit log search and export; role management with finer permissions than
-  admin and moderator.
+- A new admin design system: light and dark mode, a collapsible sidebar and
+  Ctrl/Cmd+K search.
+- A dashboard with a prioritized attention list and real statistics.
+- System health built on `SystemHealth` schema 1, adding disk space and
+  versions.
+- A job and queue manager with history, timings and safe retries.
+- A backup center with a schedule, a second folder, verify and a restore
+  preview.
+- Audit log filters and CSV export.
+- Granular staff roles, enforced for every admin route on the server and
+  backward compatible with existing admins and moderators.
+
+Left for later: rewriting the older settings, mail and website pages on the
+new components; backups to cloud storage; a theme stored on the account.
 
 ## 4. Member Experience
 

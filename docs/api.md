@@ -5,7 +5,7 @@ status, members and invitations, and make invitations from a template.
 
 ## Keys
 
-Admin → System → **API keys** → New key. The key (`clb_…`) is shown once;
+Admin → More tools → **API keys** (full admins only) → New key. The key (`clb_…`) is shown once;
 only a hash of it is stored. A key can only read, unless "May make
 invitations" is on. Revoke a key to stop it at once.
 

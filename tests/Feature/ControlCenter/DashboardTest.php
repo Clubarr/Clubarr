@@ -118,6 +118,7 @@ class DashboardTest extends TestCase
         $this->studio('/admin/audit-logs?from='.now()->subDays(11)->toDateString().'&to='.now()->subDays(9)->toDateString(), 'AdminAudit')
             ->assertJsonPath('props.total', 1)->assertJsonPath('props.entries.data.0.action', 'backup.made');
         $this->studio('/admin/audit-logs?actor='.$this->admin->id.'&q=calc', 'AdminAudit')->assertJsonPath('props.total', 1);
+        $this->studio('/admin/audit-logs?q=CALC', 'AdminAudit')->assertJsonPath('props.total', 1); // case does not matter, on any database
         $this->studio('/admin/audit-logs?from=not-a-date', 'AdminAudit')->assertJsonPath('props.from', null);
 
         $csv = $this->get('/admin/audit-logs/export?area=member')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->streamedContent();
