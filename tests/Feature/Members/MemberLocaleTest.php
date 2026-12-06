@@ -5,10 +5,14 @@ namespace Tests\Feature\Members;
 use App\Http\Middleware\ApplySiteLocale;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
+use App\Notifications\MemberNote;
 use App\Notifications\PlainNote;
+use App\Services\MemberRequests;
 use App\Services\SiteSettings;
+use App\Support\MemberNotifications;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -18,13 +22,15 @@ class MemberLocaleTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function member(?string $locale = null): User
+    private function member(?string $locale = null, string $email = 'anna@example.com'): User
     {
         // Setup is done once there is an admin (RequireSetup).
-        $admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
-        $admin->is_admin = true;
-        $admin->save();
-        $member = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
+        if (! User::where('is_admin', true)->exists()) {
+            $admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
+            $admin->is_admin = true;
+            $admin->save();
+        }
+        $member = User::create(['name' => 'Anna', 'email' => $email, 'password' => 'Member-pass-1']);
         $member->forceFill(['access_expires_at' => now()->addMonth(), 'locale' => $locale])->save();
 
         return $member;
@@ -149,5 +155,30 @@ class MemberLocaleTest extends TestCase
         $this->assertCount(1, $keys);
         // The key names the language, so switching language fetches the new lines.
         $this->assertStringStartsWith('translations-da-', $keys[0]);
+    }
+
+    public function test_a_danish_member_gets_danish_request_messages(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'en', 'mail_enabled' => '1', 'site_name' => 'Kino']);
+        $anna = $this->member('da');
+        $english = $this->member(null, 'bob@example.com');
+        Notification::fake();
+        $danish = json_decode((string) file_get_contents(lang_path('da.json')), true);
+        $subject = 'Your access is extended';
+        $text = 'Good news: your access now lasts until :date.';
+        $this->assertArrayHasKey($subject, $danish);
+        $this->assertArrayHasKey($text, $danish);
+
+        foreach ([$anna, $english] as $member) {
+            MemberRequests::tell($member, fn () => __($subject), fn () => __($text, ['date' => '1 May 2027']), MemberNotifications::MEMBERSHIP);
+        }
+
+        $mail = fn (User $member): MailMessage => Notification::sent($member, MemberNote::class)->sole()->toMail($member);
+        $this->assertSame('Kino: '.$danish[$subject], $mail($anna)->subject);
+        $this->assertContains(str_replace(':date', '1 May 2027', $danish[$text]), $mail($anna)->introLines);
+        $this->assertSame('Kino: '.$subject, $mail($english)->subject);
+        $this->assertContains('Good news: your access now lasts until 1 May 2027.', $mail($english)->introLines);
+        // The sending code puts the site's language back afterwards.
+        $this->assertSame('en', app()->getLocale());
     }
 }

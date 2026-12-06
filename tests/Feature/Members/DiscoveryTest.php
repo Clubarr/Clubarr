@@ -144,6 +144,43 @@ class DiscoveryTest extends TestCase
         $this->assertFalse($other['requested_by_me']);
     }
 
+    public function test_title_details_work_for_direct_radarr_requests(): void
+    {
+        $films = MediaServer::create([
+            'name' => 'Films', 'url' => 'https://films-media.example.test', 'type' => ServerType::Jellyfin, 'api_key' => 'media-token', 'is_enabled' => true,
+            'request_settings' => ['movie' => ['url' => 'http://films.test', 'key' => 'arr-secret', 'profile' => 3, 'root' => '/library']],
+        ]);
+        ServerAccount::create(['user_id' => $this->anna->id, 'media_server_id' => $films->id, 'remote_id' => 'jf-anna-films', 'remote_username' => 'anna', 'status' => AccountStatus::Active]);
+        $lookup = fn (int $id, string $title, string $poster) => ['tmdbId' => $id, 'title' => $title, 'year' => 1988, 'overview' => 'A cop in a tower.', 'runtime' => 132,
+            'genres' => ['Action', 'Thriller'], 'images' => [['coverType' => 'poster', 'remoteUrl' => $poster]]];
+        Http::fake([
+            'films.test/api/v3/movie/lookup/tmdb*' => fn (Request $r) => Http::response(match ($r['tmdbId']) {
+                '562', 562 => $lookup(562, 'Die Hard', 'https://image.tmdb.org/t/p/original/die-hard.jpg'),
+                default => $lookup(1573, 'Die Hard 2', 'https://other.example.test/die-hard-2.jpg'),
+            }),
+            'films.test/api/v3/movie*' => Http::response([]),
+            '*/Users/*/Items*' => Http::response(['Items' => []]),
+            '*/Users/*' => Http::response(['Id' => 'jf', 'Policy' => ['IsDisabled' => false, 'IsAdministrator' => false]]),
+        ]);
+        $this->actingAs($this->anna);
+
+        $first = $this->getJson('/requests/title/movie/562')->assertOk()->json('title');
+        $this->assertSame(['type' => 'movie', 'id' => 562, 'name' => 'Die Hard', 'year' => 1988, 'overview' => 'A cop in a tower.',
+            'poster' => route('filament.app.tmdb', ['file' => 'die-hard.jpg']), 'genres' => ['Action', 'Thriller'], 'runtime' => 132,
+            'status' => 'requestable', 'requested_by_me' => false], $first);
+
+        $request = new MediaRequest;
+        $request->forceFill(['type' => 'movie', 'tmdb_id' => 562, 'arr_title_id' => 562, 'title' => 'Die Hard', 'user_id' => $this->anna->id, 'status' => 'requested', 'cost' => 1])->save();
+        $mine = $this->getJson('/requests/title/movie/562')->assertOk()->json('title');
+        $this->assertSame('requested', $mine['status']);
+        $this->assertTrue($mine['requested_by_me']);
+
+        // A poster on a host other than the allowed image hosts never reaches the browser.
+        $this->assertNull($this->getJson('/requests/title/movie/1573')->assertOk()->json('title.poster'));
+        $this->assertStringNotContainsString('arr-secret', (string) $this->getJson('/requests/title/movie/562')->getContent());
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'films.test') && $r->header('X-Api-Key')[0] === 'arr-secret');
+    }
+
     public function test_title_details_answer_404_for_an_unknown_title(): void
     {
         $this->seerr();
