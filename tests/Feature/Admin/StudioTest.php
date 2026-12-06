@@ -160,7 +160,7 @@ class StudioTest extends TestCase
 
         $this->post('/admin/invitations/bulk', ['template_id' => $template->id, 'emails' => "one@example.test\ntwo@example.test", 'expires' => 2])
             ->assertRedirect('/admin/invitations')->assertSessionHas('inertia.flash_data.batchLinks');
-        $created = Invitation::query()->where('is_template', false)->orderBy('id')->get();
+        $created = Invitation::query()->where('is_template', false)->with('mediaServers')->orderBy('id')->get();
         $this->assertSame(['one@example.test', 'two@example.test'], $created->pluck('label')->all());
         $this->assertTrue($created->every(fn (Invitation $invite) => $invite->max_uses === 1 && $invite->isUsable() && $invite->greeting === 'Welcome'));
 

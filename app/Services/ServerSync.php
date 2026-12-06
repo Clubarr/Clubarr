@@ -101,7 +101,7 @@ class ServerSync
             Audit::log('server.sync_held', $server, ['missing' => count($gone)]);
         } else {
             foreach ($gone as $account) {
-                $this->forgetGone($account);
+                $this->forgetGone($account, $server);
             }
         }
 
@@ -123,10 +123,9 @@ class ServerSync
     }
 
     /** A user deleted on the server: the access goes in Clubarr; a member left with none is paused. */
-    private function forgetGone(ServerAccount $account): void
+    private function forgetGone(ServerAccount $account, MediaServer $server): void
     {
         $member = $account->user;
-        $server = $account->mediaServer;
         $account->delete();
         Audit::log('account.gone_on_server', $member, ['server' => $server->name, 'remote_username' => $account->remote_username], null);
         if (! $member->is_admin && $member->disabled_at === null && ! $member->serverAccounts()->exists()) {

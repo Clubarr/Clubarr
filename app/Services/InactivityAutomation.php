@@ -124,6 +124,8 @@ final class InactivityAutomation
     {
         return Cache::lock('clubarr:inactivity:'.$member->id, 120)->get(function () use ($member, $account) {
             $member->refresh();
+            // refresh() loads only the first level again; the servers are needed for every account below.
+            $member->loadMissing(['serverAccounts.mediaServer', 'extraUsers.mediaServer']);
             $account?->refresh();
             if ($this->mode() === 'preview' || $this->perServer() !== ($account !== null) || $this->assess($member, $account)['state'] !== 'pause') {
                 return false;
