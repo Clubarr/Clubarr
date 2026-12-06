@@ -6,6 +6,9 @@ return [
     // The GitHub repository releases come from (the update check reads its public releases list).
     'repository' => 'Lolles1911/Clubarr-next',
 
+    // Megabytes all cached posters may take in the database together; the oldest go first (clubarr:prune-cache).
+    'poster_cache_mb' => (int) env('CLUBARR_POSTER_CACHE_MB', 200),
+
     // Seconds Clubarr waits for a media server.
     'http_timeout' => (int) env('CLUBARR_HTTP_TIMEOUT', 15),
 

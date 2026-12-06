@@ -173,18 +173,17 @@ class NewOnServers
         if ($serverId === null) {
             return null;
         }
-        $image = Cache::remember('clubarr:server-poster:'.$key, 86400, function () use ($serverId, $ref) {
+        $image = PosterCache::remember('clubarr:server-poster:'.$key, 86400, function () use ($serverId, $ref) {
             try {
                 $driver = MediaServer::find($serverId)?->driver();
-                $found = $driver instanceof ShowsPosters ? $driver->poster((string) $ref) : null;
-            } catch (Throwable) {
-                $found = null;
-            }
 
-            return $found ? ['type' => $found['type'], 'body' => base64_encode($found['body'])] : false;
+                return ($driver instanceof ShowsPosters ? $driver->poster((string) $ref) : null) ?: null;
+            } catch (Throwable) {
+                return null;
+            }
         });
 
-        return is_array($image) ? ['type' => $image['type'], 'body' => base64_decode($image['body'])] : null;
+        return $image;
     }
 
     /** Fetches the lists of a server for every set of libraries its members have, when older than 30 minutes. */

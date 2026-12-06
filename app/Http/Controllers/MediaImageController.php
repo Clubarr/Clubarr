@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\NewOnServers;
+use App\Services\PosterCache;
 use App\Services\Watching;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -64,19 +64,20 @@ class MediaImageController
 
     private function catalogImage(string $url): Response
     {
-        $image = Cache::remember('clubarr:catalog-poster:'.hash('sha256', $url), 86400 * 7, function () use ($url) {
+        $image = PosterCache::remember('clubarr:catalog-poster:'.hash('sha256', $url), 86400 * 7, function () use ($url) {
             try {
                 $response = Http::timeout(10)->withOptions(['allow_redirects' => false])->get($url);
             } catch (Throwable) {
-                return false;
+                return null;
             }
             $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
 
-            return $response->status() === 200 && in_array($type, ['image/jpeg', 'image/png'], true) && strlen($response->body()) <= 3_000_000 ? ['type' => $type, 'body' => base64_encode($response->body())] : false;
+            return $response->status() === 200 && in_array($type, ['image/jpeg', 'image/png'], true) && strlen($response->body()) <= 3_000_000
+                ? ['type' => $type, 'body' => $response->body()] : null;
         });
-        abort_unless(is_array($image), 404);
+        abort_unless($image !== null, 404);
 
-        return $this->image(base64_decode($image['body']), $image['type']);
+        return $this->image($image['body'], $image['type']);
     }
 
     private function image(string $body, string $type): Response
