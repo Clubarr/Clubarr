@@ -8,6 +8,7 @@ use App\Automation\RunContext;
 use App\Integrations\Seerr;
 use App\Models\MediaRequest;
 use App\Services\Audit;
+use App\Support\Permission;
 
 /**
  * Approves or declines the Seerr request that started the run ("A member
@@ -28,6 +29,11 @@ final class DecideSeerrRequest extends Action
     public function description(): string
     {
         return 'Approve or decline the Seerr request that started this workflow.';
+    }
+
+    public function permissions(): array
+    {
+        return [Permission::REQUESTS];
     }
 
     public function category(): string

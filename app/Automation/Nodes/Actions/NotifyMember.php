@@ -7,6 +7,7 @@ use App\Automation\Placeholders;
 use App\Automation\RunContext;
 use App\Services\MemberRequests;
 use App\Support\MemberNotifications;
+use App\Support\Permission;
 
 /** Tells the member by mail, Discord and push, as they chose for that kind of message. */
 final class NotifyMember extends Action
@@ -24,6 +25,11 @@ final class NotifyMember extends Action
     public function description(): string
     {
         return 'Send the member a message by mail, Discord and push, following their notification choices.';
+    }
+
+    public function permissions(): array
+    {
+        return [Permission::COMMUNITY];
     }
 
     public function category(): string

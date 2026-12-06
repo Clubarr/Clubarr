@@ -143,6 +143,19 @@ final class Graph
         return $errors;
     }
 
+    /** @return list<string> every staff permission the graph's steps need */
+    public function permissions(Registry $registry): array
+    {
+        $needed = [];
+        foreach ($this->nodes as $node) {
+            if ($registry->has($node['type'])) {
+                $needed = [...$needed, ...$registry->get($node['type'])->permissions()];
+            }
+        }
+
+        return array_values(array_unique($needed));
+    }
+
     public function valid(Registry $registry): bool
     {
         return $this->errors($registry) === [];

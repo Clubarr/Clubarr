@@ -212,4 +212,27 @@ class AdminWorkflowsTest extends TestCase
             ->assertJsonPath('members.0.name', 'Anna Berg')->assertJsonPath('members.0.email', null);
         $this->getJson('/admin/workflows/members?q=anna@')->assertJsonCount(0, 'members');
     }
+
+    public function test_a_workflow_never_does_more_than_its_editor_may_do_by_hand(): void
+    {
+        $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k']);
+        $disable = $this->chain('trigger.event', ['event' => 'member.access_ended'], [['action.disable_member', ['require_approval' => false]]]);
+        $sync = $this->chain('trigger.schedule', ['every' => 'daily', 'time' => '03:00'], [['action.sync_server', ['server' => $server->id]]]);
+        $operator = $this->staff(AdminRole::OPERATOR, 'op@example.com');
+
+        $mine = $this->workflow($sync, false, 'Mine');
+        $this->as($operator)->put('/admin/workflows/'.$mine->id, ['name' => 'Mine', 'graph' => $sync])->assertSessionHasNoErrors();
+        $this->post('/admin/workflows/'.$mine->id.'/enable')->assertSessionHasNoErrors();
+        $this->put('/admin/workflows/'.$mine->id, ['name' => 'Mine', 'graph' => $disable])->assertSessionHasErrors('graph');
+        $this->assertSame(1, $mine->fresh()->activeVersion->graph['nodes'][1]['type'] === 'action.sync_server' ? 1 : 0);
+
+        $theirs = $this->workflow($disable, false, 'Admin\'s');
+        $this->post('/admin/workflows/'.$theirs->id.'/enable')->assertSessionHasErrors('graph');
+        $this->post('/admin/workflows/'.$theirs->id.'/run', ['dry' => false, 'member' => $this->anna->id])->assertSessionHasErrors('graph');
+        $this->post('/admin/workflows', ['name' => 'X', 'template' => 'remind_before_end'])->assertSessionHasErrors('graph');
+        $allowed = collect($this->studio('/admin/workflows/'.$theirs->id, 'AdminWorkflowBuilder')->json('props.catalogue'))->pluck('allowed', 'type');
+        $this->assertFalse($allowed['action.disable_member']);
+        $this->assertTrue($allowed['action.sync_server']);
+        $this->assertFalse($theirs->fresh()->enabled);
+    }
 }

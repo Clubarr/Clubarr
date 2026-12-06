@@ -7,6 +7,7 @@ use App\Automation\ActionFailed;
 use App\Automation\RunContext;
 use App\Models\MediaServer;
 use App\Services\ServerSync;
+use App\Support\Permission;
 
 /**
  * Checks a server and compares its users with Clubarr's (the same as the
@@ -28,6 +29,11 @@ final class SyncServer extends Action
     public function description(): string
     {
         return 'Check a server and compare its users and libraries with Clubarr\'s.';
+    }
+
+    public function permissions(): array
+    {
+        return [Permission::SERVERS];
     }
 
     public function category(): string

@@ -7,6 +7,7 @@ use App\Automation\ActionFailed;
 use App\Automation\RunContext;
 use App\Models\Invitation;
 use App\Services\InvitationMaker;
+use App\Support\Permission;
 
 /**
  * Makes a one-use invitation from a template and sends it to the member by
@@ -29,6 +30,11 @@ final class InviteFromTemplate extends Action
     public function description(): string
     {
         return 'Send the member a one-use invitation from a template, to set them up on its servers.';
+    }
+
+    public function permissions(): array
+    {
+        return [Permission::INVITATIONS];
     }
 
     public function category(): string

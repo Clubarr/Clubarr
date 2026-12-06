@@ -4,10 +4,16 @@ namespace App\Automation\Nodes\Actions;
 
 use App\Automation\Action;
 use App\Automation\ActionFailed;
+use App\Support\Permission;
 
 /** An action on the member the run is about. */
 abstract class OnMember extends Action
 {
+    public function permissions(): array
+    {
+        return [Permission::MEMBERS_MANAGE];
+    }
+
     public function category(): string
     {
         return 'membership';

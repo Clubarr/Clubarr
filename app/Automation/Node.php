@@ -51,6 +51,18 @@ abstract class Node
         return false;
     }
 
+    /**
+     * The staff permissions an admin needs to put this step in a workflow
+     * (save, enable, run, approve): a workflow never does more than its
+     * editor may do by hand.
+     *
+     * @return list<string>
+     */
+    public function permissions(): array
+    {
+        return [];
+    }
+
     /** What the run's subject must be ('user', 'server', null for any). */
     public function subject(): ?string
     {

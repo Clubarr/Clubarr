@@ -96,6 +96,7 @@ final class AdminWorkflowsController
         if (filled($data['template'] ?? null) && $template === null) {
             throw ValidationException::withMessages(['template' => __('That template is not known.')]);
         }
+        $this->mayUse($request->user(), Graph::from($template['graph'] ?? []));
         $workflow = $this->workflows->create($data['name'], $template['graph'] ?? ['nodes' => [], 'edges' => []], $request->user(),
             $template === null ? null : __($template['description']), $template === null ? null : $data['template']);
 
@@ -127,7 +128,7 @@ final class AdminWorkflowsController
                 ->map(fn (WorkflowVersion $v) => ['id' => $v->id, 'number' => $v->number, 'note' => $v->note, 'at' => $v->created_at?->toIso8601String(),
                     'by' => $v->created_by === null ? null : User::query()->whereKey($v->created_by)->value('name'), 'active' => $v->id === $workflow->active_version_id,
                     'restore' => route('filament.admin.studio.workflows.restore', [$workflow, $v])]),
-            'catalogue' => $this->registry->catalogue(),
+            'catalogue' => array_map(fn (array $node) => $node + ['allowed' => $this->missing($admin, $this->registry->get($node['type'])->permissions()) === []], $this->registry->catalogue()),
             'options' => $this->options(),
             'recent' => $workflow->runs()->with('workflow:id,name', 'subject')->latest('id')->limit(10)->get()->map(fn (WorkflowRun $run) => $this->runRow($run)),
         ]);
@@ -140,6 +141,7 @@ final class AdminWorkflowsController
             'graph' => ['required', 'array'], 'graph.nodes' => ['present', 'array', 'max:'.Graph::MAX_NODES], 'graph.edges' => ['present', 'array', 'max:200'],
             'note' => ['nullable', 'string', 'max:200'],
         ]);
+        $this->mayUse($request->user(), Graph::from($data['graph']));
         DB::transaction(function () use ($workflow, $data, $request) {
             $workflow->fill(['name' => $data['name'], 'description' => $data['description'] ?? null])->save();
             $this->workflows->save($workflow, $data['graph'], $request->user(), $data['note'] ?? null);
@@ -156,8 +158,9 @@ final class AdminWorkflowsController
         return response()->json(['errors' => Graph::from($data['graph'])->errors($this->registry)]);
     }
 
-    public function enable(Workflow $workflow): RedirectResponse
+    public function enable(Request $request, Workflow $workflow): RedirectResponse
     {
+        $this->mayUse($request->user(), Graph::from($workflow->activeVersion->graph ?? []));
         $this->workflows->enable($workflow);
 
         return back()->with('success', __('The workflow is on.'));
@@ -173,6 +176,7 @@ final class AdminWorkflowsController
     public function restore(Request $request, Workflow $workflow, WorkflowVersion $version): RedirectResponse
     {
         abort_unless($version->workflow_id === $workflow->id, 404);
+        $this->mayUse($request->user(), Graph::from($version->graph));
         $this->workflows->restore($workflow, $version, $request->user());
 
         return back()->with('success', __('Version :number restored as a new version.', ['number' => $version->number]));
@@ -184,6 +188,9 @@ final class AdminWorkflowsController
         $data = $request->validate(['member' => ['nullable', 'integer'], 'dry' => ['required', 'boolean']]);
         $graph = Graph::from($workflow->activeVersion->graph ?? []);
         $this->workflows->assertValid($graph);
+        if (! $data['dry']) {
+            $this->mayUse($request->user(), $graph);
+        }
         if (! $data['dry'] && ! $workflow->enabled) {
             throw ValidationException::withMessages(['run' => __('Turn the workflow on to run it for real, or make a dry-run.')]);
         }
@@ -215,6 +222,7 @@ final class AdminWorkflowsController
             throw ValidationException::withMessages(['file' => __('This is not a Clubarr workflow file.')]);
         }
         $graph = $this->forget(Graph::from($data['graph'])->toArray());
+        $this->mayUse($request->user(), Graph::from($graph));
         $workflow = $this->workflows->create(mb_substr(is_string($data['name'] ?? null) ? $data['name'] : __('Imported workflow'), 0, 120), $graph, $request->user(),
             is_string($data['description'] ?? null) ? mb_substr($data['description'], 0, 500) : null);
         Audit::log('workflow.imported', $workflow, ['name' => $workflow->name]);
@@ -282,9 +290,10 @@ final class AdminWorkflowsController
     }
 
     /** A failed or cancelled run tries again from the step that failed; steps that succeeded are not repeated. */
-    public function retry(WorkflowRun $run): RedirectResponse
+    public function retry(Request $request, WorkflowRun $run): RedirectResponse
     {
         abort_if($run->dry_run, 404);
+        $this->mayUse($request->user(), Graph::from($run->version->graph));
         if (! in_array($run->status, [WorkflowRun::FAILED, WorkflowRun::CANCELLED], true)) {
             throw ValidationException::withMessages(['run' => __('Only a failed or stopped run can be tried again.')]);
         }
@@ -304,6 +313,7 @@ final class AdminWorkflowsController
     /** Approves a run waiting for approval; with "all", every run of the same held sweep. */
     public function approve(Request $request, WorkflowRun $run): RedirectResponse
     {
+        $this->mayUse($request->user(), Graph::from($run->version->graph));
         if ($run->status !== WorkflowRun::AWAITING_APPROVAL) {
             throw ValidationException::withMessages(['run' => __('This run is not waiting for approval.')]);
         }
@@ -335,6 +345,29 @@ final class AdminWorkflowsController
         Audit::log('workflow.run_cancelled', $run->workflow, ['run' => $run->id, 'sweep' => $sweep]);
 
         return back()->with('success', __('Stopped.'));
+    }
+
+    /**
+     * A workflow never does more than the admin who saves, enables, runs or
+     * approves it may do by hand.
+     */
+    private function mayUse(?User $admin, Graph $graph): void
+    {
+        $missing = $admin === null ? ['?'] : $this->missing($admin, $graph->permissions($this->registry));
+        if ($missing !== []) {
+            $labels = array_merge(...array_values(Permission::groups()));
+            throw ValidationException::withMessages(['graph' => __('Your role may not use some of these steps. They need: :permissions.',
+                ['permissions' => implode(', ', array_map(fn (string $p) => $labels[$p] ?? $p, $missing))])]);
+        }
+    }
+
+    /**
+     * @param  list<string>  $permissions
+     * @return list<string>
+     */
+    private function missing(User $admin, array $permissions): array
+    {
+        return array_values(array_filter($permissions, fn (string $p) => ! AdminRole::can($admin, $p)));
     }
 
     /** @return array<string, string> */

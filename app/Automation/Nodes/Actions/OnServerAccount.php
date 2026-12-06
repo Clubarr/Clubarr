@@ -7,10 +7,16 @@ use App\Automation\ActionFailed;
 use App\Automation\RunContext;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
+use App\Support\Permission;
 
 /** An action on the member's user on a chosen server (or the run's server account). */
 abstract class OnServerAccount extends Action
 {
+    public function permissions(): array
+    {
+        return [Permission::MEMBERS_MANAGE];
+    }
+
     public function category(): string
     {
         return 'media';
