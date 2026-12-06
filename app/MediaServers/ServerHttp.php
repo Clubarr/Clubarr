@@ -4,16 +4,31 @@ namespace App\MediaServers;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 /**
  * The one way Clubarr talks to a media server: a fixed base address (http or
  * https, no credentials in it), short timeouts, no redirects (so a server
  * can't send the key on to somewhere else), and errors without secrets.
+ *
+ * Reads (GET and HEAD) are tried again after a short wait when the failure
+ * looks passing: the connection was refused or dropped, or the server (or a
+ * proxy in front of it) answered 429, 502, 503 or 504. Waits grow: 250 ms,
+ * then 1 s. Writes are never repeated (a second "make this user" could make
+ * two), and a timeout is not repeated either (a server that hangs would
+ * otherwise keep a page waiting three times as long).
  */
 final class ServerHttp
 {
+    /** Milliseconds to wait before each new try of a read. */
+    public const RETRY_WAITS = [250, 1000];
+
+    /** Answers worth trying again: busy, or a proxy that couldn't reach the server. */
+    private const PASSING = [429, 502, 503, 504];
+
     private readonly string $base;
 
     /** @param array<string, string> $headers sent with every call, e.g. the key */
@@ -42,8 +57,12 @@ final class ServerHttp
     public function send(string $method, string $path, array $query = [], ?array $json = null, array $headers = []): Response
     {
         $url = $this->base.'/'.ltrim($path, '/');
+        $pending = $this->pending($headers);
+        if (in_array(strtoupper($method), ['GET', 'HEAD'], true)) {
+            $pending->retry(self::RETRY_WAITS, when: fn (Throwable $e) => self::passing($e), throw: false);
+        }
         try {
-            $response = $this->pending($headers)->send(strtoupper($method), $url, array_filter([
+            $response = $pending->send(strtoupper($method), $url, array_filter([
                 'query' => $query ?: null,
                 'json' => $json,
             ], fn ($v) => $v !== null));
@@ -69,6 +88,16 @@ final class ServerHttp
         $data = $this->send($method, $path, $query, $json, $headers)->json();
 
         return is_array($data) ? $data : [];
+    }
+
+    /** Is this failure worth another try (see the class)? */
+    private static function passing(Throwable $e): bool
+    {
+        if ($e instanceof ConnectionException) {
+            return ! str_contains($e->getMessage(), 'cURL error 28'); // 28: timed out
+        }
+
+        return $e instanceof RequestException && in_array($e->response->status(), self::PASSING, true);
     }
 
     /** @param array<string, string> $headers */
