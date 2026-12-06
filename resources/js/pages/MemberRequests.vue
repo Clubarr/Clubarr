@@ -1,5 +1,5 @@
 <script setup>
-import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Play, Search, Sparkles } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -9,6 +9,10 @@ import QuotaRing from '../components/QuotaRing.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 import RequestHistoryItem from '../components/RequestHistoryItem.vue';
 import Reveal from '../components/Reveal.vue';
+import MxSection from '../components/member/MxSection.vue';
+import MxSkeleton from '../components/member/MxSkeleton.vue';
+import TitleRail from '../components/member/TitleRail.vue';
+import { mark, t, tc } from '../support/i18n.js';
 import { focusFragment } from '../support/focusFragment.js';
 import { requestStates as states } from '../support/requestStates.js';
 
@@ -16,8 +20,15 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
     catalog: Object, history: Array, playback: [Object, Array], remaining: Number, quotaLimit: Number, canSubmit: Boolean, submitUrl: String, submissionUrl: String,
     target: Number, type: String, contentTypes: Array, canVerifyPlayback: Boolean, quoteUrl: String, requestTitleId: Number, requestTitleType: String,
-    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String,
+    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String, discover: Object,
 });
+// A popular title opens the search for it, where availability, earlier requests and the quota are checked.
+function discoverLink(item) {
+    const type = props.contentTypes?.some(option => (option.value ?? option) === item.type) ? item.type : props.type;
+    const query = new URLSearchParams({ search: item.title, ...(type ? { type } : {}), ...(props.target ? { target: String(props.target) } : {}) });
+    return `${props.urls.requests}?${query}#results-heading`;
+}
+const STATE_WORDS = { available: mark('On the server'), partial: mark('Partly available'), processing: mark('Coming'), requested: mark('Requested') };
 const page = usePage();
 const query = ref(props.search);
 const selfPermission = useForm({ seerr_access: true, override_access: true, return_to_requests: true });
@@ -350,6 +361,19 @@ function showSavedRequest() {
                 <Link v-if="!ownAdminUrl" class="text-link" :href="urls.help">Get help</Link>
             </div>
         </RequestAccess>
+        <Deferred v-if="discover !== null && !search" data="discover">
+            <template #fallback><MxSkeleton :posters="6" :label="t('Loading popular titles…')" /></template>
+            <MxSection v-if="discover?.popular.items.length" id="discover-popular" :title="discover.popular.source === 'seerr' ? t('Popular right now') : t('Popular in the club')"
+                :intro="discover.popular.source === 'seerr' ? t('Choose a title to see if it is here already, or to request it.') : t('What members asked for in the last :days days. Choose one to see where it stands.', { days: 90 })">
+                <TitleRail :label="t('Popular titles')" :items="discover.popular.items.map(item => ({
+                    key: `${item.type}-${item.tmdb}`, title: item.title, poster: item.poster, href: discoverLink(item),
+                    detail: item.members ? tc('{1} :count member asked|[2,*] :count members asked', item.members) : (STATE_WORDS[item.state] ? t(STATE_WORDS[item.state]) : item.year),
+                }))" />
+            </MxSection>
+            <MxSection v-if="discover?.upcoming.length" id="discover-upcoming" :title="t('Coming soon')" :intro="t('Already on the way to the servers in the next two weeks: no need to request these.')">
+                <TitleRail :label="t('Coming soon')" :items="discover.upcoming.map(item => ({ ...item, detail: [item.date, item.detail].filter(Boolean).join(' · ') }))" />
+            </MxSection>
+        </Deferred>
         <Reveal v-if="catalogEnabled">
             <section class="surface section" aria-labelledby="catalog-heading">
             <h2 id="catalog-heading"><Search :size="19" /> Search the catalogue</h2>

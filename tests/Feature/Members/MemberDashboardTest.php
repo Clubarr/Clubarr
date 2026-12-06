@@ -180,21 +180,27 @@ class MemberDashboardTest extends TestCase
 
     public function test_dashboard_runs_a_fixed_number_of_queries(): void
     {
-        $this->actingAs($one = $this->member('+2 months', [AccountStatus::Active]));
-        DB::enableQueryLog();
-        $this->studio('/', 'MemberHome');
-        $few = count(DB::getQueryLog());
+        $few = $this->homeQueries($this->member('+2 months', [AccountStatus::Active]));
+        $many = $this->homeQueries($this->member('+2 months', array_fill(0, 5, AccountStatus::Active)));
 
-        // A new session: auth.session signs out a session whose user changes.
+        $this->assertSame(count($few), count($many), "queries grow with the number of servers:\n"
+            .implode("\n", array_diff($many, $few))."\n-- only with one server:\n".implode("\n", array_diff($few, $many)));
+    }
+
+    /** @return list<string> the queries of the second home page visit (the first one fills caches), without bindings */
+    private function homeQueries(User $member): array
+    {
+        // A new session per member: auth.session signs out a session whose user changes.
         $this->flushSession();
         $this->app['auth']->forgetGuards();
-        $this->actingAs($this->member('+2 months', array_fill(0, 5, AccountStatus::Active)));
-        DB::flushQueryLog();
+        $this->actingAs($member);
         $this->studio('/', 'MemberHome');
-        $many = count(DB::getQueryLog());
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->studio('/', 'MemberHome');
+        $queries = array_map(fn (array $query) => $query['query'], DB::getQueryLog());
         DB::disableQueryLog();
 
-        $this->assertSame($few, $many, 'queries grow with the number of servers');
-        $this->assertNotNull($one);
+        return $queries;
     }
 }

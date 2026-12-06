@@ -7,6 +7,7 @@ use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\DirectRequests;
+use App\Services\Discovery;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
@@ -62,6 +63,10 @@ class MediaRequestsController
             'enableOwnUrl' => ! $member->seerr_access && AdminRole::full($member) ? route('filament.admin.studio.members.requests', $member) : null,
             'ownAdminUrl' => AdminRole::full($member) ? route('filament.admin.studio.members.detail', $member).'#request-access' : null,
             'quoteUrl' => route('filament.app.studio.requests.quote'),
+            // Popular and coming titles (Phase 4); choosing one searches for it below.
+            'discover' => $canRequest ? Inertia::defer(fn () => [
+                'popular' => app(Discovery::class)->popular($member), 'upcoming' => app(Discovery::class)->upcoming($member),
+            ], group: 'discover') : null,
             'catalog' => $canRequest && $search !== '' ? Inertia::optional(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
                     if ($target !== null) {

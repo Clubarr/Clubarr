@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Services;
+
+use App\Integrations\Seerr;
+use App\Models\MediaRequest;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Discover on the requests page (Phase 4): what is popular and what is
+ * coming, from real sources only. Popular is Seerr's trending list when
+ * requests go through Seerr, otherwise what the club's members asked for in
+ * the last 90 days. Choosing a title opens the existing search and request
+ * flow, so availability, earlier requests and the quota are checked there.
+ */
+class Discovery
+{
+    public const CLUB_DAYS = 90;
+
+    private const LIMIT = 12;
+
+    public function __construct(private Requests $requests, private MemberDashboard $dashboard) {}
+
+    /** @return array{source: string, items: list<array<string, mixed>>} */
+    public function popular(User $member): array
+    {
+        if ($this->requests->usesSeerr()) {
+            $seerr = Seerr::fromSettings();
+            try {
+                $items = $seerr === null ? [] : Cache::remember('clubarr:discover:trending', 1800, fn () => $seerr->trending());
+            } catch (Throwable $e) {
+                report($e);
+                $items = [];
+            }
+            if ($items !== []) {
+                return ['source' => 'seerr', 'items' => array_map(fn (array $item) => [
+                    'type' => $item['type'], 'tmdb' => $item['tmdb'], 'title' => $item['title'], 'year' => $item['year'],
+                    'poster' => $item['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($item['poster'], '/')]) : null,
+                    'state' => $item['state'],
+                ], array_slice($items, 0, self::LIMIT))];
+            }
+        }
+
+        return ['source' => 'club', 'items' => $this->club()];
+    }
+
+    /** @return list<array{title: string, detail: string, date: string, poster: ?string}> */
+    public function upcoming(User $member): array
+    {
+        return $this->dashboard->upcoming($member);
+    }
+
+    /** @return list<array{type: string, tmdb: int, title: string, year: null, poster: null, members: int}> */
+    private function club(): array
+    {
+        return Cache::remember('clubarr:discover:club', 900, fn () => MediaRequest::query()
+            ->where('created_at', '>=', now()->subDays(self::CLUB_DAYS))
+            ->select('type', 'tmdb_id', DB::raw('MAX(title) as title'), DB::raw('COUNT(DISTINCT user_id) as members'))
+            ->groupBy('type', 'tmdb_id')
+            ->orderByDesc('members')->orderBy('title')
+            ->limit(self::LIMIT)->toBase()->get()
+            ->map(fn (object $row) => [
+                'type' => (string) $row->type, 'tmdb' => (int) $row->tmdb_id, 'title' => (string) $row->title,
+                'year' => null, 'poster' => null, 'members' => (int) $row->members,
+            ])->all());
+    }
+}

@@ -94,6 +94,24 @@ class Seerr
         return $rows;
     }
 
+    /**
+     * What is popular right now (Seerr's own trending list), films and series only.
+     *
+     * @return list<array{type: string, tmdb: int, title: string, year: ?int, poster: ?string, state: string}>
+     */
+    public function trending(): array
+    {
+        $answer = $this->http->json('GET', '/discover/trending', ['page' => 1]);
+        $rows = [];
+        foreach ($answer['results'] ?? [] as $result) {
+            if (is_array($result) && in_array($result['mediaType'] ?? '', ['movie', 'tv'], true)) {
+                $rows[] = $this->row($result['mediaType'], $result);
+            }
+        }
+
+        return $rows;
+    }
+
     /** @return list<array{type: string, tmdb: int, title: string, status: string, date: string}> the member's requests, newest first */
     public function requestsOf(int $user, int $count = 20): array
     {

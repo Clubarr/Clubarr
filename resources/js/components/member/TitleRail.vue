@@ -1,17 +1,20 @@
 <script setup>
+import { Link } from '@inertiajs/vue3';
 import { t } from '../../support/i18n.js';
 import MxPoster from './MxPoster.vue';
 
-// A row of posters that scrolls sideways. Items: { key?, title, year?, poster?, detail?, percent?, watch? }.
-// A title with a watch link opens it; one with progress shows how far the member is.
+// A row of posters that scrolls sideways. Items: { key?, title, year?, poster?, detail?, percent?, watch?, href? }.
+// A title with a watch link opens it in a new tab; one with an href goes to that page; progress shows how far the member is.
 defineProps({ items: { type: Array, required: true }, label: { type: String, required: true } });
+
+const tag = item => (item.href ? Link : item.watch ? 'a' : 'div');
+const attrs = item => (item.href ? { href: item.href } : item.watch ? { href: item.watch, target: '_blank', rel: 'noopener noreferrer' } : {});
 </script>
 
 <template>
     <ul class="mx-rail" role="list" :aria-label="label">
         <li v-for="(item, index) in items" :key="item.key ?? `${item.title}-${index}`">
-            <component :is="item.watch ? 'a' : 'div'" class="mx-title-card" :href="item.watch || undefined"
-                :target="item.watch ? '_blank' : undefined" :rel="item.watch ? 'noopener noreferrer' : undefined">
+            <component :is="tag(item)" class="mx-title-card" v-bind="attrs(item)">
                 <MxPoster :src="item.poster" :title="item.title" />
                 <div v-if="item.percent !== undefined && item.percent !== null" class="mx-progress" role="progressbar"
                     :aria-valuenow="item.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="t(':percent% watched', { percent: item.percent })">
