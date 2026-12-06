@@ -18,6 +18,7 @@ use App\Services\Audit;
 use App\Services\InvitationMaker;
 use App\Services\InvitationProgress;
 use App\Services\LibrarySearch;
+use App\Services\MemberDashboard;
 use App\Services\MemberHistory;
 use App\Services\NavigationBadges;
 use App\Services\Requests as MediaRequests;
@@ -76,8 +77,15 @@ class StudioController
             'pending' => 0, 'active' => 1, default => 2,
         })->values();
         $requestAccess = $requests->visibleFor($member);
+        $dashboard = app(MemberDashboard::class);
+        $membership = $dashboard->membership($member, $serverAccounts);
 
         return Inertia::render('MemberHome', $layout + [
+            'membership' => $membership,
+            'warnings' => $dashboard->warnings($member, $serverAccounts, $membership),
+            'stats' => $canWatch && $accounts->contains('status', 'active') ? Inertia::defer(fn () => $dashboard->stats($member), group: 'discover') : null,
+            'fresh' => Inertia::defer(fn () => $dashboard->fresh($member), group: 'discover'),
+            'upcoming' => Inertia::defer(fn () => $dashboard->upcoming($member), group: 'discover'),
             'accounts' => $accounts,
             'expires' => $member->access_expires_at?->translatedFormat('j M Y'),
             'expired' => $member->hasAccessExpired(),

@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests\Feature\Members;
+
+use App\Enums\AccountStatus;
+use App\Enums\ServerType;
+use App\Models\MediaServer;
+use App\Models\ServerAccount;
+use App\Models\User;
+use App\Services\SiteSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+/** The member home: membership at a glance, what needs doing, and only real data. */
+class MemberDashboardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private MediaServer $server;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake();
+        Http::preventStrayRequests();
+        $admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
+        $admin->is_admin = true;
+        $admin->save();
+        $this->server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k']);
+    }
+
+    private function member(?string $expires = '+2 months', AccountStatus|array|null $status = AccountStatus::Active): User
+    {
+        $member = User::create(['name' => 'Anna', 'email' => 'anna'.User::count().'@example.com', 'password' => 'Member-pass-1']);
+        $member->forceFill(['access_expires_at' => $expires === null ? null : now()->modify($expires)])->save();
+        foreach (is_array($status) ? $status : ($status === null ? [] : [$status]) as $i => $state) {
+            $server = $i === 0 ? $this->server : MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Server '.$i, 'url' => 'http://jf'.$i.'.local', 'api_key' => 'k']);
+            ServerAccount::create(['user_id' => $member->id, 'media_server_id' => $server->id, 'remote_id' => 'r'.$i, 'remote_username' => 'anna', 'status' => $state]);
+        }
+
+        return $member;
+    }
+
+    public function test_dashboard_for_an_active_member(): void
+    {
+        $member = $this->member('+2 months');
+        $this->actingAs($member);
+
+        $this->studio('/', 'MemberHome')
+            ->assertJsonPath('props.membership.state', 'active')
+            ->assertJsonPath('props.membership.daysLeft', (int) now()->startOfDay()->diffInDays($member->access_expires_at->copy()->startOfDay()))
+            ->assertJsonPath('props.membership.servers', 1)
+            ->assertJsonPath('props.membership.expires', $member->access_expires_at->translatedFormat('j F Y'))
+            ->assertJsonPath('props.warnings', [])
+            // What the page had before stays.
+            ->assertJsonPath('props.accounts.0.status', 'active')
+            ->assertJsonPath('props.expired', false);
+    }
+
+    public function test_a_membership_without_an_end_has_no_days(): void
+    {
+        $this->actingAs($this->member(null));
+
+        $this->studio('/', 'MemberHome')
+            ->assertJsonPath('props.membership.state', 'unlimited')
+            ->assertJsonPath('props.membership.daysLeft', null)
+            ->assertJsonPath('props.membership.expires', null);
+    }
+
+    public function test_dashboard_for_member_without_accounts(): void
+    {
+        $this->actingAs($this->member('+2 months', null));
+
+        $this->studio('/', 'MemberHome')
+            ->assertJsonPath('props.membership.state', 'none')
+            ->assertJsonPath('props.membership.servers', 0)
+            ->assertJsonPath('props.warnings.0.key', 'no_servers')
+            ->assertJsonPath('props.warnings.0.action.url', route('filament.app.studio.help'))
+            ->assertJsonPath('props.resume', null);
+    }
+
+    public function test_dashboard_for_expired_member(): void
+    {
+        $this->actingAs($this->member('-2 days'));
+
+        $this->studio('/', 'MemberHome')
+            ->assertJsonPath('props.membership.state', 'expired')
+            ->assertJsonPath('props.membership.canAskForTime', true)
+            ->assertJsonPath('props.warnings.0.key', 'expired')
+            ->assertJsonPath('props.warnings.0.tone', 'fail')
+            ->assertJsonPath('props.warnings.0.action.kind', 'ask_time')
+            ->assertJsonPath('props.warnings.0.action.url', route('filament.app.studio.access').'#extension');
+    }
+
+    public function test_dashboard_warns_in_the_last_two_weeks(): void
+    {
+        $this->actingAs($this->member('+5 days'));
+
+        $this->studio('/', 'MemberHome')
+            ->assertJsonPath('props.membership.state', 'ending')
+            ->assertJsonPath('props.warnings.0.key', 'ending')
+            ->assertJsonPath('props.warnings.0.tone', 'warn')
+            ->assertJsonPath('props.warnings.0.params.days', 5);
+    }
+
+    public function test_setup_to_finish_and_unavailable_servers_are_named(): void
+    {
+        $member = $this->member('+2 months', [AccountStatus::Active, AccountStatus::Pending, AccountStatus::Active]);
+        MediaServer::where('name', 'Server 2')->update(['is_enabled' => false]);
+        $this->actingAs($member);
+
+        $warnings = collect($this->studio('/', 'MemberHome')->json('props.warnings'))->keyBy('key');
+        $this->assertSame('Server 1', $warnings['setup']['params']['server']);
+        $this->assertStringContainsString('#server-', $warnings['setup']['action']['url']);
+        $this->assertSame('Server 2', $warnings['unavailable']['params']['server']);
+        $this->assertSame('info', $warnings['unavailable']['tone']);
+    }
+
+    public function test_dashboard_hides_sections_without_integrations(): void
+    {
+        $this->actingAs($this->member());
+
+        // No Tautulli/Tracearr, no Sonarr/Radarr, no recently added: the deferred sections are empty, not invented.
+        $this->studio('/', 'MemberHome', 'stats')->assertJsonPath('props.stats', null);
+        $this->studio('/', 'MemberHome', 'upcoming')->assertJsonPath('props.upcoming', []);
+        $this->studio('/', 'MemberHome', 'fresh')->assertJsonPath('props.fresh', []);
+    }
+
+    public function test_upcoming_comes_from_the_calendars_with_posters_through_clubarr(): void
+    {
+        app(SiteSettings::class)->set(['radarr_url' => 'http://radarr.local', 'radarr_api_key' => 'rk']);
+        Http::fake(['radarr.local/*' => Http::response([
+            ['title' => 'Dune: Part Three', 'year' => 2026, 'digitalRelease' => now()->addDays(3)->toIso8601String(), 'hasFile' => false,
+                'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://image.tmdb.org/t/p/original/abcde12345.jpg']]],
+        ])]);
+        $this->actingAs($this->member());
+
+        $this->studio('/', 'MemberHome', 'upcoming')
+            ->assertJsonPath('props.upcoming.0.title', 'Dune: Part Three')
+            ->assertJsonPath('props.upcoming.0.poster', route('filament.app.tmdb', ['file' => 'abcde12345.jpg']))
+            ->assertJsonPath('props.upcoming.0.date', now()->addDays(3)->translatedFormat('j M'));
+    }
+
+    public function test_an_expired_member_gets_no_upcoming_or_new_titles(): void
+    {
+        app(SiteSettings::class)->set(['radarr_url' => 'http://radarr.local', 'radarr_api_key' => 'rk']);
+        $this->actingAs($this->member('-1 day'));
+
+        $this->studio('/', 'MemberHome', 'upcoming')->assertJsonPath('props.upcoming', []);
+        Http::assertNothingSent();
+    }
+
+    public function test_dashboard_runs_a_fixed_number_of_queries(): void
+    {
+        $this->actingAs($one = $this->member('+2 months', [AccountStatus::Active]));
+        DB::enableQueryLog();
+        $this->studio('/', 'MemberHome');
+        $few = count(DB::getQueryLog());
+
+        $this->actingAs($this->member('+2 months', array_fill(0, 5, AccountStatus::Active)));
+        DB::flushQueryLog();
+        $this->studio('/', 'MemberHome');
+        $many = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertSame($few, $many, 'queries grow with the number of servers');
+        $this->assertNotNull($one);
+    }
+}
