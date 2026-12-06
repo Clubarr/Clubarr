@@ -13,9 +13,11 @@ class SendAdminAlert implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    /** Tried again on failure, waiting longer each time, so a channel down for minutes still gets it. */
+    public int $tries = 4;
 
-    public int $backoff = 30;
+    /** @var list<int> seconds before the 2nd, 3rd and 4th try */
+    public array $backoff = [30, 120, 600];
 
     public function __construct(public string $text, public string $channel = 'discord')
     {

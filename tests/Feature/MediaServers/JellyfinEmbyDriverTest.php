@@ -6,6 +6,8 @@ use App\Enums\ServerType;
 use App\MediaServers\MediaServerException;
 use App\Models\MediaServer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -135,5 +137,60 @@ class JellyfinEmbyDriverTest extends TestCase
                 $this->assertTrue(true);
             }
         }
+    }
+
+    public function test_a_user_made_by_a_call_that_got_no_answer_is_removed_again(): void
+    {
+        // "Make the user" timed out, but the server made it (with its default access to everything).
+        $made = false;
+        Http::fake(function (Request $r) use (&$made) {
+            if (str_ends_with($r->url(), '/Users/New')) {
+                $made = true;
+                throw new ConnectionException('cURL error 28: Operation timed out');
+            }
+            if ($r->method() === 'GET' && str_ends_with($r->url(), '/Users')) {
+                return Http::response(array_merge(
+                    [['Id' => 'old-anna', 'Name' => 'Anna', 'Policy' => ['IsAdministrator' => false]]], // another user, a different name: kept
+                    $made ? [['Id' => 'half-made', 'Name' => 'anna2', 'Policy' => ['IsAdministrator' => false]]] : [],
+                ));
+            }
+
+            return Http::response(null, 204);
+        });
+
+        try {
+            $this->server()->driver()->createUser('anna2', 'pw-123456', null);
+            $this->fail('No exception');
+        } catch (MediaServerException $e) {
+            $this->assertNull($e->status);
+        }
+        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/Users/half-made'));
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/Users/old-anna'));
+    }
+
+    public function test_a_user_who_had_the_name_before_or_an_answered_failure_is_never_removed(): void
+    {
+        Http::fake(function (Request $r) {
+            if (str_ends_with($r->url(), '/Users/New')) {
+                throw new ConnectionException('cURL error 28: Operation timed out');
+            }
+
+            // The same user before and after: it was not made by this call.
+            return $r->method() === 'GET' ? Http::response([['Id' => 'existing', 'Name' => 'Anna', 'Policy' => ['IsAdministrator' => false]]]) : Http::response(null, 204);
+        });
+        try {
+            $this->server()->driver()->createUser('anna', 'pw-123456', null);
+        } catch (MediaServerException) {
+        }
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'DELETE');
+
+        Http::swap(new Factory); // a new fake for the second case
+        Http::fake(['jf.local:8096/Users/New' => Http::response(['message' => 'boom'], 500), 'jf.local:8096/Users' => Http::response([])]);
+        try {
+            $this->server()->driver()->createUser('ben', 'pw-123456', null);
+        } catch (MediaServerException $e) {
+            $this->assertSame(500, $e->status);
+        }
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'DELETE');
     }
 }
