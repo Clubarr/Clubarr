@@ -3,6 +3,9 @@
 return [
     'version' => '0.28.0-beta',
 
+    // The GitHub repository releases come from (the update check reads its public releases list).
+    'repository' => 'Lolles1911/Clubarr-next',
+
     // Seconds Clubarr waits for a media server.
     'http_timeout' => (int) env('CLUBARR_HTTP_TIMEOUT', 15),
 
