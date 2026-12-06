@@ -1,0 +1,182 @@
+<script setup>
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { Activity, CalendarClock, Plug, Plus, Search, Upload, Workflow } from 'lucide-vue-next';
+import { ref } from 'vue';
+import AppShell from '../components/AppShell.vue';
+import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
+import EmptyState from '../components/admin/EmptyState.vue';
+import Notice from '../components/admin/Notice.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import Panel from '../components/admin/Panel.vue';
+import Stat from '../components/admin/Stat.vue';
+import StatusBadge from '../components/admin/StatusBadge.vue';
+import { RUN_STATUSES, excerpt, runStatus, when } from '../support/automation.js';
+import { dateTime } from '../support/format.js';
+import { t, tc } from '../support/i18n.js';
+
+const props = defineProps({
+    site: Object, viewer: Object, urls: Object, current: String, filters: Object, stats: Object,
+    workflows: Array, runs: Object, upcoming: Array, integrations: Array, templates: Object,
+});
+
+const term = ref(props.filters.q ?? '');
+function filter(extra = {}) {
+    const query = { status: props.filters.status || undefined, workflow: props.filters.workflow || undefined, q: term.value || undefined, ...extra };
+    router.get(props.urls.workflows, query, { preserveState: true, preserveScroll: true, only: ['filters', 'runs'] });
+}
+
+const creating = ref(false);
+const form = useForm({ name: '', template: '' });
+const create = () => form.post(props.urls.create, { onSuccess: () => { creating.value = false; } });
+
+const importer = useForm({ file: null });
+const fileInput = ref(null);
+function upload(event) {
+    importer.file = event.target.files[0] ?? null;
+    if (importer.file) importer.post(props.urls.import, { forceFormData: true, onFinish: () => { event.target.value = ''; } });
+}
+const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail'], off: ['Off', 'off'] };
+</script>
+
+<template>
+    <AppShell :title="t('Automation')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <div class="cx-auto">
+            <PageHeader :eyebrow="t('Automation')" :title="t('Workflows')" :description="t('Let Clubarr act on its own when something happens, on a schedule, or when a membership nears its end.')">
+                <button type="button" class="cx-btn" :disabled="importer.processing" @click="fileInput.click()"><Upload :size="16" aria-hidden="true" /> {{ t('Import') }}</button>
+                <input ref="fileInput" type="file" accept=".json,application/json" class="sr-only" tabindex="-1" :aria-label="t('Import a workflow file')" @change="upload">
+                <button type="button" class="cx-btn is-primary" @click="creating = true"><Plus :size="16" aria-hidden="true" /> {{ t('New workflow') }}</button>
+            </PageHeader>
+            <Notice />
+            <p v-if="importer.errors.file || form.errors.name" class="cx-notice is-fail" role="alert">{{ importer.errors.file ?? form.errors.name }}</p>
+
+            <div class="cx-stats">
+                <Stat :label="t('Active workflows')" :value="stats.active" :icon="Workflow" />
+                <Stat :label="t('Inactive workflows')" :value="stats.inactive" />
+                <Stat :label="t('Runs in 7 days')" :value="stats.runs" :icon="Activity" />
+                <Stat :label="t('Success rate')" :value="stats.successRate === null ? '—' : `${stats.successRate}%`" :detail="t(':count succeeded', { count: stats.succeeded })" />
+                <Stat :label="t('Failed')" :value="stats.failed" :tone="stats.failed ? 'fail' : undefined" />
+                <Stat :label="t('Waiting for approval')" :value="stats.approvals" :tone="stats.approvals ? 'warn' : undefined"
+                    :href="stats.approvals ? `${urls.workflows}?status=awaiting_approval` : undefined" :detail="stats.approvals ? t('Review them') : tc(':count run in progress|:count runs in progress', stats.waiting)" />
+            </div>
+
+            <Panel :title="t('Your workflows')" :icon="Workflow" flush>
+                <ul v-if="workflows.length" class="cx-list">
+                    <li v-for="w in workflows" :key="w.id">
+                        <div class="cx-list-main">
+                            <strong><Link class="cx-link" :href="w.url">{{ w.name }}</Link></strong>
+                            <span>{{ t(w.trigger) }}<template v-if="w.description"> · {{ w.description }}</template></span>
+                            <small>{{ w.lastRunAt ? t('Last run :time', { time: when(w.lastRunAt) }) : t('Never run') }}</small>
+                        </div>
+                        <span v-if="w.failed" class="cx-status is-fail">{{ t(':count failed', { count: w.failed }) }}</span>
+                        <StatusBadge :status="w.enabled ? 'ok' : 'off'" :label="w.enabled ? t('On') : t('Off')" />
+                        <Link class="cx-btn" :href="w.url">{{ t('Open') }}<span class="sr-only"> {{ w.name }}</span></Link>
+                    </li>
+                </ul>
+                <EmptyState v-else :icon="Workflow" :title="t('No workflows yet')" :text="t('Start from a template or a blank canvas.')">
+                    <button type="button" class="cx-btn is-primary" @click="creating = true"><Plus :size="16" aria-hidden="true" /> {{ t('New workflow') }}</button>
+                </EmptyState>
+            </Panel>
+
+            <Panel :title="t('Runs')" :icon="Activity" flush>
+                <template #actions>
+                    <form class="cx-filters" role="search" @submit.prevent="filter()">
+                        <input v-model.trim="term" type="search" maxlength="80" :placeholder="t('Workflow or member')" :aria-label="t('Search runs')">
+                        <select :value="filters.status ?? ''" :aria-label="t('Status')" @change="filter({ status: $event.target.value || undefined })">
+                            <option value="">{{ t('All statuses') }}</option>
+                            <option v-for="s in RUN_STATUSES" :key="s" :value="s">{{ t(runStatus(s)[0]) }}</option>
+                        </select>
+                        <select :value="filters.workflow ?? ''" :aria-label="t('Workflow')" @change="filter({ workflow: $event.target.value || undefined })">
+                            <option value="">{{ t('All workflows') }}</option>
+                            <option v-for="w in workflows" :key="w.id" :value="w.id">{{ w.name }}</option>
+                        </select>
+                        <button class="cx-btn"><Search :size="15" aria-hidden="true" /> {{ t('Search') }}</button>
+                    </form>
+                </template>
+                <template v-if="runs.data.length">
+                    <div class="cx-run-table cx-table-wrap">
+                        <table>
+                            <thead><tr><th scope="col">{{ t('Status') }}</th><th scope="col">{{ t('Workflow') }}</th><th scope="col">{{ t('Subject') }}</th><th scope="col">{{ t('Started by') }}</th>
+                                <th scope="col">{{ t('Started') }}</th><th scope="col">{{ t('Finished or next try') }}</th><th scope="col">{{ t('Error') }}</th></tr></thead>
+                            <tbody>
+                                <tr v-for="r in runs.data" :key="r.id">
+                                    <td><StatusBadge :status="runStatus(r.status)[1]" :label="t(runStatus(r.status)[0])" /></td>
+                                    <th scope="row" style="text-transform: none; letter-spacing: 0; font-size: inherit; position: static; background: none; white-space: normal">
+                                        <Link class="cx-link" :href="r.url">{{ r.workflow }} <span class="cx-hint">#{{ r.id }}</span></Link>
+                                    </th>
+                                    <td>{{ r.subject ?? '—' }}</td>
+                                    <td>{{ t(r.trigger) }}</td>
+                                    <td :title="dateTime(r.createdAt)">{{ when(r.createdAt) }}</td>
+                                    <td :title="dateTime(r.finishedAt ?? r.resumeAt)">{{ when(r.finishedAt ?? r.resumeAt) }}</td>
+                                    <td class="cx-hint">{{ excerpt(r.error) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="cx-run-cards">
+                        <Link v-for="r in runs.data" :key="r.id" class="cx-run-card" :href="r.url">
+                            <span><StatusBadge :status="runStatus(r.status)[1]" :label="t(runStatus(r.status)[0])" /></span>
+                            <strong>{{ r.workflow }} <span class="cx-hint">#{{ r.id }}</span></strong>
+                            <span class="cx-hint">{{ r.subject ?? t(r.trigger) }} · {{ when(r.finishedAt ?? r.resumeAt ?? r.createdAt) }}</span>
+                            <span v-if="r.error" class="cx-hint">{{ excerpt(r.error) }}</span>
+                        </Link>
+                    </div>
+                </template>
+                <EmptyState v-else :icon="Activity" :title="t('No runs found')" :text="t('Runs show up here when a workflow starts.')" />
+                <template v-if="runs.last_page > 1" #footer>
+                    <nav class="cx-actions" :aria-label="t('Run pages')">
+                        <Link v-if="runs.prev_page_url" class="cx-btn" :href="runs.prev_page_url" preserve-scroll>{{ t('Previous') }}</Link>
+                        <span>{{ t('Page :page of :last', { page: runs.current_page, last: runs.last_page }) }}</span>
+                        <Link v-if="runs.next_page_url" class="cx-btn" :href="runs.next_page_url" preserve-scroll>{{ t('Next') }}</Link>
+                    </nav>
+                </template>
+            </Panel>
+
+            <div class="cx-grid cx-grid-2">
+                <Panel :title="t('Coming up')" :icon="CalendarClock" flush>
+                    <ul v-if="upcoming.length" class="cx-list">
+                        <li v-for="(u, i) in upcoming" :key="i">
+                            <div class="cx-list-main">
+                                <strong><Link class="cx-link" :href="u.url">{{ u.workflow }}</Link></strong>
+                                <span>{{ u.kind === 'schedule' ? t('Scheduled start') : t('Delayed run continues') }}</span>
+                            </div>
+                            <span class="cx-list-aside" :title="dateTime(u.at)">{{ when(u.at) }}<br>{{ dateTime(u.at) }}</span>
+                        </li>
+                    </ul>
+                    <EmptyState v-else :icon="CalendarClock" :title="t('Nothing is planned')" />
+                </Panel>
+
+                <Panel :title="t('Media servers')" :icon="Plug" :description="t('What each server lets a workflow do.')" flush>
+                    <ul v-if="integrations.length" class="cx-list">
+                        <li v-for="s in integrations" :key="s.id" style="align-items: flex-start">
+                            <div class="cx-list-main">
+                                <strong>{{ s.name }}</strong>
+                                <span>{{ s.type }} · {{ s.checkedAt ? t('Checked :time', { time: when(s.checkedAt) }) : t('Not checked yet') }}</span>
+                                <ul class="cx-chips" :aria-label="t('Capabilities of :name', { name: s.name })" style="margin-top: .4rem">
+                                    <li v-for="c in s.capabilities" :key="c" class="cx-chip">{{ t(c) }}</li>
+                                </ul>
+                            </div>
+                            <StatusBadge :status="integrationStatus[s.status]?.[1] ?? 'off'" :label="t(integrationStatus[s.status]?.[0] ?? 'Off')" />
+                        </li>
+                    </ul>
+                    <EmptyState v-else :icon="Plug" :title="t('No media servers')" />
+                </Panel>
+            </div>
+
+            <ConfirmDialog :open="creating" :busy="form.processing" :title="t('New workflow')" :confirm-label="t('Create')" :cancel-label="t('Cancel')" @close="creating = false" @confirm="create">
+                <label class="cx-field">{{ t('Name') }}
+                    <input v-model.trim="form.name" type="text" maxlength="120" required autocomplete="off">
+                    <small v-if="form.errors.name" class="cx-error" role="alert">{{ form.errors.name }}</small>
+                </label>
+                <fieldset style="border: 0; padding: 0; margin: 1rem 0 0; display: grid; gap: .5rem">
+                    <legend class="cx-field" style="margin-bottom: .4rem">{{ t('Start from') }}</legend>
+                    <label class="cx-run-card" style="grid-template-columns: auto 1fr; align-items: start; cursor: pointer">
+                        <input v-model="form.template" type="radio" name="template" value=""><span><strong>{{ t('Blank workflow') }}</strong><br><span class="cx-hint">{{ t('Build it yourself on an empty canvas.') }}</span></span>
+                    </label>
+                    <label v-for="tpl in templates" :key="tpl.key" class="cx-run-card" style="grid-template-columns: auto 1fr; align-items: start; cursor: pointer">
+                        <input v-model="form.template" type="radio" name="template" :value="tpl.key"><span><strong>{{ t(tpl.name) }}</strong><br><span class="cx-hint">{{ t(tpl.description) }}</span></span>
+                    </label>
+                </fieldset>
+            </ConfirmDialog>
+        </div>
+    </AppShell>
+</template>
