@@ -1,6 +1,7 @@
 # Development
 
-Laravel 13, Inertia 3, Vue 3 and PHP 8.3.
+Laravel 13, Inertia 3, Vue 3 and PHP 8.4 (the Docker image); PHP 8.3 is still
+supported and tested.
 
 ```bash
 composer install
@@ -54,6 +55,26 @@ The admin navigation links to these pages. Sign-in, setup, account security and 
 3. Use `ServerHttp` for every call; refuse to change the server's
    administrators.
 4. Tests with `Http::fake()` in `tests/Feature/MediaServers`.
+
+## Tests and CI
+
+`.github/workflows/tests.yml` runs on every pull request and push:
+
+- PHPUnit on PHP 8.3 and 8.4, Pint, Larastan, `composer audit` and
+  `npm audit`, and the Vue build.
+- The same tests on PostgreSQL 17 and MariaDB 11, with the migrations run
+  up, one step back and up again.
+- The Docker image built for amd64 and arm64, then
+  `.github/scripts/container-smoke.sh`: an installation of the released image
+  is updated (data kept, a backup made first), `/up` and the four programs
+  (nginx, PHP-FPM, scheduler, queue) are checked, the container stops
+  gracefully and starts again, and a fresh install with PUID 99/PGID 100 gets
+  a setup token. The release workflow runs the same script before it pushes.
+
+In tests, loading a relation one model at a time (N+1) fails the test
+(`Model::preventLazyLoading()` in `tests/TestCase.php`): eager-load it.
+`SchemaTest` fails for a foreign key without an index and for an encrypted
+attribute in a column that may be too short.
 
 ## Rules
 

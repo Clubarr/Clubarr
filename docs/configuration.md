@@ -10,7 +10,11 @@ a few environment variables:
 | `SESSION_SECURE_COOKIE` | `true` when Clubarr is only reached over https. Recommended. |
 | `TZ` | Time zone, e.g. `Europe/Copenhagen`. |
 | `PUID` / `PGID` | The user and group Clubarr runs as and owns `/config` with (Unraid: 99/100). |
-| `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Optional MySQL/MariaDB (`mysql`) or PostgreSQL (`pgsql`) instead of the built-in SQLite. |
+| `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Optional MariaDB (`mariadb`), MySQL (`mysql`) or PostgreSQL (`pgsql`) instead of the built-in SQLite. Every test runs on PostgreSQL 17 and MariaDB 11 in CI. |
+| `DB_JOURNAL_MODE` | SQLite: `wal` (default) lets pages, the queue and the scheduler read while one of them writes. `delete` is the old mode, e.g. for a database on a network share where WAL causes trouble. |
+| `DB_BUSY_TIMEOUT` | SQLite: milliseconds a write waits for another one to finish (default 15000). |
+| `DB_QUEUE_RETRY_AFTER` | Seconds before a job whose worker stopped is tried again (default 1860, longer than the longest job). |
+| `CLUBARR_SKIP_UPDATE_BACKUP` | `1` skips the copy of the database made before an update migrates it (see Updates). |
 
 ## /config
 
@@ -19,7 +23,8 @@ a few environment variables:
 | `clubarr.sqlite` | The database (with SQLite). |
 | `app.key` | The encryption key. API keys, the mail password and two-factor secrets are encrypted with it. **Without it they can't be read**, so back it up with the database. |
 | `setup-token` | Exists only until the first admin is made. |
-| `backups/` | Nightly copies of the database (the newest 7). `CLUBARR_BACKUP_PATH` puts them elsewhere. |
+| `backups/` | Nightly copies of the database (the newest 7), and one made before each update that changes the database. `CLUBARR_BACKUP_PATH` puts them elsewhere. |
+| `clubarr.sqlite-wal`, `clubarr.sqlite-shm` | SQLite's write-ahead log, next to the database while Clubarr runs. Back them up with it (or stop the container first); the backups Clubarr makes itself don't need them. |
 
 Back up the whole folder. All files are readable only by Clubarr's user.
 
@@ -38,6 +43,30 @@ Admin → Settings → Backup.
   installation has its secrets moved to this one's key; nothing to restart.
 - With MySQL/MariaDB or PostgreSQL, back up the database with its own tools
   (and keep `app.key`).
+
+## Updates
+
+Pull the new image and recreate the container (on Unraid: Check for updates,
+then Apply). At start, before the database is changed:
+
+1. When the update has migrations to run, Clubarr copies the database to
+   `/config/backups/clubarr-before-update-<old version>-<time>.sqlite`. If
+   that copy can't be made (a full disk, wrong permissions), the container
+   stops with a message in the log instead of migrating.
+2. The migrations run.
+3. The health check (`/up`, which also reads the database) turns healthy.
+
+Going back: start the previous image again, then restore the
+`clubarr-before-update-…` copy under Settings → Backup.
+
+## Stopping
+
+On `docker stop`, Clubarr stops taking requests, finishes the ones it has,
+and lets the queue worker finish its job. Give it 30 seconds: the Unraid
+template sets `--stop-timeout=30`, and the Compose example
+`stop_grace_period: 30s` (Docker's default is 10 s). A message or newsletter
+to every member that is still sending when the container stops is not
+resumed; the members already sent to keep it, the rest don't get it.
 
 ## Notifications
 
