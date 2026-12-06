@@ -3,12 +3,12 @@
 Resuming in a new session: read [phase-4-member-experience.md](phase-4-member-experience.md) (plan, audit, decisions D1–D7), then this file, then `git status` and `git log --oneline main..HEAD`, and continue from **Next step** below.
 
 - Worktree: `/data/Clubarr-next/.claude/worktrees/feature+member-experience`, branch `feature/member-experience` (from `origin/main` `6ef18cf`, 0.31.0-beta).
-- PHP: not installed on this machine yet (the owner was given a command to install a static PHP 8.4 under `~/.local/php`). Until then the PHP suite runs in CI on every push.
+- PHP: a static PHP 8.4 runs the suite locally (`PHPRC=$S/php $S/php/php artisan test`, `$S` = the session scratchpad; `PAO_DISABLE=1` for readable tool output). CI still runs on every push.
 - CI: every push to `feature/member-experience` runs the full workflow (the owner allowed pushes during the phase). No PR until the end.
 
 ## Current phase
 
-Milestone 5 – Onboarding (next). Milestones 1–4 done and reviewed (M4 review comes with M5).
+Milestone 6 – Discovery and requests (in progress). Milestones 1–4 done and reviewed; M5 done except the public-page restyle (5.2b). The M4+M5 review is still due.
 
 ## Done
 
@@ -24,13 +24,19 @@ Milestone 5 – Onboarding (next). Milestones 1–4 done and reviewed (M4 review
 - [x] M2–M3 review fixes: push for expiry/ended, `tell()` takes closures (member's language), `InvitationUsed` respects access mail, `extension_pending` warning, 'today' forms.
 - [x] Task 4.1 `MemberProfile.vue` as tabs (overview, profile + language, security: `TwoFactorPanel`, SSO, browsers; notifications: `NotificationMatrix`, `PushToggle`, Discord, regular mails; membership: pause, move, family, delete), `sso` prop. Old ProfileTwoFactor/ProfilePush removed.
 
+- [x] Task 5.1 `MemberOnboarding` (account, device, app, sign in, watch; `users.onboarding` {device, done, completed_at}; members from before are not asked), `POST /get-started/progress`, `MemberOnboardingTest` (`9568bb2`).
+- [x] Task 5.2a `MemberStart.vue` stepper with progress, device choice, sign-in details, finished screen; home asks to finish while pending (`9568bb2`).
+- [x] Task 6.1a `Discovery` popular (Seerr trending, else the club's requests in 90 days) and upcoming, deferred `discover` on /requests, `DiscoveryTest` (`2b32af2`).
+- [x] CI fix: the request-page test now expects `discover` as the only deferred group (`6d4c052`). Local suite 382/382.
+
 ## In progress
 
-- [ ] Milestone 5: onboarding (Task 5.1 `MemberOnboarding` service + tests, then 5.2 pages)
+- [ ] Task 6.1b title details: `GET /requests/title/{type}/{id}` + tests
+- [ ] Task 5.2b `Join`, `PublicRegistration`, `SignIn`, `PasswordReset` on the member look (`PublicShell` in `.mx`)
 
 ## Remaining
 
-Tasks 5.1–5.2, 6.1–6.2, 7.1, 8.1–8.4 (see the plan). Also: the PHP side of 8.1 (Danish lines for every `__()` that reaches members: tell() texts, notifications, member controllers).
+Tasks 6.1b, 5.2b, 6.2, 7.1, 8.1–8.4 (see the plan); reviews M4+M5 and M6. Also: the PHP side of 8.1 (Danish lines for every `__()` that reaches members: tell() texts, notifications, member controllers).
 
 ## Acceptance criteria
 
@@ -70,6 +76,8 @@ See D1–D7 in the plan.
 | 2026-12-06 `086dd38` (M1) | `npm test` | 30 pass |
 | 2026-12-06 `47666625826` (M2) | CI all jobs | green |
 | 2026-12-06 `478da86` (M3–M4 + fixes) | `npm test` | 35 pass; CI see the run for this commit |
+| 2026-12-06 `478da86`, `9568bb2`, `2b32af2` | CI | failed: InLocale (`BadMethodCallException`), then the dashboard query count, then the request-page deferred-props test; each fixed in the next commit |
+| 2026-12-06 `6d4c052` | local `php artisan test` / `npm test` / Pint / Larastan | 382 pass / 35 pass / clean / clean |
 
 ## Known bugs
 
@@ -96,4 +104,4 @@ See D1–D7 in the plan.
 
 ## Next step
 
-Check CI for `478da86`. Then Task 5.1: `App\Services\MemberOnboarding` (steps from real account state, `users.onboarding` {device, done[], completed_at}), `POST /get-started/progress`, tests in `tests/Feature/Members/MemberOnboardingTest.php`; then 5.2 (`MemberStart.vue` stepper, `Join.vue` and public pages on the member look). Review M4+M5 together.
+Task 6.1b (title details endpoint), then 5.2b, then the M4+M5+M6 review, then 6.2. Previously: Task 5.1: `App\Services\MemberOnboarding` (steps from real account state, `users.onboarding` {device, done[], completed_at}), `POST /get-started/progress`, tests in `tests/Feature/Members/MemberOnboardingTest.php`; then 5.2 (`MemberStart.vue` stepper, `Join.vue` and public pages on the member look). Review M4+M5 together.
