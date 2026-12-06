@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Feature\Members;
+
+use App\Models\User;
+use App\Services\SiteSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** The member pages' texts come from lang/*.json, in the site's language or the member's own. */
+class MemberLocaleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function member(?string $locale = null): User
+    {
+        $member = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
+        $member->forceFill(['access_expires_at' => now()->addMonth(), 'locale' => $locale])->save();
+
+        return $member;
+    }
+
+    public function test_english_shares_no_lines(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'en']);
+        $this->actingAs($this->member());
+
+        $this->studio('/help', 'MemberHelp')
+            ->assertJsonPath('props.locale', 'en')
+            ->assertJsonPath('props.locales.da', 'Dansk')
+            ->assertJsonPath('props.translations', []);
+    }
+
+    public function test_shared_props_carry_danish_lines_when_site_is_danish(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'da']);
+        $this->actingAs($this->member());
+        $danish = json_decode((string) file_get_contents(lang_path('da.json')), true);
+
+        $response = $this->studio('/help', 'MemberHelp')->assertJsonPath('props.locale', 'da');
+        $this->assertSame(count($danish), count($response->json('props.translations')));
+        $this->assertSame($danish['Preferences saved.'], $response->json('props.translations')['Preferences saved.']);
+    }
+
+    public function test_member_locale_overrides_site_locale(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'en']);
+        $member = $this->member('da');
+        $this->actingAs($member);
+
+        $this->studio('/help', 'MemberHelp')->assertJsonPath('props.locale', 'da');
+        $this->assertSame('da', $member->preferredLocale());
+    }
+
+    public function test_unknown_member_locale_falls_back_to_site_locale(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'da']);
+        $member = $this->member('xx');
+        $this->actingAs($member);
+
+        $this->studio('/help', 'MemberHelp')->assertJsonPath('props.locale', 'da');
+        $this->assertNull($member->preferredLocale());
+    }
+
+    public function test_translations_are_sent_once_per_language(): void
+    {
+        app(SiteSettings::class)->set(['locale' => 'da']);
+        $this->actingAs($this->member());
+
+        $once = $this->studio('/help', 'MemberHelp')->json('onceProps');
+        $keys = array_keys(array_filter($once, fn (array $entry) => $entry['prop'] === 'translations'));
+        $this->assertCount(1, $keys);
+        // The key names the language, so switching language fetches the new lines.
+        $this->assertStringStartsWith('translations-da-', $keys[0]);
+    }
+}
