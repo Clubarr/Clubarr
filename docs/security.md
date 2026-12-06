@@ -92,6 +92,11 @@ See [SECURITY.md](../SECURITY.md).
 - Only existing accounts sign in: by the provider's subject once linked,
   else by an email the provider marks as verified. SSO never makes
   accounts. Members only when turned on; disabled accounts never.
+- An admin, or anyone using Clubarr's own two-factor sign-in, is never
+  linked on the provider's word alone: they sign in with their password
+  (and code) once, in the same browser within 15 minutes, and that links
+  it. Otherwise whoever controls the email at the provider would get in
+  without Clubarr's second factor.
 - An SSO sign-in skips Clubarr's own two-factor step for that session (the
   provider should require it). The client secret is stored encrypted.
 - Deleting one's own account needs the current password; their users on

@@ -177,6 +177,8 @@ final class SignInController implements HasMiddleware
         $request->session()->forget([self::PENDING, 'clubarr.sso']);
         Auth::login($user, $remember);
         $request->session()->regenerate();
+        // A single sign-on that waited for this account's own sign-in is linked now.
+        SingleSignOn::linkPending($user);
         LoginGuard::succeeded($user->email);
 
         return Inertia::location(redirect()->intended($admin ? '/admin' : '/'));
