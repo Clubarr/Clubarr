@@ -44,8 +44,8 @@ const label = computed(() => props.direct && props.detail?.type === 'tv' ? t('Ch
                 <p v-else class="mx-hint">{{ t('No description available.') }}</p>
 
                 <div class="state">
-                    <template v-if="state === 'available'">
-                        <MxStatus status="ready" :label="t('On the server')" />
+                    <template v-if="state === 'available' || state === 'partial'">
+                        <MxStatus :status="state === 'partial' ? 'processing' : 'ready'" :label="state === 'partial' ? t('Partly available') : t('On the server')" />
                         <ul v-if="watchLinks.length" class="watch" role="list">
                             <li v-for="server in watchLinks" :key="server.id">
                                 <a class="mx-btn mx-btn-primary mx-btn-small" :href="server.watch" target="_blank" rel="noopener noreferrer"

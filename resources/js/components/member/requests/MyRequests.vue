@@ -18,9 +18,9 @@ const emit = defineEmits(['retry', 'server', 'more', 'read', 'details']);
 const type = ref(props.initialType);
 const status = ref(props.initialStatus);
 const counts = computed(() => countRequests(props.history, type.value));
-const shown = computed(() => filterRequests(props.history, type.value, status.value));
-// Seerr didn't answer: the saved requests are shown without their status.
+// Seerr didn't answer: the saved requests are shown without their status, so there is nothing to filter by status.
 const stale = computed(() => (props.history ?? []).some(entry => entry.stale));
+const shown = computed(() => filterRequests(props.history, type.value, stale.value ? 'all' : status.value));
 const filtered = computed(() => type.value !== 'all' || status.value !== 'all');
 function reset() { type.value = 'all'; status.value = 'all'; }
 const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
@@ -56,7 +56,7 @@ const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
                         {{ t(label) }} <span class="count">{{ counts.types[key] }}</span>
                     </button>
                 </div>
-                <div class="filter" role="group" :aria-label="t('Filter by status')">
+                <div v-if="!stale" class="filter" role="group" :aria-label="t('Filter by status')">
                     <button v-for="[key, label] in STATUSES" :key="key" type="button" class="mx-btn mx-btn-small" :aria-pressed="status === key ? 'true' : 'false'" :class="{ 'mx-btn-primary': status === key }" @click="status = key">
                         {{ t(label) }} <span class="count">{{ counts.statuses[key] }}</span>
                     </button>

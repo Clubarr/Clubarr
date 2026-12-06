@@ -65,13 +65,15 @@ class Discovery
         return Cache::remember('clubarr:discover:club', 900, fn () => MediaRequest::query()
             ->where('created_at', '>=', now()->subDays(self::CLUB_DAYS))
             // What the club wants: a request the admin declined, or the member cancelled, says nothing about that.
-            ->whereNotIn('status', ['declined', 'cancelled'])
-            ->select('type', 'tmdb_id', DB::raw('MAX(title) as title'), DB::raw('COUNT(DISTINCT user_id) as members'))
-            ->groupBy('type', 'tmdb_id')
+            // Requests through Seerr are saved without a status.
+            ->where(fn ($query) => $query->whereNull('status')->orWhereNotIn('status', ['declined', 'cancelled']))
+            // Direct series have tmdb_id 0 and their Sonarr id in arr_title_id (the id their details use).
+            ->select('type', DB::raw('COALESCE(arr_title_id, tmdb_id) as title_id'), DB::raw('MAX(title) as title'), DB::raw('COUNT(DISTINCT user_id) as members'))
+            ->groupBy('type', DB::raw('COALESCE(arr_title_id, tmdb_id)'))
             ->orderByDesc('members')->orderBy('title')
             ->limit(self::LIMIT)->toBase()->get()
             ->map(fn (object $row) => [
-                'type' => (string) $row->type, 'tmdb' => (int) $row->tmdb_id, 'title' => (string) $row->title,
+                'type' => (string) $row->type, 'tmdb' => (int) $row->title_id, 'title' => (string) $row->title,
                 'year' => null, 'poster' => null, 'members' => (int) $row->members,
             ])->all());
     }

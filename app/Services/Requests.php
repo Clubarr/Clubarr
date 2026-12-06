@@ -316,7 +316,7 @@ class Requests
         if (! $includeSeerr || $this->seerr === null || ! in_array($destination, ['all', 'seerr'], true)) {
             return $direct;
         }
-        $mine = $user->mediaRequests()->whereNull('arr_title_id')->latest('created_at')->limit($limit)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
+        $mine = $user->mediaRequests()->whereNull('arr_title_id')->whereNull('wish_id')->latest('created_at')->limit($limit)->get()->keyBy(fn ($r) => $r->type.$r->tmdb_id);
         try {
             $rows = $this->seerr->requestsOf($this->seerrUser($user), $limit);
             foreach ($rows as $index => &$row) {

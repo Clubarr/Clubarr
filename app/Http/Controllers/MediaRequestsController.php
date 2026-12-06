@@ -136,6 +136,8 @@ class MediaRequestsController
         $targets = $usesSeerr ? collect() : $direct->targets($member);
         $seerr = $usesSeerr && $member->seerr_access && $member->hasActiveAccess() && $service->enabled();
         abort_unless($seerr || $targets->isNotEmpty(), 403);
+        // A declined, cancelled or expired request is not "mine": the title can be asked for again.
+        $open = fn ($query) => $query->whereNull('status')->orWhereNotIn('status', MediaRequest::CLOSED);
 
         try {
             if ($usesSeerr) {
@@ -145,14 +147,14 @@ class MediaRequestsController
                     'poster' => $found['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($found['poster'], '/')]) : null,
                     'genres' => $found['genres'], 'runtime' => $found['runtime'],
                     'state' => match ($found['state']) {
-                        'available', 'partial' => 'available', 'requested', 'processing' => 'requested', 'blocked' => 'unavailable', default => 'requestable',
+                        'available' => 'available', 'partial' => 'partial', 'requested', 'processing' => 'requested', 'blocked' => 'unavailable', default => 'requestable',
                     },
                 ];
-                $mine = $member->mediaRequests()->where('type', $type)->where('tmdb_id', $id)->exists();
+                $mine = $member->mediaRequests()->where('type', $type)->where('tmdb_id', $id)->where($open)->exists();
             } else {
                 $source = $direct->sharedSources()[$type] ?? null;
                 $title = $source !== null && $targets->contains($source) ? $direct->details($source, $type, $id, $member) : null;
-                $mine = $member->mediaRequests()->where('type', $type)->where('arr_title_id', $id)->exists();
+                $mine = $member->mediaRequests()->where('type', $type)->where('arr_title_id', $id)->where($open)->exists();
             }
         } catch (Throwable $error) {
             if (! $error instanceof MediaServerException) {

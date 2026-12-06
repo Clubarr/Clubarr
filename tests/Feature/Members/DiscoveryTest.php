@@ -242,4 +242,42 @@ class DiscoveryTest extends TestCase
         app(Discovery::class)->popular($this->anna);
         $this->assertGreaterThan($calls, count(Http::recorded()));
     }
+
+    public function test_requests_saved_through_seerr_count_as_popular(): void
+    {
+        // Seerr requests are saved without a status; `status NOT IN (...)` left them out.
+        MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'movie', 'tmdb_id' => 9, 'title' => 'Through Seerr']);
+
+        $this->assertSame(['Through Seerr'], array_column(app(Discovery::class)->popular($this->anna)['items'], 'title'));
+    }
+
+    public function test_direct_series_requests_stay_separate_in_popular(): void
+    {
+        // Direct series are saved with tmdb_id 0 and their Sonarr id in arr_title_id.
+        $bob = User::create(['name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'Member-pass-1']);
+        foreach ([[$this->anna, 81189, 'Breaking Bad'], [$bob, 81189, 'Breaking Bad'], [$bob, 305288, 'Stranger Things']] as [$by, $tvdb, $title]) {
+            $request = new MediaRequest;
+            $request->forceFill(['type' => 'tv', 'tmdb_id' => 0, 'arr_title_id' => $tvdb, 'title' => $title, 'user_id' => $by->id, 'status' => 'queued', 'cost' => 1])->save();
+        }
+
+        $items = app(Discovery::class)->popular($this->anna)['items'];
+        $this->assertSame([['Breaking Bad', 81189, 2], ['Stranger Things', 305288, 1]], array_map(fn ($i) => [$i['title'], $i['tmdb'], $i['members']], $items));
+    }
+
+    public function test_a_declined_or_cancelled_request_does_not_mark_the_title_as_mine_and_partial_is_its_own_state(): void
+    {
+        $this->seerr();
+        Http::fake([
+            'seerr.local/api/v1/movie/7' => Http::response(['id' => 7, 'title' => 'Other', 'releaseDate' => '2001-01-01']),
+            'seerr.local/api/v1/tv/1399' => Http::response(['id' => 1399, 'name' => 'Dark', 'firstAirDate' => '2017-12-01', 'mediaInfo' => ['status' => 4]]),
+        ]);
+        $this->requested($this->anna, 'movie', 7, 'Other');
+        MediaRequest::where('tmdb_id', 7)->update(['status' => 'declined']);
+        $this->actingAs($this->anna);
+
+        $other = $this->getJson('/requests/title/movie/7')->assertOk()->json('title');
+        $this->assertSame(['requestable', false], [$other['status'], $other['requested_by_me']]);
+        $this->assertSame('partial', $this->getJson('/requests/title/tv/1399')->assertOk()->json('title.status'));
+        $this->getJson('/requests/title/movie/99999999999999999999')->assertNotFound();
+    }
 }

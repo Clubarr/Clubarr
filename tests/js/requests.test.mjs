@@ -172,3 +172,19 @@ test('my requests: when the request service does not answer, saved requests show
     assert.match(html, /Retry history/);
     assert.doesNotMatch(html, /Your submitted requests will appear here/);
 });
+
+test('my requests: stale rows hide the status filter and ignore a chosen status', async () => {
+    const html = await render(MyRequests, { initialStatus: 'ready', history: [
+        { key: 'saved-1', type: 'movie', tmdb: 603, title: 'The Matrix', date: '2026-12-01T10:00:00+00:00', status: 'unknown', server: 'Seerr', stale: true },
+    ] });
+    assert.doesNotMatch(html, /Filter by status/);
+    assert.match(html, /<h3[^>]*>[^<]*The Matrix/);
+});
+
+test('title details: partly available shows its own status and watch links, no request button', async () => {
+    const html = await render(TitleFacts, { detail: detail('partial'), canSubmit: true, remaining: 2,
+        watchLinks: [{ id: 1, name: 'Home', watch: 'https://watch.example/1' }] });
+    assert.match(html, /Partly available/);
+    assert.match(html, /Watch on Home/);
+    assert.doesNotMatch(html, />\s*Request\s*</);
+});
