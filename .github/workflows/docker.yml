@@ -21,6 +21,19 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
+      # A release is only pushed when the image works: built for amd64, updated from the last
+      # release with its data, stopped and restarted (the same checks as on every pull request).
+      - name: Check the image before pushing it
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: clubarr-next:release-check
+          build-args: VERSION=${{ github.ref_name }}
+          cache-from: type=gha
+      - run: bash .github/scripts/container-smoke.sh clubarr-next:release-check
+
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
