@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Starts the image the way people run it and checks what a release must do:
+#   1. update an installation of the released image without losing its data
+#      (a copy is made before migrating), 2. answer its health check with all
+#   programs running, 3. stop gracefully within the grace period, 4. start
+#   again, 5. install fresh on an empty /config with Unraid's PUID/PGID.
+# Usage: container-smoke.sh <image> [released image]
+set -euo pipefail
+
+IMAGE="$1"
+RELEASED="${2:-ghcr.io/lolles1911/clubarr-next:beta}"
+WORK="$(mktemp -d)"
+OLD_CONFIG="$WORK/update" NEW_CONFIG="$WORK/fresh"
+mkdir -p "$OLD_CONFIG" "$NEW_CONFIG"
+
+fail() { echo "::error::$*"; exit 1; }
+logs() { for c in clubarr-old clubarr-new clubarr-fresh; do docker logs "$c" 2>&1 | tail -n 80 | sed "s/^/[$c] /" || true; done; }
+cleanup() { docker rm -f clubarr-old clubarr-new clubarr-fresh >/dev/null 2>&1 || true; }
+trap 'status=$?; [ $status -ne 0 ] && logs; cleanup; exit $status' EXIT
+
+wait_healthy() {
+    for _ in $(seq 1 60); do
+        case "$(docker inspect -f '{{.State.Health.Status}}' "$1" 2>/dev/null)" in
+            healthy) return 0 ;;
+            unhealthy) fail "$1 became unhealthy" ;;
+        esac
+        [ "$(docker inspect -f '{{.State.Running}}' "$1")" = "true" ] || fail "$1 stopped while starting"
+        sleep 3
+    done
+    fail "$1 was not healthy within 3 minutes"
+}
+artisan() { local c="$1"; shift; docker exec -u clubarr "$c" php /app/artisan "$@"; }
+
+echo "== 1. Update from $RELEASED, keeping its data"
+docker pull -q "$RELEASED"
+docker run -d --name clubarr-old -e APP_URL=http://localhost:8080 -v "$OLD_CONFIG:/config" "$RELEASED" >/dev/null
+wait_healthy clubarr-old
+artisan clubarr-old tinker --execute="App\Models\User::create(['name' => 'Kept', 'email' => 'kept@example.com', 'password' => 'Member-pass-1234']);"
+docker stop -t 30 clubarr-old >/dev/null && docker rm clubarr-old >/dev/null
+
+docker run -d --name clubarr-new -p 8080:8080 -e APP_URL=http://localhost:8080 -v "$OLD_CONFIG:/config" "$IMAGE" >/dev/null
+wait_healthy clubarr-new
+kept="$(artisan clubarr-new tinker --execute="echo App\Models\User::where('email', 'kept@example.com')->count();" | tr -dc '0-9')"
+[ "$kept" = "1" ] || fail "the member made with the released image is gone after the update ($kept)"
+ls "$OLD_CONFIG"/backups/clubarr-before-update-*.sqlite >/dev/null 2>&1 || fail "no backup was made before migrating"
+[ -s "$OLD_CONFIG/app.key" ] || fail "the encryption key is gone"
+
+echo "== 2. Health, programs and database"
+[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/up)" = "200" ] || fail "/up is not 200"
+code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)"
+[ "$code" -lt 500 ] || fail "/ answered $code"
+procs="$(docker exec clubarr-new ps -o args)"
+for p in "php-fpm: master" "nginx: master" "schedule:work" "queue:work"; do
+    echo "$procs" | grep -q "$p" || fail "$p is not running"
+done
+mode="$(docker exec -u clubarr clubarr-new php -r 'echo (new PDO("sqlite:/config/clubarr.sqlite"))->query("PRAGMA journal_mode")->fetchColumn();')"
+[ "$mode" = "wal" ] || fail "SQLite journal mode is $mode, not wal"
+docker exec clubarr-new php -v | head -n 1
+
+echo "== 3. Graceful stop within 30 s"
+start="$(date +%s)"
+docker stop -t 30 clubarr-new >/dev/null
+took=$(( $(date +%s) - start ))
+exit_code="$(docker inspect -f '{{.State.ExitCode}}' clubarr-new)"
+echo "stopped in ${took}s with exit code $exit_code"
+[ "$took" -lt 30 ] || fail "stopping took the whole grace period (killed)"
+[ "$exit_code" = "0" ] || fail "exit code $exit_code on stop"
+
+echo "== 4. Start again"
+backups="$(ls "$OLD_CONFIG"/backups | wc -l)"
+docker start clubarr-new >/dev/null
+wait_healthy clubarr-new
+[ "$(ls "$OLD_CONFIG"/backups | wc -l)" = "$backups" ] || fail "a restart without an update made another backup"
+
+echo "== 5. Fresh install with PUID 99 / PGID 100 (Unraid)"
+docker run -d --name clubarr-fresh -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" >/dev/null
+wait_healthy clubarr-fresh
+docker logs clubarr-fresh 2>&1 | grep -qi "setup token" || fail "no setup token in the log"
+[ "$(stat -c '%u:%g' "$NEW_CONFIG/clubarr.sqlite")" = "99:100" ] || fail "the database is not owned by 99:100"
+[ "$(stat -c '%a' "$NEW_CONFIG/app.key")" = "600" ] || fail "app.key is readable by others"
+[ ! -e "$NEW_CONFIG/backups" ] || [ -z "$(ls "$NEW_CONFIG/backups")" ] || fail "a new installation made a backup"
+
+echo "All container checks passed."

@@ -1,17 +1,29 @@
 name: Tests
 
+# Everything a release needs, on every pull request and push: tests on both
+# PHP versions, code style, static analysis, the optional databases, and the
+# Docker image built, updated from the last release, stopped and restarted.
 on:
   push:
-    branches: [main, 'wip/**']
+    branches: [main, 'wip/**', 'feature/**']
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     runs-on: ubuntu-latest
-    name: Tests (PHP 8.3)
+    name: Tests (PHP ${{ matrix.php }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.4 runs in the Docker image; composer.json allows 8.3 for source installs.
+        php: ['8.3', '8.4']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -19,7 +31,7 @@ jobs:
 
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, intl, gd
           coverage: none
 
@@ -28,7 +40,7 @@ jobs:
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
 
       - name: Compile the Vue interface
@@ -37,7 +49,9 @@ jobs:
           npm run build
 
       - name: Known vulnerabilities in dependencies
-        run: composer audit --no-interaction
+        run: |
+          composer audit --no-interaction
+          npm audit --omit=dev --audit-level=high
 
       - name: Code style (Pint)
         run: vendor/bin/pint --test
@@ -57,7 +71,7 @@ jobs:
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: intl, pdo_sqlite
           coverage: none
       - run: composer install --prefer-dist --no-interaction --no-progress
@@ -66,3 +80,101 @@ jobs:
           cp .env.example .env
           php artisan key:generate
       - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
+
+  databases:
+    runs-on: ubuntu-latest
+    name: Tests on ${{ matrix.name }} (optional database)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: PostgreSQL 17
+            connection: pgsql
+            port: 5432
+          - name: MariaDB 11
+            connection: mariadb
+            port: 3306
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: clubarr
+          POSTGRES_USER: clubarr
+          POSTGRES_PASSWORD: clubarr
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U clubarr" --health-interval 5s --health-retries 20
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: clubarr
+          MARIADB_USER: clubarr
+          MARIADB_PASSWORD: clubarr
+          MARIADB_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 20
+    env:
+      DB_CONNECTION: ${{ matrix.connection }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ matrix.port }}
+      DB_DATABASE: clubarr
+      DB_USERNAME: clubarr
+      DB_PASSWORD: clubarr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, pdo_sqlite, pdo_pgsql, pdo_mysql, intl, gd
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci && npm run build
+      - name: Migrations on an empty database, then back and forth
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan migrate --force
+          php artisan migrate:rollback --step=1 --force
+          php artisan migrate --force
+      - name: Tests
+        run: php artisan test
+
+  docker:
+    runs-on: ubuntu-latest
+    name: Docker image (build, update, stop, restart)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build (amd64, loaded for the checks below)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: clubarr-next:ci
+          build-args: VERSION=ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build (arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          outputs: type=cacheonly
+          cache-from: type=gha
+
+      - name: Image size
+        run: docker image inspect clubarr-next:ci --format '{{.Size}}' | awk '{printf "%.0f MB\n", $1/1000000}'
+
+      - name: Update from the release, health, stop, restart, fresh install
+        run: bash .github/scripts/container-smoke.sh clubarr-next:ci
