@@ -141,4 +141,20 @@ class RequestsTest extends TestCase
         $this->studio('/requests', 'MemberRequests')->assertJsonPath('props.requestAccess.state', 'not_allowed')->assertJsonPath('props.catalogEnabled', false);
         $this->post('/requests', ['type' => 'movie', 'tmdb' => 603])->assertForbidden();
     }
+
+    public function test_when_seerr_does_not_answer_the_members_saved_requests_still_show_with_an_unknown_status(): void
+    {
+        // Was: an empty "My requests" ("your requests will appear here") although the member had made requests.
+        $this->anna->forceFill(['seerr_user_id' => 7])->save();
+        MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'movie', 'tmdb_id' => 603, 'title' => 'The Matrix']);
+        $bob = User::create(['name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'Member-pass-1']);
+        MediaRequest::create(['user_id' => $bob->id, 'type' => 'movie', 'tmdb_id' => 604, 'title' => 'Not Annas']);
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['seerr.local/*' => Http::response('down', 500)]);
+
+        $history = app(Requests::class)->recent($this->anna);
+
+        $this->assertCount(1, $history);
+        $this->assertSame(['movie', 603, 'The Matrix', 'unknown', true], [$history[0]['type'], $history[0]['tmdb'], $history[0]['title'], $history[0]['status'], $history[0]['stale']]);
+    }
 }

@@ -161,3 +161,14 @@ test('catalogue titles keep their request rules', () => {
     // A fresh availability check wins over what the search said.
     assert.equal(requestable({ type: 'tv', tmdb: 4, state: 'none' }, { direct: true, checked: { 'tv-4': { state: 'playable' } } }), false);
 });
+
+test('my requests: when the request service does not answer, saved requests show without a status', async () => {
+    const html = await render(MyRequests, { history: [
+        { key: 'saved-1', type: 'movie', tmdb: 603, title: 'The Matrix', date: '2026-12-01T10:00:00+00:00', status: 'unknown', server: 'Seerr', stale: true },
+    ] });
+    assert.match(html, /The request service is not answering/);
+    assert.match(html, /The Matrix/);
+    assert.match(html, /Status unavailable/);
+    assert.match(html, /Retry history/);
+    assert.doesNotMatch(html, /Your submitted requests will appear here/);
+});

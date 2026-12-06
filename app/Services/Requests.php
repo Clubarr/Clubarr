@@ -326,7 +326,13 @@ class Requests
             }
             unset($row);
         } catch (MediaServerException) {
-            return $direct;
+            // Seerr isn't answering: the member's requests are still theirs. Show what Clubarr saved,
+            // marked stale, with the status unknown (only Seerr knows it), never an empty list.
+            $rows = $mine->values()->map(fn (MediaRequest $request) => [
+                'type' => $request->type, 'tmdb' => (int) $request->tmdb_id, 'title' => $request->title,
+                'date' => (string) $request->created_at?->toIso8601String(), 'status' => 'unknown',
+                'key' => 'saved-'.$request->id, 'server' => 'Seerr', 'stale' => true,
+            ])->all();
         }
 
         return collect([...$direct, ...$rows])->sortByDesc('date')->take($limit)->values()->all();

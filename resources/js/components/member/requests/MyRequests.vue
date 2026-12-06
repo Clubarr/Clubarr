@@ -19,6 +19,8 @@ const type = ref(props.initialType);
 const status = ref(props.initialStatus);
 const counts = computed(() => countRequests(props.history, type.value));
 const shown = computed(() => filterRequests(props.history, type.value, status.value));
+// Seerr didn't answer: the saved requests are shown without their status.
+const stale = computed(() => (props.history ?? []).some(entry => entry.stale));
 const filtered = computed(() => type.value !== 'all' || status.value !== 'all');
 function reset() { type.value = 'all'; status.value = 'all'; }
 const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
@@ -44,6 +46,10 @@ const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
             </MxNotice>
         </div>
         <template v-if="!loading && !error && history">
+            <MxNotice v-if="stale" tone="warn" :title="t('The request service is not answering')">
+                {{ t('These are the requests Clubarr saved. Their status shows again when the service is back.') }}
+                <template #actions><button class="mx-btn mx-btn-small" type="button" @click="emit('retry')">{{ t('Retry history') }}</button></template>
+            </MxNotice>
             <div v-if="history.length" class="filters">
                 <div class="filter" role="group" :aria-label="t('Filter by type')">
                     <button v-for="[key, label] in TYPES" :key="key" type="button" class="mx-btn mx-btn-small" :aria-pressed="type === key ? 'true' : 'false'" :class="{ 'mx-btn-primary': type === key }" @click="type = key">

@@ -12,6 +12,7 @@ const STATUS = {
     requested: ['waiting', mark('Requested')],
     queued: ['waiting', mark('Queued')],
     pending: ['waiting', mark('Awaiting approval')],
+    unknown: ['off', mark('Status unavailable')],
     declined: ['declined', mark('Declined')],
     expired: ['inactive', mark('Deadline reached')],
     cancelled: ['inactive', mark('Cancelled')],
