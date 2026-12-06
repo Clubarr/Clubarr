@@ -21,7 +21,14 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('ticket_messages', fn (Blueprint $table) => $table->dropIndex('ticket_messages_incoming_index'));
+        Schema::table('ticket_messages', function (Blueprint $table) {
+            // MySQL/MariaDB dropped their own index for the ticket_id foreign key when this one (starting with
+            // ticket_id) came; give it back before removing this one, or they refuse.
+            if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+                $table->index('ticket_id');
+            }
+            $table->dropIndex('ticket_messages_incoming_index');
+        });
         Schema::dropIfExists('ticket_reads');
     }
 };
