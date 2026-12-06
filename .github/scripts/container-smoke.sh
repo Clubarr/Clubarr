@@ -31,6 +31,8 @@ wait_healthy() {
 }
 # As the programs run (supervisord gives them HOME=/tmp; the clubarr user has no home).
 artisan() { local c="$1"; shift; docker exec -u clubarr -e HOME=/tmp "$c" php /app/artisan "$@"; }
+# /config belongs to the container's user (backups are 0700, app.key 0600): look from inside.
+inside() { local c="$1"; shift; docker exec "$c" sh -c "$*"; }
 
 echo "== 1. Update from $RELEASED, keeping its data"
 docker pull -q "$RELEASED"
@@ -43,8 +45,8 @@ docker run -d --name clubarr-new -p 8080:8080 -e APP_URL=http://localhost:8080 -
 wait_healthy clubarr-new
 kept="$(artisan clubarr-new tinker --execute="echo App\Models\User::where('email', 'kept@example.com')->count();" | tr -dc '0-9')"
 [ "$kept" = "1" ] || fail "the member made with the released image is gone after the update ($kept)"
-ls "$OLD_CONFIG"/backups/clubarr-before-update-*.sqlite >/dev/null 2>&1 || fail "no backup was made before migrating"
-[ -s "$OLD_CONFIG/app.key" ] || fail "the encryption key is gone"
+inside clubarr-new 'ls /config/backups/clubarr-before-update-*.sqlite' >/dev/null 2>&1 || fail "no backup was made before migrating"
+inside clubarr-new 'test -s /config/app.key' || fail "the encryption key is gone"
 
 echo "== 2. Health, programs and database"
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/up)" = "200" ] || fail "/up is not 200"
@@ -68,17 +70,16 @@ echo "stopped in ${took}s with exit code $exit_code"
 [ "$exit_code" = "0" ] || fail "exit code $exit_code on stop"
 
 echo "== 4. Start again"
-backups="$(ls "$OLD_CONFIG"/backups | wc -l)"
 docker start clubarr-new >/dev/null
 wait_healthy clubarr-new
-[ "$(ls "$OLD_CONFIG"/backups | wc -l)" = "$backups" ] || fail "a restart without an update made another backup"
+[ "$(inside clubarr-new 'ls /config/backups | wc -l')" = "1" ] || fail "a restart without an update made another backup"
 
 echo "== 5. Fresh install with PUID 99 / PGID 100 (Unraid)"
 docker run -d --name clubarr-fresh -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" >/dev/null
 wait_healthy clubarr-fresh
 docker logs clubarr-fresh 2>&1 | grep -qi "setup token" || fail "no setup token in the log"
-[ "$(stat -c '%u:%g' "$NEW_CONFIG/clubarr.sqlite")" = "99:100" ] || fail "the database is not owned by 99:100"
-[ "$(stat -c '%a' "$NEW_CONFIG/app.key")" = "600" ] || fail "app.key is readable by others"
-[ ! -e "$NEW_CONFIG/backups" ] || [ -z "$(ls "$NEW_CONFIG/backups")" ] || fail "a new installation made a backup"
+[ "$(inside clubarr-fresh "stat -c '%u:%g' /config/clubarr.sqlite")" = "99:100" ] || fail "the database is not owned by 99:100"
+[ "$(inside clubarr-fresh "stat -c '%a' /config/app.key")" = "600" ] || fail "app.key is readable by others"
+[ -z "$(inside clubarr-fresh 'ls /config/backups 2>/dev/null')" ] || fail "a new installation made a backup"
 
 echo "All container checks passed."
