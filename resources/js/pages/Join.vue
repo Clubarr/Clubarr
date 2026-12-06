@@ -2,7 +2,9 @@
 import { useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, ArrowRight } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import MxNotice from '../components/member/MxNotice.vue';
 import PublicShell from '../components/PublicShell.vue';
+import { t, tc } from '../support/i18n.js';
 
 const props = defineProps({ invitation: Object, posters: Array, problem: String, waitlistUrl: String, renewUrl: String, codeUrl: String, loginUrl: String });
 const page = usePage();
@@ -45,7 +47,7 @@ async function checkPlex() {
         const response = await askPlex(props.invitation.plex.checkUrl);
         if (!plexWaiting.value) return;
         if (response.status === 404 || response.status === 419 || response.status === 429) {
-            plexError.value = 'Plex sign-in could not be completed. Start again or enter your Plex account below.';
+            plexError.value = t('Plex sign-in could not be completed. Start again or enter your Plex account below.');
             stopPlex();
             return;
         }
@@ -81,7 +83,7 @@ async function startPlex() {
         poll = setTimeout(checkPlex, 3000);
     } catch {
         popup?.close();
-        plexError.value = 'Plex sign-in could not start. Try again or enter your Plex account below.';
+        plexError.value = t('Plex sign-in could not start. Try again or enter your Plex account below.');
     }
 }
 
@@ -91,124 +93,163 @@ onUnmounted(stopPlex);
 </script>
 
 <template>
-    <PublicShell :title="invitation ? 'You’re invited!' : 'Join with an invitation'" wide>
+    <PublicShell :title="invitation ? t('You’re invited!') : t('Join with an invitation')" wide>
         <template v-if="!invitation">
-            <p v-if="problem" role="status">{{ problem }}</p>
-            <p v-if="page.flash.renewed" role="status">Thanks. We will email you if a new link is approved.</p>
-            <p v-if="waitlistUrl"><a class="text-link" :href="waitlistUrl">Join the waiting list</a></p>
-            <form class="public-form" @submit.prevent="enter.post(codeUrl)">
-                <label>Invitation code<input v-model.trim="enter.code" maxlength="80" autocomplete="off" required></label>
-                <p v-if="enter.errors.code" class="errors" role="alert">{{ enter.errors.code }}</p>
-                <div class="row-actions">
-                    <button class="button primary" :disabled="enter.processing">Continue <ArrowRight :size="18" /></button>
-                    <button v-if="renewUrl && !page.flash.renewed" type="button" class="button secondary" @click="renewal.showModal()">Ask for a new link</button>
+            <div aria-live="polite">
+                <MxNotice v-if="problem" tone="warn">{{ problem }}</MxNotice>
+                <MxNotice v-if="page.flash.renewed" tone="ok">{{ t('Thanks. We will email you if a new link is approved.') }}</MxNotice>
+            </div>
+            <p v-if="waitlistUrl"><a class="mx-link" :href="waitlistUrl">{{ t('Join the waiting list') }}</a></p>
+            <form class="mx-form" @submit.prevent="enter.post(codeUrl)">
+                <div class="mx-field">
+                    <label for="join-code">{{ t('Invitation code') }}</label>
+                    <input id="join-code" v-model.trim="enter.code" class="mx-input" maxlength="80" autocomplete="off" required
+                        :aria-invalid="enter.errors.code ? 'true' : undefined" :aria-describedby="enter.errors.code ? 'join-code-error' : undefined">
+                    <p v-if="enter.errors.code" id="join-code-error" class="mx-error" role="alert">{{ enter.errors.code }}</p>
+                </div>
+                <div class="mx-actions">
+                    <button class="mx-btn mx-btn-primary" :disabled="enter.processing">{{ t('Continue') }} <ArrowRight :size="18" aria-hidden="true" /></button>
+                    <button v-if="renewUrl && !page.flash.renewed" type="button" class="mx-btn" @click="renewal.showModal()">{{ t('Ask for a new link') }}</button>
                 </div>
             </form>
-            <dialog v-if="renewUrl" ref="renewal" class="surface editor" aria-labelledby="renew-heading">
-                <form @submit.prevent="requestNew">
-                    <h2 id="renew-heading">Ask for a new link</h2>
-                    <label>Name<input v-model.trim="renew.name" maxlength="100" required></label>
-                    <label>Email<input v-model.trim="renew.email" type="email" maxlength="190" required></label>
-                    <label>Message (optional)<textarea v-model.trim="renew.message" maxlength="1000" rows="2"></textarea></label>
-                    <ul v-if="renew.hasErrors" class="errors" role="alert"><li v-for="(error, field) in renew.errors" :key="field">{{ error }}</li></ul>
-                    <div class="dialog-actions">
-                        <button type="button" class="button secondary" @click="renewal.close()">Cancel</button>
-                        <button class="button primary" :disabled="renew.processing">Send</button>
+            <dialog v-if="renewUrl" ref="renewal" class="mx-dialog" aria-labelledby="renew-heading">
+                <form class="mx-dialog-body" @submit.prevent="requestNew">
+                    <h2 id="renew-heading">{{ t('Ask for a new link') }}</h2>
+                    <div class="mx-field">
+                        <label for="renew-name">{{ t('Name') }}</label>
+                        <input id="renew-name" v-model.trim="renew.name" class="mx-input" maxlength="100" autocomplete="name" required>
+                    </div>
+                    <div class="mx-field">
+                        <label for="renew-email">{{ t('Email') }}</label>
+                        <input id="renew-email" v-model.trim="renew.email" class="mx-input" type="email" maxlength="190" autocomplete="email" required>
+                    </div>
+                    <div class="mx-field">
+                        <label for="renew-message">{{ t('Message (optional)') }}</label>
+                        <textarea id="renew-message" v-model.trim="renew.message" maxlength="1000" rows="2"></textarea>
+                    </div>
+                    <ul v-if="renew.hasErrors" class="mx-error join-errors" role="alert"><li v-for="(error, field) in renew.errors" :key="field">{{ error }}</li></ul>
+                    <div class="mx-dialog-actions">
+                        <button type="button" class="mx-btn" @click="renewal.close()">{{ t('Cancel') }}</button>
+                        <button class="mx-btn mx-btn-primary" :disabled="renew.processing">{{ t('Send') }}</button>
                     </div>
                 </form>
             </dialog>
         </template>
 
         <template v-else-if="invitation.confirmOwn">
-            <p>You are signed in as <strong>{{ invitation.member.name }}</strong> ({{ invitation.member.email }}).</p>
-            <div class="row-actions join-actions">
-                <button class="button primary" :disabled="adminChoice.processing" @click="adminChoice.post(invitation.ownUrl)">Add it to my own account</button>
-                <button class="button secondary" :disabled="adminChoice.processing" @click="adminChoice.post(invitation.signOutUrl)">Sign out and join as someone new</button>
+            <p>{{ t('You are signed in as :name (:email).', { name: invitation.member.name, email: invitation.member.email }) }}</p>
+            <div class="mx-actions">
+                <button class="mx-btn mx-btn-primary" :disabled="adminChoice.processing" @click="adminChoice.post(invitation.ownUrl)">{{ t('Add it to my own account') }}</button>
+                <button class="mx-btn" :disabled="adminChoice.processing" @click="adminChoice.post(invitation.signOutUrl)">{{ t('Sign out and join as someone new') }}</button>
             </div>
         </template>
 
         <template v-else>
             <div v-if="invitation.member" class="join-member">
-                <p>Access will be added to {{ invitation.member.name }} ({{ invitation.member.email }}).</p>
-                <button class="button secondary" :disabled="adminChoice.processing" @click="adminChoice.post(invitation.signOutUrl)">Sign out and join as someone new</button>
+                <p>{{ t('Access will be added to :name (:email).', { name: invitation.member.name, email: invitation.member.email }) }}</p>
+                <button class="mx-btn mx-btn-small" :disabled="adminChoice.processing" @click="adminChoice.post(invitation.signOutUrl)">{{ t('Sign out and join as someone new') }}</button>
             </div>
             <template v-if="cover === 0">
-                <h2>Server access</h2>
-                <ul class="lines">
-                    <li v-for="(server, index) in invitation.servers" :key="index"><strong>{{ server.name }}</strong><span class="pill">{{ server.type }}</span></li>
+                <h2>{{ t('Server access') }}</h2>
+                <ul class="mx-list">
+                    <li v-for="(server, index) in invitation.servers" :key="index"><span class="mx-list-main"><strong>{{ server.name }}</strong></span><span class="mx-status is-off">{{ server.type }}</span></li>
                 </ul>
-                <p v-if="invitation.days">Access for {{ invitation.days }} days.</p>
-                <p v-if="invitation.expires">Use the invitation by {{ invitation.expires }}.</p>
-                <p v-if="invitation.from" class="muted">Invited by {{ invitation.from }}</p>
+                <p v-if="invitation.days">{{ tc('{1} Access for one day.|[2,*] Access for :count days.', invitation.days) }}</p>
+                <p v-if="invitation.expires">{{ t('Use the invitation by :date.', { date: invitation.expires }) }}</p>
+                <p v-if="invitation.from" class="mx-muted">{{ t('Invited by :name', { name: invitation.from }) }}</p>
                 <p v-if="invitation.greeting" class="join-text">{{ invitation.greeting }}</p>
                 <p v-if="invitation.welcome" class="join-text">{{ invitation.welcome }}</p>
-                <ul v-if="posters?.length" class="join-posters" aria-label="Recently added">
+                <ul v-if="posters?.length" class="join-posters" :aria-label="t('Recently added')">
                     <li v-for="poster in posters" :key="poster.key"><img :src="`/join-posters/${poster.key}`" :alt="poster.title" loading="lazy"></li>
                 </ul>
             </template>
             <template v-else-if="guide">
                 <h2>{{ guide.title }}</h2>
-                <p v-if="guide.server" class="muted">{{ guide.server }}</p>
+                <p v-if="guide.server" class="mx-muted">{{ guide.server }}</p>
                 <div v-html="guide.html"></div>
-                <a v-if="guide.buttonUrl && guide.buttonLabel" :href="guide.buttonUrl" class="button secondary" target="_blank" rel="noopener noreferrer">{{ guide.buttonLabel }}</a>
+                <a v-if="guide.buttonUrl && guide.buttonLabel" :href="guide.buttonUrl" class="mx-btn" target="_blank" rel="noopener noreferrer">{{ guide.buttonLabel }}</a>
             </template>
-            <form v-else class="public-form" @submit.prevent="send">
-                <h2>Your account</h2>
-                <fieldset v-if="invitation.plex">
-                    <legend>Plex</legend>
-                    <p v-if="plexName" role="status">Signed in with Plex as {{ plexName }}.</p>
-                    <template v-else>
-                        <p v-if="plexWaiting" role="status">Approve Clubarr in the Plex window.</p>
-                        <p v-if="plexError" role="alert" class="errors">{{ plexError }}</p>
-                        <button class="button secondary" type="button" @click="startPlex">{{ plexWaiting ? 'Restart Plex sign-in' : 'Sign in with Plex' }}</button>
-                        <label class="plex-account">Or enter your Plex email or username
-                            <input v-model.trim="form.plex_account" maxlength="190" autocomplete="off">
-                        </label>
-                        <p class="muted">When you enter your account manually, accept the invitation from Plex.</p>
+            <form v-else class="mx-form" @submit.prevent="send">
+                <h2>{{ t('Your account') }}</h2>
+                <fieldset v-if="invitation.plex" class="join-group">
+                    <legend>{{ t('Plex') }}</legend>
+                    <div aria-live="polite">
+                        <MxNotice v-if="plexName" tone="ok">{{ t('Signed in with Plex as :name.', { name: plexName }) }}</MxNotice>
+                        <p v-else-if="plexWaiting">{{ t('Approve Clubarr in the Plex window.') }}</p>
+                    </div>
+                    <template v-if="!plexName">
+                        <p v-if="plexError" role="alert" class="mx-error">{{ plexError }}</p>
+                        <div><button class="mx-btn" type="button" @click="startPlex">{{ plexWaiting ? t('Restart Plex sign-in') : t('Sign in with Plex') }}</button></div>
+                        <div class="mx-field plex-account">
+                            <label for="join-plex">{{ t('Or enter your Plex email or username') }}</label>
+                            <input id="join-plex" v-model.trim="form.plex_account" class="mx-input" maxlength="190" autocomplete="off" aria-describedby="join-plex-hint">
+                            <p id="join-plex-hint" class="mx-hint">{{ t('When you enter your account manually, accept the invitation from Plex.') }}</p>
+                        </div>
                     </template>
                 </fieldset>
-                <p v-if="invitation.silo" class="muted">You’ll choose your Silo username and password from the link on the next page.</p>
+                <p v-if="invitation.silo" class="mx-muted">{{ t('You’ll choose your Silo username and password from the link on the next page.') }}</p>
                 <template v-if="!invitation.member">
-                    <label>Name<input v-model.trim="form.name" required maxlength="100" autocomplete="name"></label>
-                    <label>Email<input v-model.trim="form.email" type="email" required maxlength="190" autocomplete="email"></label>
+                    <div class="mx-field">
+                        <label for="join-name">{{ t('Name') }}</label>
+                        <input id="join-name" v-model.trim="form.name" class="mx-input" required maxlength="100" autocomplete="name">
+                    </div>
+                    <div class="mx-field">
+                        <label for="join-email">{{ t('Email') }}</label>
+                        <input id="join-email" v-model.trim="form.email" class="mx-input" type="email" required maxlength="190" autocomplete="email">
+                    </div>
                 </template>
-                <fieldset v-if="invitation.linkable.length">
-                    <legend>Existing media server account</legend>
-                    <label><input v-model="form.existing" type="checkbox"> I already have an account on {{ invitation.linkable.join(', ') }}</label>
+                <fieldset v-if="invitation.linkable.length" class="join-group">
+                    <legend>{{ t('Existing media server account') }}</legend>
+                    <label class="mx-check"><input v-model="form.existing" type="checkbox"> <span>{{ t('I already have an account on :servers', { servers: invitation.linkable.join(', ') }) }}</span></label>
                 </fieldset>
                 <template v-if="form.existing">
-                    <label>Existing username<input v-model.trim="form.existing_username" maxlength="100" required></label>
-                    <label>Existing password<input v-model="form.existing_password" maxlength="200" type="password" required></label>
+                    <div class="mx-field">
+                        <label for="join-existing-user">{{ t('Existing username') }}</label>
+                        <input id="join-existing-user" v-model.trim="form.existing_username" class="mx-input" maxlength="100" required>
+                    </div>
+                    <div class="mx-field">
+                        <label for="join-existing-password">{{ t('Existing password') }}</label>
+                        <input id="join-existing-password" v-model="form.existing_password" class="mx-input" maxlength="200" type="password" required>
+                    </div>
                 </template>
-                <label v-if="needsUsername">Username for watching<input v-model.trim="form.username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._\-]+"></label>
+                <div v-if="needsUsername" class="mx-field">
+                    <label for="join-username">{{ t('Username for watching') }}</label>
+                    <input id="join-username" v-model.trim="form.username" class="mx-input" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._\-]+">
+                </div>
                 <template v-if="needsPassword">
-                    <label>Password<input v-model="form.password" type="password" minlength="10" autocomplete="new-password" required></label>
-                    <label>Confirm password<input v-model="form.password_confirmation" type="password" minlength="10" autocomplete="new-password" required></label>
+                    <div class="mx-field">
+                        <label for="join-password">{{ t('Password') }}</label>
+                        <input id="join-password" v-model="form.password" class="mx-input" type="password" minlength="10" autocomplete="new-password" required>
+                    </div>
+                    <div class="mx-field">
+                        <label for="join-password-confirmation">{{ t('Confirm password') }}</label>
+                        <input id="join-password-confirmation" v-model="form.password_confirmation" class="mx-input" type="password" minlength="10" autocomplete="new-password" required>
+                    </div>
                 </template>
-                <fieldset v-if="invitation.newsletter">
-                    <legend>Email updates</legend>
-                    <label><input v-model="form.newsletter" type="checkbox"> Send me the newsletter</label>
+                <fieldset v-if="invitation.newsletter" class="join-group">
+                    <legend>{{ t('Email updates') }}</legend>
+                    <label class="mx-check"><input v-model="form.newsletter" type="checkbox"> <span>{{ t('Send me the newsletter') }}</span></label>
                 </fieldset>
-                <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
-                <div class="row-actions">
-                    <button type="button" class="button secondary" @click="cover--"><ArrowLeft :size="18" /> Back</button>
-                    <button class="button primary" :disabled="form.processing">{{ invitation.member ? 'Add to my account' : 'Create my account' }}</button>
+                <ul v-if="form.hasErrors" class="mx-error join-errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
+                <div class="mx-actions">
+                    <button type="button" class="mx-btn" @click="cover--"><ArrowLeft :size="18" aria-hidden="true" /> {{ t('Back') }}</button>
+                    <button class="mx-btn mx-btn-primary" :disabled="form.processing">{{ invitation.member ? t('Add to my account') : t('Create my account') }}</button>
                 </div>
             </form>
-            <div v-if="cover < final" class="row-actions join-actions">
-                <button v-if="cover > 0" class="button secondary" @click="cover--"><ArrowLeft :size="18" /> Back</button>
-                <button class="button primary" @click="cover++">Continue <ArrowRight :size="18" /></button>
+            <div v-if="cover < final" class="mx-actions">
+                <button v-if="cover > 0" class="mx-btn" @click="cover--"><ArrowLeft :size="18" aria-hidden="true" /> {{ t('Back') }}</button>
+                <button class="mx-btn mx-btn-primary" @click="cover++">{{ t('Continue') }} <ArrowRight :size="18" aria-hidden="true" /></button>
             </div>
-            <p v-if="!invitation.member" class="muted join-actions">Already a member? <a class="text-link" :href="loginUrl">Sign in</a>, then reopen this invitation.</p>
+            <p v-if="!invitation.member" class="mx-muted">{{ t('Already a member?') }} <a class="mx-link" :href="loginUrl">{{ t('Sign in') }}</a>{{ t(', then reopen this invitation.') }}</p>
         </template>
     </PublicShell>
 </template>
 
 <style scoped>
-.join-actions, .join-member { margin-top: 1rem; }
-.join-member { padding-block: .8rem; }
+.join-member { display: grid; justify-items: start; gap: .6rem; padding: .85rem 1rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-raised); }
 .join-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.join-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: .5rem; list-style: none; padding: 0; }
-.join-posters img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .4rem; }
-.public-form fieldset label.plex-account { display: grid; margin-block: .6rem; }
+.join-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: .5rem; list-style: none; padding: 0; margin: 0; }
+.join-posters img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mx-radius-sm); }
+.join-group { display: grid; gap: .6rem; }
+.join-errors { margin: 0; padding-left: 1.1rem; }
 </style>
