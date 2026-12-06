@@ -38,10 +38,15 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Clubarr's web workers, queue and scheduler share one file. WAL lets readers and the one
+            // writer work at the same time; a write waits up to busy_timeout ms for the lock instead of
+            // failing; IMMEDIATE takes the write lock when a transaction starts, so two transactions
+            // can't both read and then fail on the upgrade ("database is locked" without waiting).
+            // DB_JOURNAL_MODE=delete is the way back, e.g. for a database on a network share.
+            'busy_timeout' => (int) env('DB_BUSY_TIMEOUT', 15000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'wal'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'normal'),
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [

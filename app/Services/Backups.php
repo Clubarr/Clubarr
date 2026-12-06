@@ -167,6 +167,8 @@ class Backups
                 $this->reencrypt($pdo, new Encrypter($key, (string) config('app.cipher')));
             }
             $pdo->exec('DELETE FROM sessions'); // nobody stays signed in across a restore
+            // One self-contained file: everything written above is in it, not in a -wal file beside it.
+            $pdo->query('PRAGMA journal_mode = DELETE')->fetchAll();
             $pdo = null;
         } catch (Throwable $e) {
             @unlink($tmp);
@@ -174,17 +176,41 @@ class Backups
             throw $e instanceof RuntimeException ? $e : new RuntimeException(__('This backup can\'t be used: :reason', ['reason' => class_basename($e)]));
         }
         $this->snapshot(self::directory().'/clubarr-before-restore-'.now()->format('Y-m-d-His').'.sqlite');
+        // The queue worker keeps its connection to the database being replaced, so it would go on
+        // reading the old file. Tell it to restart, in that old database, before the swap.
+        $this->restartQueueWorkers();
+        try {
+            DB::statement('PRAGMA wal_checkpoint(TRUNCATE)');
+        } catch (Throwable) {
+            // Not in WAL mode, or another connection reads right now: the -wal file is removed below.
+        }
         DB::disconnect();
-        if (! @rename($tmp, (string) self::databasePath())) {
+        $path = (string) self::databasePath();
+        if (! @rename($tmp, $path)) {
             @unlink($tmp);
+            DB::reconnect();
 
             throw new RuntimeException(__('The database could not be replaced. Nothing was changed.'));
         }
-        @chmod((string) self::databasePath(), 0600);
+        // The old database's write-ahead log must never be replayed onto the restored one.
+        foreach (['-wal', '-shm', '-journal'] as $suffix) {
+            @unlink($path.$suffix);
+        }
+        @chmod($path, 0600);
         DB::reconnect();
         Artisan::call('migrate', ['--force' => true]); // an older backup gets this version's tables
         Cache::flush();
         app(SiteSettings::class)->forget();
+    }
+
+    /** Asks running queue workers to finish their job and restart (they are kept running by supervisord). */
+    private function restartQueueWorkers(): void
+    {
+        try {
+            Artisan::call('queue:restart');
+        } catch (Throwable $e) {
+            Log::info('Clubarr: restore: could not signal the queue worker: '.class_basename($e));
+        }
     }
 
     private function open(string $file): PDO
