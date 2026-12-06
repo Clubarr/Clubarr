@@ -9,7 +9,7 @@ Schedule::command('clubarr:waitlist')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('clubarr:check-servers')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('clubarr:sync-servers')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('clubarr:check-update')->dailyAt('04:17');
-Schedule::command('clubarr:backup')->dailyAt('03:41');
+Schedule::command('clubarr:backup --scheduled')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('clubarr:invite-reminders')->hourly()->withoutOverlapping();
 Schedule::command('clubarr:new-episodes')->dailyAt('18:07')->withoutOverlapping();
 Schedule::command('clubarr:newsletters')->everyMinute()->withoutOverlapping();

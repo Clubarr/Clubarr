@@ -11,6 +11,7 @@ use App\Services\MemberExport;
 use App\Services\MemberRequests;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -25,7 +26,7 @@ final class AdminMemberBatchController
 {
     public function export(MemberExport $export): StreamedResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::MEMBERS_EXPORT), 403);
         Audit::log('members.exported');
         $stream = $export->stream();
 
@@ -37,7 +38,7 @@ final class AdminMemberBatchController
 
     public function update(Request $request, MemberAdmin $access, GroupRules $rules): RedirectResponse
     {
-        abort_unless($request->user()?->is_admin, 403);
+        abort_unless(AdminRole::can($request->user(), Permission::MEMBERS_MANAGE), 403);
         $actor = (int) $request->user()->getAuthIdentifier();
         if ($request->has('retry')) {
             $data = $request->validate(['retry' => ['required', 'uuid']]);
@@ -51,7 +52,7 @@ final class AdminMemberBatchController
         ]);
         $action = $data['action'];
         $groupAction = in_array($action, ['add-group', 'remove-group'], true);
-        abort_if($groupAction && ! AdminRole::full(), 403);
+        abort_if($groupAction && ! AdminRole::can(null, Permission::MEMBERS_GROUPS), 403);
         abort_if($action === 'message' && app(SiteSettings::class)->get('mail_enabled') !== '1', 403);
         $fields = $request->validate([
             'days' => ['exclude_unless:action,extend', 'required', 'integer', 'between:1,3650'],

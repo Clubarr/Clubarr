@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Audit;
 use App\Services\DirectRequests;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,7 @@ final class AdminRequestQueueController
     {
         /** @var User $admin */
         $admin = $request->user();
-        abort_unless(AdminRole::full($admin), 403);
+        abort_unless(AdminRole::can($admin, Permission::REQUESTS), 403);
         $destinations = MediaServer::query()->whereIn('id', $direct->destinationIds())->orderBy('name')->get()
             ->flatMap(fn (MediaServer $server) => array_map(fn (string $type) => [
                 'id' => $server->id.':'.$type,
@@ -75,7 +76,7 @@ final class AdminRequestQueueController
 
     public function retry(MediaRequest $mediaRequest): RedirectResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::REQUESTS), 403);
         $saved = Cache::lock('clubarr:media-request:'.$mediaRequest->id, 180)->get(function () use ($mediaRequest): bool {
             $updated = MediaRequest::whereKey($mediaRequest->id)->whereNotNull('arr_title_id')->whereNotNull('last_error')
                 ->whereIn('status', MediaRequest::ACTIVE)->where('expires_at', '>', now())->update(['next_check_at' => now()]);
@@ -92,7 +93,7 @@ final class AdminRequestQueueController
 
     private function connection(MediaServer $server, string $type): ArrRequests
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::REQUESTS), 403);
         $arr = $server->is_enabled ? ArrRequests::forServer($server, $type) : null;
         abort_if($arr === null, 404);
 

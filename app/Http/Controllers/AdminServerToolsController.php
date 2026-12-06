@@ -14,6 +14,7 @@ use App\Services\PlexLogin;
 use App\Services\ServerSync;
 use App\Services\UserImport;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ final class AdminServerToolsController
 
     public function plex(Request $request, PlexLogin $login, PlexFinder $finder): JsonResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
         $data = $request->validate([
             'action' => ['required', Rule::in(['start', 'check', 'find'])],
             'server' => ['nullable', 'integer', 'exists:media_servers,id'],
@@ -101,7 +102,7 @@ final class AdminServerToolsController
 
     public function testConnection(Request $request, ?MediaServer $server = null): JsonResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
         $data = $request->validate([
             'type' => [$server === null ? 'required' : 'nullable', Rule::enum(ServerType::class)],
             'url' => ['required', 'url:http,https', 'max:255'], 'api_key' => ['nullable', 'string', 'max:500'],
@@ -129,7 +130,7 @@ final class AdminServerToolsController
 
     public function remove(MediaServer $server): RedirectResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
         $name = $server->name;
         $server->delete();
         Audit::log('server.deleted', null, ['name' => $name]);
@@ -140,7 +141,7 @@ final class AdminServerToolsController
 
     public function users(MediaServer $server, ExistingUsers $users): JsonResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
         try {
             $rows = array_map(fn (RemoteUser $user) => ['id' => $user->id, 'name' => $user->username, 'email' => $user->email], $users->unlinked($server));
 
@@ -152,7 +153,7 @@ final class AdminServerToolsController
 
     public function action(Request $request, MediaServer $server, ServerSync $sync, ExistingUsers $users, UserImport $import): RedirectResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
         $data = $request->validate(['action' => ['required', Rule::in(['sync', 'import', 'clean'])]]);
         try {
             if ($data['action'] === 'sync') {

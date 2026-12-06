@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Models\Wish;
 use App\Support\AdminRole;
+use App\Support\Permission;
 
 final class NavigationBadges
 {
@@ -53,7 +54,7 @@ final class NavigationBadges
             'admin-tickets' => $tickets + $extensions + $wishes + $reports,
             'admin-applications' => $applications + $waitlist,
             'invitations' => Invitation::query()->where('awaiting_approval', true)->whereNull('revoked_at')->count(),
-            'request-settings' => AdminRole::full($viewer) ? MediaRequest::query()->whereNotNull('arr_title_id')
+            'request-settings' => AdminRole::can($viewer, Permission::INTEGRATIONS) ? MediaRequest::query()->whereNotNull('arr_title_id')
                 ->whereNotNull('last_error')->whereIn('status', MediaRequest::ACTIVE)->count() : 0,
         ];
     }

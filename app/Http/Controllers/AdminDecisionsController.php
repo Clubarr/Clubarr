@@ -14,6 +14,7 @@ use App\Services\Requests;
 use App\Services\Wishes;
 use App\Support\AdminRole;
 use App\Support\CatalogPoster;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -58,7 +59,7 @@ final class AdminDecisionsController
         $status = $data['status'] ?? 'open';
         $search = trim($data['search'] ?? '');
         $sort = $data['sort'] ?? 'votes';
-        $targets = AdminRole::full($admin) && ! app(Requests::class)->usesSeerr()
+        $targets = AdminRole::can($admin, Permission::REQUESTS) && ! app(Requests::class)->usesSeerr()
             ? collect($direct->sharedSources())->map(fn (MediaServer $server, string $type) => [
                 'id' => $server->id, 'name' => $type === 'movie' ? 'Radarr' : 'Sonarr', 'types' => [$type],
             ])->values()->all() : [];
@@ -128,7 +129,7 @@ final class AdminDecisionsController
 
     public function quoteWish(Request $request, Wish $wish, DirectRequests $direct): JsonResponse
     {
-        abort_unless(AdminRole::full($this->admin($request)), 403);
+        abort_unless(AdminRole::can($this->admin($request), Permission::REQUESTS), 403);
         $data = $request->validate(['target' => ['required', 'integer', 'min:1']]);
         [$type, $id] = $this->requestableWish($wish);
         try {
@@ -143,7 +144,7 @@ final class AdminDecisionsController
     public function queueWish(Request $request, Wish $wish, DirectRequests $direct): RedirectResponse
     {
         $admin = $this->admin($request);
-        abort_unless(AdminRole::full($admin), 403);
+        abort_unless(AdminRole::can($admin, Permission::REQUESTS), 403);
         $data = $request->validate([
             'target' => ['required', 'integer', 'min:1'],
             'season' => ['required', 'integer', 'min:0'],

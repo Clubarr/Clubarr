@@ -12,6 +12,7 @@ use App\Services\Audit;
 use App\Services\SiteSettings;
 use App\Services\Waitlist;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,7 +97,7 @@ final class AdminAdmissionsController
             'queueServers' => MediaServer::orderBy('name')->get(['id', 'name']),
             'queueServer' => isset($data['server']) ? (int) $data['server'] : null,
             'waitingAutoInvite' => Waitlist::autoInviteEnabled(),
-            'waitingSettingsUrl' => AdminRole::full($admin) ? route('filament.admin.studio.automation') : null,
+            'waitingSettingsUrl' => AdminRole::can($admin, Permission::SETTINGS) ? route('filament.admin.studio.automation') : null,
             'records' => $records->through(fn (WaitlistEntry $entry) => [
                 'id' => $entry->id, 'name' => $entry->name, 'email' => $entry->email, 'status' => $entry->status,
                 'queue' => $entry->mediaServer->name ?? ($entry->queue_key === 'shared' ? __('Shared queue') : __('Server no longer available')),

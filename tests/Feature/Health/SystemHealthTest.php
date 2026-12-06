@@ -51,7 +51,7 @@ class SystemHealthTest extends TestCase
         $snapshot = app(SystemHealth::class)->snapshot();
 
         $this->assertSame(SystemHealth::SCHEMA, $snapshot['schema']);
-        $this->assertSame(['database', 'queue', 'scheduler', 'media_servers', 'integrations', 'backups'], array_keys($snapshot['components']));
+        $this->assertSame(['database', 'queue', 'scheduler', 'media_servers', 'integrations', 'backups', 'disk'], array_keys($snapshot['components']));
         foreach ($snapshot['components'] as $name => $part) {
             $this->assertContains($part['status'], ['ok', 'warn', 'fail', 'off'], $name);
         }

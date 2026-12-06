@@ -12,6 +12,7 @@ use App\Services\Backups;
 use App\Services\SingleSignOn;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -119,18 +120,18 @@ final class AdminSettingsController
 
     public function backupNow(Request $request, Backups $backups): RedirectResponse
     {
-        $this->admin($request);
+        $this->admin($request, Permission::BACKUPS_MANAGE);
         abort_unless(Backups::supported(), 404);
         $backups->automatic();
         Audit::log('backup.made');
         Inertia::flash('notice', __('Backup made.'));
 
-        return to_route('filament.admin.studio.settings', ['tab' => 'backup']);
+        return back(fallback: route('filament.admin.studio.backups'));
     }
 
     public function downloadBackup(Request $request, Backups $backups): HttpResponse
     {
-        $this->admin($request);
+        $this->admin($request, Permission::BACKUPS_MANAGE);
         abort_unless(Backups::supported(), 404);
         $data = $request->validate(['password' => ['required', 'string', 'min:10', 'max:200', 'confirmed']]);
         $file = $backups->export($data['password']);
@@ -141,7 +142,7 @@ final class AdminSettingsController
 
     public function restoreBackup(Request $request, Backups $backups): HttpResponse
     {
-        $admin = $this->admin($request);
+        $admin = $this->admin($request, Permission::BACKUPS_MANAGE);
         abort_unless(Backups::supported(), 404);
         $data = $request->validate([
             'source' => ['required', Rule::in(['automatic', 'file'])],
@@ -263,10 +264,10 @@ final class AdminSettingsController
         return MediaServer::where('type', '!=', ServerType::Plex->value)->orderBy('name')->pluck('name', 'id')->all();
     }
 
-    private function admin(Request $request): User
+    private function admin(Request $request, string $permission = Permission::SETTINGS): User
     {
         $user = $request->user();
-        abort_unless($user instanceof User && AdminRole::full($user), 403);
+        abort_unless($user instanceof User && AdminRole::can($user, $permission), 403);
 
         return $user;
     }

@@ -13,6 +13,7 @@ use App\Services\InactivityAutomation;
 use App\Services\SiteSettings;
 use App\Services\Waitlist;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -206,10 +207,10 @@ final class AdminAccessAutomationController
         return $id === null ? null : $member->serverAccounts()->findOrFail($id);
     }
 
-    private function admin(Request $request): User
+    private function admin(Request $request, string $permission = Permission::SETTINGS): User
     {
         $user = $request->user();
-        abort_unless($user instanceof User && AdminRole::full($user), 403);
+        abort_unless($user instanceof User && AdminRole::can($user, $permission), 403);
 
         return $user;
     }

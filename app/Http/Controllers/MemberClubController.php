@@ -10,6 +10,7 @@ use App\Services\Club;
 use App\Services\NewOnServers;
 use App\Services\Wishes;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,7 +75,7 @@ final class MemberClubController
                 ['name' => __('Moderate posts'), 'url' => route('filament.admin.studio.club-posts')],
                 ['name' => __('Manage movie nights'), 'url' => route('filament.admin.studio.movie-nights')],
                 ['name' => __('Post an announcement'), 'url' => route('filament.admin.studio.announcements.create')],
-                AdminRole::full($viewer) ? ['name' => __('Club settings'), 'url' => route('filament.admin.studio.settings', ['tab' => 'members'])] : null,
+                AdminRole::can($viewer, Permission::SETTINGS) ? ['name' => __('Club settings'), 'url' => route('filament.admin.studio.settings', ['tab' => 'members'])] : null,
             ]) : [],
             'emojis' => Club::EMOJIS, 'storeUrl' => route('filament.app.studio.club.store'),
         ]);

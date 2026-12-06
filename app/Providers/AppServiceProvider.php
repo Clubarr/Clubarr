@@ -6,6 +6,7 @@ use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
 use App\Models\User;
 use App\Services\Health\Heartbeats;
+use App\Services\Jobs\JobHistory;
 use App\Services\LoginGuard;
 use App\Services\MailLog;
 use App\Services\SetupState;
@@ -18,7 +19,10 @@ use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -44,6 +48,11 @@ class AppServiceProvider extends ServiceProvider
         // Heartbeats for system health: each queue worker on every loop, the scheduler when a task starts.
         Event::listen(Looping::class, fn (Looping $event) => Heartbeats::beat('queue:'.$event->queue));
         Event::listen(ScheduledTaskStarting::class, fn () => Heartbeats::beat('scheduler'));
+        // The job manager's history (job_runs): name, queue, timings and outcome of every queued job.
+        Event::listen(JobProcessing::class, [JobHistory::class, 'processing']);
+        Event::listen(JobProcessed::class, [JobHistory::class, 'processed']);
+        Event::listen(JobExceptionOccurred::class, [JobHistory::class, 'exception']);
+        Event::listen(JobFailed::class, [JobHistory::class, 'failed']);
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
 
         $this->app->booted(function () {

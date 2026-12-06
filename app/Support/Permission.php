@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * What a staff member may do in the admin area. A full admin may do all of
+ * it; every other admin has a role (AdminRole) with a list of these. Routes
+ * are checked by AuthorizeAdminRoute (one map for every admin route) and
+ * controllers check the finer cases themselves.
+ */
+final class Permission
+{
+    public const MEMBERS_VIEW = 'members.view';
+
+    public const MEMBERS_MANAGE = 'members.manage';
+
+    public const MEMBERS_CREATE = 'members.create';
+
+    public const MEMBERS_EXPORT = 'members.export';
+
+    public const MEMBERS_GROUPS = 'members.groups';
+
+    public const INVITATIONS = 'invitations.manage';
+
+    public const ADMISSIONS = 'admissions.manage';
+
+    public const SUPPORT = 'support.manage';
+
+    public const COMMUNITY = 'community.manage';
+
+    public const REQUESTS = 'requests.manage';
+
+    public const STATISTICS = 'statistics.view';
+
+    public const STATISTICS_LIVE = 'statistics.live';
+
+    public const SERVERS = 'servers.manage';
+
+    public const INTEGRATIONS = 'integrations.manage';
+
+    public const SYSTEM = 'system.view';
+
+    public const JOBS = 'jobs.manage';
+
+    public const BACKUPS_VIEW = 'backups.view';
+
+    public const BACKUPS_MANAGE = 'backups.manage';
+
+    public const AUDIT = 'audit.view';
+
+    public const AUDIT_EXPORT = 'audit.export';
+
+    public const SETTINGS = 'settings.manage';
+
+    public const MAIL = 'mail.manage';
+
+    public const WEBSITE = 'website.manage';
+
+    public const ADMINS = 'admins.manage';
+
+    /**
+     * Every permission, by group, with what it allows (shown when a role is edited).
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function groups(): array
+    {
+        return [
+            __('Members') => [
+                self::MEMBERS_VIEW => __('See members and their access'),
+                self::MEMBERS_MANAGE => __('Change members (never admins)'),
+                self::MEMBERS_CREATE => __('Add members by hand and link server users'),
+                self::MEMBERS_EXPORT => __('Export the member list'),
+                self::MEMBERS_GROUPS => __('Member groups and group changes'),
+                self::INVITATIONS => __('Invitations'),
+                self::ADMISSIONS => __('Applications and the waiting list'),
+            ],
+            __('Community') => [
+                self::SUPPORT => __('Support, extension requests and wishes'),
+                self::COMMUNITY => __('Club posts, movie nights, challenges and messages'),
+                self::REQUESTS => __('Request queue and sending wishes to Sonarr, Radarr or Seerr'),
+                self::STATISTICS => __('Statistics'),
+                self::STATISTICS_LIVE => __('Live playback'),
+            ],
+            __('Servers') => [
+                self::SERVERS => __('Media servers, server tools and maintenance'),
+                self::INTEGRATIONS => __('Integrations, request settings and Discord'),
+            ],
+            __('System') => [
+                self::SYSTEM => __('System health, checks and the job queue'),
+                self::JOBS => __('Retry or remove failed jobs'),
+                self::BACKUPS_VIEW => __('See and verify backups'),
+                self::BACKUPS_MANAGE => __('Make, download, schedule and restore backups'),
+                self::AUDIT => __('Audit log'),
+                self::AUDIT_EXPORT => __('Export the audit log'),
+                self::SETTINGS => __('Settings, automation, notifications and the onboarding guide'),
+                self::MAIL => __('Mail settings, mail texts, the mail log and newsletters'),
+                self::WEBSITE => __('Front page, pages, pictures and appearance'),
+                self::ADMINS => __('Give other staff a role (never more than one\'s own)'),
+            ],
+        ];
+    }
+
+    /** @return list<string> */
+    public static function all(): array
+    {
+        return array_merge(...array_map('array_keys', array_values(self::groups())));
+    }
+}

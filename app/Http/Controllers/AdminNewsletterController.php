@@ -11,6 +11,7 @@ use App\Services\NewOnServers;
 use App\Services\SiteMail;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -112,10 +113,10 @@ final class AdminNewsletterController
         return back();
     }
 
-    private function admin(Request $request): User
+    private function admin(Request $request, string $permission = Permission::MAIL): User
     {
         $user = $request->user();
-        abort_unless($user instanceof User && AdminRole::full($user), 403);
+        abort_unless($user instanceof User && AdminRole::can($user, $permission), 403);
 
         return $user;
     }

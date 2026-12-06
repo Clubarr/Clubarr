@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Audit;
 use App\Services\Checks;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ final class AdminOperationsController
 {
     public function checks(Request $request, Checks $checks): Response
     {
-        $admin = $this->admin($request);
+        $admin = $this->admin($request, Permission::SYSTEM);
 
         return Inertia::render('AdminChecks', StudioLayout::for($admin, 'checks') + ['rows' => $checks->all()]);
     }
@@ -88,10 +89,10 @@ final class AdminOperationsController
         return back(303);
     }
 
-    private function admin(Request $request): User
+    private function admin(Request $request, string $permission = Permission::SERVERS): User
     {
         $admin = $request->user();
-        abort_unless($admin instanceof User && AdminRole::full($admin), 403);
+        abort_unless($admin instanceof User && AdminRole::can($admin, $permission), 403);
 
         return $admin;
     }

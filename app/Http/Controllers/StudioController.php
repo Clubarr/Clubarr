@@ -22,8 +22,8 @@ use App\Services\MemberHistory;
 use App\Services\NavigationBadges;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
-use App\Services\Watching;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -147,35 +147,13 @@ class StudioController
         ]);
     }
 
-    public function overview(Request $request): Response
-    {
-        /** @var User $admin */
-        $admin = $request->user();
-        $servers = AdminRole::full($admin) ? MediaServer::query()->orderBy('name')->get()->map(fn (MediaServer $server) => [
-            'id' => $server->id, 'name' => $server->name, 'type' => $server->type->label(),
-            'state' => $this->serverState($server),
-        ]) : null;
-
-        return Inertia::render('AdminHome', StudioLayout::for($admin, 'overview') + [
-            'metrics' => [
-                'members' => User::members()->whereNull('disabled_at')->count(),
-                'invitations' => Invitation::usable()->count(),
-                'pending' => ServerAccount::where('status', AccountStatus::Pending)->count(),
-                'servers' => MediaServer::query()->where('is_enabled', true)->count(),
-            ],
-            'servers' => $servers,
-            'addServer' => $servers !== null ? route('filament.admin.studio.servers.new') : null,
-            'watching' => Inertia::defer(fn () => array_slice(app(Watching::class)->everyoneNow(), 0, 12)),
-        ]);
-    }
-
     public function members(Request $request, MediaRequests $mediaRequests): Response
     {
         /** @var User $admin */
         $admin = $request->user();
         abort_unless($admin->is_admin, 403);
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
-        $full = AdminRole::full($admin);
+        $full = AdminRole::can($admin, Permission::ADMINS);
         $role = $full ? match ($request->query('role')) {
             'members' => 'members',
             'admins' => 'admins',
@@ -210,7 +188,7 @@ class StudioController
         return Inertia::render('Directory', StudioLayout::for($admin, 'members') + [
             'title' => 'Members', 'search' => $search, 'placeholder' => 'Name or email', 'stateLabel' => 'Status',
             'role' => $full ? $role : null,
-            'createUrl' => $full ? route('filament.admin.studio.members.new') : null,
+            'createUrl' => AdminRole::can($admin, Permission::MEMBERS_CREATE) ? route('filament.admin.studio.members.new') : null,
             'createLabel' => 'Add member',
             'groupFilter' => $group > 0 ? $group : null,
             'accessFilter' => in_array($access, ['disabled', 'enabled'], true) ? $access : null,
@@ -219,9 +197,9 @@ class StudioController
             'memberGroups' => $groups,
             'showRequests' => true,
             'requestFilter' => $requestFilter,
-            'canManageGroups' => $full,
+            'canManageGroups' => AdminRole::can($admin, Permission::MEMBERS_GROUPS),
             'bulkUrl' => $role !== 'admins' ? route('filament.admin.studio.members.bulk') : null,
-            'exportUrl' => $full ? route('filament.admin.studio.members.export') : null,
+            'exportUrl' => AdminRole::can($admin, Permission::MEMBERS_EXPORT) ? route('filament.admin.studio.members.export') : null,
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'records' => $members->paginate(20)->withQueryString()->through(fn (User $member) => [
                 'id' => $member->id, 'name' => $member->name, 'detail' => $member->email,
@@ -241,7 +219,7 @@ class StudioController
     {
         /** @var User $admin */
         $admin = $request->user();
-        abort_unless(AdminRole::full($admin), 403);
+        abort_unless(AdminRole::can($admin, Permission::SERVERS), 403);
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
         $servers = MediaServer::query()->orderBy('name')->orderBy('id');
         if ($search !== '') {
