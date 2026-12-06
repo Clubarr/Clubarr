@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Run on Alpine 3.24 and PHP 8.4, and install dependencies against the PHP the image runs. Stop gracefully within 30 seconds; the Unraid template and Compose example allow for it.
+- Copy the database to `/config/backups` before an update migrates it, and stop instead of migrating if the copy can't be made. Restore it under Settings → Backup.
+- Run SQLite in WAL mode with a busy timeout, so pages, the queue and the scheduler no longer block each other. Index every foreign key. Restores are safe in WAL mode and restart the queue worker.
+- Retry media server reads after a refused connection or a 429/502/503/504. Writes and timeouts are not repeated.
+- Report the container unhealthy when the database can't be read. Remove tokens, keys and passwords from every log line.
+- Fix the update check, which found no releases after the repository was renamed, and the repository links in the image and the Unraid template.
+- Fix member invitations awaiting approval on PostgreSQL and MariaDB. Every test now runs on both, and every pull request builds, updates and restarts the Docker image.
+
 ## 0.28.0-beta
 
 - Coordinate invitation redemption and waiting-list reservations so simultaneous requests cannot claim the same last place. Show reservation expiry in Admissions and retry failed application emails using the original invitation.

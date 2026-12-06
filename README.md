@@ -87,6 +87,7 @@ Compose example above.
 - [Media servers](docs/media-servers.md): what each server needs
 - [Security](docs/security.md): how Clubarr protects your servers and members
 - [Development](docs/development.md): structure, tests, adding a server type
+- [Roadmap](docs/ROADMAP.md) and the [foundation audit](docs/audit/foundation-audit.md)
 
 ## License
 
