@@ -125,10 +125,10 @@ class Backups
     {
         $settings = app(SiteSettings::class);
         $schedule = (string) $settings->get('backup_schedule');
-        $last = self::last()['at'];
+        $last = self::anchor();
         $now = now();
         if (in_array($schedule, ['6h', '12h'], true)) {
-            return $last === null || $last <= $now->getTimestamp() - ((int) $schedule * 3600) + 300;
+            return $last <= $now->getTimestamp() - ((int) $schedule * 3600) + 300;
         }
         if (! in_array($schedule, ['daily', 'weekly'], true)) {
             return false;
@@ -139,7 +139,35 @@ class Backups
             return false;
         }
 
-        return $last === null || ($last < $at->getTimestamp() && ($schedule === 'daily' || $last <= $now->getTimestamp() - 6 * 86400));
+        return $last < $at->getTimestamp() && ($schedule === 'daily' || $last <= $now->getTimestamp() - 6 * 86400);
+    }
+
+    /**
+     * What the schedule counts from: the last scheduled copy, else the newest
+     * automatic copy in the folder (made by an older version's nightly run),
+     * else the moment the schedule was first looked at. So a new installation,
+     * an update or a restart never makes a copy at once: the first one comes
+     * at the next slot, as the nightly backup always did.
+     */
+    private static function anchor(): int
+    {
+        $at = self::last()['at'];
+        if (is_int($at)) {
+            return $at;
+        }
+        foreach (self::list() as $backup) {
+            if (self::kind($backup['name']) === 'automatic') {
+                return (int) $backup['time'];
+            }
+        }
+        $settings = app(SiteSettings::class);
+        $since = (int) $settings->get('internal_backup_since');
+        if ($since <= 0) {
+            $since = now()->getTimestamp();
+            $settings->set(['internal_backup_since' => (string) $since]);
+        }
+
+        return $since;
     }
 
     /**
