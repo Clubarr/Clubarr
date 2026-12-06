@@ -60,7 +60,7 @@ final class AdminAnnouncementsController
         if ($entry->by_mail || $entry->by_discord) {
             SendAnnouncement::dispatch($entry->id);
         } else {
-            $entry->forceFill(['sent_at' => now()])->save();
+            $entry->forceFill(['sent_at' => now(), 'finished_at' => now()])->save();
         }
         Inertia::flash('notice', trans_choice('Message saved for one member.|Message saved for :count members.', $count));
 

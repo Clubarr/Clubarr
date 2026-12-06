@@ -19,7 +19,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $banner_until
  * @property int $mailed
  * @property int $discorded
- * @property Carbon|null $sent_at
+ * @property Carbon|null $sent_at when sending started
+ * @property Carbon|null $finished_at when every member was sent to
+ * @property int|null $send_cursor the last member sent to (SendLease)
  */
 class Announcement extends Model
 {
@@ -27,7 +29,7 @@ class Announcement extends Model
 
     protected function casts(): array
     {
-        return ['by_mail' => 'boolean', 'by_discord' => 'boolean', 'as_banner' => 'boolean', 'banner_until' => 'datetime', 'sent_at' => 'datetime'];
+        return ['by_mail' => 'boolean', 'by_discord' => 'boolean', 'as_banner' => 'boolean', 'banner_until' => 'datetime', 'sent_at' => 'datetime', 'finished_at' => 'datetime', 'send_lease_until' => 'datetime'];
     }
 
     /** @return BelongsTo<MediaServer, $this> */
