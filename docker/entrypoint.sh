@@ -35,6 +35,12 @@ if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
     chmod 600 "${DB_DATABASE:-/config/clubarr.sqlite}" 2>/dev/null || true
 fi
 
+# Before an update changes the database: a copy in /config/backups (only when migrations are
+# waiting). If it can't be made, stop here rather than migrate without a way back.
+# CLUBARR_SKIP_UPDATE_BACKUP=1 skips it (e.g. a full disk you know about).
+if [ "${CLUBARR_SKIP_UPDATE_BACKUP:-0}" != "1" ]; then
+    run php artisan clubarr:backup --before-update --no-interaction
+fi
 run php artisan migrate --force --no-interaction
 run php artisan optimize --no-interaction >/dev/null
 run php artisan clubarr:setup-token

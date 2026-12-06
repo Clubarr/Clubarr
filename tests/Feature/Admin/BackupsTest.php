@@ -181,4 +181,34 @@ class BackupsTest extends TestCase
         // The queue worker was told to restart (in the database it was using before the swap).
         $this->assertCount(1, $signals);
     }
+
+    public function test_an_update_backs_up_the_database_only_when_migrations_are_waiting(): void
+    {
+        User::create(['name' => 'Before the update', 'email' => 'before@example.com', 'password' => 'Member-pass-1']);
+        $this->artisan('clubarr:backup', ['--before-update' => true])->assertSuccessful();
+        $this->assertSame([], glob($this->dir.'/backups/clubarr-before-update-*.sqlite') ?: []);
+
+        Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]);
+        $this->artisan('clubarr:backup', ['--before-update' => true])->assertSuccessful();
+        $saved = glob($this->dir.'/backups/clubarr-before-update-*.sqlite') ?: [];
+        $this->assertCount(1, $saved);
+        $this->assertSame(['Before the update'], (new \PDO('sqlite:'.$saved[0]))->query('SELECT name FROM users')->fetchAll(\PDO::FETCH_COLUMN));
+        $this->assertContains(basename($saved[0]), array_column(Backups::list(), 'name'));
+    }
+
+    public function test_an_update_does_not_migrate_when_the_backup_can_not_be_made(): void
+    {
+        Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]);
+        File::deleteDirectory($this->dir.'/backups');
+        touch($this->dir.'/backups'); // a file where the folder should be: nothing can be saved there
+
+        $this->artisan('clubarr:backup', ['--before-update' => true])->assertFailed();
+    }
+
+    public function test_a_new_empty_database_needs_no_backup_before_migrating(): void
+    {
+        Artisan::call('db:wipe', ['--force' => true]);
+        $this->artisan('clubarr:backup', ['--before-update' => true])->assertSuccessful();
+        $this->assertSame([], glob($this->dir.'/backups/*') ?: []);
+    }
 }
