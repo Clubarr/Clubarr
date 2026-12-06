@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.31.0-beta
 
 - Redesign the admin area as the Admin Control Center: light and dark mode, a collapsible sidebar grouped by area, Ctrl/Cmd+K search for pages, members, invitations, servers and support, and consistent tables, forms, dialogs, status badges, skeletons and empty states. Member pages are unchanged.
 - Add a dashboard with a prioritized attention list, membership, invitation, waiting-list, request and backup numbers, media server status, weekly charts, recent activity and quick actions.
@@ -8,6 +8,8 @@
 - Add a Backup center: scheduled backups (every 6 or 12 hours, daily or weekly) with how many to keep, a second folder, verifying a backup without restoring it, and a restore preview before a confirmed restore.
 - Filter the audit log by text, area, action, person and dates, and export it as CSV.
 - Add staff roles with granular permissions (Support, Operator, Auditor and custom roles), checked on the server for every admin route. Existing admins and moderators keep exactly what they had.
+
+## 0.29.0-beta
 
 - Run on Alpine 3.24 and PHP 8.4, and install dependencies against the PHP the image runs. Stop gracefully within 30 seconds; the Unraid template and Compose example allow for it.
 - Copy the database to `/config/backups` before an update migrates it, and stop instead of migrating if the copy can't be made. Restore it under Settings → Backup.
