@@ -4,4 +4,9 @@ includes:
 parameters:
     paths:
         - app
-    level: 5
+    # Level 6, step by step (docs/ROADMAP.md): its other checks pass; array value types
+    # (missingType.iterableValue, about 140 docblocks) are the next step, then level 7.
+    level: 6
+    ignoreErrors:
+        -
+            identifier: missingType.iterableValue

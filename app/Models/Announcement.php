@@ -49,7 +49,11 @@ class Announcement extends Model
             ->when($this->media_server_id !== null, fn (Builder $q) => $q->whereHas('serverAccounts', fn (Builder $a) => $a->where('media_server_id', $this->media_server_id)));
     }
 
-    /** Banners a member sees now, newest first. */
+    /**
+     * Banners a member sees now, newest first.
+     *
+     * @return Collection<int, Announcement>
+     */
     public static function bannersFor(User $user): Collection
     {
         $servers = $user->serverAccounts()->pluck('media_server_id');

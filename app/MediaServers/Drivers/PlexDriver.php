@@ -338,7 +338,9 @@ class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecent
         foreach ($this->clients->json('GET', '/api/v2/shared_servers/invites/received/pending', headers: $asMember) as $invite) {
             $from = is_array($invite['owner'] ?? null) ? $invite['owner'] : [];
             $shared = $invite['sharedServers'][0]['id'] ?? null;
-            $ours = collect($invite['sharedServers'] ?? [])->contains(fn ($s) => ($s['machineIdentifier'] ?? null) === $this->machineId());
+            /** @var array<int, mixed> $servers */
+            $servers = is_array($invite['sharedServers'] ?? null) ? $invite['sharedServers'] : [];
+            $ours = collect($servers)->contains(fn ($s) => ($s['machineIdentifier'] ?? null) === $this->machineId());
             if ($shared !== null && ($ours || ($owner !== '' && in_array($owner, [$from['username'] ?? null, $from['title'] ?? null], true)))) {
                 $this->clients->send('POST', '/api/v2/shared_servers/'.rawurlencode((string) $shared).'/accept', headers: $asMember);
 
