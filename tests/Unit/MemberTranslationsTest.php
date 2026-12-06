@@ -26,18 +26,27 @@ class MemberTranslationsTest extends TestCase
         'app/Http/Controllers/MemberTwoFactorController.php',
         'app/Http/Controllers/MemberWishesController.php',
         'app/Http/Controllers/StudioController.php',
+        'app/Models/MediaRequest.php',
+        'app/Models/Ticket.php',
+        'app/Models/Wish.php',
         'app/Notifications/EmailChangeLink.php',
         'app/Notifications/NewSignIn.php',
         'app/Notifications/NewsletterMail.php',
         'app/Notifications/RequestedMediaReady.php',
         'app/Notifications/TicketNote.php',
         'app/Notifications/WeeklyNew.php',
-        'app/Services/Discovery.php',
+        'app/Services/ActivityFeed.php',
+        'app/Services/Club.php',
         'app/Services/DirectRequests.php',
+        'app/Services/Discovery.php',
         'app/Services/MemberDashboard.php',
+        'app/Services/MemberHistory.php',
         'app/Services/MemberInvites.php',
         'app/Services/MemberOnboarding.php',
         'app/Services/Requests.php',
+        'app/Services/Tickets.php',
+        'app/Services/Watching.php',
+        'app/Services/Wishes.php',
     ];
 
     /** @return array<string, string> text => file */
@@ -47,7 +56,7 @@ class MemberTranslationsTest extends TestCase
         foreach (self::FILES as $file) {
             $source = file_get_contents(dirname(__DIR__, 2).'/'.$file);
             $this->assertNotFalse($source, $file.' is missing: update the list');
-            preg_match_all("/__\\(\\s*'((?:[^'\\\\]|\\\\.)*)'/", $source, $matches);
+            preg_match_all("/(?:__|trans_choice)\\(\\s*'((?:[^'\\\\]|\\\\.)*)'/", $source, $matches);
             foreach ($matches[1] as $text) {
                 $found[str_replace("\\'", "'", $text)] = $file;
             }
