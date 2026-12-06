@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Invitation;
 use App\Models\User;
+use App\Support\MemberNotifications;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -109,7 +110,7 @@ class MemberInvites
         if ($member !== null) {
             MemberRequests::tell($member, __('Your invitation is approved'), filled($email)
                 ? __('Your invitation for :email is approved and mailed to them.', ['email' => $email])
-                : __('Your invitation is approved. The link you got works now.'));
+                : __('Your invitation is approved. The link you got works now.'), MemberNotifications::ACCESS);
         }
     }
 
@@ -118,7 +119,7 @@ class MemberInvites
         $invitation->forceFill(['awaiting_approval' => false, 'pending_code' => null, 'pending_email' => null, 'revoked_at' => now()])->save();
         Audit::log('invitation.declined', $invitation);
         if ($invitation->creator !== null) {
-            MemberRequests::tell($invitation->creator, __('About your invitation'), __('Your invitation was not approved this time.'));
+            MemberRequests::tell($invitation->creator, __('About your invitation'), __('Your invitation was not approved this time.'), MemberNotifications::ACCESS);
         }
     }
 }

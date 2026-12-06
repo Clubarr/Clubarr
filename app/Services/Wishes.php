@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\Wish;
+use App\Support\MemberNotifications;
 use Illuminate\Support\Facades\DB;
 
 /** Wishes: members wish for titles and vote; admins add them or not, and the voters hear about it. */
@@ -80,7 +81,7 @@ class Wishes
             $text .= "\n\n".$wish->answer;
         }
         foreach ($wish->voters()->whereNull('disabled_at')->get() as $voter) {
-            MemberRequests::tell($voter, $status === 'added' ? __('Your wish came true') : __('About your wish'), $text);
+            MemberRequests::tell($voter, $status === 'added' ? __('Your wish came true') : __('About your wish'), $text, MemberNotifications::REQUESTS);
         }
     }
 }

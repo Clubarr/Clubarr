@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ExtensionRequest;
 use App\Models\User;
 use App\Notifications\MemberNote;
+use App\Support\MemberNotifications;
 use Illuminate\Support\Facades\Auth;
 use RuntimeException;
 use Throwable;
@@ -50,24 +51,31 @@ class MemberRequests
         if ($user->disabled_at === null) {
             app(AccessManager::class)->enableAll($user);
         }
-        self::tell($user, __('Your access is extended'), __('Good news: your access now lasts until :date.', ['date' => $user->access_expires_at->translatedFormat(__('j F Y'))]));
+        self::tell($user, __('Your access is extended'), __('Good news: your access now lasts until :date.', ['date' => $user->access_expires_at->translatedFormat(__('j F Y'))]), MemberNotifications::MEMBERSHIP);
     }
 
     public function decline(ExtensionRequest $request, ?string $reason): void
     {
         $request->forceFill(['status' => 'declined', 'decided_by' => Auth::id(), 'decided_at' => now()])->save();
         Audit::log('extension.declined', $request->user);
-        self::tell($request->user, __('About your request for more time'), filled($reason) ? (string) $reason : __('Your access will not be extended this time.'));
+        self::tell($request->user, __('About your request for more time'), filled($reason) ? (string) $reason : __('Your access will not be extended this time.'), MemberNotifications::MEMBERSHIP);
     }
 
-    /** A plain-text note to a member by mail (when mail is set up); never throws. */
-    public static function tell(User $user, string $subject, string $text): void
+    /**
+     * A plain-text note to a member by mail (when mail is set up), Discord and push, each only
+     * when the member wants this kind of message there (MemberNotifications); never throws.
+     */
+    public static function tell(User $user, string $subject, string $text, string $event = MemberNotifications::SYSTEM): void
     {
         // Also as a Discord message, for members who linked Discord.
-        app(DiscordSync::class)->tell($user, '**'.$subject."**\n".$text);
+        if (MemberNotifications::wants($user, $event, 'discord')) {
+            app(DiscordSync::class)->tell($user, '**'.$subject."**\n".$text);
+        }
         // And on their phone, when they turned it on there.
-        app(WebPush::class)->tell($user, $subject, $text);
-        if (app(SiteSettings::class)->get('mail_enabled') !== '1') {
+        if (MemberNotifications::wants($user, $event, 'push')) {
+            app(WebPush::class)->tell($user, $subject, $text);
+        }
+        if (app(SiteSettings::class)->get('mail_enabled') !== '1' || ! MemberNotifications::wants($user, $event, 'mail')) {
             return;
         }
         try {

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Wish;
 use App\Notifications\RequestedMediaReady;
 use App\Support\CatalogPoster;
+use App\Support\MemberNotifications;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
@@ -584,7 +585,7 @@ final class DirectRequests
 
         $request->ready_at = now();
         $request->save();
-        if ($request->email_when_ready && app(SiteSettings::class)->get('mail_enabled') === '1') {
+        if ($request->email_when_ready && app(SiteSettings::class)->get('mail_enabled') === '1' && MemberNotifications::wants($member, MemberNotifications::REQUEST_STATUS, 'mail')) {
             $member->notify(new RequestedMediaReady($request->id));
         }
     }
