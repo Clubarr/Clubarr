@@ -42,31 +42,35 @@ Milestone 6 – Discovery and requests (in progress). Milestones 1–4 done and 
 - [x] Fix found in the screenshots (`ce82cfd`): `.mx a` beat `.mx-btn-primary`, so link buttons had light text on the accent in dark mode. Element rules in `.mx` now use `:where()`.
 - [x] Screenshot sweep of all 12 member pages (home, my-access, get-started, requests, profile, my-stats, club, wishes, help, my-devices, invite, find) at 1440 light and 390 dark: no console errors, no overflow, every page in the member shell. Local: 414 PHP tests, 49 JS tests, Pint and Larastan clean, build ok.
 
+- [x] M6 review (Sonnet, `537b151`): popular titles counted no Seerr request (NULL status) and merged direct series (tmdb_id 0); closed requests kept a title "Requested"; Seerr "partial" showed as on the server; stale history filters; title id length. All fixed with failing tests first. Not changed: "1 member asked" (no name), mode-switch details edge case.
+- [x] Task 7.1 (Sonnet subagent, `8904ae4`, `a311109`, `c714437`): Stats, Club, Wishes, Help, Devices, Invitations, Library on the member look, `MxPagination`, `MxInvitationShare`, 133 Danish lines.
+- [x] MemberAccess and AccessHighlights restyled (`f28a2c0`); Task 4.1 had left it on the old look.
+- [x] Task 8.1 (`6130fe1`, `0ae46e5`, last commit): `tests/Unit/MemberTranslationsTest.php` over `__()`/`trans_choice()` in member controllers, services, models, mails and `AccountSummary`; 122 Danish lines; "anmodning" for a request everywhere ("ønske" only for wishes).
+- [x] Task 8.2: dialog focus in/trap/return and Escape, names, 44 px targets, one h1, heading order on all pages (Chromium, `$S/shots/a11y.mjs`); reduced motion; budget 21–32 kB per member page beyond the shared entry (≤ 60 kB).
+- [x] Task 8.3: 72 screenshots (12 pages × 390/820/1440 × light/dark) with demo content, plus Danish at 390 dark and 1440 light; English scan of the Danish pages (`$S/shots/english.mjs`). Fixed: dark-mode link buttons, card lists without padding, server texts in English.
+- [x] Task 8.4: `docs/audit/member-experience.md`, CHANGELOG (Unreleased), ROADMAP, development.md, README, CLAUDE.md (member texts need Danish).
+
 ## In progress
 
-- [ ] M6 review (Sonnet reviewer on 6.1/6.2) and Task 7.1 (Sonnet subagents, sequential because of `lang/da.json`).
-
-## Remaining
-
-Tasks 6.2, 7.1, 8.1–8.4 (see the plan); review M6 (with 6.2) and the final review. Also: the PHP side of 8.1 (Danish lines for every `__()` that reaches members: tell() texts, notifications, member controllers).
+- [ ] Final review (Sonnet) of the 7.1 and MemberAccess commits; then push, CI, PR against main (no merge).
 
 ## Acceptance criteria
 
 The Definition of Done from the brief (section 13), checked off here as it is met:
 
-- [ ] Member area fully implemented and redesigned
-- [ ] Every page on real data
-- [ ] Onboarding works
-- [ ] Membership and account management work
-- [ ] Discovery and requests work
-- [ ] Notification settings work
-- [ ] Mobile, tablet and desktop verified
-- [ ] Light and dark mode work
-- [ ] Danish and English complete
-- [ ] Existing functionality kept (full suite green)
+- [x] Member area fully implemented and redesigned
+- [x] Every page on real data
+- [x] Onboarding works
+- [x] Membership and account management work
+- [x] Discovery and requests work
+- [x] Notification settings work
+- [x] Mobile, tablet and desktop verified
+- [x] Light and dark mode work
+- [x] Danish and English complete
+- [x] Existing functionality kept (full suite green)
 - [ ] Docker build verified (CI)
-- [ ] Upgrade from Phase 3 tested (migration test + CI container update)
-- [ ] Documentation updated
+- [x] Upgrade from Phase 3 tested (migration test + CI container update)
+- [x] Documentation updated
 - [ ] Code review done, no known critical bugs or security problems
 
 ## Architecture decisions
@@ -119,6 +123,6 @@ See D1–D7 in the plan.
 
 ## Next step
 
-M6 review findings (verify in code, then fix). Task 7.1 page moves (commit per 2–3 pages, then screenshots of those pages). Then 8.1 (translations test over member Vue `t()` and PHP `__()`), 8.2 (MxDialog focus trap, keyboard, reduced motion; member chunks ≤ 60 kB gzip), 8.3 (390/820/1440 light and dark with `$S/shots/p4all.mjs`), 8.4 (audit, CHANGELOG, ROADMAP, development.md, README), final review, PR against main (no merge).
+Final review findings (verify, fix), push, wait for CI (all six jobs), then open the PR against main with the audit summary. Do not merge, tag, release or deploy. Local status: 419 PHP tests, 51 JS tests, Pint, Larastan, build all green.
 
-Demo for browser checks: `php -S 127.0.0.1:8897` in `public/` with `DB_DATABASE=$S/p4.sqlite`; member sofie@example.com / Member-pass-1234; Seerr and Tracearr point at the dead 127.0.0.1:9 on purpose; member invites on (3/month, template set). Library is at `/find`.
+Demo for browser checks: `php -S 127.0.0.1:8897` in `public/` with `DB_DATABASE=$S/p4.sqlite`; member sofie@example.com / Member-pass-1234 (locale da now); Seerr and Tracearr point at the dead 127.0.0.1:9 on purpose; member invites on; posts, wishes, a movie night and a ticket seeded. Scripts in `$S/shots`: `p4all.mjs [out] [da]`, `english.mjs`, `a11y.mjs`.

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Redesign the member area and the public pages (sign-in, invitation, apply, password reset, claim, waiting list): light and dark mode, the club's colour and font, consistent cards, statuses, empty states and dialogs, built for phones first. Admin pages are unchanged.
+- Show members their membership at a glance on the home page: days left, what to do next when something needs attention, continue watching, servers, requests and watch time.
+- Add a get-started guide that follows each member's real account state and device, with progress they can come back to. Members from before the update are not asked.
+- Turn the profile into tabs for profile and language, security, notifications and membership. Members choose per kind whether they get mail, push or Discord messages.
+- Show popular and upcoming titles on the requests page, a details dialog with where a title stands, filters for my requests and the weekly quota. When Seerr does not answer, the requests Clubarr saved are shown instead of an empty list.
+- Let each member choose their language, and translate every member page, message and member mail into Danish.
+- Fix popular titles leaving out requests made through Seerr and merging different series requested directly, and a declined or cancelled request keeping a title marked as requested.
+
 ## 0.31.0-beta
 
 - Redesign the admin area as the Admin Control Center: light and dark mode, a collapsible sidebar grouped by area, Ctrl/Cmd+K search for pages, members, invitations, servers and support, and consistent tables, forms, dialogs, status badges, skeletons and empty states. Member pages are unchanged.

@@ -58,7 +58,9 @@ work covers:
 Left for later: rewriting the older settings, mail and website pages on the
 new components; backups to cloud storage; a theme stored on the account.
 
-## 4. Member Experience
+## 4. Member Experience — done on `feature/member-experience`
+
+See [member-experience.md](audit/member-experience.md).
 
 The member side as the place members come back to.
 

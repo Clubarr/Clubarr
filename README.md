@@ -34,9 +34,12 @@ Silo servers.** Self-hosted, one Docker container. *Beta.*
   access.
 - **Member limit per server** and a **waiting list** that invites the next
   in line by itself.
-- **A front page for members**: a greeting, a button per server, and big
-  posters of what is new on their libraries (straight from Jellyfin, Emby
-  and Plex).
+- **A member area worth coming back to**: membership and days left at a
+  glance, a button per server, what is new on their libraries, a guide to
+  get started on their device, requests with popular titles and where each
+  stands, and a profile where they choose language and which notifications
+  come by mail, push or Discord. Light and dark, phone first, in English
+  and Danish.
 - **Messages** to all members or one server's: by mail, Discord and a banner
   on their page.
 - **Alerts for you** in a Discord channel (new member, server down, waiting
