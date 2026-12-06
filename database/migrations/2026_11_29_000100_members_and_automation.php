@@ -63,6 +63,8 @@ return new class extends Migration
         Schema::dropIfExists('access_requests');
         Schema::dropIfExists('problem_reports');
         Schema::dropIfExists('extension_requests');
+        // The unique index first: SQLite can't drop a column an index still uses.
+        Schema::table('users', fn (Blueprint $table) => $table->dropUnique(['oidc_sub']));
         Schema::table('users', fn (Blueprint $table) => $table->dropColumn(['digest', 'digest_sent_at', 'last_seen_at', 'inactive_warned_at', 'oidc_sub']));
     }
 };
