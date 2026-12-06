@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $status draft | scheduled | sending | sent
  * @property Carbon|null $send_at
  * @property Carbon|null $sent_at
+ * @property int|null $send_cursor the last member sent to (SendLease)
  * @property int $recipients
  * @property int|null $created_by
  */
@@ -25,7 +26,7 @@ class Newsletter extends Model
 
     protected function casts(): array
     {
-        return ['include_new' => 'boolean', 'send_at' => 'datetime', 'sent_at' => 'datetime', 'recipients' => 'integer'];
+        return ['include_new' => 'boolean', 'send_at' => 'datetime', 'sent_at' => 'datetime', 'recipients' => 'integer', 'send_lease_until' => 'datetime'];
     }
 
     /** @return BelongsTo<User, $this> */

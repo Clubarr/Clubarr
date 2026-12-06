@@ -13,6 +13,7 @@ Schedule::command('clubarr:backup')->dailyAt('03:41');
 Schedule::command('clubarr:invite-reminders')->hourly()->withoutOverlapping();
 Schedule::command('clubarr:new-episodes')->dailyAt('18:07')->withoutOverlapping();
 Schedule::command('clubarr:newsletters')->everyMinute()->withoutOverlapping();
+Schedule::command('clubarr:resume-sends')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('clubarr:read-mail')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('clubarr:monthly-report')->monthlyOn(1, '08:37');
 Schedule::command('clubarr:weekly-new')->weeklyOn(1, '09:23');
