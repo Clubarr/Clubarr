@@ -38,7 +38,7 @@ class MemberDashboardTest extends TestCase
         $member->forceFill(['access_expires_at' => $expires === null ? null : now()->modify($expires)])->save();
         foreach (is_array($status) ? $status : ($status === null ? [] : [$status]) as $i => $state) {
             $server = $i === 0 ? $this->server : MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Server '.$i, 'url' => 'http://jf'.$i.'.local', 'api_key' => 'k']);
-            ServerAccount::create(['user_id' => $member->id, 'media_server_id' => $server->id, 'remote_id' => 'r'.$i, 'remote_username' => 'anna', 'status' => $state]);
+            ServerAccount::create(['user_id' => $member->id, 'media_server_id' => $server->id, 'remote_id' => 'r'.$member->id.'-'.$i, 'remote_username' => 'anna', 'status' => $state]);
         }
 
         return $member;
@@ -121,12 +121,22 @@ class MemberDashboardTest extends TestCase
 
     public function test_dashboard_hides_sections_without_integrations(): void
     {
+        // Plex keeps no history Clubarr reads, and there is no Tautulli/Tracearr, Sonarr/Radarr or
+        // recently added list: the deferred sections are empty, not invented.
+        $this->server->forceFill(['type' => ServerType::Plex])->save();
         $this->actingAs($this->member());
 
-        // No Tautulli/Tracearr, no Sonarr/Radarr, no recently added: the deferred sections are empty, not invented.
         $this->studio('/', 'MemberHome', 'stats')->assertJsonPath('props.stats', null);
         $this->studio('/', 'MemberHome', 'upcoming')->assertJsonPath('props.upcoming', []);
         $this->studio('/', 'MemberHome', 'fresh')->assertJsonPath('props.fresh', []);
+    }
+
+    public function test_jellyfin_history_gives_real_numbers_even_when_they_are_zero(): void
+    {
+        Http::fake(['jf.local/*' => Http::response(['Items' => [], 'TotalRecordCount' => 0])]);
+        $this->actingAs($this->member());
+
+        $this->studio('/', 'MemberHome', 'stats')->assertJsonPath('props.stats.hours30', 0)->assertJsonPath('props.stats.plays30', 0);
     }
 
     public function test_upcoming_comes_from_the_calendars_with_posters_through_clubarr(): void

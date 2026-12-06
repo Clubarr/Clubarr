@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const danish = JSON.parse(readFileSync(join(root, 'lang/da.json'), 'utf8'));
 
 // Member pages move to the new look one by one; each one that has is listed here.
-export const MEMBER_PAGES = [];
+export const MEMBER_PAGES = ['MemberHome'];
 
 function files(dir) {
     return readdirSync(dir).flatMap(name => {
@@ -21,10 +21,10 @@ function files(dir) {
 }
 
 function texts() {
-    const sources = [...files(join(root, 'resources/js/components/member')), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
+    const sources = [...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/support/requestStatus.js'), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
     const found = new Map();
-    // t('…') and tc('…'), single-quoted, with escaped quotes allowed.
-    const call = /\bt[c]?\(\s*'((?:[^'\\]|\\.)*)'/g;
+    // t('…'), tc('…') and mark('…'), single-quoted, with escaped quotes allowed.
+    const call = /\b(?:t|tc|mark)\(\s*'((?:[^'\\]|\\.)*)'/g;
     for (const file of sources) {
         for (const match of readFileSync(file, 'utf8').matchAll(call)) {
             found.set(match[1].replace(/\\'/g, "'"), file.slice(root.length));

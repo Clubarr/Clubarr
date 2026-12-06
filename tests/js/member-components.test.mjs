@@ -9,6 +9,8 @@ import MxStatus from '../../resources/js/components/member/MxStatus.vue';
 import MxTabs from '../../resources/js/components/member/MxTabs.vue';
 import MxTicket from '../../resources/js/components/member/MxTicket.vue';
 import MxToggle from '../../resources/js/components/member/MxToggle.vue';
+import ServerTile from '../../resources/js/components/member/ServerTile.vue';
+import { requestStatus } from '../../resources/js/support/requestStatus.js';
 import { setTranslations } from '../../resources/js/support/i18n.js';
 import { render } from './stubs.mjs';
 
@@ -96,6 +98,30 @@ test('the member layout has a skip link, labelled navigation and marks where you
     assert.match(html, /page body/);
     // No admin link for members.
     assert.doesNotMatch(html, />Admin</);
+});
+
+test('a server tile offers the one next step for its status', async () => {
+    const base = { id: 1, name: 'Home', type: 'Jellyfin', kind: 'jellyfin', username: 'anna', setup: '/my-access#server-1' };
+    const active = await render(ServerTile, { account: { ...base, status: 'active', watch: 'https://jf.example/web' } });
+    assert.match(active, /href="https:\/\/jf\.example\/web"[^>]*target="_blank"[^>]*rel="noopener noreferrer"|target="_blank"[^>]*href="https:\/\/jf\.example\/web"/);
+    assert.match(active, /Watch on Home/);
+    assert.match(active, /Signed in as anna/);
+    const pending = await render(ServerTile, { account: { ...base, status: 'pending', watch: null } });
+    assert.match(pending, /Finish setup/);
+    assert.match(pending, /href="\/my-access#server-1"/);
+    const plex = await render(ServerTile, { account: { ...base, kind: 'plex', status: 'pending', watch: null } });
+    assert.match(plex, /Open Plex invitations/);
+    const down = await render(ServerTile, { account: { ...base, status: 'unavailable', watch: null } });
+    assert.match(down, /not available right now/);
+    assert.match(down, /Unavailable/);
+});
+
+test('request statuses map to a look and translated words', () => {
+    setTranslations({ 'On the server': 'På serveren' }, 'da');
+    assert.deepEqual(requestStatus('available'), { status: 'ready', label: 'På serveren' });
+    setTranslations({}, 'en');
+    assert.deepEqual(requestStatus('declined'), { status: 'declined', label: 'Declined' });
+    assert.deepEqual(requestStatus('something_new'), { status: 'info', label: 'something_new' });
 });
 
 test('the member layout is translated', async () => {

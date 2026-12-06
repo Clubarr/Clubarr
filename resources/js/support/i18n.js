@@ -47,6 +47,9 @@ function fill(text, replace) {
     return result;
 }
 
+/** Marks a text for translation where it is translated later with t(variable); the translation test finds it. */
+export const mark = text => text;
+
 export function t(text, replace) {
     return fill(line(text), replace);
 }

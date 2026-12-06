@@ -1,152 +1,224 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
-import { ArrowUpRight, CircleHelp, Clapperboard, RotateCw, Search, Server, Sparkles } from 'lucide-vue-next';
+import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Ticket, Wrench } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
-import HomeHero from '../components/HomeHero.vue';
-import QuotaRing from '../components/QuotaRing.vue';
-import RequestList from '../components/RequestList.vue';
-import ResumeRail from '../components/ResumeRail.vue';
-import ResumeRailSkeleton from '../components/ResumeRailSkeleton.vue';
-import Reveal from '../components/Reveal.vue';
-import ServerCard from '../components/ServerCard.vue';
+import MxEmpty from '../components/member/MxEmpty.vue';
+import MxNotice from '../components/member/MxNotice.vue';
+import MxSection from '../components/member/MxSection.vue';
+import MxSkeleton from '../components/member/MxSkeleton.vue';
+import MxStatus from '../components/member/MxStatus.vue';
+import MxTicket from '../components/member/MxTicket.vue';
+import ServerTile from '../components/member/ServerTile.vue';
+import TitleRail from '../components/member/TitleRail.vue';
+import { mark, t, tc } from '../support/i18n.js';
+import { requestStatus } from '../support/requestStatus.js';
 
 const props = defineProps({
-    site: Object, viewer: Object, urls: Object, current: String, accounts: Array, expires: String, expired: Boolean,
-    announcements: Array, maintenance: Array, readyRequests: Number, requestQuota: Object, recentRequests: Array, resume: Array,
+    site: Object, viewer: Object, urls: Object, current: String,
+    accounts: Array, expires: String, expired: Boolean, membership: Object, warnings: Array,
+    announcements: Array, maintenance: Array, readyRequests: Number, requestQuota: Object,
+    recentRequests: Array, resume: Array, stats: Object, fresh: Array, upcoming: Array,
 });
 
+const firstName = computed(() => (props.viewer?.name ?? '').trim().split(/\s+/)[0] ?? '');
+const watchable = computed(() => props.accounts.filter(account => account.watch));
 const hasActive = computed(() => props.accounts.some(account => account.status === 'active'));
-// The hero offers the title the member is furthest into, so the main action is one click.
-const resumeTop = computed(() => props.resume?.[0] ?? null);
+const m = computed(() => props.membership);
+
+const ticket = computed(() => {
+    const state = m.value.state;
+    if (state === 'expired') return { tone: 'fail', title: t('Your access has ended'), body: m.value.expires ? t('It ended on :date.', { date: m.value.expires }) : null };
+    if (state === 'paused') return { tone: 'muted', title: t('Your access is paused'), body: m.value.pausedUntil ? t('It starts again on :date.', { date: m.value.pausedUntil }) : null };
+    if (state === 'none') return { tone: 'muted', title: t('You are not on a server yet'), body: t('Open your invitation link, or ask the club for one.') };
+    if (state === 'unlimited') return { tone: 'accent', title: t('Member of :site', { site: props.site?.name ?? '' }), body: t('Your membership has no end date.'), stub: m.value.servers, stubLabel: tc('{1} server|[0,*] servers', m.value.servers) };
+    return {
+        tone: state === 'ending' ? 'warn' : 'accent',
+        title: t('Member until :date', { date: m.value.expires }),
+        body: tc('{1} You can watch on one server.|[0,*] You can watch on :count servers.', m.value.servers),
+        stub: m.value.daysLeft,
+        stubLabel: tc('{1} day left|[0,*] days left', m.value.daysLeft ?? 0),
+    };
+});
+
+const WARNINGS = {
+    expired: () => [t('Your access has ended'), t('Ask for more time to keep watching.')],
+    ending: w => [tc('{1} Your access ends tomorrow|[0,*] Your access ends in :count days', w.params.days), t('Ask for more time before it ends.')],
+    paused: w => [t('Your access is paused until :date', { date: w.params.date }), null],
+    no_servers: () => [t('No media server yet'), t('When your invitation is used, your servers show up here.')],
+    setup: w => [t('Finish setting up :server', { server: w.params.server }), t('One step is left before you can watch.')],
+    unavailable: w => [t(':server is unavailable right now', { server: w.params.server }), t('The club is working on it. Try again later.')],
+};
+const ACTIONS = { ask_time: mark('Ask for more time'), help: mark('Contact the club'), account: mark('My account'), setup: mark('Finish setup') };
+const notices = computed(() => props.warnings.map(warning => {
+    const [title, body] = (WARNINGS[warning.key] ?? (() => [warning.key, null]))(warning);
+    return { ...warning, title, body, actionLabel: warning.action ? t(ACTIONS[warning.action.kind] ?? mark('Open')) : null };
+}));
+
+const quickActions = computed(() => [
+    props.requestQuota?.canSubmit ? { key: 'request', label: t('Request a title'), icon: Compass, url: props.urls.requests } : null,
+    hasActive.value && props.urls.find ? { key: 'find', label: t('Where can I watch it?'), icon: Search, url: props.urls.find } : null,
+    { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access },
+    { key: 'stats', label: t('Statistics'), icon: BarChart3, url: props.urls.stats },
+    props.urls.inviteFriend ? { key: 'invite', label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
+    { key: 'help', label: t('Get help'), icon: CircleHelp, url: props.urls.help },
+].filter(Boolean));
+
+const quotaText = computed(() => {
+    const quota = props.requestQuota;
+    if (!quota) return null;
+    if (quota.limit === null || quota.remaining === null) return t('No weekly limit');
+    return tc('{0} No requests left this week|{1} 1 request left this week|[2,*] :count requests left this week', quota.remaining);
+});
 </script>
 
 <template>
-    <AppShell title="Home" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <Reveal>
-            <HomeHero :viewer="viewer" :urls="urls" :expires="expires" :expired="expired"
-                :accounts="accounts" :request-quota="requestQuota" :resume-top="resumeTop" />
-        </Reveal>
+    <AppShell :title="t('Home')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <header class="mx-head">
+            <div class="mx-head-text">
+                <h1>{{ firstName ? t('Welcome back, :name', { name: firstName }) : t('Welcome back') }}</h1>
+            </div>
+        </header>
 
-        <Reveal v-for="announcement in announcements" :key="announcement.id">
-            <article class="surface section notice">
-                <h2>{{ announcement.title }}</h2>
-                <p>{{ announcement.body }}</p>
-            </article>
-        </Reveal>
+        <div class="home-top">
+            <MxTicket :title="ticket.title" :tone="ticket.tone" :stub="ticket.stub" :stub-label="ticket.stubLabel">
+                <p v-if="ticket.body">{{ ticket.body }}</p>
+                <template v-if="watchable.length || m.canAskForTime" #actions>
+                    <a v-for="account in watchable.slice(0, 2)" :key="account.id" class="mx-btn mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
+                        <Play :size="16" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
+                    </a>
+                    <Link v-if="m.canAskForTime" class="mx-btn mx-btn-small" :href="`${urls.access}#extension`">{{ t('Ask for more time') }}</Link>
+                </template>
+            </MxTicket>
+            <nav class="home-actions" :aria-label="t('Quick actions')">
+                <Link v-for="action in quickActions" :key="action.key" :href="action.url" class="home-action">
+                    <component :is="action.icon" :size="20" aria-hidden="true" />
+                    <span>{{ action.label }}</span>
+                </Link>
+            </nav>
+        </div>
 
-        <Reveal v-if="readyRequests">
-            <section class="surface section notice">
-                <h2>{{ readyRequests === 1 ? 'A request is ready to watch' : `${readyRequests} requests are ready to watch` }}</h2>
-                <Link class="text-link" :href="urls.requests + '#history-heading'">My requests <ArrowUpRight :size="16" /></Link>
-            </section>
-        </Reveal>
+        <div v-if="notices.length || announcements.length || readyRequests" class="home-notices">
+            <MxNotice v-for="notice in notices" :key="notice.key + (notice.params.server ?? '')" :tone="notice.tone" :title="notice.title">
+                <p v-if="notice.body">{{ notice.body }}</p>
+                <template v-if="notice.action" #actions>
+                    <a class="mx-btn mx-btn-small" :href="notice.action.url">{{ notice.actionLabel }}</a>
+                </template>
+            </MxNotice>
+            <MxNotice v-if="readyRequests" tone="ok" :title="tc('{1} A request is ready to watch|[2,*] :count requests are ready to watch', readyRequests)">
+                <template #actions><Link class="mx-btn mx-btn-small" :href="`${urls.requests}#history-heading`">{{ t('My requests') }}</Link></template>
+            </MxNotice>
+            <MxNotice v-for="announcement in announcements" :key="`a${announcement.id}`" tone="info" :title="announcement.title">
+                <p class="home-pre">{{ announcement.body }}</p>
+            </MxNotice>
+        </div>
 
-        <Reveal v-if="hasActive">
-            <section aria-labelledby="resume-heading">
-                <div class="section-heading">
-                    <h2 id="resume-heading"><RotateCw :size="18" /> Continue watching</h2>
-                    <Link class="text-link" :href="urls.stats">My statistics <ArrowUpRight :size="16" /></Link>
-                </div>
-                <Deferred data="resume">
-                    <template #fallback><ResumeRailSkeleton /></template>
-                    <ResumeRail v-if="resume?.length" :items="resume" />
-                    <p v-else class="muted">Nothing in progress right now.</p>
-                </Deferred>
-            </section>
-        </Reveal>
+        <MxSection v-if="resume !== null && hasActive" id="resume" :title="t('Continue watching')">
+            <Deferred data="resume">
+                <template #fallback><MxSkeleton :posters="6" /></template>
+                <TitleRail v-if="resume?.length" :items="resume" :label="t('Continue watching')" />
+                <p v-else class="mx-muted">{{ t('Nothing in progress right now.') }}</p>
+            </Deferred>
+        </MxSection>
 
-        <div class="home-layout" :class="{ 'has-requests': requestQuota }">
+        <div class="mx-split">
             <div class="home-main">
-                <Reveal v-if="urls.find && hasActive">
-                    <form :action="urls.find" class="surface section title-search">
-                        <label for="home-title">Where can I watch it?</label>
-                        <div class="title-search-row">
-                            <input id="home-title" type="search" name="q" minlength="2" maxlength="100" placeholder="Film or series title" required>
-                            <button class="button primary"><Search :size="17" /> Search</button>
-                        </div>
-                    </form>
-                </Reveal>
-
-                <Reveal>
-                    <section aria-labelledby="home-servers">
-                        <div class="section-heading">
-                            <h2 id="home-servers"><Server :size="18" /> Your servers</h2>
-                            <Link class="text-link" :href="urls.access">Manage access <ArrowUpRight :size="16" /></Link>
-                        </div>
-                        <div v-if="accounts.length" class="server-list">
-                            <ServerCard v-for="account in accounts" :key="account.id" :account="account" />
-                        </div>
-                        <div v-else class="surface section no-server">
-                            <div class="server-symbol"><Clapperboard :size="22" aria-hidden="true" /></div>
-                            <div>
-                                <h3>No servers connected</h3>
-                                <p class="muted">Open your invitation link or enter the code to get access.</p>
-                                <Link class="button secondary" :href="urls.join">Enter invitation code</Link>
-                            </div>
-                        </div>
-                    </section>
-                </Reveal>
-
-                <Reveal v-if="maintenance.length">
-                    <section class="surface section notice">
-                        <h2>Planned maintenance</h2>
-                        <ul class="lines">
-                            <li v-for="entry in maintenance" :key="entry.id">
-                                <div><strong>{{ entry.description }}</strong><span v-if="entry.note">{{ entry.note }}</span></div>
-                            </li>
-                        </ul>
-                    </section>
-                </Reveal>
-
-                <Reveal>
-                    <div class="home-links">
-                        <Link class="text-link" :href="urls.stats">My statistics <ArrowUpRight :size="16" /></Link>
-                        <Link class="text-link" :href="urls.help"><CircleHelp :size="17" /> Get help</Link>
+                <MxSection id="servers" :title="t('Your servers')">
+                    <template #actions><Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
+                    <div v-if="accounts.length" class="mx-grid" style="--mx-col: 15rem">
+                        <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
                     </div>
-                </Reveal>
+                    <MxEmpty v-else :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
+                        <Link class="mx-btn mx-btn-small" :href="urls.join">{{ t('Enter invitation code') }}</Link>
+                    </MxEmpty>
+                </MxSection>
+
+                <Deferred data="fresh">
+                    <template #fallback><MxSkeleton :posters="6" :label="t('Loading new titles…')" /></template>
+                    <MxSection v-if="fresh?.length" id="fresh" :title="t('New on your servers')">
+                        <TitleRail :items="fresh.map(item => ({ ...item, detail: item.server }))" :label="t('New on your servers')" />
+                    </MxSection>
+                </Deferred>
+
+                <Deferred data="upcoming">
+                    <template #fallback><span /></template>
+                    <MxSection v-if="upcoming?.length" id="upcoming" :title="t('Coming soon')" :intro="t('Expected on the servers in the next two weeks.')">
+                        <TitleRail :items="upcoming.map(item => ({ ...item, detail: `${item.date} · ${item.detail}`.replace(/ · $/, '') }))" :label="t('Coming soon')" />
+                    </MxSection>
+                </Deferred>
             </div>
 
-            <Reveal v-if="requestQuota" :delay="0.08">
-                <section class="surface section home-requests" aria-labelledby="home-requests">
-                    <h2 id="home-requests"><Sparkles :size="20" /> Requests</h2>
-                    <QuotaRing v-if="requestQuota.canSubmit" :remaining="requestQuota.remaining" :limit="requestQuota.limit ?? 0" />
-                    <p v-else class="muted">Activate server access to send a request.</p>
-                    <Link class="button primary request-action" :href="urls.requests">
-                        {{ requestQuota.canSubmit && requestQuota.remaining !== 0 ? 'Request a title' : 'View requests' }}
-                        <ArrowUpRight :size="16" aria-hidden="true" />
-                    </Link>
+            <aside class="home-side" :aria-label="t('Your activity')">
+                <section v-if="requestQuota" class="mx-card home-card" aria-labelledby="home-requests">
+                    <div class="mx-section-head">
+                        <h2 id="home-requests">{{ t('Requests') }}</h2>
+                        <Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.requests">{{ t('All requests') }}</Link>
+                    </div>
+                    <p class="home-quota">{{ requestQuota.canSubmit ? quotaText : t('Activate server access to send a request.') }}</p>
                     <Deferred data="recentRequests">
-                        <template #fallback><p class="muted request-history" role="status">Loading recent requests…</p></template>
-                        <RequestList v-if="recentRequests?.length" :entries="recentRequests" :requests-url="urls.requests" />
+                        <template #fallback><MxSkeleton :lines="3" /></template>
+                        <ul v-if="recentRequests?.length" class="mx-list">
+                            <li v-for="entry in recentRequests" :key="entry.key">
+                                <div class="mx-list-main">
+                                    <strong>{{ entry.title }}</strong>
+                                    <span v-if="entry.season" class="mx-muted mx-small">{{ t('Season :number', { number: entry.season }) }}</span>
+                                </div>
+                                <a v-if="entry.watch" class="mx-btn mx-btn-small" :href="entry.watchLink ?? entry.watch" target="_blank" rel="noopener noreferrer">{{ t('Watch') }}</a>
+                                <MxStatus v-else v-bind="requestStatus(entry.status)" />
+                            </li>
+                        </ul>
+                        <p v-else class="mx-muted mx-small">{{ t('You have not requested anything yet.') }}</p>
+                    </Deferred>
+                    <Link v-if="requestQuota.canSubmit && requestQuota.remaining !== 0" class="mx-btn mx-btn-primary" :href="urls.requests">{{ t('Request a title') }}</Link>
+                </section>
+
+                <section v-if="stats !== null && hasActive" class="mx-card home-card" aria-labelledby="home-stats">
+                    <div class="mx-section-head">
+                        <h2 id="home-stats">{{ t('Your month') }}</h2>
+                        <Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.stats">{{ t('Statistics') }}</Link>
+                    </div>
+                    <Deferred data="stats">
+                        <template #fallback><MxSkeleton :lines="2" /></template>
+                        <dl v-if="stats" class="mx-facts">
+                            <div><dt>{{ t('Hours watched') }}</dt><dd>{{ stats.hours30.toLocaleString() }}</dd></div>
+                            <div><dt>{{ t('Plays') }}</dt><dd>{{ stats.plays30.toLocaleString() }}</dd></div>
+                            <div v-if="stats.top" style="grid-column: 1 / -1"><dt>{{ t('Most watched this year') }}</dt><dd>{{ stats.top }}</dd></div>
+                        </dl>
+                        <p v-else class="mx-muted mx-small">{{ t('Your watch time shows here once the club shares it.') }}</p>
                     </Deferred>
                 </section>
-            </Reveal>
+
+                <section v-if="maintenance.length" class="mx-card home-card" aria-labelledby="home-maintenance">
+                    <h2 id="home-maintenance" class="home-icon-title"><Wrench :size="18" aria-hidden="true" />{{ t('Planned maintenance') }}</h2>
+                    <ul class="mx-list">
+                        <li v-for="entry in maintenance" :key="entry.id">
+                            <div class="mx-list-main"><strong style="white-space: normal">{{ entry.description }}</strong><span v-if="entry.note" class="mx-muted mx-small">{{ entry.note }}</span></div>
+                        </li>
+                    </ul>
+                </section>
+
+                <section v-if="!announcements.length && !maintenance.length" class="mx-card mx-card-flat home-card" aria-labelledby="home-news">
+                    <h2 id="home-news" class="home-icon-title"><Megaphone :size="18" aria-hidden="true" />{{ t('News from the club') }}</h2>
+                    <p class="mx-muted mx-small">{{ t('Nothing new from the club right now.') }}</p>
+                </section>
+            </aside>
         </div>
     </AppShell>
 </template>
 
 <style scoped>
-.notice { border-inline-start: 2px solid var(--accent); }
-.notice h2 { margin-bottom: .4rem; }
-.home-layout, .home-main, .server-list { display: grid; gap: 1rem; min-width: 0; }
-.home-main { gap: 1.25rem; }
-.section-heading h2 { display: flex; align-items: center; gap: .55rem; margin: 0; }
-.section-heading h2 svg { color: var(--accent); }
-.no-server { display: flex; align-items: flex-start; gap: 1rem; }
-.server-symbol {
-    display: grid; place-items: center; flex: 0 0 auto; width: 2.75rem; height: 2.75rem; border-radius: .65rem;
-    color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-}
-.title-search label { display: block; margin-bottom: .65rem; }
-.title-search-row { display: flex; flex-wrap: wrap; gap: .6rem; }
-.title-search-row input { flex: 1 1 12rem; min-width: 0; }
-.home-requests { align-self: start; }
-.home-requests h2 { margin-bottom: .9rem; }
-.request-action { width: 100%; justify-content: center; }
-.home-links { display: flex; flex-wrap: wrap; gap: 1rem; }
-
-@media (min-width: 68rem) {
-    .home-layout.has-requests { grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); align-items: start; }
-}
+.home-top { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: stretch; }
+.home-actions { display: grid; gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+.home-action { display: flex; align-items: center; gap: .7rem; min-height: 3.25rem; padding: .6rem .9rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); color: var(--mx-text); font-weight: 600; font-size: .9375rem; text-decoration: none; }
+.home-action:hover { border-color: var(--mx-control); }
+.home-action svg { flex: none; color: var(--mx-accent-text); }
+.home-notices { display: grid; gap: .75rem; }
+.home-main, .home-side { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); align-content: start; min-width: 0; }
+.home-side { gap: 1rem; }
+.home-card { display: grid; gap: .9rem; }
+.home-quota { font-family: var(--mx-display); font-size: 1.15rem; font-weight: 650; }
+.home-icon-title { display: flex; align-items: center; gap: .5rem; }
+.home-icon-title svg { color: var(--mx-accent-text); }
+.home-pre { white-space: pre-line; }
+@media (max-width: 860px) { .home-top { grid-template-columns: minmax(0, 1fr); } }
 </style>
