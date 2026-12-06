@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Requests;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -149,7 +150,7 @@ class RequestsTest extends TestCase
         MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'movie', 'tmdb_id' => 603, 'title' => 'The Matrix']);
         $bob = User::create(['name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'Member-pass-1']);
         MediaRequest::create(['user_id' => $bob->id, 'type' => 'movie', 'tmdb_id' => 604, 'title' => 'Not Annas']);
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['seerr.local/*' => Http::response('down', 500)]);
 
         $history = app(Requests::class)->recent($this->anna);
