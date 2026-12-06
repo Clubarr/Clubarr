@@ -37,9 +37,14 @@ Milestone 6 – Discovery and requests (in progress). Milestones 1–4 done and 
 
 - [x] Visual check of the 5.2b public pages: sign-in, invitation and apply at 390 and 1440 px in light and dark (12 screenshots in Chromium): no console errors, no horizontal overflow, both themes readable.
 
+- [x] Task 6.2 requests page (Sonnet subagent, `a559841`): `components/member/requests/{DiscoverRails,SearchPanel,TitleDetail,TitleFacts,MyRequests,RequestEntry,QuotaSummary}`, `support/{requestAvailability,requestFilters,inlineFailure}.js`, title details dialog via `studio.requests.title`, type/status filters with counts, quota bar; old CatalogCard, CatalogGridSkeleton, QuotaRing, RequestHistoryItem removed; `tests/js/requests.test.mjs`.
+- [x] Fix found in the browser (`09b3eaa`, `c6e5f07`): with Seerr down, "My requests" was empty although the member had requests. Now the requests Clubarr saved show, marked stale with "Status unavailable", a notice and a retry (test first, failed before).
+- [x] Fix found in the screenshots (`ce82cfd`): `.mx a` beat `.mx-btn-primary`, so link buttons had light text on the accent in dark mode. Element rules in `.mx` now use `:where()`.
+- [x] Screenshot sweep of all 12 member pages (home, my-access, get-started, requests, profile, my-stats, club, wishes, help, my-devices, invite, find) at 1440 light and 390 dark: no console errors, no overflow, every page in the member shell. Local: 414 PHP tests, 49 JS tests, Pint and Larastan clean, build ok.
+
 ## In progress
 
-- [ ] Task 6.2 requests page split, title details dialog, my-requests filters, quota summary (Sonnet subagent)
+- [ ] M6 review (Sonnet reviewer on 6.1/6.2) and Task 7.1 (Sonnet subagents, sequential because of `lang/da.json`).
 
 ## Remaining
 
@@ -114,4 +119,6 @@ See D1–D7 in the plan.
 
 ## Next step
 
-Verify Task 6.2 from the subagent (full suite, npm test, build, a browser look at /requests), then the M6 review, then Task 6.2 (split `MemberRequests.vue` into DiscoverRails, SearchPanel, TitleDetail using `studio.requests.title`, MyRequests with status filter, QuotaSummary), then 7.1. Previously: Task 5.1: `App\Services\MemberOnboarding` (steps from real account state, `users.onboarding` {device, done[], completed_at}), `POST /get-started/progress`, tests in `tests/Feature/Members/MemberOnboardingTest.php`; then 5.2 (`MemberStart.vue` stepper, `Join.vue` and public pages on the member look). Review M4+M5 together.
+M6 review findings (verify in code, then fix). Task 7.1 page moves (commit per 2–3 pages, then screenshots of those pages). Then 8.1 (translations test over member Vue `t()` and PHP `__()`), 8.2 (MxDialog focus trap, keyboard, reduced motion; member chunks ≤ 60 kB gzip), 8.3 (390/820/1440 light and dark with `$S/shots/p4all.mjs`), 8.4 (audit, CHANGELOG, ROADMAP, development.md, README), final review, PR against main (no merge).
+
+Demo for browser checks: `php -S 127.0.0.1:8897` in `public/` with `DB_DATABASE=$S/p4.sqlite`; member sofie@example.com / Member-pass-1234; Seerr and Tracearr point at the dead 127.0.0.1:9 on purpose; member invites on (3/month, template set). Library is at `/find`.
