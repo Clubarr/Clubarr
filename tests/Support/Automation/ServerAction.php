@@ -23,7 +23,7 @@ final class ServerAction extends Action
         return 'user';
     }
 
-    public function fields(): array
+    public function settings(): array
     {
         return [['name' => 'server', 'label' => 'Server', 'type' => 'server', 'required' => true, 'needs' => ['libraries.set']]];
     }

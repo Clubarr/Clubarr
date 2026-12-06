@@ -36,7 +36,7 @@ final class RecordAction extends Action
         return $this->destructive;
     }
 
-    public function fields(): array
+    public function settings(): array
     {
         return [['name' => 'label', 'label' => 'Label', 'type' => 'text', 'required' => true]];
     }

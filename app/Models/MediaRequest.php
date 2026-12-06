@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon|null $expires_at
  * @property Carbon|null $next_check_at
+ * @property int|null $seerr_request_id
  * @property-read MediaServer|null $mediaServer
  * @property-read User $user
  */
@@ -51,12 +52,12 @@ class MediaRequest extends Model
 
     protected $fillable = ['user_id', 'wish_id', 'submission_key', 'type', 'tmdb_id', 'title', 'media_server_id', 'arr_title_id', 'server_name',
         'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at',
-        'imported_episodes', 'playable_episodes', 'email_when_ready', 'ready_at', 'ready_read_at', 'last_error'];
+        'imported_episodes', 'playable_episodes', 'email_when_ready', 'ready_at', 'ready_read_at', 'last_error', 'seerr_request_id'];
 
     protected function casts(): array
     {
         return [
-            'wish_id' => 'integer',
+            'wish_id' => 'integer', 'seerr_request_id' => 'integer',
             'tmdb_id' => 'integer', 'arr_title_id' => 'integer', 'season_number' => 'integer', 'episode_numbers' => 'array',
             'imported_episodes' => 'array', 'playable_episodes' => 'array', 'email_when_ready' => 'boolean',
             'ready_at' => 'datetime', 'ready_read_at' => 'datetime',

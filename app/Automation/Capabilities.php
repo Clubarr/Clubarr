@@ -51,7 +51,7 @@ final class Capabilities
             'users.password' => $driver instanceof CreatesUsers,
             'users.share' => $driver instanceof SharesWithPlexAccounts,
             'users.claim' => $driver instanceof UsesClaimLinks,
-            'libraries.set' => $driver instanceof ChangesLibraries || $driver instanceof CreatesUsers,
+            'libraries.set' => $driver instanceof ChangesLibraries,
             'history.read' => $driver instanceof ReadsWatchHistory,
         ])));
     }

@@ -12,19 +12,23 @@
 
 - [x] M1 engine core: migration `2027_02_01_000100_create_workflows` (workflows, versions, runs, steps), `app/Automation` (Node/Trigger/Condition/Action, Registry, Catalogue, Capabilities from driver interfaces, Graph validation, Executor, Runs, EventBus from `Audit::log`, Scheduler, Limits, Workflows), `RunWorkflow` job (per-run lock, concurrency slots), `clubarr:workflows` every minute; triggers event/schedule/membership window/manual; flow delay/stop. Tests: `GraphTest` (7), `EngineTest` (16): events, branches, idempotency, backoff retries, attempt limit, delay, dry-run, approval, depth limit and self-trigger, concurrency, restart recovery, schedule slots, membership window, sweep hold.
 
+- [x] Security review fixes (`97801f0`): a workflow turned off cancels its open runs and the executor refuses runs of a disabled workflow; workflow.failed/awaiting_approval logged inside the run (depth limit, never itself).
+- [x] M2 node catalogue (27 nodes): conditions member access/group/account, server state, event detail, time window; actions extend/end access, disable/enable member, inactivity grace, disable/enable/remove on a server, set libraries, check access, sync server, send server invitation (template), notify member (their channels per kind, placeholders), alert admins, approve/decline in Seerr (`media_requests.seerr_request_id`, migration `2027_02_01_000200`); common action fields attempts/continue_on_error/require_approval (destructive); `AccessManager::disableOne/enableOne`; `workflows` admin alert. `libraries.set` follows `ChangesLibraries` only. `ActionsTest` (10) with Jellyfin, Emby, Plex, Silo faked over HTTP.
+
 ## In progress
 
-- [ ] M2 node catalogue.
+- [ ] M3 admin API.
 
 ## Remaining
 
-M3 admin API, M4 builder, M5 dashboard, M6 verification and delivery.
+M4 builder, M5 dashboard, M6 verification and delivery.
 
 ## Test results
 
 | When | What | Result |
 |---|---|---|
 | M1 | full suite, Pint, Larastan, build | 442 passed; clean |
+| M2 | full suite, Pint, Larastan | 455 passed; clean |
 
 ## Known problems / blockers
 
@@ -32,4 +36,4 @@ M3 admin API, M4 builder, M5 dashboard, M6 verification and delivery.
 
 ## Next step
 
-M2: conditions (member, server, account, event field, time window), actions (membership, media on AccessManager/MemberAdmin/ServerSync, invite, notify member/admins, Seerr approve/decline with stored request id), destructive guard fields (require_approval, attempts, continue_on_error on every action), `workflow.*` alerts in AdminAlerts. Tests with Plex/Jellyfin/Emby/Silo faked over HTTP.
+M3: `AdminAutomationController` / `AdminWorkflowController` under `admin/automation/*` (catalogue, servers/groups/templates/libraries for the builder, CRUD with versions, enable/disable, validate, dry-run and run now with a member, import/export, templates, runs list/detail, retry, approve, cancel), `Permission::AUTOMATION`, `AuthorizeAdminRoute::MAP`, throttles, audit. Tests.

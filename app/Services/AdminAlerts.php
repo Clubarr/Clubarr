@@ -29,6 +29,7 @@ class AdminAlerts
         'new_version' => ['clubarr.new_version'],
         'login_locked' => ['auth.locked'],
         'club_report' => ['club.reported'],
+        'workflows' => ['workflow.failed', 'workflow.awaiting_approval', 'workflow.sweep_held'],
     ];
 
     /** Only Discord's own webhook addresses are accepted (nothing else is ever called). */
@@ -48,6 +49,7 @@ class AdminAlerts
             'new_version' => __('A new Clubarr version is out'),
             'login_locked' => __('An account is locked after too many failed sign-ins'),
             'club_report' => __('A post in the club is reported'),
+            'workflows' => __('A workflow fails or waits for your approval'),
         ];
     }
 
@@ -94,6 +96,9 @@ class AdminAlerts
             'stream.limit' => __(':name was over :limit streams; Clubarr stopped ":title".', ['name' => $subject?->getAttribute('name'), 'limit' => $meta['limit'] ?? '?', 'title' => (string) ($meta['title'] ?? '')], $locale),
             'clubarr.new_version' => __('Clubarr :version is out (you have :current): :url', ['version' => $meta['version'] ?? '?', 'current' => config('clubarr.version'), 'url' => $meta['url'] ?? ''], $locale),
             'auth.locked' => __(':name is locked for :minutes minutes after :count failed sign-ins.', ['name' => $subject?->getAttribute('name') ?? '?', 'minutes' => $meta['minutes'] ?? '?', 'count' => $meta['failures'] ?? '?'], $locale),
+            'workflow.failed' => __('The workflow ":name" failed. See Automation.', ['name' => (string) ($meta['workflow'] ?? $subject?->getAttribute('name') ?? '?')], $locale),
+            'workflow.awaiting_approval' => __('The workflow ":name" waits for your approval: :step. See Automation.', ['name' => (string) $subject?->getAttribute('name'), 'step' => (string) ($meta['step'] ?? '')], $locale),
+            'workflow.sweep_held' => __('The workflow ":name" would act on :count members at once (limit :limit). It waits for your approval under Automation.', ['name' => (string) ($meta['workflow'] ?? '?'), 'count' => $meta['members'] ?? '?', 'limit' => $meta['limit'] ?? '?'], $locale),
             'club.reported' => __('A post in the club was reported (:count reports). See Members → Club posts.', ['count' => $meta['reports'] ?? '?'], $locale),
             default => null,
         };

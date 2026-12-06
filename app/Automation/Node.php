@@ -99,7 +99,8 @@ abstract class Node
             'time' => is_string($value) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value) ? [] : [__(':field must be a time like 18:30.', ['field' => $label])],
             'boolean' => is_bool($value) ? [] : [__(':field must be on or off.', ['field' => $label])],
             'weekdays' => is_array($value) && $value !== [] && array_diff($value, range(0, 6)) === [] ? [] : [__('Choose at least one day for :field.', ['field' => $label])],
-            'server', 'group' => is_int($value) || ctype_digit((string) $value) ? [] : [__('Choose a value for :field.', ['field' => $label])],
+            'server', 'group', 'template' => is_int($value) || ctype_digit((string) $value) ? [] : [__('Choose a value for :field.', ['field' => $label])],
+            'libraries' => is_array($value) && count($value) <= 200 && array_filter($value, fn ($id) => ! is_string($id) || mb_strlen($id) > 100) === [] ? [] : [__('Choose libraries for :field.', ['field' => $label])],
             'text', 'textarea' => is_string($value) && mb_strlen($value) <= ($field['max'] ?? 1000) ? [] : [__(':field is too long.', ['field' => $label])],
             default => [],
         };
