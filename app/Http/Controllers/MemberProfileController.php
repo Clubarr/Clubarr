@@ -17,6 +17,7 @@ use App\Services\FamilyUsers;
 use App\Services\MemberHistory;
 use App\Services\Requests as MediaRequests;
 use App\Services\SelfService;
+use App\Services\SingleSignOn;
 use App\Services\SiteSettings;
 use App\Services\WebPush;
 use App\Support\AccountSummary;
@@ -75,6 +76,9 @@ final class MemberProfileController
                 'newsletter' => $member->newsletter, 'episodes' => $member->episode_alerts,
                 'episodeAlerts' => $settings->get('episode_alerts') !== '0',
             ],
+            // Only the button's name and whether this account is linked: never the provider's settings or the subject.
+            'sso' => SingleSignOn::enabled() && (SingleSignOn::forMembers() || $member->is_admin)
+                ? ['label' => SingleSignOn::label(), 'linked' => $member->oidc_sub !== null] : null,
             'notifications' => [
                 'channels' => MemberNotifications::availableChannels($member),
                 'matrix' => (object) MemberNotifications::matrix($member),
