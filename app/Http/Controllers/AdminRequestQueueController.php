@@ -48,7 +48,7 @@ final class AdminRequestQueueController
                     && $entry->expires_at?->isFuture() ? route('filament.admin.studio.requests.queue.retry', $entry) : null,
             ]);
 
-        return Inertia::render('AdminRequestQueue', StudioLayout::for($admin, 'request-settings') + compact('destinations', 'recent'));
+        return Inertia::render('AdminRequestQueue', StudioLayout::for($admin, 'request-queue') + compact('destinations', 'recent'));
     }
 
     public function issues(MediaServer $server, string $type): JsonResponse

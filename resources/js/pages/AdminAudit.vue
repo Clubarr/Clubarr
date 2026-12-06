@@ -1,66 +1,91 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
-import { Search } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
+import { Download, ListChecks, Search, X } from 'lucide-vue-next';
+import { computed, reactive, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import EmptyState from '../components/admin/EmptyState.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import Panel from '../components/admin/Panel.vue';
+import { number } from '../support/format.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Object, actions: Array, search: String, action: String, oldest: Boolean });
-const searchTerm = ref(props.search);
-const action = ref(props.action);
-const oldest = ref(props.oldest);
-const showIp = ref(false);
-
-watch(() => [props.search, props.action, props.oldest], ([nextSearch, nextAction, nextOldest]) => {
-    searchTerm.value = nextSearch;
-    action.value = nextAction;
-    oldest.value = nextOldest;
+const props = defineProps({
+    site: Object, viewer: Object, urls: Object, current: String, entries: Object, actions: Array, areas: Array, actors: Array,
+    search: String, action: String, area: String, actor: Number, from: String, to: String, oldest: Boolean, total: Number,
 });
+const fields = () => ({ q: props.search ?? '', action: props.action ?? '', area: props.area ?? '', actor: props.actor ?? '', from: props.from ?? '', to: props.to ?? '', oldest: props.oldest });
+const filters = reactive(fields());
+const showIp = ref(false);
+watch(() => [props.search, props.action, props.area, props.actor, props.from, props.to, props.oldest], () => Object.assign(filters, fields()));
 
-function filter() {
-    router.get(props.urls.audit, { q: searchTerm.value || undefined, action: action.value || undefined, oldest: oldest.value ? 1 : undefined }, { preserveState: true });
+const params = computed(() => Object.fromEntries(Object.entries({ ...filters, oldest: filters.oldest ? 1 : '' }).filter(([, v]) => v !== '' && v !== null && v !== false)));
+const active = computed(() => Object.keys(params.value).filter(k => k !== 'oldest').length > 0);
+const exportUrl = computed(() => (props.urls.auditExport ? `${props.urls.auditExport}?${new URLSearchParams(params.value)}` : null));
+const areaActions = computed(() => (filters.area ? props.actions.filter(a => a.startsWith(`${filters.area}.`)) : props.actions));
+
+function apply() {
+    router.get(props.urls.audit, params.value, { preserveState: true, preserveScroll: true });
 }
+function reset() {
+    Object.assign(filters, { q: '', action: '', area: '', actor: '', from: '', to: '', oldest: false });
+    apply();
+}
+const tone = action => (/(failed|denied|removed|deleted|revoked|disabled|restored)/.test(action) ? 'is-warn' : /(created|added|approved|enabled)/.test(action) ? 'is-ok' : '');
 </script>
 
 <template>
     <AppShell title="Audit log" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Audit log</h1></header>
-        <section class="surface section">
-            <form class="audit-filters" aria-label="Filter audit log" @submit.prevent="filter">
-                <label>Search<input v-model.trim="searchTerm" type="search" maxlength="120" placeholder="Action or email"></label>
-                <label>Action<select v-model="action"><option value="">All actions</option><option v-for="name in actions" :key="name" :value="name">{{ name }}</option></select></label>
-                <label>Order<select v-model="oldest"><option :value="false">Newest first</option><option :value="true">Oldest first</option></select></label>
-                <button class="button secondary"><Search :size="17" /> Apply filters</button>
-                <label class="audit-ip"><input v-model="showIp" type="checkbox"> Show IP addresses</label>
+        <PageHeader eyebrow="System" title="Audit log" description="Who did what, and when. Secrets are never written here.">
+            <a v-if="exportUrl" class="cx-btn" :href="exportUrl"><Download :size="16" /> Export CSV</a>
+        </PageHeader>
+
+        <Panel title="Filters" :icon="Search">
+            <form class="cx-form-grid" aria-label="Filter the audit log" @submit.prevent="apply">
+                <label class="cx-field">Search <input v-model.trim="filters.q" type="search" maxlength="120" placeholder="Action, email, IP or detail"></label>
+                <label class="cx-field">Area
+                    <select v-model="filters.area" @change="filters.action = ''"><option value="">All areas</option><option v-for="name in areas" :key="name" :value="name">{{ name }}</option></select>
+                </label>
+                <label class="cx-field">Action
+                    <select v-model="filters.action"><option value="">All actions</option><option v-for="name in areaActions" :key="name" :value="name">{{ name }}</option></select>
+                </label>
+                <label class="cx-field">Who
+                    <select v-model="filters.actor"><option value="">Anyone</option><option v-for="person in actors" :key="person.id" :value="person.id">{{ person.label }}</option></select>
+                </label>
+                <label class="cx-field">From <input v-model="filters.from" type="date" :max="filters.to || undefined"></label>
+                <label class="cx-field">To <input v-model="filters.to" type="date" :min="filters.from || undefined"></label>
+                <label class="cx-field">Order
+                    <select v-model="filters.oldest"><option :value="false">Newest first</option><option :value="true">Oldest first</option></select>
+                </label>
+                <div class="cx-actions" style="align-self: end">
+                    <button class="cx-btn is-primary"><Search :size="15" /> Apply filters</button>
+                    <button v-if="active" type="button" class="cx-btn is-ghost" @click="reset"><X :size="15" /> Clear</button>
+                </div>
             </form>
-            <div v-if="entries.data.length" class="table-wrap">
+        </Panel>
+
+        <Panel :title="`${number(total)} ${total === 1 ? 'entry' : 'entries'}`" :icon="ListChecks" flush>
+            <template #actions><label class="cx-check"><input v-model="showIp" type="checkbox"> Show IP addresses</label></template>
+            <div v-if="entries.data.length" class="cx-table-wrap">
                 <table>
                     <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Details</th><th v-if="showIp" scope="col">IP address</th></tr></thead>
                     <tbody>
                         <tr v-for="entry in entries.data" :key="entry.id">
-                            <td>{{ entry.when }}</td>
+                            <td style="white-space: nowrap"><time :datetime="entry.at">{{ entry.when }}</time></td>
                             <td>{{ entry.who }}</td>
-                            <td><span class="pill">{{ entry.action }}</span></td>
-                            <td class="audit-details">{{ entry.details }}</td>
-                            <td v-if="showIp">{{ entry.ip }}</td>
+                            <td><span class="cx-status" :class="tone(entry.action)">{{ entry.action }}</span></td>
+                            <td style="min-width: 12rem; overflow-wrap: anywhere">{{ entry.details }}</td>
+                            <td v-if="showIp" class="cx-mono">{{ entry.ip }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <p v-else class="muted">No matching log entries.</p>
-            <nav v-if="entries.last_page > 1" class="audit-pagination" aria-label="Audit log pages">
-                <Link v-if="entries.prev_page_url" class="button secondary" :href="entries.prev_page_url" preserve-state>Previous</Link>
-                <span>Page {{ entries.current_page }} of {{ entries.last_page }}</span>
-                <Link v-if="entries.next_page_url" class="button secondary" :href="entries.next_page_url" preserve-state>Next</Link>
-            </nav>
-        </section>
+            <EmptyState v-else :icon="ListChecks" title="No matching entries" :text="active ? 'Try fewer filters.' : 'Actions appear here as staff and Clubarr take them.'" />
+            <template v-if="entries.last_page > 1" #footer>
+                <nav class="cx-actions" aria-label="Audit log pages">
+                    <Link v-if="entries.prev_page_url" class="cx-btn is-sm" :href="entries.prev_page_url" preserve-state preserve-scroll>Previous</Link>
+                    <span>Page {{ entries.current_page }} of {{ entries.last_page }}</span>
+                    <Link v-if="entries.next_page_url" class="cx-btn is-sm" :href="entries.next_page_url" preserve-state preserve-scroll>Next</Link>
+                </nav>
+            </template>
+        </Panel>
     </AppShell>
 </template>
-
-<style scoped>
-.audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1.25rem; }
-.audit-filters label { display: grid; gap: .35rem; min-width: 0; }
-.audit-filters select, .audit-filters input { max-width: 100%; }
-.audit-filters .audit-ip { display: flex; align-items: center; gap: .4rem; align-self: center; }
-.audit-details { min-width: 12rem; overflow-wrap: anywhere; }
-.audit-pagination { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; margin-top: 1rem; }
-</style>

@@ -48,6 +48,9 @@ jobs:
           npm ci
           npm run build
 
+      - name: Interface tests (admin components, node --test)
+        run: npm test
+
       - name: Known vulnerabilities in dependencies
         run: |
           composer audit --no-interaction
