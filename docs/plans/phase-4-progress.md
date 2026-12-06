@@ -29,14 +29,19 @@ Milestone 6 – Discovery and requests (in progress). Milestones 1–4 done and 
 - [x] Task 6.1a `Discovery` popular (Seerr trending, else the club's requests in 90 days) and upcoming, deferred `discover` on /requests, `DiscoveryTest` (`2b32af2`).
 - [x] CI fix: the request-page test now expects `discover` as the only deferred group (`6d4c052`). Local suite 382/382.
 
+- [x] Task 6.1b title details `GET /requests/title/{type}/{id}` (Seerr and direct; status available/requested/requestable/unavailable, `requested_by_me`, Clubarr poster URLs, safe error) (`b1f66b5`, by a Sonnet subagent).
+- [x] M4+M5 review (Sonnet reviewer, findings checked in code first) and fixes (`4f6158a`): onboarding prompt follows the real state and needs accounts, progress under a lock, http(s)-only claim links, Seerr failure cached 60 s, declined/cancelled not popular, Danish catalogue error. Two review points were wrong (locale tests exist; wizard guides are escaped Markdown).
+
+- [x] Tests (Sonnet subagent, `848ade0`): `MemberTwoFactorTest` (18 tests: password and TOTP checks, no secret in props or audit, admin can't disable when required, recovery codes once, isolation, throttle), direct-Radarr title details, Danish request messages. No app bug found.
+- [x] Task 5.2b public pages on the member look (Sonnet subagent, `c46f022`): `PublicShell` in `.mx mx-public` with theme toggle; Join, PublicRegistration, SignIn, PasswordReset, ClaimAccount, WaitlistReturn on `mx-*` with `t()` and 98 Danish lines; added to the translations test. Setup and GuestConversation keep their texts inside the new shell.
+
 ## In progress
 
-- [ ] Task 6.1b title details: `GET /requests/title/{type}/{id}` + tests
-- [ ] Task 5.2b `Join`, `PublicRegistration`, `SignIn`, `PasswordReset` on the member look (`PublicShell` in `.mx`)
+- [ ] Visual check of the public and member pages (Playwright now available)
 
 ## Remaining
 
-Tasks 6.1b, 5.2b, 6.2, 7.1, 8.1–8.4 (see the plan); reviews M4+M5 and M6. Also: the PHP side of 8.1 (Danish lines for every `__()` that reaches members: tell() texts, notifications, member controllers).
+Tasks 6.2, 7.1, 8.1–8.4 (see the plan); review M6 (with 6.2) and the final review. Also: the PHP side of 8.1 (Danish lines for every `__()` that reaches members: tell() texts, notifications, member controllers).
 
 ## Acceptance criteria
 
@@ -78,6 +83,8 @@ See D1–D7 in the plan.
 | 2026-12-06 `478da86` (M3–M4 + fixes) | `npm test` | 35 pass; CI see the run for this commit |
 | 2026-12-06 `478da86`, `9568bb2`, `2b32af2` | CI | failed: InLocale (`BadMethodCallException`), then the dashboard query count, then the request-page deferred-props test; each fixed in the next commit |
 | 2026-12-06 `6d4c052` | local `php artisan test` / `npm test` / Pint / Larastan | 382 pass / 35 pass / clean / clean |
+| 2026-12-06 `4f6158a` | local `php artisan test` / `npm test` / Larastan | 392 pass / 35 pass / clean |
+| 2026-12-06 `848ade0` | local `php artisan test` / `npm test` / Pint / Larastan / build | 412 pass / 35 pass / clean / clean / ok |
 
 ## Known bugs
 
@@ -100,8 +107,8 @@ See D1–D7 in the plan.
 ## Blockers
 
 - No PHP or Docker on the machine: solved by the owner installing PHP; Docker is verified only in CI.
-- No headless browser: screenshots may not be possible (Task 8.3).
+- No headless browser: solved; the owner installed the Playwright plugin, and a headless Chromium runs from the session scratchpad.
 
 ## Next step
 
-Task 6.1b (title details endpoint), then 5.2b, then the M4+M5+M6 review, then 6.2. Previously: Task 5.1: `App\Services\MemberOnboarding` (steps from real account state, `users.onboarding` {device, done[], completed_at}), `POST /get-started/progress`, tests in `tests/Feature/Members/MemberOnboardingTest.php`; then 5.2 (`MemberStart.vue` stepper, `Join.vue` and public pages on the member look). Review M4+M5 together.
+Visual check of the public pages from 5.2b (light/dark, 390 and 1440 px), then Task 6.2 (split `MemberRequests.vue` into DiscoverRails, SearchPanel, TitleDetail using `studio.requests.title`, MyRequests with status filter, QuotaSummary), then 7.1. Previously: Task 5.1: `App\Services\MemberOnboarding` (steps from real account state, `users.onboarding` {device, done[], completed_at}), `POST /get-started/progress`, tests in `tests/Feature/Members/MemberOnboardingTest.php`; then 5.2 (`MemberStart.vue` stepper, `Join.vue` and public pages on the member look). Review M4+M5 together.
