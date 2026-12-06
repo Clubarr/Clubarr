@@ -26,28 +26,21 @@ can always be undone.
   database; logs never carry tokens or passwords.
 - Repository references and the update check fixed.
 
-## 2. Security & Reliability
+## 2. Security & Reliability — done on `feature/security-reliability`
 
-Close the remaining gaps and make long work resumable.
+See [security-reliability-audit.md](audit/security-reliability-audit.md):
+API keys follow their admin, SSO links admins only after their own sign-in,
+nonce CSP, rollbacks on every database, resumable mass sends on their own
+queue, bounded poster cache, secure cookies per https request, no half-made
+Jellyfin/Emby users, Larastan level 6, WAL measured on Unraid, and a system
+health snapshot (`SystemHealth`) for Phase 3.
 
-- Mass sends (messages, newsletters) record progress per member and resume
-  after a restart (audit L4); mass sends on their own queue or worker so
-  alerts and password links never wait behind them (L5).
-- A nonce-based Content Security Policy without `unsafe-inline` (L8).
-- A Checks warning when `APP_URL` is https but secure cookies are off (L6).
-- Bounded catalog poster cache: size cap and short TTL for misses (L7).
-- Every migration can be rolled back (L3), checked in CI.
-- Larastan to level 8 with a baseline, PHPUnit 13, Laravel's latest 13.x,
-  Composer package renamed (L9).
-- Load test of SQLite in WAL mode with realistic member counts; document the
-  limits and when to choose PostgreSQL or MariaDB.
-- A short circuit breaker for a media server that is down, so pages that
-  touch it answer at once instead of waiting for the timeout.
-- Dependency and image scanning (e.g. Trivy) in CI; signed images.
+Left for later: Larastan iterable types and levels 7–8; image scanning and
+signed images; a circuit breaker for servers that are down.
 
 ## 3. Admin Control Center
 
-One place to see and steer the club.
+One place to see and steer the club, built on `SystemHealth` (schema 1).
 
 - A dashboard of what needs attention across servers, members, requests,
   mail and jobs, with direct actions.
