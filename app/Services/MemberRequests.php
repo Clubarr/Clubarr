@@ -5,9 +5,9 @@ namespace App\Services;
 use App\Models\ExtensionRequest;
 use App\Models\User;
 use App\Notifications\MemberNote;
+use App\Support\InLocale;
 use App\Support\MemberNotifications;
 use Closure;
-use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use RuntimeException;
 use Throwable;
@@ -73,7 +73,7 @@ class MemberRequests
      */
     public static function tell(User $user, string|Closure $subject, string|Closure $text, string $event = MemberNotifications::SYSTEM): void
     {
-        [$subject, $text] = App::withLocale($user->preferredLocale() ?? App::getLocale(), fn () => [(string) value($subject), (string) value($text)]);
+        [$subject, $text] = InLocale::run($user->preferredLocale(), fn () => [(string) value($subject), (string) value($text)]);
         // Also as a Discord message, for members who linked Discord.
         if (MemberNotifications::wants($user, $event, 'discord')) {
             app(DiscordSync::class)->tell($user, '**'.$subject."**\n".$text);

@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const danish = JSON.parse(readFileSync(join(root, 'lang/da.json'), 'utf8'));
 
 // Member pages move to the new look one by one; each one that has is listed here.
-export const MEMBER_PAGES = ['MemberHome', 'MemberProfile'];
+export const MEMBER_PAGES = ['MemberHome', 'MemberProfile', 'MemberStart'];
 
 function files(dir) {
     return readdirSync(dir).flatMap(name => {

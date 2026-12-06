@@ -47,6 +47,7 @@ final class StudioLayout
                 'adminSearch' => $staff ? route('filament.admin.studio.search') : null,
                 'find' => route('filament.app.studio.find'),
                 'access' => route('filament.app.studio.access'),
+                'start' => route('filament.app.studio.start'),
                 'requests' => route('filament.app.studio.requests'),
                 'adminStatistics' => AdminRole::can($user, Permission::STATISTICS) ? route('filament.admin.studio.statistics') : null,
                 'club' => route('filament.app.studio.club'),

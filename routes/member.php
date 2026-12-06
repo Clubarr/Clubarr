@@ -58,6 +58,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::post('/my-access/extension', [MemberAccessController::class, 'extension'])->middleware('throttle:5,60,studio-access-extension')->name('studio.access.extension');
         Route::post('/my-access/events/{night}', [MemberAccessController::class, 'attendance'])->middleware('throttle:20,1,studio-access-attendance')->name('studio.access.attendance');
         Route::get('/get-started', [MemberStartController::class, 'show'])->name('studio.start');
+        Route::post('/get-started/progress', [MemberStartController::class, 'progress'])->middleware('throttle:30,1,studio-start-progress')->name('studio.start.progress');
         Route::get('/invite', [MemberInvitationsController::class, 'show'])->name('studio.invite');
         Route::post('/invite', [MemberInvitationsController::class, 'store'])->middleware('throttle:5,1,studio-member-invite')->name('studio.invite.store');
         Route::get('/my-devices', [MemberDevicesController::class, 'show'])->name('studio.devices');

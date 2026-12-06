@@ -20,6 +20,7 @@ use App\Services\InvitationProgress;
 use App\Services\LibrarySearch;
 use App\Services\MemberDashboard;
 use App\Services\MemberHistory;
+use App\Services\MemberOnboarding;
 use App\Services\NavigationBadges;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
@@ -82,6 +83,7 @@ class StudioController
 
         return Inertia::render('MemberHome', $layout + [
             'membership' => $membership,
+            'onboardingPending' => app(MemberOnboarding::class)->pending($member),
             'warnings' => $dashboard->warnings($member, $serverAccounts, $membership),
             'stats' => $canWatch && $accounts->contains('status', 'active') ? Inertia::defer(fn () => $dashboard->stats($member), group: 'discover') : null,
             'fresh' => Inertia::defer(fn () => $dashboard->fresh($member), group: 'discover'),

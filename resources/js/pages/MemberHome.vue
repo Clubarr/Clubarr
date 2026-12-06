@@ -16,7 +16,7 @@ import { requestStatus } from '../support/requestStatus.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
-    accounts: Array, membership: Object, warnings: Array,
+    accounts: Array, membership: Object, warnings: Array, onboardingPending: Boolean,
     announcements: Array, maintenance: Array, readyRequests: Number, requestQuota: Object,
     recentRequests: Array, resume: Array, stats: Object, fresh: Array, upcoming: Array,
 });
@@ -100,7 +100,11 @@ const quotaText = computed(() => {
             </nav>
         </div>
 
-        <div v-if="notices.length || announcements.length || readyRequests" class="home-notices">
+        <div v-if="notices.length || announcements.length || readyRequests || onboardingPending" class="home-notices">
+            <MxNotice v-if="onboardingPending" tone="info" :title="t('Finish getting started')">
+                <p>{{ t('A few steps are left before you can watch everywhere you want.') }}</p>
+                <template #actions><Link class="mx-btn mx-btn-small mx-btn-primary" :href="urls.start">{{ t('Continue') }}</Link></template>
+            </MxNotice>
             <MxNotice v-for="notice in notices" :key="notice.key + (notice.params.server ?? '')" :tone="notice.tone" :title="notice.title">
                 <p v-if="notice.body">{{ notice.body }}</p>
                 <template v-if="notice.action" #actions>

@@ -106,6 +106,8 @@ class Redeemer
         // The link kept for a reminder is not needed any more.
         $invitation->forceFill(['reminder_link' => null])->save();
         $this->tellCreator($invitation, $user);
+        // Getting started shows the steps for the new servers, until the member has done them.
+        app(MemberOnboarding::class)->start($user);
         app(DiscordSync::class)->sync($user);
         // Their own user in Overseerr/Jellyseerr right away (on the queue: Seerr can be slow).
         if ($user->seerr_access && app(Requests::class)->enabled()) {

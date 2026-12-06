@@ -286,7 +286,7 @@ button.mx-title-card { padding: 0; border: 0; background: none; font: inherit; t
 .mx-step::after { content: ""; position: absolute; left: calc(1.125rem - 1px); top: 2.25rem; bottom: 0; width: 2px; background: var(--mx-line); }
 .mx-step:last-child::after { display: none; }
 .mx-step.is-current::before { border-color: var(--mx-accent); color: var(--mx-text); }
-.mx-step.is-done::before { content: "✓"; border-color: var(--mx-ok); background: var(--mx-ok); color: var(--mx-surface); }
+.mx-step.is-done::before { content: "✓" / ""; border-color: var(--mx-ok); background: var(--mx-ok); color: var(--mx-surface); }
 .mx-meter { display: grid; gap: .4rem; }
 .mx-meter-track { height: 8px; border-radius: 999px; background: var(--mx-sunken); overflow: hidden; }
 .mx-meter-track > span { display: block; height: 100%; border-radius: inherit; background: var(--mx-accent); transition: width .3s; }

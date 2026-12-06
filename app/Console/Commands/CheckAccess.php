@@ -15,10 +15,10 @@ use App\Services\MemberRequests;
 use App\Services\SelfService;
 use App\Services\SiteSettings;
 use App\Services\WebPush;
+use App\Support\InLocale;
 use App\Support\MemberNotifications;
 use Closure;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -96,7 +96,7 @@ class CheckAccess extends Command
      */
     private function tellElsewhere(User $user, DiscordSync $discord, Closure $subject, Closure $text): void
     {
-        [$subject, $text] = App::withLocale($user->preferredLocale() ?? App::getLocale(), fn () => [$subject(), $text()]);
+        [$subject, $text] = InLocale::run($user->preferredLocale(), fn () => [$subject(), $text()]);
         if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'discord')) {
             $discord->tell($user, $text);
         }
