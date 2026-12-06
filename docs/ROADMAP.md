@@ -58,7 +58,7 @@ work covers:
 Left for later: rewriting the older settings, mail and website pages on the
 new components; backups to cloud storage; a theme stored on the account.
 
-## 4. Member Experience — done on `feature/member-experience`
+## 4. Member Experience — done, released as v0.32.0-beta
 
 See [member-experience.md](audit/member-experience.md).
 

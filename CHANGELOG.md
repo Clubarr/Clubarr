@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.32.0-beta
 
 - Redesign the member area and the public pages (sign-in, invitation, apply, password reset, claim, waiting list): light and dark mode, the club's colour and font, consistent cards, statuses, empty states and dialogs, built for phones first. Admin pages are unchanged.
 - Show members their membership at a glance on the home page: days left, what to do next when something needs attention, continue watching, servers, requests and watch time.
