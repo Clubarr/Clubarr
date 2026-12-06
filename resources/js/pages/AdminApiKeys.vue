@@ -65,6 +65,7 @@ async function copyToken() {
                     <h3>{{ key.name }} <code>{{ key.hint }}…</code></h3>
                     <p class="muted">{{ key.canInvite ? 'Can create invitations' : 'Read only' }} · Last used {{ key.lastUsed ?? 'never' }}</p>
                     <p class="muted">Created {{ key.created }}<template v-if="key.creator"> by {{ key.creator }}</template></p>
+                    <p v-if="key.active === false" class="field-error">Not working: the admin who made it is no longer an active admin. Revoke it and make a new one.</p>
                 </div>
                 <button type="button" class="button secondary" :aria-label="'Revoke ' + key.name" @click="revoke(key)">Revoke</button>
             </article>

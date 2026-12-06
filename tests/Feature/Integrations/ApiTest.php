@@ -92,4 +92,30 @@ class ApiTest extends TestCase
         $this->actingAs($this->admin)->delete('/admin/api-keys/'.$key->id)->assertRedirect('/admin/api-keys');
         $this->getJson('/api/v1/status', ['Authorization' => 'Bearer '.$token])->assertUnauthorized();
     }
+
+    public function test_a_key_stops_working_when_the_admin_who_made_it_is_disabled_demoted_or_removed(): void
+    {
+        // An admin who leaves must not keep reading members (with their emails) through a key they copied.
+        $headers = function (): array {
+            [, $token] = ApiKey::issue('Leaving', true, $this->admin);
+
+            return ['Authorization' => 'Bearer '.$token];
+        };
+
+        $key = $headers();
+        $this->getJson('/api/v1/members', $key)->assertOk();
+        $this->admin->forceFill(['disabled_at' => now()])->save();
+        $this->getJson('/api/v1/members', $key)->assertUnauthorized();
+
+        $this->admin->forceFill(['disabled_at' => null, 'admin_role' => 'moderator'])->save();
+        $this->getJson('/api/v1/members', $key)->assertUnauthorized();
+
+        $this->admin->forceFill(['admin_role' => null, 'is_admin' => false])->save();
+        $this->getJson('/api/v1/members', $key)->assertUnauthorized();
+
+        $this->admin->forceFill(['is_admin' => true])->save();
+        $this->getJson('/api/v1/members', $key)->assertOk();
+        $this->admin->delete();
+        $this->getJson('/api/v1/members', $key)->assertUnauthorized();
+    }
 }

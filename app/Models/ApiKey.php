@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AdminRole;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -9,7 +10,9 @@ use Illuminate\Support\Str;
 
 /**
  * A key for the REST API. The key is shown once when made; only its hash
- * and its first characters (to tell keys apart) are stored.
+ * and its first characters (to tell keys apart) are stored. A key works only
+ * while the admin who made it is an active full admin: one who is disabled,
+ * made a moderator or a member, or removed takes their keys with them.
  *
  * @property int $id
  * @property string $name
@@ -57,6 +60,16 @@ class ApiKey extends Model
             return null;
         }
 
-        return self::where('token_hash', hash('sha256', $token))->first();
+        $key = self::with('creator')->where('token_hash', hash('sha256', $token))->first();
+
+        return $key !== null && $key->usable() ? $key : null;
+    }
+
+    /** Is the admin who made it still an active full admin? */
+    public function usable(): bool
+    {
+        $creator = $this->creator;
+
+        return $creator instanceof User && $creator->disabled_at === null && AdminRole::full($creator);
     }
 }
