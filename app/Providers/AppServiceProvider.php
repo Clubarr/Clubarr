@@ -13,9 +13,11 @@ use App\Services\SiteSettings;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -34,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // /up (the container's health check) fails when the database can't be read, not only when PHP runs.
+        Event::listen(DiagnosingHealth::class, fn () => DB::select('select 1'));
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
 
         $this->app->booted(function () {
