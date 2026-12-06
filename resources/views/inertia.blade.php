@@ -41,12 +41,12 @@
             --on-accent: {{ Theme::onAccentHex() }};
         }
     </style>
-    <script src="{{ asset('js/qrcode.js') }}" defer></script>
-    <script src="{{ asset('js/clubarr-share.js') }}" defer></script>
+    <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/qrcode.js') }}" defer></script>
+    <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/clubarr-share.js') }}" defer></script>
     @vite('resources/js/clubarr.js')
     {{ Theme::customCss() }}
     @inertiaHead
-    <script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})) }</script>
+    <script nonce="{{ Vite::cspNonce() }}">if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})) }</script>
 </head>
 <body>
     @if ($public)

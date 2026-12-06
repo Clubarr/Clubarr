@@ -15,7 +15,7 @@
         <p>{{ __('Signed in with Plex.') }}</p>
         <p><a href="{{ $back }}">{{ __('Back to :site', ['site' => $site]) }}</a></p>
     </main>
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (() => {
             const back = @js($back);
             if (window.opener && ! window.opener.closed) {
