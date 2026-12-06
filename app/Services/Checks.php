@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Middleware\SecureCookiesBehindProxies;
 use App\Models\AccessRequest;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
@@ -58,6 +59,10 @@ class Checks
         }
         if (! str_starts_with((string) config('app.url'), 'https://')) {
             $add('warn', __('Not on https'), __('APP_URL is :url. Behind a reverse proxy with https, set APP_URL and SESSION_SECURE_COOKIE=true.', ['url' => (string) config('app.url')]));
+        }
+        $proxy = Cache::get(SecureCookiesBehindProxies::UNTRUSTED);
+        if (is_array($proxy) && ($proxy['at'] ?? 0) > now()->subDay()->getTimestamp()) {
+            $add('warn', __('A reverse proxy is not trusted'), __('Requests come through a proxy at :ip, but TRUSTED_PROXIES does not name it. Clubarr then sees every visitor as the proxy (one rate limit for all) and https as http. Set TRUSTED_PROXIES to its IP or network.', ['ip' => (string) ($proxy['ip'] ?? '?')]));
         }
         if ($s->get('admin_2fa_required') === '0') {
             $add('warn', __('Admins may sign in without two-factor'), __('A stolen admin password is then enough.'), route('filament.admin.studio.settings', ['tab' => 'security']));
