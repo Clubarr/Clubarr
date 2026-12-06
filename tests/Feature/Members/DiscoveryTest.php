@@ -101,6 +101,15 @@ class DiscoveryTest extends TestCase
         $this->studio('/requests', 'MemberRequests')->assertJsonPath('props.discover', null);
     }
 
+    public function test_the_requests_page_shares_the_title_details_address(): void
+    {
+        $this->actingAs($this->anna);
+
+        // The page fills in the placeholders; the address must match the real route.
+        $url = $this->studio('/requests', 'MemberRequests')->json('props.titleUrl');
+        $this->assertSame(route('filament.app.studio.requests.title', ['type' => 'movie', 'id' => 603]), str_replace(['TITLE_TYPE', 'TITLE_ID'], ['movie', '603'], $url));
+    }
+
     private function seerr(): void
     {
         app(SiteSettings::class)->set(['seerr_url' => 'http://seerr.local', 'seerr_api_key' => 'sk']);

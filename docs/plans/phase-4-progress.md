@@ -35,9 +35,11 @@ Milestone 6 – Discovery and requests (in progress). Milestones 1–4 done and 
 - [x] Tests (Sonnet subagent, `848ade0`): `MemberTwoFactorTest` (18 tests: password and TOTP checks, no secret in props or audit, admin can't disable when required, recovery codes once, isolation, throttle), direct-Radarr title details, Danish request messages. No app bug found.
 - [x] Task 5.2b public pages on the member look (Sonnet subagent, `c46f022`): `PublicShell` in `.mx mx-public` with theme toggle; Join, PublicRegistration, SignIn, PasswordReset, ClaimAccount, WaitlistReturn on `mx-*` with `t()` and 98 Danish lines; added to the translations test. Setup and GuestConversation keep their texts inside the new shell.
 
+- [x] Visual check of the 5.2b public pages: sign-in, invitation and apply at 390 and 1440 px in light and dark (12 screenshots in Chromium): no console errors, no horizontal overflow, both themes readable.
+
 ## In progress
 
-- [ ] Visual check of the public and member pages (Playwright now available)
+- [ ] Task 6.2 requests page split, title details dialog, my-requests filters, quota summary (Sonnet subagent)
 
 ## Remaining
 
@@ -85,6 +87,7 @@ See D1–D7 in the plan.
 | 2026-12-06 `6d4c052` | local `php artisan test` / `npm test` / Pint / Larastan | 382 pass / 35 pass / clean / clean |
 | 2026-12-06 `4f6158a` | local `php artisan test` / `npm test` / Larastan | 392 pass / 35 pass / clean |
 | 2026-12-06 `848ade0` | local `php artisan test` / `npm test` / Pint / Larastan / build | 412 pass / 35 pass / clean / clean / ok |
+| 2026-12-06 `7b022ec` | CI run 47679125690 (PHP 8.3, 8.4, PostgreSQL 17, MariaDB 11, Larastan, Docker) | all green |
 
 ## Known bugs
 
@@ -111,4 +114,4 @@ See D1–D7 in the plan.
 
 ## Next step
 
-Visual check of the public pages from 5.2b (light/dark, 390 and 1440 px), then Task 6.2 (split `MemberRequests.vue` into DiscoverRails, SearchPanel, TitleDetail using `studio.requests.title`, MyRequests with status filter, QuotaSummary), then 7.1. Previously: Task 5.1: `App\Services\MemberOnboarding` (steps from real account state, `users.onboarding` {device, done[], completed_at}), `POST /get-started/progress`, tests in `tests/Feature/Members/MemberOnboardingTest.php`; then 5.2 (`MemberStart.vue` stepper, `Join.vue` and public pages on the member look). Review M4+M5 together.
+Verify Task 6.2 from the subagent (full suite, npm test, build, a browser look at /requests), then the M6 review, then Task 6.2 (split `MemberRequests.vue` into DiscoverRails, SearchPanel, TitleDetail using `studio.requests.title`, MyRequests with status filter, QuotaSummary), then 7.1. Previously: Task 5.1: `App\Services\MemberOnboarding` (steps from real account state, `users.onboarding` {device, done[], completed_at}), `POST /get-started/progress`, tests in `tests/Feature/Members/MemberOnboardingTest.php`; then 5.2 (`MemberStart.vue` stepper, `Join.vue` and public pages on the member look). Review M4+M5 together.

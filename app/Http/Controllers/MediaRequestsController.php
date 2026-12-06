@@ -64,6 +64,7 @@ class MediaRequestsController
             'enableOwnUrl' => ! $member->seerr_access && AdminRole::full($member) ? route('filament.admin.studio.members.requests', $member) : null,
             'ownAdminUrl' => AdminRole::full($member) ? route('filament.admin.studio.members.detail', $member).'#request-access' : null,
             'quoteUrl' => route('filament.app.studio.requests.quote'),
+            'titleUrl' => route('filament.app.studio.requests.title', ['type' => 'TITLE_TYPE', 'id' => 'TITLE_ID']),
             // Popular and coming titles (Phase 4); choosing one searches for it below.
             'discover' => $canRequest ? Inertia::defer(fn () => [
                 'popular' => app(Discovery::class)->popular($member), 'upcoming' => app(Discovery::class)->upcoming($member),

@@ -360,6 +360,7 @@ class Requests
 
         return [
             'key' => 'arr-'.$request->id, 'anchor' => 'request-'.$request->id, 'title' => $request->title, 'status' => $status,
+            'type' => $request->type, 'tmdb' => (int) $request->arr_title_id,
             'server' => $account?->mediaServer->name ?? $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
             'cost' => $request->cost, 'fulfilled' => $request->fulfilled_units, 'refund' => $request->refunded_units,
             'playable' => count($playable), 'episodes' => $episodes,
