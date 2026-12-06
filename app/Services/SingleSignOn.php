@@ -90,6 +90,28 @@ class SingleSignOn
     }
 
     /** Checks the answer and returns the Clubarr user who signed in; throws with a reason people can read. */
+    /** Session key: an SSO link waiting for the account's own sign-in (see finish() and linkPending()). */
+    public const LINK_PENDING = 'clubarr.sso_link';
+
+    /** Minutes the provider's sign-in waits for the account's own. */
+    public const LINK_MINUTES = 15;
+
+    /**
+     * After a sign-in with password (and two-factor code): links the SSO identity this browser brought
+     * moments ago, when it was for this very account and is still free.
+     */
+    public static function linkPending(User $user): void
+    {
+        $pending = session()->pull(self::LINK_PENDING);
+        if (! is_array($pending) || ($pending['user'] ?? null) !== $user->id || $user->oidc_sub !== null
+            || now()->getTimestamp() - (int) ($pending['at'] ?? 0) > self::LINK_MINUTES * 60
+            || User::where('oidc_sub', (string) ($pending['sub'] ?? ''))->exists()) {
+            return;
+        }
+        $user->forceFill(['oidc_sub' => (string) $pending['sub']])->save();
+        Audit::log('auth.sso_linked', $user, [], $user->id);
+    }
+
     public function finish(?string $state, ?string $code): User
     {
         $saved = session()->pull('sso');
@@ -115,6 +137,15 @@ class SingleSignOn
         $user = User::where('oidc_sub', $sub)->first();
         if ($user === null && $email !== '' && ($info['email_verified'] ?? false) === true) {
             $user = User::where('email', $email)->whereNull('oidc_sub')->first();
+            // An admin, or anyone with Clubarr's own two-factor sign-in, is not linked on the provider's
+            // word alone: whoever controls that email at the provider would get in without Clubarr's
+            // second factor. They sign in with their password (and code) once; then it is linked.
+            if ($user !== null && ($user->is_admin || filled($user->app_authentication_secret))) {
+                session()->put(self::LINK_PENDING, ['user' => $user->id, 'sub' => $sub, 'at' => now()->getTimestamp()]);
+                Audit::log('auth.sso_link_pending', $user, [], null);
+
+                throw new RuntimeException(__('Sign in with your password (and two-factor code) once to connect single sign-on to this account. After that, single sign-on works by itself.'));
+            }
             $user?->forceFill(['oidc_sub' => $sub])->save();
         }
         if ($user === null) {

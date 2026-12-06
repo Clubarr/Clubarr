@@ -45,15 +45,65 @@ class SingleSignOnTest extends TestCase
         return $this->get('/sso/callback?'.http_build_query(['state' => $state ?? $query['state'], 'code' => 'the-code']));
     }
 
-    public function test_an_admin_signs_in_by_verified_email_and_is_linked(): void
+    public function test_an_admin_is_linked_by_verified_email_only_after_signing_in_with_their_password_once(): void
     {
+        // Was: linked and signed in on the provider's word alone, skipping Clubarr's two-factor sign-in.
+        // Whoever controlled that email at the provider would have been an admin.
         $this->provider(['sub' => 'abc', 'email' => 'Admin@Example.com', 'email_verified' => true]);
 
-        $this->signIn()->assertRedirect(url('/admin'));
+        $this->signIn()->assertRedirect();
+        $this->assertGuest();
+        $this->assertNull($this->admin->fresh()->oidc_sub);
 
+        // The admin's own sign-in in the same browser links it.
+        $this->post('/admin/login', ['email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
         $this->assertSame($this->admin->id, Auth::id());
         $this->assertSame('abc', $this->admin->fresh()->oidc_sub);
+        Auth::logout();
+
+        // From then on single sign-on works by itself.
+        $this->signIn()->assertRedirect(url('/admin'));
+        $this->assertSame($this->admin->id, Auth::id());
         Http::assertSent(fn ($r) => $r->url() === 'https://auth.example.com/token' && $r['client_secret'] === 'shh' && isset($r['code_verifier']));
+    }
+
+    public function test_a_waiting_link_is_only_for_that_account_and_only_for_a_while(): void
+    {
+        $other = new User(['name' => 'Other admin', 'email' => 'other@example.com', 'password' => 'Admin-pass-1234']);
+        $other->is_admin = true;
+        $other->save();
+        $this->provider(['sub' => 'abc', 'email' => 'admin@example.com', 'email_verified' => true]);
+
+        $this->signIn();
+        $this->post('/admin/login', ['email' => 'other@example.com', 'password' => 'Admin-pass-1234']);
+        $this->assertSame($other->id, Auth::id());
+        $this->assertNull($other->fresh()->oidc_sub);
+        $this->assertNull($this->admin->fresh()->oidc_sub);
+        Auth::logout();
+
+        $this->signIn();
+        $this->travel(SingleSignOn::LINK_MINUTES + 1)->minutes();
+        $this->post('/admin/login', ['email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
+        $this->assertSame($this->admin->id, Auth::id());
+        $this->assertNull($this->admin->fresh()->oidc_sub);
+    }
+
+    public function test_a_member_is_linked_by_verified_email_unless_they_use_two_factor_sign_in(): void
+    {
+        app(SiteSettings::class)->set(['oidc_members' => '1']);
+        $anna = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
+        $this->provider(['sub' => 'anna-sub', 'email' => 'anna@example.com', 'email_verified' => true]);
+        $this->signIn()->assertRedirect(url('/'));
+        $this->assertSame('anna-sub', $anna->fresh()->oidc_sub);
+        Auth::logout();
+
+        $ben = User::create(['name' => 'Ben', 'email' => 'ben@example.com', 'password' => 'Member-pass-1']);
+        $ben->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXP'])->save();
+        Http::swap(new Factory);
+        $this->provider(['sub' => 'ben-sub', 'email' => 'ben@example.com', 'email_verified' => true]);
+        $this->signIn();
+        $this->assertGuest();
+        $this->assertNull($ben->fresh()->oidc_sub);
     }
 
     public function test_a_wrong_state_unverified_email_or_unknown_person_gets_nowhere(): void
