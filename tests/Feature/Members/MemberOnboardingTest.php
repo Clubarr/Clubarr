@@ -150,4 +150,34 @@ class MemberOnboardingTest extends TestCase
         $this->assertSame('tv', $member->fresh()->onboarding['device']);
         $this->assertNull($bob->fresh()->onboarding['device'] ?? null);
     }
+
+    public function test_the_prompt_ends_when_the_real_state_finishes_it_without_another_click(): void
+    {
+        // Steps ticked while the Plex invitation still waited; then the member accepted it on plex.tv.
+        $member = $this->member([[$this->jellyfin, AccountStatus::Active], [$this->plex, AccountStatus::Pending]],
+            ['device' => 'tv', 'done' => ['app', 'signin', 'watch'], 'completed_at' => null]);
+        $this->assertTrue(app(MemberOnboarding::class)->pending($member));
+
+        ServerAccount::where('media_server_id', $this->plex->id)->update(['status' => AccountStatus::Active]);
+        $this->assertFalse(app(MemberOnboarding::class)->pending($member->fresh()));
+    }
+
+    public function test_a_member_without_accounts_is_not_asked_to_set_up(): void
+    {
+        // Invited (steps started), then the access ended and the accounts went: the home page explains the expiry instead.
+        $member = $this->member([], ['device' => null, 'done' => [], 'completed_at' => null]);
+        $this->assertFalse(app(MemberOnboarding::class)->pending($member));
+    }
+
+    public function test_a_claim_link_from_the_server_is_only_shown_when_it_is_http(): void
+    {
+        $member = $this->member([[$this->jellyfin, AccountStatus::Pending]]);
+        $account = ServerAccount::where('user_id', $member->id)->firstOrFail();
+        $account->forceFill(['claim_url' => 'javascript:alert(1)'])->save(); // encrypted like every claim link
+        $this->actingAs($member);
+        $this->studio('/get-started', 'MemberStart')->assertJsonPath('props.onboarding.accounts.0.claimUrl', null);
+
+        $account->forceFill(['claim_url' => 'https://silo.example.com/claim/abc'])->save();
+        $this->studio('/get-started', 'MemberStart')->assertJsonPath('props.onboarding.accounts.0.claimUrl', 'https://silo.example.com/claim/abc');
+    }
 }

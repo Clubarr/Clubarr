@@ -170,4 +170,30 @@ class DiscoveryTest extends TestCase
 
         $this->assertNull($this->actingAs($this->anna)->getJson('/requests/title/movie/5')->assertOk()->json('title.poster'));
     }
+
+    public function test_declined_and_cancelled_requests_do_not_make_a_title_popular(): void
+    {
+        $this->requested($this->anna, 'movie', 1, 'Arrival');
+        $this->requested($this->anna, 'movie', 5, 'Declined One');
+        $this->requested($this->anna, 'movie', 6, 'Cancelled One');
+        MediaRequest::where('tmdb_id', 5)->update(['status' => 'declined']);
+        MediaRequest::where('tmdb_id', 6)->update(['status' => 'cancelled']);
+
+        $this->assertSame(['Arrival'], array_column(app(Discovery::class)->popular($this->anna)['items'], 'title'));
+    }
+
+    public function test_a_failing_seerr_is_not_asked_again_on_every_page_load(): void
+    {
+        app(SiteSettings::class)->set(['seerr_url' => 'http://seerr.local', 'seerr_api_key' => 'sk']);
+        Http::fake(['seerr.local/*' => Http::response('down', 500)]);
+
+        app(Discovery::class)->popular($this->anna);
+        $calls = count(Http::recorded());
+        app(Discovery::class)->popular($this->anna);
+        $this->assertSame($calls, count(Http::recorded()), 'the failure is remembered for a minute');
+
+        $this->travel(61)->seconds();
+        app(Discovery::class)->popular($this->anna);
+        $this->assertGreaterThan($calls, count(Http::recorded()));
+    }
 }

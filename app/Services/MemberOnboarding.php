@@ -7,6 +7,7 @@ use App\Enums\ServerType;
 use App\Models\ServerAccount;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Getting started (Phase 4): from a used invitation to watching. The steps
@@ -43,14 +44,33 @@ class MemberOnboarding
         if ($state === null) {
             return $member->serverAccounts()->where('status', AccountStatus::Pending)->exists();
         }
+        if (($state['completed_at'] ?? null) !== null) {
+            return false;
+        }
+        // No server accounts (access ended, paused or removed): nothing to set up; the home page says why.
+        if ($this->accounts($member, null)->isEmpty()) {
+            return false;
+        }
 
-        return ($state['completed_at'] ?? null) === null;
+        // Done by the real state too: a Plex invitation accepted after the steps were ticked.
+        return ! $this->finished($member, $state);
     }
 
     /**
      * @param  array{device?: string|null, done?: list<string>}  $input  already validated
      */
     public function record(User $member, array $input): void
+    {
+        // Two quick clicks (a "Watch" link and a button) must not overwrite each other's tick.
+        DB::transaction(function () use ($member, $input) {
+            $fresh = User::query()->lockForUpdate()->findOrFail($member->id, ['id', 'onboarding']);
+            $member->onboarding = $fresh->onboarding;
+            $this->apply($member, $input);
+        });
+    }
+
+    /** @param array{device?: string|null, done?: list<string>} $input */
+    private function apply(User $member, array $input): void
     {
         $state = $member->onboarding ?? ['device' => null, 'done' => [], 'completed_at' => null];
         if (array_key_exists('device', $input)) {
@@ -107,7 +127,8 @@ class MemberOnboarding
             'type' => $server->type->label(),
             'kind' => $server->type->value,
             'ready' => $account->status === AccountStatus::Active,
-            'claimUrl' => $account->status === AccountStatus::Pending ? $account->claim_url : null,
+            // The claim link comes from the server's answer (Silo): only an http(s) address is ever a link.
+            'claimUrl' => $account->status === AccountStatus::Pending && preg_match('#^https?://#i', (string) $account->claim_url) === 1 ? $account->claim_url : null,
             'username' => $account->remote_username,
             'address' => $server->type === ServerType::Plex ? null : $server->openUrl(),
             'watchUrl' => $account->status === AccountStatus::Active ? $server->watchUrl() : null,

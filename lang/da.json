@@ -655,6 +655,7 @@
     "The old link stops working, and you get a new one to copy.": "Det gamle link holder op med at virke, og du får et nyt at kopiere.",
     "The one you chose": "Den, du valgte",
     "The password could not be changed right now. Please try again later.": "Adgangskoden kunne ikke ændres lige nu. Prøv igen senere.",
+    "The request catalogue is currently unavailable. Try again in a moment.": "Forespørgselskataloget er ikke tilgængeligt lige nu. Prøv igen om lidt.",
     "The server is removed from Clubarr, with its invitations' access to it. Users on the server itself are not removed.": "Serveren fjernes fra Clubarr, sammen med invitationernes adgang til den. Brugere på selve serveren fjernes ikke.",
     "The user name \":name\" is taken on :server. Choose another.": "Brugernavnet \":name\" er optaget på :server. Vælg et andet.",
     "Their users are removed from the servers (Plex: the share), and their Clubarr account is deleted. This can't be undone.": "Deres brugere fjernes fra serverne (Plex: delingen), og deres Clubarr-konto slettes. Det kan ikke fortrydes.",

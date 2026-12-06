@@ -29,11 +29,17 @@ class Discovery
     {
         if ($this->requests->usesSeerr()) {
             $seerr = Seerr::fromSettings();
-            try {
-                $items = $seerr === null ? [] : Cache::remember('clubarr:discover:trending', 1800, fn () => $seerr->trending());
-            } catch (Throwable $e) {
-                report($e);
-                $items = [];
+            $items = Cache::get('clubarr:discover:trending');
+            if (! is_array($items)) {
+                try {
+                    $items = $seerr === null ? [] : $seerr->trending();
+                    Cache::put('clubarr:discover:trending', $items, 1800);
+                } catch (Throwable $e) {
+                    // Remember the failure for a minute: the next page loads don't each wait for Seerr's timeout.
+                    report($e);
+                    $items = [];
+                    Cache::put('clubarr:discover:trending', $items, 60);
+                }
             }
             if ($items !== []) {
                 return ['source' => 'seerr', 'items' => array_map(fn (array $item) => [
@@ -58,6 +64,8 @@ class Discovery
     {
         return Cache::remember('clubarr:discover:club', 900, fn () => MediaRequest::query()
             ->where('created_at', '>=', now()->subDays(self::CLUB_DAYS))
+            // What the club wants: a request the admin declined, or the member cancelled, says nothing about that.
+            ->whereNotIn('status', ['declined', 'cancelled'])
             ->select('type', 'tmdb_id', DB::raw('MAX(title) as title'), DB::raw('COUNT(DISTINCT user_id) as members'))
             ->groupBy('type', 'tmdb_id')
             ->orderByDesc('members')->orderBy('title')
