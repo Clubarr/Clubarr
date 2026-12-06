@@ -46,6 +46,10 @@ class QueueTest extends TestCase
         $this->assertSame(QueueNames::BULK, (new SendAnnouncement(1))->queue);
         $this->assertSame(QueueNames::BULK, (new SendNewsletter(1))->queue);
         $this->assertSame(QueueNames::CRITICAL, (new SendAdminAlert('x'))->queue);
+        // An alert changes nothing, so it may be tried again: with growing waits.
+        $alert = new SendAdminAlert('x');
+        $this->assertSame(4, $alert->tries);
+        $this->assertSame([30, 120, 600], $alert->backoff);
         $this->assertSame(QueueNames::CRITICAL, (new PasswordResetLink('token', 'https://club.example.com/reset'))->queue);
     }
 }

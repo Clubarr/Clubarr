@@ -20,6 +20,7 @@ use App\MediaServers\ServerHttp;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -313,7 +314,18 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
 
     public function createUser(string $username, string $password, ?array $libraryIds): RemoteUser
     {
-        $id = $this->newUser($username, $password);
+        // Who has this name before: a "make the user" that times out may still have made it on the server.
+        $before = $this->idsNamed($username);
+        try {
+            $id = $this->newUser($username, $password);
+        } catch (MediaServerException $e) {
+            // No status: no answer at all (refused, dropped, timed out). The server may have made it anyway.
+            if ($e->status === null && $before !== null) {
+                $this->removeHalfMade($username, $before);
+            }
+
+            throw $e;
+        }
         try {
             $policy = $this->policy($id);
             $policy['IsAdministrator'] = false;
@@ -331,6 +343,43 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         }
 
         return new RemoteUser($id, $username);
+    }
+
+    /**
+     * Ids of the users with this name now (case does not matter, as on the server); null when the list
+     * can't be read, and then nothing is ever removed afterwards (a user can't be shown to be new).
+     *
+     * @return list<string>|null
+     */
+    private function idsNamed(string $username): ?array
+    {
+        try {
+            return array_values(array_map(fn (RemoteUser $user) => $user->id,
+                array_filter($this->users(), fn (RemoteUser $user) => mb_strtolower($user->username) === mb_strtolower($username))));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * After "make the user" failed without an answer (connection dropped, timed out): a user with this name
+     * that was not there before was made by that call, with the server's default access and no password
+     * Clubarr knows. It is removed, so nothing is left behind and the name is free to try again.
+     *
+     * @param  list<string>  $before
+     */
+    private function removeHalfMade(string $username, array $before): void
+    {
+        try {
+            foreach ($this->users() as $user) {
+                if (mb_strtolower($user->username) === mb_strtolower($username) && ! in_array($user->id, $before, true) && ! $user->isAdmin) {
+                    $this->http->send('DELETE', '/Users/'.rawurlencode($user->id));
+                    Log::warning('Clubarr: '.$this->server->name.': removed user "'.$username.'", made by a call that got no answer.');
+                }
+            }
+        } catch (Throwable $e) {
+            Log::warning('Clubarr: '.$this->server->name.': could not check for a half-made user "'.$username.'": '.class_basename($e));
+        }
     }
 
     public function setPassword(string $remoteId, string $password): void
