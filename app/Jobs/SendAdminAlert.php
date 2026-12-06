@@ -17,7 +17,10 @@ class SendAdminAlert implements ShouldQueue
 
     public int $backoff = 30;
 
-    public function __construct(public string $text, public string $channel = 'discord') {}
+    public function __construct(public string $text, public string $channel = 'discord')
+    {
+        $this->onQueue(QueueNames::CRITICAL);
+    }
 
     public function handle(): void
     {

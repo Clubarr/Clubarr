@@ -2,6 +2,11 @@
 
 namespace Tests\Feature\Runtime;
 
+use App\Jobs\QueueNames;
+use App\Jobs\SendAdminAlert;
+use App\Jobs\SendAnnouncement;
+use App\Jobs\SendNewsletter;
+use App\Notifications\PasswordResetLink;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use ReflectionClass;
 use Tests\TestCase;
@@ -22,5 +27,25 @@ class QueueTest extends TestCase
             $timeout = (int) ($reflection->getProperty('timeout')->getDefaultValue() ?? 60);
             $this->assertGreaterThan($timeout, $retryAfter, $class.' may run '.$timeout.' s; retry_after is '.$retryAfter.' s.');
         }
+    }
+
+    public function test_the_container_works_every_queue_and_critical_work_never_waits_behind_bulk(): void
+    {
+        $config = (string) file_get_contents(base_path('docker/supervisord.conf'));
+        preg_match_all('/queue:work --queue=([a-z,]+)/', $config, $workers);
+        $this->assertCount(2, $workers[1], 'two queue workers');
+        $this->assertEqualsCanonicalizing(QueueNames::all(), array_merge(...array_map(fn ($list) => explode(',', $list), $workers[1])));
+        foreach ($workers[1] as $list) {
+            $queues = explode(',', $list);
+            $this->assertFalse(in_array(QueueNames::BULK, $queues, true) && in_array(QueueNames::CRITICAL, $queues, true), 'bulk and critical share a worker');
+        }
+    }
+
+    public function test_jobs_go_on_the_right_queue(): void
+    {
+        $this->assertSame(QueueNames::BULK, (new SendAnnouncement(1))->queue);
+        $this->assertSame(QueueNames::BULK, (new SendNewsletter(1))->queue);
+        $this->assertSame(QueueNames::CRITICAL, (new SendAdminAlert('x'))->queue);
+        $this->assertSame(QueueNames::CRITICAL, (new PasswordResetLink('token', 'https://club.example.com/reset'))->queue);
     }
 }

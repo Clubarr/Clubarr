@@ -29,7 +29,10 @@ class SendNewsletter implements ShouldQueue
 
     public int $timeout = 1800;
 
-    public function __construct(public int $newsletterId) {}
+    public function __construct(public int $newsletterId)
+    {
+        $this->onQueue(QueueNames::BULK);
+    }
 
     /** @return Builder<User> */
     public static function recipients(): Builder
