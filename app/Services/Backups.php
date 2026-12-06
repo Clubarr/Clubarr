@@ -98,6 +98,15 @@ class Backups
         return $name;
     }
 
+    /** Before the container migrates to a new version: a copy named for it. Returns its file name. */
+    public function beforeUpdate(): string
+    {
+        $name = 'clubarr-before-update-'.preg_replace('/[^0-9A-Za-z.-]/', '', (string) config('clubarr.version')).'-'.now()->format('Y-m-d-His').'.sqlite';
+        $this->snapshot(self::directory().'/'.$name);
+
+        return $name;
+    }
+
     /** The download: database and key, encrypted with the password. */
     public function export(string $password): string
     {
