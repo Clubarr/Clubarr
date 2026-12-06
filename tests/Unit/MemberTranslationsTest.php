@@ -47,6 +47,7 @@ class MemberTranslationsTest extends TestCase
         'app/Services/Tickets.php',
         'app/Services/Watching.php',
         'app/Services/Wishes.php',
+        'app/Support/AccountSummary.php',
     ];
 
     /** @return array<string, string> text => file */

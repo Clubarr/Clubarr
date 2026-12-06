@@ -166,6 +166,8 @@ img.mx-brand-mark { background: transparent; }
 .mx-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .mx-list > li { display: flex; align-items: center; gap: .9rem; min-width: 0; padding: .85rem 0; border-top: 1px solid var(--mx-line); }
 .mx-list > li:first-child { border-top: 0; }
+/* A list that is also a card keeps the card's side padding (.mx-list comes later and resets it). */
+.mx-card.mx-list { padding-block: .25rem; padding-inline: clamp(1rem, 2.4vw, 1.4rem); }
 .mx-list-main { display: grid; flex: 1; min-width: 0; gap: .1rem; }
 .mx-list-main strong, .mx-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-facts { display: grid; gap: .75rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); margin: 0; }
