@@ -62,6 +62,12 @@ jobs:
           php artisan key:generate
           php artisan test
 
+      - name: SQLite under load (12 processes, Clubarr's settings, no failed operation)
+        if: matrix.php == '8.4'
+        run: |
+          php tests/Load/sqlite-load.php "$RUNNER_TEMP/load.sqlite" delete 12 5 || true
+          php tests/Load/sqlite-load.php "$RUNNER_TEMP/load.sqlite" wal 12 10
+
   static-analysis:
     runs-on: ubuntu-latest
     name: Static analysis (Larastan)
