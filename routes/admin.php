@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminAnnouncementsController;
 use App\Http\Controllers\AdminAuditController;
 use App\Http\Controllers\AdminCommunityController;
 use App\Http\Controllers\AdminDecisionsController;
+use App\Http\Controllers\AdminHealthController;
 use App\Http\Controllers\AdminInvitationController;
 use App\Http\Controllers\AdminMailController;
 use App\Http\Controllers\AdminManagementController;
@@ -50,6 +51,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
 
         Route::middleware(RequireAdminTwoFactor::class)->group(function () {
             Route::get('/', [StudioController::class, 'overview'])->name('studio.overview');
+            Route::get('/system/health', AdminHealthController::class)->middleware('throttle:30,1,admin-health')->name('studio.health');
             Route::get('/navigation/updates', [StudioController::class, 'navigation'])->middleware('throttle:30,1,admin-navigation')->name('studio.navigation');
             Route::redirect('/overview', '/admin');
             Route::redirect('/overview/members', '/admin/users');

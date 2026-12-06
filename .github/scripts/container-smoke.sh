@@ -59,6 +59,12 @@ done
 mode="$(docker exec -u clubarr clubarr-new php -r 'echo (new PDO("sqlite:/config/clubarr.sqlite"))->query("PRAGMA journal_mode")->fetchColumn();')"
 [ "$mode" = "wal" ] || fail "SQLite journal mode is $mode, not wal"
 docker exec clubarr-new php -v | head -n 1
+# System health sees both queue workers and the scheduler running (the scheduler's first task can take a minute).
+for _ in $(seq 1 30); do
+    artisan clubarr-new clubarr:health >/dev/null 2>&1 && break
+    sleep 3
+done
+artisan clubarr-new clubarr:health || fail "clubarr:health reports a failing part"
 
 echo "== 3. Graceful stop within 30 s"
 start="$(date +%s)"
