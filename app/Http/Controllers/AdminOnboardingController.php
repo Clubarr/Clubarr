@@ -11,6 +11,7 @@ use App\Services\Audit;
 use App\Services\GroupRules;
 use App\Services\WizardSteps;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ final class AdminOnboardingController
 {
     public function groups(Request $request): Response
     {
-        $admin = $this->admin($request);
+        $admin = $this->admin($request, Permission::MEMBERS_GROUPS);
 
         return Inertia::render('AdminOnboarding', StudioLayout::for($admin, 'member-groups') + [
             'records' => MemberGroup::withCount('users')->orderBy('name')->paginate(20)
@@ -39,7 +40,7 @@ final class AdminOnboardingController
 
     public function saveGroup(Request $request, GroupRules $rules, ?MemberGroup $group = null): RedirectResponse
     {
-        $this->admin($request);
+        $this->admin($request, Permission::MEMBERS_GROUPS);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60', Rule::unique('member_groups')->ignore($group?->id)],
             'color' => ['required', Rule::in(MemberGroup::COLORS)],
@@ -60,7 +61,7 @@ final class AdminOnboardingController
 
     public function removeGroup(Request $request, MemberGroup $group): RedirectResponse
     {
-        $this->admin($request);
+        $this->admin($request, Permission::MEMBERS_GROUPS);
         $group->delete();
         Audit::log('group.deleted', null, ['name' => $group->name]);
 
@@ -204,10 +205,10 @@ final class AdminOnboardingController
         return $this->done(__('Ready-made steps added.'));
     }
 
-    private function admin(Request $request): User
+    private function admin(Request $request, string $permission = Permission::SETTINGS): User
     {
         $admin = $request->user();
-        abort_unless($admin instanceof User && AdminRole::full($admin), 403);
+        abort_unless($admin instanceof User && AdminRole::can($admin, $permission), 403);
 
         return $admin;
     }

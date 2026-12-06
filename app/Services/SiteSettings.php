@@ -181,6 +181,12 @@ class SiteSettings
         'oidc_members' => '0',
         // Ask GitHub once a day for a newer Clubarr ('1') or not ('0').
         'update_check' => '1',
+        // Scheduled backups (Backups): off | 6h | 12h | daily | weekly, the time of day (daily, weekly), how many to keep,
+        // and a second folder (a mounted share) that gets a copy of each, with the same number kept.
+        'backup_schedule' => 'daily',
+        'backup_time' => '03:41',
+        'backup_keep' => '7',
+        'backup_mirror_path' => '',
     ];
 
     private ?array $values = null;

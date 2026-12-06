@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\AccessManager;
 use App\Services\Audit;
 use App\Services\InactivityAutomation;
+use App\Services\Jobs\JobHistory;
 use App\Services\Retention;
 use App\Services\SiteSettings;
 use Illuminate\Console\Command;
@@ -43,6 +44,7 @@ class Housekeeping extends Command
             $this->info("Cleaned up {$removed}.");
         }
 
+        JobHistory::prune();
         $cleaned = app(Retention::class)->run();
         if ($cleaned !== []) {
             $this->info('Old data removed: '.json_encode($cleaned).'.');

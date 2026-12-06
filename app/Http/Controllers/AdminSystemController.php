@@ -10,6 +10,7 @@ use App\Services\AlertChannels;
 use App\Services\Audit;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -112,7 +113,7 @@ final class AdminSystemController
 
     public function discord(Request $request, SiteSettings $settings): Response
     {
-        return Inertia::render('AdminDiscordSettings', StudioLayout::for($this->admin($request), 'integrations') + [
+        return Inertia::render('AdminDiscordSettings', StudioLayout::for($this->admin($request, Permission::INTEGRATIONS), 'integrations') + [
             'fields' => $this->fields(self::DISCORD_FIELDS, $settings),
             'redirectUrl' => Discord::redirectUrl(),
             'commandsUrl' => url('/api/discord/interactions'),
@@ -122,7 +123,7 @@ final class AdminSystemController
 
     public function saveDiscord(Request $request, SiteSettings $settings): RedirectResponse
     {
-        $this->admin($request);
+        $this->admin($request, Permission::INTEGRATIONS);
         $data = $request->validate($this->rules(self::DISCORD_FIELDS) + ['action' => ['required', Rule::in(['save', 'test', 'register'])]]);
         $this->store($settings, array_intersect_key($data, self::DISCORD_FIELDS));
         $notice = __('Discord settings saved.');
@@ -149,7 +150,7 @@ final class AdminSystemController
 
     public function apiKeys(Request $request): Response
     {
-        $admin = $this->admin($request);
+        $admin = $this->admin($request, Permission::SETTINGS);
 
         return Inertia::render('AdminApiKeys', StudioLayout::for($admin, 'api-keys') + [
             'keys' => ApiKey::with('creator:id,name,is_admin,admin_role,disabled_at')->latest('id')->get()->map(fn (ApiKey $key) => [
@@ -165,7 +166,7 @@ final class AdminSystemController
 
     public function issueKey(Request $request): RedirectResponse
     {
-        $admin = $this->admin($request);
+        $admin = $this->admin($request, Permission::SETTINGS);
         $data = $request->validate(['name' => ['required', 'string', 'max:60'], 'can_invite' => ['required', 'boolean']]);
         [$key, $token] = ApiKey::issue($data['name'], (bool) $data['can_invite'], $admin);
         Audit::log('api.key_created', $key, ['name' => $key->name, 'can_invite' => $key->can_invite]);
@@ -176,7 +177,7 @@ final class AdminSystemController
 
     public function revokeKey(Request $request, ApiKey $key): RedirectResponse
     {
-        $this->admin($request);
+        $this->admin($request, Permission::SETTINGS);
         $key->delete();
         Audit::log('api.key_revoked', null, ['name' => $key->name]);
         Inertia::flash('notice', __('API key revoked.'));
@@ -209,10 +210,10 @@ final class AdminSystemController
         Audit::log('settings.saved', null, ['keys' => array_keys($values)]);
     }
 
-    private function admin(Request $request): User
+    private function admin(Request $request, string $permission = Permission::SETTINGS): User
     {
         $admin = $request->user();
-        abort_unless($admin instanceof User && AdminRole::full($admin), 403);
+        abort_unless($admin instanceof User && AdminRole::can($admin, $permission), 403);
 
         return $admin;
     }

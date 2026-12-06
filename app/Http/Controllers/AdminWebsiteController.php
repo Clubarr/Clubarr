@@ -13,6 +13,7 @@ use App\Services\SiteImages;
 use App\Services\SiteSettings;
 use App\Services\Theme;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -302,10 +303,10 @@ final class AdminWebsiteController
         ]);
     }
 
-    private function admin(Request $request): User
+    private function admin(Request $request, string $permission = Permission::WEBSITE): User
     {
         $admin = $request->user();
-        abort_unless($admin instanceof User && AdminRole::full($admin), 403);
+        abort_unless($admin instanceof User && AdminRole::can($admin, $permission), 403);
 
         return $admin;
     }

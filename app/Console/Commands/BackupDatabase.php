@@ -8,7 +8,11 @@ use Illuminate\Database\Migrations\Migrator;
 use Throwable;
 
 /**
- * Nightly: a copy of the database in /config/backups (the newest 7 are kept).
+ * A copy of the database in /config/backups (the newest 7 are kept, or as
+ * set under Backups), and in the second folder when one is set.
+ *
+ * --scheduled: run every ten minutes by the scheduler; makes a copy only
+ * when the schedule under Backups (daily at 03:41 unless changed) says so.
  *
  * --before-update: run by the container before it migrates. Only when there
  * are migrations to run, a copy named clubarr-before-update-… is made first,
@@ -17,7 +21,7 @@ use Throwable;
  */
 class BackupDatabase extends Command
 {
-    protected $signature = 'clubarr:backup {--before-update : Only when migrations are waiting, and named for the update}';
+    protected $signature = 'clubarr:backup {--before-update : Only when migrations are waiting, and named for the update} {--scheduled : Only when the schedule under Backups says one is due}';
 
     protected $description = 'Copy the database to the backups folder';
 
@@ -26,6 +30,9 @@ class BackupDatabase extends Command
         if (! Backups::supported()) {
             $this->warn('Not SQLite: back up the database with its own tools.');
 
+            return self::SUCCESS;
+        }
+        if ($this->option('scheduled') && ! Backups::due()) {
             return self::SUCCESS;
         }
         if (! $this->option('before-update')) {

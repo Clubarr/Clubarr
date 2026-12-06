@@ -78,7 +78,7 @@ final class AdminTicketController
                 ...$ticket->only(['subject', 'status', 'category', 'priority', 'assigned_to']),
                 'who' => $ticket->who(), 'email' => $ticket->email(), 'server' => $ticket->mediaServer?->name,
                 'personUrl' => $ticket->user !== null
-                    ? (AdminRole::full($admin) || ! $ticket->user->is_admin ? route('filament.admin.studio.members.detail', $ticket->user) : null)
+                    ? (AdminRole::mayHandle($admin, $ticket->user, false) ? route('filament.admin.studio.members.detail', $ticket->user) : null)
                     : ($ticket->access_request_id !== null ? route('filament.admin.studio.applications', ['application_id' => $ticket->access_request_id]) : null),
                 'personLabel' => $ticket->user !== null ? __('View member') : __('View application'),
             ],

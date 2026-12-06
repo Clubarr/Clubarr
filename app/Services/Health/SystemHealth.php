@@ -5,6 +5,8 @@ namespace App\Services\Health;
 use App\Jobs\QueueNames;
 use App\Models\MediaServer;
 use App\Services\Backups;
+use App\Services\SiteSettings;
+use App\Services\UpdateCheck;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -20,6 +22,9 @@ use Throwable;
  * The shape (schema 1) is stable: clubarr:health prints it, admins read it
  * at /admin/system/health, the API gives a summary at /api/v1/health, and
  * Phase 3's Admin Control Center is built on it. Nothing secret is in it.
+ * Phase 3 added, without changing anything that was there: the "disk"
+ * component, "update" (the newest release known), and the backup schedule
+ * and second folder under "backups". Readers ignore what they don't know.
  */
 final class SystemHealth
 {
@@ -43,6 +48,7 @@ final class SystemHealth
             'media_servers' => $this->safely(fn () => $this->mediaServers()),
             'integrations' => $this->safely(fn () => $this->integrations()),
             'backups' => $this->safely(fn () => $this->backups()),
+            'disk' => $this->safely(fn () => $this->disk()),
         ];
         $worst = 'ok';
         foreach ($components as $name => $part) {
@@ -50,7 +56,8 @@ final class SystemHealth
             $worst = self::ORDER[$status] > self::ORDER[$worst] ? $status : $worst;
         }
 
-        return ['schema' => self::SCHEMA, 'status' => $worst, 'version' => (string) config('clubarr.version'), 'checked_at' => now()->toIso8601String(), 'components' => $components];
+        return ['schema' => self::SCHEMA, 'status' => $worst, 'version' => (string) config('clubarr.version'), 'checked_at' => now()->toIso8601String(),
+            'update' => $this->update(), 'components' => $components];
     }
 
     /** @return array<string, mixed> */
@@ -149,7 +156,40 @@ final class SystemHealth
 
         return ['status' => $age !== null && $age <= 48 * 3600 ? 'ok' : 'warn', 'newest_at' => $this->time($newest), 'age_hours' => $age === null ? null : intdiv($age, 3600),
             'count' => count($list), 'total_bytes' => array_sum(array_column($list, 'size')),
-            'before_update' => count(array_filter($list, fn (array $b) => str_starts_with($b['name'], 'clubarr-before-update-')))];
+            'before_update' => count(array_filter($list, fn (array $b) => str_starts_with($b['name'], 'clubarr-before-update-'))),
+            'schedule' => (string) app(SiteSettings::class)->get('backup_schedule'), 'keep' => Backups::keep(),
+            'mirror' => app(SiteSettings::class)->get('backup_mirror_path') === '' ? 'off' : (Backups::last()['mirror'] ?? 'pending')];
+    }
+
+    /** @return array<string, mixed> free space where the database and backups are (/config in the container) */
+    private function disk(): array
+    {
+        $path = Backups::databasePath() !== null ? dirname((string) Backups::databasePath()) : storage_path();
+        $free = @disk_free_space($path);
+        $total = @disk_total_space($path);
+        if ($free === false || $total === false || $total <= 0) {
+            return ['status' => 'off', 'path' => $path];
+        }
+        $ratio = $free / $total;
+        $status = $free < 500 * 1024 ** 2 || $ratio < 0.02 ? 'fail' : ($free < 2 * 1024 ** 3 || $ratio < 0.10 ? 'warn' : 'ok');
+        $backups = Backups::supported() ? array_sum(array_column(Backups::list(), 'size')) : null;
+
+        return ['status' => $status, 'path' => $path, 'free_bytes' => (int) $free, 'total_bytes' => (int) $total,
+            'used_percent' => round((1 - $ratio) * 100, 1), 'backups_bytes' => $backups];
+    }
+
+    /** @return array<string, mixed> */
+    private function update(): array
+    {
+        try {
+            $settings = app(SiteSettings::class);
+            $available = UpdateCheck::available();
+
+            return ['current' => (string) config('clubarr.version'), 'latest' => (string) $settings->get('internal_latest_version') ?: null,
+                'available' => $available !== null, 'url' => $available['url'] ?? null, 'checking' => $settings->get('update_check') !== '0'];
+        } catch (Throwable) {
+            return ['current' => (string) config('clubarr.version'), 'latest' => null, 'available' => false, 'url' => null, 'checking' => false];
+        }
     }
 
     /**

@@ -61,12 +61,12 @@ final class AdminInvitationController
             ]),
             'groups' => MemberGroup::orderBy('name')->get(['id', 'name']),
             'wizards' => WizardBundle::orderBy('name')->get(['id', 'name']),
-            'rows' => $invitation->is_template ? [] : $invitation->progress()->with('user:id,name,email,is_admin,disabled_at,access_expires_at')->latest('opened_at')->limit(50)->get()
+            'rows' => $invitation->is_template ? [] : $invitation->progress()->with('user:id,name,email,is_admin,admin_role,disabled_at,access_expires_at')->latest('opened_at')->limit(50)->get()
                 ->map(function (Progress $row) use ($progress, $admin): array {
                     $state = $progress->state($row);
 
                     return ['id' => $row->id, 'who' => $row->user?->name, 'email' => $row->user?->email,
-                        'memberUrl' => $row->user !== null && (AdminRole::full($admin) || ! $row->user->is_admin)
+                        'memberUrl' => $row->user !== null && AdminRole::mayHandle($admin, $row->user, false)
                             ? route('filament.admin.studio.members.detail', $row->user) : null,
                         'opened' => $row->opened_at?->translatedFormat('j M Y, H:i'),
                         'accountAt' => $row->account_at?->translatedFormat('j M Y, H:i'), 'ownAccount' => $row->own_account,
@@ -74,7 +74,7 @@ final class AdminInvitationController
                         'accounts' => $state['accounts']->map(fn ($account) => [
                             'id' => $account->id, 'server' => $account->mediaServer->name, 'status' => $account->status->label(), 'username' => $account->remote_username,
                             'setupUrl' => $account->status === AccountStatus::Pending && $row->user !== null
-                                && (AdminRole::full($admin) || ! $row->user->is_admin)
+                                && AdminRole::mayHandle($admin, $row->user, false)
                                 ? route('filament.admin.studio.members.detail', $row->user).'#server-account-'.$account->id : null,
                         ]),
                     ];

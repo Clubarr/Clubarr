@@ -15,6 +15,7 @@ use App\Services\Audit;
 use App\Services\ServerSync;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +31,7 @@ class StudioConnectionsController
     {
         /** @var User $admin */
         $admin = $request->user();
-        abort_unless(AdminRole::full($admin), 403);
+        abort_unless(AdminRole::can($admin, Permission::INTEGRATIONS), 403);
         $settings = app(SiteSettings::class);
 
         return Inertia::render('IntegrationSettings', StudioLayout::for($admin, 'integrations') + [
@@ -47,7 +48,7 @@ class StudioConnectionsController
 
     public function saveIntegration(Request $request, string $provider): RedirectResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         abort_unless(in_array($provider, ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'], true), 404);
         $data = $request->validate([
             'url' => ['nullable', 'url:http,https', 'max:255'], 'api_key' => ['nullable', 'string', 'max:500'],
@@ -95,7 +96,7 @@ class StudioConnectionsController
     {
         /** @var User $admin */
         $admin = $request->user();
-        abort_unless(AdminRole::full($admin), 403);
+        abort_unless(AdminRole::can($admin, Permission::INTEGRATIONS), 403);
         $settings = app(SiteSettings::class);
 
         return Inertia::render('RequestSettings', StudioLayout::for($admin, 'request-settings') + [
@@ -127,7 +128,7 @@ class StudioConnectionsController
 
     public function saveRequestPolicy(Request $request): RedirectResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         $data = $request->validate(['days' => ['required', 'integer', 'min:1', 'max:90']]);
         app(SiteSettings::class)->set(['request_expiry_days' => (string) $data['days']]);
         Audit::log('request.policy_updated', null, ['days' => (int) $data['days']]);
@@ -138,7 +139,7 @@ class StudioConnectionsController
 
     public function saveRequestSources(Request $request): RedirectResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         $data = $request->validate([
             'provider' => ['required', Rule::in(['auto', 'arr', 'seerr'])],
             'movie' => ['nullable', 'integer', 'min:1'],
@@ -165,7 +166,7 @@ class StudioConnectionsController
 
     public function requestOptions(Request $request, MediaServer $server): JsonResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         $data = $request->validate([
             'type' => ['required', Rule::in(['movie', 'tv'])],
             'url' => ['required', 'url:http,https', 'max:255'], 'key' => ['nullable', 'string', 'max:500'],
@@ -181,7 +182,7 @@ class StudioConnectionsController
 
     public function saveRequestConnection(Request $request, MediaServer $server): RedirectResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         $data = $request->validate([
             'type' => ['required', Rule::in(['movie', 'tv'])], 'enabled' => ['required', 'boolean'],
             'url' => ['required_if:enabled,true', 'nullable', 'url:http,https', 'max:255'],
@@ -239,7 +240,7 @@ class StudioConnectionsController
     {
         /** @var User $admin */
         $admin = $request->user();
-        abort_unless(AdminRole::full($admin), 403);
+        abort_unless(AdminRole::can($admin, Permission::SERVERS), 403);
 
         return Inertia::render('MediaServerSettings', StudioLayout::for($admin, 'servers') + [
             'types' => ServerType::options(),
@@ -259,7 +260,7 @@ class StudioConnectionsController
 
     public function saveServer(Request $request, ServerSync $sync, ?MediaServer $server = null): RedirectResponse
     {
-        abort_unless(AdminRole::full(), 403);
+        abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'type' => [$server === null ? 'required' : 'nullable', Rule::enum(ServerType::class)],

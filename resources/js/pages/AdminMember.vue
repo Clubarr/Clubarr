@@ -6,7 +6,7 @@ import AdminExistingServerUser from '../components/AdminExistingServerUser.vue';
 import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, roles: { type: Array, default: () => [] }, canEdit: { type: Boolean, default: true }, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
     passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array });
 const page = usePage();
 onMounted(() => {
@@ -201,7 +201,7 @@ function removeAccess(url, message) {
                 <fieldset v-if="canChangeRole" class="server-option">
                     <legend>Role</legend>
                     <label class="checkbox-label"><input v-model="form.is_admin" type="checkbox"> Admin account</label>
-                    <label v-if="form.is_admin">Admin rights<select v-model="form.admin_role"><option value="admin">Full admin</option><option value="moderator">Moderator</option></select></label>
+                    <label v-if="form.is_admin">Admin rights<select v-model="form.admin_role"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select></label>
                 </fieldset>
                 <div class="form-grid">
                     <label>Access ends<input v-model="form.ends" type="datetime-local"></label>

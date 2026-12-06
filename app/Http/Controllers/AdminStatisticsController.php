@@ -6,6 +6,7 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\Watching;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ final class AdminStatisticsController
 
         return Inertia::render('AdminStatistics', StudioLayout::for($admin, 'admin-statistics') + [
             'days' => $days, 'enabled' => $watching->enabled(),
-            'liveUrl' => AdminRole::full($admin) ? route('filament.admin.studio.statistics.live') : null,
+            'liveUrl' => AdminRole::can($admin, Permission::STATISTICS_LIVE) ? route('filament.admin.studio.statistics.live') : null,
             'statsUrl' => route('filament.admin.studio.statistics'),
             'summary' => $watching->enabled() ? Inertia::defer(fn () => Cache::remember('clubarr:admin-stats:'.$days, 600, function () use ($watching, $days): array {
                 $since = now()->subDays($days)->getTimestamp();
@@ -58,7 +59,7 @@ final class AdminStatisticsController
 
     public function live(Request $request, Watching $watching): JsonResponse
     {
-        abort_unless(AdminRole::full($request->user()), 403);
+        abort_unless(AdminRole::can($request->user(), Permission::STATISTICS_LIVE), 403);
 
         return response()->json($watching->live())->header('Cache-Control', 'private, no-store');
     }

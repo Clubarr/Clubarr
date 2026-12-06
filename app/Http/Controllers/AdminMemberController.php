@@ -21,6 +21,7 @@ use App\Services\MemberServerSupport;
 use App\Services\Requests as MediaRequests;
 use App\Services\Watching;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -41,8 +42,8 @@ final class AdminMemberController
     {
         /** @var User $admin */
         $admin = $request->user();
-        $this->authorize($admin, $member);
-        $full = AdminRole::full($admin);
+        $this->authorize($admin, $member, change: false);
+        $groupsAllowed = AdminRole::can($admin, Permission::MEMBERS_GROUPS);
         $member?->load(['groups', 'serverAccounts.mediaServer.libraries']);
         $invitationId = $member?->serverAccounts->pluck('invitation_id')->filter()->first();
         $invitation = $invitationId !== null ? Invitation::with('creator:id,name')->find($invitationId) : null;
@@ -52,7 +53,7 @@ final class AdminMemberController
                 ...$member->only(['name', 'email', 'is_admin', 'admin_role', 'seerr_access', 'request_limit', 'max_streams', 'admin_note']),
                 'ends' => $member->access_expires_at?->format('Y-m-d\TH:i'),
                 'disabled' => $member->disabled_at !== null,
-                'inactivityUrl' => $full && ! $member->is_admin ? route('filament.admin.studio.automation', ['member' => $member->id]) : null,
+                'inactivityUrl' => AdminRole::can($admin, Permission::SETTINGS) && ! $member->is_admin ? route('filament.admin.studio.automation', ['member' => $member->id]) : null,
                 'lastSignIn' => $member->last_login_at?->diffForHumans(),
                 'lastPortalActivity' => $member->last_portal_activity_at?->diffForHumans(),
                 'inactivePausedAt' => $member->inactive_paused_at?->diffForHumans(),
@@ -77,8 +78,11 @@ final class AdminMemberController
                     ...(app(MemberHistory::class)->stats($member) ?? []),
                     'devices' => $this->devices($member),
                 ]) : null,
-            'groups' => $full && $member !== null ? MemberGroup::orderBy('name')->get(['id', 'name']) : [],
-            'canChangeRole' => $full && ($member === null || ! $member->is($admin)),
+            'groups' => $groupsAllowed && $member !== null ? MemberGroup::orderBy('name')->get(['id', 'name']) : [],
+            'canChangeRole' => ($member === null || ! $member->is($admin)) && (AdminRole::full($admin) || AdminRole::can($admin, Permission::ADMINS)),
+            'roles' => collect(AdminRole::options())->filter(fn (string $label, string $key) => AdminRole::mayGive($admin, $key))
+                ->map(fn (string $label, string $key) => ['value' => $key, 'label' => $label])->values(),
+            'canEdit' => $member === null || AdminRole::mayHandle($admin, $member),
             'saveUrl' => $member === null ? route('filament.admin.studio.members.store') : route('filament.admin.studio.members.update', $member),
             'accessUrl' => $member !== null && ! $member->is($admin) ? route('filament.admin.studio.members.access', $member) : null,
             'passwordUrl' => $member !== null ? route('filament.admin.studio.members.password', $member) : null,
@@ -105,12 +109,12 @@ final class AdminMemberController
         /** @var User $admin */
         $admin = $request->user();
         $this->authorize($admin, $member);
-        $full = AdminRole::full($admin);
+        $groupsAllowed = AdminRole::can($admin, Permission::MEMBERS_GROUPS);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users')->ignore($member?->id)],
             'password' => [$member === null ? 'required' : 'exclude', 'string', Password::min(12)->letters()->numbers()],
-            'is_admin' => ['sometimes', 'boolean'], 'admin_role' => ['nullable', Rule::in(array_keys(AdminRole::options()))],
+            'is_admin' => ['sometimes', 'boolean'], 'admin_role' => ['nullable', 'string', Rule::in(array_keys(AdminRole::options()))],
             'ends' => ['nullable', 'date_format:Y-m-d\TH:i'], 'max_streams' => ['nullable', 'integer', 'between:1,50'],
             'seerr_access' => ['sometimes', 'boolean'], 'request_limit' => ['nullable', 'integer', 'between:0,1000'],
             'admin_note' => ['nullable', 'string', 'max:5000'],
@@ -120,6 +124,10 @@ final class AdminMemberController
         ]);
 
         if ($member === null) {
+            if (! AdminRole::can($admin, Permission::ADMINS)) {
+                $data['is_admin'] = false; // only staff who give roles make admins
+            }
+            abort_if((bool) ($data['is_admin'] ?? false) && ! AdminRole::mayGive($admin, self::role($data)), 403);
             $server = isset($data['server']) ? MediaServer::where('is_enabled', true)->find($data['server']) : null;
             if (isset($data['server']) && $server === null) {
                 throw ValidationException::withMessages(['server' => __('Choose an enabled media server.')]);
@@ -134,7 +142,7 @@ final class AdminMemberController
                         'request_limit' => $data['request_limit'] ?? null, 'seerr_access' => $data['seerr_access'] ?? false,
                         'admin_note' => $data['admin_note'] ?? null,
                     ]);
-                    $member->admin_role = $member->is_admin && ($data['admin_role'] ?? null) === AdminRole::MODERATOR ? AdminRole::MODERATOR : null;
+                    $member->admin_role = $member->is_admin ? self::role($data) : null;
                     $member->save();
                     if ($server !== null && $remote !== null) {
                         $users->link($member, $server, $remote, 'admin');
@@ -158,7 +166,7 @@ final class AdminMemberController
             }
         } else {
             $wasExpired = $member->hasAccessExpired();
-            DB::transaction(function () use ($admin, $member, $data, $full): void {
+            DB::transaction(function () use ($admin, $member, $data, $groupsAllowed): void {
                 $member->fill(['name' => $data['name'], 'email' => $data['email']]);
                 $member->forceFill([
                     'access_expires_at' => $data['ends'] ?? null, 'max_streams' => $data['max_streams'] ?? null,
@@ -168,13 +176,19 @@ final class AdminMemberController
                 if ($member->isDirty('access_expires_at')) {
                     $member->expiry_warned_at = null;
                 }
-                if ($full && ! $member->is($admin) && array_key_exists('is_admin', $data)) {
-                    $member->is_admin = (bool) $data['is_admin'];
-                    $member->admin_role = $member->is_admin && ($data['admin_role'] ?? null) === AdminRole::MODERATOR ? AdminRole::MODERATOR : null;
+                if (! $member->is($admin) && array_key_exists('is_admin', $data) && AdminRole::can($admin, Permission::ADMINS)) {
+                    $role = (bool) $data['is_admin'] ? self::role($data) : null;
+                    $changing = (bool) $data['is_admin'] !== $member->is_admin || ($member->is_admin && $role !== $member->admin_role);
+                    if ($changing) {
+                        // Taking admin rights away needs the same right as giving the role the person has now.
+                        abort_unless((bool) $data['is_admin'] ? AdminRole::mayGive($admin, $role) : ($member->is_admin ? AdminRole::mayGive($admin, $member->admin_role) : true), 403);
+                        $member->is_admin = (bool) $data['is_admin'];
+                        $member->admin_role = $role;
+                    }
                 }
                 $changes = array_keys($member->getDirty());
                 $member->save();
-                if ($full && isset($data['groups'])) {
+                if ($groupsAllowed && isset($data['groups'])) {
                     $member->groups()->sync($data['groups']);
                 }
                 app(GroupRules::class)->apply($member->fresh());
@@ -303,8 +317,8 @@ final class AdminMemberController
 
     public function legacy(Request $request, ?User $member = null): RedirectResponse
     {
-        abort_if($member?->is_admin && ! AdminRole::full($request->user()), 404);
-        $this->authorize($request->user(), $member);
+        abort_if($member !== null && $member->is_admin && ! AdminRole::mayHandle($request->user(), $member, false), 404);
+        $this->authorize($request->user(), $member, change: false);
 
         return $member === null ? to_route('filament.admin.studio.members.new') : to_route('filament.admin.studio.members.detail', $member);
     }
@@ -407,10 +421,18 @@ final class AdminMemberController
         return to_route('filament.admin.studio.members');
     }
 
-    private function authorize(?User $admin, ?User $member): void
+    private function authorize(?User $admin, ?User $member, bool $change = true): void
     {
         abort_unless($admin !== null && $admin->is_admin, 403);
-        abort_unless(AdminRole::full($admin) || ($member !== null && ! $member->is_admin), 403);
+        abort_unless($member === null ? AdminRole::can($admin, Permission::MEMBERS_CREATE) : AdminRole::mayHandle($admin, $member, $change), 403);
+    }
+
+    /** The role chosen in the form: null for a full admin. */
+    private static function role(array $data): ?string
+    {
+        $role = $data['admin_role'] ?? null;
+
+        return $role === null || $role === '' || $role === 'admin' ? null : (string) $role;
     }
 
     private function devices(User $member): array

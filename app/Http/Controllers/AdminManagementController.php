@@ -14,6 +14,7 @@ use App\Services\SiteSettings;
 use App\Services\UpdateCheck;
 use App\Services\Watching;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,46 +27,44 @@ final class AdminManagementController
         /** @var User $admin */
         $admin = $request->user();
         $full = AdminRole::full($admin);
+        $system = AdminRole::can($admin, Permission::SYSTEM);
         $layout = StudioLayout::for($admin, 'management');
 
         return Inertia::render('AdminManagement', $layout + [
-            'tools' => $this->tools($full),
+            'tools' => $this->tools($admin),
             'setup' => $this->setup($full),
             'metrics' => $this->metrics(),
-            'liveUrl' => $full ? route('filament.admin.studio.statistics.live') : null,
+            'liveUrl' => AdminRole::can($admin, Permission::STATISTICS_LIVE) ? route('filament.admin.studio.statistics.live') : null,
             'update' => UpdateCheck::available(),
-            'attention' => $full ? Inertia::defer($this->attention(...)) : null,
+            'attention' => $system ? Inertia::defer($this->attention(...)) : null,
             'activity' => Inertia::defer($this->activity(...)),
         ]);
     }
 
-    private function tools(bool $full): array
+    /** Every admin tool, by group, with the permission it needs; each admin sees the ones they may use. */
+    private function tools(User $admin): array
     {
         $groups = [
-            'Community' => ['Club posts' => 'club-posts', 'Movie nights' => 'movie-nights', 'Challenges' => 'challenges'],
-            'Mail' => ['Messages' => 'announcements'],
-            'Insights' => ['Statistics' => 'statistics'],
+            'Members' => ['Groups' => ['groups', Permission::MEMBERS_GROUPS], 'Roles' => ['roles', Permission::ADMINS]],
+            'Community' => ['Club posts' => ['club-posts', Permission::COMMUNITY], 'Movie nights' => ['movie-nights', Permission::COMMUNITY],
+                'Challenges' => ['challenges', Permission::COMMUNITY]],
+            'Servers' => ['Request queue' => ['requests.queue', Permission::REQUESTS], 'Maintenance' => ['maintenance', Permission::SERVERS],
+                'Onboarding guide' => ['wizard', Permission::SETTINGS]],
+            'Mail' => ['Mail settings' => ['mail', Permission::MAIL], 'Mail texts' => ['mail-texts', Permission::MAIL],
+                'Messages' => ['announcements', Permission::COMMUNITY], 'Newsletters' => ['newsletters', Permission::MAIL], 'Mail log' => ['mail-log', Permission::MAIL]],
+            'Site' => ['Front page' => ['front-page', Permission::WEBSITE], 'Pages' => ['site-pages', Permission::WEBSITE],
+                'Pictures' => ['pictures', Permission::WEBSITE], 'Appearance' => ['look', Permission::WEBSITE]],
+            'Insights' => ['Statistics' => ['statistics', Permission::STATISTICS]],
+            'System' => ['System health' => ['system', Permission::SYSTEM], 'Jobs' => ['jobs', Permission::SYSTEM], 'Backups' => ['backups', Permission::BACKUPS_VIEW],
+                'Checks' => ['checks', Permission::SYSTEM], 'Settings' => ['settings', Permission::SETTINGS],
+                'Automation' => ['automation', Permission::SETTINGS], 'Notifications' => ['alerts', Permission::SETTINGS], 'API keys' => ['api-keys', null]],
         ];
-        if ($full) {
-            $groups = [
-                'Members' => ['Groups' => 'groups'],
-                'Community' => $groups['Community'],
-                'Servers' => ['Request queue' => 'requests.queue', 'Maintenance' => 'maintenance', 'Onboarding guide' => 'wizard'],
-                'Mail' => ['Mail settings' => 'mail', 'Mail texts' => 'mail-texts', 'Messages' => 'announcements',
-                    'Newsletters' => 'newsletters', 'Mail log' => 'mail-log'],
-                'Site' => ['Front page' => 'front-page', 'Pages' => 'site-pages', 'Pictures' => 'pictures', 'Appearance' => 'look'],
-                'Insights' => $groups['Insights'],
-                'System' => ['Checks' => 'checks', 'Settings' => 'settings',
-                    'Automation' => 'automation', 'Notifications' => 'alerts', 'API keys' => 'api-keys'],
-            ];
-        }
 
         return collect($groups)->map(fn (array $links, string $group) => [
             'label' => __($group),
-            'links' => collect($links)->map(fn (string $name, string $label) => [
-                'label' => __($label), 'url' => route('filament.admin.studio.'.$name),
-            ])->values()->all(),
-        ])->values()->all();
+            'links' => collect($links)->filter(fn (array $link) => $link[1] === null ? AdminRole::full($admin) : AdminRole::can($admin, $link[1]))
+                ->map(fn (array $link, string $label) => ['label' => __($label), 'url' => route('filament.admin.studio.'.$link[0])])->values()->all(),
+        ])->filter(fn (array $group) => $group['links'] !== [])->values()->all();
     }
 
     private function setup(bool $full): array
