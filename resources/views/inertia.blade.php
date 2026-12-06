@@ -43,6 +43,7 @@
     </style>
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/qrcode.js') }}" defer></script>
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/clubarr-share.js') }}" defer></script>
+    <script nonce="{{ Vite::cspNonce() }}">try { var t = localStorage.getItem('cx-theme'); document.documentElement.dataset.cxTheme = t === 'dark' || t === 'light' ? t : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') } catch (e) {}</script>
     @vite('resources/js/clubarr.js')
     {{ Theme::customCss() }}
     @inertiaHead

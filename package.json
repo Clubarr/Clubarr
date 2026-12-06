@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "test": "node --import ./tests/js/register.mjs --test 'tests/js/*.test.mjs'"
   },
   "dependencies": {
     "@inertiajs/vue3": "^3.0.0",

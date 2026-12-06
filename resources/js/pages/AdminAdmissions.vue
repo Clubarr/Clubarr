@@ -102,7 +102,7 @@ function remove(record) {
                         <template v-if="applications && record.status === 'pending'">
                             <button v-if="record.renewal" type="button" class="button primary" @click="open(record, 'renew')">Send new link</button>
                             <button v-else-if="templates?.length" type="button" class="button primary" @click="open(record, 'approve')">Invite</button>
-                            <Link v-else class="text-link" :href="urls.invitations">Create a template</Link>
+                            <Link v-else-if="urls.invitations" class="text-link" :href="urls.invitations">Create a template</Link>
                             <button type="button" class="button secondary" @click="open(record, 'decline')">Decline</button>
                         </template>
                         <button v-if="record.retryEmail" type="button" class="button secondary" @click="open(record, 'retry-email')">Retry invitation email</button>

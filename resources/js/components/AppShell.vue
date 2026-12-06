@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowDownLeft, CircleHelp, Clapperboard, Gauge, House, ListChecks, LogOut, MessagesSquare, PanelsTopLeft, Plug, Search, Server, Sparkles, Star, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import NavBadge from './NavBadge.vue';
+import AdminLayout from './admin/AdminLayout.vue';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
 const admin = computed(() => !['home', 'access', 'find', 'requests', 'stats', 'wishes', 'club', 'help', 'devices', 'invite', 'account'].includes(props.current));
@@ -84,6 +85,8 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
 </script>
 
 <template>
+    <AdminLayout v-if="admin" :title="title" :site="site" :viewer="viewer" :urls="urls" :current="current"><slot /></AdminLayout>
+    <template v-else>
     <Head :title="`${title} · ${site.name}`" />
     <a class="skip" href="#content">Skip to content</a>
     <div class="workspace">
@@ -123,6 +126,7 @@ const initials = computed(() => props.viewer.name.trim().split(/\s+/).slice(0, 2
             <footer class="workspace-version">Clubarr {{ site.version }}</footer>
         </main>
     </div>
+    </template>
 </template>
 
 <style scoped>

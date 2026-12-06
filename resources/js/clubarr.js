@@ -1,6 +1,7 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { createApp, h } from 'vue';
 import '../css/clubarr.css';
+import '../css/admin.css';
 
 const pages = import.meta.glob('./pages/*.vue');
 
