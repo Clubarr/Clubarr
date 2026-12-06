@@ -28,7 +28,7 @@
                 </div>
             @endif
         </section>
-        <script src="{{ asset('js/clubarr-countdown.js') }}?v={{ config('clubarr.version') }}" defer></script>
+        <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/clubarr-countdown.js') }}?v={{ config('clubarr.version') }}" defer></script>
     @endif
     @if ($applicationScheduledOpen && $apply)
         <section class="block countdown-actions" id="{{ $schedule === [] ? 'opening-times' : 'apply-open' }}">

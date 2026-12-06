@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\SiteImage;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\HtmlString;
 use Throwable;
 
@@ -120,9 +121,9 @@ final class Theme
 
         // Foyer's one moment of motion: decided here, before the page is drawn (no flicker), and played once (public/js/clubarr-motion.js).
         $motion = self::current() === 'foyer' && app(SiteSettings::class)->get('animations') !== '0'
-            ? '<script>try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches){var s=sessionStorage,c=document.documentElement.classList;'
+            ? '<script nonce="'.e((string) Vite::cspNonce()).'">try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches){var s=sessionStorage,c=document.documentElement.classList;'
                 .'if(!s.getItem("cb-pass"))c.add("cb-enter-pass");if(!s.getItem("cb-ticket:"+location.pathname))c.add("cb-enter-ticket")}}catch(e){}</script>'
-                .'<script src="'.e(asset('js/clubarr-motion.js')).'?v='.e((string) config('clubarr.version')).'" defer></script>'
+                .'<script nonce="'.e((string) Vite::cspNonce()).'" src="'.e(asset('js/clubarr-motion.js')).'?v='.e((string) config('clubarr.version')).'" defer></script>'
             : '';
 
         return new HtmlString(
