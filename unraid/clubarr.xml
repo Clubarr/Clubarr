@@ -5,6 +5,7 @@
   <Registry>https://github.com/Lolles1911/Clubarr-next/pkgs/container/clubarr-next</Registry>
   <Network>bridge</Network>
   <Privileged>false</Privileged>
+  <ExtraParams>--stop-timeout=30</ExtraParams>
   <Support>https://github.com/Lolles1911/Clubarr-next/issues</Support>
   <Project>https://github.com/Lolles1911/Clubarr-next</Project>
   <Overview>Invitations, accounts and a member page for your Plex, Jellyfin, Emby and Silo servers. Beta. After the first start, find the setup token in the container's log.</Overview>

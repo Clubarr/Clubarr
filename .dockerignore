@@ -17,3 +17,6 @@ public/css/filament
 public/js/filament
 public/fonts/filament
 tests
+docs
+unraid
+storage/framework/testing
