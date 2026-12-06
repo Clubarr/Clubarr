@@ -6,6 +6,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 
 abstract class TestCase extends BaseTestCase
@@ -15,6 +16,8 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
         // A relation loaded once per model in a loop (N+1) fails the test; eager-load it instead.
         Model::preventLazyLoading();
+        // Waits between tries of a media server call (ServerHttp) take no time in tests.
+        Sleep::fake();
     }
 
     protected function memberAccess(bool $highlights = false): TestResponse
