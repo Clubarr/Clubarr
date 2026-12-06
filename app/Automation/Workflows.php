@@ -4,6 +4,7 @@ namespace App\Automation;
 
 use App\Models\User;
 use App\Models\Workflow;
+use App\Models\WorkflowRun;
 use App\Models\WorkflowVersion;
 use App\Services\Audit;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,12 @@ final class Workflows
 
     public function disable(Workflow $workflow): void
     {
-        $workflow->forceFill(['enabled' => false])->save();
+        DB::transaction(function () use ($workflow) {
+            $workflow->forceFill(['enabled' => false])->save();
+            // Runs under way stop too: nothing acts for a workflow that is off.
+            $workflow->runs()->whereIn('status', WorkflowRun::OPEN)->where('dry_run', false)
+                ->update(['status' => WorkflowRun::CANCELLED, 'error' => __('The workflow was turned off.'), 'finished_at' => now(), 'resume_at' => null]);
+        });
         Audit::log('workflow.disabled', $workflow, ['name' => $workflow->name]);
     }
 

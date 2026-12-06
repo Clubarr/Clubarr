@@ -7,6 +7,7 @@ use App\Automation\Executor;
 use App\Automation\Limits;
 use App\Automation\Runs;
 use App\Automation\Scheduler;
+use App\Automation\Workflows;
 use App\Jobs\RunWorkflow;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -299,5 +300,43 @@ class EngineTest extends TestCase
         $this->assertSame(Limits::sweep() + 2, WorkflowRun::query()->where('status', WorkflowRun::AWAITING_APPROVAL)->count());
         $this->assertSame([], RecordAction::$calls);
         $this->assertDatabaseHas('audit_logs', ['action' => 'workflow.sweep_held']);
+    }
+
+    public function test_turning_a_workflow_off_stops_its_runs_under_way(): void
+    {
+        $workflow = $this->onEnded([['flow.delay', ['amount' => 1, 'unit' => 'hours']], ['test.destructive', ['label' => 'remove']]]);
+        Audit::log('member.access_ended', $this->anna);
+        $this->assertSame(WorkflowRun::WAITING, WorkflowRun::sole()->status);
+
+        app(Workflows::class)->disable($workflow);
+        $this->travel(2)->hours();
+        $this->tick();
+
+        $this->assertSame(WorkflowRun::CANCELLED, WorkflowRun::sole()->status);
+        $this->assertSame([], RecordAction::$calls);
+    }
+
+    public function test_a_run_whose_workflow_was_turned_off_another_way_does_not_act(): void
+    {
+        $workflow = $this->onEnded([['flow.delay', ['amount' => 1, 'unit' => 'hours']], ['test.destructive', ['label' => 'remove']]]);
+        Audit::log('member.access_ended', $this->anna);
+        $workflow->forceFill(['enabled' => false])->save();
+
+        $this->travel(2)->hours();
+        $this->tick();
+
+        $this->assertSame(WorkflowRun::CANCELLED, WorkflowRun::sole()->status);
+        $this->assertSame([], RecordAction::$calls);
+    }
+
+    public function test_a_workflow_started_by_a_failed_workflow_is_deeper_and_a_failing_one_never_restarts_itself(): void
+    {
+        $failing = $this->workflow($this->chain('trigger.event', ['event' => 'workflow.failed'], [['test.record', ['label' => 'x', 'fail' => 'permanent']]]), name: 'Fails on failures');
+        $this->onEnded([['test.record', ['label' => 'y', 'fail' => 'permanent']]]);
+
+        Audit::log('member.access_ended', $this->anna);
+
+        $this->assertSame(1, WorkflowRun::query()->where('workflow_id', $failing->id)->count(), 'its own failure does not start it again');
+        $this->assertSame(1, WorkflowRun::query()->where('workflow_id', $failing->id)->value('depth'));
     }
 }

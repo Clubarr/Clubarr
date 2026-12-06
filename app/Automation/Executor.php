@@ -25,6 +25,12 @@ final class Executor
         if (! in_array($run->status, [WorkflowRun::QUEUED, WorkflowRun::RUNNING, WorkflowRun::WAITING], true)) {
             return;
         }
+        // A workflow turned off acts no more, even with runs already under way (a dry-run only reads).
+        if (! $run->dry_run && ! $run->workflow->enabled) {
+            $run->forceFill(['status' => WorkflowRun::CANCELLED, 'error' => __('The workflow was turned off.'), 'finished_at' => now(), 'resume_at' => null])->save();
+
+            return;
+        }
         $graph = Graph::from($run->version->graph);
         $context = new RunContext($run, $run->subject_type === null ? null : $run->subject);
         if ($run->subject_type !== null && $context->subject === null) {
@@ -144,7 +150,7 @@ final class Executor
         if ($type->destructive() && ($config['require_approval'] ?? false) && $run->approved_at === null) {
             $step->forceFill(['status' => WorkflowRunStep::WAITING, 'started_at' => $step->started_at ?? now(), 'output' => ['summary' => __('Waiting for approval')]])->save();
             $run->forceFill(['status' => WorkflowRun::AWAITING_APPROVAL])->save();
-            Audit::log('workflow.awaiting_approval', $run->workflow, ['run' => $run->id, 'step' => $type->label()]);
+            EventBus::within($run, fn () => Audit::log('workflow.awaiting_approval', $run->workflow, ['run' => $run->id, 'step' => $type->label()]));
 
             return 'pause';
         }
@@ -231,7 +237,8 @@ final class Executor
     {
         $run->forceFill(['status' => WorkflowRun::FAILED, 'error' => mb_substr($message, 0, 500), 'finished_at' => now(), 'resume_at' => null])->save();
         if (! $run->dry_run) {
-            Audit::log('workflow.failed', $run->workflow, ['run' => $run->id, 'workflow' => $run->workflow->name]);
+            // Inside the run: a workflow started by "a workflow failed" is one level deeper and never this one.
+            EventBus::within($run, fn () => Audit::log('workflow.failed', $run->workflow, ['run' => $run->id, 'workflow' => $run->workflow->name]));
         }
     }
 
