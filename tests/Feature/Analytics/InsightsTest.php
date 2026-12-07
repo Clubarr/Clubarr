@@ -127,9 +127,10 @@ class InsightsTest extends TestCase
 
     public function test_large_histories_are_summed_in_the_database_with_few_queries(): void
     {
+        $this->travelTo(now()->startOfSecond());
         $rows = [];
         for ($i = 0; $i < 20000; $i++) {
-            $at = now()->subMinutes($i * 4);
+            $at = now()->subMinutes(($i + 1) * 4);
             $rows[] = ['media_server_id' => $this->server->id, 'source' => 'live', 'session_key' => 'k'.$i, 'title' => 'T'.($i % 300), 'media_type' => 'movie',
                 'started_at' => $at, 'last_seen_at' => $at, 'watched_ms' => 1_800_000, 'decision' => ['direct_play', 'transcode'][$i % 2], 'client' => 'C'.($i % 7)];
         }
