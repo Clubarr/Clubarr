@@ -9,6 +9,7 @@ use App\Models\Workflow;
 use App\Models\WorkflowRun;
 use App\Plugins\PluginHooks;
 use App\Services\Audit;
+use App\Services\Webhooks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Cache;
@@ -52,6 +53,7 @@ final class EventBus
     public function record(AuditLog $entry): void
     {
         app(PluginHooks::class)->dispatch($entry);
+        Webhooks::fromAudit($entry);
 
         $workflows = Workflow::query()->where('enabled', true)->where('trigger_type', 'event')->where('trigger_key', $entry->action)->with('activeVersion')->get();
         if ($workflows->isEmpty()) {

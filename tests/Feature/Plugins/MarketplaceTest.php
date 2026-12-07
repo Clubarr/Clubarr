@@ -109,10 +109,20 @@ class MarketplaceTest extends TestCase
 
     public function test_cgnat_and_local_ipv6_are_not_public(): void
     {
-        foreach (['100.64.1.1', '100.127.255.1', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1'] as $ip) {
+        foreach (['100.64.1.1', '100.127.255.1', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '::ffff:127.0.0.1', '64:ff9b::a00:1', '2002:a00:1::1', '2001:0:a00:1::1', '2001:db8::1', '::127.0.0.1'] as $ip) {
             $this->assertNull(Marketplace::publicIp($ip), $ip);
         }
         $this->assertSame('2606:4700::1111', Marketplace::publicIp('2606:4700::1111'));
+    }
+
+    public function test_a_redirect_to_a_private_address_is_not_followed(): void
+    {
+        Http::fake(['https://93.184.216.34/hello-1.0.0.zip' => Http::response('', 302, ['Location' => 'https://10.0.0.5/internal.zip']), 'https://10.0.0.5/*' => Http::response('secret')]);
+        $this->registry('x');
+        $this->actingAs($this->admin)->post('/admin/plugins/marketplace/install', ['source' => self::REGISTRY, 'id' => 'acme/hello', 'version' => '1.0.0', 'trust' => true])->assertSessionHasErrors('plugin');
+        Http::assertSent(fn ($request) => $request->url() === 'https://93.184.216.34/hello-1.0.0.zip');
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '10.0.0.5'));
+        $this->assertStringContainsString('public https', implode(' ', session('errors')->get('plugin')));
     }
 
     public function test_a_signed_plugin_is_verified_and_needs_no_trust(): void

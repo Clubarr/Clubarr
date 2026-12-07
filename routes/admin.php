@@ -31,6 +31,7 @@ use App\Http\Controllers\AdminStatisticsController;
 use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminSystemHealthController;
 use App\Http\Controllers\AdminTicketController;
+use App\Http\Controllers\AdminWebhooksController;
 use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\MemberTwoFactorController;
@@ -256,6 +257,13 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/api-keys', [AdminSystemController::class, 'apiKeys'])->name('studio.api-keys');
             Route::post('/api-keys', [AdminSystemController::class, 'issueKey'])->middleware('throttle:10,1,admin-api-keys')->name('studio.api-keys.create');
             Route::delete('/api-keys/{key}', [AdminSystemController::class, 'revokeKey'])->name('studio.api-keys.remove');
+            Route::get('/webhooks', [AdminWebhooksController::class, 'index'])->name('studio.webhooks');
+            Route::post('/webhooks', [AdminWebhooksController::class, 'store'])->middleware('throttle:20,1,admin-webhooks')->name('studio.webhooks.create');
+            Route::put('/webhooks/{endpoint}', [AdminWebhooksController::class, 'update'])->name('studio.webhooks.update');
+            Route::post('/webhooks/{endpoint}/secret', [AdminWebhooksController::class, 'secret'])->name('studio.webhooks.secret');
+            Route::post('/webhooks/{endpoint}/test', [AdminWebhooksController::class, 'test'])->middleware('throttle:20,1,admin-webhooks')->name('studio.webhooks.test');
+            Route::delete('/webhooks/{endpoint}', [AdminWebhooksController::class, 'destroy'])->name('studio.webhooks.remove');
+            Route::post('/webhooks/deliveries/{delivery}/retry', [AdminWebhooksController::class, 'retry'])->middleware('throttle:30,1,admin-webhooks')->name('studio.webhooks.retry');
             Route::get('/connections', [StudioConnectionsController::class, 'integrations'])->name('studio.integrations');
             Route::post('/connections/{provider}', [StudioConnectionsController::class, 'saveIntegration'])
                 ->whereIn('provider', ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'])->middleware('throttle:20,1')->name('studio.integrations.save');

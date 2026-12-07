@@ -5,6 +5,7 @@ namespace App\Plugins;
 use App\Models\Plugin;
 use App\Models\User;
 use App\Services\SiteSettings;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -50,23 +51,62 @@ final class Marketplace
     public static function publicIp(string $host): ?string
     {
         $host = trim($host, '[]');
-        if (filter_var($host, FILTER_VALIDATE_IP)) {
-            $ips = [$host];
-        } else {
-            $ips = array_merge(gethostbynamel($host) ?: [], array_column(@dns_get_record($host, DNS_AAAA) ?: [], 'ipv6'));
-        }
-        if ($ips === []) {
-            return null;
-        }
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host]
+            : array_merge(gethostbynamel($host) ?: [], array_column(@dns_get_record($host, DNS_AAAA) ?: [], 'ipv6'));
         foreach ($ips as $ip) {
-            $cgnat = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && (ip2long($ip) & 0xFFC00000) === (ip2long('100.64.0.0') & 0xFFC00000);
-            $v6local = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) && preg_match('/^(::1?$|f[cd]|fe[89ab]|::ffff:)/i', $ip);
-            if ($cgnat || $v6local || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            if (! self::publicAddress($ip)) {
                 return null;
             }
         }
 
-        return $ips[0];
+        return $ips[0] ?? null;
+    }
+
+    /** Public IPv4 (no private, reserved or CGNAT range), or global unicast IPv6 (2000::/3) without 6to4, Teredo and documentation prefixes. */
+    public static function publicAddress(string $ip): bool
+    {
+        $bin = @inet_pton($ip);
+        if ($bin === false) {
+            return false;
+        }
+        if (strlen($bin) === 4) {
+            $cgnat = (ord($bin[0]) === 100 && (ord($bin[1]) & 0xC0) === 64);
+
+            return ! $cgnat && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        }
+        $prefix32 = bin2hex(substr($bin, 0, 4));
+
+        return (ord($bin[0]) & 0xE0) === 0x20                           // 2000::/3; leaves out ::1, ::ffff:, 64:ff9b::, fc00::/7, fe80::/10
+            && ! str_starts_with($prefix32, '2002')                     // 6to4
+            && ! in_array($prefix32, ['20010000', '20010db8'], true)    // Teredo, documentation
+            && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    /**
+     * GET with every hop pinned to the address that was checked: redirects
+     * (GitHub releases use them) are followed by hand, at most 3, each
+     * target checked and pinned again, so DNS rebinding can't slip in.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    private static function safeGet(string $url, array $options, int $timeout): Response
+    {
+        for ($hop = 0; ; $hop++) {
+            if (! self::allowedUrl($url)) {
+                throw new InvalidPlugin([__('Only public https addresses can be used.')]);
+            }
+            $response = Http::timeout($timeout)->withOptions(['allow_redirects' => false] + self::pinned($url) + $options)->get($url);
+            $location = $response->redirect() ? (string) $response->header('Location') : '';
+            if ($location === '') {
+                return $response;
+            }
+            if ($hop >= 3) {
+                throw new InvalidPlugin([__('Too many redirects.')]);
+            }
+            $base = parse_url($url);
+            $url = str_starts_with($location, '/') && ! str_starts_with($location, '//')
+                ? 'https://'.$base['host'].(isset($base['port']) ? ':'.$base['port'] : '').$location : $location;
+        }
     }
 
     /** @return array<string, mixed> Guzzle options that connect only to the address that was checked (no DNS rebinding in between) */
@@ -123,7 +163,7 @@ final class Marketplace
                 if (! self::allowedUrl($url)) {
                     throw new \RuntimeException(__('Only public https addresses can be registries.'));
                 }
-                $response = Http::timeout(10)->withOptions(['allow_redirects' => false] + self::pinned($url))->accept('application/json')->get($url);
+                $response = self::safeGet($url, ['headers' => ['Accept' => 'application/json']], 10);
                 if (! $response->successful() || strlen($response->body()) > self::MAX_INDEX_BYTES) {
                     throw new \RuntimeException(__('The registry answered :status or sent too much.', ['status' => $response->status()]));
                 }
@@ -206,20 +246,12 @@ final class Marketplace
         $zip = tempnam(sys_get_temp_dir(), 'plugin');
         try {
             $max = (int) config('plugins.max_package_bytes');
-            // Redirects (GitHub releases use them) must stay on public https too; the first address is pinned.
-            // shortcut: a redirect target is checked but not pinned, so DNS rebinding on it is not caught; follow redirects by hand if that matters.
-            $response = Http::timeout(60)->sink($zip)->withOptions(self::pinned($release['url']) + ['allow_redirects' => ['max' => 3, 'protocols' => ['https'],
-                'on_redirect' => function ($request, $response, $uri) {
-                    if (! self::allowedUrl((string) $uri)) {
-                        throw new \RuntimeException('Redirect to a non-public address.');
-                    }
-                }],
-                // Stop as soon as it is too large, not after it is all in memory.
-                'progress' => function ($total, $received) use ($max) {
-                    if ($total > $max || $received > $max) {
-                        throw new \RuntimeException('Too large.');
-                    }
-                }])->get($release['url']);
+            // Stop as soon as it is too large, not after it is all in memory.
+            $response = self::safeGet($release['url'], ['sink' => $zip, 'progress' => function ($total, $received) use ($max) {
+                if ($total > $max || $received > $max) {
+                    throw new \RuntimeException('Too large.');
+                }
+            }], 60);
             clearstatcache(true, $zip);
             if (filesize($zip) === 0 && strlen($response->body()) <= $max) {
                 file_put_contents($zip, $response->body()); // a client that does not stream to the sink (Http::fake)

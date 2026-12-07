@@ -27,3 +27,4 @@ Schedule::command('clubarr:housekeeping')->dailyAt('05:13');
 Schedule::command('queue:prune-failed --hours=720')->daily();
 Schedule::command('auth:clear-resets')->hourly();
 Schedule::command('clubarr:plugin-updates')->dailyAt('04:40')->withoutOverlapping();
+Schedule::command('clubarr:webhooks')->everyMinute()->withoutOverlapping();

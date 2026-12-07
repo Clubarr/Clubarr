@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Integrations\Discord;
 use App\Models\ApiKey;
 use App\Models\User;
+use App\Plugins\Sdk\Extensions;
 use App\Services\AdminAlerts;
 use App\Services\AlertChannels;
 use App\Services\Audit;
@@ -155,21 +156,40 @@ final class AdminSystemController
         return Inertia::render('AdminApiKeys', StudioLayout::for($admin, 'api-keys') + [
             'keys' => ApiKey::with('creator:id,name,is_admin,admin_role,disabled_at')->latest('id')->get()->map(fn (ApiKey $key) => [
                 'id' => $key->id, 'name' => $key->name, 'hint' => $key->hint, 'canInvite' => $key->can_invite,
+                'scopes' => $key->scopes, 'rateLimit' => $key->rate_limit,
                 // false when the admin who made it is no longer an active full admin: the key is refused.
                 'active' => $key->usable(),
                 'creator' => $key->creator?->name, 'lastUsed' => $key->last_used_at?->diffForHumans(),
                 'created' => $key->created_at?->toDateString(), 'revokeUrl' => route('filament.admin.studio.api-keys.remove', $key),
             ]),
             'createUrl' => route('filament.admin.studio.api-keys.create'),
+            'scopes' => self::scopeOptions(),
+            'openapiUrl' => url('/api/v1/openapi.json'),
+            'webhooksUrl' => route('filament.admin.studio.webhooks'),
         ]);
+    }
+
+    /** @return array<string, string> core scopes and the ones enabled plugins' endpoints need */
+    private static function scopeOptions(): array
+    {
+        $scopes = array_map(fn ($label) => __($label), ApiKey::SCOPES);
+        foreach (app(Extensions::class)->apiRoutes() as $route) {
+            $scopes[$route['scope']] ??= $route['scope'].' ('.$route['plugin'].')';
+        }
+
+        return $scopes;
     }
 
     public function issueKey(Request $request): RedirectResponse
     {
         $admin = $this->admin($request, Permission::SETTINGS);
-        $data = $request->validate(['name' => ['required', 'string', 'max:60'], 'can_invite' => ['required', 'boolean']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:60'], 'can_invite' => ['required', 'boolean'],
+            // Without scopes a key works as before (read, and invite when allowed); with them it can do only those.
+            'scopes' => ['nullable', 'array', 'max:50'], 'scopes.*' => ['string', Rule::in(array_keys(self::scopeOptions()))],
+            'rate_limit' => ['nullable', 'integer', 'min:1', 'max:6000']]);
         [$key, $token] = ApiKey::issue($data['name'], (bool) $data['can_invite'], $admin);
-        Audit::log('api.key_created', $key, ['name' => $key->name, 'can_invite' => $key->can_invite]);
+        $key->forceFill(['scopes' => empty($data['scopes']) ? null : array_values(array_unique($data['scopes'])), 'rate_limit' => $data['rate_limit'] ?? null])->save();
+        Audit::log('api.key_created', $key, ['name' => $key->name, 'can_invite' => $key->can_invite, 'scopes' => $key->scopes, 'rate_limit' => $key->rate_limit]);
         Inertia::flash('newApiKey', $token);
 
         return to_route('filament.admin.studio.api-keys');

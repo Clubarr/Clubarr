@@ -17,11 +17,14 @@
 
 - [x] M6 marketplace: `Plugins\Marketplace` (bundled + admin registries, public-https-only incl. redirects, 2 MB index, 1 h cache, entries validated, compatible/verified per version), install from registry (sha256 must match, signature → verified, otherwise trust needed, package id must match), `/admin/plugins/marketplace` (+ install, sources incl. trusted keys, refresh), daily `clubarr:plugin-updates` (audit `plugin.update_available` once per version, in the "new version" alert; never installs). `docs/plugins/registry.md`. `MarketplaceTest` (8).
 
+- [x] M6 security review fixes (`77cb530` + M7 commit): package id/version checked before writing; every registry/download hop pinned (CURLOPT_RESOLVE), redirects followed by hand (max 3), IPv6 only global unicast minus 6to4/Teredo/docs, CGNAT refused; downloads streamed with a size cap.
+- [x] M7 API and webhooks: migration `2027_04_01_000300` (webhook_endpoints, webhook_deliveries), `Services\Webhooks` (audit events → signed JSON POST, HMAC-SHA256 over `timestamp.body`, no redirects, local addresses allowed on purpose), `DeliverWebhook` job + `clubarr:webhooks` (every minute; backoff 1m/5m/30m/2h/12h, then failed; 30-day history), `/admin/webhooks` (create shows secret once, rotate, test, retry, history; full admins), workflow action `action.send_webhook`, API keys get scopes/rate limit on create, `/api/v1/webhooks` (webhooks:manage), public `/api/v1/openapi.json` (core + plugin routes). `WebhooksApiTest` (6).
+
 ## In progress
-- [ ] M7 API and webhooks.
+- [ ] M8 delivery.
 
 ## Remaining
-M8 delivery (UI pass, docs, reviews, PR).
+UI pass (AdminPlugins, AdminPlugin, AdminMarketplace, AdminLanguages, AdminWebhooks, API key scopes, plugin widgets/cards/nav in existing pages), docs (developer guide, manifest schema, api.md webhooks), audit doc, CHANGELOG, ROADMAP, final + security review, PR.
 
 ## Test results
 | When | What | Result |
@@ -30,10 +33,11 @@ M8 delivery (UI pass, docs, reviews, PR).
 | M2–M4 | full suite, Pint, Larastan | 521 passed; clean |
 | M5 | full suite, Pint, Larastan | 525 passed; clean |
 | M6 | full suite, Pint, Larastan | 533 passed; clean |
+| M7 | full suite, Pint, Larastan | 542 passed; clean |
 
 ## Known problems / blockers
 - A plugin update's runtime errors (beyond PHP syntax) show on the next request in a fresh process: the plugin is then switched off with its error (PHP can't reload a class in the same process).
 - The automated tool safety check was unavailable for a while at the start (no code affected).
 
 ## Next step
-M7: `/api/v1/openapi.json` (core + plugin routes, scopes), API keys page gets scopes + rate limit, webhook endpoints/deliveries (migration, encrypted secret, events from audit, HMAC-SHA256 `X-Clubarr-Signature`, retry with backoff via queue/scheduler, history), workflow action "Send to a webhook", scope `webhooks:manage` endpoints. Tests.
+M8 UI pass via one Sonnet subagent (sequential), then docs, `npm test`/`npm run build`, Playwright screenshots, reviews, PR (no merge).
