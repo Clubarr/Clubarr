@@ -15,6 +15,7 @@ use App\Services\MailLog;
 use App\Services\SetupState;
 use App\Services\SiteMail;
 use App\Services\SiteSettings;
+use App\Support\Languages;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -98,9 +99,6 @@ class AppServiceProvider extends ServiceProvider
 
     private function applySiteLocale(): void
     {
-        $locale = app(SiteSettings::class)->get('locale');
-        if (isset(ApplySiteLocale::LOCALES[$locale])) {
-            app()->setLocale($locale);
-        }
+        app()->setLocale(Languages::site());
     }
 }

@@ -13,6 +13,7 @@ use App\Http\Controllers\AdminDecisionsController;
 use App\Http\Controllers\AdminHealthController;
 use App\Http\Controllers\AdminInvitationController;
 use App\Http\Controllers\AdminJobsController;
+use App\Http\Controllers\AdminLanguagesController;
 use App\Http\Controllers\AdminMailController;
 use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\AdminMemberBatchController;
@@ -289,6 +290,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
                 Route::post('/members/{member}/pause', [AdminAccessAutomationController::class, 'pause'])->middleware('throttle:20,1,admin-automation-pause')->name('.pause');
             });
             Route::get('/settings', [AdminSettingsController::class, 'show'])->name('studio.settings');
+            Route::get('/settings/languages', [AdminLanguagesController::class, 'show'])->name('studio.settings.languages');
+            Route::post('/settings/languages', [AdminLanguagesController::class, 'save'])->middleware('throttle:20,1,admin-languages')->name('studio.settings.languages.save');
             Route::post('/settings/{tab}', [AdminSettingsController::class, 'save'])->whereIn('tab', ['general', 'security', 'invites', 'members', 'automation', 'waitlist'])->name('studio.settings.save');
             Route::post('/backups', [AdminSettingsController::class, 'backupNow'])->middleware('throttle:3,1,admin-backup')->name('studio.backup.create');
             Route::post('/backups/download', [AdminSettingsController::class, 'downloadBackup'])->middleware('throttle:3,1,admin-backup-download')->name('studio.backup.download');

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AccountStatus;
-use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\ExtraUser;
 use App\Models\MediaServer;
@@ -23,6 +22,7 @@ use App\Services\SiteSettings;
 use App\Services\WebPush;
 use App\Support\AccountSummary;
 use App\Support\DeviceName;
+use App\Support\Languages;
 use App\Support\MemberNotifications;
 use App\Support\StudioLayout;
 use Illuminate\Auth\SessionGuard;
@@ -153,7 +153,7 @@ final class MemberProfileController
     {
         /** @var User $member */
         $member = $request->user();
-        $data = $request->validate(['locale' => ['nullable', 'string', Rule::in(array_keys(ApplySiteLocale::LOCALES))]]);
+        $data = $request->validate(['locale' => ['nullable', 'string', Rule::in(array_keys(Languages::options()))]]);
         $locale = filled($data['locale'] ?? null) ? (string) $data['locale'] : null;
         if ($member->locale !== $locale) {
             $member->forceFill(['locale' => $locale])->save();

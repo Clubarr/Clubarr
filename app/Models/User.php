@@ -3,8 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AccountStatus;
-use App\Http\Middleware\ApplySiteLocale;
-use App\Services\SiteSettings;
+use App\Support\Languages;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,7 +52,7 @@ use SensitiveParameter;
  * @property string|null $oidc_sub
  * @property bool $seerr_access
  * @property string|null $admin_note
- * @property string|null $locale the member's own language (a key of ApplySiteLocale::LOCALES); null: the site's
+ * @property string|null $locale the member's own language (one that is on, see Languages); null: the site's
  * @property array<string, array<string, bool>>|null $notification_preferences see MemberNotifications; null: everything on
  * @property array{device?: string|null, done?: list<string>, completed_at?: string|null}|null $onboarding see MemberOnboarding
  */
@@ -105,7 +104,7 @@ class User extends Authenticatable implements HasLocalePreference
     /** The language the member chose themselves, when it is one Clubarr has. */
     public function ownLocale(): ?string
     {
-        return is_string($this->locale) && isset(ApplySiteLocale::LOCALES[$this->locale]) ? $this->locale : null;
+        return Languages::isEnabled($this->locale) ? $this->locale : null;
     }
 
     /**
@@ -114,9 +113,7 @@ class User extends Authenticatable implements HasLocalePreference
      */
     public function preferredLocale(): ?string
     {
-        $site = (string) app(SiteSettings::class)->get('locale');
-
-        return $this->ownLocale() ?? (isset(ApplySiteLocale::LOCALES[$site]) ? $site : null);
+        return $this->ownLocale() ?? Languages::site();
     }
 
     /** @return HasMany<ServerAccount, $this> */
@@ -160,6 +157,12 @@ class User extends Authenticatable implements HasLocalePreference
     {
         // Plays tied to the member only by their server user name go too (those with their id cascade).
         static::deleting(fn (User $user) => PlaySession::forget($user));
+        // New members start in the language the admin chose for them (Settings → Languages), else the site's.
+        static::creating(function (User $user) {
+            if (! $user->is_admin && $user->locale === null) {
+                $user->locale = Languages::forNewMembers();
+            }
+        });
     }
 
     public function hasActiveAccess(): bool
