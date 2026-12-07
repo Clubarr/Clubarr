@@ -204,6 +204,11 @@ final class Theme
         return $id === '' || $id === 'default' ? null : Plugins::enabled('theme')->firstWhere('id', $id);
     }
 
+    public static function engine(string $scope): int
+    {
+        return (self::plugin($scope)?->manifest['theme']['engine'] ?? 1) === 2 ? 2 : 1;
+    }
+
     /** CSS variable(s) each theme token sets, on member (mx) and admin (cx) pages. */
     public const PLUGIN_TOKENS = [
         'background' => ['--mx-bg', '--cx-bg'], 'surface' => ['--mx-surface', '--cx-surface'], 'raised' => ['--mx-raised', '--cx-surface-2'],
@@ -248,7 +253,7 @@ final class Theme
                     'strong' => ['--mx-theme-glow:30%'],
                     default => [],
                 },
-                'glass' => $value === 'soft' ? ['--mx-theme-glass:12px', '--mx-theme-opacity:88%'] : [],
+                'glass' => $value === 'soft' ? ['--mx-theme-glass:12px', '--mx-theme-glass-filter:blur(12px)', '--mx-theme-opacity:88%'] : [],
                 'motion' => $value === 'subtle' ? ['--mx-theme-motion:mx-theme-enter', '--mx-theme-duration:240ms'] : [],
                 'posters' => $value === 'lift' ? ['--mx-theme-lift:-4px', '--mx-theme-poster-scale:1.04'] : [],
                 'hero' => $value === 'cinematic' ? ['--mx-theme-hero:24%', '--mx-theme-hero-padding:1.5rem'] : [],
