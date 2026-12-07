@@ -14,7 +14,7 @@ import { t } from '../support/i18n.js';
 
 const props = defineProps({ uploadLimitMb: Number,
     site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
-    permissions: Object, themes: Array, activeTheme: String, themeSelections: Object, themeEffects: Object, widgets: Array, widgetLayout: Object,
+    permissions: Object, themes: Array, activeTheme: String, themeSelections: Object, themeEffects: Object, themeIntensity: String, widgets: Array, widgetLayout: Object,
 });
 const act = (url, data = {}) => router.post(url, data, { preserveScroll: true });
 const page = usePage();
@@ -43,6 +43,7 @@ const effectOptions = [
 const themeForm = useForm({
     selections: { admin: 'inherit', member: 'inherit', public: 'inherit', ...props.themeSelections },
     effects: { glow: true, glass: true, motion: true, posters: true, ...props.themeEffects },
+    intensity: props.themeIntensity ?? 'balanced',
 });
 function saveThemes() {
     themeForm.post(props.urls.theme, { preserveScroll: true, onSuccess: () => window.location.reload() });
@@ -156,6 +157,16 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                             <input v-model="themeForm.effects[effect.key]" type="checkbox"> {{ effect.label }}
                         </label>
                     </fieldset>
+                    <label class="cx-field">
+                        <span>{{ t('Motion intensity') }}</span>
+                        <select v-model="themeForm.intensity" :disabled="!themeForm.effects.motion">
+                            <option value="subtle">{{ t('Subtle') }}</option>
+                            <option value="balanced">{{ t('Balanced') }}</option>
+                            <option value="immersive">{{ t('Immersive') }}</option>
+                        </select>
+                        <small class="cx-hint">{{ t('Controls atmosphere effects in supported themes. Reduced motion is respected.') }}</small>
+                        <small v-if="themeForm.errors.intensity" class="cx-error" role="alert">{{ themeForm.errors.intensity }}</small>
+                    </label>
                     <small v-if="themeForm.errors.theme || errors.theme" class="cx-error" role="alert">{{ themeForm.errors.theme || errors.theme }}</small>
                     <div class="cx-actions"><button type="submit" class="cx-btn is-primary" :disabled="themeForm.processing">{{ t('Save themes') }}</button></div>
                 </form>
