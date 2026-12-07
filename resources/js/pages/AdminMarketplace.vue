@@ -16,7 +16,8 @@ const props = defineProps({ site: Object, viewer: Object, urls: Object, current:
 const REGISTRY_DOCS = 'https://github.com/Lolles1911/Clubarr-next/blob/main/docs/plugins/registry.md';
 const TYPES = { extension: mark('Extensions'), theme: mark('Themes'), language: mark('Language packs') };
 const page = usePage();
-const failure = computed(() => page.props.errors?.plugin);
+const localFailure = ref('');
+const failure = computed(() => localFailure.value || Object.values(page.props.errors ?? {}).flat().filter(Boolean).join(' '));
 
 const query = ref('');
 const type = ref(new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('type') ?? '');
@@ -37,6 +38,12 @@ const key = e => `${e.source}|${e.id}`;
 const chosen = e => (e.versions ?? []).find(v => v.version === (picks[key(e)] ?? e.latest)) ?? e.versions?.[0];
 const installing = ref('');
 function install(e) {
+    if (installing.value || !canInstall(e)) return;
+    localFailure.value = '';
+    if (!props.urls.install) {
+        localFailure.value = t('Installation is unavailable. Reload the marketplace and try again.');
+        return;
+    }
     const v = chosen(e);
     router.post(props.urls.install, { source: e.source, id: e.id, version: v.version, trust: !!trust[key(e)] }, {
         preserveScroll: true, onStart: () => { installing.value = key(e); }, onFinish: () => { installing.value = ''; },
@@ -101,8 +108,8 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                                     <label class="cx-check"><input v-model="trust[key(e)]" type="checkbox"> {{ t('I trust this author. Install it even if it is unverified.') }}</label>
                                 </template>
                                 <div class="cx-actions">
-                                    <button type="button" class="cx-btn is-primary is-sm" :disabled="!canInstall(e) || installing === key(e)" @click="install(e)">
-                                        <Download :size="14" aria-hidden="true" /> {{ installLabel(e) }}<span class="sr-only"> {{ e.name }}</span>
+                                    <button type="button" class="cx-btn is-primary is-sm" :disabled="!canInstall(e) || !!installing" @click="install(e)">
+                                        <Download :size="14" aria-hidden="true" /> {{ installing === key(e) ? t('Installing…') : installLabel(e) }}<span class="sr-only"> {{ e.name }}</span>
                                     </button>
                                     <a v-if="safe(e.homepage)" class="cx-link" :href="safe(e.homepage)" target="_blank" rel="noopener noreferrer">{{ t('Documentation') }}<span class="sr-only"> {{ e.name }}</span></a>
                                     <a v-if="safe(e.repository)" class="cx-link" :href="safe(e.repository)" target="_blank" rel="noopener noreferrer">{{ t('Source code') }}<span class="sr-only"> {{ e.name }}</span></a>
