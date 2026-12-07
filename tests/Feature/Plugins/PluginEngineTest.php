@@ -12,6 +12,7 @@ use App\Plugins\Plugins;
 use App\Plugins\Sdk\Extensions;
 use App\Plugins\Semver;
 use App\Services\Audit;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -208,6 +209,117 @@ class PluginEngineTest extends TestCase
 
         $this->expectException(InvalidPlugin::class);
         $this->manager()->install($this->helloPackage('1.0.5'), 'upload', null, true); // older than installed
+    }
+
+    public function test_a_failed_first_install_move_does_not_register_a_plugin(): void
+    {
+        $zip = $this->helloPackage();
+        File::partialMock()->shouldReceive('moveDirectory')->once()->andReturn(false);
+
+        try {
+            $this->manager()->install($zip, 'upload', null, true);
+            $this->fail('an install with missing files was registered');
+        } catch (InvalidPlugin $e) {
+            $this->assertStringContainsString('plugin files', $e->getMessage());
+        }
+
+        $this->assertDatabaseMissing('plugins', ['id' => 'acme/hello']);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'plugin.installed']);
+        $this->assertDirectoryDoesNotExist($this->pluginsPath.'/acme/hello');
+        $this->assertSame([], File::directories($this->pluginsPath.'/.staging'));
+    }
+
+    public function test_first_install_does_not_delete_an_unregistered_existing_folder(): void
+    {
+        $target = $this->pluginsPath.'/acme/hello';
+        File::ensureDirectoryExists($target);
+        File::put($target.'/keep.txt', 'recovery copy');
+
+        try {
+            $this->manager()->install($this->helloPackage(), 'upload', null, true);
+            $this->fail('an existing folder was overwritten');
+        } catch (InvalidPlugin $e) {
+            $this->assertStringContainsString('already exists', $e->getMessage());
+        }
+
+        $this->assertSame('recovery copy', File::get($target.'/keep.txt'));
+        $this->assertDatabaseMissing('plugins', ['id' => 'acme/hello']);
+    }
+
+    public function test_a_failed_backup_move_never_replaces_the_installed_version(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(), 'upload', null, true);
+        $this->manager()->enable($plugin);
+        $target = Plugins::dir($plugin->id);
+        $manifest = File::get($target.'/plugin.json');
+        File::partialMock()->shouldReceive('moveDirectory')->once()->withArgs(fn (string $from, string $to) => $from === $target && str_contains($to, '/.rollback/'))->andReturn(false);
+
+        try {
+            $this->manager()->install($this->helloPackage('1.1.0'), 'upload', null, true);
+            $this->fail('an update continued without a backup');
+        } catch (InvalidPlugin $e) {
+            $this->assertStringContainsString('back up', $e->getMessage());
+        }
+
+        $this->assertSame($manifest, File::get($target.'/plugin.json'));
+        $this->assertSame(['1.0.0', 'enabled'], [$plugin->fresh()->version, $plugin->fresh()->state]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'plugin.updated']);
+    }
+
+    public function test_a_failed_replacement_move_restores_the_original_files(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(), 'upload', null, true);
+        $this->manager()->enable($plugin);
+        $target = Plugins::dir($plugin->id);
+        $manifest = File::get($target.'/plugin.json');
+        $filesystem = new Filesystem;
+        File::partialMock()->shouldReceive('moveDirectory')->times(3)->andReturnUsing(
+            fn (string $from, string $to) => str_contains($from, '/.staging/') ? false : $filesystem->moveDirectory($from, $to)
+        );
+
+        try {
+            $this->manager()->install($this->helloPackage('1.1.0'), 'upload', null, true);
+            $this->fail('a failed replacement was accepted');
+        } catch (InvalidPlugin $e) {
+            $this->assertStringContainsString('put back', $e->getMessage());
+        }
+
+        $this->assertSame($manifest, File::get($target.'/plugin.json'));
+        $this->assertSame(['1.0.0', 'enabled'], [$plugin->fresh()->version, $plugin->fresh()->state]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'plugin.updated']);
+    }
+
+    public function test_failed_rollback_retains_the_backup_and_marks_the_plugin_failed(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(), 'upload', null, true);
+        $this->manager()->enable($plugin);
+        $target = Plugins::dir($plugin->id);
+        $manifest = File::get($target.'/plugin.json');
+        $filesystem = new Filesystem;
+        $backup = null;
+        File::partialMock()->shouldReceive('moveDirectory')->times(3)->andReturnUsing(function (string $from, string $to) use ($target, $filesystem, &$backup): bool {
+            if ($from === $target) {
+                $backup = $to;
+
+                return $filesystem->moveDirectory($from, $to);
+            }
+
+            return false;
+        });
+
+        try {
+            $this->manager()->install($this->helloPackage('1.1.0'), 'upload', null, true);
+            $this->fail('a failed rollback was reported as restored');
+        } catch (InvalidPlugin $e) {
+            $this->assertStringContainsString('backup was retained', $e->getMessage());
+            $this->assertStringNotContainsString('put back', $e->getMessage());
+        }
+
+        $this->assertNotNull($backup);
+        $this->assertSame($manifest, File::get($backup.'/plugin.json'));
+        $this->assertSame(['1.0.0', 'failed'], [$plugin->fresh()->version, $plugin->fresh()->state]);
+        $this->assertNull(Plugins::enabled()->firstWhere('id', $plugin->id));
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'plugin.updated']);
     }
 
     public function test_an_update_that_can_not_start_is_rolled_back_even_when_the_plugin_already_ran(): void
