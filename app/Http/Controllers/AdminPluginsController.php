@@ -9,9 +9,11 @@ use App\Plugins\Manifest;
 use App\Plugins\PluginManager;
 use App\Plugins\Plugins;
 use App\Plugins\Semver;
+use App\Plugins\Widgets;
 use App\Services\Audit;
 use App\Services\Health\IntegrationHealth;
 use App\Services\SiteSettings;
+use App\Services\Theme;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,7 +48,35 @@ final class AdminPluginsController
             'safeModeByEnv' => (bool) config('plugins.safe_mode'),
             'path' => Plugins::path(),
             'permissions' => Manifest::PERMISSIONS,
+            'themes' => $installed->where('type', 'theme')->map(fn (Plugin $p) => ['id' => $p->id, 'name' => $p->name, 'state' => $p->state, 'base' => $p->manifest['theme']['base'] ?? null,
+                'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
+            'activeTheme' => Theme::plugin()?->id,
+            'widgets' => app(Widgets::class)->available(),
+            'widgetLayout' => Widgets::layout(),
         ]);
+    }
+
+    /** Uses a theme plugin, or Clubarr's own look again (null). */
+    public function theme(Request $request): RedirectResponse
+    {
+        $id = $request->input('id');
+        if ($id !== null && ! Plugin::query()->whereKey($id)->where('type', 'theme')->where('state', Plugin::ENABLED)->exists()) {
+            throw ValidationException::withMessages(['theme' => __('Enable the theme plugin first.')]);
+        }
+        app(SiteSettings::class)->set(['theme_plugin' => $id ?? '']);
+        Audit::log('plugin.theme_chosen', null, ['theme' => $id ?? 'default']);
+
+        return back()->with('success', $id === null ? __('Clubarr\'s own look is back.') : __('Theme applied.'));
+    }
+
+    /** The order of plugin widgets on the dashboard, and which are hidden. */
+    public function widgets(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['order' => ['present', 'array', 'max:100'], 'order.*' => ['string', 'max:150'], 'hidden' => ['present', 'array', 'max:100'], 'hidden.*' => ['string', 'max:150']]);
+        app(SiteSettings::class)->set(['dashboard_widgets' => json_encode(['order' => array_values($data['order']), 'hidden' => array_values($data['hidden'])])]);
+        Audit::log('plugin.widgets_arranged');
+
+        return back()->with('success', __('Dashboard widgets saved.'));
     }
 
     public function show(Request $request, string $vendor, string $name): Response
@@ -222,7 +252,8 @@ final class AdminPluginsController
     private function urls(): array
     {
         return ['plugins' => route('filament.admin.studio.plugins'), 'upload' => route('filament.admin.studio.plugins.upload'),
-            'safeMode' => route('filament.admin.studio.plugins.safe-mode')];
+            'safeMode' => route('filament.admin.studio.plugins.safe-mode'), 'theme' => route('filament.admin.studio.plugins.theme'),
+            'widgets' => route('filament.admin.studio.plugins.widgets'), 'languages' => route('filament.admin.studio.settings.languages')];
     }
 
     /** @return array<string, string> */

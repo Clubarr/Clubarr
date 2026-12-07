@@ -137,6 +137,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
                 Route::post('/upload', [AdminPluginsController::class, 'upload'])->middleware('throttle:10,1,admin-plugins')->name('.upload');
                 Route::post('/bundled', [AdminPluginsController::class, 'installBundled'])->middleware('throttle:20,1,admin-plugins')->name('.bundled');
                 Route::post('/safe-mode', [AdminPluginsController::class, 'safeMode'])->name('.safe-mode');
+                Route::post('/theme', [AdminPluginsController::class, 'theme'])->name('.theme');
+                Route::post('/widgets', [AdminPluginsController::class, 'widgets'])->name('.widgets');
                 Route::get('/{vendor}/{name}', [AdminPluginsController::class, 'show'])->name('.show');
                 Route::post('/{vendor}/{name}/enable', [AdminPluginsController::class, 'enable'])->middleware('throttle:20,1,admin-plugins')->name('.enable');
                 Route::post('/{vendor}/{name}/disable', [AdminPluginsController::class, 'disable'])->name('.disable');

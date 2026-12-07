@@ -1,0 +1,98 @@
+<?php
+
+namespace Tests\Feature\Plugins;
+
+use App\Models\User;
+use App\Plugins\InvalidPlugin;
+use App\Plugins\PluginManager;
+use App\Services\SiteSettings;
+use App\Services\Theme;
+use App\Support\AdminRole;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ThemesWidgetsTest extends TestCase
+{
+    use BuildsPlugins, RefreshDatabase;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->usePluginFolder();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $this->admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
+        $this->admin->is_admin = true;
+        $this->admin->save();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownPluginFolder();
+        parent::tearDown();
+    }
+
+    private function theme(array $tokens = ['light' => ['accent' => '#2f6f8f', 'background' => '#f4f7f9', 'radius' => '6px', 'font' => 'serif'], 'dark' => ['background' => '#0e1720']]): string
+    {
+        return $this->zip(['plugin.json' => json_encode(['id' => 'clubarr/theme-nordic', 'name' => 'Nordic', 'version' => '1.0.0', 'type' => 'theme', 'clubarr' => '>=0.1', 'sdk' => '1',
+            'theme' => ['base' => 'classic', 'tokens' => $tokens]])]);
+    }
+
+    public function test_a_theme_plugin_sets_tokens_and_the_base_theme_and_the_default_can_be_restored(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->theme(), 'upload', null, true);
+        $this->actingAs($this->admin)->post('/admin/plugins/theme', ['id' => 'clubarr/theme-nordic'])->assertSessionHasErrors('theme'); // not enabled yet
+        $manager->enable($plugin);
+
+        $this->post('/admin/plugins/theme', ['id' => 'clubarr/theme-nordic'])->assertSessionHasNoErrors();
+        $html = $this->get('/admin')->getContent();
+        $this->assertStringContainsString('id="clubarr-theme-plugin"', $html);
+        $this->assertStringContainsString('--mx-bg:#f4f7f9', $html);
+        $this->assertStringContainsString('--accent:#2f6f8f', $html);
+        $this->assertStringContainsString('--cx-radius:6px', $html);
+        $this->assertSame('classic', Theme::current());
+
+        $this->post('/admin/plugins/theme', ['id' => null]);
+        $this->assertStringNotContainsString('clubarr-theme-plugin', $this->get('/admin')->getContent());
+    }
+
+    public function test_a_theme_can_only_set_allowed_tokens_with_safe_values(): void
+    {
+        foreach ([['light' => ['background' => 'red;}body{display:none']], ['light' => ['position' => '#000000']], ['light' => ['font' => 'Comic Sans']]] as $tokens) {
+            try {
+                app(PluginManager::class)->install($this->theme($tokens), 'upload', null, true);
+                $this->fail('accepted '.json_encode($tokens));
+            } catch (InvalidPlugin) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_plugin_widgets_show_on_the_dashboard_in_order_with_permissions_and_errors(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->helloPackage(extra: '$x->widget("broken", "Broken", fn () => throw new \RuntimeException("no data")); $x->widget("ops", "Ops only", fn () => ["value" => 3], \App\Support\Permission::SYSTEM);'), 'upload', null, true);
+        $manager->enable($plugin);
+
+        $widgets = collect($this->actingAs($this->admin)->studio('/admin', 'AdminHome', 'pluginWidgets')->json('props.pluginWidgets'))->keyBy('key');
+        $this->assertSame(['value' => 'Hello world'], $widgets['acme/hello:greeting']['data']);
+        $this->assertNotNull($widgets['acme/hello:broken']['error']);
+        $this->assertDatabaseHas('plugin_errors', ['plugin_id' => 'acme/hello', 'context' => 'widget acme/hello:broken']);
+        $this->assertSame('enabled', $plugin->fresh()->state, 'a failing widget does not switch the plugin off');
+
+        $this->post('/admin/plugins/widgets', ['order' => ['acme/hello:ops', 'acme/hello:greeting'], 'hidden' => ['acme/hello:broken']])->assertSessionHasNoErrors();
+        $keys = array_column($this->studio('/admin', 'AdminHome', 'pluginWidgets')->json('props.pluginWidgets'), 'key');
+        $this->assertSame(['acme/hello:ops', 'acme/hello:greeting'], $keys);
+
+        $moderator = new User(['name' => 'Mod', 'email' => 'mod@example.com', 'password' => 'Staff-pass-1234']);
+        $moderator->is_admin = true;
+        $moderator->admin_role = AdminRole::MODERATOR;
+        $moderator->save();
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        $keys = array_column($this->actingAs($moderator)->studio('/admin', 'AdminHome', 'pluginWidgets')->json('props.pluginWidgets'), 'key');
+        $this->assertSame(['acme/hello:greeting'], $keys, 'the ops widget needs system.view');
+    }
+}

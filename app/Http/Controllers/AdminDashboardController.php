@@ -6,6 +6,7 @@ use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Plugins\Widgets;
 use App\Services\Admin\Dashboard;
 use App\Services\Health\SystemHealth;
 use App\Services\Watching;
@@ -40,6 +41,7 @@ final class AdminDashboardController
             'attention' => Inertia::defer(fn () => $dashboard->attention($system ? app(SystemHealth::class)->snapshot() : null), 'health'),
             'jobs' => $system ? Inertia::defer(fn () => $dashboard->jobs(), 'health') : null,
             'activity' => Inertia::defer(fn () => $dashboard->activity(), 'activity'),
+            'pluginWidgets' => Inertia::defer(fn () => app(Widgets::class)->forAdmin($admin), 'plugins'),
             'watching' => Inertia::defer(fn () => array_slice(app(Watching::class)->everyoneNow(), 0, 8), 'activity'),
             'addServer' => $dashboard->can(Permission::SERVERS) && ! MediaServer::exists() ? route('filament.admin.studio.servers.new') : null,
             'auditUrl' => AdminRole::can($admin, Permission::AUDIT) ? route('filament.admin.studio.audit') : null,
