@@ -4,77 +4,356 @@
   "title": "Clubarr plugin manifest (plugin.json), version 1",
   "description": "Checked by App\\Plugins\\Manifest on install; that check is authoritative.",
   "type": "object",
-  "required": ["id", "name", "version", "type", "clubarr", "sdk"],
+  "required": [
+    "id",
+    "name",
+    "version",
+    "type",
+    "clubarr",
+    "sdk"
+  ],
   "properties": {
-    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$"},
-    "name": {"type": "string", "minLength": 1, "maxLength": 80},
-    "version": {"type": "string", "description": "Semantic version, e.g. 1.2.0 or 1.2.0-beta.1"},
-    "type": {"enum": ["extension", "theme", "language"]},
-    "description": {"type": "string", "maxLength": 500},
-    "author": {"type": "string", "maxLength": 120},
-    "license": {"type": "string", "maxLength": 60},
-    "homepage": {"type": "string", "pattern": "^https://"},
-    "repository": {"type": "string", "pattern": "^https://"},
-    "clubarr": {"type": "string", "description": "Version constraint: ^ ~ >= <= > < = * and || (pre-release suffixes of Clubarr are ignored)"},
-    "sdk": {"const": "1"},
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "version": {
+      "type": "string",
+      "description": "Semantic version, e.g. 1.2.0 or 1.2.0-beta.1"
+    },
+    "type": {
+      "enum": [
+        "extension",
+        "theme",
+        "language"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "license": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "homepage": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "clubarr": {
+      "type": "string",
+      "description": "Version constraint: ^ ~ >= <= > < = * and || (pre-release suffixes of Clubarr are ignored)"
+    },
+    "sdk": {
+      "const": "1"
+    },
     "requires": {
       "type": "object",
-      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$"},
-      "additionalProperties": {"type": "string"}
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
     },
     "permissions": {
-      "type": "array", "uniqueItems": true,
-      "items": {"enum": ["workflow", "widgets", "navigation", "hooks", "analytics", "reports", "api.routes", "security", "database", "http"]}
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "workflow",
+          "widgets",
+          "navigation",
+          "hooks",
+          "analytics",
+          "reports",
+          "api.routes",
+          "security",
+          "database",
+          "http"
+        ]
+      }
     },
-    "autoload": {"type": "object", "maxProperties": 1, "additionalProperties": {"type": "string"}, "description": "PSR-4 namespace => folder inside the plugin; not App\\"},
-    "provider": {"type": "string", "description": "Class extending App\\Plugins\\Sdk\\Plugin, inside the autoload namespace"},
+    "autoload": {
+      "type": "object",
+      "maxProperties": 1,
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "PSR-4 namespace => folder inside the plugin; not App\\"
+    },
+    "provider": {
+      "type": "string",
+      "description": "Class extending App\\Plugins\\Sdk\\Plugin, inside the autoload namespace"
+    },
     "config": {
       "type": "array",
       "items": {
-        "type": "object", "required": ["name", "label", "type"],
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "type"
+        ],
         "properties": {
-          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$"},
-          "label": {"type": "string"},
-          "type": {"enum": ["text", "textarea", "number", "select", "boolean", "secret"]},
-          "options": {"type": "object", "additionalProperties": {"type": "string"}},
-          "help": {"type": "string"}
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,40}$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "textarea",
+              "number",
+              "select",
+              "boolean",
+              "secret"
+            ]
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "help": {
+            "type": "string"
+          }
         }
       }
     },
     "language": {
-      "type": "object", "required": ["code", "name", "file"],
+      "type": "object",
+      "required": [
+        "code",
+        "name",
+        "file"
+      ],
       "properties": {
-        "code": {"type": "string", "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$"},
-        "name": {"type": "string"},
-        "file": {"type": "string", "description": "Path inside the plugin, named <code>.json"}
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string",
+          "description": "Path inside the plugin, named <code>.json"
+        }
       }
     },
     "theme": {
-      "type": "object", "required": ["base", "tokens"],
+      "type": "object",
+      "required": [
+        "base",
+        "tokens"
+      ],
       "properties": {
-        "base": {"enum": ["foyer", "streaming", "midnight", "classic"]},
+        "base": {
+          "enum": [
+            "foyer",
+            "streaming",
+            "midnight",
+            "classic"
+          ]
+        },
         "tokens": {
-          "type": "object", "additionalProperties": false,
-          "properties": {"light": {"$ref": "#/$defs/tokens"}, "dark": {"$ref": "#/$defs/tokens"}}
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "light": {
+              "$ref": "#/$defs/tokens"
+            },
+            "dark": {
+              "$ref": "#/$defs/tokens"
+            }
+          }
+        },
+        "engine": {
+          "enum": [
+            1,
+            2
+          ],
+          "default": 1
+        },
+        "effects": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "glow": {
+              "enum": [
+                "off",
+                "soft",
+                "strong"
+              ]
+            },
+            "glass": {
+              "enum": [
+                "off",
+                "soft"
+              ]
+            },
+            "motion": {
+              "enum": [
+                "off",
+                "subtle"
+              ]
+            },
+            "posters": {
+              "enum": [
+                "off",
+                "lift"
+              ]
+            },
+            "hero": {
+              "enum": [
+                "classic",
+                "cinematic"
+              ]
+            },
+            "navigation": {
+              "enum": [
+                "classic",
+                "pill"
+              ]
+            },
+            "layout": {
+              "enum": [
+                "standard",
+                "wide"
+              ]
+            }
+          }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "effects"
+            ]
+          },
+          "then": {
+            "required": [
+              "engine"
+            ],
+            "properties": {
+              "engine": {
+                "const": 2
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "allOf": [
-    {"if": {"properties": {"type": {"const": "extension"}}}, "then": {"required": ["autoload", "provider"]}},
-    {"if": {"properties": {"type": {"const": "language"}}}, "then": {"required": ["language"]}},
-    {"if": {"properties": {"type": {"const": "theme"}}}, "then": {"required": ["theme"]}}
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "extension"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "autoload",
+          "provider"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "language"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "language"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "theme"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "theme"
+        ]
+      }
+    }
   ],
   "$defs": {
-    "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
     "tokens": {
-      "type": "object", "additionalProperties": false,
+      "type": "object",
+      "additionalProperties": false,
       "properties": {
-        "accent": {"$ref": "#/$defs/color"}, "accent-text": {"$ref": "#/$defs/color"},
-        "background": {"$ref": "#/$defs/color"}, "surface": {"$ref": "#/$defs/color"}, "raised": {"$ref": "#/$defs/color"},
-        "text": {"$ref": "#/$defs/color"}, "muted": {"$ref": "#/$defs/color"}, "line": {"$ref": "#/$defs/color"},
-        "radius": {"type": "string", "pattern": "^\\d{1,2}px$"},
-        "font": {"enum": ["system", "serif", "rounded", "mono"]}
+        "accent": {
+          "$ref": "#/$defs/color"
+        },
+        "accent-text": {
+          "$ref": "#/$defs/color"
+        },
+        "background": {
+          "$ref": "#/$defs/color"
+        },
+        "surface": {
+          "$ref": "#/$defs/color"
+        },
+        "raised": {
+          "$ref": "#/$defs/color"
+        },
+        "text": {
+          "$ref": "#/$defs/color"
+        },
+        "muted": {
+          "$ref": "#/$defs/color"
+        },
+        "line": {
+          "$ref": "#/$defs/color"
+        },
+        "radius": {
+          "type": "string",
+          "pattern": "^\\d{1,2}px$"
+        },
+        "font": {
+          "enum": [
+            "system",
+            "serif",
+            "rounded",
+            "mono"
+          ]
+        }
       }
     }
   }

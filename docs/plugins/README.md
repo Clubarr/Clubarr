@@ -230,3 +230,34 @@ brings new lines without a Clubarr update or restart. Start from
 
 See [registry.md](registry.md#signing-a-release). Give admins your public
 key; they add it under Plugins → Marketplace → Trusted publisher keys.
+
+
+## Theme Engine V2 (Phase 9)
+
+Theme packages remain **data-only**. The plugin SDK stays at `"sdk": "1"` so installed extensions, language packs and V1 themes remain compatible. Opt into the new theme engine with `"engine": 2` inside the theme object. For example:
+
+```json
+{
+  "base": "classic",
+  "engine": 2,
+  "tokens": {
+    "light": { "accent": "#2f6f8f" },
+    "dark": { "accent": "#6fb3d2" }
+  },
+  "effects": {
+    "glow": "soft",
+    "glass": "soft",
+    "motion": "subtle",
+    "posters": "lift",
+    "hero": "cinematic",
+    "navigation": "pill",
+    "layout": "wide"
+  }
+}
+```
+
+Allowed values: glow off/soft/strong; glass off/soft; motion off/subtle; posters off/lift; hero classic/cinematic; navigation classic/pill; layout standard/wide. Omitted values leave the original behavior intact. All preset CSS is owned by Clubarr; no custom CSS, HTML, external URLs or JavaScript can be supplied through these effects.
+
+Under **System → Plugins → Theme**, choose the admin, member and public theme independently. Existing installations inherit the legacy shared plugin; public inherits the member choice unless overridden. Clubarr's own look disables that scope's plugin. Disabled or missing plugins fall back to the built-in appearance. Recovery mode suppresses theme plugins. Explicit administrator brand color still takes precedence. The legacy base stylesheet remains shared; scoped selections control palettes, typography and approved effects, not arbitrary template replacement. Effects apply only to member/public views, never the existing admin layout. Motion respects the administrator's animation setting and reduced-motion preferences. The global effect switches let administrators disable glow, glass, motion or poster lift without uninstalling the theme.
+
+The full Cinema theme and theme previews are separate follow-up work.

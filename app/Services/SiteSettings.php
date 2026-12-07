@@ -123,7 +123,10 @@ class SiteSettings
         'analytics_interval' => '60', 'retention_activity_days' => '365', 'retention_samples_days' => '30', 'retention_daily_days' => '1095',
         'retention_alerts_days' => '180', 'alert_rules' => null, 'alerts_min_severity' => 'warning',
         'report_schedule' => 'off', 'report_recipients' => null,
-        'languages_enabled' => null, 'locale_new_members' => '', 'plugin_trusted_keys' => '', 'plugin_registries' => '', 'theme_plugin' => '', 'dashboard_widgets' => null,
+        'languages_enabled' => null, 'locale_new_members' => '', 'plugin_trusted_keys' => '', 'plugin_registries' => '', 'theme_plugin' => '',
+        'theme_admin_plugin' => 'inherit', 'theme_member_plugin' => 'inherit', 'theme_public_plugin' => 'inherit',
+        'theme_motion' => '1', 'theme_glow' => '1', 'theme_glass' => '1', 'theme_posters' => '1',
+        'dashboard_widgets' => null,
         // Phase 8: security (geolocation off; sanctions off until the admin turns them on).
         'security_geo' => '0', 'security_ip_retention_days' => '30', 'security_device_retention_days' => '180', 'security_event_retention_days' => '365',
         'security_auto_sanctions' => '0', 'security_sharing' => null, 'security_mask_ips' => '1',

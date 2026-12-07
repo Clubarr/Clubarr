@@ -14,7 +14,7 @@ import { t } from '../support/i18n.js';
 
 const props = defineProps({ uploadLimitMb: Number,
     site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
-    permissions: Object, themes: Array, activeTheme: String, widgets: Array, widgetLayout: Object,
+    permissions: Object, themes: Array, activeTheme: String, themeSelections: Object, themeEffects: Object, widgets: Array, widgetLayout: Object,
 });
 const act = (url, data = {}) => router.post(url, data, { preserveScroll: true });
 const page = usePage();
@@ -29,6 +29,24 @@ function send() {
 
 // Themes
 const themeChoices = computed(() => props.themes.filter(theme => theme.state === 'enabled'));
+const scopes = [
+    { key: 'admin', label: t('Admin theme') },
+    { key: 'member', label: t('Member theme') },
+    { key: 'public', label: t('Public website theme') },
+];
+const effectOptions = [
+    { key: 'glow', label: t('Ambient glow') },
+    { key: 'glass', label: t('Glass effects') },
+    { key: 'motion', label: t('Animations') },
+    { key: 'posters', label: t('Poster animations') },
+];
+const themeForm = useForm({
+    selections: { admin: 'inherit', member: 'inherit', public: 'inherit', ...props.themeSelections },
+    effects: { glow: true, glass: true, motion: true, posters: true, ...props.themeEffects },
+});
+function saveThemes() {
+    themeForm.post(props.urls.theme, { preserveScroll: true, onSuccess: () => window.location.reload() });
+}
 const colours = tokens => Object.entries(tokens ?? {}).filter(([, v]) => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v)).slice(0, 8);
 
 // Widgets: the saved order first, then the rest; hidden ones stay in the list so they can come back.
@@ -119,21 +137,36 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 <p class="cx-hint">{{ t('Plugins are kept in :path. An installed plugin stays off until you turn it on.', { path }) }}</p>
             </Panel>
 
-            <Panel :title="t('Theme')" :description="t('A theme plugin changes colours only. It contains no code.')" :icon="Palette">
+            <Panel :title="t('Theme')" :description="t('Choose separate themes and safe visual effects. Existing themes still work.')" :icon="Palette">
                 <p v-if="!themeChoices.length" class="cx-hint">{{ t('No theme plugin is turned on. Install and turn one on to choose it here.') }}</p>
-                <fieldset class="cx-field" style="border: 0; padding: 0; margin: 0">
-                    <legend class="sr-only">{{ t('Theme') }}</legend>
-                    <label class="cx-check"><input type="radio" name="theme" :checked="!activeTheme" @change="act(urls.theme, { id: null })"> {{ t('Clubarr\'s own look') }}</label>
-                    <div v-for="theme in themeChoices" :key="theme.id" style="display: grid; gap: .35rem">
-                        <label class="cx-check"><input type="radio" name="theme" :checked="activeTheme === theme.id" @change="act(urls.theme, { id: theme.id })"> {{ theme.name }}<span v-if="theme.base" class="cx-chip">{{ t('Base: :base', { base: theme.base }) }}</span></label>
-                        <ul class="cx-chips" :aria-label="t('Colours of :name', { name: theme.name })">
-                            <li v-for="[token, value] in colours(theme.tokens)" :key="token" class="cx-chip">
-                                <span :style="{ display: 'inline-block', width: '.8rem', height: '.8rem', borderRadius: '3px', background: value, border: '1px solid var(--cx-line-strong)', verticalAlign: '-1px' }" aria-hidden="true" /> {{ token }} {{ value }}
-                            </li>
-                        </ul>
-                    </div>
-                </fieldset>
-                <small v-if="errors.theme" class="cx-error" role="alert">{{ errors.theme }}</small>
+                <form class="cx-form-grid" @submit.prevent="saveThemes">
+                    <label v-for="scope in scopes" :key="scope.key" class="cx-field">
+                        <span>{{ scope.label }}</span>
+                        <select v-model="themeForm.selections[scope.key]">
+                            <option value="inherit">{{ scope.key === 'public' ? t('Follow member theme') : t('Use inherited theme') }}</option>
+                            <option value="default">{{ t('Clubarr\'s own look') }}</option>
+                            <option v-if="!['inherit', 'default'].includes(themeForm.selections[scope.key]) && !themeChoices.some(theme => theme.id === themeForm.selections[scope.key])" :value="themeForm.selections[scope.key]" disabled>{{ t('Theme unavailable') }}</option>
+                            <option v-for="theme in themeChoices" :key="theme.id" :value="theme.id">{{ theme.name }}</option>
+                        </select>
+                    </label>
+                    <fieldset class="cx-field" style="border: 0; padding: 0; margin: 0">
+                        <legend>{{ t('Member and public effects') }}</legend>
+                        <p class="cx-hint">{{ t('Effects are used only when the chosen theme supports them.') }}</p>
+                        <label v-for="effect in effectOptions" :key="effect.key" class="cx-check">
+                            <input v-model="themeForm.effects[effect.key]" type="checkbox"> {{ effect.label }}
+                        </label>
+                    </fieldset>
+                    <small v-if="themeForm.errors.theme || errors.theme" class="cx-error" role="alert">{{ themeForm.errors.theme || errors.theme }}</small>
+                    <div class="cx-actions"><button type="submit" class="cx-btn is-primary" :disabled="themeForm.processing">{{ t('Save themes') }}</button></div>
+                </form>
+                <div v-for="theme in themeChoices" :key="theme.id">
+                    <strong>{{ theme.name }}</strong>
+                    <ul class="cx-chips" :aria-label="t('Colours of :name', { name: theme.name })">
+                        <li v-for="[token, value] in colours(theme.tokens?.light)" :key="token" class="cx-chip">
+                            <span :style="{ display: 'inline-block', width: '.8rem', height: '.8rem', borderRadius: '3px', background: value, border: '1px solid var(--cx-line-strong)' }" aria-hidden="true" /> {{ token }}
+                        </li>
+                    </ul>
+                </div>
             </Panel>
 
             <Panel :title="t('Dashboard widgets')" :description="t('Cards that plugins add to the overview. Reorder or hide them.')" :icon="LayoutDashboard" flush>

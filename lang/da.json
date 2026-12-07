@@ -2410,5 +2410,19 @@
     "Clear status history?": "Ryd statushistorikken?",
     "Hide all previous status changes from this view. The audit log, uptime measurements and current status are kept.": "Skjul alle tidligere statusændringer i denne visning. Revisionsloggen, oppetidsmålingerne og den aktuelle status bevares.",
     "Library": "Bibliotek",
-    "Additional navigation": "Ekstra navigation"
+    "Additional navigation": "Ekstra navigation",
+    "Admin theme": "Administratortema",
+    "Member theme": "Medlemstema",
+    "Public website theme": "Offentligt tema",
+    "Ambient glow": "Baggrundsglød",
+    "Glass effects": "Glaseffekter",
+    "Animations": "Animationer",
+    "Poster animations": "Plakatanimationer",
+    "Choose separate themes and safe visual effects. Existing themes still work.": "Vælg separate temaer og sikre visuelle effekter. Eksisterende temaer virker stadig.",
+    "Follow member theme": "Følg medlemstemaet",
+    "Use inherited theme": "Brug nedarvet tema",
+    "Theme unavailable": "Tema ikke tilgængeligt",
+    "Member and public effects": "Effekter for medlemsområdet og offentlige sider",
+    "Effects are used only when the chosen theme supports them.": "Effekter bruges kun, når det valgte tema understøtter dem.",
+    "Save themes": "Gem temaer"
 }

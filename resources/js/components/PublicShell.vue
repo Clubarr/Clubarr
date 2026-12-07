@@ -17,7 +17,7 @@ function switchTheme() { theme.value = toggleMemberTheme(); }
 
 <template>
     <Head :title="`${title} · ${brand.name}`" />
-    <div class="mx mx-public" :class="{ wide, 'has-body': $slots.body, 'has-showcase': showcase && !$slots.body }">
+    <div class="mx mx-public" :data-theme-engine="page.props.themeEngine?.public === 2 ? 2 : undefined" :class="{ wide, 'has-body': $slots.body, 'has-showcase': showcase && !$slots.body }">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
         <div class="mx-public-inner">
             <header class="mx-public-top">
@@ -49,7 +49,7 @@ function switchTheme() { theme.value = toggleMemberTheme(); }
 </template>
 
 <style>
-.mx-public { position: relative; z-index: 1; --mx-font: var(--public-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif); --mx-display: var(--cb-font-display, var(--mx-font)); }
+.mx-public { position: relative; z-index: 1; --mx-font: var(--member-font, var(--public-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif)); --mx-display: var(--cb-font-display, var(--mx-font)); }
 .mx-public-inner { width: min(100% - 2rem, 32rem); min-height: 100svh; margin: 0 auto; padding: clamp(1rem, 3vh, 2rem) 0; display: grid; grid-template-rows: auto 1fr auto; gap: clamp(1rem, 3vh, 2rem); }
 .mx-public.wide .mx-public-inner { width: min(100% - 2rem, 44rem); }
 .mx-public.has-body .mx-public-inner { width: min(100% - 2rem, 68rem); }

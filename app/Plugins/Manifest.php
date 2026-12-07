@@ -33,6 +33,17 @@ final class Manifest
         'text' => 'color', 'muted' => 'color', 'line' => 'color', 'radius' => 'radius', 'font' => 'font',
     ];
 
+    /** V2 themes choose safe built-in effects; no CSS, URLs or scripts in a manifest. */
+    public const THEME_EFFECTS = [
+        'glow' => ['off', 'soft', 'strong'],
+        'glass' => ['off', 'soft'],
+        'motion' => ['off', 'subtle'],
+        'posters' => ['off', 'lift'],
+        'hero' => ['classic', 'cinematic'],
+        'navigation' => ['classic', 'pill'],
+        'layout' => ['standard', 'wide'],
+    ];
+
     public const FONTS = ['system', 'serif', 'rounded', 'mono'];
 
     public const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'boolean', 'secret'];
@@ -170,6 +181,21 @@ final class Manifest
             foreach ($tokens as $name => $value) {
                 if (! self::validToken((string) $name, $value)) {
                     $errors[] = __('Theme token ":name" is not allowed or has a wrong value.', ['name' => (string) $name]);
+                }
+            }
+        }
+        $engine = $theme['engine'] ?? 1;
+        if (! in_array($engine, [1, 2], true)) {
+            $errors[] = __('Unsupported theme engine version.');
+        }
+        if (array_key_exists('effects', $theme)) {
+            if ($engine !== 2 || ! is_array($theme['effects'])) {
+                $errors[] = __('Theme effects require engine 2 and a preset object.');
+            } else {
+                foreach ($theme['effects'] as $name => $value) {
+                    if (! is_string($value) || ! in_array($value, self::THEME_EFFECTS[$name] ?? [], true)) {
+                        $errors[] = __('Theme effect ":name" is not allowed.', ['name' => (string) $name]);
+                    }
                 }
             }
         }

@@ -79,7 +79,7 @@ onUnmounted(() => {
 
 <template>
     <Head :title="`${title} · ${site?.name ?? ''}`" />
-    <div class="mx">
+    <div class="mx" :data-theme-engine="page.props.themeEngine?.member === 2 ? 2 : undefined">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
         <header class="mx-bar">
             <div class="mx-bar-inner">

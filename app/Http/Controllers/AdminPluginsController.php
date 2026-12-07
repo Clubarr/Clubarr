@@ -56,6 +56,8 @@ final class AdminPluginsController
             'themes' => $installed->where('type', 'theme')->map(fn (Plugin $p) => ['id' => $p->id, 'name' => $p->name, 'state' => $p->state, 'base' => $p->manifest['theme']['base'] ?? null,
                 'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
             'activeTheme' => Theme::plugin()?->id,
+            'themeSelections' => collect(Theme::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => Theme::selection($scope)])->all(),
+            'themeEffects' => collect(['glow', 'glass', 'motion', 'posters'])->mapWithKeys(fn (string $effect) => [$effect => app(SiteSettings::class)->get('theme_'.$effect) !== '0'])->all(),
             'widgets' => app(Widgets::class)->available(),
             'widgetLayout' => Widgets::layout(),
         ]);
@@ -64,6 +66,31 @@ final class AdminPluginsController
     /** Uses a theme plugin, or Clubarr's own look again (null). */
     public function theme(Request $request): RedirectResponse
     {
+        if ($request->has('selections')) {
+            $data = $request->validate([
+                'selections' => ['required', 'array:admin,member,public'],
+                'selections.admin' => ['required', 'string', 'max:83'],
+                'selections.member' => ['required', 'string', 'max:83'],
+                'selections.public' => ['required', 'string', 'max:83'],
+                'effects' => ['sometimes', 'array:glow,glass,motion,posters'],
+                'effects.*' => ['required', 'boolean'],
+            ]);
+            $values = [];
+            foreach (Theme::SCOPES as $scope) {
+                $id = $data['selections'][$scope];
+                if (! in_array($id, ['inherit', 'default'], true) && ! Plugin::query()->whereKey($id)->where('type', 'theme')->where('state', Plugin::ENABLED)->exists()) {
+                    throw ValidationException::withMessages(['theme' => __('Enable the theme plugin first.')]);
+                }
+                $values['theme_'.$scope.'_plugin'] = $id;
+            }
+            foreach ($data['effects'] ?? [] as $effect => $enabled) {
+                $values['theme_'.$effect] = $enabled ? '1' : '0';
+            }
+            app(SiteSettings::class)->set($values);
+            Audit::log('plugin.theme_chosen', null, ['selections' => $data['selections'], 'effects' => $data['effects'] ?? []]);
+
+            return back()->with('success', __('Theme applied.'));
+        }
         $id = $request->validate(['id' => ['nullable', 'string', 'max:83']])['id'] ?? null;
         if ($id !== null && ! Plugin::query()->whereKey($id)->where('type', 'theme')->where('state', Plugin::ENABLED)->exists()) {
             throw ValidationException::withMessages(['theme' => __('Enable the theme plugin first.')]);
