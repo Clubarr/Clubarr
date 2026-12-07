@@ -2457,5 +2457,11 @@
     "Dark": "Mørk",
     "Preview": "Forhåndsvisning",
     "Member area": "Medlemsområde",
-    "Enable the compatible theme version and exit recovery mode before applying it.": "Aktivér den kompatible temaversion og afslut gendannelsestilstand, før du anvender den."
+    "Enable the compatible theme version and exit recovery mode before applying it.": "Aktivér den kompatible temaversion og afslut gendannelsestilstand, før du anvender den.",
+    "The bundled plugin or version has changed. Refresh the marketplace and try again. Nothing was installed.": "Det medfølgende plugin eller versionsnummer er ændret. Opdatér markedspladsen, og prøv igen. Intet blev installeret.",
+    "A plugin folder already exists without an installed record. Check it before installing again.": "Der findes allerede en pluginmappe uden en installationsregistrering. Kontrollér mappen, før du installerer igen.",
+    "Could not move the plugin files into place. Nothing was installed.": "Pluginfilerne kunne ikke flyttes på plads. Intet blev installeret.",
+    "Could not back up the installed plugin. The update was not started.": "Det installerede plugin kunne ikke sikkerhedskopieres. Opdateringen blev ikke startet.",
+    "The update failed and the backup could not be restored. The backup was retained; the plugin is turned off. Restore its files before enabling it.": "Opdateringen mislykkedes, og sikkerhedskopien kunne ikke gendannes. Sikkerhedskopien er bevaret, og pluginet er slået fra. Gendan filerne, før du aktiverer det.",
+    "The plugin files are missing. Restore or reinstall the plugin before enabling it.": "Pluginfilerne mangler. Gendan eller geninstallér pluginet, før du aktiverer det."
 }

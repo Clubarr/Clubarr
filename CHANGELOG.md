@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject stale bundled plugin versions selected in Marketplace. Do not register installs whose files failed to move into place, overwrite unregistered plugin folders, or replace a plugin without a successful backup. If rollback cannot restore files, retain the backup, mark the plugin failed and prevent activation while its manifest is missing.
+
 - Add an interactive theme gallery in Marketplace and installed theme details: light/dark samples, scope preview, motion controls, replay and reset, and direct application of an enabled compatible installed theme version to a single area. Global member/public effects are saved only when explicitly selected. Third-party registry theme previews appear after installation; samples do not execute plugin code or display real member data.
 
 - Add access policies: rules globally, per media server, member group, membership (with or without an end date) or member, with priorities and individual exceptions. Rules cover streams and transcodes at once, devices, allowed servers and libraries, IP and country allow/deny lists, allowed times, Direct Play only / Direct Stream / transcoding, highest resolution and bitrate. Each member's page shows which rules apply and which policy set each.

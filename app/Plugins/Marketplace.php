@@ -234,7 +234,7 @@ final class Marketplace
     public function install(string $source, string $id, string $version, bool $trusted, ?User $by): Plugin
     {
         if ($source === 'bundled') {
-            return app(PluginManager::class)->installBundled($id, $by);
+            return app(PluginManager::class)->installBundled($id, $by, $version);
         }
         if (! in_array($source, self::registries(), true)) {
             throw new InvalidPlugin([__('That registry is not one of your sources.')]);

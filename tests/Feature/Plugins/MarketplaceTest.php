@@ -173,6 +173,21 @@ class MarketplaceTest extends TestCase
         $this->assertDatabaseHas('plugins', ['id' => 'clubarr/theme-cinema', 'version' => $version, 'verified' => true, 'state' => 'disabled']);
     }
 
+    public function test_bundled_install_rejects_a_version_not_shipped_with_clubarr(): void
+    {
+        $id = 'clubarr/theme-cinema';
+        $this->actingAs($this->admin)->post('/admin/plugins/marketplace/install', ['source' => 'bundled', 'id' => $id, 'version' => '99.0.0'])->assertSessionHasErrors('plugin');
+        $this->assertDatabaseMissing('plugins', ['id' => $id]);
+        $this->assertDirectoryDoesNotExist($this->pluginsPath.'/'.$id);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'plugin.installed']);
+
+        $plugin = app(PluginManager::class)->installBundled($id);
+        $this->post('/admin/plugins/marketplace/install', ['source' => 'bundled', 'id' => $id, 'version' => '99.0.0'])->assertSessionHasErrors('plugin');
+        $this->assertSame($plugin->version, $plugin->fresh()->version);
+        $this->assertSame($plugin->checksum, $plugin->fresh()->checksum);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'plugin.updated']);
+    }
+
     public function test_the_marketplace_page_lists_sources_and_entries(): void
     {
         $this->registry(file_get_contents($this->helloPackage()));
