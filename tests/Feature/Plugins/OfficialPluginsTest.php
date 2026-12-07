@@ -77,6 +77,9 @@ class OfficialPluginsTest extends TestCase
         $this->assertSame($cinema->id, Theme::plugin('member')?->id);
         $this->assertSame($cinema->id, Theme::plugin('public')?->id);
         $this->assertSame(2, Theme::engine('member'));
+        $this->assertSame('1.1.0', $cinema->version);
+        $this->assertSame('balanced', Theme::atmosphere('member'));
+        $this->assertNull(Theme::atmosphere('admin'));
         $css = (string) Theme::pluginCss();
         $this->assertStringContainsString('--cx-bg:#0d161d', $css);
         $this->assertStringContainsString('--mx-bg:#11151b', $css);
@@ -84,6 +87,7 @@ class OfficialPluginsTest extends TestCase
         $this->assertStringNotContainsString('--cx-bg:#11151b', $css);
         $this->assertStringContainsString('--mx-theme-glow:18%', $css);
         $this->assertStringContainsString('--mx-theme-motion:mx-theme-enter', $css);
+        $this->assertStringContainsString('--mx-atmosphere-shine:mx-atmosphere-shine', $css);
         $this->assertStringContainsString('--mx-theme-lift:-4px', $css);
         $this->assertStringNotContainsString('--mx-theme-glass-filter:blur', $css);
 
