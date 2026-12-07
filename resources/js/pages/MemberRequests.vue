@@ -11,7 +11,7 @@ import TitleDetail from '../components/member/requests/TitleDetail.vue';
 import { focusFragment } from '../support/focusFragment.js';
 import { mark, t } from '../support/i18n.js';
 import { inlineFailure } from '../support/inlineFailure.js';
-import { requestable, watchLinks } from '../support/requestAvailability.js';
+import { catalogueAction, catalogueIdKind, requestable, watchLinks } from '../support/requestAvailability.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
@@ -21,8 +21,7 @@ const props = defineProps({
 });
 // A title that cannot be opened by number searches for it instead, where availability, earlier requests and the quota are checked.
 function searchLink(item) {
-    const type = props.contentTypes?.some(option => (option.value ?? option) === item.type) ? item.type : props.type;
-    const query = new URLSearchParams({ search: item.title, ...(type ? { type } : {}), ...(props.target ? { target: String(props.target) } : {}) });
+    const query = new URLSearchParams({ search: item.title, type: item.type });
     return `${props.urls.requests}?${query}#results-title`;
 }
 const page = usePage();
@@ -36,14 +35,15 @@ const catalogError = ref('');
 const historyError = ref('');
 const playbackError = ref('');
 const direct = computed(() => props.target > 0);
+const catalogueContext = computed(() => ({ enabled: props.catalogEnabled, direct: direct.value, types: props.contentTypes ?? [], type: props.type }));
 const checkedTitles = ref({});
 // The title open in the dialog, and whether it opens on its details or on the request.
 const selected = ref(null);
 const mode = ref('details');
 const context = () => ({ direct: direct.value, playback: props.playback, checked: checkedTitles.value });
-const openTitle = (title, as = 'details') => { mode.value = as; selected.value = { type: title.type, tmdb: title.tmdb, title: title.title }; };
-const openEntry = entry => openTitle({ type: entry.type, tmdb: entry.tmdb, title: entry.title });
-const selectedLinks = computed(() => (selected.value ? watchLinks(selected.value, context()) : []));
+const openTitle = (title, as = 'details') => { mode.value = as; selected.value = { type: title.type, tmdb: title.tmdb, idKind: title.idKind ?? catalogueIdKind(title.type, direct.value), title: title.title }; };
+const openEntry = entry => { if (catalogueAction(entry, catalogueContext.value) === 'details') openTitle(entry); };
+const selectedLinks = computed(() => (selected.value && (!direct.value || selected.value.type === props.type) ? watchLinks(selected.value, context()) : []));
 function checked(key, data) { checkedTitles.value[key] = data; }
 
 watch(() => props.catalog, () => { checkedTitles.value = {}; });
@@ -206,7 +206,7 @@ function showSavedRequest(anchor) {
             </div>
         </RequestAccess>
 
-        <DiscoverRails v-if="discover !== null && !search" :discover="discover" :search-link="searchLink" @open="openTitle($event)" />
+        <DiscoverRails v-if="discover !== null && !search" :discover="discover" :catalogue-context="catalogueContext" :search-link="searchLink" @open="openTitle($event)" />
 
         <SearchPanel v-if="catalogEnabled" :search="search" :type="type" :target="target" :content-types="contentTypes" :direct="direct"
             :searching="searching" :search-error="searchError" :created="page.flash.requestCreated"
@@ -216,7 +216,7 @@ function showSavedRequest(anchor) {
             @search="searchCatalog" @retry-catalog="reloadSection('catalog')" @retry-playback="reloadSection('playback')"
             @details="openTitle($event)" @request="openTitle($event, 'request')" />
 
-        <MyRequests :history="history" :loading="historyLoading" :error="historyError" :destinations="historyDestinations"
+        <MyRequests :catalogue-context="catalogueContext" :search-link="searchLink" :history="history" :loading="historyLoading" :error="historyError" :destinations="historyDestinations"
             :server="historyServer" :limit="historyLimit"
             @retry="reloadSection('history')" @server="filterHistory($event)" @more="filterHistory(historyServer, historyLimit + 20)"
             @read="router.post($event.readUrl, {}, { preserveScroll: true, onSuccess: loadSections })" @details="openEntry" />
