@@ -63,6 +63,7 @@ final class AuthorizeAdminRoute
         'analytics.live' => Permission::STATISTICS_LIVE,
         'analytics.live.data' => Permission::STATISTICS_LIVE,
         'analytics.servers' => Permission::SYSTEM,
+        'analytics.servers.clear-changes' => self::FULL,
         'analytics.members.show' => Permission::MEMBERS_VIEW,
         'analytics.members.forget' => Permission::MEMBERS_MANAGE,
         'analytics.automation' => Permission::AUTOMATION,
@@ -88,6 +89,7 @@ final class AuthorizeAdminRoute
 
         'health' => Permission::SYSTEM,
         'system' => Permission::SYSTEM,
+        'system.forget-integration' => self::FULL,
         'checks' => Permission::SYSTEM,
         'jobs.retry' => Permission::JOBS,
         'jobs.retry-all' => Permission::JOBS,
