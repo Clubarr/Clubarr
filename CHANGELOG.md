@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep Sonarr TVDB series identifiers separate from Seerr TMDB series identifiers in Discovery, history and title lookup. Search by title when switching to an incompatible catalogue rather than opening an unrelated series; stale explicit identifier namespaces are rejected before contacting the provider. Movies continue to share TMDB identity.
+
 - Reject stale bundled plugin versions selected in Marketplace. Do not register installs whose files failed to move into place, overwrite unregistered plugin folders, or replace a plugin without a successful backup. If rollback cannot restore files, retain the backup, mark the plugin failed and prevent activation while its manifest is missing.
 
 - Add an interactive theme gallery in Marketplace and installed theme details: light/dark samples, scope preview, motion controls, replay and reset, and direct application of an enabled compatible installed theme version to a single area. Global member/public effects are saved only when explicitly selected. Third-party registry theme previews appear after installation; samples do not execute plugin code or display real member data.
