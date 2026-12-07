@@ -18,9 +18,8 @@ final class Period
         if ($range === 'custom') {
             $from = self::date($request->query('from'));
             $to = self::date($request->query('to'));
+            $to = $to?->copy()->endOfDay()->min(now());
             if ($from !== null && $to !== null && $from->lte($to)) {
-                $to = $to->copy()->endOfDay()->min(now());
-
                 return new self($from->copy()->startOfDay()->max($to->copy()->subDays(730)), $to, 'custom');
             }
             $range = '7d';

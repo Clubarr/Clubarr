@@ -71,7 +71,7 @@ final class Reports
             if (array_is_list($current)) {
                 foreach ($current as $i => $item) {
                     foreach ($item as $metric => $value) {
-                        $rows[] = [$section, ($item['name'] ?? $i).' · '.$metric, $this->cell($value), ''];
+                        $rows[] = [$section, $this->cell(($item['name'] ?? $i).' · '.$metric), $this->cell($value), ''];
                     }
                 }
 

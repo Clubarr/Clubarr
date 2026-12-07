@@ -120,15 +120,16 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::prefix('analytics')->name('studio.analytics')->middleware('throttle:60,1,admin-analytics')->group(function () {
                 Route::get('/', [AdminAnalyticsController::class, 'overview']);
                 Route::get('/live', [AdminAnalyticsController::class, 'live'])->name('.live');
-                Route::get('/live/data', [AdminAnalyticsController::class, 'liveData'])->middleware('throttle:30,1,admin-analytics-live')->name('.live.data');
                 Route::get('/members', [AdminAnalyticsController::class, 'members'])->name('.members');
                 Route::get('/members/{member}', [AdminAnalyticsController::class, 'member'])->name('.members.show');
                 Route::post('/members/{member}/forget', [AdminAnalyticsController::class, 'forget'])->middleware('throttle:10,1,admin-analytics-forget')->name('.members.forget');
                 Route::get('/servers', [AdminAnalyticsController::class, 'servers'])->name('.servers');
                 Route::get('/requests', [AdminAnalyticsController::class, 'requests'])->name('.requests');
                 Route::get('/automation', [AdminAnalyticsController::class, 'automation'])->name('.automation');
-                Route::get('/poster/{server}', [AdminAnalyticsController::class, 'poster'])->middleware('throttle:240,1,admin-analytics-poster')->name('.poster');
             });
+            // Outside the analytics group's limit: posters and the live poll have their own.
+            Route::get('/analytics/poster/{server}', [AdminAnalyticsController::class, 'poster'])->middleware('throttle:240,1,admin-analytics-poster')->name('studio.analytics.poster');
+            Route::get('/analytics/live/data', [AdminAnalyticsController::class, 'liveData'])->middleware('throttle:30,1,admin-analytics-live')->name('studio.analytics.live.data');
             Route::get('/alert-center', [AdminAlertCenterController::class, 'index'])->name('studio.alert-center');
             Route::post('/alert-center/{alert}/acknowledge', [AdminAlertCenterController::class, 'acknowledge'])->name('studio.alert-center.acknowledge');
             Route::post('/alert-center/rules', [AdminAlertCenterController::class, 'rules'])->middleware('throttle:10,1,admin-alert-rules')->name('studio.alert-center.rules');

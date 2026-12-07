@@ -91,8 +91,17 @@ final class MediaAnalytics
             ->selectRaw("{$column} as name, count(*) as plays, sum(watched_ms) as ms, count(distinct coalesce(user_id, 0)) as viewers, max(media_type) as type, max(media_server_id) as server, max(poster_ref) as poster")
             ->groupBy($column)->orderByDesc('plays')->limit($limit)->toBase()->get();
 
-        return $rows->map(fn ($r) => ['name' => (string) $r->name, 'plays' => (int) $r->plays, 'hours' => $r->ms === null ? null : round((int) $r->ms / 3_600_000, 1), 'type' => $r->type]
-            + ($posters ? ['poster' => $r->poster ? route('filament.admin.studio.analytics.poster', ['server' => (int) $r->server, 'ref' => $r->poster]) : null] : []))->all();
+        return $rows->map(function ($r) use ($posters, $period, $server, $column) {
+            $poster = null;
+            if ($posters && $r->poster) {
+                // The poster and its server from one row (the same title may be on several servers).
+                $latest = $this->plays($period, $server)->where($column, $r->name)->whereNotNull('poster_ref')->latest('started_at')->first(['media_server_id', 'poster_ref']);
+                $poster = $latest === null ? null : route('filament.admin.studio.analytics.poster', ['server' => $latest->media_server_id, 'ref' => $latest->poster_ref]);
+            }
+
+            return ['name' => (string) $r->name, 'plays' => (int) $r->plays, 'hours' => $r->ms === null ? null : round((int) $r->ms / 3_600_000, 1), 'type' => $r->type]
+                + ($posters ? ['poster' => $poster] : []);
+        })->all();
     }
 
     /** @return array<string, int> direct_play / direct_stream / transcode / unknown */

@@ -31,14 +31,24 @@ final class ActivityImport
         }
         $name = $source instanceof Tracearr ? 'tracearr' : 'tautulli';
         $servers = MediaServer::query()->get();
+        $since = now()->subDays($days);
+        // Plays Clubarr already saw live are not imported again: same server and user, started within ten minutes.
+        $live = PlaySession::query()->where('source', PlaySession::SOURCE_LIVE)->where('started_at', '>=', $since->copy()->subDay())->whereNotNull('remote_user')
+            ->get(['media_server_id', 'remote_user', 'started_at'])->groupBy(fn (PlaySession $p) => $p->media_server_id.'|'.mb_strtolower((string) $p->remote_user))
+            ->map(fn ($plays) => $plays->map(fn (PlaySession $p) => $p->started_at->getTimestamp())->all());
         $rows = [];
-        foreach ($source->history(now()->subDays($days)->getTimestamp(), 20000) as $play) {
+        foreach ($source->history($since->getTimestamp(), 20000) as $play) {
             $server = $this->serverFor($servers, $play);
             $started = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
+            $user = mb_strtolower((string) ($play['username'] ?? ''));
             if ($server === null || $started === 0) {
                 continue;
             }
-            $rows[] = $this->row($server, $name, $play, $started, (string) ($play['username'] ?? ''));
+            $seen = $live[$server->id.'|'.$user] ?? [];
+            if (array_filter($seen, fn (int $at) => abs($at - $started) <= 600) !== []) {
+                continue;
+            }
+            $rows[] = $this->row($server, $name, $play, $started, (string) ($play['username'] ?? ''), $this->userIds($server)[$user] ?? null);
         }
 
         return $this->insert($rows);
@@ -73,6 +83,16 @@ final class ActivityImport
         return $added;
     }
 
+    /** @var array<int, array<string, int>> server => lower user name => member */
+    private array $userIds = [];
+
+    /** @return array<string, int> */
+    private function userIds(MediaServer $server): array
+    {
+        return $this->userIds[$server->id] ??= ServerAccount::query()->where('media_server_id', $server->id)->whereNotNull('remote_username')->get(['user_id', 'remote_username'])
+            ->mapWithKeys(fn (ServerAccount $a) => [mb_strtolower((string) $a->remote_username) => (int) $a->user_id])->all();
+    }
+
     /**
      * @param  Collection<int, MediaServer>  $servers
      * @param  array<string, mixed>  $play
@@ -94,7 +114,6 @@ final class ActivityImport
      */
     private function row(MediaServer $server, string $source, array $play, int $started, string $username, ?int $userId = null): array
     {
-        $userId ??= $username === '' ? null : ServerAccount::query()->where('media_server_id', $server->id)->whereRaw('lower(remote_username) = ?', [mb_strtolower($username)])->value('user_id');
         $watched = (int) ($play['duration_ms'] ?? 0);
         $show = trim((string) ($play['show_title'] ?? '')) ?: null;
         $at = Carbon::createFromTimestamp($started);

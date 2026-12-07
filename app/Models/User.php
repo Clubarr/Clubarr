@@ -156,6 +156,12 @@ class User extends Authenticatable implements HasLocalePreference
     }
 
     /** Has access now: not disabled, not ended, and at least one user on a server. */
+    protected static function booted(): void
+    {
+        // Plays tied to the member only by their server user name go too (those with their id cascade).
+        static::deleting(fn (User $user) => PlaySession::forget($user));
+    }
+
     public function hasActiveAccess(): bool
     {
         return $this->disabled_at === null && ! $this->hasAccessExpired()

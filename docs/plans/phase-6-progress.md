@@ -14,11 +14,17 @@
 
 - [x] M3 analytics and reports: `app/Analytics/{Period,Sql,MediaAnalytics,MemberAnalytics,RequestAnalytics,AutomationAnalytics,ServerHealth,Reports}`, `Automation\Upcoming` (shared with the workflow dashboard), controllers `AdminAnalyticsController` (overview, live page + JSON from the cache only, members + profile, forget history, servers, requests, automation, poster proxy raster-only), `AdminAlertCenterController` (list, acknowledge, rules), `AdminReportsController` (view, CSV with formula protection / JSON, per-admin subscription, schedule) + `clubarr:send-report` daily 07:15 + `AnalyticsReportMail`; member `/profile/history/forget` and `stored` prop on `/my-stats`; route permissions; nav URLs. `/admin/stats` kept. `InsightsTest` (11), incl. 20 000 plays under 40 queries.
 
+- [x] Security fix (`2152691`): reports per viewer's permissions; automation analytics needs automation.manage.
+- [x] M4 UI (Sonnet subagent, 3 commits): ECharts components (own chunks, ~340 kB gzip, chart pages only), 9 admin pages, MemberStats "Seen by Clubarr" + delete; Insights nav; 297 Danish lines; browser fixes (`00b647e`: hidden chart tables, severity labels).
+- [x] Browser check: 8 pages × (1440 light, 1440 dark, 820 light, 390 dark), no console errors, no sideways scroll; screenshots in `docs/audit/screenshots/`.
+- [x] Final review (Sonnet) and fixes: collection alert threshold, import vs live duplicates, forget/deletion by user name, poster cache, Silo history as own hourly command, import lookups, poster/server pairing, custom range, CSV labels, throttles, two-interval ending.
+- [x] M5 docs: audit, CHANGELOG, ROADMAP (6 = Analytics; Integration Engine 7; Production 8), `AnalyticsMigrationTest`.
+
 ## In progress
-- [ ] M4 UI.
+- [ ] CI on the last push, then the PR against main (no merge).
 
 ## Remaining
-M5 delivery.
+The PR.
 
 ## Test results
 | When | What | Result |
@@ -27,9 +33,12 @@ M5 delivery.
 | M1 | full suite, Pint, Larastan | 479 passed; clean |
 | M2 | full suite, Pint, Larastan | 485 passed; clean |
 | M3 | full suite, Pint, Larastan | 496 passed; clean |
+| Final | full suite, Pint, Larastan, npm test, build | 497 passed; 71 JS; clean |
 
 ## Known problems / blockers
 - Silo has no sessions API known to Clubarr: no live sessions for Silo (shown as not available).
 
 ## Next step
-M4: `npm i echarts`; pages AdminAnalytics, AdminLiveActivity, AdminMemberAnalytics, AdminMemberActivity, AdminServerHealth, AdminRequestAnalytics, AdminAutomationAnalytics, AdminAlertCenter, AdminReports; MemberStats `stored` section + forget button; AdminLayout nav "Insights" group (urls analytics, live, analyticsServers, alertCenter, reports); Danish; Playwright.
+CI, then PR against main with screenshots (`docs/audit/screenshots/`). No merge, tag, release or deploy.
+
+Demo: `php -S 127.0.0.1:8899` in `public/` with `DB_DATABASE=$S/p6.sqlite`; demo-admin@example.com / Admin-pass-1234; scripts `$S/shots/p6.mjs`, `tall.mjs`, `pr6.mjs`.

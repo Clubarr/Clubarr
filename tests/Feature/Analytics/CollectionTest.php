@@ -53,7 +53,7 @@ class CollectionTest extends TestCase
     {
         $jf = $this->server(ServerType::Jellyfin, 'jf.local');
         $this->anna->serverAccounts()->create(['media_server_id' => $jf->id, 'remote_id' => 'jf-anna', 'remote_username' => 'anna', 'status' => AccountStatus::Active]);
-        Http::fake(['jf.local/Sessions*' => Http::sequence()->push([$this->jellyfinSession(), ['Id' => 'idle', 'UserId' => 'x']])->push([$this->jellyfinSession()])->push([$this->jellyfinSession(true)])->push([])]);
+        Http::fake(['jf.local/Sessions*' => Http::sequence()->push([$this->jellyfinSession(), ['Id' => 'idle', 'UserId' => 'x']])->push([$this->jellyfinSession()])->push([$this->jellyfinSession(true)])->push([])->push([])]);
         $collector = app(ActivityCollector::class);
 
         $live = $collector->collect(now());
@@ -72,8 +72,11 @@ class CollectionTest extends TestCase
 
         $this->travel(60)->seconds();
         $collector->collect(now());
-        $this->assertNotNull($row->fresh()->ended_at);
-        $this->assertSame([1, 1, 1, 0], [ActivitySample::first()->streams, ActivitySample::first()->transcodes, ActivitySample::count() - 3, ActivitySample::query()->latest('id')->value('streams')]);
+        $this->assertNull($row->fresh()->ended_at, 'one empty answer does not end a play');
+        $this->travel(90)->seconds();
+        $collector->collect(now());
+        $this->assertNotNull($row->fresh()->ended_at, 'missing for two intervals: ended');
+        $this->assertSame([1, 1, 5, 0], [ActivitySample::first()->streams, ActivitySample::first()->transcodes, ActivitySample::count(), ActivitySample::query()->latest('id')->value('streams')]);
     }
 
     public function test_plex_sessions_say_direct_stream_bandwidth_library_and_the_member(): void
@@ -141,8 +144,14 @@ class CollectionTest extends TestCase
             ['user' => 'stranger', 'media_type' => 'episode', 'grandparent_title' => 'Dark', 'title' => 'Secrets', 'started' => $started + 60, 'play_duration' => 1800],
         ]]]])]);
 
-        $this->assertSame(2, app(ActivityImport::class)->fromWatchSource(7));
+        // A play Clubarr already saw live (same user, within ten minutes) is not imported again.
+        PlaySession::create(['media_server_id' => $plex->id, 'remote_user' => 'anna', 'user_id' => $this->anna->id, 'source' => 'live', 'session_key' => 'plex:1:1', 'title' => 'Arrival',
+            'started_at' => now()->setTimestamp($started + 120), 'last_seen_at' => now()->setTimestamp($started + 3600), 'watched_ms' => 3_480_000]);
+        $this->assertSame(1, app(ActivityImport::class)->fromWatchSource(7));
+        PlaySession::where('source', 'live')->delete();
+        $this->assertSame(1, app(ActivityImport::class)->fromWatchSource(7));
         $this->assertSame(0, app(ActivityImport::class)->fromWatchSource(7), 'again: nothing twice');
+        $this->assertSame(2, PlaySession::count());
         $this->assertSame($this->anna->id, PlaySession::query()->where('title', 'Arrival')->value('user_id'), 'matched by user name, any case');
         $this->assertSame('Dark', PlaySession::query()->where('remote_user', 'stranger')->value('show'));
 
@@ -179,7 +188,9 @@ class CollectionTest extends TestCase
         $this->assertSame(1, PlaySession::count());
         $this->assertSame(0, ActivitySample::count());
 
+        $this->anna->serverAccounts()->create(['media_server_id' => $jf->id, 'remote_id' => 'jf-anna', 'remote_username' => 'Anna', 'status' => AccountStatus::Active]);
+        PlaySession::create(['media_server_id' => $jf->id, 'remote_user' => 'anna', 'source' => 'tautulli', 'session_key' => 'imp', 'title' => 'By name only', 'started_at' => now(), 'last_seen_at' => now()]);
         $this->anna->delete();
-        $this->assertSame(0, PlaySession::count());
+        $this->assertSame(0, PlaySession::count(), 'rows tied to her user name go too');
     }
 }

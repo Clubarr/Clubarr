@@ -121,7 +121,7 @@ final class AdminAnalyticsController
     public function forget(User $member): RedirectResponse
     {
         abort_if($member->is_admin, 404);
-        $removed = PlaySession::query()->where('user_id', $member->id)->delete();
+        $removed = PlaySession::forget($member);
         Audit::log('member.history_forgotten', $member, ['plays' => $removed]);
 
         return back()->with('success', trans_choice(':count play removed.|:count plays removed.', $removed));
@@ -155,15 +155,20 @@ final class AdminAnalyticsController
         $ref = mb_substr($request->string('ref')->value(), 0, 200);
         $driver = $server->driver();
         abort_unless($driver instanceof ReadsSessions && $ref !== '', 404);
-        $image = Cache::remember('clubarr:analytics:poster:'.$server->id.':'.sha1($ref), now()->addDay(), function () use ($driver, $ref) {
+        $key = 'clubarr:analytics:poster:'.$server->id.':'.sha1($ref);
+        $image = Cache::get($key);
+        if (! is_array($image)) {
+            // Only a good poster is kept (a server down for a minute must not blank posters for a day), and at most 2 MB.
             try {
                 $found = $driver->sessionPoster($ref);
-
-                return $found === null ? false : ['type' => $found[0], 'body' => base64_encode($found[1])];
             } catch (\Throwable) {
-                return false;
+                $found = null;
             }
-        });
+            $image = $found === null || strlen($found[1]) > 2_000_000 ? false : ['type' => $found[0], 'body' => base64_encode($found[1])];
+            if ($image !== false) {
+                Cache::put($key, $image, now()->addDay());
+            }
+        }
         // Raster images only: an SVG from a server could carry script.
         abort_if($image === false || ! in_array($image['type'], ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true), 404);
 

@@ -367,7 +367,7 @@ final class MemberProfileController
     {
         /** @var User $member */
         $member = $request->user();
-        $removed = PlaySession::query()->where('user_id', $member->id)->delete();
+        $removed = PlaySession::forget($member);
         Audit::log('member.history_forgotten', $member, ['plays' => $removed, 'by' => 'member']);
 
         return back()->with('success', __('Your stored viewing history was removed.'));

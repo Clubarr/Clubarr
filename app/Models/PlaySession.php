@@ -57,6 +57,22 @@ class PlaySession extends Model
             'started_at' => 'datetime', 'last_seen_at' => 'datetime', 'ended_at' => 'datetime'];
     }
 
+    /**
+     * Removes a member's plays: theirs by id, and rows tied to them only by
+     * their user name on a server (seen before the account was linked, or
+     * imported). Returns how many.
+     */
+    public static function forget(User $member): int
+    {
+        $removed = self::query()->where('user_id', $member->id)->delete();
+        foreach ($member->serverAccounts()->whereNotNull('remote_username')->get(['media_server_id', 'remote_username']) as $account) {
+            $removed += self::query()->where('media_server_id', $account->media_server_id)->whereNull('user_id')
+                ->whereRaw('lower(remote_user) = ?', [mb_strtolower((string) $account->remote_username)])->delete();
+        }
+
+        return $removed;
+    }
+
     /** @return BelongsTo<MediaServer, $this> */
     public function mediaServer(): BelongsTo
     {

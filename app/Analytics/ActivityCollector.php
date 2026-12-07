@@ -60,7 +60,7 @@ final class ActivityCollector
             }
             $backoff = Cache::get('clubarr:activity:backoff:'.$server->id);
             if (is_array($backoff) && $backoff['until'] > $now->getTimestamp()) {
-                $snapshot['servers'][$server->id] = $state + ['state' => 'failed', 'error' => $backoff['error'], 'retryAt' => Carbon::createFromTimestamp($backoff['until'])->toIso8601String()];
+                $snapshot['servers'][$server->id] = $state + ['state' => 'failed', 'error' => $backoff['error'], 'failures' => $backoff['failures'], 'retryAt' => Carbon::createFromTimestamp($backoff['until'])->toIso8601String()];
                 $snapshot['sessions'] = [...$snapshot['sessions'], ...$this->stale($previous, $server->id)];
 
                 continue;
@@ -145,8 +145,9 @@ final class ActivityCollector
                 $row->fill($fields + ['watched_ms' => (int) $row->watched_ms + ($session->state === 'paused' ? 0 : $elapsed),
                     'peak_bandwidth_kbps' => max((int) $row->peak_bandwidth_kbps, (int) ($session->bandwidthKbps ?? $session->bitrateKbps))])->save();
             }
+            // Ended only when missing for two intervals: one empty answer (a restart, a busy server) does not split a play in two.
             foreach ($open as $key => $row) {
-                if (! isset($seen[$key])) {
+                if (! isset($seen[$key]) && $row->last_seen_at->getTimestamp() < $now->getTimestamp() - 2 * self::interval()) {
                     $row->forceFill(['ended_at' => $row->last_seen_at])->save();
                 }
             }

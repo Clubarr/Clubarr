@@ -81,7 +81,16 @@ on Laravel's queue and scheduler, a visual workflow builder, and an
 automation dashboard. Plex, Jellyfin, Emby and Silo through their real
 driver capabilities.
 
-## 6. Integration Engine
+## 6. Analytics, Monitoring & Insights — done on `feature/analytics-monitoring`
+
+See [analytics-monitoring.md](audit/analytics-monitoring.md): one collector
+for live sessions (Jellyfin, Emby, Plex; Silo through its play history),
+stored plays and daily sums, a live activity center, media, member,
+request and automation analytics, server health, an alert center that
+routes through the existing channels and workflows, and scheduled reports.
+No extra containers.
+
+## 7. Integration Engine
 
 One consistent way to talk to the outside world.
 
@@ -93,7 +102,7 @@ One consistent way to talk to the outside world.
 - Outgoing webhooks and a documented, versioned API for automation.
 - Easier to add a server type or integration (a documented driver contract).
 
-## 7. Production Release
+## 8. Production Release
 
 1.0: supported for real clubs.
 
