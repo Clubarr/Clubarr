@@ -177,7 +177,6 @@ final class Theme
         return new HtmlString('<div class="cb-backdrop" aria-hidden="true">'.str_repeat($images, count($keys) < 12 ? 2 : 1).'</div>');
     }
 
-    /** The admin's own CSS, safe inside a <style> tag (no "<", so it can't end the tag). */
     /** The active theme plugin (enabled, of type theme), or null for Clubarr's own look. */
     public static function plugin(): ?Plugin
     {
@@ -234,6 +233,7 @@ final class Theme
         return $css === '' ? '' : new HtmlString('<style id="clubarr-theme-plugin">'.$css.'</style>');
     }
 
+    /** The admin's own CSS, safe inside a <style> tag (no "<", so it can't end the tag). */
     public static function customCss(): HtmlString|string
     {
         $css = str_replace('<', '', trim((string) app(SiteSettings::class)->get('custom_css')));

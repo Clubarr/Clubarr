@@ -136,6 +136,10 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
                 Route::get('/', [AdminPluginsController::class, 'index']);
                 Route::post('/upload', [AdminPluginsController::class, 'upload'])->middleware('throttle:10,1,admin-plugins')->name('.upload');
                 Route::post('/bundled', [AdminPluginsController::class, 'installBundled'])->middleware('throttle:20,1,admin-plugins')->name('.bundled');
+                Route::get('/marketplace', [AdminPluginsController::class, 'marketplace'])->name('.marketplace');
+                Route::post('/marketplace/install', [AdminPluginsController::class, 'marketplaceInstall'])->middleware('throttle:10,1,admin-plugins')->name('.marketplace.install');
+                Route::post('/marketplace/sources', [AdminPluginsController::class, 'marketplaceSources'])->name('.marketplace.sources');
+                Route::post('/marketplace/refresh', [AdminPluginsController::class, 'marketplaceRefresh'])->middleware('throttle:10,1,admin-plugins')->name('.marketplace.refresh');
                 Route::post('/safe-mode', [AdminPluginsController::class, 'safeMode'])->name('.safe-mode');
                 Route::post('/theme', [AdminPluginsController::class, 'theme'])->name('.theme');
                 Route::post('/widgets', [AdminPluginsController::class, 'widgets'])->name('.widgets');

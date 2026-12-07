@@ -15,11 +15,13 @@
 
 - [x] M5 official plugins: bundled in `plugins/`: `clubarr/prometheus` (Prometheus text at `/api/v1/plugins/clubarr/prometheus/metrics`, scope `metrics:read`), `clubarr/example` (workflow step, hook, widget, navigation, analytics card, report section, config), `clubarr/theme-nordic` (light/dark tokens, on-accent computed per mode), `clubarr/lang-nb` (46 lines, falls back to English). API keys gained scopes (`2027_04_01_000200`; old keys keep read + invite-if-allowed) and per-key rate limits; core endpoints check scopes; plugin API through one fixed route (route cache stays valid). Plugin navigation (shared `pluginNavigation`), analytics cards (`pluginCards` deferred) and report sections (`plugins` section) wired in. Sonarr/Radarr/Seerr/Discord stay core, listed as built-in. `OfficialPluginsTest` (4).
 
+- [x] M6 marketplace: `Plugins\Marketplace` (bundled + admin registries, public-https-only incl. redirects, 2 MB index, 1 h cache, entries validated, compatible/verified per version), install from registry (sha256 must match, signature → verified, otherwise trust needed, package id must match), `/admin/plugins/marketplace` (+ install, sources incl. trusted keys, refresh), daily `clubarr:plugin-updates` (audit `plugin.update_available` once per version, in the "new version" alert; never installs). `docs/plugins/registry.md`. `MarketplaceTest` (8).
+
 ## In progress
-- [ ] M6 marketplace.
+- [ ] M7 API and webhooks.
 
 ## Remaining
-M7 API and webhooks, M8 delivery.
+M8 delivery (UI pass, docs, reviews, PR).
 
 ## Test results
 | When | What | Result |
@@ -27,10 +29,11 @@ M7 API and webhooks, M8 delivery.
 | M1 | full suite, Pint, Larastan | 507 passed; clean |
 | M2–M4 | full suite, Pint, Larastan | 521 passed; clean |
 | M5 | full suite, Pint, Larastan | 525 passed; clean |
+| M6 | full suite, Pint, Larastan | 533 passed; clean |
 
 ## Known problems / blockers
 - A plugin update's runtime errors (beyond PHP syntax) show on the next request in a fresh process: the plugin is then switched off with its error (PHP can't reload a class in the same process).
 - The automated tool safety check was unavailable for a while at the start (no code affected).
 
 ## Next step
-M6: `Plugins\Marketplace` (sources: bundled + registry URLs in setting `plugin_registries`; https only, size/time limits, cached 1 h; index format v1: plugins[{id,name,type,description,author,categories,repository,homepage,versions[{version,clubarr,url,sha256,signature,changelog}]}]), install from registry (download with limits, sha256 check, signature → verified), update checks + `plugin.update_available` audit (admin alert), trusted keys management. Docs `docs/plugins/registry.md`. Tests with Http::fake.
+M7: `/api/v1/openapi.json` (core + plugin routes, scopes), API keys page gets scopes + rate limit, webhook endpoints/deliveries (migration, encrypted secret, events from audit, HMAC-SHA256 `X-Clubarr-Signature`, retry with backoff via queue/scheduler, history), workflow action "Send to a webhook", scope `webhooks:manage` endpoints. Tests.

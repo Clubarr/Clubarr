@@ -6,9 +6,11 @@ use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\InvalidPlugin;
 use App\Plugins\Manifest;
+use App\Plugins\Marketplace;
 use App\Plugins\PluginManager;
 use App\Plugins\Plugins;
 use App\Plugins\Semver;
+use App\Plugins\Trust;
 use App\Plugins\Widgets;
 use App\Services\Audit;
 use App\Services\Health\IntegrationHealth;
@@ -17,6 +19,7 @@ use App\Services\Theme;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
@@ -111,6 +114,68 @@ final class AdminPluginsController
         $plugin = $this->attempt(fn () => $this->plugins->install($request->file('file')->getRealPath(), 'upload', $data['signature'] ?? null, (bool) ($data['trust'] ?? false), $request->user()));
 
         return redirect()->route('filament.admin.studio.plugins.show', $this->parts($plugin))->with('success', __(':name :version installed. Enable it when you are ready.', ['name' => $plugin->name, 'version' => $plugin->version]));
+    }
+
+    /** Marketplace: plugins, themes and language packs from Clubarr and the registries the admin added. */
+    public function marketplace(Request $request, Marketplace $marketplace): Response
+    {
+        return Inertia::render('AdminMarketplace', StudioLayout::for($request->user(), 'plugins') + [
+            'entries' => Inertia::defer(fn () => $marketplace->entries()),
+            'sources' => array_map(fn (string $url) => ['url' => $url, 'name' => $marketplace->index($url)['name'], 'error' => $marketplace->index($url)['error'],
+                'count' => count($marketplace->index($url)['plugins'])], Marketplace::registries()),
+            'categories' => Marketplace::CATEGORIES,
+            'trustedKeys' => (string) app(SiteSettings::class)->get('plugin_trusted_keys'),
+            'officialKeys' => count((array) config('plugins.trusted_keys')),
+            'urls' => $this->urls() + ['install' => route('filament.admin.studio.plugins.marketplace.install'), 'sources' => route('filament.admin.studio.plugins.marketplace.sources'),
+                'refresh' => route('filament.admin.studio.plugins.marketplace.refresh')],
+        ]);
+    }
+
+    public function marketplaceInstall(Request $request, Marketplace $marketplace): RedirectResponse
+    {
+        $data = $request->validate(['source' => ['required', 'string', 'max:500'], 'id' => ['required', 'string', 'max:83'], 'version' => ['required', 'string', 'max:50'], 'trust' => ['nullable', 'boolean']]);
+        $plugin = $this->attempt(fn () => $marketplace->install($data['source'], $data['id'], $data['version'], (bool) ($data['trust'] ?? false), $request->user()));
+
+        return redirect()->route('filament.admin.studio.plugins.show', $this->parts($plugin))->with('success', __(':name :version installed. Enable it when you are ready.', ['name' => $plugin->name, 'version' => $plugin->version]));
+    }
+
+    /** Registry addresses and publisher keys the admin trusts. */
+    public function marketplaceSources(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['registries' => ['nullable', 'string', 'max:5000'], 'keys' => ['nullable', 'string', 'max:5000']]);
+        $urls = array_values(array_unique(array_filter(array_map('trim', explode("\n", (string) ($data['registries'] ?? ''))))));
+        $keys = array_values(array_unique(array_filter(array_map('trim', explode("\n", (string) ($data['keys'] ?? ''))))));
+        $errors = [];
+        foreach ($urls as $url) {
+            if (! preg_match('#^https://[^\s]{4,500}$#', $url)) {
+                $errors['registries'] = __(':url is not an https address.', ['url' => mb_substr($url, 0, 80)]);
+            }
+        }
+        foreach ($keys as $key) {
+            if (! Trust::validKey($key)) {
+                $errors['keys'] = __('Each key is a base64 ed25519 public key (32 bytes), one per line.');
+            }
+        }
+        if (count($urls) > 20) {
+            $errors['registries'] = __('At most 20 registries.');
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+        $before = Marketplace::registries();
+        app(SiteSettings::class)->set(['plugin_registries' => implode("\n", $urls), 'plugin_trusted_keys' => implode("\n", $keys)]);
+        Audit::log('plugin.sources_saved', null, ['added' => array_values(array_diff($urls, $before)), 'removed' => array_values(array_diff($before, $urls)), 'keys' => count($keys)]);
+
+        return back()->with('success', __('Sources saved.'));
+    }
+
+    public function marketplaceRefresh(): RedirectResponse
+    {
+        foreach (Marketplace::registries() as $url) {
+            Cache::forget('clubarr:plugin-registry:'.sha1($url));
+        }
+
+        return back()->with('success', __('Sources checked again.'));
     }
 
     public function installBundled(Request $request): RedirectResponse
@@ -253,7 +318,7 @@ final class AdminPluginsController
     {
         return ['plugins' => route('filament.admin.studio.plugins'), 'upload' => route('filament.admin.studio.plugins.upload'),
             'safeMode' => route('filament.admin.studio.plugins.safe-mode'), 'theme' => route('filament.admin.studio.plugins.theme'),
-            'widgets' => route('filament.admin.studio.plugins.widgets'), 'languages' => route('filament.admin.studio.settings.languages')];
+            'widgets' => route('filament.admin.studio.plugins.widgets'), 'marketplace' => route('filament.admin.studio.plugins.marketplace'), 'languages' => route('filament.admin.studio.settings.languages')];
     }
 
     /** @return array<string, string> */
