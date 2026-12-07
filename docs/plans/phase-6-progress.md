@@ -21,7 +21,7 @@
 - [x] M5 docs: audit, CHANGELOG, ROADMAP (6 = Analytics; Integration Engine 7; Production 8), `AnalyticsMigrationTest`.
 
 ## In progress
-- [ ] CI on the last push, then the PR against main (no merge).
+- [x] CI green on all six jobs (run 47765873798, after a PostgreSQL test-timing fix); PR #13 opened against main (not merged).
 
 ## Remaining
 The PR.
@@ -39,6 +39,6 @@ The PR.
 - Silo has no sessions API known to Clubarr: no live sessions for Silo (shown as not available).
 
 ## Next step
-CI, then PR against main with screenshots (`docs/audit/screenshots/`). No merge, tag, release or deploy.
+Phase 6 complete; PR #13 waits for the owner. No merge, tag, release or deploy without being asked.
 
 Demo: `php -S 127.0.0.1:8899` in `public/` with `DB_DATABASE=$S/p6.sqlite`; demo-admin@example.com / Admin-pass-1234; scripts `$S/shots/p6.mjs`, `tall.mjs`, `pr6.mjs`.
