@@ -20,7 +20,7 @@ const error = ref('');
 const expanded = ref(!props.compact);
 const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false));
 const supported = computed(() => props.theme.engine === 2 && scope.value !== 'admin');
-const active = computed(() => props.settings.active?.[scope.value] === props.id);
+const active = computed(() => props.enabled && props.settings.active?.[scope.value] === props.id);
 const canApply = computed(() => props.enabled && props.compatible && !props.settings.safeMode && !!props.applyUrl);
 const controls = [
     { key: 'glow', label: t('Ambient glow') },
@@ -30,6 +30,7 @@ const controls = [
 ];
 watch(() => [props.id, props.version], () => { options.value = previewOptions(props.settings); saveEffects.value = false; error.value = ''; replay.value++; });
 watch(scope, () => { saveEffects.value = false; error.value = ''; });
+watch(options, () => { replay.value++; }, { deep: true });
 function reset() {
     options.value = previewOptions();
     saveEffects.value = false;
@@ -90,7 +91,7 @@ function apply() {
             </template>
             <p v-if="settings.brandAccent" class="cx-hint">{{ t('Your custom brand colour overrides the theme accent.') }}</p>
             <p v-if="active" class="cx-hint" role="status">{{ t('Active for this area') }}</p>
-            <p v-if="!canApply" class="cx-hint">{{ t('Install and enable this exact theme version to apply it.') }}</p>
+            <p v-if="!canApply && !settings.safeMode" class="cx-hint">{{ t('Install and enable this exact theme version to apply it.') }}</p>
             <p v-if="settings.safeMode" class="cx-hint">{{ t('Recovery mode is on.') }}</p>
             <p v-if="error" class="cx-error" role="alert">{{ error }}</p>
             <button type="button" class="cx-btn is-primary" :disabled="!canApply || applying" @click="apply">{{ applying ? t('Applying theme…') : t('Apply theme') }}</button>
