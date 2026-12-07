@@ -43,11 +43,15 @@ class Discovery
                 }
             }
             if ($items !== []) {
-                return ['source' => 'seerr', 'items' => array_map(fn (array $item) => [
-                    'type' => $item['type'], 'tmdb' => $item['tmdb'], 'idKind' => 'tmdb', 'title' => $item['title'], 'year' => $item['year'],
-                    'poster' => $item['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($item['poster'], '/')]) : null,
-                    'state' => $item['state'],
-                ], array_slice($items, 0, self::LIMIT))];
+                return ['source' => 'seerr', 'items' => array_map(function (array $item): array {
+                    app(RequestArtwork::class)->primeSeerr($item);
+
+                    return [
+                        'type' => $item['type'], 'tmdb' => $item['tmdb'], 'idKind' => 'tmdb', 'title' => $item['title'], 'year' => $item['year'],
+                        'poster' => $item['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($item['poster'], '/')]) : null,
+                        'state' => $item['state'],
+                    ];
+                }, array_slice($items, 0, self::LIMIT))];
             }
         }
 
