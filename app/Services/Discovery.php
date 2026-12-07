@@ -34,6 +34,9 @@ class Discovery
             if (! is_array($items)) {
                 try {
                     $items = $seerr === null ? [] : $seerr->trending();
+                    foreach (array_slice($items, 0, self::LIMIT) as $item) {
+                        app(RequestArtwork::class)->primeSeerr($item);
+                    }
                     Cache::put('clubarr:discover:trending', $items, 1800);
                 } catch (Throwable $e) {
                     // Remember the failure for a minute: the next page loads don't each wait for Seerr's timeout.
@@ -43,15 +46,11 @@ class Discovery
                 }
             }
             if ($items !== []) {
-                return ['source' => 'seerr', 'items' => array_map(function (array $item): array {
-                    app(RequestArtwork::class)->primeSeerr($item);
-
-                    return [
-                        'type' => $item['type'], 'tmdb' => $item['tmdb'], 'idKind' => 'tmdb', 'title' => $item['title'], 'year' => $item['year'],
-                        'poster' => $item['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($item['poster'], '/')]) : null,
-                        'state' => $item['state'],
-                    ];
-                }, array_slice($items, 0, self::LIMIT))];
+                return ['source' => 'seerr', 'items' => array_map(fn (array $item) => [
+                    'type' => $item['type'], 'tmdb' => $item['tmdb'], 'idKind' => 'tmdb', 'title' => $item['title'], 'year' => $item['year'],
+                    'poster' => $item['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($item['poster'], '/')]) : null,
+                    'state' => $item['state'],
+                ], array_slice($items, 0, self::LIMIT))];
             }
         }
 
