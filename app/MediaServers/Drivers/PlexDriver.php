@@ -4,6 +4,7 @@ namespace App\MediaServers\Drivers;
 
 use App\MediaServers\Contracts\ChangesLibraries;
 use App\MediaServers\Contracts\ChecksRequestPlayback;
+use App\MediaServers\Contracts\ControlsSessions;
 use App\MediaServers\Contracts\ListsRecentlyAdded;
 use App\MediaServers\Contracts\MediaServerDriver;
 use App\MediaServers\Contracts\ReadsSessions;
@@ -28,7 +29,7 @@ use App\Services\SiteSettings;
  * libraries with it (plex.tv's sharing API, as Plex Web uses it). The key is
  * the owner's Plex token. Tokens always go in headers, never in addresses.
  */
-class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecentlyAdded, MediaServerDriver, ReadsSessions, SearchesLibrary, SharesWithPlexAccounts
+class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ControlsSessions, ListsRecentlyAdded, MediaServerDriver, ReadsSessions, SearchesLibrary, SharesWithPlexAccounts
 {
     private ServerHttp $local;
 
@@ -111,10 +112,20 @@ class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecent
                 decision: $decision,
                 hardware: $transcode === null ? null : ! empty($transcode['transcodeHwEncoding']) || ! empty($transcode['transcodeHwDecoding']),
                 library: isset($row['librarySectionTitle']) ? (string) $row['librarySectionTitle'] : null,
+                ip: SessionData::cleanIp($player['address'] ?? null),
+                deviceId: isset($player['machineIdentifier']) ? mb_substr((string) $player['machineIdentifier'], 0, 120) : null,
+                local: isset($player['local']) ? (bool) $player['local'] : SessionData::isLocalIp(SessionData::cleanIp($player['address'] ?? null)),
+                controlId: isset($row['Session']['id']) && preg_match('/^[A-Za-z0-9-]{1,64}$/', (string) $row['Session']['id']) ? (string) $row['Session']['id'] : null,
             );
         }
 
         return $found;
+    }
+
+    /** Needs Plex Pass on the server owner's account; Plex answers 401/403 otherwise. */
+    public function stopSession(string $controlId, string $reason): void
+    {
+        $this->local->send('GET', '/status/sessions/terminate', ['sessionId' => $controlId, 'reason' => mb_substr($reason, 0, 200)]);
     }
 
     public function sessionPoster(string $ref): ?array

@@ -5,9 +5,12 @@ namespace App\MediaServers\Drivers;
 use App\Enums\ServerType;
 use App\MediaServers\Contracts\ChangesLibraries;
 use App\MediaServers\Contracts\ChecksRequestPlayback;
+use App\MediaServers\Contracts\ControlsSessions;
 use App\MediaServers\Contracts\CreatesUsers;
+use App\MediaServers\Contracts\LimitsStreaming;
 use App\MediaServers\Contracts\ListsRecentlyAdded;
 use App\MediaServers\Contracts\MediaServerDriver;
+use App\MediaServers\Contracts\MessagesSessions;
 use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Contracts\ReadsWatchHistory;
 use App\MediaServers\Contracts\SearchesLibrary;
@@ -29,7 +32,7 @@ use Throwable;
  * Jellyfin and Emby share most of their API (both come from Media Browser).
  * The differences are in the two drivers that extend this one.
  */
-abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlayback, CreatesUsers, ListsRecentlyAdded, MediaServerDriver, ReadsSessions, ReadsWatchHistory, SearchesLibrary, VerifiesLogins
+abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlayback, ControlsSessions, CreatesUsers, LimitsStreaming, ListsRecentlyAdded, MediaServerDriver, MessagesSessions, ReadsSessions, ReadsWatchHistory, SearchesLibrary, VerifiesLogins
 {
     protected ServerHttp $http;
 
@@ -286,6 +289,10 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
                 },
                 transcodeReason: $reasons === null ? null : mb_substr(is_array($reasons) ? implode(', ', $reasons) : (string) $reasons, 0, 200),
                 hardware: $hardware,
+                ip: SessionData::cleanIp($session['RemoteEndPoint'] ?? null),
+                deviceId: isset($session['DeviceId']) ? mb_substr((string) $session['DeviceId'], 0, 120) : null,
+                local: SessionData::isLocalIp(SessionData::cleanIp($session['RemoteEndPoint'] ?? null)),
+                controlId: isset($session['Id']) && preg_match('/^[A-Za-z0-9-]{1,64}$/', (string) $session['Id']) ? (string) $session['Id'] : null,
             );
         }
 
@@ -476,6 +483,33 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
     {
         $this->ordinaryUser($remoteId);
         $this->http->send('DELETE', '/Users/'.rawurlencode($remoteId));
+    }
+
+    public function stopSession(string $controlId, string $reason): void
+    {
+        if ($reason !== '') {
+            try {
+                $this->messageSession($controlId, (string) config('app.name', 'Clubarr'), $reason);
+            } catch (MediaServerException) {
+                // the message is a courtesy; stopping is what matters
+            }
+        }
+        $this->http->send('POST', '/Sessions/'.rawurlencode($controlId).'/Playing/Stop');
+    }
+
+    public function messageSession(string $controlId, string $header, string $text): void
+    {
+        $this->http->send('POST', '/Sessions/'.rawurlencode($controlId).'/Message', json: ['Header' => mb_substr($header, 0, 60), 'Text' => mb_substr($text, 0, 300), 'TimeoutMs' => 15000]);
+    }
+
+    public function limitStreaming(string $remoteId, bool $transcode, bool $directStream, ?int $bitrateKbps): void
+    {
+        $policy = $this->ordinaryUser($remoteId)['Policy'] ?? [];
+        $policy['EnableVideoPlaybackTranscoding'] = $transcode;
+        $policy['EnableAudioPlaybackTranscoding'] = $transcode;
+        $policy['EnablePlaybackRemuxing'] = $directStream;
+        $policy['RemoteClientBitrateLimit'] = $bitrateKbps === null ? 0 : $bitrateKbps * 1000; // 0 = no limit
+        $this->http->send('POST', '/Users/'.rawurlencode($remoteId).'/Policy', json: $policy);
     }
 
     private function setDisabled(string $remoteId, bool $disabled): void
