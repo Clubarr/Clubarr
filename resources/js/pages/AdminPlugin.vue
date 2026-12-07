@@ -10,11 +10,12 @@ import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import PluginBadges from '../components/admin/PluginBadges.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
+import ThemePreview from '../components/admin/ThemePreview.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
 import { dateTime } from '../support/format.js';
 import { t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, plugin: Object, fields: Array, errorLog: Array });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, plugin: Object, fields: Array, errorLog: Array, themePreview: Object, themePreviewSettings: Object });
 const page = usePage();
 const failure = computed(() => page.props.errors?.plugin);
 const hasCode = computed(() => props.plugin.type === 'extension');
@@ -49,6 +50,9 @@ const links = computed(() => [['homepage', t('Website')], ['repository', t('Sour
             <TrustedCodeNotice v-if="hasCode" />
             <p v-if="hasCode && plugin.state !== 'enabled'" class="cx-hint">{{ t('Turning it on lets its code run inside Clubarr with full access to your system.') }}</p>
 
+            <Panel v-if="themePreview" :title="t('Theme preview')">
+                <ThemePreview :theme="themePreview" :name="plugin.name" :id="plugin.id" :version="plugin.version" :enabled="plugin.state === 'enabled'" :compatible="!!plugin.compatible" :settings="themePreviewSettings" :apply-url="urls.theme" />
+            </Panel>
             <div class="cx-grid cx-grid-2">
                 <Panel :title="t('Details')" :icon="ScrollText">
                     <dl class="cx-dl">
