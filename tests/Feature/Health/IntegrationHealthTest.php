@@ -14,6 +14,12 @@ class IntegrationHealthTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['cache.default' => 'database']);
+    }
+
     private function server(string $name, string $url, array $connections = []): MediaServer
     {
         return MediaServer::create(['name' => $name, 'url' => $url, 'type' => ServerType::Jellyfin, 'api_key' => 'key', 'is_enabled' => true, 'request_settings' => $connections ?: null]);
@@ -92,6 +98,17 @@ class IntegrationHealthTest extends TestCase
 
         $this->assertSame([], IntegrationHealth::all());
         $this->assertEmpty(Cache::get('clubarr:integrations', []));
+    }
+
+    public function test_discord_removal_does_not_remove_other_cloud_observations(): void
+    {
+        $settings = app(SiteSettings::class);
+        $settings->set(['discord_client_id' => 'client', 'discord_client_secret' => 'secret', 'discord_bot_token' => 'token']);
+        IntegrationHealth::record('Discord', 'https://discord.com/api/v10', false, 503);
+        IntegrationHealth::record('plex.tv', 'https://plex.tv', false, 503);
+        $settings->set(['discord_bot_token' => '']);
+
+        $this->assertSame(['plex.tv'], array_column(IntegrationHealth::all(), 'name'));
     }
 
     public function test_forgetting_a_status_removes_its_index_key_and_next_call_records_it_again(): void
