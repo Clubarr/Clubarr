@@ -110,6 +110,17 @@ and session management, the Security Center, optional local geolocation
 and privacy retention. Security events feed workflows, webhooks and
 alerts; plugins can extend all of it.
 
+## Current priority — theme track
+
+The owner chose to preserve the admin design and improve the member/public experience first. Follow the [shared development handoff](plans/theme-track-progress.md) for verified pull requests, tests, installation instructions and outstanding visual checks.
+
+- Theme track Phase 9 — Theme Engine V2: merged (#26).
+- Theme track Phase 10 — Cinema: merged (#27), released in v0.37.0-beta.
+- Theme track Phase 10.1 — Motion & Atmosphere: PR #29 open at the documented snapshot; Cinema 1.1.0, mobile-visible motion and adjustable intensity.
+- Theme track Phase 11 — Marketplace preview and direct scoped theme application: planned. Marketplace installation fix is tracked separately in #28.
+
+The following original roadmap milestones remain pending; their numbers predate the inserted theme track. Do not confuse them with the theme phases.
+
 ## 9. Integration Engine
 
 One consistent way to talk to the outside world.
