@@ -1,12 +1,10 @@
 <script setup>
-import { usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { counterFrame, motionDuration } from '../../support/motion.js';
 
-const props = defineProps({ value: { type: Number, required: true }, format: { type: Function, required: true } });
-const page = usePage();
+const props = defineProps({ value: { type: Number, required: true }, format: { type: Function, required: true }, profile: String });
 const target = computed(() => Math.max(0, Math.round(Number.isFinite(props.value) ? props.value : 0)));
-const duration = computed(() => page.props.themeMotionEnabled === false ? 0 : motionDuration(page.props.themeAtmosphere?.member));
+const duration = computed(() => motionDuration(props.profile));
 const shown = ref(target.value);
 let frame = null;
 let media = null;
