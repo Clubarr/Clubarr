@@ -4,16 +4,16 @@ import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Ticket, 
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
-import MxPoster from '../components/member/MxPoster.vue';
+import HomeRequest from '../components/member/HomeRequest.vue';
+import HomeWatchStats from '../components/member/HomeWatchStats.vue';
+import QuotaSummary from '../components/member/requests/QuotaSummary.vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import MxSection from '../components/member/MxSection.vue';
 import MxSkeleton from '../components/member/MxSkeleton.vue';
-import MxStatus from '../components/member/MxStatus.vue';
 import MxTicket from '../components/member/MxTicket.vue';
 import ServerTile from '../components/member/ServerTile.vue';
 import TitleRail from '../components/member/TitleRail.vue';
-import { locale, mark, t, tc } from '../support/i18n.js';
-import { requestStatus } from '../support/requestStatus.js';
+import { mark, t, tc } from '../support/i18n.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
@@ -67,12 +67,6 @@ const quickActions = computed(() => [
     { key: 'help', label: t('Get help'), icon: CircleHelp, url: props.urls.help },
 ].filter(Boolean));
 
-const quotaText = computed(() => {
-    const quota = props.requestQuota;
-    if (!quota) return null;
-    if (quota.limit === null || quota.remaining === null) return t('No weekly limit');
-    return tc('{0} No requests left this week|{1} 1 request left this week|[2,*] :count requests left this week', quota.remaining);
-});
 </script>
 
 <template>
@@ -161,19 +155,12 @@ const quotaText = computed(() => {
                         <h2 id="home-requests">{{ t('Requests') }}</h2>
                         <Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.requests">{{ t('All requests') }}</Link>
                     </div>
-                    <p class="home-quota">{{ requestQuota.canSubmit ? quotaText : t('Activate server access to send a request.') }}</p>
+                    <QuotaSummary v-if="requestQuota.canSubmit" :remaining="requestQuota.remaining" :limit="requestQuota.limit" :resets-at="requestQuota.resetsAt" />
+                    <p v-else class="mx-muted">{{ t('Activate server access to send a request.') }}</p>
                     <Deferred data="recentRequests">
                         <template #fallback><MxSkeleton :lines="3" /></template>
-                        <ul v-if="recentRequests?.length" class="mx-list">
-                            <li v-for="entry in recentRequests" :key="entry.key">
-                                <div class="home-request-art"><MxPoster :src="entry.poster" :title="entry.title" :width="48" /></div>
-                                <div class="mx-list-main">
-                                    <strong>{{ entry.title }}</strong>
-                                    <span v-if="entry.season" class="mx-muted mx-small">{{ t('Season :number', { number: entry.season }) }}</span>
-                                </div>
-                                <a v-if="entry.watch" class="mx-btn mx-btn-small" :href="entry.watchLink ?? entry.watch" target="_blank" rel="noopener noreferrer">{{ t('Watch') }}</a>
-                                <MxStatus v-else v-bind="requestStatus(entry.status)" />
-                            </li>
+                        <ul v-if="recentRequests?.length" class="home-requests">
+                            <HomeRequest v-for="entry in recentRequests" :key="entry.key" :entry="entry" :requests-url="urls.requests" />
                         </ul>
                         <p v-else class="mx-muted mx-small">{{ t('You have not requested anything yet.') }}</p>
                     </Deferred>
@@ -187,11 +174,7 @@ const quotaText = computed(() => {
                     </div>
                     <Deferred data="stats">
                         <template #fallback><MxSkeleton :lines="2" /></template>
-                        <dl v-if="stats" class="mx-facts">
-                            <div><dt>{{ t('Hours watched') }}</dt><dd>{{ stats.hours30.toLocaleString(locale()) }}</dd></div>
-                            <div><dt>{{ t('Plays') }}</dt><dd>{{ stats.plays30.toLocaleString(locale()) }}</dd></div>
-                            <div v-if="stats.top" style="grid-column: 1 / -1"><dt>{{ t('Most watched this year') }}</dt><dd>{{ stats.top }}</dd></div>
-                        </dl>
+                        <HomeWatchStats v-if="stats" :stats="stats" />
                         <p v-else class="mx-muted mx-small">{{ t('Your watch time shows here once the club shares it.') }}</p>
                     </Deferred>
                 </section>
@@ -224,10 +207,18 @@ const quotaText = computed(() => {
 .home-main, .home-side { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); align-content: start; min-width: 0; }
 .home-side { gap: 1rem; }
 .home-card { display: grid; gap: .9rem; }
-.home-request-art { width: 3rem; flex: 0 0 3rem; }
-.home-quota { font-family: var(--mx-display); font-size: 1.15rem; font-weight: 650; }
+.home-requests { margin: 0; padding: 0; list-style: none; }
 .home-icon-title { display: flex; align-items: center; gap: .5rem; }
 .home-icon-title svg { color: var(--mx-accent-text); }
 .home-pre { white-space: pre-line; }
 @media (max-width: 860px) { .home-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 540px) {
+    .home-top :deep(.mx-ticket) { grid-template-columns: minmax(0, 1fr); mask: none; -webkit-mask: none; }
+    .home-top :deep(.mx-ticket-stub) { display: flex; justify-content: flex-start; align-items: baseline; gap: .5rem; min-width: 0; padding: .8rem 1.25rem; border-left: 0; border-top: 2px dashed color-mix(in srgb, currentColor 45%, transparent); }
+    .home-top :deep(.mx-ticket-stub strong) { font-size: 1.5rem; }
+    .home-top :deep(.mx-ticket-actions) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+    .home-top :deep(.mx-ticket-actions .mx-btn) { white-space: normal; text-align: center; min-height: 2.75rem; }
+    .home-actions { gap: .5rem; }
+    .home-action { min-height: 2.9rem; padding: .5rem .65rem; font-size: .875rem; }
+}
 </style>
