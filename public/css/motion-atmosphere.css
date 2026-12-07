@@ -1,0 +1,109 @@
+/* Clubarr Theme Engine: opt-in, finite atmosphere motion. No remote assets.
+   Never transform the shell or navigation containers (fixed/sticky controls).
+   Every ambient pass finishes in under five seconds; no perpetual animation. */
+.mx[data-atmosphere] {
+    --at-enter: 420ms;
+    --at-distance: 10px;
+    --at-delay: 80ms;
+    --at-drift: 4600ms;
+    --at-shine: 3600ms;
+    --at-shine-alpha: .16;
+    --at-light: var(--mx-accent, var(--accent));
+}
+.mx[data-atmosphere="subtle"] {
+    --at-enter: 280ms;
+    --at-distance: 5px;
+    --at-delay: 45ms;
+    --at-drift: 3800ms;
+    --at-shine: 2800ms;
+    --at-shine-alpha: .08;
+}
+.mx[data-atmosphere="immersive"] {
+    --at-enter: 620ms;
+    --at-distance: 16px;
+    --at-delay: 110ms;
+    --at-drift: 4800ms;
+    --at-shine: 4200ms;
+    --at-shine-alpha: .24;
+}
+@keyframes mx-atmosphere-drift {
+    from { background-position: 0% 0; }
+    55% { background-position: 100% 0; }
+    to { background-position: 50% 0; }
+}
+@keyframes mx-atmosphere-shine {
+    0%, 12% { transform: translateX(-115%) skewX(-16deg); opacity: 0; }
+    32% { opacity: 1; }
+    76%, 100% { transform: translateX(115%) skewX(-16deg); opacity: 0; }
+}
+@keyframes mx-atmosphere-reveal {
+    from { opacity: .76; transform: translateY(var(--at-distance)); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mx-atmosphere-indicator {
+    from { opacity: .4; transform: scaleX(.35); }
+    to { opacity: 1; transform: scaleX(1); }
+}
+@keyframes mx-atmosphere-status {
+    50% { opacity: .58; }
+}
+@keyframes mx-atmosphere-load {
+    from { background-position: 180% 0; }
+    to { background-position: -180% 0; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .mx[data-atmosphere] {
+        background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--at-light) var(--mx-theme-glow, 0%), transparent), transparent 60%);
+        background-size: 180% min(54rem, 110vh);
+        background-position: 50% 0;
+        background-repeat: no-repeat;
+        animation: var(--mx-atmosphere-drift, none) var(--at-drift) ease-in-out 1;
+    }
+    .mx[data-atmosphere] :is(.mx-head, .home-top, .mx-main > .mx-section, .home-main > .mx-section, .home-side > .home-card, .mx-server, .home-metric, .mx-public-card, .mx-public-showcase, .hero, .status-grid > .row) {
+        animation: mx-atmosphere-reveal var(--at-enter) cubic-bezier(.2,.8,.2,1) backwards;
+    }
+    .mx[data-atmosphere] :is(.home-top, .home-side > .home-card:nth-child(2), .home-metric:nth-child(2), .mx-server:nth-child(2), .status-grid > .row:nth-child(2)) { animation-delay: var(--at-delay); }
+    .mx[data-atmosphere] :is(.home-side > .home-card:nth-child(3), .home-metric:nth-child(3), .mx-server:nth-child(3), .status-grid > .row:nth-child(3)) { animation-delay: calc(2 * var(--at-delay)); }
+    .mx[data-atmosphere] :is(.home-side > .home-card:nth-child(4), .home-metric:nth-child(4), .mx-server:nth-child(4), .status-grid > .row:nth-child(4)) { animation-delay: calc(3 * var(--at-delay)); }
+
+    /* Shine is decorative, never intercepts touches, and only runs on normal membership cards. */
+    .mx[data-atmosphere] .home-top .mx-ticket:not(.is-muted, .is-warn, .is-fail) { overflow: hidden; }
+    .mx[data-atmosphere] .home-top .mx-ticket:not(.is-muted, .is-warn, .is-fail)::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / var(--at-shine-alpha)) 50%, transparent 70%);
+        opacity: 0;
+        animation: var(--mx-atmosphere-shine, none) var(--at-shine) ease-in-out 1;
+    }
+
+    /* Works with touch, keyboard and mouse; no hover dependency. */
+    .mx[data-atmosphere] :is(.mx-btn, .home-action, .mx-nav-link, .mx-tab, .mx-title-card, .site-theme-toggle, .btn) {
+        transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, transform 150ms ease;
+    }
+    .mx[data-atmosphere] :is(.mx-btn, .home-action, .mx-title-card, .site-theme-toggle, .btn):not(:disabled):active { transform: scale(.975); }
+    .mx[data-atmosphere] :is(.mx-tab, .mx-nav-link)[aria-current="page"]::after {
+        content: "";
+        position: absolute;
+        bottom: .24rem;
+        left: 25%;
+        width: 50%;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--mx-accent-text);
+        pointer-events: none;
+        animation: mx-atmosphere-indicator var(--at-enter) ease-out backwards;
+    }
+    .mx[data-atmosphere] :is(.mx-server.is-active .mx-status.is-ok svg, .status-state.is-up .dot) {
+        animation: mx-atmosphere-status 1600ms ease-in-out 2;
+    }
+    .mx[data-atmosphere] :is(.mx-skel-line, .mx-skel-poster) {
+        background-image: linear-gradient(100deg, transparent 30%, var(--mx-raised) 50%, transparent 70%);
+        background-size: 220% 100%;
+        animation: mx-atmosphere-load 1450ms linear 3;
+    }
+    .mx[data-atmosphere] :is(.mx-head, .home-top, .mx-section, .home-card, .mx-server, .mx-public-card, .hero):focus-within { animation: none; }
+}
+.mx[data-theme-motion="off"] :is(.mx-skel-line, .mx-skel-poster) { animation: none; }
