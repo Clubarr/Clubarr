@@ -2424,5 +2424,7 @@
     "Theme unavailable": "Tema ikke tilgængeligt",
     "Member and public effects": "Effekter for medlemsområdet og offentlige sider",
     "Effects are used only when the chosen theme supports them.": "Effekter bruges kun, når det valgte tema understøtter dem.",
-    "Save themes": "Gem temaer"
+    "Save themes": "Gem temaer",
+    "Installation is unavailable. Reload the marketplace and try again.": "Installation er ikke tilgængelig. Genindlæs markedspladsen, og prøv igen.",
+    "Installing…": "Installerer…"
 }
