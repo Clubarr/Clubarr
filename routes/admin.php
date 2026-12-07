@@ -68,6 +68,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/', [AdminDashboardController::class, 'show'])->name('studio.overview');
             Route::get('/search', [AdminDashboardController::class, 'search'])->middleware('throttle:60,1,admin-search')->name('studio.search');
             Route::get('/system', [AdminSystemHealthController::class, 'show'])->name('studio.system');
+            Route::post('/system/integrations/forget', [AdminSystemHealthController::class, 'forgetIntegration'])->middleware('throttle:20,1,admin-health-cleanup')->name('studio.system.forget-integration');
             Route::get('/jobs', [AdminJobsController::class, 'show'])->name('studio.jobs');
 
             Route::prefix('workflows')->name('studio.workflows')->group(function () {
@@ -129,6 +130,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
                 Route::get('/members/{member}', [AdminAnalyticsController::class, 'member'])->name('.members.show');
                 Route::post('/members/{member}/forget', [AdminAnalyticsController::class, 'forget'])->middleware('throttle:10,1,admin-analytics-forget')->name('.members.forget');
                 Route::get('/servers', [AdminAnalyticsController::class, 'servers'])->name('.servers');
+                Route::post('/servers/clear-changes', [AdminAnalyticsController::class, 'clearServerChanges'])->middleware('throttle:10,1,admin-health-history')->name('.servers.clear-changes');
                 Route::get('/requests', [AdminAnalyticsController::class, 'requests'])->name('.requests');
                 Route::get('/automation', [AdminAnalyticsController::class, 'automation'])->name('.automation');
             });
