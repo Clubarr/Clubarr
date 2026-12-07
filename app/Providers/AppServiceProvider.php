@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Automation\Catalogue;
+use App\Automation\Registry;
 use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
 use App\Models\User;
@@ -39,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(SiteSettings::class);
         $this->app->singleton(SetupState::class);
         $this->app->singleton(DriverFactory::class);
+        $this->app->singleton(Registry::class, fn ($app) => new Registry(array_map(fn (string $node) => $app->make($node), Catalogue::nodes())));
     }
 
     public function boot(): void

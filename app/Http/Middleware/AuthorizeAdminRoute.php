@@ -87,6 +87,8 @@ final class AuthorizeAdminRoute
 
         'settings.*' => Permission::SETTINGS,
         'automation.*' => Permission::SETTINGS,
+        'workflows' => Permission::AUTOMATION,
+        'workflows.*' => Permission::AUTOMATION,
         'alerts.*' => Permission::SETTINGS,
         'wizard.*' => Permission::SETTINGS,
         'bundles.*' => Permission::SETTINGS,

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Automation\EventBus;
 use App\Models\AuditLog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -14,7 +15,7 @@ class Audit
     public static function log(string $action, ?Model $subject = null, array $meta = [], ?int $actorId = null): void
     {
         try {
-            AuditLog::create([
+            $entry = AuditLog::create([
                 'actor_id' => $actorId ?? Auth::id(),
                 'action' => $action,
                 'subject_type' => $subject?->getMorphClass(),
@@ -23,6 +24,14 @@ class Audit
                 'meta' => $meta ?: null,
             ]);
             AdminAlerts::fromAudit($action, $subject, $meta, $actorId ?? Auth::id());
+        } catch (Throwable $e) {
+            report($e);
+
+            return;
+        }
+        // Workflows that start on this event (Phase 5); a failure here never stops the action either.
+        try {
+            app(EventBus::class)->record($entry);
         } catch (Throwable $e) {
             report($e);
         }

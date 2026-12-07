@@ -255,9 +255,10 @@ class Requests
                         default => __('This title has already been requested.'),
                     });
                 }
-                $this->seerr->request($this->seerrUser($user), $type, $tmdb);
-                MediaRequest::create(['user_id' => $user->id, 'submission_key' => $submissionKey, 'type' => $type, 'tmdb_id' => $tmdb, 'title' => mb_substr($title['title'], 0, 250)]);
-                Audit::log('request.made', $user, ['title' => $title['title'], 'type' => $type]);
+                $seerrId = $this->seerr->request($this->seerrUser($user), $type, $tmdb);
+                $made = MediaRequest::create(['user_id' => $user->id, 'submission_key' => $submissionKey, 'type' => $type, 'tmdb_id' => $tmdb,
+                    'title' => mb_substr($title['title'], 0, 250), 'seerr_request_id' => $seerrId]);
+                Audit::log('request.made', $user, ['title' => $title['title'], 'type' => $type, 'request' => $made->id]);
             });
         } catch (LockTimeoutException) {
             throw new MediaServerException(__('Another request is being processed. Try again in a moment.'));

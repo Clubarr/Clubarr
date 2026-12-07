@@ -21,7 +21,10 @@ function files(dir) {
 }
 
 function texts() {
-    const sources = [...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
+    // Phase 5 (D11): the automation pages are translated too.
+    const automation = [...files(join(root, 'resources/js/components/automation')), ...['AdminAutomation', 'AdminWorkflowBuilder', 'AdminWorkflowRun'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
+        ...['automation', 'workflowGraph'].map(name => join(root, `resources/js/support/${name}.js`))];
+    const sources = [...automation, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
     const found = new Map();
     // t('…'), tc('…') and mark('…'), single-quoted, with escaped quotes allowed.
     const call = /\b(?:t|tc|mark)\(\s*'((?:[^'\\]|\\.)*)'/g;

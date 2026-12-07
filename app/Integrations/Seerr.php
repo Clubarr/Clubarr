@@ -185,11 +185,19 @@ class Seerr
         ];
     }
 
-    /** Requests a movie, or every season of a show, as the member. */
-    public function request(int $user, string $type, int $tmdb): void
+    /** Requests a movie, or every season of a show, as the member. Returns Seerr's id for the request. */
+    public function request(int $user, string $type, int $tmdb): ?int
     {
         $body = ['mediaType' => $type, 'mediaId' => $tmdb, 'is4k' => false] + ($type === 'tv' ? ['seasons' => 'all'] : []);
-        $this->http->send('POST', '/request', json: $body, headers: ['X-API-User' => (string) $user]);
+        $id = $this->http->send('POST', '/request', json: $body, headers: ['X-API-User' => (string) $user])->json('id');
+
+        return is_numeric($id) ? (int) $id : null;
+    }
+
+    /** Approves or declines a request (POST /request/{id}/approve|decline, as the API key's admin). */
+    public function decide(int $requestId, bool $approve): void
+    {
+        $this->http->send('POST', '/request/'.$requestId.'/'.($approve ? 'approve' : 'decline'));
     }
 
     /** @return array{type: string, tmdb: int, title: string, year: ?int, poster: ?string, state: string} */

@@ -166,6 +166,34 @@ class AccessManager
         return $failed;
     }
 
+    /** Stops the member watching on one server (their family's users there too). Throws when the server refuses. */
+    public function disableOne(ServerAccount $account, string $reason): void
+    {
+        if ($account->status !== AccountStatus::Active) {
+            return;
+        }
+        if ($account->remote_id !== null) {
+            $account->mediaServer->driver()->disable($account->remote_id, (string) $account->remote_username);
+        }
+        $account->forceFill(['status' => AccountStatus::Disabled])->save();
+        Audit::log('account.disabled', $account, ['server' => $account->mediaServer->name, 'reason' => $reason]);
+        app(FamilyUsers::class)->follow($account->user, 'disable', $account->media_server_id);
+    }
+
+    /** Lets the member watch on one server again. Throws when the server refuses. */
+    public function enableOne(ServerAccount $account): void
+    {
+        if ($account->status !== AccountStatus::Disabled) {
+            return;
+        }
+        if ($account->remote_id !== null) {
+            $account->mediaServer->driver()->enable($account->remote_id, (string) $account->remote_username, $account->library_ids);
+        }
+        $account->forceFill(['status' => AccountStatus::Active, 'inactive_paused_at' => null, 'inactive_warned_at' => null])->save();
+        Audit::log('account.enabled', $account, ['server' => $account->mediaServer->name]);
+        app(FamilyUsers::class)->follow($account->user, 'enable', $account->media_server_id);
+    }
+
     /** @return list<string> */
     public function pauseForInactivity(ServerAccount $account): array
     {

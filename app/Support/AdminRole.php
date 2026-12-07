@@ -36,7 +36,7 @@ final class AdminRole
                 Permission::SUPPORT, Permission::COMMUNITY, Permission::STATISTICS],
             self::SUPPORT => [Permission::MEMBERS_VIEW, Permission::INVITATIONS, Permission::ADMISSIONS, Permission::SUPPORT],
             self::OPERATOR => [Permission::SERVERS, Permission::INTEGRATIONS, Permission::SYSTEM, Permission::JOBS, Permission::BACKUPS_VIEW,
-                Permission::BACKUPS_MANAGE, Permission::AUDIT, Permission::STATISTICS, Permission::STATISTICS_LIVE, Permission::REQUESTS],
+                Permission::BACKUPS_MANAGE, Permission::AUDIT, Permission::STATISTICS, Permission::STATISTICS_LIVE, Permission::REQUESTS, Permission::AUTOMATION],
             self::AUDITOR => [Permission::MEMBERS_VIEW, Permission::SYSTEM, Permission::BACKUPS_VIEW, Permission::AUDIT, Permission::AUDIT_EXPORT,
                 Permission::STATISTICS],
         ];

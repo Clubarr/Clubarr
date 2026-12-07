@@ -367,3 +367,33 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 @media (forced-colors: active) {
     .cx-status, .cx-nav-link[aria-current="page"] { border: 1px solid CanvasText; }
 }
+
+/* Automation: comfortable targets, run timeline, chips */
+.cx-auto .cx-btn, .cx-auto input:not([type=checkbox], [type=radio]), .cx-auto select { min-height: 2.75rem; }
+.cx-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.cx-chip { padding: .1rem .55rem; border: 1px solid var(--cx-line); border-radius: 99px; background: var(--cx-surface-2); color: var(--cx-muted); font-size: .75rem; }
+.cx-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .9rem 1.25rem; margin: 0; }
+.cx-facts dt { color: var(--cx-muted); font-size: .74rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.cx-facts dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+.cx-timeline { list-style: none; margin: 0; padding: 0; }
+.cx-timeline > li { position: relative; display: grid; gap: .25rem; padding: 0 0 1.25rem 2.5rem; }
+.cx-timeline > li::before { content: ""; position: absolute; left: .95rem; top: 2rem; bottom: 0; width: 2px; background: var(--cx-line); }
+.cx-timeline > li:last-child { padding-bottom: 0; }
+.cx-timeline > li:last-child::before { display: none; }
+.cx-timeline > li.is-dim { opacity: .65; }
+.cx-step-dot { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 2rem; height: 2rem; border: 2px solid var(--cx-line-strong); border-radius: 50%; background: var(--cx-surface); color: var(--cx-muted); }
+.cx-step-dot.is-ok { border-color: var(--cx-ok); color: var(--cx-ok); }
+.cx-step-dot.is-fail { border-color: var(--cx-fail); color: var(--cx-fail); }
+.cx-step-dot.is-warn { border-color: var(--cx-warn); color: var(--cx-warn); }
+.cx-step-dot.is-info { border-color: var(--cx-info); color: var(--cx-info); }
+.cx-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; min-height: 2rem; }
+.cx-run-cards { display: grid; gap: .6rem; padding: .75rem; }
+.cx-run-card { display: grid; gap: .3rem; padding: .8rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); color: inherit; text-decoration: none; }
+.cx-run-card:hover { border-color: var(--cx-line-strong); }
+.cx-run-table { display: none; }
+@media (min-width: 52rem) { .cx-run-table { display: block; } .cx-run-cards { display: none; } }
+
+/* Visually hidden inside the admin too: .cx input rules would otherwise give a hidden input its full width. */
+.cx .sr-only { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; margin: -1px; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* On narrow screens a panel header with filters wraps instead of running off the screen. */
+@media (max-width: 720px) { .cx-panel-head:has(.cx-filters) { flex-wrap: wrap; } .cx-panel-head .cx-filters { flex-wrap: wrap; width: 100%; } .cx-panel-head .cx-filters > * { flex: 1 1 100%; } }

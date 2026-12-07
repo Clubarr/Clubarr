@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add workflows: automations an admin builds from triggers (something happens in Clubarr, a schedule, a number of days around a membership's end, or by hand), conditions with yes/no branches, actions and waits. Actions extend or end access, disable, enable or remove a member's user on Plex, Jellyfin, Emby or Silo, change libraries where the server allows it, sync and check servers, send server invitations from a template, notify members by their own channel choices, alert the admins, and approve or decline Seerr requests made through Clubarr.
+- Add a visual workflow builder: drag steps onto a canvas and connect them (or add and connect them by keyboard), configure each step, see problems as you build, save versions and restore earlier ones, test with a dry-run for a chosen member, import and export, and start from seven templates.
+- Add an automation dashboard under System: active and inactive workflows, success rate, failed runs, runs waiting for approval, what is coming up, what each media server lets a workflow do, and every run with search, filters, a step-by-step view, retry, approve and stop.
+- Runs never repeat a step that succeeded, retry failing steps with growing waits, survive a container restart, never start twice for the same event, and stop at a depth limit when workflows start each other. Steps that take access away can wait for an admin's approval, and a scheduled sweep that would act on more members than the limit waits as a whole. A workflow never does more than the admin who saves, enables or approves it may do by hand; a new permission, "Workflows", is given to full admins and Operators.
+- The existing automatic tasks (expiry, inactivity, sync, reminders) work exactly as before.
+
 ## 0.32.0-beta
 
 - Redesign the member area and the public pages (sign-in, invitation, apply, password reset, claim, waiting list): light and dark mode, the club's colour and font, consistent cards, statuses, empty states and dialogs, built for phones first. Admin pages are unchanged.
