@@ -4,9 +4,13 @@
 @section('content')
     @if ($prelaunch)
         <section class="hero">
-            @if ($logo)<img class="logo" src="{{ $logo }}" alt="">@endif
-            <h1>{{ $site }}</h1>
-            @include('site.join-buttons')
+            <div class="hero-content">
+                @if ($logo)<img class="logo" src="{{ $logo }}" alt="">@endif
+                <span class="hero-kicker">{{ __('Welcome to :site', ['site' => $site]) }}</span>
+                <h1>{{ $site }}</h1>
+                @include('site.join-buttons')
+            </div>
+            <div class="hero-art" aria-hidden="true"><span class="hero-art-mark">@include('site.cinema-mark')</span></div>
         </section>
     @endif
     @if ($schedule !== [])
@@ -41,10 +45,14 @@
             @case('hero')
                 <section class="hero {{ $d['height'] }}">
                     {!! $d['background'] !!}
-                    @if ($d['logo'] && $logo)<img class="logo" src="{{ $logo }}" alt="{{ $site }}">@endif
-                    <h1>{{ $d['title'] !== '' ? $d['title'] : $site }}</h1>
-                    @if ($d['text'] !== '')<p>{!! nl2br(e($d['text'])) !!}</p>@endif
-                    @if ($d['buttons'])@include('site.join-buttons')@endif
+                    <div class="hero-content">
+                        @if ($d['logo'] && $logo)<img class="logo" src="{{ $logo }}" alt="{{ $site }}">@endif
+                        <span class="hero-kicker">{{ __('Welcome to :site', ['site' => $site]) }}</span>
+                        <h1>{{ $d['title'] !== '' ? $d['title'] : $site }}</h1>
+                        @if ($d['text'] !== '')<p>{!! nl2br(e($d['text'])) !!}</p>@endif
+                        @if ($d['buttons'])@include('site.join-buttons')@endif
+                    </div>
+                    <div class="hero-art" aria-hidden="true"><span class="hero-art-mark">@include('site.cinema-mark')</span></div>
                 </section>
                 @break
             @case('text')
@@ -70,15 +78,17 @@
                 </section>
                 @break
             @case('status')
-                <section class="block" style="max-width:560px">
+                <section class="block status-block">
                     <h2>{{ $d['heading'] !== '' ? $d['heading'] : __('Status') }}</h2>
-                    <div class="card">
+                    <div class="status-grid">
                         @foreach ($d['servers'] as $server)
-                            <div class="row"><span><span class="dot {{ $server['state'] }}"></span>{{ $server['name'] }}</span>
-                                <span>{{ match ($server['state']) { 'up' => __('Online'), 'maintenance' => __('Maintenance'), default => __('Not answering') } }}</span></div>
+                            <article class="row">
+                                <span class="status-name"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>{{ $server['name'] }}</span>
+                                <span class="status-state is-{{ $server['state'] }}"><span class="dot {{ $server['state'] }}" aria-hidden="true"></span>{{ match ($server['state']) { 'up' => __('Online'), 'maintenance' => __('Maintenance'), default => __('Not answering') } }}</span>
+                            </article>
                         @endforeach
-                        @foreach ($d['maintenance'] as $planned)<div class="planned">{{ __('Planned maintenance') }}: {{ $planned }}</div>@endforeach
                     </div>
+                    @foreach ($d['maintenance'] as $planned)<div class="planned">{{ __('Planned maintenance') }}: {{ $planned }}</div>@endforeach
                 </section>
                 @break
             @case('faq')
