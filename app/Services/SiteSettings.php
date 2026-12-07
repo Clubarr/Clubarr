@@ -118,6 +118,9 @@ class SiteSettings
         'alerts_events' => null,
         // Remove old data after these days (0: keep); see Retention.
         'retention_log_days' => '365',
+        // Phase 5 automation and Phase 6 statistics.
+        'automation_concurrency' => '4', 'automation_sweep_limit' => '10',
+        'analytics_interval' => '60', 'retention_activity_days' => '365', 'retention_samples_days' => '30', 'retention_daily_days' => '1095',
         'retention_invitations_days' => '90',
         'retention_requests_days' => '180',
         // The member mails' words (see MailTexts); empty: Clubarr's own.

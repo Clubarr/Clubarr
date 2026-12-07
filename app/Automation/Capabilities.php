@@ -4,6 +4,7 @@ namespace App\Automation;
 
 use App\MediaServers\Contracts\ChangesLibraries;
 use App\MediaServers\Contracts\CreatesUsers;
+use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Contracts\ReadsWatchHistory;
 use App\MediaServers\Contracts\SharesWithPlexAccounts;
 use App\MediaServers\Contracts\UsesClaimLinks;
@@ -26,7 +27,7 @@ final class Capabilities
     public const LABELS = [
         'users.list' => 'List users', 'users.disable' => 'Disable a user', 'users.enable' => 'Enable a user', 'users.delete' => 'Remove a user',
         'libraries.list' => 'List libraries', 'users.create' => 'Create users', 'users.password' => 'Set passwords', 'users.share' => 'Invite by Plex share',
-        'users.claim' => 'Invite by claim link', 'libraries.set' => 'Change library access', 'history.read' => 'Read watch history',
+        'users.claim' => 'Invite by claim link', 'libraries.set' => 'Change library access', 'history.read' => 'Read watch history', 'sessions.read' => 'Read live sessions',
     ];
 
     /** @var array<string, list<string>> */
@@ -53,6 +54,7 @@ final class Capabilities
             'users.claim' => $driver instanceof UsesClaimLinks,
             'libraries.set' => $driver instanceof ChangesLibraries,
             'history.read' => $driver instanceof ReadsWatchHistory,
+            'sessions.read' => $driver instanceof ReadsSessions,
         ])));
     }
 

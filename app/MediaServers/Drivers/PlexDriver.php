@@ -6,6 +6,7 @@ use App\MediaServers\Contracts\ChangesLibraries;
 use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\Contracts\ListsRecentlyAdded;
 use App\MediaServers\Contracts\MediaServerDriver;
+use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Contracts\SearchesLibrary;
 use App\MediaServers\Contracts\SharesWithPlexAccounts;
 use App\MediaServers\Data\LibraryData;
@@ -13,6 +14,7 @@ use App\MediaServers\Data\PlexIdentity;
 use App\MediaServers\Data\RecentItem;
 use App\MediaServers\Data\RemoteUser;
 use App\MediaServers\Data\ServerInfo;
+use App\MediaServers\Data\SessionData;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\PlexShareException;
 use App\MediaServers\ServerHttp;
@@ -26,7 +28,7 @@ use App\Services\SiteSettings;
  * libraries with it (plex.tv's sharing API, as Plex Web uses it). The key is
  * the owner's Plex token. Tokens always go in headers, never in addresses.
  */
-class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecentlyAdded, MediaServerDriver, SearchesLibrary, SharesWithPlexAccounts
+class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecentlyAdded, MediaServerDriver, ReadsSessions, SearchesLibrary, SharesWithPlexAccounts
 {
     private ServerHttp $local;
 
@@ -64,6 +66,66 @@ class PlexDriver implements ChangesLibraries, ChecksRequestPlayback, ListsRecent
         $this->remember(['machine_id' => (string) $root['machineIdentifier'], 'owner_username' => (string) ($owner['username'] ?? '')]);
 
         return new ServerInfo((string) ($root['friendlyName'] ?? $this->server->name), isset($root['version']) ? (string) $root['version'] : null, (string) $root['machineIdentifier']);
+    }
+
+    /**
+     * What plays now, from the server's /status/sessions (owner token).
+     * Plex gives no transcode reason; that stays null.
+     *
+     * @return list<SessionData>
+     */
+    public function sessions(): array
+    {
+        $found = [];
+        foreach ($this->local->json('GET', '/status/sessions')['MediaContainer']['Metadata'] ?? [] as $row) {
+            if (! is_array($row) || ! isset($row['sessionKey'])) {
+                continue;
+            }
+            $media = (array) ($row['Media'][0] ?? []);
+            $transcode = is_array($row['TranscodeSession'] ?? null) ? $row['TranscodeSession'] : null;
+            $player = (array) ($row['Player'] ?? []);
+            $decision = $transcode === null ? SessionData::DIRECT_PLAY
+                : (in_array('transcode', [$transcode['videoDecision'] ?? null, $transcode['audioDecision'] ?? null], true) ? SessionData::TRANSCODE : SessionData::DIRECT_STREAM);
+            $episode = ($row['type'] ?? '') === 'episode' && isset($row['parentIndex'], $row['index']) ? sprintf('S%02dE%02d', $row['parentIndex'], $row['index']).' · '.($row['title'] ?? '') : null;
+            $thumb = (string) (($row['type'] ?? '') === 'episode' ? ($row['grandparentThumb'] ?? $row['thumb'] ?? '') : ($row['thumb'] ?? ''));
+            $found[] = new SessionData(
+                key: mb_substr('plex:'.$row['sessionKey'].':'.($row['ratingKey'] ?? ''), 0, 120),
+                userId: isset($row['User']['id']) ? (string) $row['User']['id'] : null,
+                username: isset($row['User']['title']) ? (string) $row['User']['title'] : null,
+                title: (string) ($row['grandparentTitle'] ?? $row['title'] ?? ''),
+                show: isset($row['grandparentTitle']) ? (string) $row['grandparentTitle'] : null,
+                episode: $episode,
+                type: isset($row['type']) ? (string) $row['type'] : null,
+                posterRef: preg_match('#^/library/metadata/\d+/(thumb|art)/\d+$#', $thumb) ? $thumb : null,
+                positionMs: isset($row['viewOffset']) ? (int) $row['viewOffset'] : null,
+                durationMs: isset($row['duration']) ? (int) $row['duration'] : null,
+                state: isset($player['state']) ? (string) $player['state'] : null,
+                client: isset($player['product']) ? (string) $player['product'] : null,
+                device: isset($player['title']) ? (string) $player['title'] : null,
+                platform: isset($player['platform']) ? (string) $player['platform'] : null,
+                videoCodec: $transcode['videoCodec'] ?? ($media['videoCodec'] ?? null),
+                audioCodec: $transcode['audioCodec'] ?? ($media['audioCodec'] ?? null),
+                height: isset($media['height']) ? (int) $media['height'] : null,
+                bitrateKbps: isset($media['bitrate']) ? (int) $media['bitrate'] : null,
+                bandwidthKbps: isset($row['Session']['bandwidth']) ? (int) $row['Session']['bandwidth'] : null,
+                decision: $decision,
+                hardware: $transcode === null ? null : ! empty($transcode['transcodeHwEncoding']) || ! empty($transcode['transcodeHwDecoding']),
+                library: isset($row['librarySectionTitle']) ? (string) $row['librarySectionTitle'] : null,
+            );
+        }
+
+        return $found;
+    }
+
+    public function sessionPoster(string $ref): ?array
+    {
+        if (! preg_match('#^/library/metadata/\d+/(thumb|art)/\d+$#', $ref)) {
+            return null;
+        }
+        $response = $this->local->send('GET', '/photo/:/transcode', ['url' => $ref, 'width' => 240, 'height' => 360, 'minSize' => 1]);
+        $type = (string) $response->header('Content-Type');
+
+        return str_starts_with($type, 'image/') ? [$type, $response->body()] : null;
     }
 
     /** Libraries with plex.tv's IDs, which the sharing API needs. */
