@@ -70,6 +70,22 @@ class RequestArtworkTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_stale_artwork_is_not_retained_indefinitely(): void
+    {
+        $down = false;
+        Http::fake(['seerr.test/api/v1/movie/42' => function () use (&$down) {
+            return $down ? Http::response('down', 500) : Http::response($this->movie());
+        }]);
+        $artwork = app(RequestArtwork::class);
+        $this->assertNotNull($artwork->get('movie', 42)['poster']);
+        $this->travel(8)->days();
+        $down = true;
+
+        $this->assertNull($artwork->get('movie', 42)['poster']);
+        $this->assertNull($artwork->cached('movie', 42)['poster']);
+        Http::assertSentCount(2);
+    }
+
     public function test_missing_titles_are_cached_briefly_without_opening_the_outage_cooldown(): void
     {
         $missing = true;
