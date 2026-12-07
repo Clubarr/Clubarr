@@ -95,6 +95,25 @@ class OfficialPluginsTest extends TestCase
         $this->assertStringNotContainsString('--mx-theme-motion:mx-theme-enter', (string) Theme::pluginCss());
     }
 
+    public function test_updating_cinema_keeps_enabled_state_and_selected_theme(): void
+    {
+        $manager = app(PluginManager::class);
+        $old = Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->data;
+        $old['version'] = '1.0.0';
+        $old['theme']['effects']['motion'] = 'subtle';
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($old)]), 'bundled');
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_member_plugin' => $plugin->id]);
+        $this->assertNull(Theme::atmosphere('member'));
+
+        $updated = $manager->installBundled($plugin->id, $this->admin);
+        \App\Plugins\Plugins::forget();
+        $this->assertSame('1.1.0', $updated->version);
+        $this->assertSame(Plugin::ENABLED, $updated->state);
+        $this->assertSame($plugin->id, Theme::plugin('member')?->id);
+        $this->assertSame('balanced', Theme::atmosphere('member'));
+    }
+
     public function test_prometheus_metrics_need_a_key_with_the_metrics_scope(): void
     {
         $this->on('clubarr/prometheus');
