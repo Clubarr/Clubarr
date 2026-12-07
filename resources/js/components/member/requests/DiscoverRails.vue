@@ -13,7 +13,7 @@ const emit = defineEmits(['open']);
 const STATE_WORDS = { available: mark('On the server'), partial: mark('Partly available'), processing: mark('Coming'), requested: mark('Requested') };
 
 const popular = item => ({
-    key: `${item.type}-${item.tmdb}`, title: item.title, poster: item.poster, year: item.year,
+    key: `${item.type}-${item.idKind ?? 'unknown'}-${item.tmdb}`, title: item.title, poster: item.poster, year: item.year,
     ...(catalogueAction(item, props.catalogueContext) === 'details' ? { select: item } : catalogueAction(item, props.catalogueContext) === 'search' ? { href: props.searchLink(item) } : {}),
     detail: item.members ? tc('{1} :count member asked|[2,*] :count members asked', item.members) : (STATE_WORDS[item.state] ? t(STATE_WORDS[item.state]) : item.year),
 });
