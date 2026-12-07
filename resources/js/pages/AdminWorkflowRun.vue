@@ -8,7 +8,7 @@ import Notice from '../components/admin/Notice.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
-import { canRetry, isOpen, metaRows, runStatus, stepStatus, when } from '../support/automation.js';
+import { canRetry, isOpen, metaRows, runStatus, stepStatus, triggerLabel, when } from '../support/automation.js';
 import { dateTime } from '../support/format.js';
 import { t } from '../support/i18n.js';
 
@@ -82,7 +82,7 @@ const stop = () => post(props.urls.cancel, stopping.value ? { all: true } : {}, 
                 <div class="cx-grid" style="align-content: start">
                     <Panel :title="t('Facts')">
                         <dl class="cx-facts" style="grid-template-columns: 1fr 1fr">
-                            <div><dt>{{ t('Started by') }}</dt><dd>{{ t(run.trigger) }}</dd></div>
+                            <div><dt>{{ t('Started by') }}</dt><dd>{{ t(triggerLabel(run.trigger)) }}</dd></div>
                             <div><dt>{{ t('Subject') }}</dt><dd>{{ run.subject ?? '—' }}</dd></div>
                             <div><dt>{{ t('Version') }}</dt><dd>{{ run.version }}</dd></div>
                             <div><dt>{{ t('Started') }}</dt><dd :title="dateTime(run.createdAt)">{{ when(run.createdAt) }}</dd></div>

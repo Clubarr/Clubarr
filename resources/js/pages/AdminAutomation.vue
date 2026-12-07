@@ -10,7 +10,7 @@ import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import Stat from '../components/admin/Stat.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
-import { RUN_STATUSES, excerpt, runStatus, when } from '../support/automation.js';
+import { RUN_STATUSES, excerpt, runStatus, triggerLabel, when } from '../support/automation.js';
 import { dateTime } from '../support/format.js';
 import { t, tc } from '../support/i18n.js';
 
@@ -104,7 +104,7 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
                                         <Link class="cx-link" :href="r.url">{{ r.workflow }} <span class="cx-hint">#{{ r.id }}</span></Link>
                                     </th>
                                     <td>{{ r.subject ?? '—' }}</td>
-                                    <td>{{ t(r.trigger) }}</td>
+                                    <td>{{ t(triggerLabel(r.trigger)) }}</td>
                                     <td :title="dateTime(r.createdAt)">{{ when(r.createdAt) }}</td>
                                     <td :title="dateTime(r.finishedAt ?? r.resumeAt)">{{ when(r.finishedAt ?? r.resumeAt) }}</td>
                                     <td class="cx-hint">{{ excerpt(r.error) }}</td>

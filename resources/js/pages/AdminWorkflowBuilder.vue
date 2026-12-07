@@ -12,6 +12,7 @@ import NodeConfigPanel from '../components/automation/NodeConfigPanel.vue';
 import NodePalette from '../components/automation/NodePalette.vue';
 import TestDialog from '../components/automation/TestDialog.vue';
 import { dateTime, relative } from '../support/format.js';
+import { triggerLabel } from '../support/automation.js';
 import { t, tc } from '../support/i18n.js';
 import { addBelow, addNode, connect, entryOf, hasDestructive, hasTrigger, MAX_NODES, moveNode, removeEdge, removeNode, setConfig } from '../support/workflowGraph.js';
 
@@ -250,7 +251,7 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
                         <li v-for="r in recent" :key="r.id">
                             <div class="wb-grow"><Link class="cx-link" :href="r.url">{{ t('Run #:id', { id: r.id }) }}</Link>
                                 <StatusBadge :status="runStatus(r.status)[1]" :label="t(runStatus(r.status)[0])" /><StatusBadge v-if="r.dry" status="info" :label="t('Dry-run')" />
-                                <div class="cx-hint">{{ r.subject ?? t('No member') }} · {{ r.trigger }} · <time :datetime="r.createdAt" :title="dateTime(r.createdAt)">{{ relative(r.createdAt) }}</time></div>
+                                <div class="cx-hint">{{ r.subject ?? t('No member') }} · {{ t(triggerLabel(r.trigger)) }} · <time :datetime="r.createdAt" :title="dateTime(r.createdAt)">{{ relative(r.createdAt) }}</time></div>
                                 <div v-if="r.error" class="cx-hint wb-fail">{{ r.error }}</div></div>
                         </li>
                     </ul>

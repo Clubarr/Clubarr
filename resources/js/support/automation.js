@@ -16,6 +16,9 @@ const STEP = {
 
 export const runStatus = status => RUN[status] ?? [status, 'off'];
 export const stepStatus = status => STEP[status] ?? [status, 'off'];
+// How a run started (workflow_runs.trigger), in words.
+const TRIGGERS = { event: mark('An event'), schedule: mark('The schedule'), window: mark('A membership\'s end'), manual: mark('An admin') };
+export const triggerLabel = trigger => TRIGGERS[trigger] ?? trigger;
 export const isOpen = status => OPEN_STATUSES.includes(status);
 export const canRetry = run => ['failed', 'cancelled'].includes(run.status) && !run.dry;
 
