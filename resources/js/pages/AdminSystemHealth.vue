@@ -160,8 +160,9 @@ function refresh() {
                         <li v-for="service in c.integrations.services" :key="`${service.name}-${service.host}`">
                             <div class="cx-list-main">
                                 <strong>{{ service.name }}</strong>
-                                <span>{{ service.host }} · last answer {{ relative(service.last_success_at) }}</span>
-                                <small v-if="service.status === 'fail'" class="cx-error">{{ service.last_error ?? `HTTP ${service.last_status}` }}</small>
+                                <span>{{ service.host }} · {{ service.status === 'fail' ? 'Last failure' : 'Last success' }} {{ relative(service.status === 'fail' ? service.last_failure_at : service.last_success_at) }}</span>
+                                <small v-if="service.status === 'fail' && service.last_success_at">Last success {{ relative(service.last_success_at) }}</small>
+                                <small v-if="service.status === 'fail'" class="cx-error">{{ service.last_error ?? (service.last_status != null ? `HTTP ${service.last_status}` : 'Connection failed') }}</small>
                             </div>
                             <StatusBadge :status="service.status" />
                             <button v-if="forgetIntegrationUrl" type="button" class="cx-btn" :disabled="removing" @click="selected = service">Forget status</button>
