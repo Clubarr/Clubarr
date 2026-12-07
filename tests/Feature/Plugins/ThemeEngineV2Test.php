@@ -52,6 +52,9 @@ class ThemeEngineV2Test extends TestCase
         $this->assertNull(Theme::plugin('admin'));
         $this->assertSame($plugin->id, Theme::plugin('member')?->id);
         $this->assertSame($plugin->id, Theme::plugin('public')?->id);
+        $this->assertSame(1, Theme::engine('admin'));
+        $this->assertSame(2, Theme::engine('member'));
+        $this->assertSame(2, Theme::engine('public'));
         $css = (string) Theme::pluginCss();
         $this->assertStringContainsString('--mx-theme-glow:18%', $css);
         $this->assertStringContainsString('--mx-bg:#0e1720', $css);
@@ -63,6 +66,7 @@ class ThemeEngineV2Test extends TestCase
         $manager->disable($plugin->fresh());
         $this->assertNull(Theme::plugin('member'));
         $this->assertNull(Theme::plugin('public'));
+        $this->assertSame(1, Theme::engine('member'));
     }
 
     public function test_effects_are_opt_in_and_respect_admin_controls(): void
