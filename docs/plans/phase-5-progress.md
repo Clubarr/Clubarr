@@ -26,7 +26,7 @@
 
 ## In progress
 
-- [ ] CI on the last push, then the PR against main (no merge).
+- [x] CI green on all six jobs (run 47721850429, after the PostgreSQL savepoint fix); PR #12 opened against main (not merged).
 
 ## Remaining
 
@@ -47,6 +47,6 @@ The PR.
 
 ## Next step
 
-CI on the last push, then open the PR against main. Do not merge, tag, release or deploy.
+Phase 5 complete; PR #12 waits for the owner. Do not merge, tag, release or deploy without being asked.
 
 Demo: `php -S 127.0.0.1:8898` in `public/` with `DB_DATABASE=$S/p5.sqlite`; admin demo-admin@example.com / Admin-pass-1234; scripts `$S/shots/p5.mjs`, `builder-fn.mjs`.
