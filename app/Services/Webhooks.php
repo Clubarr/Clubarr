@@ -7,6 +7,7 @@ use App\Jobs\DeliverWebhook;
 use App\Models\AuditLog;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
+use App\Plugins\Marketplace;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -18,7 +19,9 @@ use Throwable;
  * HMAC-SHA256 over "<timestamp>.<body>" (header X-Clubarr-Signature:
  * sha256=<hex>), tried again with backoff, and kept in the history.
  * Addresses on the local network are allowed on purpose (Home Assistant,
- * n8n): only full admins set them up. Redirects are not followed.
+ * n8n) for endpoints full admins set up; endpoints made through the API
+ * (public_only) must be public https, checked and pinned on every try.
+ * Redirects are not followed.
  */
 final class Webhooks
 {
@@ -69,7 +72,14 @@ final class Webhooks
         $code = null;
         $error = null;
         try {
-            $response = Http::timeout(10)->withOptions(['allow_redirects' => false])->withHeaders([
+            $pin = [];
+            if ($endpoint->public_only) {
+                if (! Marketplace::allowedUrl($endpoint->url)) {
+                    throw new \RuntimeException('Not a public https address.');
+                }
+                $pin = Marketplace::pinned($endpoint->url);
+            }
+            $response = Http::timeout(10)->withOptions(['allow_redirects' => false] + $pin)->withHeaders([
                 'User-Agent' => 'Clubarr-Webhooks/'.config('clubarr.version'),
                 'X-Clubarr-Event' => $delivery->event, 'X-Clubarr-Delivery' => $delivery->uuid,
                 'X-Clubarr-Timestamp' => (string) $time, 'X-Clubarr-Signature' => self::signature($endpoint->secret, $time, $body),

@@ -54,6 +54,8 @@ final class StudioLayout
                 'reports' => $staff && AdminRole::can($user, Permission::STATISTICS) ? route('filament.admin.studio.reports') : null,
                 'plugins' => $staff && AdminRole::can($user, Permission::PLUGINS) ? route('filament.admin.studio.plugins') : null,
                 'languages' => $staff && AdminRole::can($user, Permission::SETTINGS) ? route('filament.admin.studio.settings.languages') : null,
+                'webhooks' => $staff && AdminRole::full($user) ? route('filament.admin.studio.webhooks') : null,
+                'apiKeys' => $staff && AdminRole::full($user) ? route('filament.admin.studio.api-keys') : null,
                 'backups' => $staff && AdminRole::can($user, Permission::BACKUPS_VIEW) ? route('filament.admin.studio.backups') : null,
                 'roles' => $staff && AdminRole::can($user, Permission::ADMINS) ? route('filament.admin.studio.roles') : null,
                 'settings' => $staff && AdminRole::can($user, Permission::SETTINGS) ? route('filament.admin.studio.settings') : null,

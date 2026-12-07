@@ -79,6 +79,7 @@ ENV APP_ENV=production \
     CACHE_STORE=database \
     QUEUE_CONNECTION=database \
     CLUBARR_SETUP_TOKEN_PATH=/config/setup-token \
+    CLUBARR_PLUGINS_PATH=/config/plugins \
     PUID=1000 \
     PGID=1000 \
     TZ=UTC

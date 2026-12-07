@@ -110,7 +110,7 @@ final class Marketplace
     }
 
     /** @return array<string, mixed> Guzzle options that connect only to the address that was checked (no DNS rebinding in between) */
-    private static function pinned(string $url): array
+    public static function pinned(string $url): array
     {
         $parts = parse_url($url);
         $host = trim((string) ($parts['host'] ?? ''), '[]');

@@ -16,6 +16,8 @@ return new class extends Migration
             $table->text('secret'); // encrypted
             $table->json('events');
             $table->boolean('enabled')->default(true);
+            // Made through the API: only public https addresses, checked and pinned on every delivery.
+            $table->boolean('public_only')->default(false);
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->index('created_by');

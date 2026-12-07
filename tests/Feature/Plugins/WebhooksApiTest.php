@@ -101,6 +101,15 @@ class WebhooksApiTest extends TestCase
         $this->actingAs($moderator)->get('/admin/webhooks')->assertForbidden();
     }
 
+    public function test_an_api_made_endpoint_is_never_delivered_to_a_private_address(): void
+    {
+        Http::fake(['*' => Http::response('ok')]);
+        WebhookEndpoint::create(['name' => 'Moved', 'url' => 'https://10.0.0.9/hook', 'secret' => 's', 'events' => ['server.down'], 'enabled' => true, 'public_only' => true]);
+        Audit::log('server.down');
+        Http::assertNothingSent();
+        $this->assertSame('Not a public https address.', WebhookDelivery::sole()->error);
+    }
+
     public function test_the_workflow_step_is_available_with_the_webhooks_as_choices(): void
     {
         $endpoint = $this->endpoint();
@@ -118,7 +127,10 @@ class WebhooksApiTest extends TestCase
         [, $token] = ApiKey::issue('Scoped', false, $this->admin);
         ApiKey::where('name', 'Scoped')->update(['scopes' => json_encode(['webhooks:manage'])]);
         $auth = ['Authorization' => 'Bearer '.$token];
-        $created = $this->postJson('/api/v1/webhooks', ['name' => 'Zap', 'url' => 'https://hooks.example.com/z', 'events' => ['server.down']], $auth)->assertCreated();
+        $this->postJson('/api/v1/webhooks', ['name' => 'LAN', 'url' => 'https://192.168.1.2/hook', 'events' => ['server.down']], $auth)->assertStatus(422);
+        $this->postJson('/api/v1/webhooks', ['name' => 'Plain', 'url' => 'http://93.184.216.34/hook', 'events' => ['server.down']], $auth)->assertStatus(422);
+        $created = $this->postJson('/api/v1/webhooks', ['name' => 'Zap', 'url' => 'https://93.184.216.34/z', 'events' => ['server.down']], $auth)->assertCreated();
+        $this->assertTrue(WebhookEndpoint::find($created->json('id'))->public_only);
         $this->assertStringStartsWith('whsec_', $created->json('secret'));
         $this->getJson('/api/v1/webhooks', $auth)->assertOk()->assertJsonPath('data.0.name', 'Zap')->assertJsonMissingPath('data.0.secret');
         $this->getJson('/api/v1/members', $auth)->assertForbidden();

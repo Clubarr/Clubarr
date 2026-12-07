@@ -12,17 +12,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $secret
  * @property list<string> $events
  * @property bool $enabled
+ * @property bool $public_only
  * @property int|null $created_by
  */
 class WebhookEndpoint extends Model
 {
-    protected $fillable = ['name', 'url', 'secret', 'events', 'enabled', 'created_by'];
+    protected $fillable = ['name', 'url', 'secret', 'events', 'enabled', 'public_only', 'created_by'];
 
     protected $hidden = ['secret'];
 
     protected function casts(): array
     {
-        return ['secret' => 'encrypted', 'events' => 'array', 'enabled' => 'boolean'];
+        return ['secret' => 'encrypted', 'events' => 'array', 'enabled' => 'boolean', 'public_only' => 'boolean'];
     }
 
     /** @return HasMany<WebhookDelivery, $this> */
