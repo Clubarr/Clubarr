@@ -148,3 +148,24 @@ test('the member home offers playback shortcuts for all three watchable servers'
         assert.ok(links.length >= 2, account.name + ' must appear in both the membership ticket and server tiles');
     }
 });
+
+test('library, wishes and statistics are in navigation rather than the profile menu', async () => {
+    const links = { ...urls, wishes: '/wishes' };
+    const html = await render(MemberLayout, { title: 'Library', site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls: links, current: 'find', badges: {} });
+    const mainNav = html.match(/<nav class="mx-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
+    const secondary = html.match(/<nav class="mx-secondary-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
+    const menu = html.match(/id="mx-account-menu"[\s\S]*?<\/form>/)[0];
+    for (const href of ['/find', '/wishes', '/my-stats']) {
+        assert.ok(mainNav.includes('href="' + href + '"'));
+        assert.ok(secondary.includes('href="' + href + '"'));
+        assert.ok(!menu.includes('href="' + href + '"'));
+    }
+    assert.deepEqual(currentLinks(html), ['/find', '/find']);
+    assert.ok(menu.includes('href="/profile#settings"'));
+});
+
+test('disabled features do not add navigation links', async () => {
+    const html = await render(MemberLayout, { title: 'Home', site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls: { ...urls, requests: null, wishes: null, stats: null }, current: 'find', badges: {} });
+    assert.doesNotMatch(html, /href="\/requests"|href="\/wishes"|href="\/my-stats"/);
+    assert.deepEqual(currentLinks(html), ['/find', '/find']);
+});
