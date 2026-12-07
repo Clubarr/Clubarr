@@ -44,7 +44,7 @@ class Discovery
             }
             if ($items !== []) {
                 return ['source' => 'seerr', 'items' => array_map(fn (array $item) => [
-                    'type' => $item['type'], 'tmdb' => $item['tmdb'], 'title' => $item['title'], 'year' => $item['year'],
+                    'type' => $item['type'], 'tmdb' => $item['tmdb'], 'idKind' => 'tmdb', 'title' => $item['title'], 'year' => $item['year'],
                     'poster' => $item['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($item['poster'], '/')]) : null,
                     'state' => $item['state'],
                 ], array_slice($items, 0, self::LIMIT))];
@@ -60,17 +60,19 @@ class Discovery
         return $this->dashboard->upcoming($member);
     }
 
-    /** @return list<array{type: string, tmdb: int, title: string, year: ?int, poster: ?string, members: int}> */
+    /** @return list<array{type: string, tmdb: int, idKind: string, title: string, year: ?int, poster: ?string, members: int}> */
     private function club(): array
     {
-        return Cache::remember('clubarr:discover:club:v2', 900, fn () => MediaRequest::query()
+        $idKind = "CASE WHEN type = 'tv' AND arr_title_id IS NOT NULL THEN 'tvdb' ELSE 'tmdb' END";
+
+        return Cache::remember('clubarr:discover:club:v3', 900, fn () => MediaRequest::query()
             ->where('created_at', '>=', now()->subDays(self::CLUB_DAYS))
             // What the club wants: a request the admin declined, or the member cancelled, says nothing about that.
             // Requests through Seerr are saved without a status.
             ->where(fn ($query) => $query->whereNull('status')->orWhereNotIn('status', ['declined', 'cancelled']))
-            // Direct series have tmdb_id 0 and their Sonarr id in arr_title_id (the id their details use).
-            ->select('type', DB::raw('COALESCE(arr_title_id, tmdb_id) as title_id'), DB::raw('MAX(title) as title'), DB::raw('COUNT(DISTINCT user_id) as members'), DB::raw('MAX(media_server_id) as source_server_id'), DB::raw('MAX(arr_title_id) as direct_id'))
-            ->groupBy('type', DB::raw('COALESCE(arr_title_id, tmdb_id)'))
+            // A TVDB series and a TMDB series with the same number are different titles. Movies share TMDB.
+            ->select('type', DB::raw('COALESCE(arr_title_id, tmdb_id) as title_id'), DB::raw($idKind.' as id_kind'), DB::raw('MAX(title) as title'), DB::raw('COUNT(DISTINCT user_id) as members'), DB::raw('MAX(CASE WHEN arr_title_id IS NOT NULL THEN media_server_id ELSE NULL END) as source_server_id'), DB::raw('MAX(arr_title_id) as direct_id'))
+            ->groupBy('type', DB::raw('COALESCE(arr_title_id, tmdb_id)'), DB::raw($idKind))
             ->orderByDesc('members')->orderBy('title')
             ->limit(self::LIMIT)->toBase()->get()
             ->map(function (object $row): array {
@@ -78,7 +80,7 @@ class Discovery
                 $art = app(RequestArtwork::class)->get((string) $row->type, (int) $row->title_id, $server, $row->direct_id !== null);
 
                 return [
-                    'type' => (string) $row->type, 'tmdb' => (int) $row->title_id, 'title' => (string) $row->title,
+                    'type' => (string) $row->type, 'tmdb' => (int) $row->title_id, 'idKind' => (string) $row->id_kind, 'title' => (string) $row->title,
                     'year' => $art['year'], 'poster' => $art['poster'], 'members' => (int) $row->members,
                 ];
             })->all());
