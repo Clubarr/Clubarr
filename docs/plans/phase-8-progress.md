@@ -16,20 +16,22 @@
 - [x] M4 sharing detection: `Security\SharingDetector` + hourly `clubarr:detect-sharing`: concurrent plays from different public networks, many networks (7 d), many untrusted devices (30 d), country changes and impossible travel (geo; ≥1,000 km and >900 km/h), unusual activity vs the member's own 3-week normal, repeated violations, plugin risk rules; thresholds in `security_sharing`; score 0–100 with explanations, cached per member; a case only at the threshold with ≥2 signals; never sanctions. `SharingDetectionTest` (7, incl. household/LAN, one VPN blip, mobile data, trusted devices, neighbour countries).
 - [x] Security review fix: suspensions are reversible only when the enforcer itself disabled the member; reactivation skips any later disable (compared by audit id); disabled members are not evaluated. `EnforcerTest` (+1).
 
+- [x] M5 backend: `Permission::SECURITY` (full admins), `Security\SecurityCenter` (KPIs from real data, event/action presenters, member profile with effective rules per server, risk, devices, browsers, web sessions, plays; IPs masked unless revealed + `security.ip_revealed` audit), `AdminSecurityController` (events filter/search/ack/resolve/dismiss/reopen, approve/decline held actions, manual suspend (hours)/revoke/reactivate, device trust/block/forget, end a web session by hash, sign out everywhere, export, forget security data, settings incl. sanctions switch/geo/retention/sharing thresholds), `AdminPoliciesController` (CRUD, new = monitor always, validation, toggle, enforcement matrix, apply Jellyfin/Emby limits), `MemberSecurityController` (own devices/browsers/sessions, end session, sign out others, report a device, own data export), `Security\PersonalData`, `Security\LoginEvents` (sign-in lock → event), routes + MAP + nav URLs. `SecurityCenterTest` (10).
+
 ## In progress
-- [ ] M5 security center backend, devices/sessions, auth review, privacy export.
+- [ ] M6 UI, docs, reviews, PR.
 
 ## Remaining
-M6 UI, docs, reviews, PR.
 
 ## Test results
 | When | What | Result |
 |---|---|---|
 | M1 | full suite, Pint, Larastan | 554 passed; clean |
 | M2–M3 | full suite, Pint, Larastan | 573 passed; clean |
+| M4–M5 | full suite, Pint, Larastan | 591 passed; clean |
 
 ## Known problems / blockers
 - `InsightsTest` large-history test has a 10 s wall-clock assertion that can fail when the machine is busy (passed alone and on rerun).
 
 ## Next step
-M5: `Permission::SECURITY`; controllers: Security Center (KPIs, events filter/search/ack/resolve/dismiss, approve/decline held actions, manual suspend/revoke/stop, enforcement history), policies CRUD (+ enforcement matrix, apply limits), member security profile (effective rules, risk, devices, web sessions, events), devices (trust/block/forget), web sessions revoke; member side: own devices + sessions; settings (geo, retention, sanctions switch, sharing thresholds, mask IPs); failed sign-ins as events; member data export adds devices/sessions/events; routes + MAP.
+M6: UI via one Sonnet subagent (AdminSecurity, AdminSecurityMember, AdminSecurityHistory, AdminSecuritySettings, AdminPolicies, MemberSecurity, nav entries, Danish lines, translations test), then Playwright, docs (docs/security.md data collected + geo import, docs/plugins SDK security points, configuration), audit doc, CHANGELOG/ROADMAP, final + security review, PR.

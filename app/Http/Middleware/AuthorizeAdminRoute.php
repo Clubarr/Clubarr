@@ -117,6 +117,8 @@ final class AuthorizeAdminRoute
         'site-pages.*' => Permission::WEBSITE,
         'pictures.*' => Permission::WEBSITE,
         'api-keys.*' => self::FULL,
+        'security' => Permission::SECURITY,
+        'security.*' => Permission::SECURITY,
         'webhooks' => self::FULL,
         'webhooks.*' => self::FULL,
     ];

@@ -60,6 +60,9 @@ final class Permission
 
     public const AUTOMATION = 'automation.manage';
 
+    /** Phase 8: the Security Center, access policies, devices and sessions (IPs masked unless revealed). */
+    public const SECURITY = 'security.manage';
+
     public const PLUGINS = 'plugins.manage';
 
     /**
@@ -100,6 +103,7 @@ final class Permission
                 self::SETTINGS => __('Settings, automation, notifications and the onboarding guide'),
                 self::AUTOMATION => __('Workflows: build, test, run and approve automations'),
                 self::PLUGINS => __('Plugins, themes, language packs and their sources (plugin code runs with full access)'),
+                self::SECURITY => __('Security Center: access policies, sharing cases, devices, sessions and sanctions'),
                 self::MAIL => __('Mail settings, mail texts, the mail log and newsletters'),
                 self::WEBSITE => __('Front page, pages, pictures and appearance'),
                 self::ADMINS => __('Give other staff a role (never more than one\'s own)'),
