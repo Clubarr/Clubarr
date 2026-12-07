@@ -119,6 +119,13 @@ The owner chose to preserve the admin design and improve the member/public exper
 - Theme track Phase 10.1 — Motion & Atmosphere: merged (#29), released in v0.37.1-beta; Cinema 1.1.0, mobile-visible motion and adjustable intensity.
 - Theme track Phase 11 — Marketplace preview and direct scoped theme application: merged (#31); [progress](plans/phase-11-progress.md). Marketplace installation fix (#28) already merged.
 
+### Stability follow-up
+
+- FIX-018 / FIX-019 — plugin installation safety: merged (#32).
+- FIX-020 — request catalogue identity: merged (#33), MariaDB compatibility verified.
+- IMP-021 — artwork cache optimization: review branch; [progress](plans/poster-cache-progress.md).
+- IMP-022 — integration status retention and cleanup: planned.
+
 The following original roadmap milestones remain pending; their numbers predate the inserted theme track. Do not confuse them with the theme phases.
 
 ## 9. Integration Engine
