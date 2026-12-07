@@ -209,6 +209,45 @@ final class Theme
         return (self::plugin($scope)?->manifest['theme']['engine'] ?? 1) === 2 ? 2 : 1;
     }
 
+    /**
+     * Data-only preview: discard everything except the same allowlisted theme presets.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, mixed>|null
+     */
+    public static function preview(array $manifest): ?array
+    {
+        if (($manifest['type'] ?? null) !== 'theme' || ! is_array($manifest['theme'] ?? null)) {
+            return null;
+        }
+        $theme = $manifest['theme'];
+        $engine = ($theme['engine'] ?? 1) === 2 ? 2 : 1;
+        $tokens = [];
+        foreach (['light', 'dark'] as $mode) {
+            $tokens[$mode] = array_filter((array) ($theme['tokens'][$mode] ?? []), fn ($value, $name) => Manifest::validToken((string) $name, $value), ARRAY_FILTER_USE_BOTH);
+        }
+        $effects = $engine === 2 ? array_filter((array) ($theme['effects'] ?? []), fn ($value, $name) => is_string($value) && in_array($value, Manifest::THEME_EFFECTS[$name] ?? [], true), ARRAY_FILTER_USE_BOTH) : [];
+
+        return ['engine' => $engine, 'base' => in_array($theme['base'] ?? null, self::THEMES, true) ? $theme['base'] : 'classic', 'tokens' => $tokens, 'effects' => $effects];
+    }
+
+    /** @return array<string, mixed> */
+    public static function previewSettings(): array
+    {
+        $settings = app(SiteSettings::class);
+        $accent = (string) $settings->get('brand_color');
+
+        return [
+            'selections' => collect(self::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => self::selection($scope)])->all(),
+            'active' => collect(self::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => self::plugin($scope)?->id])->all(),
+            'effects' => collect(['glow', 'glass', 'motion', 'posters'])->mapWithKeys(fn (string $name) => [$name => $settings->get('theme_'.$name) !== '0'])->all(),
+            'intensity' => self::motionIntensity(),
+            'animations' => $settings->get('animations') !== '0',
+            'brandAccent' => preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : null,
+            'safeMode' => Plugins::safeMode(),
+        ];
+    }
+
     public const MOTION_INTENSITIES = ['subtle', 'balanced', 'immersive'];
 
     public static function motionAllowed(): bool

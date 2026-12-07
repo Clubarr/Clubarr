@@ -68,6 +68,33 @@ final class AdminPluginsController
     /** Uses a theme plugin, or Clubarr's own look again (null). */
     public function theme(Request $request): RedirectResponse
     {
+        if ($request->has('scope')) {
+            $data = $request->validate([
+                'scope' => ['required', 'string', Rule::in(Theme::SCOPES)],
+                'id' => ['required', 'string', 'max:83'],
+                'version' => ['required', 'string', 'max:50'],
+                'effects' => ['sometimes', 'array:glow,glass,motion,posters'],
+                'effects.*' => ['required', 'boolean'],
+                'intensity' => ['sometimes', 'required', 'string', Rule::in(Theme::MOTION_INTENSITIES)],
+            ]);
+            $plugin = Plugin::query()->whereKey($data['id'])->where('type', 'theme')->where('state', Plugin::ENABLED)->where('version', $data['version'])->first();
+            if ($plugin === null || ! $plugin->manifest()->compatible() || Plugins::safeMode()) {
+                throw ValidationException::withMessages(['theme' => __('Enable the compatible theme version and exit recovery mode before applying it.')]);
+            }
+            $values = ['theme_'.$data['scope'].'_plugin' => $plugin->id];
+            if ($data['scope'] !== 'admin') {
+                foreach ($data['effects'] ?? [] as $effect => $enabled) {
+                    $values['theme_'.$effect] = $enabled ? '1' : '0';
+                }
+                if (isset($data['intensity'])) {
+                    $values['theme_motion_intensity'] = $data['intensity'];
+                }
+            }
+            app(SiteSettings::class)->set($values);
+            Audit::log('plugin.theme_chosen', null, ['scope' => $data['scope'], 'theme' => $plugin->id, 'version' => $plugin->version, 'settings' => $values]);
+
+            return back()->with('success', __('Theme applied.'));
+        }
         if ($request->has('selections')) {
             $data = $request->validate([
                 'selections' => ['required', 'array:admin,member,public'],
@@ -137,6 +164,8 @@ final class AdminPluginsController
                     'ok' => ($d = Plugin::query()->find($id)) !== null && $d->state === Plugin::ENABLED && Semver::satisfies($d->version, $c)])->values(),
                 'dependents' => Plugin::query()->get()->filter(fn (Plugin $p) => array_key_exists($plugin->id, (array) ($p->manifest['requires'] ?? [])))->pluck('id')->values(),
             ],
+            'themePreview' => Theme::preview($plugin->manifest),
+            'themePreviewSettings' => Theme::previewSettings(),
             'fields' => $fields,
             'errorLog' => DB::table('plugin_errors')->where('plugin_id', $plugin->id)->orderByDesc('id')->limit(30)->get(['message', 'context', 'created_at']),
         ]);
@@ -162,6 +191,7 @@ final class AdminPluginsController
 
         return Inertia::render('AdminMarketplace', $layout + [
             'entries' => Inertia::defer(fn () => $marketplace->entries()),
+            'themePreviewSettings' => Theme::previewSettings(),
             'registries' => Marketplace::registries(),
             // Deferred: an uncached registry can take seconds to answer.
             'sources' => Inertia::defer(fn () => array_map(function (string $url) use ($marketplace) {

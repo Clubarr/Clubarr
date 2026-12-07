@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an interactive theme gallery in Marketplace and installed theme details: light/dark samples, scope preview, motion controls, replay and reset, and direct application of an enabled compatible installed theme version to a single area. Global member/public effects are saved only when explicitly selected. Third-party registry theme previews appear after installation; samples do not execute plugin code or display real member data.
+
 - Add access policies: rules globally, per media server, member group, membership (with or without an end date) or member, with priorities and individual exceptions. Rules cover streams and transcodes at once, devices, allowed servers and libraries, IP and country allow/deny lists, allowed times, Direct Play only / Direct Stream / transcoding, highest resolution and bitrate. Each member's page shows which rules apply and which policy set each.
 - Add enforcement with safeguards: new policies only watch; dry-run, grace periods, cooldowns and a step-by-step ladder (record, warn the member, tell the admins, stop the stream, suspend with automatic reactivation, revoke, ask for review). Suspending and revoking need an explicit global switch, the policy's own permission and, by default, an admin's approval; many members at once are held for review; admins and exempt members are never touched. Rules a server can't act on are marked "monitored only".
 - Stop streams on Jellyfin, Emby and Plex (Plex Pass) where a policy says so, show messages on Jellyfin/Emby screens, and have Jellyfin/Emby refuse transcoding, Direct Stream or high bitrates themselves.

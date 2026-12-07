@@ -29,11 +29,11 @@ Snapshot: 2026-12-07. Read together with [CLAUDE.md](../../CLAUDE.md), [ROADMAP.
 | [#26](https://github.com/Lolles1911/Clubarr-next/pull/26) | c7c6381 | Theme track Phase 9: independent admin/member/public theme choices and validated V2 presets |
 | [#27](https://github.com/Lolles1911/Clubarr-next/pull/27) | 1fff728 | Theme track Phase 10: optional bundled Cinema 1.0.0 |
 
-Latest release observed: [v0.37.0-beta](https://github.com/Lolles1911/Clubarr-next/releases/tag/v0.37.0-beta), published 2026-12-07. Owner confirmed Cinema installs via bundled plugins, enables and changes appearance after selecting it as Member theme and saving. This is not a full visual or accessibility audit.
+Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-next/releases/tag/v0.37.1-beta), published 2026-12-07. Includes #28, #29 and shared handoff #30 (a99f7ff). Final combined #29 PR/push CI passed 12/12. Owner reports Cinema looks better after upgrade; not a full device audit. Owner confirmed Cinema installs via bundled plugins, enables and changes appearance after selecting it as Member theme and saving. This is not a full visual or accessibility audit.
 
-## Open pull requests — do not treat as merged
+## Completed follow-ups (historical CI snapshots below)
 
-### PR #28 — Marketplace Install Fix
+### PR #28 — Marketplace Install Fix — merged dda5343
 
 - Branch: `fix/marketplace-install-actions`; head `20efa094ef6ef394542c395093d26d50190d90e1`.
 - Cause: PHP array union discarded Marketplace-specific URLs because StudioLayout already supplied the urls key.
@@ -42,7 +42,7 @@ Latest release observed: [v0.37.0-beta](https://github.com/Lolles1911/Clubarr-ne
 - Snapshot: PR CI [47930693074](https://github.com/Lolles1911/Clubarr-next/actions/runs/47930693074) 6/6 green, no separate push run returned, mergeable clean, awaiting owner merge.
 - Marketplace install on iPhone still requires verification after deployment. Bundled plugin installation is the workaround.
 
-### PR #29 — Theme track Phase 10.1: Motion & Atmosphere
+### PR #29 — Theme track Phase 10.1: Motion & Atmosphere — merged 917d596
 
 - Branch: `feature/phase-10-1-motion-atmosphere`; head `0122d9aeb4e8bef9ddd9011e1f580b0174e4cb38`.
 - Engine 2 supports validated atmospheric motion; global intensity subtle/balanced/immersive. Cinema bundled manifest version 1.1.0 opts in. Existing installed 1.0.0 must be updated after release; selection and enabled state should be preserved (covered by upgrade test).
@@ -58,9 +58,15 @@ Latest release observed: [v0.37.0-beta](https://github.com/Lolles1911/Clubarr-ne
 - Request artwork caching is not persisted backfill; cold-cache history may still make per-title remote requests and some outage rows may lack posters. Validate the remaining cases rather than marking all artwork issues solved.
 - Integration cleanup is selective/manual for historical records; automatic cleanup for every integration and retention controls are not complete.
 - Visual checks (especially Safari/iPhone, light/dark, custom backgrounds, mobile navigation) are outstanding; passing backend/JS CI does not establish a visual pass.
-- After owner approval and green CI, merge #28 and #29 individually, checking for conflicts and fresh main CI. Do not assume one contains the other. Release next beta only on explicit request. On deployment, update Cinema to 1.1.0, select it for members, and verify intensity and motion on mobile with normal and reduced-motion preferences.
-- Next theme track Phase 11: Marketplace preview and direct Apply theme for admin/member/public; show installation/activation/selection distinctly. Not implemented.
+- #28 and #29 merged; their conflict was resolved without losing either feature, and the Marketplace test now reads the bundled Cinema version. #30 shared handoff merged. Release v0.37.1-beta published. On deployment, update Cinema to 1.1.0, select it for members, and verify intensity and motion on mobile with normal and reduced-motion preferences.
+- Theme track Phase 11: implementation in review branch `feature/phase-11-theme-marketplace`. See [phase-11-progress.md](phase-11-progress.md). Do not merge until owner approval and green CI.
 - Original roadmap also used Phase 9 for Integration Engine and Phase 10 for Production Release. The owner inserted the theme track first; those original goals remain pending. Do not treat them as completed or silently change their scope.
+
+## Phase 11 decisions
+
+- Show interactive, illustrative samples of validated installed or bundled theme descriptors, never executable third-party content. Registry previews are available after installation, not by downloading untrusted packages just to browse.
+- Preview is client-local, with light/dark, member/public/admin scope, effect controls, replay and reset. Apply requires an enabled compatible installed version and recovery mode off. Only selected scope changes; global member/public effect settings require separate opt-in. Applying to admin cannot change global motion effects.
+- Existing installation, trust, permissions, theme forms and scope inheritance remain. The preview is not a full real-page rendering; test on iPhone and desktop before calling the visual work complete.
 
 ## Resuming with any coding agent
 

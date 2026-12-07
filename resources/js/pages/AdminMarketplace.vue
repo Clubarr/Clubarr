@@ -9,10 +9,11 @@ import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import Skeleton from '../components/admin/Skeleton.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
+import ThemePreview from '../components/admin/ThemePreview.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
 import { mark, t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, sources: Array, registries: Array, categories: [Object, Array], trustedKeys: String, officialKeys: Number });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, sources: Array, registries: Array, categories: [Object, Array], trustedKeys: String, officialKeys: Number, themePreviewSettings: Object });
 const REGISTRY_DOCS = 'https://github.com/Lolles1911/Clubarr-next/blob/main/docs/plugins/registry.md';
 const TYPES = { extension: mark('Extensions'), theme: mark('Themes'), language: mark('Language packs') };
 const page = usePage();
@@ -36,6 +37,8 @@ const trust = reactive({});
 const open = reactive({});
 const key = e => `${e.source}|${e.id}`;
 const chosen = e => (e.versions ?? []).find(v => v.version === (picks[key(e)] ?? e.latest)) ?? e.versions?.[0];
+const preview = e => chosen(e)?.version === e.installed && e.installedPreview ? e.installedPreview : chosen(e)?.preview;
+const installedVersion = e => !!e.installed && chosen(e)?.version === e.installed;
 const installing = ref('');
 function install(e) {
     if (installing.value || !canInstall(e)) return;
@@ -91,11 +94,14 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                                     <span class="cx-chip">{{ t(TYPES[e.type] ?? e.type) }}</span>
                                     <span v-for="c in shownCategories(e)" :key="c" class="cx-chip">{{ c }}</span>
                                 </span>
+                                <ThemePreview v-if="e.type === 'theme' && preview(e)" :key="key(e) + ':' + chosen(e)?.version" :theme="preview(e)" :name="e.name" :id="e.id" :version="chosen(e)?.version" :enabled="installedVersion(e) && e.installedState === 'enabled'" :compatible="!!chosen(e)?.compatible" :settings="themePreviewSettings" :apply-url="urls.theme" compact />
+                                <p v-else-if="e.type === 'theme'" class="cx-hint">{{ t('Preview available after installing this theme.') }}</p>
                                 <p style="margin: 0">{{ e.description }}</p>
                                 <small>{{ e.author }}<template v-if="e.sourceName"> · {{ e.sourceName }}</template></small>
                                 <span class="cx-chips">
                                     <StatusBadge v-if="e.update" status="info" :label="t('Update available')" />
                                     <StatusBadge v-else-if="e.installed" status="ok" :label="t('Installed')" />
+                                    <StatusBadge v-if="e.type === 'theme' && e.installedState" :status="e.installedState === 'enabled' ? 'ok' : 'off'" :label="e.installedState === 'enabled' ? t('Enabled') : t('Not enabled')" />
                                     <StatusBadge :status="chosen(e)?.compatible ? 'ok' : 'fail'" :label="chosen(e)?.compatible ? t('Works with this Clubarr') : t('Not compatible with this Clubarr')" />
                                 </span>
                                 <label class="cx-field">{{ t('Version') }}
@@ -111,6 +117,7 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                                     <button type="button" class="cx-btn is-primary is-sm" :disabled="!canInstall(e) || !!installing" @click="install(e)">
                                         <Download :size="14" aria-hidden="true" /> {{ installing === key(e) ? t('Installing…') : installLabel(e) }}<span class="sr-only"> {{ e.name }}</span>
                                     </button>
+                                    <Link v-if="e.installedUrl" class="cx-btn is-sm" :href="e.installedUrl">{{ t('Manage plugin') }}</Link>
                                     <a v-if="safe(e.homepage)" class="cx-link" :href="safe(e.homepage)" target="_blank" rel="noopener noreferrer">{{ t('Documentation') }}<span class="sr-only"> {{ e.name }}</span></a>
                                     <a v-if="safe(e.repository)" class="cx-link" :href="safe(e.repository)" target="_blank" rel="noopener noreferrer">{{ t('Source code') }}<span class="sr-only"> {{ e.name }}</span></a>
                                 </div>

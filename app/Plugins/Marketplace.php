@@ -5,6 +5,7 @@ namespace App\Plugins;
 use App\Models\Plugin;
 use App\Models\User;
 use App\Services\SiteSettings;
+use App\Services\Theme;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -143,7 +144,7 @@ final class Marketplace
                     'theme' => 'themes', 'language' => 'languages', default => 'other'
                 }],
                 'homepage' => $m->data['homepage'] ?? null, 'repository' => $m->data['repository'] ?? null,
-                'versions' => [['version' => $m->version(), 'clubarr' => $m->data['clubarr'], 'url' => null, 'sha256' => null, 'signature' => null, 'changelog' => null]]], $installed->get($m->id()));
+                'versions' => [['version' => $m->version(), 'clubarr' => $m->data['clubarr'], 'url' => null, 'sha256' => null, 'signature' => null, 'changelog' => null, 'preview' => Theme::preview($m->data)]]], $installed->get($m->id()));
         }
         foreach (self::registries() as $url) {
             $index = $this->index($url);
@@ -222,6 +223,9 @@ final class Marketplace
             'latest' => $latest['version'] ?? null,
             'verified' => $entry['source'] === 'bundled' || ($latest !== null && Trust::verify((string) $latest['sha256'], $latest['signature'])),
             'installed' => $installed?->version,
+            'installedState' => $installed?->state,
+            'installedPreview' => $installed === null ? null : Theme::preview($installed->manifest),
+            'installedUrl' => $installed === null ? null : route('filament.admin.studio.plugins.show', array_combine(['vendor', 'name'], explode('/', $installed->id, 2))),
             'update' => $installed !== null && $latest !== null && Semver::compare($latest['version'], $installed->version) > 0 ? $latest['version'] : null,
         ];
     }
