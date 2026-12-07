@@ -9,6 +9,7 @@ use App\Models\ApiKey;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Health\Heartbeats;
+use App\Services\Health\IntegrationHealth;
 use App\Services\Health\SystemHealth;
 use App\Services\SiteSettings;
 use Illuminate\Console\Events\ScheduledTaskStarting;
@@ -105,15 +106,15 @@ class SystemHealthTest extends TestCase
     public function test_replacing_a_media_server_address_removes_its_old_health_entry(): void
     {
         $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://old.local', 'api_key' => 'k']);
-        \App\Services\Health\IntegrationHealth::record('Home', 'http://old.local', false);
+        IntegrationHealth::record('Home', 'http://old.local', false);
         $server->update(['url' => 'http://new.local']);
-        \App\Services\Health\IntegrationHealth::record('Home', 'http://new.local', true);
+        IntegrationHealth::record('Home', 'http://new.local', true);
 
-        $rows = \App\Services\Health\IntegrationHealth::all();
+        $rows = IntegrationHealth::all();
         $this->assertSame(['new.local'], array_column($rows, 'host'));
 
         $server->delete();
-        $this->assertSame([], \App\Services\Health\IntegrationHealth::all());
+        $this->assertSame([], IntegrationHealth::all());
     }
 
     public function test_a_media_server_shows_its_check_and_last_sync(): void
