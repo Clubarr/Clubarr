@@ -32,7 +32,7 @@ function toggleRecovery() {
 </script>
 
 <template>
-    <PublicShell :title="challenge ? t('Two-factor sign-in') : admin ? t('Admin sign-in') : t('Sign in')">
+    <PublicShell :title="challenge ? t('Two-factor sign-in') : admin ? t('Admin sign-in') : t('Sign in')" :showcase="!admin && !challenge">
         <MxNotice v-if="error" tone="fail">{{ error }}</MxNotice>
         <MxNotice v-if="failure" tone="fail">{{ failure === 'timeout' ? t('Sign-in took too long. Please try again.') : t('Could not connect. Check your connection and try again.') }}</MxNotice>
         <div aria-live="polite"><MxNotice v-if="notice" tone="info">{{ notice }}</MxNotice></div>
@@ -84,6 +84,7 @@ function toggleRecovery() {
 
 <style scoped>
 .sign-in-apply { border-top: 1px solid var(--mx-line); padding-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.mx-form > .mx-btn-primary { min-height: 3rem; }
 .sign-in-errors { margin: 0; padding-left: 1.1rem; }
 .media-password summary { min-height: 1.75rem; cursor: pointer; color: var(--mx-muted); font-size: .875rem; }
 .media-password p { margin-top: .45rem; }

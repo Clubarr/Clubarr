@@ -5,9 +5,9 @@ import { computed, onMounted, ref } from 'vue';
 import { t } from '../support/i18n.js';
 import { readMemberTheme, toggleMemberTheme } from '../support/memberTheme.js';
 
-defineProps({ title: String, wide: Boolean });
+defineProps({ title: String, wide: Boolean, showcase: Boolean });
 const page = usePage();
-const brand = computed(() => page.props.branding);
+const brand = computed(() => page.props.branding ?? { name: 'Clubarr', logo: null });
 
 // The page sets data-mx-theme before it paints; this only follows the member's switch.
 const theme = ref('light');
@@ -17,7 +17,7 @@ function switchTheme() { theme.value = toggleMemberTheme(); }
 
 <template>
     <Head :title="`${title} · ${brand.name}`" />
-    <div class="mx mx-public" :class="{ wide, 'has-body': $slots.body }">
+    <div class="mx mx-public" :class="{ wide, 'has-body': $slots.body, 'has-showcase': showcase && !$slots.body }">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
         <div class="mx-public-inner">
             <header class="mx-public-top">
@@ -31,6 +31,11 @@ function switchTheme() { theme.value = toggleMemberTheme(); }
                 </button>
             </header>
             <main id="mx-content" class="mx-public-main" tabindex="-1">
+                <aside v-if="showcase && !$slots.body" class="mx-public-showcase">
+                    <div class="mx-public-symbol" aria-hidden="true"><img v-if="brand.logo" :src="brand.logo" alt=""><Clapperboard v-else :size="48" /></div>
+                    <p class="mx-public-welcome">{{ t('Welcome to :site', { site: brand.name }) }}</p>
+                    <span class="mx-muted">{{ t('Your account') }}</span>
+                </aside>
                 <slot name="body">
                     <section class="mx-card mx-public-card">
                         <h1>{{ title }}</h1>
@@ -38,21 +43,37 @@ function switchTheme() { theme.value = toggleMemberTheme(); }
                     </section>
                 </slot>
             </main>
+            <footer class="mx-public-foot">{{ brand.name }}</footer>
         </div>
     </div>
 </template>
 
 <style>
-.mx-public { position: relative; --mx-font: var(--public-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif); --mx-display: var(--cb-font-display, var(--mx-font)); }
-.mx-public-inner { width: min(100% - 2rem, 30rem); margin: 0 auto; padding: clamp(1.25rem, 5vh, 3rem) 0 3rem; display: grid; gap: 1.5rem; }
+.mx-public { position: relative; z-index: 1; --mx-font: var(--public-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif); --mx-display: var(--cb-font-display, var(--mx-font)); }
+.mx-public-inner { width: min(100% - 2rem, 32rem); min-height: 100svh; margin: 0 auto; padding: clamp(1rem, 3vh, 2rem) 0; display: grid; grid-template-rows: auto 1fr auto; gap: clamp(1rem, 3vh, 2rem); }
 .mx-public.wide .mx-public-inner { width: min(100% - 2rem, 44rem); }
 .mx-public.has-body .mx-public-inner { width: min(100% - 2rem, 68rem); }
-.mx-public-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.mx-public-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem .75rem; border-radius: var(--mx-radius-sm); }
 .mx-public-top .mx-brand span:last-child { max-width: 18rem; }
-.mx-public-main { display: grid; gap: 1.25rem; min-width: 0; }
+.mx-public-main { display: grid; align-content: start; gap: 1.25rem; min-width: 0; }
+.mx-public.has-showcase .mx-public-inner { width: min(100% - 2rem, 64rem); }
+.mx-public.has-showcase .mx-public-main { align-content: center; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 1rem; }
+.mx-public-showcase { min-width: 0; display: grid; align-content: center; justify-items: start; gap: 1rem; padding: clamp(1.5rem, 5vw, 3rem); background: var(--mx-raised); border: 1px solid var(--mx-line); border-radius: var(--mx-radius); }
+.mx-public-symbol { display: grid; place-items: center; width: 5rem; height: 5rem; background: var(--mx-accent-soft); color: var(--mx-accent-text); border-radius: var(--mx-radius); }
+.mx-public-symbol img { max-width: 90%; max-height: 90%; object-fit: contain; }
+.mx-public-welcome { font: 750 clamp(1.8rem, 3.5vw, 3rem)/1.12 var(--mx-display); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.mx-public-foot { color: var(--mx-muted); font-size: .8125rem; text-align: center; }
+@media (max-width: 760px) {
+    .mx-public.has-showcase .mx-public-inner { width: min(100% - 2rem, 32rem); }
+    .mx-public.has-showcase .mx-public-main { grid-template-columns: minmax(0, 1fr); }
+    .mx-public-showcase { display: none; }
+}
 .mx-public-main:focus { outline: none; }
 .mx-public-card { display: grid; gap: 1rem; align-content: start; padding: clamp(1.25rem, 4vw, 2rem); box-shadow: var(--mx-shadow); }
 .mx-public-card h1 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.1rem); }
+.mx-public-card { background: var(--mx-surface); }
+.mx-public .mx-btn { white-space: normal; text-align: center; }
+.mx-public .mx-input { min-width: 0; width: 100%; }
 .mx-public .mx-form { max-width: none; }
 .mx-public .mx-field > label { font-size: .875rem; font-weight: 600; }
 .mx-public textarea[aria-invalid="true"] { border-color: var(--mx-fail); }
