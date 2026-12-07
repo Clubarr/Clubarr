@@ -156,7 +156,11 @@ final class AdminPluginsController
     /** Marketplace: plugins, themes and language packs from Clubarr and the registries the admin added. */
     public function marketplace(Request $request, Marketplace $marketplace): Response
     {
-        return Inertia::render('AdminMarketplace', StudioLayout::for($request->user(), 'plugins') + [
+        $layout = StudioLayout::for($request->user(), 'plugins');
+        $layout['urls'] += $this->urls() + ['install' => route('filament.admin.studio.plugins.marketplace.install'), 'sources' => route('filament.admin.studio.plugins.marketplace.sources'),
+            'refresh' => route('filament.admin.studio.plugins.marketplace.refresh')];
+
+        return Inertia::render('AdminMarketplace', $layout + [
             'entries' => Inertia::defer(fn () => $marketplace->entries()),
             'registries' => Marketplace::registries(),
             // Deferred: an uncached registry can take seconds to answer.
@@ -168,8 +172,6 @@ final class AdminPluginsController
             'categories' => Marketplace::CATEGORIES,
             'trustedKeys' => (string) app(SiteSettings::class)->get('plugin_trusted_keys'),
             'officialKeys' => count((array) config('plugins.trusted_keys')),
-            'urls' => $this->urls() + ['install' => route('filament.admin.studio.plugins.marketplace.install'), 'sources' => route('filament.admin.studio.plugins.marketplace.sources'),
-                'refresh' => route('filament.admin.studio.plugins.marketplace.refresh')],
         ]);
     }
 

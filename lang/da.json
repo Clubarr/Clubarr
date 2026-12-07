@@ -2429,5 +2429,7 @@
     "Subtle": "Diskret",
     "Balanced": "Balanceret",
     "Immersive": "Intens",
-    "Controls atmosphere effects in supported themes. Reduced motion is respected.": "Styrer atmosfæreeffekter i understøttede temaer. Reduceret bevægelse respekteres."
+    "Controls atmosphere effects in supported themes. Reduced motion is respected.": "Styrer atmosfæreeffekter i understøttede temaer. Reduceret bevægelse respekteres.",
+    "Installation is unavailable. Reload the marketplace and try again.": "Installation er ikke tilgængelig. Genindlæs markedspladsen, og prøv igen.",
+    "Installing…": "Installerer…"
 }
