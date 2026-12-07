@@ -320,6 +320,14 @@ class PluginEngineTest extends TestCase
         $this->assertSame(['1.0.0', 'failed'], [$plugin->fresh()->version, $plugin->fresh()->state]);
         $this->assertNull(Plugins::enabled()->firstWhere('id', $plugin->id));
         $this->assertDatabaseMissing('audit_logs', ['action' => 'plugin.updated']);
+
+        try {
+            $this->manager()->enable($plugin->fresh());
+            $this->fail('a plugin whose files are missing was enabled');
+        } catch (InvalidPlugin $e) {
+            $this->assertStringContainsString('plugin files are missing', $e->getMessage());
+        }
+        $this->assertSame('failed', $plugin->fresh()->state);
     }
 
     public function test_an_update_that_can_not_start_is_rolled_back_even_when_the_plugin_already_ran(): void
