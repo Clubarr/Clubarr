@@ -29,7 +29,8 @@
             .clubarr-public-backdrop .cb-bg-fixed, .clubarr-public-backdrop .cb-backdrop { z-index: 0; }
             body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public { background: transparent; }
             body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-top,
-            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-showcase { background: var(--mx-surface); }
+            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-showcase,
+            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-foot { background: var(--mx-surface); }
         </style>
     @elseif ($member)
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ $fontFamily }}:400,500,600,700&display=swap">
