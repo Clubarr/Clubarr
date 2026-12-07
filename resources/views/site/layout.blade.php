@@ -78,21 +78,55 @@
         .top nav a { color: var(--muted); } .top nav a:hover { color: var(--text); }
         :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         @endif
+        /* Shared public identity: brand, readable actions, consistent cards and mobile layout. */
+        .site-skip { position: absolute; top: -5rem; left: 1rem; z-index: 20; padding: .8rem 1rem; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+        .site-skip:focus { top: 1rem; }
+        :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+        .top { min-height: 76px; gap: 1rem; padding: 18px 24px; }
+        .top .brand { color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+        .top nav a:not(.btn) { color: var(--muted); }
+        .top nav a:hover { color: var(--text); }
+        main { padding: 12px 24px 48px; }
+        .hero { border: 1px solid var(--line); background: var(--card); padding: clamp(2.5rem, 8vw, 6rem) clamp(1.25rem, 5vw, 3rem); }
+        .hero h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1.08; letter-spacing: -.035em; overflow-wrap: anywhere; }
+        .hero p { color: var(--text); font-size: clamp(1rem, 2vw, 1.2rem); }
+        .hero:has(.cb-bg) { color: #fff; }
+        .hero:has(.cb-bg) p { color: #fff; }
+        .hero .cb-bg::before { content: ''; position: absolute; inset: 0; z-index: 1; background: rgba(0,0,0,.4); }
+        .hero .logo { object-fit: contain; max-width: min(100%, 280px); }
+        .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; color: var(--text); background: var(--card); border: 1px solid var(--line); }
+        .btn.primary { color: var(--on-accent); background: var(--accent); box-shadow: none; }
+        .top nav a.btn.primary:hover { color: var(--on-accent); }
+        .hero:has(.cb-bg) .btn:not(.primary) { background: #222; color: #fff; border-color: #777; }
+        .card, .links a { border-radius: 14px; padding: clamp(1rem, 3vw, 1.5rem); }
+        .links a { color: var(--text); overflow-wrap: anywhere; }
+        .prose { color: var(--text); overflow-wrap: anywhere; }
+        .prose h1, .prose h2, .prose h3 { color: var(--text); }
+        .row { border-color: var(--line); flex-wrap: wrap; }
+        footer { color: var(--muted); border-top: 1px solid var(--line); }
+        @media (max-width: 640px) {
+            .top, main { padding-inline: 16px; }
+            .top nav { gap: .75rem; }
+            .hero .buttons { display: grid; width: min(100%, 24rem); }
+            .block { margin-bottom: 32px; }
+            .posters { gap: 8px; }
+        }
     </style>
     {!! \App\Services\Backdrop::style() !!}
     {{ $css }}
 </head>
 <body>
+<a class="site-skip" href="#site-content">{{ __('Skip to content') }}</a>
 <header class="top">
     <a class="brand" href="{{ url('/') }}">@if ($logo)<img src="{{ $logo }}" alt="{{ $site }}">@else{{ $site }}@endif</a>
-    <nav>
+    <nav aria-label="{{ __('Main navigation') }}">
         @foreach ($menu as $item)
             <a href="{{ route('site-page', ['slug' => $item->slug]) }}">{{ $item->title }}</a>
         @endforeach
         <a class="btn primary" style="padding:8px 18px" href="{{ $login }}">{{ __('Sign in') }}</a>
     </nav>
 </header>
-<main>
+<main id="site-content" tabindex="-1">
     @yield('content')
 </main>
 <footer>{{ $site }}</footer>
