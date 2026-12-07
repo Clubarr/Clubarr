@@ -54,6 +54,7 @@ class MemberHistoryTest extends TestCase
 
         $stats = app(MemberHistory::class)->stats($anna);
         $this->assertSame([2.0, 3.0, 2, 'Dune'], [$stats['hours7'], $stats['hours30'], $stats['plays30'], $stats['top']]);
+        $this->assertSame([120, 180], [$stats['minutes7'], $stats['minutes30']]);
         $resume = app(MemberHistory::class)->resume($anna);
         $this->assertSame(['Severance', 42], [$resume[0]['title'], $resume[0]['percent']]);
         $this->studio('/', 'MemberHome', 'resume')->assertJsonPath('props.resume.0.title', 'Severance')
