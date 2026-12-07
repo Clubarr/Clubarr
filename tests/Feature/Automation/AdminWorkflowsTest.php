@@ -171,6 +171,8 @@ class AdminWorkflowsTest extends TestCase
         $this->post('/admin/workflows/runs/'.$other->id.'/cancel')->assertSessionHasNoErrors();
         $this->assertSame(WorkflowRun::CANCELLED, $other->fresh()->status);
         $this->post('/admin/workflows/runs/'.$other->id.'/approve')->assertSessionHasErrors('run');
+        $this->post('/admin/workflows/runs/'.$other->id.'/retry')->assertSessionHasErrors('run');
+        $this->assertSame(WorkflowRun::CANCELLED, $other->fresh()->status, 'a stopped held run is never run without approval');
     }
 
     public function test_a_failed_run_is_tried_again_from_the_step_that_failed(): void

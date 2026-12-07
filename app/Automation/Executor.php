@@ -4,6 +4,7 @@ namespace App\Automation;
 
 use App\Automation\Nodes\Flow\Delay;
 use App\Automation\Nodes\Flow\Stop;
+use App\Automation\Nodes\Triggers\MembershipWindowTrigger;
 use App\MediaServers\MediaServerException;
 use App\Models\WorkflowRun;
 use App\Models\WorkflowRunStep;
@@ -46,12 +47,24 @@ final class Executor
 
                 return;
             }
+            // A membership-window run may have waited (approval, queue): the member must still be in the window.
+            $type = $this->registry->get($trigger['type']);
+            if (! $run->dry_run && $type instanceof MembershipWindowTrigger && $context->subject !== null
+                && ! $type->members($trigger['config'], now())->whereKey($context->subject->getKey())->exists()) {
+                $this->close($run, WorkflowRun::CANCELLED, __('The member is no longer in the window (their end date changed).'));
+
+                return;
+            }
             $this->step($run, $trigger['id'], $trigger['type'], WorkflowRunStep::SUCCEEDED, ['summary' => __('Started')]);
             $cursor = $graph->next($trigger['id']);
         }
         $run->forceFill(['status' => WorkflowRun::RUNNING, 'started_at' => $run->started_at ?? now(), 'resume_at' => null, 'cursor' => $cursor])->save();
 
         while ($cursor !== []) {
+            // Turned off or stopped while this run was going: do nothing more.
+            if (! $this->stillOpen($run)) {
+                return;
+            }
             $id = $cursor[0];
             $node = $graph->nodes[$id] ?? null;
             if ($node === null || ! $this->registry->has($node['type'])) {
@@ -88,7 +101,24 @@ final class Executor
             $cursor = $this->push($cursor, $graph->next($id, $outcome === 'true' || $outcome === 'false' ? $outcome : null));
             $run->forceFill(['cursor' => $cursor])->save();
         }
-        $run->forceFill(['status' => WorkflowRun::SUCCEEDED, 'cursor' => [], 'finished_at' => now(), 'error' => null])->save();
+        $this->close($run, WorkflowRun::SUCCEEDED, null);
+    }
+
+    /** Still running, and its workflow still on (dry-runs only read). Read fresh: an admin may have stopped it meanwhile. */
+    private function stillOpen(WorkflowRun $run): bool
+    {
+        $status = WorkflowRun::query()->whereKey($run->id)->value('status');
+
+        return $status === WorkflowRun::RUNNING && ($run->dry_run || (bool) $run->workflow()->value('enabled'));
+    }
+
+    /** Ends the run, unless an admin already ended it (a stop is never overwritten). */
+    private function close(WorkflowRun $run, string $status, ?string $error): void
+    {
+        WorkflowRun::query()->whereKey($run->id)->whereIn('status', [WorkflowRun::QUEUED, WorkflowRun::RUNNING, WorkflowRun::WAITING])
+            ->update(['status' => $status, 'finished_at' => now(), 'resume_at' => null, 'error' => $error === null ? null : mb_substr($error, 0, 500), 'updated_at' => now()]
+                + ($status === WorkflowRun::SUCCEEDED ? ['cursor' => '[]'] : []));
+        $run->refresh();
     }
 
     /**
@@ -99,8 +129,8 @@ final class Executor
         try {
             $answer = $type->test($context, $node['config']) ? 'true' : 'false';
         } catch (Throwable $e) {
-            report($e);
-            $answer = 'false';
+            // Never guess a branch: a "no" could lead to taking access away.
+            return $this->failed($type, $node['config'], $step, $context->run, $e, $step->attempt + 1);
         }
         $this->finish($step, ['summary' => $answer === 'true' ? __('Yes') : __('No'), 'branch' => $answer], null);
 
@@ -161,23 +191,33 @@ final class Executor
 
             return $this->finish($step, $result, null);
         } catch (Throwable $e) {
-            [$message, $retry] = $this->explain($e);
-            $limit = max(1, min(10, (int) ($config['attempts'] ?? Limits::ATTEMPTS)));
-            if ($retry && $attempt < $limit) {
-                $at = now()->addSeconds(Limits::backoff($attempt));
-                $step->forceFill(['status' => WorkflowRunStep::RETRYING, 'error' => $message, 'next_attempt_at' => $at])->save();
-                $run->forceFill(['status' => WorkflowRun::WAITING, 'resume_at' => $at])->save();
-
-                return 'pause';
-            }
-            $step->forceFill(['status' => WorkflowRunStep::FAILED, 'error' => $message, 'finished_at' => now(), 'next_attempt_at' => null])->save();
-            if ($config['continue_on_error'] ?? false) {
-                return 'next';
-            }
-            $this->fail($run, __(':step failed: :reason', ['step' => __($type->label()), 'reason' => $message]));
-
-            return 'failed';
+            return $this->failed($type, $config, $step, $run, $e, $attempt);
         }
+    }
+
+    /**
+     * A step that threw: tried again later while that can help, else the run fails.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function failed(Node $type, array $config, WorkflowRunStep $step, WorkflowRun $run, Throwable $e, int $attempt): string
+    {
+        [$message, $retry] = $this->explain($e);
+        $limit = max(1, min(10, (int) ($config['attempts'] ?? Limits::ATTEMPTS)));
+        if ($retry && $attempt < $limit) {
+            $at = now()->addSeconds(Limits::backoff($attempt));
+            $step->forceFill(['status' => WorkflowRunStep::RETRYING, 'attempt' => $attempt, 'error' => $message, 'next_attempt_at' => $at])->save();
+            $run->forceFill(['status' => WorkflowRun::WAITING, 'resume_at' => $at])->save();
+
+            return 'pause';
+        }
+        $step->forceFill(['status' => WorkflowRunStep::FAILED, 'error' => $message, 'finished_at' => now(), 'next_attempt_at' => null])->save();
+        if ($config['continue_on_error'] ?? false) {
+            return 'next';
+        }
+        $this->fail($run, __(':step failed: :reason', ['step' => __($type->label()), 'reason' => $message]));
+
+        return 'failed';
     }
 
     /**
@@ -235,8 +275,8 @@ final class Executor
 
     public function fail(WorkflowRun $run, string $message): void
     {
-        $run->forceFill(['status' => WorkflowRun::FAILED, 'error' => mb_substr($message, 0, 500), 'finished_at' => now(), 'resume_at' => null])->save();
-        if (! $run->dry_run) {
+        $this->close($run, WorkflowRun::FAILED, $message);
+        if ($run->status === WorkflowRun::FAILED && ! $run->dry_run) {
             // Inside the run: a workflow started by "a workflow failed" is one level deeper and never this one.
             EventBus::within($run, fn () => Audit::log('workflow.failed', $run->workflow, ['run' => $run->id, 'workflow' => $run->workflow->name]));
         }

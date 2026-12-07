@@ -72,7 +72,16 @@ The member side as the place members come back to.
 - Accessibility (WCAG 2.2 AA) and performance budgets for the Vue pages.
 - Complete Danish translation, and a way to add more languages.
 
-## 5. Integration Engine
+## 5. Intelligent Automation — done on `feature/intelligent-automation`
+
+See [intelligent-automation.md](audit/intelligent-automation.md): an
+event-based workflow engine (triggers, conditions, actions, schedules,
+delays, retries with backoff, idempotency, dry-run, approvals, history)
+on Laravel's queue and scheduler, a visual workflow builder, and an
+automation dashboard. Plex, Jellyfin, Emby and Silo through their real
+driver capabilities.
+
+## 6. Integration Engine
 
 One consistent way to talk to the outside world.
 
@@ -84,7 +93,7 @@ One consistent way to talk to the outside world.
 - Outgoing webhooks and a documented, versioned API for automation.
 - Easier to add a server type or integration (a documented driver contract).
 
-## 6. Production Release
+## 7. Production Release
 
 1.0: supported for real clubs.
 

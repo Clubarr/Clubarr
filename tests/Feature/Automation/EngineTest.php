@@ -339,4 +339,56 @@ class EngineTest extends TestCase
         $this->assertSame(1, WorkflowRun::query()->where('workflow_id', $failing->id)->count(), 'its own failure does not start it again');
         $this->assertSame(1, WorkflowRun::query()->where('workflow_id', $failing->id)->value('depth'));
     }
+
+    public function test_a_condition_that_throws_never_picks_a_branch(): void
+    {
+        $graph = $this->chain('trigger.event', ['event' => 'member.access_ended'], [['test.answer', ['answer' => true, 'throw' => true, 'attempts' => 2]]]);
+        $graph['nodes'][] = ['id' => 'no', 'type' => 'test.destructive', 'config' => ['label' => 'remove']];
+        $graph['edges'][] = ['id' => 'f', 'source' => 'n0', 'target' => 'no', 'branch' => 'false'];
+        $this->workflow($graph);
+
+        Audit::log('member.access_ended', $this->anna);
+        $this->assertSame(WorkflowRun::WAITING, WorkflowRun::sole()->status);
+        $this->travel(61)->seconds();
+        $this->tick();
+
+        $this->assertSame(WorkflowRun::FAILED, WorkflowRun::sole()->status);
+        $this->assertSame([], RecordAction::$calls);
+    }
+
+    public function test_a_run_stopped_while_it_goes_does_nothing_more_and_stays_stopped(): void
+    {
+        $this->onEnded([['test.record', ['label' => 'first', 'stop_run' => true]], ['test.record', ['label' => 'second']]]);
+
+        Audit::log('member.access_ended', $this->anna);
+
+        $this->assertSame(WorkflowRun::CANCELLED, WorkflowRun::sole()->status);
+        $this->assertSame(['first'], array_column(RecordAction::$calls, 'node'));
+    }
+
+    public function test_many_events_at_once_for_a_destructive_workflow_wait_for_approval(): void
+    {
+        $this->onEnded([['test.destructive', ['label' => 'remove', 'require_approval' => false]]]);
+        foreach (range(1, Limits::sweep() + 3) as $i) {
+            Audit::log('member.access_ended', User::create(['name' => 'M'.$i, 'email' => "m{$i}@example.com", 'password' => 'Member-pass-1']));
+        }
+
+        $this->assertCount(Limits::sweep(), RecordAction::$calls);
+        $this->assertSame(3, WorkflowRun::query()->where('status', WorkflowRun::AWAITING_APPROVAL)->count());
+        $this->assertSame(1, AuditLog::query()->where('action', 'workflow.sweep_held')->count());
+    }
+
+    public function test_an_approved_window_run_checks_the_member_is_still_in_the_window(): void
+    {
+        $this->anna->forceFill(['access_expires_at' => now()->subDays(4)])->save();
+        $workflow = $this->workflow($this->chain('trigger.membership_window', ['when' => 'after', 'days' => 3], [['test.destructive', ['label' => 'remove']]]));
+        $run = app(Runs::class)->start($workflow, 'window', $this->anna, 'held', ['sweep' => 's'], status: WorkflowRun::AWAITING_APPROVAL);
+        $this->anna->forceFill(['access_expires_at' => now()->addMonth()])->save();
+
+        $run->forceFill(['status' => WorkflowRun::QUEUED, 'approved_at' => now()])->save();
+        RunWorkflow::dispatch($run->id);
+
+        $this->assertSame(WorkflowRun::CANCELLED, $run->fresh()->status);
+        $this->assertSame([], RecordAction::$calls);
+    }
 }

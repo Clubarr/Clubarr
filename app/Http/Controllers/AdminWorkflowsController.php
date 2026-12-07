@@ -120,13 +120,14 @@ final class AdminWorkflowsController
             'members' => route('filament.admin.studio.workflows.members'),
         ];
         $graph = Graph::from($version->graph ?? []);
+        $authors = User::query()->whereIn('id', $workflow->versions()->whereNotNull('created_by')->distinct()->pluck('created_by'))->pluck('name', 'id');
 
         return Inertia::render('AdminWorkflowBuilder', $layout + [
             'workflow' => ['id' => $workflow->id, 'name' => $workflow->name, 'description' => $workflow->description, 'enabled' => $workflow->enabled,
                 'version' => $version?->number, 'graph' => $graph->toArray(), 'errors' => $graph->errors($this->registry)],
-            'versions' => $workflow->versions()->latest('number')->limit(30)->get(['id', 'number', 'note', 'created_by', 'created_at'])
+            'versions' => ($versions = $workflow->versions()->latest('number')->limit(30)->get(['id', 'number', 'note', 'created_by', 'created_at']))
                 ->map(fn (WorkflowVersion $v) => ['id' => $v->id, 'number' => $v->number, 'note' => $v->note, 'at' => $v->created_at?->toIso8601String(),
-                    'by' => $v->created_by === null ? null : User::query()->whereKey($v->created_by)->value('name'), 'active' => $v->id === $workflow->active_version_id,
+                    'by' => $authors[$v->created_by] ?? null, 'active' => $v->id === $workflow->active_version_id,
                     'restore' => route('filament.admin.studio.workflows.restore', [$workflow, $v])]),
             'catalogue' => array_map(fn (array $node) => $node + ['allowed' => $this->missing($admin, $this->registry->get($node['type'])->permissions()) === []], $this->registry->catalogue()),
             'options' => $this->options(),
@@ -299,6 +300,10 @@ final class AdminWorkflowsController
         }
         if (! $run->workflow->enabled) {
             throw ValidationException::withMessages(['run' => __('Turn the workflow on first.')]);
+        }
+        // A run held in a sweep and then stopped was never approved: trying it again must not skip approval.
+        if (isset($run->context['sweep']) && $run->approved_at === null) {
+            throw ValidationException::withMessages(['run' => __('This run was held for approval and never approved. Start the workflow again instead.')]);
         }
         DB::transaction(function () use ($run) {
             $run->steps()->whereIn('status', [WorkflowRunStep::FAILED, WorkflowRunStep::RETRYING, 'running'])->update(['status' => WorkflowRunStep::RETRYING, 'attempt' => 0, 'next_attempt_at' => null, 'error' => null]);

@@ -5,6 +5,7 @@ namespace Tests\Support\Automation;
 use App\Automation\Action;
 use App\Automation\ActionFailed;
 use App\Automation\RunContext;
+use App\Models\WorkflowRun;
 use App\Services\Audit;
 
 /**
@@ -52,6 +53,9 @@ final class RecordAction extends Action
             throw ActionFailed::permanent('Member has no account');
         }
         self::$calls[] = ['node' => $label, 'member' => $context->member()?->id];
+        if ($config['stop_run'] ?? false) {
+            WorkflowRun::query()->whereKey($context->run->id)->update(['status' => WorkflowRun::CANCELLED]);
+        }
         if (isset($config['log'])) {
             Audit::log((string) $config['log']);
         }

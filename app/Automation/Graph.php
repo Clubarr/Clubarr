@@ -14,6 +14,8 @@ final class Graph
 {
     public const MAX_NODES = 60;
 
+    public const MAX_EDGES = 200;
+
     /**
      * @param  array<string, array{id: string, type: string, config: array<string, mixed>, position: array{x: float, y: float}}>  $nodes
      * @param  list<array{id: string, source: string, target: string, branch: string|null}>  $edges
@@ -36,7 +38,7 @@ final class Graph
             ];
         }
         $edges = [];
-        foreach ((array) ($graph['edges'] ?? []) as $i => $edge) {
+        foreach (array_slice((array) ($graph['edges'] ?? []), 0, self::MAX_EDGES + 1) as $i => $edge) {
             if (is_array($edge) && is_string($edge['source'] ?? null) && is_string($edge['target'] ?? null)) {
                 $branch = $edge['branch'] ?? null;
                 $edges[] = ['id' => is_string($edge['id'] ?? null) ? mb_substr($edge['id'], 0, 64) : 'e'.$i, 'source' => $edge['source'], 'target' => $edge['target'],
@@ -83,6 +85,9 @@ final class Graph
         $add = function (string $node, string $message) use (&$errors) {
             $errors[$node][] = $message;
         };
+        if (count($this->edges) > self::MAX_EDGES) {
+            $add('', __('A workflow can have at most :count connections.', ['count' => self::MAX_EDGES]));
+        }
         if (count($this->nodes) > self::MAX_NODES) {
             $add('', __('A workflow can have at most :count steps.', ['count' => self::MAX_NODES]));
         }

@@ -74,7 +74,8 @@ final class InviteFromTemplate extends Action
         [$invitation, $code] = $maker->create(['label' => mb_substr($member->name, 0, 60), 'max_uses' => 1, 'expires_at' => now()->addDays((int) $config['days'])] + $settings, $pivot, null);
         $sent = collect($maker->send($invitation, $code, $member->email, $member->discord_id, null));
         if (! $sent->contains('ok', true)) {
-            throw new ActionFailed(__('The invitation was made but could not be sent: :reason', ['reason' => (string) ($sent->first()['text'] ?? '')]));
+            // Permanent: trying again would make another valid invitation each time.
+            throw ActionFailed::permanent(__('Invitation #:id was made but could not be sent: :reason', ['id' => $invitation->id, 'reason' => (string) ($sent->first()['text'] ?? '')]));
         }
 
         return ['summary' => __('Invitation sent to :name', ['name' => $member->name]), 'data' => ['invitation' => $invitation->id]];

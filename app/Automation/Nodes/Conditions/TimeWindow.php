@@ -32,7 +32,7 @@ final class TimeWindow extends Condition
     {
         return [
             ['name' => 'weekdays', 'label' => 'Weekdays', 'type' => 'weekdays', 'required' => true, 'default' => [1, 2, 3, 4, 5]],
-            ['name' => 'from', 'label' => 'From', 'type' => 'time', 'required' => true, 'default' => '09:00'],
+            ['name' => 'from', 'label' => 'From', 'type' => 'time', 'required' => true, 'default' => '09:00', 'help' => 'In UTC, the server\'s clock.'],
             ['name' => 'to', 'label' => 'To', 'type' => 'time', 'required' => true, 'default' => '17:00'],
         ];
     }

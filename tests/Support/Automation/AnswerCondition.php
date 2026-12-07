@@ -25,6 +25,10 @@ final class AnswerCondition extends Condition
 
     public function test(RunContext $context, array $config): bool
     {
+        if ($config['throw'] ?? false) {
+            throw new \RuntimeException('Database went away');
+        }
+
         return (bool) $config['answer'];
     }
 }

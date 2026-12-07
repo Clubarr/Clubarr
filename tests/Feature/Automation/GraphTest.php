@@ -96,4 +96,15 @@ class GraphTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->workflow($this->chain('trigger.manual', [], []));
     }
+
+    public function test_wrong_types_are_validation_errors_and_connections_are_limited(): void
+    {
+        $errors = $this->errors($this->chain('trigger.schedule', ['every' => 'weekly', 'time' => ['08:00'], 'weekdays' => [[1]]], [['test.server', ['server' => [1]]]]));
+        $this->assertNotEmpty($errors['t']);
+        $this->assertNotEmpty($errors['n0']);
+
+        $graph = $this->chain('trigger.manual', [], [['test.record', ['label' => 'a']]]);
+        $graph['edges'] = array_fill(0, 250, ['source' => 't', 'target' => 'n0', 'branch' => null]);
+        $this->assertStringContainsString('at most 200 connections', $this->flat($this->errors($graph)));
+    }
 }

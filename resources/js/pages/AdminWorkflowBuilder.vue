@@ -147,13 +147,18 @@ const destroy = () => router.delete(props.urls.destroy);
 let media;
 const syncNarrow = () => { narrow.value = media.matches; if (!narrow.value) drawer.value = null; };
 const leaving = event => { if (dirty.value) { event.preventDefault(); event.returnValue = ''; } };
+// Inertia links don't fire beforeunload: ask before leaving the page with unsaved changes.
+let stopGuard = null;
 onMounted(() => {
+    stopGuard = router.on('before', event => {
+        if (dirty.value && event.detail.visit.method === 'get' && !window.confirm(t('You have unsaved changes. Leave without saving?'))) event.preventDefault();
+    });
     media = window.matchMedia('(max-width: 899px)');
     syncNarrow();
     media.addEventListener('change', syncNarrow);
     window.addEventListener('beforeunload', leaving);
 });
-onBeforeUnmount(() => { media?.removeEventListener('change', syncNarrow); window.removeEventListener('beforeunload', leaving); });
+onBeforeUnmount(() => { stopGuard?.(); media?.removeEventListener('change', syncNarrow); window.removeEventListener('beforeunload', leaving); });
 
 const tab = ref('problems');
 const tabs = computed(() => [

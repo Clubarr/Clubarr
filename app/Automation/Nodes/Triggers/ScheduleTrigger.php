@@ -34,7 +34,7 @@ final class ScheduleTrigger extends Trigger
             ['name' => 'every', 'label' => 'Repeat', 'type' => 'select', 'required' => true, 'default' => 'daily',
                 'options' => ['minutes' => 'Every few minutes', 'daily' => 'Every day', 'weekly' => 'On chosen weekdays']],
             ['name' => 'minutes', 'label' => 'Minutes between runs', 'type' => 'number', 'min' => 5, 'max' => 1440, 'default' => 60, 'show' => ['every' => 'minutes']],
-            ['name' => 'time', 'label' => 'Time of day', 'type' => 'time', 'default' => '08:00', 'show' => ['every' => ['daily', 'weekly']]],
+            ['name' => 'time', 'label' => 'Time of day', 'type' => 'time', 'default' => '08:00', 'help' => 'In UTC, the server\'s clock.', 'show' => ['every' => ['daily', 'weekly']]],
             ['name' => 'weekdays', 'label' => 'Weekdays', 'type' => 'weekdays', 'default' => [1], 'show' => ['every' => 'weekly']],
         ];
     }
