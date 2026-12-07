@@ -112,9 +112,10 @@ class RequestArtworkTest extends TestCase
         $artwork->primeSeerr(['type' => 'movie', 'tmdb' => 42, 'title' => 'Example', 'year' => 2020, 'poster' => '/example.jpg']);
         $this->assertSame(route('filament.app.tmdb', 'example.jpg'), $artwork->get('movie', 42)['poster']);
 
-        $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'http://jf.test', 'api_key' => 'key', 'request_settings' => [
+        $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'http://jf.test', 'api_key' => 'key', 'is_enabled' => true, 'request_settings' => [
             'tv' => ['url' => 'http://sonarr.test', 'key' => 'arr-key', 'profile' => 1, 'root' => '/tv'],
         ]]);
+        $this->assertTrue($server->is_enabled);
         $artwork->primeArr($server, 'tv', ['tvdbId' => 42, 'title' => 'Series', 'year' => 2021, 'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://artworks.thetvdb.com/banners/series/42/posters/example.jpg']]]);
         $this->assertSame(route('filament.app.tvdb', 'series/42/posters/example.jpg'), $artwork->get('tv', 42, $server, true)['poster']);
         Http::assertNothingSent();
