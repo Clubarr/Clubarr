@@ -90,3 +90,18 @@ test('the club accent as text reads in light and dark for every theme default an
         }
     }
 });
+
+test('Cinema theme foregrounds and accent buttons meet AA on both palettes', () => {
+    const { theme } = JSON.parse(readFileSync(new URL('../../plugins/clubarr/theme-cinema/plugin.json', import.meta.url), 'utf8'));
+    for (const [mode, tokens] of Object.entries(theme.tokens)) {
+        for (const surface of ['background', 'surface', 'raised']) {
+            for (const foreground of ['text', 'muted', 'accent-text']) {
+                const r = ratio(hex(tokens[foreground]), hex(tokens[surface]));
+                assert.ok(r >= 4.5, `${mode}: Cinema ${foreground} on ${surface} is ${r.toFixed(2)}`);
+            }
+        }
+        // Match Theme::onAccentHex: choose between Clubarr ink and white.
+        const button = Math.max(ratio(hex(tokens.accent), hex('#1a1c22')), ratio(hex(tokens.accent), hex('#ffffff')));
+        assert.ok(button >= 4.5, `${mode}: Cinema accent button is ${button.toFixed(2)}`);
+    }
+});
