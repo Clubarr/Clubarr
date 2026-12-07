@@ -20,14 +20,14 @@ final class RequestArtwork
             return $empty;
         }
 
-        $key = 'clubarr:request-artwork:'.hash('sha256', $type.'|'.$id.'|'.($direct ? 'arr:'.$server?->id : 'seerr'));
+        $key = 'clubarr:request-artwork:'.hash('sha256', $type.'|'.$id.'|'.($direct ? 'arr:'.$server->id : 'seerr'));
         $cached = Cache::get($key);
         if (is_array($cached)) {
             return $cached;
         }
 
         try {
-            if ($direct && $server !== null) {
+            if ($direct) {
                 $meta = ArrRequests::forServer($server, $type)?->find($id)['metadata'] ?? null;
                 $result = $meta === null ? $empty : [
                     'poster' => CatalogPoster::url(CatalogPoster::fromArr($meta['images'] ?? [])),
