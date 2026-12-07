@@ -22,6 +22,7 @@ final class Manifest
         'analytics' => 'Add analytics cards',
         'reports' => 'Add report sections',
         'api.routes' => 'Add API endpoints',
+        'security' => 'Add access rules, risk signals, enforcement actions and security widgets',
         'database' => 'Create its own database tables',
         'http' => 'Call outside services',
     ];
