@@ -34,7 +34,9 @@ final class PluginManager
         $manifest = $package['manifest'];
         try {
             if (($expectedId !== null && $manifest->id() !== $expectedId) || ($expectedVersion !== null && $manifest->version() !== $expectedVersion)) {
-                throw new InvalidPlugin([__('The package is a different plugin or version than the registry said. Nothing was installed.')]);
+                throw new InvalidPlugin([$source === 'bundled'
+                    ? __('The bundled plugin or version has changed. Refresh the marketplace and try again. Nothing was installed.')
+                    : __('The package is a different plugin or version than the registry said. Nothing was installed.')]);
             }
             $verified = $source === 'bundled' || Trust::verify($package['checksum'], $signature);
             if (! $verified && ! $trusted) {
@@ -87,6 +89,9 @@ final class PluginManager
 
     public function enable(Plugin $plugin): void
     {
+        if (! is_file(Plugins::dir($plugin->id).'/plugin.json')) {
+            throw new InvalidPlugin([__('The plugin files are missing. Restore or reinstall the plugin before enabling it.')]);
+        }
         $manifest = $plugin->manifest();
         if (! $manifest->compatible()) {
             throw new InvalidPlugin([__('This plugin does not work with this Clubarr version (:needs).', ['needs' => $manifest->data['clubarr']])]);
