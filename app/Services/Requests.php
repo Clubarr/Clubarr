@@ -326,6 +326,7 @@ class Requests
                 $row['poster'] = $art['poster'];
                 $row['year'] = $art['year'];
                 $row['key'] = 'seerr-'.$index;
+                $row['idKind'] = 'tmdb';
                 $row['server'] = 'Seerr';
             }
             unset($row);
@@ -333,7 +334,7 @@ class Requests
             // Seerr isn't answering: the member's requests are still theirs. Show what Clubarr saved,
             // marked stale, with the status unknown (only Seerr knows it), never an empty list.
             $rows = $mine->values()->map(fn (MediaRequest $request) => [
-                'type' => $request->type, 'tmdb' => (int) $request->tmdb_id, 'title' => $request->title,
+                'type' => $request->type, 'tmdb' => (int) $request->tmdb_id, 'idKind' => 'tmdb', 'title' => $request->title,
                 'date' => $request->created_at->toIso8601String(), 'status' => 'unknown',
                 'key' => 'saved-'.$request->id, 'server' => 'Seerr', 'stale' => true,
             ])->all();
@@ -373,7 +374,7 @@ class Requests
         return [
             'poster' => $art['poster'], 'year' => $art['year'],
             'key' => 'arr-'.$request->id, 'anchor' => 'request-'.$request->id, 'title' => $request->title, 'status' => $status,
-            'type' => $request->type, 'tmdb' => (int) $request->arr_title_id,
+            'type' => $request->type, 'tmdb' => (int) $request->arr_title_id, 'idKind' => MediaRequest::idKind($request->type, true),
             'server' => $account?->mediaServer->name ?? $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
             'cost' => $request->cost, 'fulfilled' => $request->fulfilled_units, 'refund' => $request->refunded_units,
             'playable' => count($playable), 'episodes' => $episodes,
