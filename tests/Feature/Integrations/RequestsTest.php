@@ -10,6 +10,7 @@ use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\RequestArtwork;
 use App\Services\Requests;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -151,6 +152,7 @@ class RequestsTest extends TestCase
         MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'movie', 'tmdb_id' => 603, 'title' => 'The Matrix']);
         $bob = User::create(['name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'Member-pass-1']);
         MediaRequest::create(['user_id' => $bob->id, 'type' => 'movie', 'tmdb_id' => 604, 'title' => 'Not Annas']);
+        app(RequestArtwork::class)->primeSeerr(['type' => 'movie', 'tmdb' => 603, 'title' => 'The Matrix', 'year' => 1999, 'poster' => '/matrix.jpg']);
         Http::swap(new Factory);
         Http::fake(['seerr.local/*' => Http::response('down', 500)]);
 
@@ -158,6 +160,8 @@ class RequestsTest extends TestCase
 
         $this->assertCount(1, $history);
         $this->assertSame('tmdb', $history[0]['idKind']);
+        $this->assertSame(route('filament.app.tmdb', 'matrix.jpg'), $history[0]['poster']);
+        $this->assertSame(1999, $history[0]['year']);
         $this->assertSame(['movie', 603, 'The Matrix', 'unknown', true], [$history[0]['type'], $history[0]['tmdb'], $history[0]['title'], $history[0]['status'], $history[0]['stale']]);
     }
 }
