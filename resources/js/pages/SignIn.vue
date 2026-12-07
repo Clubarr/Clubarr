@@ -1,22 +1,28 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3';
 import { KeyRound, UserPlus } from 'lucide-vue-next';
+import { onUnmounted, ref } from 'vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import PublicShell from '../components/PublicShell.vue';
 import { t } from '../support/i18n.js';
+import { signInAttempt } from '../support/signInAttempt.js';
 
 const props = defineProps({ admin: Boolean, challenge: Boolean, storeUrl: String, verifyUrl: String, cancelUrl: String, resetUrl: String, applyUrl: String, returnAccessUrl: String, sso: Object, error: String, notice: String });
 const credentials = useForm({ email: '', password: '', remember: false });
 const verification = useForm({ code: '', recovery: false });
 const cancel = useForm({});
 
-function signIn() {
-    credentials.post(props.storeUrl, { onFinish: () => credentials.reset('password') });
-}
+const failure = ref('');
+const loginAttempt = signInAttempt(credentials, 'password', value => { failure.value = value; });
+const verificationAttempt = signInAttempt(verification, 'code', value => { failure.value = value; });
 
-function verify() {
-    verification.post(props.verifyUrl, { onFinish: () => verification.reset('code') });
-}
+function signIn() { loginAttempt.start(props.storeUrl); }
+function verify() { verificationAttempt.start(props.verifyUrl); }
+
+onUnmounted(() => {
+    loginAttempt.dispose();
+    verificationAttempt.dispose();
+});
 
 function toggleRecovery() {
     verification.recovery = !verification.recovery;
@@ -28,6 +34,7 @@ function toggleRecovery() {
 <template>
     <PublicShell :title="challenge ? t('Two-factor sign-in') : admin ? t('Admin sign-in') : t('Sign in')">
         <MxNotice v-if="error" tone="fail">{{ error }}</MxNotice>
+        <MxNotice v-if="failure" tone="fail">{{ failure === 'timeout' ? t('Sign-in took too long. Please try again.') : t('Could not connect. Check your connection and try again.') }}</MxNotice>
         <div aria-live="polite"><MxNotice v-if="notice" tone="info">{{ notice }}</MxNotice></div>
         <template v-if="challenge">
             <p class="mx-muted">{{ verification.recovery ? t('Enter one of your saved recovery codes.') : t('Enter the six-digit code from your authenticator app.') }}</p>
@@ -39,9 +46,9 @@ function toggleRecovery() {
                         :aria-invalid="verification.errors.code ? 'true' : undefined" :aria-describedby="verification.errors.code ? 'signin-code-error' : undefined">
                     <p v-if="verification.errors.code" id="signin-code-error" class="mx-error" role="alert">{{ verification.errors.code }}</p>
                 </div>
-                <button class="mx-btn mx-btn-primary" :disabled="verification.processing">{{ t('Verify and sign in') }}</button>
+                <button class="mx-btn mx-btn-primary" :disabled="verification.processing">{{ verification.processing ? t('Signing in…') : t('Verify and sign in') }}</button>
                 <div class="mx-actions">
-                    <button class="mx-btn" type="button" @click="toggleRecovery">{{ verification.recovery ? t('Use authenticator') : t('Use a recovery code') }}</button>
+                    <button class="mx-btn" type="button" :disabled="verification.processing" @click="toggleRecovery">{{ verification.recovery ? t('Use authenticator') : t('Use a recovery code') }}</button>
                     <button class="mx-btn mx-btn-quiet" type="button" :disabled="cancel.processing" @click="cancel.post(cancelUrl)">{{ t('Start over') }}</button>
                 </div>
             </form>
@@ -59,7 +66,7 @@ function toggleRecovery() {
                 </div>
                 <label class="mx-check"><input v-model="credentials.remember" type="checkbox"> <span>{{ t('Remember me') }}</span></label>
                 <ul v-if="credentials.hasErrors" class="mx-error sign-in-errors" role="alert"><li v-for="(error, field) in credentials.errors" :key="field">{{ error }}</li></ul>
-                <button class="mx-btn mx-btn-primary" :disabled="credentials.processing">{{ t('Sign in') }}</button>
+                <button class="mx-btn mx-btn-primary" :disabled="credentials.processing">{{ credentials.processing ? t('Signing in…') : t('Sign in') }}</button>
                 <a class="mx-link" :href="resetUrl">{{ t('Forgot your Clubarr password?') }}</a>
             </form>
             <div v-if="applyUrl" class="sign-in-apply">
