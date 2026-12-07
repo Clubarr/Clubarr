@@ -9,6 +9,7 @@ use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\DirectRequests;
 use App\Services\Discovery;
+use App\Services\RequestArtwork;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
@@ -76,6 +77,7 @@ class MediaRequestsController
                     }
 
                     return ['results' => array_map(function (array $title): array {
+                        app(RequestArtwork::class)->primeSeerr($title);
                         $poster = ltrim((string) $title['poster'], '/');
                         $title['poster'] = $poster !== '' ? route('filament.app.tmdb', ['file' => $poster]) : null;
                         $title['idKind'] = 'tmdb';
@@ -147,6 +149,9 @@ class MediaRequestsController
         try {
             if ($usesSeerr) {
                 $found = Seerr::fromSettings()?->details($type, $id);
+                if ($found !== null) {
+                    app(RequestArtwork::class)->primeSeerr($found);
+                }
                 $title = $found === null ? null : [
                     'name' => $found['title'], 'year' => $found['year'], 'overview' => $found['overview'],
                     'poster' => $found['poster'] !== null ? route('filament.app.tmdb', ['file' => ltrim($found['poster'], '/')]) : null,
