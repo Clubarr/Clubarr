@@ -39,8 +39,14 @@ class MediaServer extends Model
             if ($server->wasChanged(['name', 'url', 'is_enabled'])) {
                 IntegrationHealth::forget((string) $server->getOriginal('name'), (string) $server->getOriginal('url'));
             }
+            if ($server->wasChanged(['request_settings', 'is_enabled'])) {
+                IntegrationHealth::forgetArrConnections($server->getOriginal('request_settings'));
+            }
         });
-        static::deleted(fn (self $server) => IntegrationHealth::forget($server->name, $server->url));
+        static::deleted(function (self $server): void {
+            IntegrationHealth::forget($server->name, $server->url);
+            IntegrationHealth::forgetArrConnections($server->request_settings);
+        });
     }
 
     protected function casts(): array
