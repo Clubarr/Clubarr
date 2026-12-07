@@ -39,13 +39,28 @@ docker pull -q "$RELEASED"
 docker run -d --name clubarr-old -e APP_URL=http://localhost:8080 -v "$OLD_CONFIG:/config" "$RELEASED" >/dev/null
 wait_healthy clubarr-old
 artisan clubarr-old tinker --execute="App\Models\User::create(['name' => 'Kept', 'email' => 'kept@example.com', 'password' => 'Member-pass-1234']);"
+# Compare the actual migrated schema with the candidate's migration files.
+# A code-only update must not create a database backup.
+docker exec -u clubarr clubarr-old php -r 'foreach ((new PDO("sqlite:/config/clubarr.sqlite"))->query("SELECT migration FROM migrations")->fetchAll(PDO::FETCH_COLUMN) as $name) echo $name, PHP_EOL;' | LC_ALL=C sort -u > "$WORK/ran"
+docker run --rm --entrypoint sh "$IMAGE" -c 'for file in /app/database/migrations/*.php; do basename "$file" .php; done' | LC_ALL=C sort -u > "$WORK/candidate"
+pending="$(LC_ALL=C comm -13 "$WORK/ran" "$WORK/candidate")"
+expected_backups=0
+if [ -n "$pending" ]; then
+    expected_backups=1
+fi
 docker stop -t 30 clubarr-old >/dev/null && docker rm clubarr-old >/dev/null
 
 docker run -d --name clubarr-new -p 8080:8080 -e APP_URL=http://localhost:8080 -v "$OLD_CONFIG:/config" "$IMAGE" >/dev/null
 wait_healthy clubarr-new
 kept="$(artisan clubarr-new tinker --execute="echo App\Models\User::where('email', 'kept@example.com')->count();" | tr -dc '0-9')"
 [ "$kept" = "1" ] || fail "the member made with the released image is gone after the update ($kept)"
-inside clubarr-new 'ls /config/backups/clubarr-before-update-*.sqlite' >/dev/null 2>&1 || fail "no backup was made before migrating"
+backup_count() { inside "$1" 'n=0; for file in /config/backups/clubarr-before-update-*.sqlite; do if [ -f "$file" ]; then n=$((n + 1)); fi; done; echo "$n"'; }
+[ "$(backup_count clubarr-new)" = "$expected_backups" ] || fail "expected $expected_backups pre-migration backup(s) after update"
+if [ "$expected_backups" = "1" ]; then
+    # The backup must contain the old schema and the member, not the migrated database.
+    docker exec -u clubarr clubarr-new php -r '$files = glob("/config/backups/clubarr-before-update-*.sqlite"); $db = new PDO("sqlite:".$files[0]); foreach ($db->query("SELECT migration FROM migrations")->fetchAll(PDO::FETCH_COLUMN) as $name) echo $name, PHP_EOL; if ((int) $db->query("SELECT COUNT(*) FROM users WHERE email = " . $db->quote("kept@example.com"))->fetchColumn() !== 1) exit(1);' | LC_ALL=C sort -u > "$WORK/backup-ran"
+    cmp -s "$WORK/ran" "$WORK/backup-ran" || fail "backup does not contain the pre-update schema"
+fi
 inside clubarr-new 'test -s /config/app.key' || fail "the encryption key is gone"
 
 echo "== 2. Health, programs and database"
@@ -78,7 +93,7 @@ echo "stopped in ${took}s with exit code $exit_code"
 echo "== 4. Start again"
 docker start clubarr-new >/dev/null
 wait_healthy clubarr-new
-[ "$(inside clubarr-new 'ls /config/backups | wc -l')" = "1" ] || fail "a restart without an update made another backup"
+[ "$(backup_count clubarr-new)" = "$expected_backups" ] || fail "a restart without an update changed the backup count"
 
 echo "== 5. Fresh install with PUID 99 / PGID 100 (Unraid)"
 docker run -d --name clubarr-fresh -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" >/dev/null
