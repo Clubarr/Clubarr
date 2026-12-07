@@ -92,7 +92,10 @@ class ThemesWidgetsTest extends TestCase
             ->assertSee('var(--mx-bg,', false)
             ->assertSee('id="site-theme-toggle"', false)
             ->assertSee('mx-theme', false)
-            ->assertSee('hero-content', false);
+            ->assertSee('class="hero-content"', false);
+
+        app(SiteSettings::class)->set(['brand_color' => '#245678']);
+        $this->get('/')->assertOk()->assertSee('--accent: #245678', false)->assertDontSee('--accent:#2f6f8f', false);
     }
 
     public function test_a_theme_can_only_set_allowed_tokens_with_safe_values(): void
