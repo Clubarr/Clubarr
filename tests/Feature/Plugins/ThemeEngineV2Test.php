@@ -1,0 +1,92 @@
+<?php
+
+namespace Tests\Feature\Plugins;
+
+use App\Models\User;
+use App\Plugins\InvalidPlugin;
+use App\Plugins\Manifest;
+use App\Plugins\PluginManager;
+use App\Services\SiteSettings;
+use App\Services\Theme;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ThemeEngineV2Test extends TestCase
+{
+    use BuildsPlugins, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->usePluginFolder();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownPluginFolder();
+        parent::tearDown();
+    }
+
+    private function manifest(array $theme = []): array
+    {
+        return ['id' => 'acme/cinema', 'name' => 'Cinema', 'version' => '1.0.0', 'type' => 'theme', 'clubarr' => '>=0.35', 'sdk' => '1',
+            'theme' => $theme + ['base' => 'classic', 'engine' => 2, 'tokens' => ['light' => ['background' => '#f4f7f9'], 'dark' => ['background' => '#0e1720', 'accent' => '#6fb3d2']],
+                'effects' => ['glow' => 'soft', 'glass' => 'soft', 'motion' => 'subtle', 'posters' => 'lift', 'hero' => 'cinematic', 'navigation' => 'pill', 'layout' => 'wide']]];
+    }
+
+    public function test_legacy_theme_and_independent_surface_selection(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($this->manifest())]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_plugin' => $plugin->id]);
+        $this->assertSame($plugin->id, Theme::plugin('admin')?->id);
+        $this->assertSame($plugin->id, Theme::plugin('member')?->id);
+        $this->assertSame($plugin->id, Theme::plugin('public')?->id);
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->post('/admin/plugins/theme', ['selections' => ['admin' => 'default', 'member' => $plugin->id, 'public' => 'inherit'],
+            'effects' => ['glow' => true, 'glass' => true, 'motion' => true, 'posters' => true]])->assertSessionHasNoErrors();
+
+        $this->assertNull(Theme::plugin('admin'));
+        $this->assertSame($plugin->id, Theme::plugin('member')?->id);
+        $this->assertSame($plugin->id, Theme::plugin('public')?->id);
+        $css = (string) Theme::pluginCss();
+        $this->assertStringContainsString('--mx-theme-glow:18%', $css);
+        $this->assertStringContainsString('--mx-bg:#0e1720', $css);
+        $this->assertStringNotContainsString('--cx-bg:#0e1720', $css);
+
+        $this->post('/admin/plugins/theme', ['selections' => ['admin' => 'default', 'member' => 'acme/missing', 'public' => 'inherit']])->assertSessionHasErrors('theme');
+        $this->assertSame($plugin->id, Theme::plugin('member')?->id);
+
+        $manager->disable($plugin->fresh());
+        $this->assertNull(Theme::plugin('member'));
+        $this->assertNull(Theme::plugin('public'));
+    }
+
+    public function test_effects_are_opt_in_and_respect_admin_controls(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($this->manifest())]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_member_plugin' => $plugin->id, 'theme_motion' => '0', 'theme_glow' => '0', 'theme_glass' => '0', 'theme_posters' => '0']);
+        $css = (string) Theme::pluginCss();
+        $this->assertStringNotContainsString('--mx-theme-glow:18%', $css);
+        $this->assertStringNotContainsString('--mx-theme-motion:mx-theme-enter', $css);
+        $this->assertStringNotContainsString('--mx-theme-glass:12px', $css);
+        $this->assertStringNotContainsString('--mx-theme-lift:-4px', $css);
+    }
+
+    public function test_effect_values_are_presets_not_css_or_code(): void
+    {
+        $this->expectException(InvalidPlugin::class);
+        Manifest::fromArray($this->manifest(['effects' => ['glow' => 'url(https://example.com/track)']]));
+    }
+
+    public function test_engine_one_rejects_v2_effects(): void
+    {
+        $this->expectException(InvalidPlugin::class);
+        Manifest::fromArray($this->manifest(['engine' => 1]));
+    }
+}
