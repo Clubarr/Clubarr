@@ -86,7 +86,7 @@ const quotaText = computed(() => {
             <MxTicket :title="ticket.title" :tone="ticket.tone" :stub="ticket.stub" :stub-label="ticket.stubLabel">
                 <p v-if="ticket.body">{{ ticket.body }}</p>
                 <template v-if="watchable.length || m.canAskForTime" #actions>
-                    <a v-for="account in watchable.slice(0, 2)" :key="account.id" class="mx-btn mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
+                    <a v-for="account in watchable" :key="account.id" class="mx-btn mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
                         <Play :size="16" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
                     </a>
                     <Link v-if="m.canAskForTime" class="mx-btn mx-btn-small" :href="`${urls.access}#extension`">{{ t('Ask for more time') }}</Link>
