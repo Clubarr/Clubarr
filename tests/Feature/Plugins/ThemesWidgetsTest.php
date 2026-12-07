@@ -76,6 +76,28 @@ class ThemesWidgetsTest extends TestCase
         $this->assertStringContainsString('--mx-bg:#0e1720', $css);
     }
 
+    public function test_public_landing_uses_the_active_member_theme_in_both_modes(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->theme(), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_plugin' => $plugin->id, 'landing_enabled' => '1']);
+
+        $this->get('/')->assertOk()
+            ->assertSee('class="mx site-public"', false)
+            ->assertSee('id="clubarr-theme-plugin"', false)
+            ->assertSee('--mx-bg:#f4f7f9', false)
+            ->assertSee('--mx-bg:#0e1720', false)
+            ->assertSee('--accent:#2f6f8f', false)
+            ->assertSee('var(--mx-bg,', false)
+            ->assertSee('id="site-theme-toggle"', false)
+            ->assertSee('mx-theme', false)
+            ->assertSee('class="hero-content"', false);
+
+        app(SiteSettings::class)->set(['brand_color' => '#245678']);
+        $this->get('/')->assertOk()->assertSee('--accent: #245678', false)->assertDontSee('--accent:#2f6f8f', false);
+    }
+
     public function test_a_theme_can_only_set_allowed_tokens_with_safe_values(): void
     {
         foreach ([['light' => ['background' => 'red;}body{display:none']], ['light' => ['position' => '#000000']], ['light' => ['font' => 'Comic Sans']]] as $tokens) {
