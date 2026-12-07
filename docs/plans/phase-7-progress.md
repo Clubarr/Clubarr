@@ -13,21 +13,24 @@
 - [x] M3 languages (`51485d5`): `App\Support\Languages` replaces `ApplySiteLocale::LOCALES`; Settings → Languages (`AdminLanguagesController`); packs via the JSON loader; coverage; new members' language; fallbacks. `LanguagesTest` (6).
 - [x] M4 themes and widgets: `Theme::plugin()/pluginCss()` (whitelisted tokens on member and admin, base theme from the manifest, admin accent still wins, restore default), `Plugins\Widgets` (order/hidden layout, permission per widget, failing widget recorded), `pluginWidgets` deferred on the dashboard, `/admin/plugins/theme` and `/widgets`. `ThemesWidgetsTest` (3).
 
+- [x] M5 official plugins: bundled in `plugins/`: `clubarr/prometheus` (Prometheus text at `/api/v1/plugins/clubarr/prometheus/metrics`, scope `metrics:read`), `clubarr/example` (workflow step, hook, widget, navigation, analytics card, report section, config), `clubarr/theme-nordic` (light/dark tokens, on-accent computed per mode), `clubarr/lang-nb` (46 lines, falls back to English). API keys gained scopes (`2027_04_01_000200`; old keys keep read + invite-if-allowed) and per-key rate limits; core endpoints check scopes; plugin API through one fixed route (route cache stays valid). Plugin navigation (shared `pluginNavigation`), analytics cards (`pluginCards` deferred) and report sections (`plugins` section) wired in. Sonarr/Radarr/Seerr/Discord stay core, listed as built-in. `OfficialPluginsTest` (4).
+
 ## In progress
-- [ ] M5 official plugins.
+- [ ] M6 marketplace.
 
 ## Remaining
-M6 marketplace, M7 API and webhooks, M8 delivery.
+M7 API and webhooks, M8 delivery.
 
 ## Test results
 | When | What | Result |
 |---|---|---|
 | M1 | full suite, Pint, Larastan | 507 passed; clean |
 | M2–M4 | full suite, Pint, Larastan | 521 passed; clean |
+| M5 | full suite, Pint, Larastan | 525 passed; clean |
 
 ## Known problems / blockers
 - A plugin update's runtime errors (beyond PHP syntax) show on the next request in a fresh process: the plugin is then switched off with its error (PHP can't reload a class in the same process).
 - The automated tool safety check was unavailable for a while at the start (no code affected).
 
 ## Next step
-M5: bundled plugins in `plugins/`: `clubarr/prometheus` (API route `/api/v1/plugins/clubarr/prometheus/metrics`, scope), `clubarr/example` (widget, workflow node, hook, nav, analytics card, report section, config), `clubarr/theme-nordic`, `clubarr/lang-nb` (partial Norwegian). Wire analytics cards/report sections/navigation/API routes into the core where they show. Test every bundled manifest is valid.
+M6: `Plugins\Marketplace` (sources: bundled + registry URLs in setting `plugin_registries`; https only, size/time limits, cached 1 h; index format v1: plugins[{id,name,type,description,author,categories,repository,homepage,versions[{version,clubarr,url,sha256,signature,changelog}]}]), install from registry (download with limits, sha256 check, signature → verified), update checks + `plugin.update_available` audit (admin alert), trusted keys management. Docs `docs/plugins/registry.md`. Tests with Http::fake.

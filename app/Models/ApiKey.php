@@ -19,6 +19,8 @@ use Illuminate\Support\Str;
  * @property string $token_hash
  * @property string $hint
  * @property bool $can_invite
+ * @property list<string>|null $scopes null: a key from before scopes (read, and invite when can_invite)
+ * @property int|null $rate_limit requests per minute; null: the default
  * @property int|null $created_by
  * @property Carbon|null $last_used_at
  */
@@ -32,7 +34,7 @@ class ApiKey extends Model
 
     protected function casts(): array
     {
-        return ['can_invite' => 'boolean', 'last_used_at' => 'datetime'];
+        return ['can_invite' => 'boolean', 'last_used_at' => 'datetime', 'scopes' => 'array', 'rate_limit' => 'integer'];
     }
 
     /** @return BelongsTo<User, $this> */
@@ -63,6 +65,22 @@ class ApiKey extends Model
         $key = self::with('creator')->where('token_hash', hash('sha256', $token))->first();
 
         return $key !== null && $key->usable() ? $key : null;
+    }
+
+    /** Scopes a key can be given; plugins add their own (plugin:<vendor>/<name>:<what>). */
+    public const SCOPES = [
+        'status:read' => 'Status and health', 'members:read' => 'Members (read)', 'invitations:read' => 'Invitations (read)',
+        'invitations:write' => 'Create invitations', 'metrics:read' => 'Metrics for monitoring (Prometheus)', 'webhooks:manage' => 'Webhook endpoints',
+    ];
+
+    public function allows(string $scope): bool
+    {
+        if ($this->scopes === null) {
+            // Keys made before scopes keep what they could do.
+            return in_array($scope, ['status:read', 'members:read', 'invitations:read'], true) || ($scope === 'invitations:write' && $this->can_invite);
+        }
+
+        return in_array($scope, $this->scopes, true) || in_array('*', $this->scopes, true);
     }
 
     /** Is the admin who made it still an active full admin? */

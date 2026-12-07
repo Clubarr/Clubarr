@@ -6,6 +6,7 @@ use App\Automation\Catalogue;
 use App\Automation\Registry;
 use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
+use App\Models\ApiKey;
 use App\Models\User;
 use App\Plugins\Sdk\Extensions;
 use App\Services\Health\Heartbeats;
@@ -80,8 +81,9 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // The API: per key presented (or none) and per IP, so guessing keys is slow too.
+        // A key may have its own limit (API keys page); otherwise 60 a minute.
         RateLimiter::for('clubarr-api', fn (Request $request) => [
-            Limit::perMinute(60)->by('key:'.hash('sha256', (string) $request->bearerToken())),
+            Limit::perMinute(max(1, min(6000, (int) (ApiKey::findByToken((string) $request->bearerToken())->rate_limit ?? 60))))->by('key:'.hash('sha256', (string) $request->bearerToken())),
             Limit::perMinute(120)->by('ip:'.$request->ip()),
         ]);
         RateLimiter::for('clubarr-api-write', fn (Request $request) => Limit::perHour(100)->by('key:'.hash('sha256', (string) $request->bearerToken())));

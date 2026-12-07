@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Plugins\Sdk\Extensions;
 use App\Services\Branding;
 use App\Services\MemberInvites;
 use App\Services\NavigationBadges;
@@ -21,6 +22,10 @@ final class StudioLayout
             'viewer' => ['name' => $user->name, 'admin' => (bool) $user->is_admin, 'role' => $staff ? AdminRole::label($user) : null,
                 'permissions' => $staff ? AdminRole::permissions($user) : [], 'full' => $staff && AdminRole::full($user)],
             'current' => $page,
+            // Links plugins add (SDK navigation), for this area and this viewer's permissions.
+            'pluginNavigation' => array_values(array_map(fn (array $n) => ['key' => $n['key'], 'label' => $n['label'], 'url' => $n['url']],
+                array_filter(app(Extensions::class)->navigationFor($staff ? 'admin' : 'member'),
+                    fn (array $n) => $n['permission'] === null || ($staff ? AdminRole::can($user, $n['permission']) : false)))),
             'navigationBadges' => fn () => app(NavigationBadges::class)->for($user, $staff),
             'urls' => [
                 'navigationUpdates' => route($staff ? 'filament.admin.studio.navigation' : 'filament.app.studio.navigation'),

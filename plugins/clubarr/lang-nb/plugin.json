@@ -1,0 +1,12 @@
+{
+    "id": "clubarr/lang-nb",
+    "name": "Norsk bokmål",
+    "version": "1.0.0",
+    "type": "language",
+    "description": "Norwegian Bokmål for the member pages' navigation and the most used texts. Partial: everything else falls back to English. An example of a language pack; contributions welcome.",
+    "author": "Clubarr",
+    "license": "MIT",
+    "clubarr": ">=0.34",
+    "sdk": "1",
+    "language": {"code": "nb", "name": "Norsk bokmål", "file": "lang/nb.json"}
+}

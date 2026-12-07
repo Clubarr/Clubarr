@@ -21,7 +21,6 @@ final class Manifest
         'hooks' => 'React to events in Clubarr',
         'analytics' => 'Add analytics cards',
         'reports' => 'Add report sections',
-        'admin.routes' => 'Add admin pages',
         'api.routes' => 'Add API endpoints',
         'database' => 'Create its own database tables',
         'http' => 'Call outside services',

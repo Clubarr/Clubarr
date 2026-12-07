@@ -62,9 +62,9 @@ final class Theme
     }
 
     /** Text on the accent colour (buttons, a mail's top): dark or white, whichever reads better. */
-    public static function onAccentHex(): string
+    public static function onAccentHex(?string $accent = null): string
     {
-        $hex = ltrim(self::accentHex(), '#');
+        $hex = ltrim($accent ?? self::accentHex(), '#');
         $channel = function (string $pair): float {
             $c = hexdec($pair) / 255;
 
@@ -216,6 +216,7 @@ final class Theme
                 }
                 if ($name === 'accent' && ! preg_match('/^#[0-9a-fA-F]{6}$/', (string) app(SiteSettings::class)->get('brand_color'))) {
                     $vars[] = '--accent:'.$value; // the admin's own accent colour still wins
+                    $vars[] = '--on-accent:'.self::onAccentHex($value); // readable text on it, per light and dark
                 } elseif ($name === 'font') {
                     $vars[] = '--member-font:'.self::FONT_STACKS[$value];
                     $vars[] = '--cx-font:'.self::FONT_STACKS[$value];

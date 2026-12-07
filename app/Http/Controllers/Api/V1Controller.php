@@ -89,7 +89,7 @@ class V1Controller
     {
         /** @var ApiKey $key */
         $key = $request->attributes->get('api_key');
-        if (! $key->can_invite) {
+        if (! $key->allows('invitations:write')) {
             return response()->json(['message' => 'This key may not make invitations.'], 403);
         }
         $data = $request->validate([
