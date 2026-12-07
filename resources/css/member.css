@@ -103,6 +103,9 @@ html:has(.mx), body:has(.mx) { background: var(--mx-bg); color-scheme: light; }
 .mx .mx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Shell */
+/* Keep anchored sections and keyboard focus below the sticky member bar. */
+html:has(.mx-bar) { scroll-padding-top: calc(var(--mx-bar) + 1rem); }
+.mx-main :where([id], :focus-visible) { scroll-margin-block-end: 1rem; }
 .mx-skip { position: absolute; left: 1rem; top: -4rem; z-index: 50; padding: .7rem 1rem; border-radius: var(--mx-radius-sm); background: var(--mx-accent); color: var(--mx-on-accent); font-weight: 650; }
 .mx-skip:focus { top: 1rem; }
 .mx-bar { position: sticky; top: 0; z-index: 30; height: var(--mx-bar); background: color-mix(in srgb, var(--mx-bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--mx-line); }
@@ -125,7 +128,7 @@ img.mx-brand-mark { background: transparent; }
 .mx-menu { position: relative; }
 .mx-menu-btn { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .2rem .35rem .2rem .2rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--mx-text); cursor: pointer; font: inherit; }
 .mx-menu-btn:hover, .mx-menu-btn[aria-expanded="true"] { border-color: var(--mx-line); background: var(--mx-surface); }
-.mx-menu-panel { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 40; width: min(18rem, 90vw); padding: .4rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius); background: var(--mx-surface); box-shadow: var(--mx-shadow); }
+.mx-menu-panel { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 40; width: min(18rem, 90vw); max-height: calc(100dvh - var(--mx-bar) - 1rem); overflow-y: auto; overscroll-behavior: contain; padding: .4rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius); background: var(--mx-surface); box-shadow: var(--mx-shadow); }
 .mx-menu-head { padding: .6rem .7rem .7rem; border-bottom: 1px solid var(--mx-line); margin-bottom: .3rem; }
 .mx-menu-head strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-menu-item { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 2.6rem; padding: 0 .7rem; border: 0; border-radius: var(--mx-radius-sm); background: transparent; color: var(--mx-text); font: inherit; font-size: .9375rem; text-align: left; text-decoration: none; cursor: pointer; }
@@ -137,6 +140,8 @@ img.mx-brand-mark { background: transparent; }
 .mx-tabbar { display: none; }
 
 @media (max-width: 860px) {
+    html:has(.mx-bar) { scroll-padding-bottom: calc(var(--mx-tabbar) + env(safe-area-inset-bottom) + 1rem); }
+    .mx-menu-panel { max-height: calc(100dvh - var(--mx-bar) - var(--mx-tabbar) - env(safe-area-inset-bottom) - 1rem); }
     .mx-nav, .mx-bar-tools .mx-hide-small { display: none; }
     .mx-main { padding-bottom: calc(var(--mx-tabbar) + 2.5rem + env(safe-area-inset-bottom)); }
     .mx-foot { padding-bottom: calc(var(--mx-tabbar) + 1.5rem + env(safe-area-inset-bottom)); }
