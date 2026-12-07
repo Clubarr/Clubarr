@@ -1,4 +1,4 @@
-{{-- The public pages (front page and the admin's own pages). Everything typed by the admin is escaped or safe Markdown; no scripts. --}}
+{{-- The public pages (front page and the admin's own pages). Everything typed by the admin is escaped or safe Markdown. --}}
 @php($pc = \App\Services\Theme::pageColors())
 @php($display = \App\Services\Theme::displayFont())
 <!DOCTYPE html>
@@ -7,19 +7,37 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <meta name="color-scheme" content="dark">
+    <meta name="color-scheme" content="light dark">
+    <script nonce="{{ Vite::cspNonce() }}">var mode = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; try { var saved = localStorage.getItem("mx-theme"); if (saved === "light" || saved === "dark") mode = saved; } catch (e) {} document.documentElement.dataset.mxTheme = mode;</script>
     <title>@yield('title', $site)</title>
     <link rel="icon" href="{{ $icon }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ urlencode(strtolower(str_replace(' ', '-', $font))) }}:400,600,800&display=swap">
     @if ($display)<link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ urlencode(strtolower(str_replace(' ', '-', $display))) }}:600,700,800&display=swap">@endif
     <style>
-        :root { --accent: {{ $color }}; --on-accent: {{ \App\Services\Theme::onAccentHex() }}; --bg: {{ $pc['bg'] }}; --card: {{ $pc['card'] }}; --line: {{ $pc['line'] }}; --text: {{ $pc['text'] }}; --muted: {{ $pc['muted'] }}; --radius: {{ $pc['radius'] }};
-            --display: {!! $display ? "'".e($display)."', " : '' !!}'{{ $font }}', system-ui, sans-serif; }
+        :root {
+            --accent: {{ $color }}; --on-accent: {{ \App\Services\Theme::onAccentHex() }};
+            --bg: var(--mx-bg, #f2f1f6); --card: var(--mx-surface, #ffffff);
+            --raised: var(--mx-raised, #f7f6fa); --line: var(--mx-line, #dcd9e4);
+            --text: var(--mx-text, #1c1923); --muted: var(--mx-muted, #59536a);
+            --radius: var(--mx-radius, 14px); --accent-text: var(--mx-accent-text, color-mix(in oklab, var(--accent) 58%, #000));
+            --ok: #13703d; --warn: #965200; --fail: #b0241a;
+            --site-font: var(--member-font, '{{ $font }}', system-ui, sans-serif);
+            --display: {!! $display ? "'".e($display)."', " : '' !!}var(--site-font);
+            color-scheme: light;
+        }
+        :root[data-mx-theme="dark"] {
+            --bg: var(--mx-bg, #16131b); --card: var(--mx-surface, #1f1b25);
+            --raised: var(--mx-raised, #27222f); --line: var(--mx-line, #332d3c);
+            --text: var(--mx-text, #f2eee8); --muted: var(--mx-muted, #b3abbd);
+            --accent-text: var(--mx-accent-text, color-mix(in oklab, var(--accent) 50%, #fff));
+            --ok: #5fd193; --warn: #f2b750; --fail: #ff8a7d;
+            color-scheme: dark;
+        }
         * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; background: {{ $pc['flat'] ? '' : 'radial-gradient(1200px 600px at 50% -10%, color-mix(in oklab, var(--accent) 35%, transparent), transparent 70%),' }} var(--bg);
-            color: var(--text); font: 16px/1.6 '{{ $font }}', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-        a { color: var(--accent); }
+        body { margin: 0; min-height: 100vh; min-height: 100svh; background: var(--bg);
+            color: var(--text); font: 16px/1.6 var(--site-font); display: flex; flex-direction: column; }
+        a { color: var(--accent-text); }
         .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1100px; margin: 0 auto; padding: 16px 20px; flex-wrap: wrap; }
         .top .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 1.15rem; }
         .top .brand img { max-height: 36px; max-width: 180px; }
@@ -111,18 +129,69 @@
             .block { margin-bottom: 32px; }
             .posters { gap: 8px; }
         }
+        /* Landing composition shares the member palette; no independent purple surface. */
+        .top { width: 100%; }
+        .top .brand { gap: .75rem; }
+        .site-mark { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); }
+        .site-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text); cursor: pointer; }
+        .site-theme-toggle .sun, :root[data-mx-theme="dark"] .site-theme-toggle .moon { display: none; }
+        :root[data-mx-theme="dark"] .site-theme-toggle .sun { display: block; }
+        main { width: 100%; flex: 1; }
+        .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; text-align: left; gap: clamp(1.5rem, 5vw, 4rem); border-radius: var(--radius); background: var(--card); padding: clamp(1.5rem, 5vw, 4rem); }
+        .hero-content { min-width: 0; }
+        .hero-kicker { color: var(--accent-text); font-size: .82rem; font-weight: 700; letter-spacing: .06em; }
+        .hero h1 { margin: .6rem 0 1rem; text-shadow: none; }
+        .hero p { margin: 0 0 1.5rem; }
+        .hero .buttons { justify-content: flex-start; margin-top: 1.5rem; }
+        .hero-art { min-height: 15rem; display: grid; place-items: center; position: relative; overflow: hidden; border-radius: var(--radius); background: color-mix(in oklab, var(--accent) 12%, var(--raised)); border: 1px solid var(--line); }
+        .hero-art::before, .hero-art::after { content: ''; position: absolute; width: 60%; aspect-ratio: 1; border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent); border-radius: 25%; transform: rotate(-18deg); }
+        .hero-art::after { transform: rotate(18deg); width: 78%; }
+        .hero-art-mark { position: relative; z-index: 1; width: 6rem; height: 6rem; display: grid; place-items: center; border-radius: var(--radius); color: var(--on-accent); background: var(--accent); }
+        .hero-art-mark svg { width: 3rem; height: 3rem; }
+        .hero:has(.cb-bg) { grid-template-columns: 1fr; }
+        .hero:has(.cb-bg) .hero-art { display: none; }
+        .hero:has(.cb-bg) .hero-kicker { color: #fff; }
+        .hero:has(.cb-bg) .hero-content { max-width: 42rem; }
+        .btn { border-radius: var(--radius); }
+        .btn:not(.primary):hover { background: var(--raised); }
+        .status-block { max-width: 1100px; }
+        .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+        .status-grid .row { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 1rem; flex-direction: column; align-items: flex-start; gap: .6rem; }
+        .status-name { display: flex; align-items: center; gap: .65rem; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+        .status-name svg { flex: none; color: var(--accent-text); }
+        .status-state { display: inline-flex; align-items: center; font-size: .85rem; font-weight: 650; color: var(--muted); }
+        .status-state.is-up { color: var(--ok); }
+        .status-state.is-down { color: var(--fail); }
+        .status-state.is-maintenance, .planned { color: var(--warn); }
+        .status-state .dot { background: currentColor; }
+        .posters img { background: var(--raised); }
+        footer { margin-top: auto; }
+        @media (max-width: 640px) {
+            .hero { grid-template-columns: 1fr; gap: 1.25rem; padding: 1.5rem; }
+            .hero-art { min-height: 9rem; order: -1; }
+            .hero-art-mark { width: 4.5rem; height: 4.5rem; }
+            .hero-art-mark svg { width: 2.25rem; height: 2.25rem; }
+            .hero .buttons { width: 100%; }
+            .status-grid { grid-template-columns: 1fr; }
+            .status-grid .row { flex-direction: row; align-items: center; }
+        }
     </style>
+    {{ \App\Services\Theme::pluginCss() }}
     {!! \App\Services\Backdrop::style() !!}
     {{ $css }}
 </head>
-<body>
+<body class="mx site-public">
 <a class="site-skip" href="#site-content">{{ __('Skip to content') }}</a>
 <header class="top">
-    <a class="brand" href="{{ url('/') }}">@if ($logo)<img src="{{ $logo }}" alt="{{ $site }}">@else{{ $site }}@endif</a>
+    <a class="brand" href="{{ url('/') }}">@if ($logo)<img src="{{ $logo }}" alt="{{ $site }}">@else<span class="site-mark" aria-hidden="true">@include('site.cinema-mark')</span>{{ $site }}@endif</a>
     <nav aria-label="{{ __('Main navigation') }}">
         @foreach ($menu as $item)
             <a href="{{ route('site-page', ['slug' => $item->slug]) }}">{{ $item->title }}</a>
         @endforeach
+        <button id="site-theme-toggle" class="site-theme-toggle" type="button" aria-label="{{ __('Dark mode') }}" aria-pressed="false">
+            <svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg>
+            <svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
+        </button>
         <a class="btn primary" style="padding:8px 18px" href="{{ $login }}">{{ __('Sign in') }}</a>
     </nav>
 </header>
@@ -130,5 +199,17 @@
     @yield('content')
 </main>
 <footer>{{ $site }}</footer>
+<script nonce="{{ Vite::cspNonce() }}">
+    (function () {
+        var root = document.documentElement, button = document.getElementById('site-theme-toggle');
+        function update() { button.setAttribute('aria-pressed', String(root.dataset.mxTheme === 'dark')); }
+        update();
+        button.addEventListener('click', function () {
+            root.dataset.mxTheme = root.dataset.mxTheme === 'dark' ? 'light' : 'dark';
+            try { localStorage.setItem('mx-theme', root.dataset.mxTheme); } catch (e) {}
+            update();
+        });
+    }());
+</script>
 </body>
 </html>
