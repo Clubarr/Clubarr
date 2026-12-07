@@ -73,6 +73,9 @@ class SecurityCenterTest extends TestCase
         $this->get('/admin/security/members/'.$this->admin->id)->assertNotFound();
         $this->post('/admin/security/members/'.$this->admin->id.'/sign-out')->assertNotFound();
         $this->get('/admin/security/members/'.$this->admin->id.'/export')->assertNotFound();
+        $locked = app(Enforcer::class)->event($this->admin, 'login', 'locked', null, null, 'Sign-in locked', [], now());
+        $this->post('/admin/security/events/'.$locked->id.'/dismissed')->assertNotFound();
+        $this->assertSame('open', $locked->fresh()->status);
     }
 
     public function test_ips_are_masked_unless_revealed_and_revealing_is_audited(): void

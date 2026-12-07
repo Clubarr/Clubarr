@@ -103,6 +103,7 @@ final class AdminSecurityController
     public function decideEvent(Request $request, SecurityEvent $event, string $status): RedirectResponse
     {
         abort_unless(in_array($status, [SecurityEvent::ACKNOWLEDGED, SecurityEvent::RESOLVED, SecurityEvent::DISMISSED, SecurityEvent::OPEN], true), 404);
+        $this->mayHandleIfAdmin($request, $event->user); // e.g. an admin's sign-in lock: not for custom-role staff to dismiss
         $note = $request->validate(['note' => ['nullable', 'string', 'max:500']])['note'] ?? null;
         $event->forceFill(['status' => $status, 'handled_by' => $request->user()->id, 'handled_at' => now(), 'note' => $note ?? $event->note])->save();
         Audit::log('security.event_'.$status, $event->user, ['event' => $event->id, 'note' => $note]);
@@ -114,6 +115,7 @@ final class AdminSecurityController
     public function decideAction(Request $request, EnforcementAction $action, string $decision, Enforcer $enforcer): RedirectResponse
     {
         abort_unless(in_array($decision, ['approve', 'decline'], true) && $action->status === EnforcementAction::AWAITING, 404);
+        $this->mayHandleIfAdmin($request, $action->user);
         if ($decision === 'decline') {
             $action->forceFill(['status' => EnforcementAction::DECLINED, 'decided_by' => $request->user()->id, 'decided_at' => now()])->save();
             Audit::log('security.action_declined', $action->user, ['action' => $action->action, 'id' => $action->id]);
@@ -238,6 +240,12 @@ final class AdminSecurityController
     private function mayHandle(Request $request, ?User $member): void
     {
         abort_if($member === null || ($member->is_admin && ! AdminRole::full($request->user())), 404);
+    }
+
+    /** Like mayHandle, for items that may have no member (system-wide events). */
+    private function mayHandleIfAdmin(Request $request, ?User $member): void
+    {
+        abort_if($member !== null && $member->is_admin && ! AdminRole::full($request->user()), 404);
     }
 
     /** @return array<string, ?string> */
