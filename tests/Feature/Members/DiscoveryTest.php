@@ -9,6 +9,7 @@ use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\Discovery;
+use App\Services\Requests;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -57,6 +58,21 @@ class DiscoveryTest extends TestCase
         $this->assertSame(2, $popular['items'][0]['members']);
         $this->assertSame('movie', $popular['items'][0]['type']);
         Http::assertNothingSent();
+    }
+
+    public function test_existing_direct_requests_get_posters_in_discovery_and_history(): void
+    {
+        $server = MediaServer::firstOrFail();
+        $server->update(['request_settings' => ['movie' => ['url' => 'http://films.test', 'key' => 'arr-secret', 'profile' => 3, 'root' => '/library']]]);
+        MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'movie', 'tmdb_id' => 562, 'arr_title_id' => 562, 'media_server_id' => $server->id, 'title' => 'Die Hard', 'status' => 'queued', 'cost' => 1]);
+        Http::fake(['films.test/api/v3/movie*' => Http::response([['id' => 1, 'tmdbId' => 562, 'year' => 1988, 'images' => [['coverType' => 'poster', 'remoteUrl' => 'https://image.tmdb.org/t/p/original/die-hard.jpg']]]])]);
+
+        $poster = route('filament.app.tmdb', ['file' => 'die-hard.jpg']);
+        $item = app(Discovery::class)->popular($this->anna)['items'][0];
+        $this->assertSame($poster, $item['poster']);
+        $this->assertSame(1988, $item['year']);
+        $this->assertSame($poster, app(Requests::class)->recent($this->anna)[0]['poster']);
+        Http::assertSentCount(1);
     }
 
     public function test_popular_uses_seerr_trending_with_posters_through_clubarr(): void
