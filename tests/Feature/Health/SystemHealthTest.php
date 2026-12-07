@@ -102,6 +102,20 @@ class SystemHealthTest extends TestCase
         $this->assertSame('ok', app(SystemHealth::class)->snapshot()['components']['integrations']['services'][0]['status']);
     }
 
+    public function test_replacing_a_media_server_address_removes_its_old_health_entry(): void
+    {
+        $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://old.local', 'api_key' => 'k']);
+        \App\Services\Health\IntegrationHealth::record('Home', 'http://old.local', false);
+        $server->update(['url' => 'http://new.local']);
+        \App\Services\Health\IntegrationHealth::record('Home', 'http://new.local', true);
+
+        $rows = \App\Services\Health\IntegrationHealth::all();
+        $this->assertSame(['new.local'], array_column($rows, 'host'));
+
+        $server->delete();
+        $this->assertSame([], \App\Services\Health\IntegrationHealth::all());
+    }
+
     public function test_a_media_server_shows_its_check_and_last_sync(): void
     {
         $this->everythingRuns();
