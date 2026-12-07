@@ -13,6 +13,7 @@ use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\Manifest;
 use App\Plugins\PluginManager;
+use App\Plugins\Plugins;
 use App\Services\Audit;
 use App\Services\SiteSettings;
 use App\Services\Theme;
@@ -107,7 +108,7 @@ class OfficialPluginsTest extends TestCase
         $this->assertNull(Theme::atmosphere('member'));
 
         $updated = $manager->installBundled($plugin->id, $this->admin);
-        \App\Plugins\Plugins::forget();
+        Plugins::forget();
         $this->assertSame('1.1.0', $updated->version);
         $this->assertSame(Plugin::ENABLED, $updated->state);
         $this->assertSame($plugin->id, Theme::plugin('member')?->id);
