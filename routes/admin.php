@@ -20,6 +20,7 @@ use App\Http\Controllers\AdminMemberController;
 use App\Http\Controllers\AdminNewsletterController;
 use App\Http\Controllers\AdminOnboardingController;
 use App\Http\Controllers\AdminOperationsController;
+use App\Http\Controllers\AdminPluginsController;
 use App\Http\Controllers\AdminReportsController;
 use App\Http\Controllers\AdminRequestQueueController;
 use App\Http\Controllers\AdminRolesController;
@@ -130,6 +131,17 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             // Outside the analytics group's limit: posters and the live poll have their own.
             Route::get('/analytics/poster/{server}', [AdminAnalyticsController::class, 'poster'])->middleware('throttle:240,1,admin-analytics-poster')->name('studio.analytics.poster');
             Route::get('/analytics/live/data', [AdminAnalyticsController::class, 'liveData'])->middleware('throttle:30,1,admin-analytics-live')->name('studio.analytics.live.data');
+            Route::prefix('plugins')->name('studio.plugins')->group(function () {
+                Route::get('/', [AdminPluginsController::class, 'index']);
+                Route::post('/upload', [AdminPluginsController::class, 'upload'])->middleware('throttle:10,1,admin-plugins')->name('.upload');
+                Route::post('/bundled', [AdminPluginsController::class, 'installBundled'])->middleware('throttle:20,1,admin-plugins')->name('.bundled');
+                Route::post('/safe-mode', [AdminPluginsController::class, 'safeMode'])->name('.safe-mode');
+                Route::get('/{vendor}/{name}', [AdminPluginsController::class, 'show'])->name('.show');
+                Route::post('/{vendor}/{name}/enable', [AdminPluginsController::class, 'enable'])->middleware('throttle:20,1,admin-plugins')->name('.enable');
+                Route::post('/{vendor}/{name}/disable', [AdminPluginsController::class, 'disable'])->name('.disable');
+                Route::post('/{vendor}/{name}/configure', [AdminPluginsController::class, 'configure'])->name('.configure');
+                Route::delete('/{vendor}/{name}', [AdminPluginsController::class, 'uninstall'])->name('.uninstall');
+            });
             Route::get('/alert-center', [AdminAlertCenterController::class, 'index'])->name('studio.alert-center');
             Route::post('/alert-center/{alert}/acknowledge', [AdminAlertCenterController::class, 'acknowledge'])->name('studio.alert-center.acknowledge');
             Route::post('/alert-center/rules', [AdminAlertCenterController::class, 'rules'])->middleware('throttle:10,1,admin-alert-rules')->name('studio.alert-center.rules');

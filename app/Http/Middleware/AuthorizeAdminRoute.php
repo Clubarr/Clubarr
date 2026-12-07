@@ -71,6 +71,8 @@ final class AuthorizeAdminRoute
         'alert-center.rules' => Permission::SETTINGS,
         'alert-center' => Permission::SYSTEM,
         'alert-center.*' => Permission::SYSTEM,
+        'plugins' => Permission::PLUGINS,
+        'plugins.*' => Permission::PLUGINS,
         'reports.schedule' => Permission::SETTINGS,
         'reports' => Permission::STATISTICS,
         'reports.*' => Permission::STATISTICS,
