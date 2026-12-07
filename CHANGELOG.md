@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Add access policies: rules globally, per media server, member group, membership (with or without an end date) or member, with priorities and individual exceptions. Rules cover streams and transcodes at once, devices, allowed servers and libraries, IP and country allow/deny lists, allowed times, Direct Play only / Direct Stream / transcoding, highest resolution and bitrate. Each member's page shows which rules apply and which policy set each.
+- Add enforcement with safeguards: new policies only watch; dry-run, grace periods, cooldowns and a step-by-step ladder (record, warn the member, tell the admins, stop the stream, suspend with automatic reactivation, revoke, ask for review). Suspending and revoking need an explicit global switch, the policy's own permission and, by default, an admin's approval; many members at once are held for review; admins and exempt members are never touched. Rules a server can't act on are marked "monitored only".
+- Stop streams on Jellyfin, Emby and Plex (Plex Pass) where a policy says so, show messages on Jellyfin/Emby screens, and have Jellyfin/Emby refuse transcoding, Direct Stream or high bitrates themselves.
+- Add account sharing detection: rule-based signals (two places at once, many networks or devices, country changes and impossible travel with optional geolocation, unusual activity, repeated violations) with a 0-100 risk score and an explanation per signal. It allows for households, LAN, VPNs and mobile data, needs two signals, and never sanctions by itself.
+- Add the Security Center: open events, violations, sharing cases, risk, suspended members, held actions, new devices, failed sign-ins, active streams and sign-ins; acknowledge, resolve, dismiss; enforcement history; member security profiles with devices and sessions (trust, block, sign out everywhere). IP addresses are masked unless revealed, which is audited.
+- Members see their own media devices, browsers and sign-ins, can sign out other browsers, report a device that isn't theirs, and download what Clubarr keeps about them.
+- Add privacy controls: IP addresses cleared after 30 days by default, unused devices after 180, old security history after 365; geolocation is optional and fully local (an imported free country file; no IP is sent anywhere).
+- Security events are workflow triggers and webhook events, and can be sent to the admins' alert channels. Plugins can add access rules, risk signals, enforcement actions, security event handlers and Security Center cards.
+
 ## 0.35.0-beta
 
 - Add plugins: extensions (PHP code that adds workflow steps, dashboard widgets, navigation links, event hooks, analytics cards, report sections and API endpoints through SDK 1), themes and language packs, installed under System → Plugins and kept in `/config/plugins` across container updates. Extension plugins are trusted code with Clubarr's full access, not sandboxed; themes and language packs are data only.

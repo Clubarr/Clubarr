@@ -101,7 +101,7 @@ folder (or its contents) to install it. The manifest is described by
 - `version`: semver. `clubarr`: a constraint (`^`, `~`, `>=`, `<`, `*`,
   `||`); pre-release suffixes of Clubarr are ignored. `sdk`: `"1"`.
 - `permissions`: what the plugin may register: `workflow`, `widgets`,
-  `navigation`, `hooks`, `analytics`, `reports`, `api.routes`, `database`
+  `navigation`, `hooks`, `analytics`, `reports`, `api.routes`, `security`, `database`
   (its own migrations), `http` (declares outgoing calls; informational).
   Registering something not declared fails.
 - `autoload`: PSR-4 inside the plugin folder; `App\` can't be used.
@@ -147,6 +147,25 @@ final class HelloPlugin extends Plugin
     }
 }
 ```
+
+Security extension points (permission `security`):
+
+```php
+// A custom access rule: return a message when broken, or null. Admins set its value on a policy.
+$x->accessRule('vpn', 'No known VPN exits', fn (User $user, array $plays, mixed $value) => /* … */ null);
+// A sharing/risk signal: points 0–100 and why, or null.
+$x->riskRule('odd-hours', 'Watching at odd hours', fn (User $user, Collection $plays) => ['points' => 10, 'why' => '…']);
+// An enforcement action admins can put on a policy's ladder.
+$x->enforcementAction('ticket', 'Open a ticket', fn (User $user, SecurityEvent $event, array $violation) => 'Ticket opened');
+// Every security event opened or seen again.
+$x->onSecurityEvent(fn (SecurityEvent $event) => /* … */ null);
+// A card on the Security Center.
+$x->securityWidget('blocked', 'Blocked by my firewall', fn () => ['value' => 3]);
+```
+
+Security events are also audit events (`security.violation`,
+`security.sharing_suspected`, `security.sanction_applied`, …), so plugins can
+hook them with `on()`, and workflows and webhooks can use them.
 
 `$this->context` gives `id()`, `version()`, `path('file')`, `config('name')`
 and `can('permission')`.

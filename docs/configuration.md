@@ -27,6 +27,7 @@ a few environment variables:
 | `app.key` | The encryption key. API keys, the mail password and two-factor secrets are encrypted with it. **Without it they can't be read**, so back it up with the database. |
 | `setup-token` | Exists only until the first admin is made. |
 | `backups/` | Nightly copies of the database (the newest 7), and one made before each update that changes the database. `CLUBARR_BACKUP_PATH` puts them elsewhere. |
+| `geo/` | Optional: an IP-to-country CSV you put here for local geolocation (`php artisan clubarr:geo-import /config/geo/<file>.csv`); off until turned on under Settings → Security. |
 | `plugins/` | Installed plugins, themes and language packs (their settings are in the database, encrypted). Kept across container updates. `plugins/.safe-mode` turns on recovery mode. |
 | `clubarr.sqlite-wal`, `clubarr.sqlite-shm` | SQLite's write-ahead log, next to the database while Clubarr runs. Back them up with it (or stop the container first); the backups Clubarr makes itself don't need them. |
 
