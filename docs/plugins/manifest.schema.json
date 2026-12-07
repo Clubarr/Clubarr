@@ -213,7 +213,8 @@
             "motion": {
               "enum": [
                 "off",
-                "subtle"
+                "subtle",
+                "atmospheric"
               ]
             },
             "posters": {
