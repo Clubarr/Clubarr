@@ -117,7 +117,7 @@ The owner chose to preserve the admin design and improve the member/public exper
 - Theme track Phase 9 — Theme Engine V2: merged (#26).
 - Theme track Phase 10 — Cinema: merged (#27), released in v0.37.0-beta.
 - Theme track Phase 10.1 — Motion & Atmosphere: merged (#29), released in v0.37.1-beta; Cinema 1.1.0, mobile-visible motion and adjustable intensity.
-- Theme track Phase 11 — Marketplace preview and direct scoped theme application: implemented on review branch; [progress](plans/phase-11-progress.md). Marketplace installation fix (#28) already merged.
+- Theme track Phase 11 — Marketplace preview and direct scoped theme application: merged (#31); [progress](plans/phase-11-progress.md). Marketplace installation fix (#28) already merged.
 
 The following original roadmap milestones remain pending; their numbers predate the inserted theme track. Do not confuse them with the theme phases.
 
@@ -145,3 +145,4 @@ One consistent way to talk to the outside world.
   image tags.
 - A final external security review of sign-in, invitations, the API and
   backups.
+
