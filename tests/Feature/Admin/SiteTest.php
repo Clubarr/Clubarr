@@ -81,6 +81,8 @@ class SiteTest extends TestCase
         auth()->logout();
         $this->get('/login')->assertOk()
             ->assertSee('cb-bg-image', false)->assertSee('/site-images/'.$picture->key, false)
+            ->assertSee('body:has(.mx-public) .clubarr-public-backdrop', false)
+            ->assertDontSee('body:not(:has(.public-layout)) .clubarr-public-backdrop', false)
             ->assertSee('Poppins')
             ->assertSee('.fi-btn { border-radius: 0 } /style', false)->assertDontSee('<script>alert(1)', false)
             ->assertSee('/site-images/'.$icon->key, false);
@@ -117,7 +119,8 @@ class SiteTest extends TestCase
             ->assertSee('Films &lt;i&gt;for&lt;/i&gt; friends', false)->assertSee('<strong>Bold</strong>', false)->assertDontSee('<script>x', false)
             ->assertSee('linear-gradient(135deg,#000000,#ff0000)', false)
             ->assertSee('href="https://discord.gg/abc"', false)
-            ->assertSee('House rules')->assertDontSee('Draft');
+            ->assertSee('House rules')->assertDontSee('Draft')
+            ->assertSee('href="#site-content"', false)->assertSee('id="site-content"', false);
 
         $this->get('/p/rules')->assertOk()->assertSee('Be &lt;b&gt;kind&lt;/b&gt;', false)->assertDontSee('javascript:', false);
         $this->get('/p/draft')->assertNotFound();
