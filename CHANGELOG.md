@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.35.0-beta
 
 - Add plugins: extensions (PHP code that adds workflow steps, dashboard widgets, navigation links, event hooks, analytics cards, report sections and API endpoints through SDK 1), themes and language packs, installed under System → Plugins and kept in `/config/plugins` across container updates. Extension plugins are trusted code with Clubarr's full access, not sandboxed; themes and language packs are data only.
 - Every package is checked before anything is written (size, paths, links, file types, manifest, compatibility, dependencies, PHP syntax). Plugins signed with a trusted publisher key (ed25519) are verified; anything else needs the admin to confirm they trust its author. New plugins start disabled; updates roll back by themselves when they fail; uninstalling keeps the plugin's data unless the admin asks to remove it; a plugin that fails to start is switched off with its error while Clubarr carries on; recovery mode runs no plugin code.

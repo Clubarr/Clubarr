@@ -90,7 +90,7 @@ request and automation analytics, server health, an alert center that
 routes through the existing channels and workflows, and scheduled reports.
 No extra containers.
 
-## 7. Plugin & Extension Ecosystem — done on `feature/plugin-ecosystem`
+## 7. Plugin & Extension Ecosystem — done, released as v0.35.0-beta
 
 See [plugin-ecosystem.md](audit/plugin-ecosystem.md): a plugin engine with
 SDK 1 (extensions, themes, language packs) kept in `/config/plugins`, a
