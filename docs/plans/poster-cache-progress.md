@@ -24,5 +24,12 @@ Lock lease covers the configured HTTP timeout and worst-case six attempts for th
 - [ ] Verify final PR CI (PHP 8.3/8.4, Pint/JS, Larastan, PostgreSQL, MariaDB and Docker).
 - [ ] Measure real multi-worker response times and remote call counts; check placeholder recovery during contention and outages.
 
+## CI follow-up — PR #34
+
+- Initial run [335](https://github.com/Lolles1911/Clubarr-next/actions/runs/47946691568): Docker passed; PHP 8.3/8.4, MariaDB and PostgreSQL failed on the Sonarr priming fixture (627 passed, one failed on PHP 8.3). Larastan reported two always-true/false conditions.
+- The Sonarr fixture now explicitly sets `is_enabled` to true: the database supplies this default, but a newly created Eloquent instance does not automatically load it. Keep the production disabled-server guard.
+- Replace direct nullable offset comparisons in the cache priming checks with an array/type guard in `hasFreshPoster()`. Mark the cache read impure because another worker can change its contents during lock acquisition. Keep the second check, lock and negative-cache behavior; no PHPStan ignore rules.
+- New CI must verify these corrections before merge.
+
 ## Limitations
 No new dependencies, migrations, UI texts, background jobs or availability caching. No change to request quotas, submission, playback or authorization. The 7-day lifetime is a maximum from the last successful artwork write; an authoritative missing result clears stale metadata. A first cold lookup can still wait for the integration; distinct cold IDs can still need individual calls, and concurrent distinct IDs may begin before a failure opens the cooldown. The existing club popularity cache may keep an empty poster for its 15-minute TTL. Tests simulate overlapping calls, not actual multi-process traffic. Tests were added first; local RED/GREEN and full runtime benchmark are not available in this chat, so CI must verify them before merge.
