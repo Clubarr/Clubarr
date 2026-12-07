@@ -192,11 +192,12 @@
             .site-public:where([data-theme-engine="2"]) .card, .site-public:where([data-theme-engine="2"]) .status-grid .row { background: Canvas; backdrop-filter: none; }
         }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/motion-atmosphere.css') }}?v={{ config('clubarr.version') }}">
     {{ \App\Services\Theme::pluginCss() }}
     {!! \App\Services\Backdrop::style() !!}
     {{ $css }}
 </head>
-<body class="mx site-public" data-theme-engine="{{ \App\Services\Theme::engine('public') }}">
+<body class="mx site-public" data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
 <a class="site-skip" href="#site-content">{{ __('Skip to content') }}</a>
 <header class="top">
     <a class="brand" href="{{ url('/') }}">@if ($logo)<img src="{{ $logo }}" alt="{{ $site }}">@else<span class="site-mark" aria-hidden="true">@include('site.cinema-mark')</span>{{ $site }}@endif</a>
