@@ -36,7 +36,8 @@ test('motion metric preserves the exact value in SSR and for assistive technolog
 
 test('atmosphere stylesheet scopes animation to opt-in themes and reduced-motion safe media', () => {
     const css = readFileSync(new URL('../../public/css/motion-atmosphere.css', import.meta.url), 'utf8');
-    assert.match(css, /@media \(prefers-reduced-motion: no-preference\) and \(forced-colors: none\)/);
+    assert.match(css, /@media \(prefers-reduced-motion: no-preference\)/);
+    assert.match(css, /@media \(forced-colors: active\)/);
     assert.ok(css.includes('.mx[data-atmosphere]'));
     assert.ok(css.includes('pointer-events: none'));
     assert.doesNotMatch(css, /\binfinite\b/);
