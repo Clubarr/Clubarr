@@ -91,7 +91,7 @@ final class AdminPluginsController
                 }
             }
             app(SiteSettings::class)->set($values);
-            Audit::log('plugin.theme_chosen', null, ['scope' => $data['scope'], 'theme' => $plugin->id, 'version' => $plugin->version]);
+            Audit::log('plugin.theme_chosen', null, ['scope' => $data['scope'], 'theme' => $plugin->id, 'version' => $plugin->version, 'settings' => $values]);
 
             return back()->with('success', __('Theme applied.'));
         }
