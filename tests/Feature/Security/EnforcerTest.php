@@ -17,6 +17,7 @@ use App\Security\StreamingLimits;
 use App\Services\MemberAdmin;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -228,5 +229,55 @@ class EnforcerTest extends TestCase
         AccessPolicy::query()->update(['mode' => 'enforce']);
         $this->assertSame(['Jellyfin'], app(StreamingLimits::class)->apply($this->anna->fresh())['applied']);
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/Users/jf-Anna/Policy') && $r['EnableVideoPlaybackTranscoding'] === false && $r['RemoteClientBitrateLimit'] === 8_000_000 && ! isset($r['EnablePlaybackRemuxing']));
+    }
+
+    public function test_review_fixes_ladder_partial_suspension_cleanup_and_held_approvals(): void
+    {
+        // Breaking two rules at once is two problems at step one, not a jump up the ladder.
+        AccessPolicy::create(['name' => 'Strict', 'rules' => ['max_streams' => 1, 'max_transcodes' => 0], 'actions' => ['grace_minutes' => 0] + AccessPolicy::defaultActions(), 'mode' => 'enforce']);
+        $this->streams($this->anna);
+        PlaySession::query()->update(['decision' => 'transcode']);
+        $this->enforce();
+        $this->assertSame(['record', 'record'], EnforcementAction::pluck('action')->all());
+
+        // Two playbacks breaking one per-playback rule are both acted on.
+        AccessPolicy::query()->update(['rules' => ['transcode' => false], 'actions' => ['grace_minutes' => 0, 'cooldown_minutes' => 0, 'ladder' => [['at' => 1, 'do' => ['stop_stream']]]] + AccessPolicy::defaultActions()]);
+        SecurityEvent::query()->update(['status' => 'resolved']);
+        $this->enforce();
+        $this->assertSame(2, count(EnforcementAction::where('action', 'stop_stream')->latest('id')->first()->details['stopped']));
+
+        // A suspension where a server refused still ends by itself.
+        $broken = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Broken', 'url' => 'http://broken.local', 'api_key' => 'k']);
+        Http::swap(new Factory); // start from no fakes: setUp's catch-all would answer for this host too
+        Http::fake(['broken.local/*' => Http::response('nope', 500), '*' => Http::response('', 204)]);
+        app(SiteSettings::class)->set(['security_auto_sanctions' => '1']);
+        $bob = User::create(['name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'Member-pass-1']);
+        $bob->serverAccounts()->create(['media_server_id' => $broken->id, 'remote_id' => 'jf-bob', 'remote_username' => 'bob', 'status' => AccountStatus::Active]);
+        $done = app(Enforcer::class)->sanction('suspend', $bob, new AccessPolicy(['actions' => ['suspend_hours' => 1]]), null, now());
+        $this->assertSame('done', $done->status);
+        $this->assertStringContainsString('Some servers failed', $done->reason);
+
+        // Retention never deletes a suspension still to be ended, or a held action.
+        $held = EnforcementAction::create(['user_id' => $this->anna->id, 'action' => 'revoke', 'status' => 'awaiting']);
+        EnforcementAction::query()->update(['created_at' => now()->subDays(400)]);
+        $this->artisan('clubarr:security-cleanup');
+        $this->assertTrue(EnforcementAction::whereKey($done->id)->exists());
+        $this->assertTrue(EnforcementAction::whereKey($held->id)->exists());
+        $this->travel(2)->hours();
+        $this->assertSame(1, app(Enforcer::class)->reactivate());
+
+        // Approving a held suspension that can't run (already suspended today) closes it.
+        $again = EnforcementAction::create(['user_id' => $bob->id, 'action' => 'suspend', 'status' => 'awaiting']);
+        EnforcementAction::whereKey($done->id)->update(['created_at' => now()->subHours(2)]);
+        app(Enforcer::class)->sanction('suspend', $bob->fresh(), null, null, now(), $again);
+        $this->assertSame('declined', $again->fresh()->status);
+    }
+
+    public function test_a_sharing_case_seen_every_hour_is_one_episode(): void
+    {
+        foreach ([0, 1, 2] as $hour) {
+            app(Enforcer::class)->event($this->anna, 'sharing', 'sharing', null, null, 'Possible sharing', [], now()->addHours($hour), 70);
+        }
+        $this->assertSame(1, SecurityEvent::sole()->count);
     }
 }

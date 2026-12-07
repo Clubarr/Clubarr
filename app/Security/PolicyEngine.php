@@ -89,8 +89,12 @@ final class PolicyEngine
         $found = [];
         $add = function (string $rule, array $applied, ?int $server, string $message, iterable $offending, mixed $value) use (&$found) {
             $offending = collect($offending)->values()->all();
-            if ($offending !== []) {
-                $found[$rule.'|'.$applied['policy']->id.'|'.$server] = ['rule' => $rule, 'policy' => $applied['policy'], 'server_id' => $server, 'message' => $message,
+            $key = $rule.'|'.$applied['policy']->id.'|'.$server;
+            if ($offending !== [] && isset($found[$key])) {
+                // Several playbacks break the same per-playback rule: keep them all (all are stopped or warned about).
+                $found[$key]['sessions'] = collect([...$found[$key]['sessions'], ...$offending])->unique('id')->values()->all();
+            } elseif ($offending !== []) {
+                $found[$key] = ['rule' => $rule, 'policy' => $applied['policy'], 'server_id' => $server, 'message' => $message,
                     'sessions' => $offending, 'value' => $value, 'limit' => $applied['value']];
             }
         };
@@ -176,9 +180,12 @@ final class PolicyEngine
         return array_values($found);
     }
 
-    /** @param  array{days?: list<int>, from?: string, to?: string}  $hours */
+    /** @param  array{days?: list<int>, from?: string, to?: string, tz?: string}  $hours */
     public static function withinHours(array $hours, Carbon $now): bool
     {
+        // In the club's time zone (or the rule's own), not the server's UTC.
+        $tz = (string) ($hours['tz'] ?? config('clubarr.timezone', 'UTC'));
+        $now = $now->copy()->setTimezone(in_array($tz, timezone_identifiers_list(), true) ? $tz : 'UTC');
         $minute = (int) $now->format('G') * 60 + (int) $now->format('i');
         [$fh, $fm] = array_map('intval', explode(':', (string) ($hours['from'] ?? '00:00')));
         [$th, $tm] = array_map('intval', explode(':', (string) ($hours['to'] ?? '23:59')));

@@ -121,6 +121,11 @@ final class ActivityCollector
         if ($newPlay) {
             $device->plays++;
         }
+        // A write per device every few minutes at most, not every tick.
+        if ($device->exists && ! $newPlay && ! $device->isDirty(['last_ip', 'name', 'client', 'platform']) && $device->getOriginal('last_seen_at') !== null
+            && Carbon::parse($device->getOriginal('last_seen_at'))->gt($now->copy()->subMinutes(5))) {
+            return;
+        }
         $device->save();
     }
 

@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('country', 2)->nullable();
             $table->string('device_id', 120)->nullable();
             $table->string('control_id', 64)->nullable();
+            $table->index(['source', 'ended_at', 'last_seen_at']); // the enforcer's live playbacks, every minute
         });
         Schema::create('member_devices', function (Blueprint $table) {
             $table->id();
@@ -55,6 +56,7 @@ return new class extends Migration
         Schema::dropIfExists('geo_ranges');
         Schema::dropIfExists('member_devices');
         Schema::table('play_sessions', function (Blueprint $table) {
+            $table->dropIndex(['source', 'ended_at', 'last_seen_at']);
             $table->dropColumn(['ip', 'local', 'country', 'device_id', 'control_id']);
         });
     }

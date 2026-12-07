@@ -1969,6 +1969,7 @@
     "Thu": "tor",
     "Thursday": "Torsdag",
     "Time of day": "Tidspunkt",
+    "Times are in :tz (the container's TZ setting).": "Tiderne er i :tz (containerens TZ-indstilling).",
     "Title": "Titel",
     "To": "Til",
     "To members who linked Discord.": "Til medlemmer, der har forbundet Discord.",

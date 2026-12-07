@@ -31,7 +31,9 @@ class SecurityCleanup extends Command
         if (Schema::hasTable('security_events')) {
             $before = now()->subDays($days('security_event_retention_days', 365));
             $events = DB::table('security_events')->where('last_seen_at', '<', $before)->whereIn('status', ['resolved', 'dismissed'])->delete();
-            DB::table('enforcement_actions')->where('created_at', '<', $before)->delete();
+            // Never a held action or a suspension still to be ended: the member would stay out for good.
+            DB::table('enforcement_actions')->where('created_at', '<', $before)->where('status', '!=', 'awaiting')
+                ->where(fn ($q) => $q->where('action', '!=', 'suspend')->orWhereNotNull('reverted_at')->orWhere('status', '!=', 'done'))->delete();
         }
         $this->info("Cleared {$ips} IPs, {$devices} devices, {$events} security events.");
 

@@ -161,6 +161,7 @@ final class AdminPoliciesController
             'members' => User::query()->where('is_admin', false)->orderBy('name')->limit(1000)->get(['id', 'name']),
             'libraries' => PlaySession::query()->whereNotNull('library')->distinct()->orderBy('library')->limit(200)->pluck('library'),
             'sanctionsOn' => app(SiteSettings::class)->get('security_auto_sanctions') === '1',
+            'timezone' => (string) config('clubarr.timezone', 'UTC'),
             'storeUrl' => route('filament.admin.studio.security.policies.store'),
             'applyLimitsUrl' => route('filament.admin.studio.security.policies.apply-limits'),
         ];

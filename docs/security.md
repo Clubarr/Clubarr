@@ -321,6 +321,8 @@ claims to enforce them.
   cooldown; each repeat in 30 days climbs one step of its ladder.
 - Suspend and revoke need the global "automatic sanctions" switch, the
   policy's own "allow sanctions", and by default an admin's approval.
+- A policy's allowed times are in the club's time zone (the container's
+  `TZ`; Unraid sets it), shown in the editor.
 - At most one automatic suspension per member a day; more than five
   members at once are all held for review.
 - Admins and exempt members are never covered; a member someone disabled

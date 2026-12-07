@@ -150,9 +150,13 @@ class PolicyEngineTest extends TestCase
         $this->assertTrue(PolicyEngine::withinHours($window, Carbon::parse('2027-05-07 23:00')));
         $this->assertTrue(PolicyEngine::withinHours($window, Carbon::parse('2027-05-08 01:30')));
         $this->assertFalse(PolicyEngine::withinHours($window, Carbon::parse('2027-05-08 03:00')));
+        // The club's time zone, not the server's UTC: 18:30 in Copenhagen is 16:30 UTC in summer.
+        $this->assertTrue(PolicyEngine::withinHours(['days' => [5], 'from' => '18:00', 'to' => '23:00', 'tz' => 'Europe/Copenhagen'], Carbon::parse('2027-05-07 16:30', 'UTC')));
+        $this->assertFalse(PolicyEngine::withinHours(['days' => [5], 'from' => '18:00', 'to' => '23:00', 'tz' => 'Europe/Copenhagen'], Carbon::parse('2027-05-07 21:30', 'UTC')));
 
         [$clean, $errors] = Rules::clean(['max_streams' => '2', 'ip_deny' => ['10.0.0.0/8', 'nope'], 'countries_allow' => ['DK'], 'hours' => ['days' => [9], 'from' => '8', 'to' => 'x'], 'made_up' => 1, 'transcode' => '0']);
         $this->assertSame(['max_streams' => 2, 'countries_allow' => ['DK'], 'transcode' => false], $clean);
+        $this->assertSame('UTC', Rules::clean(['hours' => ['days' => [1], 'from' => '08:00', 'to' => '09:00']])[0]['hours']['tz'], 'the container TZ by default (UTC in tests)');
         $this->assertCount(2, $errors);
         $this->assertTrue(Network::inCidr('2001:db8::5', '2001:db8::/32'));
         $this->assertFalse(Network::inCidr('10.1.0.1', '10.0.0.0/16'));

@@ -95,8 +95,8 @@ final class Enforcer
         if ($last) {
             return 0;
         }
-        $repeats = SecurityEvent::query()->where('user_id', $user->id)->where('access_policy_id', $policy->id)->where('type', 'violation')
-            ->where('last_seen_at', '>=', $now->copy()->subDays(30))->count() + max(0, (int) ($event->details['episodes'] ?? 1) - 1);
+        // Repeats of this same problem (rule and server) in 30 days: earlier cases plus this case's episodes. Breaking two rules at once is not two repeats.
+        $repeats = (int) SecurityEvent::query()->where('fingerprint', $event->fingerprint)->where('last_seen_at', '>=', $now->copy()->subDays(30))->sum('count');
         $step = collect((array) $policy->action('ladder', []))->filter(fn ($s) => is_array($s) && (int) ($s['at'] ?? 1) <= $repeats)->sortBy('at')->last();
         $event->forceFill(['details' => ['acted_episode' => $episodeStart->toIso8601String(), 'step' => (int) ($step['at'] ?? 1), 'repeats' => (int) $repeats] + (array) $event->details])->save();
         $done = 0;
@@ -215,16 +215,23 @@ final class Enforcer
     /** Suspends or revokes now (also when an admin approves a held action). */
     public function sanction(string $action, User $user, ?AccessPolicy $policy, ?SecurityEvent $event, Carbon $now, ?EnforcementAction $approved = null, ?User $by = null): EnforcementAction
     {
+        // A held action an admin approved is closed whatever happens next, so it never comes back to the queue.
+        $close = fn (string $status) => $approved?->forceFill(['status' => $status, 'decided_by' => $by?->id, 'decided_at' => $now])->save();
+        $skip = function (string $reason) use ($action, $user, $policy, $event, $close) {
+            $close('declined');
+
+            return $this->record($action, EnforcementAction::SKIPPED, $user, $policy, $event, $reason);
+        };
         if ($user->is_admin) {
-            return $this->record($action, EnforcementAction::SKIPPED, $user, $policy, $event, __('Admins are never sanctioned.'));
+            return $skip(__('Admins are never sanctioned.'));
         }
         $recent = EnforcementAction::query()->where('user_id', $user->id)->where('action', 'suspend')->where('status', EnforcementAction::DONE)->where('created_at', '>=', $now->copy()->subDay())->exists();
         if ($action === 'suspend' && $recent) {
-            return $this->record($action, EnforcementAction::SKIPPED, $user, $policy, $event, __('Already suspended once in the last 24 hours.'));
+            return $skip(__('Already suspended once in the last 24 hours.'));
         }
         if ($action === 'suspend' && $user->disabled_at !== null) {
             // Someone already disabled them: a suspension here would later "reactivate" what an admin decided.
-            return $this->record($action, EnforcementAction::SKIPPED, $user, $policy, $event, __('Already disabled; not suspended again.'));
+            return $skip(__('Already disabled; not suspended again.'));
         }
         try {
             $admin = app(MemberAdmin::class);
@@ -237,15 +244,17 @@ final class Enforcer
             }
             DB::table('sessions')->where('user_id', $user->id)->delete(); // signed out of Clubarr everywhere
             $until = $action === 'suspend' ? $now->copy()->addHours(max(1, (int) ($policy?->action('suspend_hours', 24) ?? 24))) : null;
-            $row = $this->record($action, $failed === [] ? EnforcementAction::DONE : EnforcementAction::FAILED, $user, $policy, $event,
-                $failed === [] ? ($until ? __('Suspended until :time.', ['time' => $until->toDayDateTimeString()]) : __('Access revoked.')) : implode('; ', $failed), ['approved' => $approved?->id, 'disable_audit_id' => $ownDisable], $until, $by);
+            // Disabled in Clubarr even when a server refused: recorded as done (with its end), so the reactivation still finds it.
+            $applied = $user->fresh()?->disabled_at !== null;
+            $reason = ($until ? __('Suspended until :time.', ['time' => $until->toDayDateTimeString()]) : __('Access revoked.')).($failed === [] ? '' : ' '.__('Some servers failed: :list', ['list' => implode('; ', $failed)]));
+            $row = $this->record($action, $applied ? EnforcementAction::DONE : EnforcementAction::FAILED, $user, $policy, $event, $reason, ['approved' => $approved?->id, 'disable_audit_id' => $ownDisable, 'failed' => $failed], $until, $by);
             Audit::log('security.sanction_applied', $user, ['action' => $action, 'until' => $until?->toIso8601String(), 'policy' => $policy?->name, 'event' => $event?->id], $by?->id);
-            if ($approved !== null) {
-                $approved->forceFill(['status' => 'approved', 'decided_by' => $by?->id, 'decided_at' => $now])->save();
-            }
+            $close('approved');
 
             return $row;
         } catch (Throwable $e) {
+            $close('approved');
+
             return $this->record($action, EnforcementAction::FAILED, $user, $policy, $event, mb_substr($e->getMessage(), 0, 300));
         }
     }
@@ -291,10 +300,11 @@ final class Enforcer
             }
             $event = $this->event($user, 'device', 'blocked_device', null, $session->media_server_id, __('Plays on a blocked device (:device)', ['device' => $session->device ?? $session->client ?? '?']),
                 ['device' => $session->device, 'client' => $session->client, 'title' => $session->title], $now);
-            if (($event->details['acted_session'] ?? null) === $session->id) {
+            $acted = (array) ($event->details['acted_sessions'] ?? []);
+            if (in_array($session->id, $acted, true)) {
                 continue;
             }
-            $event->forceFill(['details' => ['acted_session' => $session->id] + (array) $event->details])->save();
+            $event->forceFill(['details' => ['acted_sessions' => array_slice([...$acted, $session->id], -50)] + (array) $event->details])->save();
             $driver = MediaServer::query()->find($session->media_server_id)?->driver();
             if ($driver instanceof ControlsSessions && $session->control_id !== null) {
                 try {
@@ -321,7 +331,8 @@ final class Enforcer
     {
         $fingerprint = hash('sha256', implode('|', [$type, $user->id, $policy?->id, $rule, $serverId]));
         $event = SecurityEvent::query()->where('fingerprint', $fingerprint)->whereIn('status', [SecurityEvent::OPEN, SecurityEvent::ACKNOWLEDGED])->first();
-        $gap = ActivityCollector::interval() * 3;
+        // Live violations are seen every minute; sharing and sign-in cases are looked at hourly or rarely, so a new episode needs a longer pause.
+        $gap = in_array($type, ['violation', 'device'], true) ? ActivityCollector::interval() * 3 : 6 * 3600;
         if ($event !== null) {
             $again = $event->last_seen_at->getTimestamp() < $now->getTimestamp() - $gap; // a new episode of the same problem
             $event->forceFill(['last_seen_at' => $now, 'risk' => max($event->risk, $risk), 'count' => $event->count + ($again ? 1 : 0),

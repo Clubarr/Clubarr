@@ -18,8 +18,10 @@
 
 - [x] M5 backend: `Permission::SECURITY` (full admins), `Security\SecurityCenter` (KPIs from real data, event/action presenters, member profile with effective rules per server, risk, devices, browsers, web sessions, plays; IPs masked unless revealed + `security.ip_revealed` audit), `AdminSecurityController` (events filter/search/ack/resolve/dismiss/reopen, approve/decline held actions, manual suspend (hours)/revoke/reactivate, device trust/block/forget, end a web session by hash, sign out everywhere, export, forget security data, settings incl. sanctions switch/geo/retention/sharing thresholds), `AdminPoliciesController` (CRUD, new = monitor always, validation, toggle, enforcement matrix, apply Jellyfin/Emby limits), `MemberSecurityController` (own devices/browsers/sessions, end session, sign out others, report a device, own data export), `Security\PersonalData`, `Security\LoginEvents` (sign-in lock → event), routes + MAP + nav URLs. `SecurityCenterTest` (10).
 
+- [x] M6: UI (Sonnet subagent, reviewed: member page key `my-security`, held actions link the member, policy list shows values, filters wrap, `.cx-table-wrap` positioned so sr-only text can't widen pages), browser check (6 pages × 4 views, no issues; screenshots in docs/audit/screenshots), docs (security.md data/geo/enforcement/safeguards, plugin SDK, configuration, CHANGELOG, ROADMAP, audit), upgrade test from v0.35 schema with plays, rollback/re-run, per-commit security review fixes (reactivation safety, race-free own disable id, admin targets), final review fixes (retention keeps active suspensions/held actions, partial suspension done + reversible, per-playback sessions merged, ladder per problem, 6 h episode gap for sharing/login, hours in club TZ, approved held actions always closed, blocked device once per playback, index + device write throttle), tests with TZ=UTC.
+
 ## In progress
-- [ ] M6 UI, docs, reviews, PR.
+- [ ] PR against main (no merge).
 
 ## Remaining
 
@@ -29,9 +31,10 @@
 | M1 | full suite, Pint, Larastan | 554 passed; clean |
 | M2–M3 | full suite, Pint, Larastan | 573 passed; clean |
 | M4–M5 | full suite, Pint, Larastan | 591 passed; clean |
+| M6 | full suite, Pint, Larastan, npm test, build, browser | 594 passed; clean; 71; ok; no issues |
 
 ## Known problems / blockers
 - `InsightsTest` large-history test has a 10 s wall-clock assertion that can fail when the machine is busy (passed alone and on rerun).
 
 ## Next step
-M6: UI via one Sonnet subagent (AdminSecurity, AdminSecurityMember, AdminSecurityHistory, AdminSecuritySettings, AdminPolicies, MemberSecurity, nav entries, Danish lines, translations test), then Playwright, docs (docs/security.md data collected + geo import, docs/plugins SDK security points, configuration), audit doc, CHANGELOG/ROADMAP, final + security review, PR.
+Open the PR with features, screenshots, tests and limits. Do not merge, tag or release.

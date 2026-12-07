@@ -109,7 +109,7 @@ final class Rules
         return [$clean, $errors];
     }
 
-    /** @return array{days: list<int>, from: string, to: string}|null */
+    /** @return array{days: list<int>, from: string, to: string, tz: string}|null */
     private static function hours(mixed $value): ?array
     {
         if (! is_array($value) || ! is_array($value['days'] ?? null) || ! is_string($value['from'] ?? null) || ! is_string($value['to'] ?? null)) {
@@ -118,6 +118,8 @@ final class Rules
         $days = array_values(array_unique(array_filter(array_map('intval', $value['days']), fn ($d) => $d >= 0 && $d <= 6)));
         $time = '/^([01]\d|2[0-3]):[0-5]\d$/D';
 
-        return $days !== [] && preg_match($time, $value['from']) && preg_match($time, $value['to']) ? ['days' => $days, 'from' => $value['from'], 'to' => $value['to']] : null;
+        $tz = is_string($value['tz'] ?? null) && in_array($value['tz'], timezone_identifiers_list(), true) ? $value['tz'] : (string) config('clubarr.timezone', 'UTC');
+
+        return $days !== [] && preg_match($time, $value['from']) && preg_match($time, $value['to']) ? ['days' => $days, 'from' => $value['from'], 'to' => $value['to'], 'tz' => $tz] : null;
     }
 }

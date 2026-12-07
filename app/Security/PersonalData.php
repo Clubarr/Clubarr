@@ -44,7 +44,8 @@ final class PersonalData
     {
         MemberDevice::query()->where('user_id', $user->id)->delete();
         PlaySession::query()->where('user_id', $user->id)->update(['ip' => null, 'country' => null, 'device_id' => null]);
-        EnforcementAction::query()->where('user_id', $user->id)->whereNot(fn ($q) => $q->where('action', 'suspend')->where('status', EnforcementAction::DONE)->whereNull('reverted_at'))->delete();
+        EnforcementAction::query()->where('user_id', $user->id)->where('status', '!=', EnforcementAction::AWAITING)
+            ->whereNot(fn ($q) => $q->where('action', 'suspend')->where('status', EnforcementAction::DONE)->whereNull('reverted_at'))->delete();
         SecurityEvent::query()->where('user_id', $user->id)->whereDoesntHave('actions')->delete();
         $risk = Cache::get(SharingDetector::RISK_CACHE, []);
         unset($risk[$user->id]);

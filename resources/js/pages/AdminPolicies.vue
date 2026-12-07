@@ -27,7 +27,7 @@ function blankRules(rules = {}) {
         const v = rules[r.key];
         out[r.key] = r.type === 'count' ? (v ?? '') : r.type === 'bool' ? (v === undefined || v === null ? '' : v ? '1' : '0')
             : r.type === 'servers' || r.type === 'names' ? [...(v ?? [])] : r.type === 'cidrs' || r.type === 'countries' ? (v ?? []).join('\n')
-            : r.type === 'hours' ? { days: [...(v?.days ?? [])], from: v?.from ?? '00:00', to: v?.to ?? '23:59' } : v;
+            : r.type === 'hours' ? { days: [...(v?.days ?? [])], from: v?.from ?? '00:00', to: v?.to ?? '23:59', tz: v?.tz ?? cat.timezone } : v;
     }
     return out;
 }
@@ -45,7 +45,7 @@ function encode() {
         else if (r.type === 'bool') out[r.key] = v === '' ? null : v === '1';
         else if (r.type === 'cidrs') out[r.key] = lines(v);
         else if (r.type === 'countries') out[r.key] = lines(v).map(c => c.toUpperCase());
-        else if (r.type === 'hours') out[r.key] = v.days.length ? { days: v.days.map(Number), from: v.from, to: v.to } : null;
+        else if (r.type === 'hours') out[r.key] = v.days.length ? { days: v.days.map(Number), from: v.from, to: v.to, tz: v.tz ?? cat.timezone } : null;
         else out[r.key] = v;
     }
     return out;
@@ -164,6 +164,7 @@ function ruleSummary(key, value) {
                                         <label class="cx-field">{{ t('From') }}<input v-model="rules[r.key].from" type="time"></label>
                                         <label class="cx-field">{{ t('To') }}<input v-model="rules[r.key].to" type="time"></label>
                                     </div>
+                                    <small class="cx-hint">{{ t('Times are in :tz (the container\'s TZ setting).', { tz: rules[r.key].tz ?? cat.timezone }) }}</small>
                                     <small class="cx-hint">{{ t('No day ticked means not set.') }}</small>
                                 </fieldset>
                                 <p v-else class="cx-hint">{{ r.label }}: {{ t('set by a plugin; kept as it is.') }}</p>
