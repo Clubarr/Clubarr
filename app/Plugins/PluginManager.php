@@ -10,6 +10,7 @@ use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -54,7 +55,7 @@ final class PluginManager
     }
 
     /** Installs one of the plugins shipped with Clubarr (in plugins/ of the code). */
-    public function installBundled(string $id, ?User $by = null): Plugin
+    public function installBundled(string $id, ?User $by = null, ?string $expectedVersion = null): Plugin
     {
         $source = self::bundledPath($id);
         if ($source === null) {
@@ -68,7 +69,7 @@ final class PluginManager
         }
         $archive->close();
         try {
-            return $this->install($zip, 'bundled', null, true, $by);
+            return $this->install($zip, 'bundled', null, true, $by, $id, $expectedVersion);
         } finally {
             @unlink($zip);
         }
@@ -204,8 +205,13 @@ final class PluginManager
         $manifest = $package['manifest'];
         $target = Plugins::dir($manifest->id());
         File::ensureDirectoryExists(dirname($target), 0750);
-        File::deleteDirectory($target);
-        File::moveDirectory($package['dir'], $target);
+        // An unregistered folder could contain the only surviving copy after an interrupted install.
+        if (file_exists($target) || is_link($target)) {
+            throw new InvalidPlugin([__('A plugin folder already exists without an installed record. Check it before installing again.')]);
+        }
+        if (! File::moveDirectory($package['dir'], $target)) {
+            throw new InvalidPlugin([__('Could not move the plugin files into place. Nothing was installed.')]);
+        }
         $plugin = Plugin::query()->create(['id' => $manifest->id(), 'name' => $manifest->data['name'], 'version' => $manifest->version(), 'type' => $manifest->type(),
             'state' => Plugin::DISABLED, 'source' => mb_substr($source, 0, 300), 'verified' => $verified, 'manifest' => $manifest->data, 'checksum' => $package['checksum'],
             'installed_by' => $by?->id, 'config' => []]);
@@ -219,10 +225,12 @@ final class PluginManager
     private function update(Plugin $plugin, array $package, string $source, bool $verified): Plugin
     {
         $target = Plugins::dir($plugin->id);
-        $backup = Plugins::path().'/.rollback/'.$plugin->id.'-'.$plugin->version.'-'.time();
+        $backup = Plugins::path().'/.rollback/'.$plugin->id.'-'.$plugin->version.'-'.Str::random(16);
         File::ensureDirectoryExists(dirname($backup), 0750);
         $previous = $plugin->only(['version', 'name', 'manifest', 'checksum', 'verified', 'source', 'type']);
-        File::moveDirectory($target, $backup);
+        if (! File::moveDirectory($target, $backup)) {
+            throw new InvalidPlugin([__('Could not back up the installed plugin. The update was not started.')]);
+        }
         $manifest = $package['manifest'];
         try {
             if (! File::moveDirectory($package['dir'], $target)) {
@@ -241,12 +249,23 @@ final class PluginManager
             if (is_dir($target)) {
                 File::deleteDirectory($target);
             }
-            File::moveDirectory($backup, $target);
+            if (! File::moveDirectory($backup, $target)) {
+                $message = __('The update failed and the backup could not be restored. The backup was retained; the plugin is turned off. Restore its files before enabling it.');
+                $plugin->forceFill($previous + ['state' => Plugin::FAILED, 'error' => $message, 'failed_at' => now()])->save();
+                app(PluginBoot::class)->forget($plugin->id);
+                Plugins::forget();
+                self::refreshCode();
+                self::fail($plugin, $e, 'update');
+                throw new InvalidPlugin([$message]);
+            }
             $plugin->forceFill($previous)->save();
+            Plugins::forget();
+            self::refreshCode();
             self::fail($plugin, $e, 'update');
             throw new InvalidPlugin([__('The update failed and version :version was put back: :reason', ['version' => $previous['version'], 'reason' => mb_substr($e->getMessage(), 0, 200)])]);
         }
         File::deleteDirectory($backup);
+        Plugins::forget();
         self::refreshCode();
         Audit::log('plugin.updated', null, ['plugin' => $plugin->id, 'from' => $previous['version'], 'to' => $plugin->version]);
 
