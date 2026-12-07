@@ -41,7 +41,14 @@ const checkedTitles = ref({});
 const selected = ref(null);
 const mode = ref('details');
 const context = () => ({ direct: direct.value, playback: props.playback, checked: checkedTitles.value });
-const openTitle = (title, as = 'details') => { mode.value = as; selected.value = { type: title.type, tmdb: title.tmdb, idKind: title.idKind ?? catalogueIdKind(title.type, direct.value), title: title.title }; };
+const openTitle = (title, as = 'details') => {
+    const item = { ...title, idKind: title.idKind ?? catalogueIdKind(title.type, direct.value) };
+    const action = catalogueAction(item, catalogueContext.value);
+    if (action === 'search') { router.get(searchLink(item)); return; }
+    if (action !== 'details') return;
+    mode.value = as;
+    selected.value = { type: item.type, tmdb: item.tmdb, idKind: item.idKind, title: item.title };
+};
 const openEntry = entry => { if (catalogueAction(entry, catalogueContext.value) === 'details') openTitle(entry); };
 const selectedLinks = computed(() => (selected.value && (!direct.value || selected.value.type === props.type) ? watchLinks(selected.value, context()) : []));
 function checked(key, data) { checkedTitles.value[key] = data; }
