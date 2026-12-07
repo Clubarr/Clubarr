@@ -226,7 +226,8 @@ final class Theme
                 }
             }
             if ($vars !== []) {
-                $css .= 'html:root[data-mx-theme="'.$mode.'"],html:root[data-cx-theme="'.$mode.'"]{'.implode(';', $vars).'}';
+                // Both saved mode attributes exist on every page. Only the active shell may choose the palette.
+                $css .= 'html:root[data-mx-theme="'.$mode.'"]:has(.mx),html:root[data-cx-theme="'.$mode.'"]:has(.cx){'.implode(';', $vars).'}';
             }
         }
 
