@@ -37,6 +37,8 @@ class HandleInertiaRequests extends Middleware
             'csrfToken' => $request->session()->token(),
             'locale' => $locale,
             'themeEngine' => fn () => ['member' => Theme::engine('member'), 'public' => Theme::engine('public')],
+            'themeAtmosphere' => fn () => ['member' => Theme::atmosphere('member'), 'public' => Theme::atmosphere('public')],
+            'themeMotionEnabled' => fn () => Theme::motionAllowed(),
             'locales' => Languages::options(),
             // The language's lines for t() in the Vue pages: sent once per language and release,
             // then kept by the browser across visits (an Inertia "once" prop).
