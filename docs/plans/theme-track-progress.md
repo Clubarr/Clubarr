@@ -86,7 +86,7 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 
 ## Artwork cache reliability — IMP-021
 
-- Review branch `perf/request-artwork-cache`. See [poster-cache-progress.md](poster-cache-progress.md) for implementation, tests, cache policy and limitations. CI and merge are not yet verified.
+- Review branch `perf/request-artwork-cache`. See [poster-cache-progress.md](poster-cache-progress.md) for implementation, tests, cache policy and limitations. PR #34 initial CI run 47946691568 passed Docker only; Sonarr test fixture lacked explicit enabled state and Larastan flagged nullable cache-offset checks. Fixture and cache checks corrected; fresh CI pending, no merge yet.
 - Fewer repeated metadata calls: non-blocking per-title shared cache lock with a second cache check; 24-hour positive cache, seven-day maximum stale lifetime, five-minute negative cache, 60-second source-level outage cooldown. Already fetched direct search, Seerr search/details and newly fetched trending metadata can prime the cache. Saved Seerr history uses cached posters when its live history request fails.
 - Keys use an HMAC fingerprint of the configured provider, source and credentials, plus type and title ID; no raw integration secrets or member-specific statuses in cached artwork. Preserve separate TVDB/TMDB identity and existing access checks. No extra container, Redis requirement or migration.
 - Next: IMP-022 integration status retention and cleanup. Remaining cold titles may still require individual synchronous lookups; no performance benchmark or full concurrent worker load test yet.
