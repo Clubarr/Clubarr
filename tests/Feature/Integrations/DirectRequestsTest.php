@@ -9,6 +9,7 @@ use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Notifications\RequestedMediaReady;
+use App\Services\RequestArtwork;
 use App\Services\Requests;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,10 @@ class DirectRequestsTest extends TestCase
             ->assertJsonPath('props.catalog.results.0.state', 'partial')
             ->assertJsonPath('props.catalog.results.1.state', 'available')
             ->assertJsonPath('props.catalog.results.2.state', 'none');
+        $calls = count(Http::recorded());
+        $this->assertSame(route('filament.app.tmdb', 'die-hard.jpg'), app(RequestArtwork::class)->get('movie', 562, $films, true)['poster']);
+        $this->assertSame(route('filament.app.tvdb', 'series/501/posters/example.jpg'), app(RequestArtwork::class)->get('tv', 501, $series, true)['poster']);
+        Http::assertSentCount($calls);
         $this->get('/tmdb/die-hard.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertSee('film-poster');
         $this->get('/tvdb/series/501/posters/example.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertSee('series-poster');
     }

@@ -9,6 +9,7 @@ use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\Discovery;
+use App\Services\RequestArtwork;
 use App\Services\Requests;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,6 +91,8 @@ class DiscoveryTest extends TestCase
         $this->assertSame(route('filament.app.tmdb', ['file' => 'abcde.jpg']), $popular['items'][0]['poster']);
         $this->assertNull($popular['items'][1]['poster']);
         $this->assertSame('available', $popular['items'][0]['state']);
+        $this->assertSame($popular['items'][0]['poster'], app(RequestArtwork::class)->get('movie', 603)['poster']);
+        Http::assertSentCount(1);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/discover/trending') && $r->header('X-Api-Key')[0] === 'sk');
     }
 

@@ -333,11 +333,16 @@ class Requests
         } catch (MediaServerException) {
             // Seerr isn't answering: the member's requests are still theirs. Show what Clubarr saved,
             // marked stale, with the status unknown (only Seerr knows it), never an empty list.
-            $rows = $mine->values()->map(fn (MediaRequest $request) => [
-                'type' => $request->type, 'tmdb' => (int) $request->tmdb_id, 'idKind' => 'tmdb', 'title' => $request->title,
-                'date' => $request->created_at->toIso8601String(), 'status' => 'unknown',
-                'key' => 'saved-'.$request->id, 'server' => 'Seerr', 'stale' => true,
-            ])->all();
+            $rows = $mine->values()->map(function (MediaRequest $request): array {
+                $art = app(RequestArtwork::class)->cached($request->type, $request->tmdb_id);
+
+                return [
+                    'type' => $request->type, 'tmdb' => (int) $request->tmdb_id, 'idKind' => 'tmdb', 'title' => $request->title,
+                    'date' => $request->created_at->toIso8601String(), 'status' => 'unknown',
+                    'key' => 'saved-'.$request->id, 'server' => 'Seerr', 'stale' => true,
+                    'poster' => $art['poster'], 'year' => $art['year'],
+                ];
+            })->all();
         }
 
         return collect([...$direct, ...$rows])->sortByDesc('date')->take($limit)->values()->all();

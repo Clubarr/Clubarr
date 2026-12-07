@@ -34,6 +34,9 @@ class Discovery
             if (! is_array($items)) {
                 try {
                     $items = $seerr === null ? [] : $seerr->trending();
+                    foreach (array_slice($items, 0, self::LIMIT) as $item) {
+                        app(RequestArtwork::class)->primeSeerr($item);
+                    }
                     Cache::put('clubarr:discover:trending', $items, 1800);
                 } catch (Throwable $e) {
                     // Remember the failure for a minute: the next page loads don't each wait for Seerr's timeout.

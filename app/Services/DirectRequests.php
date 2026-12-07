@@ -100,8 +100,9 @@ final class DirectRequests
         $queued = MediaRequest::query()->where('type', $type)->whereIn('arr_title_id', $ids)
             ->whereIn('status', MediaRequest::ACTIVE)->get()->groupBy('arr_title_id');
 
-        return array_map(function (array $title) use ($arr, $type, $records, $queued): array {
+        return array_map(function (array $title) use ($arr, $type, $records, $queued, $server): array {
             $id = $arr->titleId($title);
+            app(RequestArtwork::class)->primeArr($server, $type, $title);
             $record = $records[$id] ?? null;
             $state = $records === null ? 'unknown' : $this->catalogueState($type, $record ?? $title);
             $pending = $queued->get($id);
