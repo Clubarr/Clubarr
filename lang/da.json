@@ -2402,5 +2402,8 @@
     "{1} day left|[0,*] days left": "{1} dag tilbage|[0,*] dage tilbage",
     "{1} server|[0,*] servers": "{1} server|[0,*] servere",
     "{1} server|[2,*] servers": "{1} server|[2,*] servere",
-    "— :name": "— :name"
+    "— :name": "— :name",
+    "Sign-in took too long. Please try again.": "Login tog for lang tid. Prøv igen.",
+    "Could not connect. Check your connection and try again.": "Kunne ikke oprette forbindelse. Kontrollér din forbindelse, og prøv igen.",
+    "Signing in…": "Logger ind…"
 }
