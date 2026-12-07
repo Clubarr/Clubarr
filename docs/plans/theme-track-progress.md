@@ -59,7 +59,7 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 - Integration cleanup is selective/manual for historical records; automatic cleanup for every integration and retention controls are not complete.
 - Visual checks (especially Safari/iPhone, light/dark, custom backgrounds, mobile navigation) are outstanding; passing backend/JS CI does not establish a visual pass.
 - #28 and #29 merged; their conflict was resolved without losing either feature, and the Marketplace test now reads the bundled Cinema version. #30 shared handoff merged. Release v0.37.1-beta published. On deployment, update Cinema to 1.1.0, select it for members, and verify intensity and motion on mobile with normal and reduced-motion preferences.
-- Theme track Phase 11: implementation in review branch `feature/phase-11-theme-marketplace`. See [phase-11-progress.md](phase-11-progress.md). Do not merge until owner approval and green CI.
+- Theme track Phase 11: PR #31 merged at dac79f1 after 12/12 CI jobs passed. See [phase-11-progress.md](phase-11-progress.md). Visual QA still pending.
 - Original roadmap also used Phase 9 for Integration Engine and Phase 10 for Production Release. The owner inserted the theme track first; those original goals remain pending. Do not treat them as completed or silently change their scope.
 
 ## Phase 11 decisions
@@ -67,6 +67,15 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 - Show interactive, illustrative samples of validated installed or bundled theme descriptors, never executable third-party content. Registry previews are available after installation, not by downloading untrusted packages just to browse.
 - Preview is client-local, with light/dark, member/public/admin scope, effect controls, replay and reset. Apply requires an enabled compatible installed version and recovery mode off. Only selected scope changes; global member/public effect settings require separate opt-in. Applying to admin cannot change global motion effects.
 - Existing installation, trust, permissions, theme forms and scope inheritance remain. The preview is not a full real-page rendering; test on iPhone and desktop before calling the visual work complete.
+
+## Plugin reliability follow-up — FIX-018 and FIX-019
+
+- Review branch: `fix/plugin-version-and-filesystem-safety`; do not merge without verified green CI and owner approval.
+- FIX-018: Marketplace passes the requested version and bundled plugin identity into the package manager's existing exact-match verification. Stale or nonexistent versions are rejected without a new install/update.
+- FIX-019: require a successful staging-to-live move before creating the plugin record; do not delete an unregistered existing plugin folder. Updates require a successful live-to-backup move before replacing files. Backup directory names use a random suffix. If replacement fails, restore the previous files and manifest; if restoration also fails, preserve the backup and mark the plugin failed so it does not boot. Missing manifest files block activation. Enabled plugin cache is invalidated on update/rollback. Recovery copies live under the configured plugin root's `.rollback/vendor/` directory.
+- Regression tests in MarketplaceTest and PluginEngineTest cover wrong versions, failed install/backup/replacement/rollback moves, retained unregistered folders, and activation with missing files. Written before fixes; full CI not yet verified.
+- Scope: filesystem move failure handling, not complete transactional rollback of plugin database migrations or a general concurrent installation redesign. Failed restore needs administrator file recovery.
+- Remaining prioritized work: FIX-020 request identity across Seerr/Arr mode changes, then poster cache/API load and integration status retention.
 
 ## Resuming with any coding agent
 
