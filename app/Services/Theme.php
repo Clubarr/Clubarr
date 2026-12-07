@@ -33,10 +33,10 @@ final class Theme
         ];
     }
 
-    public static function current(): string
+    public static function current(?string $scope = null): string
     {
         // An active theme plugin decides the base theme (Plugins → Themes).
-        $plugin = self::plugin();
+        $plugin = self::plugin($scope);
         if ($plugin !== null && in_array($plugin->manifest['theme']['base'] ?? null, self::THEMES, true)) {
             return $plugin->manifest['theme']['base'];
         }
@@ -46,14 +46,14 @@ final class Theme
     }
 
     /** The accent as #rrggbb, for pages and mails: the admin's, or the theme's own. */
-    public static function accentHex(): string
+    public static function accentHex(?string $scope = null): string
     {
         $hex = (string) app(SiteSettings::class)->get('brand_color');
         if (preg_match('/^#[0-9a-fA-F]{6}$/', $hex)) {
             return $hex;
         }
 
-        return match (self::current()) {
+        return match (self::current($scope)) {
             'foyer' => '#e8b44c',
             'streaming' => '#e11d48',
             'midnight' => '#f43f5e',
@@ -177,12 +177,31 @@ final class Theme
         return new HtmlString('<div class="cb-backdrop" aria-hidden="true">'.str_repeat($images, count($keys) < 12 ? 2 : 1).'</div>');
     }
 
-    /** The active theme plugin (enabled, of type theme), or null for Clubarr's own look. */
-    public static function plugin(): ?Plugin
-    {
-        $id = (string) app(SiteSettings::class)->get('theme_plugin');
+    public const SCOPES = ['admin', 'member', 'public'];
 
-        return $id === '' ? null : Plugins::enabled('theme')->firstWhere('id', $id);
+    /** The saved selection (inherit, built-in default, or enabled theme id). */
+    public static function selection(string $scope): string
+    {
+        return in_array($scope, self::SCOPES, true)
+            ? (string) app(SiteSettings::class)->get('theme_'.$scope.'_plugin', 'inherit')
+            : 'inherit';
+    }
+
+    /** Legacy installs inherit the original shared theme; public inherits member. */
+    public static function plugin(?string $scope = null): ?Plugin
+    {
+        if (Plugins::safeMode()) {
+            return null;
+        }
+        $id = $scope === null ? 'inherit' : self::selection($scope);
+        if ($id === 'inherit') {
+            if ($scope === 'public') {
+                return self::plugin('member');
+            }
+            $id = (string) app(SiteSettings::class)->get('theme_plugin');
+        }
+
+        return $id === '' || $id === 'default' ? null : Plugins::enabled('theme')->firstWhere('id', $id);
     }
 
     /** CSS variable(s) each theme token sets, on member (mx) and admin (cx) pages. */
@@ -199,35 +218,89 @@ final class Theme
         'mono' => 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
     ];
 
-    /** A theme plugin's tokens as CSS (values were checked against Manifest::THEME_TOKENS on install, and again here). */
+    /** V2 effects are fixed presets, not plugin-provided CSS. Admin layout is unchanged. */
+    private static function effectVars(Plugin $plugin): array
+    {
+        $theme = $plugin->manifest['theme'] ?? [];
+        if (($theme['engine'] ?? 1) !== 2) {
+            return [];
+        }
+        $settings = app(SiteSettings::class);
+        $effects = (array) ($theme['effects'] ?? []);
+        $vars = [];
+        foreach ($effects as $name => $value) {
+            if (! is_string($value) || ! in_array($value, Manifest::THEME_EFFECTS[$name] ?? [], true)) {
+                continue;
+            }
+            if (in_array($name, ['glow', 'glass', 'motion', 'posters'], true) && $settings->get('theme_'.$name) === '0') {
+                continue;
+            }
+            if ($name === 'motion' && $settings->get('animations') === '0') {
+                continue;
+            }
+            $preset = match ($name) {
+                'glow' => match ($value) {
+                    'soft' => ['--mx-theme-glow:18%'],
+                    'strong' => ['--mx-theme-glow:30%'],
+                    default => [],
+                },
+                'glass' => $value === 'soft' ? ['--mx-theme-glass:12px', '--mx-theme-opacity:88%'] : [],
+                'motion' => $value === 'subtle' ? ['--mx-theme-motion:mx-theme-enter', '--mx-theme-duration:240ms'] : [],
+                'posters' => $value === 'lift' ? ['--mx-theme-lift:-4px', '--mx-theme-poster-scale:1.04'] : [],
+                'hero' => $value === 'cinematic' ? ['--mx-theme-hero:24%', '--mx-theme-hero-padding:1.5rem'] : [],
+                'navigation' => $value === 'pill' ? ['--mx-theme-nav:999px', '--mx-theme-nav-glow:22%'] : [],
+                'layout' => $value === 'wide' ? ['--mx-max:90rem', '--mx-poster:11rem'] : [],
+                default => [],
+            };
+            $vars = [...$vars, ...$preset];
+        }
+
+        return $vars;
+    }
+
+    /** Root selectors follow the currently rendered shell, including Inertia navigation. */
     public static function pluginCss(): HtmlString|string
     {
-        $plugin = self::plugin();
-        if ($plugin === null) {
-            return '';
-        }
         $css = '';
-        foreach (['light', 'dark'] as $mode) {
-            $vars = [];
-            foreach ((array) ($plugin->manifest['theme']['tokens'][$mode] ?? []) as $name => $value) {
-                if (! Manifest::validToken((string) $name, $value)) {
-                    continue;
-                }
-                if ($name === 'accent' && ! preg_match('/^#[0-9a-fA-F]{6}$/', (string) app(SiteSettings::class)->get('brand_color'))) {
-                    $vars[] = '--accent:'.$value; // the admin's own accent colour still wins
-                    $vars[] = '--on-accent:'.self::onAccentHex($value); // readable text on it, per light and dark
-                } elseif ($name === 'font') {
-                    $vars[] = '--member-font:'.self::FONT_STACKS[$value];
-                    $vars[] = '--cx-font:'.self::FONT_STACKS[$value];
-                } else {
-                    foreach (self::PLUGIN_TOKENS[$name] ?? [] as $var) {
-                        $vars[] = $var.':'.$value;
+        $customAccent = preg_match('/^#[0-9a-fA-F]{6}$/', (string) app(SiteSettings::class)->get('brand_color'));
+        foreach (self::SCOPES as $scope) {
+            $plugin = self::plugin($scope);
+            // No overrides are needed on an unchanged, plugin-free installation.
+            if ($plugin === null && self::plugin() === null && self::selection($scope) === 'inherit') {
+                continue;
+            }
+            $shell = match ($scope) {
+                'admin' => ':has(.cx)',
+                'member' => ':has(.mx):not(:has(.mx-public, .site-public))',
+                default => ':has(.mx-public, .site-public)',
+            };
+            $prefix = $scope === 'admin' ? 'cx' : 'mx';
+            foreach (['light', 'dark'] as $mode) {
+                $vars = [];
+                $accent = self::accentHex($scope);
+                $tokens = (array) ($plugin?->manifest['theme']['tokens'][$mode] ?? []);
+                foreach ($tokens as $name => $value) {
+                    if (! Manifest::validToken((string) $name, $value)) {
+                        continue;
+                    }
+                    if ($name === 'accent' && ! $customAccent) {
+                        $accent = $value;
+                    } elseif ($name === 'font') {
+                        $vars[] = ($scope === 'admin' ? '--cx-font:' : '--member-font:').self::FONT_STACKS[$value];
+                    } else {
+                        foreach (self::PLUGIN_TOKENS[$name] ?? [] as $var) {
+                            if (str_starts_with($var, '--'.$prefix.'-')) {
+                                $vars[] = $var.':'.$value;
+                            }
+                        }
                     }
                 }
-            }
-            if ($vars !== []) {
-                // Both saved mode attributes exist on every page. Only the active shell may choose the palette.
-                $css .= 'html:root[data-mx-theme="'.$mode.'"]:has(.mx),html:root[data-cx-theme="'.$mode.'"]:has(.cx){'.implode(';', $vars).'}';
+                $vars[] = '--accent:'.$accent;
+                $vars[] = '--on-accent:'.self::onAccentHex($accent);
+                if ($plugin !== null && $scope !== 'admin') {
+                    $vars = [...$vars, ...self::effectVars($plugin)];
+                }
+                $css .= 'html:root[data-'.$prefix.'-theme="'.$mode.'"]'.$shell.'{'.implode(';', $vars).'}';
             }
         }
 
