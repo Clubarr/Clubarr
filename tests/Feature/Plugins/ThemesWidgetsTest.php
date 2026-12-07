@@ -67,9 +67,12 @@ class ThemesWidgetsTest extends TestCase
 
         $css = (string) Theme::pluginCss();
         foreach (['light', 'dark'] as $mode) {
-            $member = 'html:root[data-mx-theme="'.$mode.'"]:has(.mx)';
+            $member = 'html:root[data-mx-theme="'.$mode.'"]:has(.mx):not(:has(.mx-public, .site-public))';
+            $public = 'html:root[data-mx-theme="'.$mode.'"]:has(.mx-public, .site-public)';
             $admin = 'html:root[data-cx-theme="'.$mode.'"]:has(.cx)';
-            $this->assertStringContainsString($member.','.$admin.'{', $css);
+            $this->assertStringContainsString($member.'{', $css);
+            $this->assertStringContainsString($public.'{', $css);
+            $this->assertStringContainsString($admin.'{', $css);
         }
         $this->assertStringNotContainsString('html:root[data-mx-theme="dark"],', $css);
         $this->assertStringContainsString('--mx-bg:#f4f7f9', $css);
