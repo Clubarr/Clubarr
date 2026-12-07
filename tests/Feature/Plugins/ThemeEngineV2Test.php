@@ -5,6 +5,7 @@ namespace Tests\Feature\Plugins;
 use App\Models\User;
 use App\Plugins\InvalidPlugin;
 use App\Plugins\Manifest;
+use App\Plugins\Marketplace;
 use App\Plugins\PluginManager;
 use App\Services\SiteSettings;
 use App\Services\Theme;
@@ -109,6 +110,42 @@ class ThemeEngineV2Test extends TestCase
         $this->assertFalse(Theme::motionAllowed());
         $this->assertStringNotContainsString('--mx-theme-motion:mx-theme-enter', (string) Theme::pluginCss());
         $this->assertStringNotContainsString('--mx-theme-lift:-4px', (string) Theme::pluginCss());
+    }
+
+    public function test_single_scope_apply_does_not_change_other_selections_or_global_effects(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->installBundled('clubarr/theme-cinema');
+        $settings = app(SiteSettings::class);
+        $settings->set(['theme_admin_plugin' => 'default', 'theme_public_plugin' => 'default', 'theme_motion' => '0']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $payload = ['scope' => 'member', 'id' => $plugin->id, 'version' => $plugin->version];
+        $this->actingAs($admin)->post('/admin/plugins/theme', $payload)->assertSessionHasErrors('theme');
+        $manager->enable($plugin);
+        $this->post('/admin/plugins/theme', array_replace($payload, ['version' => '0.0.1']))->assertSessionHasErrors('theme');
+        $this->post('/admin/plugins/theme', array_replace($payload, ['scope' => 'invalid']))->assertSessionHasErrors('scope');
+        $this->post('/admin/plugins/theme', $payload)->assertSessionHasNoErrors();
+        $this->assertSame($plugin->id, Theme::selection('member'));
+        $this->assertSame('default', Theme::selection('admin'));
+        $this->assertSame('default', Theme::selection('public'));
+        $this->assertSame('0', $settings->get('theme_motion'));
+        $this->post('/admin/plugins/theme', $payload + ['effects' => ['motion' => true], 'intensity' => 'immersive'])->assertSessionHasNoErrors();
+        $this->assertSame('1', $settings->get('theme_motion'));
+        $this->assertSame('immersive', Theme::motionIntensity());
+    }
+
+    public function test_marketplace_preview_uses_bundled_and_installed_manifest_without_installing(): void
+    {
+        $entries = collect(app(\\App\\Plugins\\Marketplace::class)->entries());
+        $cinema = $entries->firstWhere('id', 'clubarr/theme-cinema');
+        $this->assertSame('#11151b', $cinema['versions'][0]['preview']['tokens']['dark']['background']);
+        $this->assertSame('atmospheric', $cinema['versions'][0]['preview']['effects']['motion']);
+        $this->assertNull($cinema['installedPreview']);
+        $this->assertDatabaseMissing('plugins', ['id' => 'clubarr/theme-cinema']);
+        $plugin = app(PluginManager::class)->installBundled('clubarr/theme-cinema');
+        $cinema = collect(app(\\App\\Plugins\\Marketplace::class)->entries())->firstWhere('id', $plugin->id);
+        $this->assertSame('disabled', $cinema['installedState']);
+        $this->assertSame($cinema['versions'][0]['preview'], $cinema['installedPreview']);
     }
 
     public function test_effect_values_are_presets_not_css_or_code(): void
