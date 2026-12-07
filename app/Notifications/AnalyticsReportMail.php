@@ -33,7 +33,7 @@ class AnalyticsReportMail extends Notification
             ->line($line(__('Active members'), $s['members']['current']['active']))
             ->line($line(__('New members'), $s['members']['current']['new'], $s['members']['previous']['new']))
             ->line($line(__('Requests'), $s['requests']['current']['requests'], $s['requests']['current']['previous']))
-            ->line($line(__('Workflow runs'), $s['automation']['current']['runs'], $s['automation']['previous']['runs']))
+            ->when(isset($s['automation']), fn (MailMessage $m) => $m->line($line(__('Workflow runs'), $s['automation']['current']['runs'], $s['automation']['previous']['runs'])))
             ->line(__('The whole report is attached.'))
             ->attachData($csv, 'clubarr-report-'.substr($this->report['generatedAt'], 0, 10).'.csv', ['mime' => 'text/csv']);
     }

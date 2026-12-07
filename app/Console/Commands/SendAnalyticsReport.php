@@ -22,11 +22,11 @@ class SendAnalyticsReport extends Command
         if ($period === null || $recipients->isEmpty() || $settings->get('mail_enabled') !== '1') {
             return self::SUCCESS;
         }
-        $report = $reports->build($period);
-        $csv = $reports->csv($report);
         foreach ($recipients as $admin) {
             try {
-                $admin->notify(new AnalyticsReportMail($report, $csv));
+                // Built per recipient: each gets only what their role may see.
+                $report = $reports->build($period, $admin);
+                $admin->notify(new AnalyticsReportMail($report, $reports->csv($report)));
             } catch (Throwable $e) {
                 report($e);
             }

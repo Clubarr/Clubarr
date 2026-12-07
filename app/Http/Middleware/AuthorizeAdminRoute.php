@@ -65,6 +65,7 @@ final class AuthorizeAdminRoute
         'analytics.servers' => Permission::SYSTEM,
         'analytics.members.show' => Permission::MEMBERS_VIEW,
         'analytics.members.forget' => Permission::MEMBERS_MANAGE,
+        'analytics.automation' => Permission::AUTOMATION,
         'analytics' => Permission::STATISTICS,
         'analytics.*' => Permission::STATISTICS,
         'alert-center.rules' => Permission::SETTINGS,

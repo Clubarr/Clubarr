@@ -87,6 +87,9 @@ class InsightsTest extends TestCase
         $this->get('/admin/analytics/live')->assertForbidden();
         $this->get('/admin/analytics/servers')->assertForbidden();
         $this->get('/admin/alert-center')->assertForbidden();
+        $this->get('/admin/analytics/automation')->assertForbidden(); // workflows are automation.manage
+        $sections = array_keys(app(Reports::class)->build(Period::of('7d'), User::where('email', 'mod@example.com')->sole())['sections']);
+        $this->assertSame(['streaming', 'members', 'requests'], $sections, 'no server, integration, alert or automation details without those permissions');
 
         $this->as($this->staff(AdminRole::OPERATOR, 'op@example.com'));
         $this->studio('/admin/analytics/live', 'AdminLiveActivity');

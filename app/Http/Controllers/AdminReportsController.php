@@ -37,7 +37,7 @@ final class AdminReportsController
 
         return Inertia::render('AdminReports', $layout + [
             'period' => $period->toArray(), 'ranges' => Period::RANGES,
-            'report' => Inertia::defer(fn () => $reports->build($period)),
+            'report' => Inertia::defer(fn () => $reports->build($period, $admin)),
             'schedule' => (string) app(SiteSettings::class)->get('report_schedule'),
             'subscribed' => Reports::recipients()->contains('id', $admin->id),
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
@@ -47,7 +47,7 @@ final class AdminReportsController
     public function export(Request $request, Reports $reports): StreamedResponse
     {
         $format = $request->query('format') === 'json' ? 'json' : 'csv';
-        $report = $reports->build(Period::fromRequest($request));
+        $report = $reports->build(Period::fromRequest($request), $request->user());
         Audit::log('report.exported', null, ['format' => $format, 'days' => $report['period']['days']]);
         $name = 'clubarr-report-'.now()->format('Y-m-d').'.'.$format;
         if ($format === 'json') {

@@ -42,7 +42,7 @@ final class AdminAnalyticsController
             'analyticsMembers' => route('filament.admin.studio.analytics.members'),
             'analyticsServers' => $can(Permission::SYSTEM) ? route('filament.admin.studio.analytics.servers') : null,
             'analyticsRequests' => route('filament.admin.studio.analytics.requests'),
-            'analyticsAutomation' => route('filament.admin.studio.analytics.automation'),
+            'analyticsAutomation' => $can(Permission::AUTOMATION) ? route('filament.admin.studio.analytics.automation') : null,
             'alertCenter' => $can(Permission::SYSTEM) ? route('filament.admin.studio.alert-center') : null,
             'reports' => route('filament.admin.studio.reports'),
         ]);
