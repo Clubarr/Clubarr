@@ -9,6 +9,7 @@
     --at-shine: 3600ms;
     --at-shine-alpha: .16;
     --at-light: var(--mx-accent, var(--accent));
+    --at-glow: var(--mx-theme-glow, 0%);
 }
 .mx[data-atmosphere="subtle"] {
     --at-enter: 280ms;
@@ -17,6 +18,7 @@
     --at-drift: 3800ms;
     --at-shine: 2800ms;
     --at-shine-alpha: .08;
+    --at-glow: calc(var(--mx-theme-glow, 0%) * .65);
 }
 .mx[data-atmosphere="immersive"] {
     --at-enter: 620ms;
@@ -25,6 +27,7 @@
     --at-drift: 4800ms;
     --at-shine: 4200ms;
     --at-shine-alpha: .24;
+    --at-glow: calc(var(--mx-theme-glow, 0%) * 1.4);
 }
 @keyframes mx-atmosphere-drift {
     from { background-position: 0% 0; }
@@ -51,9 +54,10 @@
     from { background-position: 180% 0; }
     to { background-position: -180% 0; }
 }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+/* Do not require forced-colors:none: older Safari does not implement that media feature. */
+@media (prefers-reduced-motion: no-preference) {
     .mx[data-atmosphere] {
-        background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--at-light) var(--mx-theme-glow, 0%), transparent), transparent 60%);
+        background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--at-light) var(--at-glow), transparent), transparent 60%);
         background-size: 180% min(54rem, 110vh);
         background-position: 50% 0;
         background-repeat: no-repeat;
@@ -105,5 +109,10 @@
         animation: mx-atmosphere-load 1450ms linear 3;
     }
     .mx[data-atmosphere] :is(.mx-head, .home-top, .mx-section, .home-card, .mx-server, .mx-public-card, .hero):focus-within { animation: none; }
+}
+@media (forced-colors: active) {
+    .mx[data-atmosphere], .mx[data-atmosphere] *, .mx[data-atmosphere] *::after { animation: none !important; transition: none !important; }
+    .mx[data-atmosphere] { background-image: none; }
+    .mx[data-atmosphere] .mx-ticket::after { display: none; }
 }
 .mx[data-theme-motion="off"] :is(.mx-skel-line, .mx-skel-poster) { animation: none; }
