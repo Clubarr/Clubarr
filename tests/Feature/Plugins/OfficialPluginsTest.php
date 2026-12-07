@@ -15,6 +15,7 @@ use App\Plugins\Manifest;
 use App\Plugins\PluginManager;
 use App\Services\Audit;
 use App\Services\SiteSettings;
+use App\Services\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -60,6 +61,34 @@ class OfficialPluginsTest extends TestCase
             $plugin = $this->on($manifest->id());
             $this->assertSame(['enabled', true], [$plugin->state, $plugin->verified], $manifest->id().' (shipped plugins count as verified)');
         }
+    }
+
+    public function test_cinema_is_an_optional_member_theme_that_preserves_the_admin_theme(): void
+    {
+        $nordic = $this->on('clubarr/theme-nordic');
+        $cinema = $this->on('clubarr/theme-cinema');
+        app(SiteSettings::class)->set(['theme_plugin' => $nordic->id]);
+        $this->assertSame($nordic->id, Theme::plugin('member')?->id);
+        $this->actingAs($this->admin)->post('/admin/plugins/theme', ['selections' => [
+            'admin' => $nordic->id, 'member' => $cinema->id, 'public' => 'inherit',
+        ]])->assertSessionHasNoErrors();
+
+        $this->assertSame($nordic->id, Theme::plugin('admin')?->id);
+        $this->assertSame($cinema->id, Theme::plugin('member')?->id);
+        $this->assertSame($cinema->id, Theme::plugin('public')?->id);
+        $this->assertSame(2, Theme::engine('member'));
+        $css = (string) Theme::pluginCss();
+        $this->assertStringContainsString('--cx-bg:#0d161d', $css);
+        $this->assertStringContainsString('--mx-bg:#11151b', $css);
+        $this->assertStringContainsString('--mx-bg:#f5f2ed', $css);
+        $this->assertStringNotContainsString('--cx-bg:#11151b', $css);
+        $this->assertStringContainsString('--mx-theme-glow:18%', $css);
+        $this->assertStringContainsString('--mx-theme-motion:mx-theme-enter', $css);
+        $this->assertStringContainsString('--mx-theme-lift:-4px', $css);
+        $this->assertStringNotContainsString('--mx-theme-glass-filter:blur', $css);
+
+        app(SiteSettings::class)->set(['animations' => '0']);
+        $this->assertStringNotContainsString('--mx-theme-motion:mx-theme-enter', (string) Theme::pluginCss());
     }
 
     public function test_prometheus_metrics_need_a_key_with_the_metrics_scope(): void
