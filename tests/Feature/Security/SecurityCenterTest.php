@@ -11,11 +11,13 @@ use App\Models\MediaServer;
 use App\Models\MemberDevice;
 use App\Models\PlaySession;
 use App\Models\SecurityEvent;
+use App\Models\StaffRole;
 use App\Models\User;
 use App\Security\Enforcer;
 use App\Services\LoginGuard;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
+use App\Support\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -60,6 +62,17 @@ class SecurityCenterTest extends TestCase
         $this->flushSession();
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->admin)->studio('/admin/security', 'AdminSecurity')->assertJsonPath('props.kpis.openEvents', 0);
+    }
+
+    public function test_staff_given_the_permission_in_a_custom_role_cant_handle_admins(): void
+    {
+        $role = StaffRole::query()->create(['name' => 'Security desk', 'permissions' => [Permission::SECURITY]]);
+        $desk = User::create(['name' => 'Desk', 'email' => 'desk@example.com', 'password' => 'Staff-pass-1234']);
+        $desk->forceFill(['is_admin' => true, 'admin_role' => $role->key])->save();
+        $this->actingAs($desk)->get('/admin/security/members/'.$this->anna->id)->assertOk();
+        $this->get('/admin/security/members/'.$this->admin->id)->assertNotFound();
+        $this->post('/admin/security/members/'.$this->admin->id.'/sign-out')->assertNotFound();
+        $this->get('/admin/security/members/'.$this->admin->id.'/export')->assertNotFound();
     }
 
     public function test_ips_are_masked_unless_revealed_and_revealing_is_audited(): void

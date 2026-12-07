@@ -18,6 +18,7 @@ use App\Security\SharingDetector;
 use App\Services\Audit;
 use App\Services\MemberAdmin;
 use App\Services\SiteSettings;
+use App\Support\AdminRole;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -82,6 +83,7 @@ final class AdminSecurityController
     /** One member: the rules that apply, risk, devices, sessions and history. IPs masked unless revealed (audited). */
     public function member(Request $request, User $member, PolicyEngine $engine): Response
     {
+        $this->mayHandle($request, $member);
         $reveal = $request->boolean('reveal');
         if ($reveal) {
             Audit::log('security.ip_revealed', $member);
@@ -149,6 +151,7 @@ final class AdminSecurityController
 
     public function device(Request $request, MemberDevice $device, string $op): RedirectResponse
     {
+        $this->mayHandle($request, $device->user);
         abort_unless(in_array($op, ['trust', 'untrust', 'block', 'unblock', 'forget'], true), 404);
         if ($op === 'forget') {
             $device->delete();
@@ -164,6 +167,7 @@ final class AdminSecurityController
 
     public function endSession(Request $request, User $member): RedirectResponse
     {
+        $this->mayHandle($request, $member);
         $hash = $request->validate(['id' => ['required', 'string', 'size:64']])['id'];
         SecurityCenter::endWebSession($member, $hash);
         Audit::log('security.session_ended', $member);
@@ -171,8 +175,9 @@ final class AdminSecurityController
         return back()->with('success', __('Signed out on that browser.'));
     }
 
-    public function signOutEverywhere(User $member): RedirectResponse
+    public function signOutEverywhere(Request $request, User $member): RedirectResponse
     {
+        $this->mayHandle($request, $member);
         DB::table('sessions')->where('user_id', $member->id)->delete();
         $member->forceFill(['remember_token' => null])->save();
         KnownDevice::query()->where('user_id', $member->id)->delete();
@@ -181,16 +186,18 @@ final class AdminSecurityController
         return back()->with('success', __(':name is signed out everywhere.', ['name' => $member->name]));
     }
 
-    public function export(User $member): JsonResponse
+    public function export(Request $request, User $member): JsonResponse
     {
+        $this->mayHandle($request, $member);
         Audit::log('security.data_exported', $member, ['by' => 'admin']);
 
         return response()->json(PersonalData::export($member), 200, ['Content-Disposition' => 'attachment; filename="clubarr-data-'.$member->id.'.json"'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /** Forgets the member's security data: devices, IPs and locations of plays, security events and enforcement history. */
-    public function forget(User $member): RedirectResponse
+    public function forget(Request $request, User $member): RedirectResponse
     {
+        $this->mayHandle($request, $member);
         PersonalData::forgetSecurityData($member);
         Audit::log('security.data_forgotten', $member);
 
@@ -225,6 +232,12 @@ final class AdminSecurityController
         Audit::log('security.settings_saved', null, ['auto_sanctions' => $d['autoSanctions'], 'geo' => $d['geo'], 'changed_sanctions' => $before !== ($d['autoSanctions'] ? '1' : '0')]);
 
         return back()->with('success', __('Security settings saved.'));
+    }
+
+    /** Staff given security.manage in a custom role handle members, not admins: only full admins handle other admins. */
+    private function mayHandle(Request $request, ?User $member): void
+    {
+        abort_if($member === null || ($member->is_admin && ! AdminRole::full($request->user())), 404);
     }
 
     /** @return array<string, ?string> */
