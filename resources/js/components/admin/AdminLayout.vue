@@ -1,9 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import {
-    Activity, ArrowDownLeft, ChartColumn, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, Gauge, Inbox, KeyRound, ListChecks, ListTodo,
-    LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Search, Server, Settings, ShieldCheck, Sparkles, Sun, Ticket, UserRound, Users, X,
-} from 'lucide-vue-next';
+import { Activity, ArrowDownLeft, ChartColumn, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, Gauge, Inbox, KeyRound, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Search, Server, Settings, ShieldCheck, Sparkles, Sun, Ticket, UserRound, Users, Workflow, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { initials } from '../../support/format.js';
 import { readTheme, toggleTheme } from '../../support/theme.js';
@@ -36,6 +33,7 @@ const groups = computed(() => {
         { group: 'System', items: [
             { key: 'system', label: 'System health', icon: Activity, url: u.system },
             { key: 'jobs', label: 'Jobs & queues', icon: ListTodo, url: u.jobs },
+            { key: 'workflows', label: 'Automation', icon: Workflow, url: u.workflows },
             { key: 'backups', label: 'Backups', icon: DatabaseBackup, url: u.backups },
             { key: 'audit', label: 'Audit log', icon: ListChecks, url: u.audit },
             { key: 'settings', label: 'Settings', icon: Settings, url: u.settings },
