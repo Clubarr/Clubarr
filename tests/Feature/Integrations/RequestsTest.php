@@ -127,7 +127,8 @@ class RequestsTest extends TestCase
             ->assertJsonPath('props.remaining', 2);
         $this->get('/requests?search=Matrix', $headers + [
             'X-Inertia-Partial-Component' => 'MemberRequests', 'X-Inertia-Partial-Data' => 'catalog',
-        ])->assertOk()->assertJsonPath('props.catalog.results.0.title', 'The Matrix');
+        ])->assertOk()->assertJsonPath('props.catalog.results.0.title', 'The Matrix')
+            ->assertJsonPath('props.catalog.results.0.idKind', 'tmdb');
 
         $this->post('/requests', ['type' => 'movie', 'tmdb' => 603, 'search' => 'Matrix'])
             ->assertRedirect('/requests?search=Matrix')
@@ -156,6 +157,7 @@ class RequestsTest extends TestCase
         $history = app(Requests::class)->recent($this->anna);
 
         $this->assertCount(1, $history);
+        $this->assertSame('tmdb', $history[0]['idKind']);
         $this->assertSame(['movie', 603, 'The Matrix', 'unknown', true], [$history[0]['type'], $history[0]['tmdb'], $history[0]['title'], $history[0]['status'], $history[0]['stale']]);
     }
 }
