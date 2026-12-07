@@ -92,7 +92,7 @@ class MemberDashboard
         return $warnings;
     }
 
-    /** @return array{hours7: float, hours30: float, plays30: int, top: ?string}|null watch time, when a watch source is set up */
+    /** @return array{hours7: float, hours30: float, minutes7: int, minutes30: int, plays30: int, top: ?string}|null watch time, when a watch source is set up */
     public function stats(User $member): ?array
     {
         return $this->quietly(fn () => $this->history->stats($member));

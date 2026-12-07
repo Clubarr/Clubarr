@@ -138,7 +138,7 @@ class MemberHistory
         return $summary;
     }
 
-    /** @return array{hours7: float, hours30: float, plays30: int, top: ?string}|null */
+    /** @return array{hours7: float, hours30: float, minutes7: int, minutes30: int, plays30: int, top: ?string}|null */
     public function stats(User $user): ?array
     {
         if (! $this->available($user)) {
@@ -161,7 +161,7 @@ class MemberHistory
             }
         }
 
-        return ['hours7' => round($hours7, 1), 'hours30' => round($hours30, 1), 'plays30' => $plays30,
+        return ['hours7' => round($hours7, 1), 'hours30' => round($hours30, 1), 'minutes7' => (int) round($hours7 * 60), 'minutes30' => (int) round($hours30 * 60), 'plays30' => $plays30,
             'top' => Watching::summarize($plays, 365)['titles'][0]['title'] ?? null];
     }
 
