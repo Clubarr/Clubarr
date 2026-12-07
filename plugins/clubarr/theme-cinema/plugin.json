@@ -1,0 +1,50 @@
+{
+    "id": "clubarr/theme-cinema",
+    "name": "Cinema",
+    "version": "1.0.0",
+    "type": "theme",
+    "description": "A restrained cinema-club look: charcoal, soft amber, warm ivory in light mode, spacious poster rows and subtle motion. Built on Theme Engine V2.",
+    "author": "Clubarr",
+    "license": "MIT",
+    "clubarr": ">=0.35",
+    "sdk": "1",
+    "theme": {
+        "base": "classic",
+        "engine": 2,
+        "tokens": {
+            "light": {
+                "accent": "#855122",
+                "accent-text": "#744419",
+                "background": "#f5f2ed",
+                "surface": "#ffffff",
+                "raised": "#ebe5dd",
+                "text": "#24211e",
+                "muted": "#59534d",
+                "line": "#d8cfc4",
+                "radius": "12px",
+                "font": "system"
+            },
+            "dark": {
+                "accent": "#d7b17b",
+                "accent-text": "#e7c89c",
+                "background": "#11151b",
+                "surface": "#1b2028",
+                "raised": "#252c35",
+                "text": "#f4f0e9",
+                "muted": "#b7b1a8",
+                "line": "#353e49",
+                "radius": "12px",
+                "font": "system"
+            }
+        },
+        "effects": {
+            "glow": "soft",
+            "glass": "off",
+            "motion": "subtle",
+            "posters": "lift",
+            "hero": "cinematic",
+            "navigation": "classic",
+            "layout": "wide"
+        }
+    }
+}
