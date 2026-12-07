@@ -228,8 +228,10 @@ final class Enforcer
         }
         try {
             $admin = app(MemberAdmin::class);
+            // Our own disable entry: the first after this point (MemberAdmin writes it before the slow server calls), never a later admin's.
+            $before = (int) AuditLog::query()->max('id');
             $failed = $user->disabled_at === null ? $admin->disable($user) : [];
-            $ownDisable = AuditLog::query()->where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)->where('action', 'member.disabled')->max('id');
+            $ownDisable = AuditLog::query()->where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)->where('action', 'member.disabled')->where('id', '>', $before)->min('id');
             if ($action === 'revoke') {
                 $user->forceFill(['access_expires_at' => $now])->save();
             }
