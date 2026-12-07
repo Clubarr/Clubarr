@@ -21,3 +21,15 @@ test('applying a scope never changes global effects unless explicitly requested'
     assert.deepEqual(applyPayload('clubarr/theme-cinema', '1.1.0', 'public', opts, true), { id: 'clubarr/theme-cinema', version: '1.1.0', scope: 'public', effects: { glow: true, glass: true, motion: false, posters: true }, intensity: 'immersive' });
     assert.deepEqual(applyPayload('clubarr/theme-cinema', '1.1.0', 'admin', opts, true), { id: 'clubarr/theme-cinema', version: '1.1.0', scope: 'admin' });
 });
+
+import ThemePreview from '../../resources/js/components/admin/ThemePreview.vue';
+import { render } from './stubs.mjs';
+
+test('gallery renders an isolated illustrative sample without a member or admin shell', async () => {
+    const html = await render(ThemePreview, { theme: { engine: 2, tokens: { dark: { background: '#11151b' } }, effects: { motion: 'atmospheric' } }, name: 'Cinema', id: 'clubarr/theme-cinema', version: '1.1.0', enabled: false, compatible: true, settings: {}, applyUrl: '/admin/plugins/theme' });
+    assert.match(html, /Illustrative preview, not a live page/);
+    assert.match(html, /--tp-bg:#11151b/);
+    assert.match(html, /disabled[^>]*>Apply theme/);
+    assert.doesNotMatch(html, /class="mx(?: |")/);
+    assert.doesNotMatch(html, /class="cx(?: |")/);
+});
