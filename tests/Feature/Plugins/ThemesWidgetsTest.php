@@ -58,6 +58,24 @@ class ThemesWidgetsTest extends TestCase
         $this->assertStringNotContainsString('clubarr-theme-plugin', $this->get('/admin')->getContent());
     }
 
+    public function test_theme_plugin_modes_are_scoped_to_the_active_layout(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->theme(), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_plugin' => $plugin->id]);
+
+        $css = (string) Theme::pluginCss();
+        foreach (['light', 'dark'] as $mode) {
+            $member = 'html:root[data-mx-theme="'.$mode.'"]:has(.mx)';
+            $admin = 'html:root[data-cx-theme="'.$mode.'"]:has(.cx)';
+            $this->assertStringContainsString($member.','.$admin.'{', $css);
+        }
+        $this->assertStringNotContainsString('html:root[data-mx-theme="dark"],', $css);
+        $this->assertStringContainsString('--mx-bg:#f4f7f9', $css);
+        $this->assertStringContainsString('--mx-bg:#0e1720', $css);
+    }
+
     public function test_a_theme_can_only_set_allowed_tokens_with_safe_values(): void
     {
         foreach ([['light' => ['background' => 'red;}body{display:none']], ['light' => ['position' => '#000000']], ['light' => ['font' => 'Comic Sans']]] as $tokens) {
