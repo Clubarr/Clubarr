@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Automation\Capabilities;
 use App\Automation\Graph;
 use App\Automation\Nodes\Triggers\EventTrigger;
-use App\Automation\Nodes\Triggers\ScheduleTrigger;
 use App\Automation\Registry;
 use App\Automation\Runs;
 use App\Automation\Templates;
+use App\Automation\Upcoming;
 use App\Automation\Workflows;
 use App\Jobs\RunWorkflow;
 use App\Models\Invitation;
@@ -81,7 +81,7 @@ final class AdminWorkflowsController
                     'lastRunAt' => $w->getAttribute('last_run_at') ? Carbon::parse($w->getAttribute('last_run_at'))->toIso8601String() : null,
                     'url' => route('filament.admin.studio.workflows.edit', $w)]),
             'runs' => $runs->through(fn (WorkflowRun $run) => $this->runRow($run)),
-            'upcoming' => $this->upcoming(),
+            'upcoming' => app(Upcoming::class)->list(),
             'integrations' => MediaServer::query()->orderBy('name')->get(['id', 'name', 'type', 'is_enabled', 'last_error', 'last_checked_at', 'url', 'api_key', 'settings'])
                 ->map(fn (MediaServer $s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type->value, 'status' => ! $s->is_enabled ? 'off' : ($s->last_error === null ? 'ok' : 'fail'),
                     'checkedAt' => $s->last_checked_at?->toIso8601String(), 'capabilities' => array_map(fn ($c) => Capabilities::LABELS[$c] ?? $c, Capabilities::for($s))]),
@@ -412,26 +412,6 @@ final class AdminWorkflowsController
             'schedule' => 'On a schedule', 'window' => 'Around a membership\'s end', 'manual' => 'When an admin runs it',
             default => 'No trigger yet',
         };
-    }
-
-    /** @return list<array<string, mixed>> next schedule slots and runs waiting to go on */
-    private function upcoming(): array
-    {
-        $now = now();
-        $items = [];
-        foreach (Workflow::query()->where('enabled', true)->where('trigger_type', 'schedule')->with('activeVersion')->get() as $workflow) {
-            $trigger = Graph::from($workflow->activeVersion->graph ?? [])->trigger($this->registry);
-            $type = $trigger === null ? null : $this->registry->get($trigger['type']);
-            if ($type instanceof ScheduleTrigger && ($next = $type->next($trigger['config'], $now)) !== null) {
-                $items[] = ['kind' => 'schedule', 'workflow' => $workflow->name, 'at' => $next->toIso8601String(), 'url' => route('filament.admin.studio.workflows.edit', $workflow)];
-            }
-        }
-        foreach (WorkflowRun::query()->with('workflow:id,name')->where('status', WorkflowRun::WAITING)->orderBy('resume_at')->limit(15)->get() as $run) {
-            $items[] = ['kind' => 'resume', 'workflow' => $run->workflow->name, 'at' => $run->resume_at?->toIso8601String(), 'url' => route('filament.admin.studio.workflows.runs.show', $run)];
-        }
-        usort($items, fn ($a, $b) => strcmp((string) $a['at'], (string) $b['at']));
-
-        return array_slice($items, 0, 15);
     }
 
     /** @return array<string, mixed> what the builder's fields can choose from (never a secret) */

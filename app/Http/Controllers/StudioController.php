@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Analytics\MemberAnalytics;
+use App\Analytics\Period;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Integrations\Discord;
@@ -135,6 +137,9 @@ class StudioController
         $type = $types->has($type) ? $type : null;
 
         return Inertia::render('MemberStats', StudioLayout::for($member, 'stats') + [
+            // What Clubarr stored itself (Phase 6), the member's own plays only.
+            'stored' => Inertia::defer(fn () => array_intersect_key(app(MemberAnalytics::class)->member($member, Period::of('30d')), array_flip(['totals', 'recent', 'devices', 'titles', 'heatmap']))),
+            'forgetHistoryUrl' => route('filament.app.profile.history.forget'),
             'available' => $available,
             'serverOptions' => $types->values(),
             'selectedServer' => $type,

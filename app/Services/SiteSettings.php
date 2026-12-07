@@ -122,7 +122,7 @@ class SiteSettings
         'automation_concurrency' => '4', 'automation_sweep_limit' => '10',
         'analytics_interval' => '60', 'retention_activity_days' => '365', 'retention_samples_days' => '30', 'retention_daily_days' => '1095',
         'retention_alerts_days' => '180', 'alert_rules' => null, 'alerts_min_severity' => 'warning',
-        'report_schedule' => 'off',
+        'report_schedule' => 'off', 'report_recipients' => null,
         'retention_invitations_days' => '90',
         'retention_requests_days' => '180',
         // The member mails' words (see MailTexts); empty: Clubarr's own.

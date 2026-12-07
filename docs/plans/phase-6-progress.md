@@ -12,11 +12,13 @@
 
 - [x] M2 monitoring and alerts: checks record `response_ms` and `error` (version already in `media_servers.settings`); `alerts` table (`2027_03_01_000200`), `Monitor` (8 rules with thresholds/severity/cooldown in setting `alert_rules`, fingerprint dedup, count, auto-resolve, cooldown), `clubarr:monitor` every minute, audit `alert.opened/resolved` → AdminAlerts `alerts` (min severity `alerts_min_severity`) and workflow triggers; alerts retention 180 days. `MonitorTest` (6).
 
+- [x] M3 analytics and reports: `app/Analytics/{Period,Sql,MediaAnalytics,MemberAnalytics,RequestAnalytics,AutomationAnalytics,ServerHealth,Reports}`, `Automation\Upcoming` (shared with the workflow dashboard), controllers `AdminAnalyticsController` (overview, live page + JSON from the cache only, members + profile, forget history, servers, requests, automation, poster proxy raster-only), `AdminAlertCenterController` (list, acknowledge, rules), `AdminReportsController` (view, CSV with formula protection / JSON, per-admin subscription, schedule) + `clubarr:send-report` daily 07:15 + `AnalyticsReportMail`; member `/profile/history/forget` and `stored` prop on `/my-stats`; route permissions; nav URLs. `/admin/stats` kept. `InsightsTest` (11), incl. 20 000 plays under 40 queries.
+
 ## In progress
-- [ ] M3 analytics services, controllers, reports.
+- [ ] M4 UI.
 
 ## Remaining
-M4 UI, M5 delivery.
+M5 delivery.
 
 ## Test results
 | When | What | Result |
@@ -24,9 +26,10 @@ M4 UI, M5 delivery.
 | Baseline | full suite, build | 472 passed |
 | M1 | full suite, Pint, Larastan | 479 passed; clean |
 | M2 | full suite, Pint, Larastan | 485 passed; clean |
+| M3 | full suite, Pint, Larastan | 496 passed; clean |
 
 ## Known problems / blockers
 - Silo has no sessions API known to Clubarr: no live sessions for Silo (shown as not available).
 
 ## Next step
-M3: `app/Analytics/{MediaAnalytics,MemberAnalytics,RequestAnalytics,AutomationAnalytics,ServerHealth,Reports}`, `AdminAnalyticsController` (overview/media, live JSON+page, members + profile, servers, requests, automation), `AdminAlertsController` (list, ack, rules), `AdminReportsController` (view, CSV/JSON, schedule) + scheduled report mail, poster route, member history deletion, `/my-stats` own plays, permissions map, `/admin/stats` redirect. Tests.
+M4: `npm i echarts`; pages AdminAnalytics, AdminLiveActivity, AdminMemberAnalytics, AdminMemberActivity, AdminServerHealth, AdminRequestAnalytics, AdminAutomationAnalytics, AdminAlertCenter, AdminReports; MemberStats `stored` section + forget button; AdminLayout nav "Insights" group (urls analytics, live, analyticsServers, alertCenter, reports); Danish; Playwright.
