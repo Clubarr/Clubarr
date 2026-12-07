@@ -47,11 +47,12 @@ addresses they trust under **Plugins → Marketplace → Sources**.
 
 ## Checks Clubarr makes
 
-- Addresses must be https on a public host: local names, private and
-  reserved IP ranges, and addresses with credentials are refused, also after
-  a redirect. The index may be at most 2 MB and is cached for an hour
+- Addresses must be https on a public host: local names, private,
+  reserved and CGNAT IPv4 ranges, local IPv6 ranges and addresses with
+  credentials are refused, also after a redirect. Clubarr connects to the
+  exact address it checked. The index may be at most 2 MB and is cached for an hour
   (**Check again** clears it).
-- A download must match the index's `sha256`, or nothing is installed. It
+- Downloads stop as soon as they pass the size limit. A download must match the index's `sha256`, or nothing is installed. It
   then goes through the same package checks as an upload (see README.md).
 - **Verified** means the `signature` is valid for a publisher key the admin
   trusts (Sources → Trusted publisher keys, or `CLUBARR_PLUGIN_KEYS`).
@@ -76,6 +77,6 @@ php -r 'echo base64_encode(sodium_crypto_sign_detached($argv[1], base64_decode($
 
 ## Known limit
 
-The host's address is checked before Clubarr connects; a DNS answer that
-changes between the check and the connection (DNS rebinding) is not caught.
-Only add registries you trust.
+The first address is pinned to the IP that was checked. A redirect's target
+is checked but not pinned, so DNS rebinding on a redirect target is not
+caught. Only add registries you trust.

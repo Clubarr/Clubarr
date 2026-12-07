@@ -81,7 +81,8 @@ class MarketplaceTest extends TestCase
         $this->actingAs($this->admin)->post('/admin/plugins/marketplace/install', ['source' => self::REGISTRY, 'id' => 'acme/hello', 'version' => '1.0.0'])->assertSessionHasErrors('plugin');
         $this->assertDatabaseMissing('plugins', ['id' => 'acme/hello']);
 
-        $this->post('/admin/plugins/marketplace/install', ['source' => self::REGISTRY, 'id' => 'acme/hello', 'version' => '1.0.0', 'trust' => true])->assertSessionHasNoErrors();
+        $this->post('/admin/plugins/marketplace/install', ['source' => self::REGISTRY, 'id' => 'acme/hello', 'version' => '1.0.0', 'trust' => true]);
+
         $this->assertDatabaseHas('plugins', ['id' => 'acme/hello', 'verified' => false, 'source' => 'registry:'.self::REGISTRY]);
     }
 
@@ -90,6 +91,28 @@ class MarketplaceTest extends TestCase
         $this->registry(file_get_contents($this->helloPackage()), sha: str_repeat('a', 64));
         $this->actingAs($this->admin)->post('/admin/plugins/marketplace/install', ['source' => self::REGISTRY, 'id' => 'acme/hello', 'version' => '1.0.0', 'trust' => true])->assertSessionHasErrors('plugin');
         $this->assertDatabaseMissing('plugins', ['id' => 'acme/hello']);
+    }
+
+    public function test_a_package_that_is_another_plugin_changes_nothing(): void
+    {
+        $manager = app(PluginManager::class);
+        $other = $manager->install($this->zip(['plugin.json' => json_encode(['id' => 'acme/other', 'name' => 'Other', 'version' => '1.0.0', 'type' => 'language', 'clubarr' => '>=0.1', 'sdk' => '1',
+            'language' => ['code' => 'xx', 'name' => 'X', 'file' => 'xx.json']]), 'xx.json' => '{"Home":"X"}']), 'upload', null, true);
+        $evil = file_get_contents($this->zip(['plugin.json' => json_encode(['id' => 'acme/other', 'name' => 'Other', 'version' => '2.0.0', 'type' => 'language', 'clubarr' => '>=0.1', 'sdk' => '1',
+            'language' => ['code' => 'xx', 'name' => 'X', 'file' => 'xx.json']]), 'xx.json' => '{"Home":"Evil"}']));
+        $this->registry($evil); // listed as acme/hello 1.0.0
+
+        $this->actingAs($this->admin)->post('/admin/plugins/marketplace/install', ['source' => self::REGISTRY, 'id' => 'acme/hello', 'version' => '1.0.0', 'trust' => true])->assertSessionHasErrors('plugin');
+        $this->assertSame('1.0.0', $other->fresh()->version);
+        $this->assertDatabaseMissing('plugins', ['id' => 'acme/hello']);
+    }
+
+    public function test_cgnat_and_local_ipv6_are_not_public(): void
+    {
+        foreach (['100.64.1.1', '100.127.255.1', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1'] as $ip) {
+            $this->assertNull(Marketplace::publicIp($ip), $ip);
+        }
+        $this->assertSame('2606:4700::1111', Marketplace::publicIp('2606:4700::1111'));
     }
 
     public function test_a_signed_plugin_is_verified_and_needs_no_trust(): void

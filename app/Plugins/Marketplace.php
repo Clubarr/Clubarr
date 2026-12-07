@@ -42,17 +42,44 @@ final class Marketplace
         if (in_array(strtolower($host), ['localhost'], true) || str_ends_with(strtolower($host), '.local') || str_ends_with(strtolower($host), '.internal')) {
             return false;
         }
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+
+        return self::publicIp($host) !== null;
+    }
+
+    /** The host's address when every address it has (A and AAAA) is public; null otherwise. */
+    public static function publicIp(string $host): ?string
+    {
+        $host = trim($host, '[]');
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            $ips = [$host];
+        } else {
+            $ips = array_merge(gethostbynamel($host) ?: [], array_column(@dns_get_record($host, DNS_AAAA) ?: [], 'ipv6'));
+        }
         if ($ips === []) {
-            return false;
+            return null;
         }
         foreach ($ips as $ip) {
-            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return false;
+            $cgnat = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && (ip2long($ip) & 0xFFC00000) === (ip2long('100.64.0.0') & 0xFFC00000);
+            $v6local = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) && preg_match('/^(::1?$|f[cd]|fe[89ab]|::ffff:)/i', $ip);
+            if ($cgnat || $v6local || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                return null;
             }
         }
 
-        return true;
+        return $ips[0];
+    }
+
+    /** @return array<string, mixed> Guzzle options that connect only to the address that was checked (no DNS rebinding in between) */
+    private static function pinned(string $url): array
+    {
+        $parts = parse_url($url);
+        $host = trim((string) ($parts['host'] ?? ''), '[]');
+        $ip = self::publicIp($host);
+        if ($ip === null) {
+            throw new InvalidPlugin([__('Only public https addresses can be used.')]);
+        }
+
+        return filter_var($host, FILTER_VALIDATE_IP) ? [] : ['curl' => [CURLOPT_RESOLVE => [$host.':'.($parts['port'] ?? 443).':'.(str_contains($ip, ':') ? '['.$ip.']' : $ip)]]];
     }
 
     /**
@@ -96,7 +123,7 @@ final class Marketplace
                 if (! self::allowedUrl($url)) {
                     throw new \RuntimeException(__('Only public https addresses can be registries.'));
                 }
-                $response = Http::timeout(10)->withOptions(['allow_redirects' => false])->accept('application/json')->get($url);
+                $response = Http::timeout(10)->withOptions(['allow_redirects' => false] + self::pinned($url))->accept('application/json')->get($url);
                 if (! $response->successful() || strlen($response->body()) > self::MAX_INDEX_BYTES) {
                     throw new \RuntimeException(__('The registry answered :status or sent too much.', ['status' => $response->status()]));
                 }
@@ -178,26 +205,34 @@ final class Marketplace
         }
         $zip = tempnam(sys_get_temp_dir(), 'plugin');
         try {
-            // Redirects (GitHub releases use them) must stay on public https too.
-            $response = Http::timeout(60)->withOptions(['allow_redirects' => ['max' => 3, 'protocols' => ['https'],
+            $max = (int) config('plugins.max_package_bytes');
+            // Redirects (GitHub releases use them) must stay on public https too; the first address is pinned.
+            // shortcut: a redirect target is checked but not pinned, so DNS rebinding on it is not caught; follow redirects by hand if that matters.
+            $response = Http::timeout(60)->sink($zip)->withOptions(self::pinned($release['url']) + ['allow_redirects' => ['max' => 3, 'protocols' => ['https'],
                 'on_redirect' => function ($request, $response, $uri) {
                     if (! self::allowedUrl((string) $uri)) {
                         throw new \RuntimeException('Redirect to a non-public address.');
                     }
-                }]])->get($release['url']);
-            if (! $response->successful() || strlen($response->body()) > (int) config('plugins.max_package_bytes')) {
+                }],
+                // Stop as soon as it is too large, not after it is all in memory.
+                'progress' => function ($total, $received) use ($max) {
+                    if ($total > $max || $received > $max) {
+                        throw new \RuntimeException('Too large.');
+                    }
+                }])->get($release['url']);
+            clearstatcache(true, $zip);
+            if (filesize($zip) === 0 && strlen($response->body()) <= $max) {
+                file_put_contents($zip, $response->body()); // a client that does not stream to the sink (Http::fake)
+                clearstatcache(true, $zip);
+            }
+            if (! $response->successful() || filesize($zip) > $max) {
                 throw new InvalidPlugin([__('The download failed or was too large.')]);
             }
-            file_put_contents($zip, $response->body());
             if (! hash_equals($release['sha256'], (string) hash_file('sha256', $zip))) {
                 throw new InvalidPlugin([__('The download does not match the registry\'s checksum. Nothing was installed.')]);
             }
-            $plugin = app(PluginManager::class)->install($zip, 'registry:'.$source, $release['signature'], $trusted, $by);
-            if ($plugin->id !== $id) {
-                throw new InvalidPlugin([__('The package is a different plugin than the registry said.')]);
-            }
 
-            return $plugin;
+            return app(PluginManager::class)->install($zip, 'registry:'.$source, $release['signature'], $trusted, $by, $id, $version);
         } finally {
             @unlink($zip);
         }

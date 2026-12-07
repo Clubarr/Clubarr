@@ -25,11 +25,15 @@ final class PluginManager
      *
      * @param  bool  $trusted  the admin confirmed an unverified plugin
      */
-    public function install(string $zip, string $source, ?string $signature = null, bool $trusted = false, ?User $by = null): Plugin
+    /** @param  string|null  $expectedId  the plugin the source said this is (registries): checked before anything is written */
+    public function install(string $zip, string $source, ?string $signature = null, bool $trusted = false, ?User $by = null, ?string $expectedId = null, ?string $expectedVersion = null): Plugin
     {
         $package = Package::extract($zip);
         $manifest = $package['manifest'];
         try {
+            if (($expectedId !== null && $manifest->id() !== $expectedId) || ($expectedVersion !== null && $manifest->version() !== $expectedVersion)) {
+                throw new InvalidPlugin([__('The package is a different plugin or version than the registry said. Nothing was installed.')]);
+            }
             $verified = $source === 'bundled' || Trust::verify($package['checksum'], $signature);
             if (! $verified && ! $trusted) {
                 throw new InvalidPlugin([__('This plugin is not verified. Confirm that you trust its author to install it.')]);
