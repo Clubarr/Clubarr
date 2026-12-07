@@ -111,5 +111,9 @@ last 100 deliveries (kept 30 days), with Retry and a test button.
 Addresses on your own network work for endpoints added on the page (e.g.
 Home Assistant); through the API only public https addresses are accepted.
 
+A webhook gets the audit entry's details (`data`), which can include a
+member's name or email for member events: subscribe to `*` only for
+receivers you trust with that.
+
 The workflow step **Send to a webhook** posts `workflow.webhook` with the
 workflow, the member and the event that started the run.

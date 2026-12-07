@@ -3,6 +3,7 @@
 namespace Tests\Feature\Plugins;
 
 use App\Models\User;
+use App\Plugins\InvalidPlugin;
 use App\Plugins\PluginBoot;
 use App\Plugins\PluginManager;
 use App\Plugins\Plugins;
@@ -128,5 +129,20 @@ class LanguagesTest extends TestCase
             ->assertJsonPath('props.siteLanguage', 'en')
             ->assertJsonPath('props.packs.0.code', 'nb')
             ->assertJsonPath('props.languages.0.coverage', 100);
+    }
+
+    public function test_a_pack_with_a_broken_or_extra_language_file_is_refused(): void
+    {
+        $manifest = json_encode(['id' => 'acme/lang-sv', 'name' => 'Svenska', 'version' => '1.0.0', 'type' => 'language', 'clubarr' => '>=0.1', 'sdk' => '1',
+            'language' => ['code' => 'sv', 'name' => 'Svenska', 'file' => 'sv.json']]);
+        foreach ([['sv.json' => '{"Home": '], ['sv.json' => '["Hem"]'], ['sv.json' => '{"Home": {"x": 1}}'], ['sv.json' => '{"Home": "Hem"}', 'en.json' => '{"Sign in": "Log in here to win"}']] as $files) {
+            try {
+                app(PluginManager::class)->install($this->zip(['plugin.json' => $manifest] + $files), 'upload', null, true);
+                $this->fail('accepted '.json_encode($files));
+            } catch (InvalidPlugin) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->assertDatabaseMissing('plugins', ['id' => 'acme/lang-sv']);
     }
 }

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Plugins\Sdk\Extensions;
 use App\Services\Audit;
 use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Throwable;
@@ -75,7 +76,7 @@ final class PluginManager
 
     public static function bundledPath(string $id): ?string
     {
-        if (! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#', $id)) {
+        if (! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#D', $id)) {
             return null;
         }
         $dir = base_path('plugins/'.$id);
@@ -100,6 +101,7 @@ final class PluginManager
         app(PluginBoot::class)->bootOne($plugin->fresh() ?? $plugin, throw: true);
         $plugin->forceFill(['state' => Plugin::ENABLED, 'error' => null, 'failed_at' => null])->save();
         Plugins::forget();
+        self::refreshCode();
         Audit::log('plugin.enabled', null, ['plugin' => $plugin->id, 'version' => $plugin->version]);
     }
 
@@ -112,18 +114,20 @@ final class PluginManager
         $plugin->forceFill(['state' => Plugin::DISABLED])->save();
         app(Extensions::class)->forgetPlugin($plugin->id);
         Plugins::forget();
+        self::refreshCode();
         Audit::log('plugin.disabled', null, ['plugin' => $plugin->id]);
     }
 
     /** Removes a disabled plugin; its own tables only when $removeData. */
     public function uninstall(Plugin $plugin, bool $removeData = false): void
     {
-        if ($plugin->state === Plugin::ENABLED) {
-            $this->disable($plugin);
-        }
+        // Checked before anything changes, so a refused uninstall leaves the plugin as it was.
         $dependents = Plugin::query()->get()->filter(fn (Plugin $p) => $p->id !== $plugin->id && array_key_exists($plugin->id, (array) ($p->manifest['requires'] ?? [])));
         if ($dependents->isNotEmpty()) {
             throw new InvalidPlugin([__('Remove :list first; they need this plugin.', ['list' => $dependents->pluck('id')->implode(', ')])]);
+        }
+        if ($plugin->state === Plugin::ENABLED) {
+            $this->disable($plugin);
         }
         if ($removeData && is_dir(Plugins::dir($plugin->id).'/migrations')) {
             app(Migrator::class)->reset([Plugins::dir($plugin->id).'/migrations']);
@@ -132,6 +136,7 @@ final class PluginManager
         DB::table('plugin_errors')->where('plugin_id', $plugin->id)->delete();
         $plugin->delete();
         Plugins::forget();
+        self::refreshCode();
         Audit::log('plugin.uninstalled', null, ['plugin' => $plugin->id, 'data_removed' => $removeData]);
     }
 
@@ -204,6 +209,7 @@ final class PluginManager
         $plugin = Plugin::query()->create(['id' => $manifest->id(), 'name' => $manifest->data['name'], 'version' => $manifest->version(), 'type' => $manifest->type(),
             'state' => Plugin::DISABLED, 'source' => mb_substr($source, 0, 300), 'verified' => $verified, 'manifest' => $manifest->data, 'checksum' => $package['checksum'],
             'installed_by' => $by?->id, 'config' => []]);
+        self::refreshCode();
         Audit::log('plugin.installed', null, ['plugin' => $plugin->id, 'version' => $plugin->version, 'verified' => $verified, 'source' => $source]);
 
         return $plugin;
@@ -217,26 +223,50 @@ final class PluginManager
         File::ensureDirectoryExists(dirname($backup), 0750);
         $previous = $plugin->only(['version', 'name', 'manifest', 'checksum', 'verified', 'source', 'type']);
         File::moveDirectory($target, $backup);
-        File::moveDirectory($package['dir'], $target);
         $manifest = $package['manifest'];
         try {
+            if (! File::moveDirectory($package['dir'], $target)) {
+                throw new \RuntimeException('Could not put the new version in place.');
+            }
             $plugin->forceFill(['name' => $manifest->data['name'], 'version' => $manifest->version(), 'type' => $manifest->type(), 'manifest' => $manifest->data,
                 'checksum' => $package['checksum'], 'verified' => $verified, 'source' => mb_substr($source, 0, 300)])->save();
             if ($plugin->state === Plugin::ENABLED) {
                 $this->migrate($plugin);
-                app(PluginBoot::class)->bootOne($plugin, throw: true);
+                if (! Plugins::safeMode()) { // in recovery mode nothing runs; it is tried when recovery mode ends
+                    app(PluginBoot::class)->forget($plugin->id);
+                    app(PluginBoot::class)->bootOne($plugin, throw: true);
+                }
             }
         } catch (Throwable $e) {
-            File::deleteDirectory($target);
+            if (is_dir($target)) {
+                File::deleteDirectory($target);
+            }
             File::moveDirectory($backup, $target);
             $plugin->forceFill($previous)->save();
             self::fail($plugin, $e, 'update');
             throw new InvalidPlugin([__('The update failed and version :version was put back: :reason', ['version' => $previous['version'], 'reason' => mb_substr($e->getMessage(), 0, 200)])]);
         }
         File::deleteDirectory($backup);
+        self::refreshCode();
         Audit::log('plugin.updated', null, ['plugin' => $plugin->id, 'from' => $previous['version'], 'to' => $plugin->version]);
 
         return $plugin;
+    }
+
+    /**
+     * The image caches compiled PHP without checking files (opcache.validate_timestamps=0)
+     * and queue workers keep classes in memory: after a plugin changes, both start fresh.
+     */
+    public static function refreshCode(): void
+    {
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
+        try {
+            Artisan::call('queue:restart');
+        } catch (Throwable) {
+            // no cache store yet; workers pick it up on their next restart
+        }
     }
 
     private function migrate(Plugin $plugin): void

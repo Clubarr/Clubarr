@@ -5,6 +5,7 @@ namespace App\Plugins;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
+use Symfony\Component\Process\PhpExecutableFinder;
 use ZipArchive;
 
 /**
@@ -42,6 +43,8 @@ final class Package
             $allowed = $manifest->type() === 'extension' ? self::CODE_FILES : self::DATA_FILES;
             $staging = Plugins::path().'/.staging/'.Str::random(16);
             File::ensureDirectoryExists($staging, 0750);
+            $written = 0;
+            $languageFile = $manifest->type() === 'language' ? ltrim((string) $manifest->data['language']['file'], '/') : null;
             foreach ($entries as $name => $index) {
                 $relative = substr($name, strlen($prefix));
                 if ($relative === '' || str_ends_with($relative, '/')) {
@@ -51,15 +54,31 @@ final class Package
                     File::deleteDirectory($staging);
                     throw new InvalidPlugin([__('":file" is not allowed in a :type package.', ['file' => $relative, 'type' => $manifest->type()])]);
                 }
+                // A language pack's only JSON besides plugin.json is its own language file: an en.json
+                // next to it would otherwise change Clubarr's English texts for everyone.
+                if ($languageFile !== null && strtolower(pathinfo($relative, PATHINFO_EXTENSION)) === 'json' && ! in_array($relative, ['plugin.json', $languageFile], true)) {
+                    File::deleteDirectory($staging);
+                    throw new InvalidPlugin([__('A language pack may contain only plugin.json and its own language file as JSON (":file" is not allowed).', ['file' => $relative])]);
+                }
+                $bytes = (string) $archive->getFromIndex($index);
+                $written += strlen($bytes); // the real size, not the size the zip claims
+                if ($written > $max * 5) {
+                    File::deleteDirectory($staging);
+                    throw new InvalidPlugin([__('The package unpacks to too much data.')]);
+                }
                 File::ensureDirectoryExists(dirname($staging.'/'.$relative), 0750);
-                file_put_contents($staging.'/'.$relative, (string) $archive->getFromIndex($index));
+                file_put_contents($staging.'/'.$relative, $bytes);
             }
             if ($manifest->type() === 'extension') {
                 self::lint($staging);
             }
-            if ($manifest->type() === 'language' && ! is_file($staging.'/'.$manifest->data['language']['file'])) {
-                File::deleteDirectory($staging);
-                throw new InvalidPlugin([__('The language file named in plugin.json is missing.')]);
+            if ($languageFile !== null) {
+                $lines = is_file($staging.'/'.$languageFile) && filesize($staging.'/'.$languageFile) <= 2_000_000 ? json_decode((string) file_get_contents($staging.'/'.$languageFile), true) : null;
+                // Laravel's loader stops every page in that language on a broken file, so only a flat map of texts gets in.
+                if (! is_array($lines) || array_is_list($lines) && $lines !== [] || array_filter($lines, fn ($v, $k) => ! is_string($k) || ! is_string($v), ARRAY_FILTER_USE_BOTH) !== []) {
+                    File::deleteDirectory($staging);
+                    throw new InvalidPlugin([__('The language file must exist and be a JSON object of English text => translation (at most 2 MB).')]);
+                }
             }
 
             return ['dir' => $staging, 'manifest' => $manifest, 'checksum' => hash_file('sha256', $zip)];
@@ -75,7 +94,8 @@ final class Package
             if ($file->getExtension() !== 'php') {
                 continue;
             }
-            $result = Process::timeout(20)->run([PHP_BINARY, '-l', $file->getPathname()]);
+            // PHP_BINARY is php-fpm under the web server; the CLI binary does the lint.
+            $result = Process::timeout(20)->run([(new PhpExecutableFinder)->find(false) ?: 'php', '-l', $file->getPathname()]);
             if (! $result->successful()) {
                 File::deleteDirectory($dir);
                 throw new InvalidPlugin([__(':file has a PHP error: :error', ['file' => $file->getRelativePathname(), 'error' => mb_substr(trim(str_replace($dir, '', $result->output().$result->errorOutput())), 0, 200)])]);

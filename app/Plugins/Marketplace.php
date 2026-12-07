@@ -183,15 +183,15 @@ final class Marketplace
     /** @return array<string, mixed>|null a registry entry, or null when anything in it is off (it is then left out) */
     private static function entry(mixed $e): ?array
     {
-        if (! is_array($e) || ! is_string($e['id'] ?? null) || ! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#', $e['id'])
+        if (! is_array($e) || ! is_string($e['id'] ?? null) || ! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#D', $e['id'])
             || ! is_string($e['name'] ?? null) || mb_strlen($e['name']) > 80 || ! in_array($e['type'] ?? null, Manifest::TYPES, true)) {
             return null;
         }
-        $https = fn ($v) => is_string($v) && preg_match('#^https://[^\s]{4,500}$#', $v) === 1 ? $v : null;
+        $https = fn ($v) => is_string($v) && preg_match('#^https://[^\s]{4,500}$#D', $v) === 1 ? $v : null;
         $versions = [];
         foreach (array_slice((array) ($e['versions'] ?? []), 0, 50) as $v) {
             if (is_array($v) && is_string($v['version'] ?? null) && Semver::valid($v['version']) && is_string($v['clubarr'] ?? null) && Semver::validConstraint($v['clubarr'])
-                && $https($v['url'] ?? null) !== null && is_string($v['sha256'] ?? null) && preg_match('/^[a-f0-9]{64}$/', $v['sha256'])) {
+                && $https($v['url'] ?? null) !== null && is_string($v['sha256'] ?? null) && preg_match('/^[a-f0-9]{64}$/D', $v['sha256'])) {
                 $versions[] = ['version' => $v['version'], 'clubarr' => $v['clubarr'], 'url' => $v['url'], 'sha256' => $v['sha256'],
                     'signature' => is_string($v['signature'] ?? null) ? mb_substr($v['signature'], 0, 200) : null, 'changelog' => is_string($v['changelog'] ?? null) ? mb_substr($v['changelog'], 0, 2000) : null];
             }

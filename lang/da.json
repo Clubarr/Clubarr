@@ -76,7 +76,7 @@
     ":type on :device": ":type på :device",
     ":used of :limit": ":used af :limit",
     ":used of :limit used": ":used af :limit brugt",
-    "A .zip package. Its files are checked before anything is installed.": "En .zip-pakke. Filerne tjekkes, før noget installeres.",
+    "A .zip package of at most :mb MB. Its files are checked before anything is installed.": "En .zip-pakke på højst :mb MB. Filerne tjekkes, før noget installeres.",
     "A Discord ID must be a number.": "Et Discord-ID skal være et tal.",
     "A Silo API key of an admin account, with full access.": "En Silo API-nøgle fra en admin-konto, med fuld adgang.",
     "A change to :email was requested for your Clubarr account.": "Der er bedt om at ændre e-mailadressen på din Clubarr-konto til :email.",

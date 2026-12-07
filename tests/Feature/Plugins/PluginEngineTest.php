@@ -210,6 +210,31 @@ class PluginEngineTest extends TestCase
         $this->manager()->install($this->helloPackage('1.0.5'), 'upload', null, true); // older than installed
     }
 
+    public function test_an_update_that_can_not_start_is_rolled_back_even_when_the_plugin_already_ran(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(), 'upload', null, true);
+        $this->manager()->enable($plugin); // booted in this process
+
+        try {
+            $this->manager()->install($this->helloPackage('1.1.0', override: ['provider' => $this->ns.'\\Missing']), 'upload', null, true);
+            $this->fail('an update that cannot start was kept');
+        } catch (InvalidPlugin $e) {
+            $this->assertStringContainsString('put back', $e->getMessage());
+        }
+        $this->assertSame(['1.0.0', 'enabled'], [$plugin->fresh()->version, $plugin->fresh()->state]);
+    }
+
+    public function test_an_update_in_recovery_mode_is_installed_without_running_it(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(), 'upload', null, true);
+        $this->manager()->enable($plugin);
+        File::put($this->pluginsPath.'/.safe-mode', '');
+        Plugins::forget();
+
+        $this->manager()->install($this->helloPackage('1.1.0'), 'upload', null, true);
+        $this->assertSame('1.1.0', $plugin->fresh()->version);
+    }
+
     public function test_uninstall_keeps_data_unless_asked_and_dependencies_block_it(): void
     {
         $plugin = $this->manager()->install($this->helloPackage(), 'upload', null, true);

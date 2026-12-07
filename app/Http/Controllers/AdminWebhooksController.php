@@ -82,6 +82,9 @@ class AdminWebhooksController
 
     public function retry(WebhookDelivery $delivery): RedirectResponse
     {
+        if ($delivery->status !== WebhookDelivery::FAILED) {
+            return back()->with('success', __('This delivery is not failed; it is sent or still being tried.'));
+        }
         $delivery->update(['status' => WebhookDelivery::PENDING, 'attempts' => 0, 'next_attempt_at' => now(), 'error' => null]);
         DeliverWebhook::dispatch($delivery->id);
 

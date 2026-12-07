@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Throwable;
 
 /** The Plugin Manager: installed plugins, the ones shipped with Clubarr, built-in integrations, and each plugin's settings. */
@@ -50,6 +51,7 @@ final class AdminPluginsController
             'safeMode' => Plugins::safeMode(),
             'safeModeByEnv' => (bool) config('plugins.safe_mode'),
             'path' => Plugins::path(),
+            'uploadLimitMb' => round(min((int) config('plugins.max_package_bytes'), (int) UploadedFile::getMaxFilesize()) / 1048576, 1),
             'permissions' => Manifest::PERMISSIONS,
             'themes' => $installed->where('type', 'theme')->map(fn (Plugin $p) => ['id' => $p->id, 'name' => $p->name, 'state' => $p->state, 'base' => $p->manifest['theme']['base'] ?? null,
                 'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
@@ -62,7 +64,7 @@ final class AdminPluginsController
     /** Uses a theme plugin, or Clubarr's own look again (null). */
     public function theme(Request $request): RedirectResponse
     {
-        $id = $request->input('id');
+        $id = $request->validate(['id' => ['nullable', 'string', 'max:83']])['id'] ?? null;
         if ($id !== null && ! Plugin::query()->whereKey($id)->where('type', 'theme')->where('state', Plugin::ENABLED)->exists()) {
             throw ValidationException::withMessages(['theme' => __('Enable the theme plugin first.')]);
         }
@@ -109,7 +111,9 @@ final class AdminPluginsController
 
     public function upload(Request $request): RedirectResponse
     {
-        $data = $request->validate(['file' => ['required', 'file', 'max:'.intdiv((int) config('plugins.max_package_bytes'), 1024), 'mimetypes:application/zip,application/x-zip-compressed,application/octet-stream'],
+        // Uploads are also capped by PHP and nginx (Docker: 2 MB); registry downloads are not.
+        $limit = min((int) config('plugins.max_package_bytes'), (int) UploadedFile::getMaxFilesize());
+        $data = $request->validate(['file' => ['required', 'file', 'max:'.intdiv($limit, 1024), 'mimetypes:application/zip,application/x-zip-compressed,application/octet-stream'],
             'signature' => ['nullable', 'string', 'max:200'], 'trust' => ['nullable', 'boolean']]);
         $plugin = $this->attempt(fn () => $this->plugins->install($request->file('file')->getRealPath(), 'upload', $data['signature'] ?? null, (bool) ($data['trust'] ?? false), $request->user()));
 
@@ -121,8 +125,13 @@ final class AdminPluginsController
     {
         return Inertia::render('AdminMarketplace', StudioLayout::for($request->user(), 'plugins') + [
             'entries' => Inertia::defer(fn () => $marketplace->entries()),
-            'sources' => array_map(fn (string $url) => ['url' => $url, 'name' => $marketplace->index($url)['name'], 'error' => $marketplace->index($url)['error'],
-                'count' => count($marketplace->index($url)['plugins'])], Marketplace::registries()),
+            'registries' => Marketplace::registries(),
+            // Deferred: an uncached registry can take seconds to answer.
+            'sources' => Inertia::defer(fn () => array_map(function (string $url) use ($marketplace) {
+                $index = $marketplace->index($url);
+
+                return ['url' => $url, 'name' => $index['name'], 'error' => $index['error'], 'count' => count($index['plugins'])];
+            }, Marketplace::registries())),
             'categories' => Marketplace::CATEGORIES,
             'trustedKeys' => (string) app(SiteSettings::class)->get('plugin_trusted_keys'),
             'officialKeys' => count((array) config('plugins.trusted_keys')),
@@ -147,7 +156,7 @@ final class AdminPluginsController
         $keys = array_values(array_unique(array_filter(array_map('trim', explode("\n", (string) ($data['keys'] ?? ''))))));
         $errors = [];
         foreach ($urls as $url) {
-            if (! preg_match('#^https://[^\s]{4,500}$#', $url)) {
+            if (! preg_match('#^https://[^\s]{4,500}$#D', $url)) {
                 $errors['registries'] = __(':url is not an https address.', ['url' => mb_substr($url, 0, 80)]);
             }
         }

@@ -21,7 +21,7 @@ final class Trust
 
     public static function verify(string $checksum, ?string $signature): bool
     {
-        if ($signature === null || $signature === '' || ! preg_match('/^[a-f0-9]{64}$/', $checksum)) {
+        if ($signature === null || $signature === '' || ! preg_match('/^[a-f0-9]{64}$/D', $checksum)) {
             return false;
         }
         $sig = base64_decode($signature, true);

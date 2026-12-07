@@ -20,8 +20,10 @@
 - [x] M6 security review fixes (`77cb530` + M7 commit): package id/version checked before writing; every registry/download hop pinned (CURLOPT_RESOLVE), redirects followed by hand (max 3), IPv6 only global unicast minus 6to4/Teredo/docs, CGNAT refused; downloads streamed with a size cap.
 - [x] M7 API and webhooks: migration `2027_04_01_000300` (webhook_endpoints, webhook_deliveries), `Services\Webhooks` (audit events → signed JSON POST, HMAC-SHA256 over `timestamp.body`, no redirects, local addresses allowed on purpose), `DeliverWebhook` job + `clubarr:webhooks` (every minute; backoff 1m/5m/30m/2h/12h, then failed; 30-day history), `/admin/webhooks` (create shows secret once, rotate, test, retry, history; full admins), workflow action `action.send_webhook`, API keys get scopes/rate limit on create, `/api/v1/webhooks` (webhooks:manage), public `/api/v1/openapi.json` (core + plugin routes). `WebhooksApiTest` (6).
 
+- [x] M8: UI pass (Sonnet subagent, reviewed; select options and nav fixed), docs (developer guide, manifest schema, registry, API/webhooks, configuration), Docker `CLUBARR_PLUGINS_PATH=/config/plugins`, browser check (8 pages × 4 views, no issues; screenshots in docs/audit/screenshots), upgrade test from v0.34 schema (legacy key keeps invite, no new scopes), rollback/re-run of the 3 migrations, final review (Sonnet) and fixes (lint binary, opcache/queue refresh, language pack JSON and en.json, update boot check and safe mode, webhook claim, IP limit, deferred sources, strict anchors, upload cap), audit doc, CHANGELOG, ROADMAP.
+
 ## In progress
-- [ ] M8 delivery.
+- [ ] PR against main (no merge).
 
 ## Remaining
 UI pass (AdminPlugins, AdminPlugin, AdminMarketplace, AdminLanguages, AdminWebhooks, API key scopes, plugin widgets/cards/nav in existing pages), docs (developer guide, manifest schema, api.md webhooks), audit doc, CHANGELOG, ROADMAP, final + security review, PR.
@@ -34,10 +36,11 @@ UI pass (AdminPlugins, AdminPlugin, AdminMarketplace, AdminLanguages, AdminWebho
 | M5 | full suite, Pint, Larastan | 525 passed; clean |
 | M6 | full suite, Pint, Larastan | 533 passed; clean |
 | M7 | full suite, Pint, Larastan | 542 passed; clean |
+| M8 | full suite, Pint, Larastan, npm test, build, browser | 549 passed; clean; 71; ok; no issues |
 
 ## Known problems / blockers
 - A plugin update's runtime errors (beyond PHP syntax) show on the next request in a fresh process: the plugin is then switched off with its error (PHP can't reload a class in the same process).
 - The automated tool safety check was unavailable for a while at the start (no code affected).
 
 ## Next step
-M8 UI pass via one Sonnet subagent (sequential), then docs, `npm test`/`npm run build`, Playwright screenshots, reviews, PR (no merge).
+Open the PR with features, screenshots, tests and limits. Do not merge, tag or release.

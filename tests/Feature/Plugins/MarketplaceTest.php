@@ -161,7 +161,8 @@ class MarketplaceTest extends TestCase
         $this->registry(file_get_contents($this->helloPackage()));
         $this->actingAs($this->admin)->studio('/admin/plugins/marketplace', 'AdminMarketplace', 'entries')
             ->assertJsonPath('props.entries.0.source', 'bundled');
-        $this->studio('/admin/plugins/marketplace', 'AdminMarketplace')
+        $this->studio('/admin/plugins/marketplace', 'AdminMarketplace')->assertJsonPath('props.registries.0', self::REGISTRY);
+        $this->studio('/admin/plugins/marketplace', 'AdminMarketplace', 'sources')
             ->assertJsonPath('props.sources.0.name', 'Acme plugins')
             ->assertJsonPath('props.sources.0.count', 1)
             ->assertJsonPath('props.sources.0.error', null);

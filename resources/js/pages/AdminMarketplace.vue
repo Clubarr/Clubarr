@@ -12,7 +12,7 @@ import StatusBadge from '../components/admin/StatusBadge.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
 import { mark, t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, sources: Array, categories: [Object, Array], trustedKeys: String, officialKeys: Number });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, sources: Array, registries: Array, categories: [Object, Array], trustedKeys: String, officialKeys: Number });
 const REGISTRY_DOCS = 'https://github.com/Lolles1911/Clubarr-next/blob/main/docs/plugins/registry.md';
 const TYPES = { extension: mark('Extensions'), theme: mark('Themes'), language: mark('Language packs') };
 const page = usePage();
@@ -47,7 +47,7 @@ const canInstall = e => { const v = chosen(e); return v && v.version !== e.insta
 const shownCategories = e => (e.categories ?? []).filter(c => !['other', 'themes', 'languages'].includes(c));
 const installLabel = e => (!e.installed ? t('Install') : chosen(e)?.version === e.installed ? t('This version is installed') : t('Install this version'));
 
-const sourcesForm = useForm({ registries: props.sources.map(s => s.url).join('\n'), keys: props.trustedKeys ?? '' });
+const sourcesForm = useForm({ registries: (props.registries ?? []).join('\n'), keys: props.trustedKeys ?? '' });
 const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll: true });
 </script>
 
@@ -119,7 +119,7 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                             </div>
                         </article>
                     </div>
-                    <EmptyState v-else-if="sources.length || (entries ?? []).length" :icon="Search" :title="t('Nothing matches')" :text="t('Try another search or filter.')" />
+                    <EmptyState v-else-if="(sources ?? []).length || (entries ?? []).length" :icon="Search" :title="t('Nothing matches')" :text="t('Try another search or filter.')" />
                     <EmptyState v-else :icon="Store" :title="t('No registries yet')">
                         <p>{{ t('Nothing outside this server is contacted until you add a registry below.') }}
                             <a class="cx-link" :href="REGISTRY_DOCS" target="_blank" rel="noopener noreferrer">{{ t('How registries work') }}</a></p>
@@ -128,7 +128,7 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
             </Panel>
 
             <Panel :title="t('Sources')" :description="t('Registries are lists of plugins. Only https addresses are accepted.')" :icon="Store">
-                <ul v-if="sources.length" class="cx-list" style="margin-bottom: 1rem">
+                <ul v-if="(sources ?? []).length" class="cx-list" style="margin-bottom: 1rem">
                     <li v-for="s in sources" :key="s.url">
                         <div class="cx-list-main"><strong>{{ s.name || s.url }}</strong><span class="cx-mono" style="overflow-wrap: anywhere">{{ s.url }}</span><small v-if="s.error" class="cx-error">{{ s.error }}</small></div>
                         <StatusBadge :status="s.error ? 'fail' : 'ok'" :label="s.error ? t('Could not be read') : t(':count entries', { count: s.count })" />

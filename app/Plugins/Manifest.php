@@ -54,7 +54,7 @@ final class Manifest
     {
         $errors = [];
         $str = fn (string $key, int $max) => is_string($data[$key] ?? null) && $data[$key] !== '' && mb_strlen($data[$key]) <= $max;
-        if (! is_string($data['id'] ?? null) || ! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#', $data['id'])) {
+        if (! is_string($data['id'] ?? null) || ! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#D', $data['id'])) {
             $errors[] = __('The id must look like vendor/name (lowercase letters, digits, dashes).');
         }
         if (! $str('name', 80)) {
@@ -73,7 +73,7 @@ final class Manifest
             $errors[] = __('This plugin is for SDK :sdk; Clubarr offers SDK :ours.', ['sdk' => (string) ($data['sdk'] ?? '?'), 'ours' => config('plugins.sdk')]);
         }
         foreach ((array) ($data['requires'] ?? []) as $id => $constraint) {
-            if (! is_string($id) || ! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#', $id) || ! is_string($constraint) || ! Semver::validConstraint($constraint)) {
+            if (! is_string($id) || ! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#D', $id) || ! is_string($constraint) || ! Semver::validConstraint($constraint)) {
                 $errors[] = __('"requires" must map plugin ids to versions.');
             }
         }
@@ -87,7 +87,7 @@ final class Manifest
             }
         }
         foreach (['homepage', 'repository'] as $key) {
-            if (isset($data[$key]) && (! is_string($data[$key]) || ! preg_match('#^https://[^\s]{4,300}$#', $data[$key]))) {
+            if (isset($data[$key]) && (! is_string($data[$key]) || ! preg_match('#^https://[^\s]{4,300}$#D', $data[$key]))) {
                 $errors[] = __(':field must be an https address.', ['field' => $key]);
             }
         }
@@ -108,7 +108,7 @@ final class Manifest
     private static function checkExtension(array $data): array
     {
         $errors = [];
-        if (! is_string($data['provider'] ?? null) || ! preg_match('/^[A-Z][A-Za-z0-9_]*(\\\\[A-Z][A-Za-z0-9_]*)+$/', $data['provider'])) {
+        if (! is_string($data['provider'] ?? null) || ! preg_match('/^[A-Z][A-Za-z0-9_]*(\\\\[A-Z][A-Za-z0-9_]*)+$/D', $data['provider'])) {
             $errors[] = __('An extension names its provider class, like Vendor\\Plugin\\Provider.');
         }
         $autoload = (array) ($data['autoload'] ?? []);
@@ -116,7 +116,7 @@ final class Manifest
             $errors[] = __('An extension maps its namespace to a folder in "autoload".');
         }
         foreach ($autoload as $namespace => $dir) {
-            if (! is_string($namespace) || ! preg_match('/^[A-Z][A-Za-z0-9_]*(\\\\[A-Z][A-Za-z0-9_]*)*\\\\$/', $namespace) || str_starts_with($namespace, 'App\\') || str_starts_with($namespace, 'Illuminate\\')
+            if (! is_string($namespace) || ! preg_match('/^[A-Z][A-Za-z0-9_]*(\\\\[A-Z][A-Za-z0-9_]*)*\\\\$/D', $namespace) || str_starts_with($namespace, 'App\\') || str_starts_with($namespace, 'Illuminate\\')
                 || ! is_string($dir) || ! self::safePath($dir)) {
                 $errors[] = __('"autoload" must map the plugin\'s own namespace (ending in \\) to a folder inside the plugin.');
             }
@@ -133,7 +133,7 @@ final class Manifest
     {
         $lang = (array) ($data['language'] ?? []);
         $errors = [];
-        if (! is_string($lang['code'] ?? null) || ! preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/', $lang['code']) || in_array($lang['code'], ['en'], true)) {
+        if (! is_string($lang['code'] ?? null) || ! preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/D', $lang['code']) || in_array($lang['code'], ['en'], true)) {
             $errors[] = __('A language pack needs a language code like "nb" or "pt_BR".');
         }
         if (! is_string($lang['name'] ?? null) || $lang['name'] === '' || mb_strlen($lang['name']) > 40) {
@@ -182,8 +182,8 @@ final class Manifest
     public static function validToken(string $name, mixed $value): bool
     {
         return is_string($value) && match (self::THEME_TOKENS[$name] ?? null) {
-            'color' => preg_match('/^#[0-9a-fA-F]{6}$/', $value) === 1,
-            'radius' => preg_match('/^\d{1,2}px$/', $value) === 1,
+            'color' => preg_match('/^#[0-9a-fA-F]{6}$/D', $value) === 1,
+            'radius' => preg_match('/^\d{1,2}px$/D', $value) === 1,
             'font' => in_array($value, self::FONTS, true),
             default => false,
         };
@@ -193,7 +193,7 @@ final class Manifest
     private static function checkFields(array $fields): array
     {
         foreach ($fields as $field) {
-            if (! is_array($field) || ! is_string($field['name'] ?? null) || ! preg_match('/^[a-z][a-z0-9_]{0,40}$/', $field['name'])
+            if (! is_array($field) || ! is_string($field['name'] ?? null) || ! preg_match('/^[a-z][a-z0-9_]{0,40}$/D', $field['name'])
                 || ! is_string($field['label'] ?? null) || ! in_array($field['type'] ?? null, self::FIELD_TYPES, true)) {
                 return [__('Each config field needs a name, a label and a type (:types).', ['types' => implode(', ', self::FIELD_TYPES)])];
             }
@@ -210,7 +210,7 @@ final class Manifest
     public static function safePath(string $path): bool
     {
         return $path !== '' && strlen($path) <= 200 && ! str_starts_with($path, '/') && ! str_contains($path, '\\') && ! str_contains($path, "\0")
-            && ! in_array('..', explode('/', $path), true) && preg_match('/^[A-Za-z0-9._\/-]+$/', $path) === 1;
+            && ! in_array('..', explode('/', $path), true) && preg_match('/^[A-Za-z0-9._\/-]+$/D', $path) === 1;
     }
 
     public function id(): string

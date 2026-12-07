@@ -35,6 +35,13 @@ final class PluginBoot
         }
     }
 
+    /** Lets bootOne() start this plugin again (an update in the same request). */
+    public function forget(string $id): void
+    {
+        unset($this->booted[$id]);
+        app(Extensions::class)->forgetPlugin($id);
+    }
+
     public function bootOne(Plugin $plugin, bool $throw = false): void
     {
         if (isset($this->booted[$plugin->id]) || $plugin->type !== 'extension') {

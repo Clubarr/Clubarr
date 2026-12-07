@@ -142,19 +142,57 @@ Checks on this branch:
     when the container was recreated, until `CLUBARR_PLUGINS_PATH=/config/plugins`
     was added.
 
+## Final review
+
+A final correctness and security review of the whole branch found, and
+these were fixed with tests:
+
+- **Plugin PHP files were linted with `PHP_BINARY`.** Under php-fpm that is
+  not the CLI, so in Docker every extension install would have failed. The
+  lint now uses the PHP CLI.
+- **The image caches PHP without checking files**
+  (`opcache.validate_timestamps=0`), and queue workers keep classes in
+  memory. Every plugin change now resets opcache and restarts the workers.
+- **A language pack with broken JSON could stop every page in its
+  language**, including the admin area when it was the site language. Packs
+  must now be a flat JSON object of texts, and loading falls back instead
+  of failing.
+- **A language pack could ship an `en.json`** and change Clubarr's English
+  texts. Packs may now hold only `plugin.json` and their own language file.
+- **Updates and the start-up check:** an update of a plugin that had
+  already started in the same request skipped the start-up check, and an
+  update in recovery mode always rolled back. Both are fixed.
+- **Uninstall and update steps:** a refused uninstall no longer disables
+  the plugin first, and an update that can't move the new folder into place
+  restores the old one.
+- **Webhook deliveries:**
+  - each try is claimed atomically, so a delivery is not sent twice when
+    the job and the retry command meet;
+  - a disabled endpoint gets no more tries;
+  - Retry only applies to failed deliveries.
+- **Rate limits:** the per-IP limit rises with a key's own limit, so a
+  limit above 120 is real. The key is looked up once per request.
+- **The Marketplace page loads registry status deferred**, so a slow
+  registry no longer holds the page.
+- **Validation:** strict end anchors (`D`) in all plugin validation
+  patterns; the theme choice is validated; the real unpacked size is
+  counted while extracting.
+- **Uploads are capped by PHP and nginx** (2 MB in Docker). The form says
+  the real limit; registry downloads may be up to 20 MB.
+
 ## Tests
 
 | Area | Test | Count |
 |---|---|---|
-| Engine, packages, trust, boot, hooks, rollback | `PluginEngineTest` | 10 |
-| Manager pages, trust, secrets, recovery, select settings | `PluginManagerTest` | 6 |
-| Languages | `LanguagesTest` | 6 |
+| Engine, packages, trust, boot, hooks, rollback | `PluginEngineTest` | 12 |
+| Manager pages, trust, secrets, recovery, select settings | `PluginManagerTest` | 7 |
+| Languages | `LanguagesTest` | 7 |
 | Themes and widgets | `ThemesWidgetsTest` | 3 |
 | Official plugins, scopes, plugin API | `OfficialPluginsTest` | 4 |
 | Marketplace, SSRF, checksum, signatures, updates | `MarketplaceTest` | 11 |
-| Webhooks, API scopes, rate limit, OpenAPI | `WebhooksApiTest` | 7 |
+| Webhooks, API scopes, rate limit, OpenAPI | `WebhooksApiTest` | 8 |
 
-The full suite passes 544 tests. `npm test` passes 71, including
+The full suite passes 549 tests. `npm test` passes 71, including
 translations for the new pages.
 
 ## Screenshots
@@ -178,5 +216,7 @@ translations for the new pages.
   should write additive migrations.
 - **No official publisher key yet.** `CLUBARR_PLUGIN_KEYS` is empty by
   default, so registry plugins are verified only with keys the admin adds.
+- **Upload size.** Uploads in Docker are limited to 2 MB by PHP and nginx.
+  Larger plugins install from a registry (up to 20 MB).
 - **Delivery order.** Webhooks deliver at least once, with no order
   guarantee. Receivers should de-duplicate on `X-Clubarr-Delivery`.

@@ -31,7 +31,9 @@ final class Webhooks
     /** Called for every audit entry. */
     public static function fromAudit(AuditLog $entry): void
     {
-        if (! array_key_exists($entry->action, EventTrigger::EVENTS) || ! Schema::hasTable('webhook_endpoints')) {
+        static $ready = null;
+        $ready ??= Schema::hasTable('webhook_endpoints'); // once per process, not per audit entry
+        if (! array_key_exists($entry->action, EventTrigger::EVENTS) || ! $ready) {
             return;
         }
         foreach (WebhookEndpoint::query()->where('enabled', true)->get() as $endpoint) {
@@ -63,10 +65,21 @@ final class Webhooks
     /** One try. Returns true when delivered. */
     public static function attempt(WebhookDelivery $delivery): bool
     {
-        if ($delivery->status !== WebhookDelivery::PENDING) {
+        if ($delivery->status !== WebhookDelivery::PENDING || $delivery->next_attempt_at === null) {
             return $delivery->status === WebhookDelivery::DELIVERED;
         }
+        // Claim this try: the job and the retry command may both reach the same delivery; only one sends.
+        $claimed = WebhookDelivery::query()->whereKey($delivery->id)->where('status', WebhookDelivery::PENDING)
+            ->where('next_attempt_at', $delivery->getRawOriginal('next_attempt_at'))->update(['next_attempt_at' => null]);
+        if ($claimed !== 1) {
+            return false;
+        }
         $endpoint = $delivery->endpoint;
+        if (! $endpoint->enabled) {
+            $delivery->update(['status' => WebhookDelivery::FAILED, 'error' => 'The webhook is turned off.', 'next_attempt_at' => null]);
+
+            return false;
+        }
         $body = (string) json_encode($delivery->payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $time = now()->getTimestamp();
         $code = null;

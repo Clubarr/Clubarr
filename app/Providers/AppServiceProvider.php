@@ -81,11 +81,16 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // The API: per key presented (or none) and per IP, so guessing keys is slow too.
-        // A key may have its own limit (API keys page); otherwise 60 a minute.
-        RateLimiter::for('clubarr-api', fn (Request $request) => [
-            Limit::perMinute(max(1, min(6000, (int) (ApiKey::findByToken((string) $request->bearerToken())->rate_limit ?? 60))))->by('key:'.hash('sha256', (string) $request->bearerToken())),
-            Limit::perMinute(120)->by('ip:'.$request->ip()),
-        ]);
+        // A key may have its own limit (API keys page); otherwise 60 a minute. The per-IP limit
+        // (for guessing keys) rises with a valid key's own limit, so a higher limit really applies.
+        RateLimiter::for('clubarr-api', function (Request $request) {
+            $perKey = max(1, min(6000, (int) (ApiKey::forRequest($request)->rate_limit ?? 60)));
+
+            return [
+                Limit::perMinute($perKey)->by('key:'.hash('sha256', (string) $request->bearerToken())),
+                Limit::perMinute(max(120, $perKey))->by('ip:'.$request->ip()),
+            ];
+        });
         RateLimiter::for('clubarr-api-write', fn (Request $request) => Limit::perHour(100)->by('key:'.hash('sha256', (string) $request->bearerToken())));
 
         Event::listen(Login::class, function (Login $event) {

@@ -81,7 +81,13 @@ final class Languages
             return [];
         }
 
-        return app('translator')->getLoader()->load($locale, '*', '*');
+        try {
+            return app('translator')->getLoader()->load($locale, '*', '*');
+        } catch (\Throwable $e) {
+            report($e); // a broken file must not take every page down with it
+
+            return [];
+        }
     }
 
     /** Share of Clubarr's texts a language has (English is complete by definition). */

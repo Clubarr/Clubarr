@@ -11,7 +11,7 @@ final class Semver
 {
     public static function valid(string $version): bool
     {
-        return preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/', $version) === 1;
+        return preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/D', $version) === 1;
     }
 
     public static function compare(string $a, string $b): int
@@ -41,7 +41,7 @@ final class Semver
     {
         foreach (explode('||', $constraint) as $alternative) {
             foreach (preg_split('/\s+/', trim($alternative)) ?: [] as $part) {
-                if ($part !== '*' && preg_match('/^(\^|~|>=|<=|>|<|=)?\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?$/', $part) !== 1) {
+                if ($part !== '*' && preg_match('/^(\^|~|>=|<=|>|<|=)?\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?$/D', $part) !== 1) {
                     return false;
                 }
             }
@@ -55,7 +55,7 @@ final class Semver
         if ($part === '*' || $part === '') {
             return true;
         }
-        preg_match('/^(\^|~|>=|<=|>|<|=)?(.+)$/', $part, $m);
+        preg_match('/^(\^|~|>=|<=|>|<|=)?(.+)$/D', $part, $m);
         $op = $m[1] ?? '';
         $target = self::pad($m[2] ?? '0');
         $cmp = self::compare($version, $target);

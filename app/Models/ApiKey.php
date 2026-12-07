@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\AdminRole;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -54,6 +55,16 @@ class ApiKey extends Model
         $key->save();
 
         return [$key, $token];
+    }
+
+    /** The request's key, looked up once per request (the rate limiter and the auth middleware both need it). */
+    public static function forRequest(Request $request): ?self
+    {
+        if (! $request->attributes->has('clubarr_api_key_lookup')) {
+            $request->attributes->set('clubarr_api_key_lookup', self::findByToken((string) $request->bearerToken()));
+        }
+
+        return $request->attributes->get('clubarr_api_key_lookup');
     }
 
     public static function findByToken(string $token): ?self

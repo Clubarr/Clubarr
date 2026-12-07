@@ -110,6 +110,24 @@ class WebhooksApiTest extends TestCase
         $this->assertSame('Not a public https address.', WebhookDelivery::sole()->error);
     }
 
+    public function test_a_delivery_is_sent_once_even_when_two_workers_reach_it_and_never_to_a_disabled_endpoint(): void
+    {
+        Http::fake(['*' => Http::response('down', 503)]);
+        $endpoint = $this->endpoint();
+        Audit::log('member.access_ended');
+        $this->travel(61)->seconds();
+        $first = WebhookDelivery::sole();
+        $second = WebhookDelivery::sole(); // a second worker read the same row
+        Webhooks::attempt($first);
+        Webhooks::attempt($second);
+        Http::assertSentCount(2); // the first try, and one retry, not two
+        $endpoint->update(['enabled' => false]);
+        $this->travel(301)->seconds();
+        Webhooks::attempt(WebhookDelivery::sole());
+        Http::assertSentCount(2);
+        $this->assertSame([WebhookDelivery::FAILED, 'The webhook is turned off.'], [WebhookDelivery::sole()->status, WebhookDelivery::sole()->error]);
+    }
+
     public function test_the_workflow_step_is_available_with_the_webhooks_as_choices(): void
     {
         $endpoint = $this->endpoint();

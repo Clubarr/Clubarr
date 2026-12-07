@@ -92,6 +92,11 @@ class PluginManagerTest extends TestCase
         $this->assertStringNotContainsString('super-secret-token', (string) \DB::table('plugins')->value('config'), 'encrypted at rest');
     }
 
+    public function test_theme_choice_is_validated(): void
+    {
+        $this->as($this->admin)->post('/admin/plugins/theme', ['id' => ['a', 'b']])->assertSessionHasErrors('id');
+    }
+
     public function test_select_settings_take_only_their_options(): void
     {
         $manifest = fn ($options) => ['id' => 'acme/lang-xx', 'name' => 'X', 'version' => '1.0.0', 'type' => 'language', 'clubarr' => '>=0.1', 'sdk' => '1',

@@ -12,7 +12,7 @@ import StatusBadge from '../components/admin/StatusBadge.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
 import { t } from '../support/i18n.js';
 
-const props = defineProps({
+const props = defineProps({ uploadLimitMb: Number,
     site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
     permissions: Object, themes: Array, activeTheme: String, widgets: Array, widgetLayout: Object,
 });
@@ -108,7 +108,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 <template v-if="urls.integrations" #footer><Link class="cx-link" :href="urls.integrations">{{ t('Open integrations') }}</Link></template>
             </Panel>
 
-            <Panel :title="t('Upload a plugin')" :description="t('A .zip package. Its files are checked before anything is installed.')" :icon="Upload">
+            <Panel :title="t('Upload a plugin')" :description="t('A .zip package of at most :mb MB. Its files are checked before anything is installed.', { mb: uploadLimitMb })" :icon="Upload">
                 <form class="cx-form-grid" @submit.prevent="send">
                     <label class="cx-field">{{ t('Plugin package (.zip)') }}<input ref="fileInput" type="file" accept=".zip,application/zip" required @input="upload.file = $event.target.files[0]"></label>
                     <label class="cx-field">{{ t('Signature (optional)') }}<input v-model.trim="upload.signature" maxlength="200" autocomplete="off"><small>{{ t('A signature from a publisher key you trust makes the plugin verified.') }}</small></label>
