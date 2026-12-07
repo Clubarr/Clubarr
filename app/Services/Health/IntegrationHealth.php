@@ -61,6 +61,18 @@ final class IntegrationHealth
         }
     }
 
+    /** Remove only a selected, observed service. A new call will record its real status again. */
+    public static function forgetObserved(string $name, string $host): bool
+    {
+        $key = 'clubarr:integration:'.substr(sha1(mb_strtolower($name).'|'.$host), 0, 16);
+        $entry = Cache::get($key);
+        if (! is_array($entry) || ($entry['name'] ?? null) !== $name || ($entry['host'] ?? null) !== $host) {
+            return false;
+        }
+
+        return Cache::forget($key);
+    }
+
     /** @return list<array{name: string, host: string, status: string, last_success_at: ?int, last_failure_at: ?int, last_status: ?int, last_error: ?string}> */
     public static function all(): array
     {
