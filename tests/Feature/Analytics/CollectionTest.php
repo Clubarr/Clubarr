@@ -31,6 +31,8 @@ class CollectionTest extends TestCase
     {
         parent::setUp();
         Http::preventStrayRequests();
+        // Whole seconds: PostgreSQL's timestamp(0) rounds fractions, which would move watched time by a second.
+        $this->travelTo(now()->startOfSecond());
         $this->anna = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
     }
 
