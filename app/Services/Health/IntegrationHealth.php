@@ -49,6 +49,18 @@ final class IntegrationHealth
         }
     }
 
+    /** Forget an obsolete endpoint without touching historical status events. */
+    public static function forget(string $name, string $base): void
+    {
+        try {
+            $host = (string) (parse_url($base, PHP_URL_HOST) ?: $base);
+            $key = 'clubarr:integration:'.substr(sha1(mb_strtolower($name).'|'.$host), 0, 16);
+            Cache::forget($key);
+        } catch (Throwable) {
+            // Health bookkeeping must not prevent updating a server.
+        }
+    }
+
     /** @return list<array{name: string, host: string, status: string, last_success_at: ?int, last_failure_at: ?int, last_status: ?int, last_error: ?string}> */
     public static function all(): array
     {
