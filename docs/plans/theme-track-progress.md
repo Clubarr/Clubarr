@@ -86,10 +86,18 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 
 ## Artwork cache reliability — IMP-021
 
-- Review branch `perf/request-artwork-cache`. See [poster-cache-progress.md](poster-cache-progress.md) for implementation, tests, cache policy and limitations. PR #34 initial CI run 47946691568 passed Docker only; Sonarr test fixture lacked explicit enabled state and Larastan flagged nullable cache-offset checks. Fixture and priming checks corrected. CI run 47947435303 passed 5/6 (all runtime jobs); one Larastan always-false condition remained. Shared cache/cooldown reads now use an explicitly impure helper before and after the lock; fresh CI pending, no merge yet.
+- PR #34 merged at 0500b11501f2efe6e57c5c0c226647cb1e3a9a50 after final CI run 47948212255 passed all six jobs. No separate push run returned. See [poster-cache-progress.md](poster-cache-progress.md) for implementation, tests, cache policy and limitations. PR #34 initial CI run 47946691568 passed Docker only; Sonarr test fixture lacked explicit enabled state and Larastan flagged nullable cache-offset checks. Fixture and priming checks corrected. CI run 47947435303 passed 5/6 (all runtime jobs); one Larastan always-false condition remained. Shared cache/cooldown reads now use an explicitly impure helper before and after the lock; final CI verified 6/6 and merged.
 - Fewer repeated metadata calls: non-blocking per-title shared cache lock with a second cache check; 24-hour positive cache, seven-day maximum stale lifetime, five-minute negative cache, 60-second source-level outage cooldown. Already fetched direct search, Seerr search/details and newly fetched trending metadata can prime the cache. Saved Seerr history uses cached posters when its live history request fails.
 - Keys use an HMAC fingerprint of the configured provider, source and credentials, plus type and title ID; no raw integration secrets or member-specific statuses in cached artwork. Preserve separate TVDB/TMDB identity and existing access checks. No extra container, Redis requirement or migration.
 - Next: IMP-022 integration status retention and cleanup. Remaining cold titles may still require individual synchronous lookups; no performance benchmark or full concurrent worker load test yet.
+
+## Integration health cleanup — IMP-022
+
+- Review branch `fix/integration-health-cleanup`. See [integration-health-progress.md](integration-health-progress.md) for policy, implementation, tests and limitations. CI and merge are pending.
+- IntegrationHealth index TTL is refreshed on observation writes, including existing keys. Shared index lock serializes record, cleanup and manual forgetting; hourly `clubarr:prune-cache` removes expired index entries and obsolete recognized providers. Existing media-server lifecycle cleanup now handles unused per-server Arr connections and retains still-configured shared endpoints.
+- Global Seerr, Tracearr, Tautulli, Sonarr, Radarr and Discord changes clean old unused observations after settings are saved. Unrecognized temporary observations and Plex cloud probes expire normally; audit logs and server check history are untouched.
+- Admin System Health distinguishes last failure from last success; schema, permissions and existing manual forget action remain. Existing name/hostname key format is retained; distinct ports on a shared hostname are not separately identified.
+- Next: IMP-023 account-level theme preference, then remaining member/admin consistency and original integration/production milestones.
 
 ## Resuming with any coding agent
 
