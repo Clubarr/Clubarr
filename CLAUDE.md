@@ -7,6 +7,34 @@
   Danish line in lang/da.json (the owner chose to stop adding them);
   member texts do (Phase 4, decision D7), and
   tests/js/translations.test.mjs and tests/Unit/MemberTranslationsTest.php
-  fail without them.
+  fail without them. Pages added since Phase 5 (automation, insights,
+  plugins) are translated too and are in that test.
 - Secrets never go in logs, the audit log, exceptions, Livewire public
   properties or the browser.
+
+## Permanent rules (every phase)
+
+- Stack stays: Laravel, Inertia, Vue 3, one Docker container (Unraid), SQLite
+  by default with PostgreSQL and MariaDB tested in CI. No mandatory extra
+  containers or services; no dependency for what a few lines do.
+- Everything that must survive a container update lives in `/config`
+  (database, app.key, backups, plugins).
+- Backwards compatible: migrations are additive and roll back; existing
+  behaviour changes only when an admin turns something on.
+- Real data only in production code: a value the data can't give is shown as
+  "not available", never invented. Fakes belong in tests.
+- Danish and English, light and dark mode, WCAG 2.2 AA, responsive
+  (390/820/1440) for every new page.
+- Every route needs a permission in `AuthorizeAdminRoute::MAP` (a test
+  enforces it); a feature never does more than its user may do by hand.
+- Tests first for new logic; run targeted tests while working and the full
+  suite, Pint, Larastan (`vendor/bin/phpstan analyse`), `npm test` and
+  `npm run build` before pushing. Never claim a test passed that did not run.
+- Never merge, tag, release or deploy without the owner asking.
+- Each phase keeps `docs/plans/phase-N-*.md` (plan) and
+  `docs/plans/phase-N-progress.md` (status, next step) up to date and ends
+  with `docs/audit/<phase>.md`, CHANGELOG (Unreleased) and ROADMAP.
+- Resuming work: read this file, the phase plan, its progress file and
+  `git status`/`git log`, then continue from the next unfinished step.
+- Plugins with backend code are trusted code with full system access: never
+  describe them as sandboxed. Language packs and themes are data only.
