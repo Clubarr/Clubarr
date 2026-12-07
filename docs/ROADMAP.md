@@ -90,7 +90,17 @@ request and automation analytics, server health, an alert center that
 routes through the existing channels and workflows, and scheduled reports.
 No extra containers.
 
-## 7. Integration Engine
+## 7. Plugin & Extension Ecosystem — done on `feature/plugin-ecosystem`
+
+See [plugin-ecosystem.md](audit/plugin-ecosystem.md): a plugin engine with
+SDK 1 (extensions, themes, language packs) kept in `/config/plugins`, a
+Plugin Manager with signatures, trust confirmation, rollback and recovery
+mode, a marketplace over admin-added registries, language management,
+theme plugins and dashboard widgets, official plugins (Prometheus, example,
+Nordic theme, Norwegian), outgoing signed webhooks, API key scopes and
+OpenAPI. Extension plugins are trusted code, not sandboxed.
+
+## 8. Integration Engine
 
 One consistent way to talk to the outside world.
 
@@ -99,10 +109,10 @@ One consistent way to talk to the outside world.
   limits defined once, and contract tests per integration.
 - Webhooks in from media servers and Seerr instead of polling where they
   support it.
-- Outgoing webhooks and a documented, versioned API for automation.
-- Easier to add a server type or integration (a documented driver contract).
+- Media server drivers as plugins (needs `ServerType` to stop being a
+  closed enum), and real isolation for plugin code if it is ever wanted.
 
-## 8. Production Release
+## 9. Production Release
 
 1.0: supported for real clubs.
 

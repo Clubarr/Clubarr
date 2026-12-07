@@ -52,7 +52,8 @@ verified as merged and released (PR #13, CI green). Permanent rules are in
     dependencies, then move into place.
   - Enable: run the plugin's migrations, then boot it.
   - Update: install beside the old version, migrate, and roll back the
-    folder (and the migration batch) on failure.
+    folder on failure (migrations that already ran stay; plugin
+    migrations must be additive).
   - Uninstall: data is kept unless the admin chooses to remove it.
   - Every step is audited.
 - **D4 Boot and failures.** `PluginServiceProvider` boots enabled extension
@@ -102,7 +103,7 @@ verified as merged and released (PR #13, CI green). Permanent rules are in
   visibility the admin sets.
 - **D11 Official plugins** (bundled):
   - `clubarr/prometheus`: metrics for external monitoring at
-    `/api/v1/metrics`, with scope `metrics:read`;
+    `/api/v1/plugins/clubarr/prometheus/metrics`, with scope `metrics:read`;
   - `clubarr/example`: one of each extension point, as the SDK example;
   - `clubarr/theme-nordic`: example theme;
   - `clubarr/lang-nb`: example language pack, Norwegian, partial with

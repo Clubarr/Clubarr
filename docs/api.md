@@ -49,9 +49,9 @@ All answers are JSON. Times are ISO 8601.
 | `GET /api/v1/members?page=1` | Members, 100 per page: name, email, paused, when access ends, last seen, groups, server users. |
 | `GET /api/v1/invitations` | Templates and open invitations: label, uses, servers, when it ends. Never the codes. |
 | `POST /api/v1/invitations` | Makes an invitation from a template (the key must be allowed to). |
-| `GET /api/v1/webhooks` | Webhook endpoints (never their secrets). |
+| `GET /api/v1/webhooks` | Webhook endpoints made through the API (never their secrets; the ones added on the page are not shown). |
 | `POST /api/v1/webhooks` | Adds one: `{"name", "url", "events": [...]}`; the answer has its `secret`, once. Through the API the address must be public https. |
-| `DELETE /api/v1/webhooks/{id}` | Removes one. |
+| `DELETE /api/v1/webhooks/{id}` | Removes one made through the API. |
 | `/api/v1/plugins/<vendor>/<name>/<path>` | Endpoints enabled plugins add. |
 
 ### Make an invitation

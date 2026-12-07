@@ -45,8 +45,9 @@ with the `database` permission) and starts it; if it throws, it is not
 enabled and the error is shown.
 
 **Updating** installs the new version beside the old one. If anything fails
-(package, migrations, start-up) the old folder and version are put back. An
-older version is never installed over a newer one.
+(package, migrations, start-up) the old folder and version are put back;
+migrations that already ran stay, so write additive migrations. An older
+version is never installed over a newer one.
 
 **Uninstalling** removes the plugin's files. Its data (tables, settings) is
 kept unless the admin ticks "also remove its data". A plugin another enabled
