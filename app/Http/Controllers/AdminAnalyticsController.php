@@ -152,7 +152,23 @@ final class AdminAnalyticsController
 
     public function servers(Request $request, ServerHealth $health): Response
     {
-        return Inertia::render('AdminServerHealth', $this->layout($request, 'analytics-servers', Period::of('7d')) + ['health' => $health->overview()]);
+        $admin = $request->user();
+
+        return Inertia::render('AdminServerHealth', $this->layout($request, 'analytics-servers', Period::of('7d')) + [
+            'health' => $health->overview(),
+            'clearChangesUrl' => $admin instanceof User && AdminRole::full($admin) ? route('filament.admin.studio.analytics.servers.clear-changes') : null,
+        ]);
+    }
+
+    public function clearServerChanges(Request $request, ServerHealth $health): RedirectResponse
+    {
+        $admin = $request->user();
+        abort_unless($admin instanceof User && AdminRole::full($admin), 403);
+        $request->validate(['confirm' => ['accepted']]);
+        $health->clearChanges();
+        Audit::log('server.health_history_cleared', null, [], $admin->id);
+
+        return redirect()->route('filament.admin.studio.analytics.servers');
     }
 
     public function requests(Request $request, RequestAnalytics $requests): Response
