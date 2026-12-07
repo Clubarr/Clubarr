@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Plugins\Plugins;
 use App\Services\Branding;
 use App\Services\SiteSettings;
+use App\Services\Theme;
 use App\Support\Languages;
 use Closure;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ class HandleInertiaRequests extends Middleware
             'successMessage' => fn () => $request->session()->get('success'),
             'csrfToken' => $request->session()->token(),
             'locale' => $locale,
+            'themeEngine' => fn () => ['member' => Theme::engine('member'), 'public' => Theme::engine('public')],
             'locales' => Languages::options(),
             // The language's lines for t() in the Vue pages: sent once per language and release,
             // then kept by the browser across visits (an Inertia "once" prop).
