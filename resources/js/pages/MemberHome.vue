@@ -4,6 +4,7 @@ import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Ticket, 
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
+import MxPoster from '../components/member/MxPoster.vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import MxSection from '../components/member/MxSection.vue';
 import MxSkeleton from '../components/member/MxSkeleton.vue';
@@ -165,6 +166,7 @@ const quotaText = computed(() => {
                         <template #fallback><MxSkeleton :lines="3" /></template>
                         <ul v-if="recentRequests?.length" class="mx-list">
                             <li v-for="entry in recentRequests" :key="entry.key">
+                                <div class="home-request-art"><MxPoster :src="entry.poster" :title="entry.title" :width="48" /></div>
                                 <div class="mx-list-main">
                                     <strong>{{ entry.title }}</strong>
                                     <span v-if="entry.season" class="mx-muted mx-small">{{ t('Season :number', { number: entry.season }) }}</span>
@@ -222,6 +224,7 @@ const quotaText = computed(() => {
 .home-main, .home-side { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); align-content: start; min-width: 0; }
 .home-side { gap: 1rem; }
 .home-card { display: grid; gap: .9rem; }
+.home-request-art { width: 3rem; flex: 0 0 3rem; }
 .home-quota { font-family: var(--mx-display); font-size: 1.15rem; font-weight: 650; }
 .home-icon-title { display: flex; align-items: center; gap: .5rem; }
 .home-icon-title svg { color: var(--mx-accent-text); }
