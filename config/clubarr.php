@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'version' => '0.32.0-beta',
+    'version' => '0.33.0-beta',
 
     // The GitHub repository releases come from (the update check reads its public releases list).
     'repository' => 'Lolles1911/Clubarr-next',

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.33.0-beta
 
 - Add workflows: automations an admin builds from triggers (something happens in Clubarr, a schedule, a number of days around a membership's end, or by hand), conditions with yes/no branches, actions and waits. Actions extend or end access, disable, enable or remove a member's user on Plex, Jellyfin, Emby or Silo, change libraries where the server allows it, sync and check servers, send server invitations from a template, notify members by their own channel choices, alert the admins, and approve or decline Seerr requests made through Clubarr.
 - Add a visual workflow builder: drag steps onto a canvas and connect them (or add and connect them by keyboard), configure each step, see problems as you build, save versions and restore earlier ones, test with a dry-run for a chosen member, import and export, and start from seven templates.

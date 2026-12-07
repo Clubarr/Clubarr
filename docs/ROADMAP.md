@@ -72,7 +72,7 @@ The member side as the place members come back to.
 - Accessibility (WCAG 2.2 AA) and performance budgets for the Vue pages.
 - Complete Danish translation, and a way to add more languages.
 
-## 5. Intelligent Automation — done on `feature/intelligent-automation`
+## 5. Intelligent Automation — done, released as v0.33.0-beta
 
 See [intelligent-automation.md](audit/intelligent-automation.md): an
 event-based workflow engine (triggers, conditions, actions, schedules,
