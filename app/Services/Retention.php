@@ -3,11 +3,15 @@
 namespace App\Services;
 
 use App\Models\AccessRequest;
+use App\Models\ActivityDaily;
+use App\Models\ActivitySample;
+use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
 use App\Models\InvitationProgress;
 use App\Models\KnownDevice;
+use App\Models\PlaySession;
 use App\Models\ServerCheck;
 use App\Models\Ticket;
 use App\Models\WaitlistEntry;
@@ -47,6 +51,20 @@ class Retention
                 + Ticket::where('status', 'closed')->where('last_activity_at', '<', $before)->delete()
                 + Wish::where('status', '!=', 'open')->where('decided_at', '<', $before)->delete()
                 + WaitlistEntry::whereIn('status', ['joined', 'expired', 'removed'])->where('updated_at', '<', $before)->delete();
+        }
+        // Statistics (Phase 6): plays a year, samples a month, daily sums three years by default (0 keeps).
+        $keep = fn (string $key, int $default) => $settings->get($key) === null ? $default : max(0, (int) $settings->get($key));
+        if (($plays = $keep('retention_activity_days', 365)) > 0) {
+            $removed['plays'] = PlaySession::where('started_at', '<', now()->subDays($plays))->limit(50000)->delete();
+        }
+        if (($samples = $keep('retention_samples_days', 30)) > 0) {
+            $removed['samples'] = ActivitySample::where('sampled_at', '<', now()->subDays($samples))->delete();
+        }
+        if (($daily = $keep('retention_daily_days', 1095)) > 0) {
+            ActivityDaily::where('date', '<', now()->subDays($daily)->toDateString())->delete();
+        }
+        if (($alerts = $keep('retention_alerts_days', 180)) > 0) {
+            $removed['alerts'] = Alert::where('status', Alert::RESOLVED)->where('resolved_at', '<', now()->subDays($alerts))->delete();
         }
         $removed['mails'] = app(MailLog::class)->prune();
         // Opened links nobody joined with are forgotten after 90 days.

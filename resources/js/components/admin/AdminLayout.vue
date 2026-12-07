@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Activity, ArrowDownLeft, ChartColumn, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, Gauge, Inbox, KeyRound, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Search, Server, Settings, ShieldCheck, Sparkles, Sun, Ticket, UserRound, Users, Workflow, X } from 'lucide-vue-next';
+import { Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Workflow, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { initials } from '../../support/format.js';
 import { readTheme, toggleTheme } from '../../support/theme.js';
@@ -30,6 +30,13 @@ const groups = computed(() => {
             { key: 'request-queue', label: 'Request queue', icon: Inbox, url: u.requestQueue, badge: 'request-settings' },
             { key: 'admin-statistics', label: 'Statistics', icon: ChartColumn, url: u.adminStatistics },
         ] },
+        { group: 'Insights', items: [
+            { key: 'analytics', label: 'Analytics', icon: ChartLine, url: u.analytics },
+            { key: 'analytics-live', label: 'Live activity', icon: Radio, url: u.live },
+            { key: 'analytics-servers', label: 'Server health', icon: HeartPulse, url: u.analyticsServers },
+            { key: 'alert-center', label: 'Alert center', icon: Siren, url: u.alertCenter },
+            { key: 'reports', label: 'Reports', icon: FileChartColumn, url: u.reports },
+        ] },
         { group: 'System', items: [
             { key: 'system', label: 'System health', icon: Activity, url: u.system },
             { key: 'jobs', label: 'Jobs & queues', icon: ListTodo, url: u.jobs },
@@ -49,6 +56,7 @@ const activeNav = computed(() => {
     if (['admin-extensions', 'admin-wishes', 'club-moderation'].includes(c)) return 'admin-tickets';
     if (c === 'admin-waitlist') return 'admin-applications';
     if (c === 'member-groups') return 'members';
+    if (['analytics-members', 'analytics-requests', 'analytics-automation'].includes(c)) return 'analytics';
     if (c === 'checks') return known.value.has('system') ? 'system' : 'management';
     return known.value.has(c) ? c : 'management';
 });

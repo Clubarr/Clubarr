@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendAdminAlert;
+use App\Models\Alert;
 use App\Models\Maintenance;
 use App\Models\MediaServer;
 use App\Models\User;
@@ -30,6 +31,7 @@ class AdminAlerts
         'login_locked' => ['auth.locked'],
         'club_report' => ['club.reported'],
         'workflows' => ['workflow.failed', 'workflow.awaiting_approval', 'workflow.sweep_held'],
+        'alerts' => ['alert.opened'],
     ];
 
     /** Only Discord's own webhook addresses are accepted (nothing else is ever called). */
@@ -50,6 +52,7 @@ class AdminAlerts
             'login_locked' => __('An account is locked after too many failed sign-ins'),
             'club_report' => __('A post in the club is reported'),
             'workflows' => __('A workflow fails or waits for your approval'),
+            'alerts' => __('The alert center opens an alert (from the minimum severity set there)'),
         ];
     }
 
@@ -58,6 +61,14 @@ class AdminAlerts
         $url = (string) app(SiteSettings::class)->get('alerts_webhook_url');
 
         return preg_match(self::WEBHOOK_PATTERN, $url) ? $url : null;
+    }
+
+    /** Alerts below the chosen minimum severity stay on the alert center only. */
+    private static function severityShown(string $severity): bool
+    {
+        $order = array_flip(Alert::SEVERITIES);
+
+        return ($order[$severity] ?? 0) >= ($order[(string) app(SiteSettings::class)->get('alerts_min_severity')] ?? 1);
     }
 
     public static function enabled(string $event): bool
@@ -96,6 +107,8 @@ class AdminAlerts
             'stream.limit' => __(':name was over :limit streams; Clubarr stopped ":title".', ['name' => $subject?->getAttribute('name'), 'limit' => $meta['limit'] ?? '?', 'title' => (string) ($meta['title'] ?? '')], $locale),
             'clubarr.new_version' => __('Clubarr :version is out (you have :current): :url', ['version' => $meta['version'] ?? '?', 'current' => config('clubarr.version'), 'url' => $meta['url'] ?? ''], $locale),
             'auth.locked' => __(':name is locked for :minutes minutes after :count failed sign-ins.', ['name' => $subject?->getAttribute('name') ?? '?', 'minutes' => $meta['minutes'] ?? '?', 'count' => $meta['failures'] ?? '?'], $locale),
+            'alert.opened' => self::severityShown((string) ($meta['severity'] ?? 'info'))
+                ? '['.mb_strtoupper((string) ($meta['severity'] ?? '')).'] '.(string) ($meta['title'] ?? '').(isset($meta['detail']) ? ': '.(string) $meta['detail'] : '') : null,
             'workflow.failed' => __('The workflow ":name" failed. See Automation.', ['name' => (string) ($meta['workflow'] ?? $subject?->getAttribute('name') ?? '?')], $locale),
             'workflow.awaiting_approval' => __('The workflow ":name" waits for your approval: :step. See Automation.', ['name' => (string) $subject?->getAttribute('name'), 'step' => (string) ($meta['step'] ?? '')], $locale),
             'workflow.sweep_held' => __('The workflow ":name" would act on :count members at once (limit :limit). It waits for your approval under Automation.', ['name' => (string) ($meta['workflow'] ?? '?'), 'count' => $meta['members'] ?? '?', 'limit' => $meta['limit'] ?? '?'], $locale),

@@ -4,6 +4,10 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('clubarr:check-requests')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:workflows')->everyMinute()->withoutOverlapping();
+Schedule::command('clubarr:collect-activity')->everyThirtySeconds()->withoutOverlapping(5);
+Schedule::command('clubarr:import-activity --history')->hourlyAt(23)->withoutOverlapping(60);
+Schedule::command('clubarr:monitor')->everyMinute()->withoutOverlapping();
+Schedule::command('clubarr:send-report')->dailyAt('07:15');
 Schedule::command('clubarr:check-access')->hourly()->withoutOverlapping();
 Schedule::command('clubarr:stream-limits')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:waitlist')->everyTenMinutes()->withoutOverlapping();

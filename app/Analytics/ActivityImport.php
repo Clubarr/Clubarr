@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Analytics;
+
+use App\Enums\ServerType;
+use App\Integrations\Tautulli;
+use App\Integrations\Tracearr;
+use App\MediaServers\Contracts\ReadsSessions;
+use App\MediaServers\Contracts\ReadsWatchHistory;
+use App\Models\MediaServer;
+use App\Models\PlaySession;
+use App\Models\ServerAccount;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Throwable;
+
+/**
+ * History Clubarr did not see live: Tracearr's or Tautulli's plays (Plex,
+ * Jellyfin, Emby), and the play history of servers without a sessions API
+ * (Silo), read per member. Every row is keyed on its source, so importing
+ * again adds nothing twice.
+ */
+final class ActivityImport
+{
+    /** @return int rows added */
+    public function fromWatchSource(int $days): int
+    {
+        $source = Tracearr::fromSettings() ?? Tautulli::fromSettings();
+        if ($source === null) {
+            return 0;
+        }
+        $name = $source instanceof Tracearr ? 'tracearr' : 'tautulli';
+        $servers = MediaServer::query()->get();
+        $since = now()->subDays($days);
+        // Plays Clubarr already saw live are not imported again: same server and user, started within ten minutes.
+        $live = PlaySession::query()->where('source', PlaySession::SOURCE_LIVE)->where('started_at', '>=', $since->copy()->subDay())->whereNotNull('remote_user')
+            ->get(['media_server_id', 'remote_user', 'started_at'])->groupBy(fn (PlaySession $p) => $p->media_server_id.'|'.mb_strtolower((string) $p->remote_user))
+            ->map(fn ($plays) => $plays->map(fn (PlaySession $p) => $p->started_at->getTimestamp())->all());
+        $rows = [];
+        foreach ($source->history($since->getTimestamp(), 20000) as $play) {
+            $server = $this->serverFor($servers, $play);
+            $started = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
+            $user = mb_strtolower((string) ($play['username'] ?? ''));
+            if ($server === null || $started === 0) {
+                continue;
+            }
+            $seen = $live[$server->id.'|'.$user] ?? [];
+            if (array_filter($seen, fn (int $at) => abs($at - $started) <= 600) !== []) {
+                continue;
+            }
+            $rows[] = $this->row($server, $name, $play, $started, (string) ($play['username'] ?? ''), $this->userIds($server)[$user] ?? null);
+        }
+
+        return $this->insert($rows);
+    }
+
+    /** Servers that can't say what plays now but know what each user watched: Silo. @return int rows added */
+    public function fromServerHistory(): int
+    {
+        $added = 0;
+        foreach (MediaServer::query()->where('is_enabled', true)->get() as $server) {
+            $driver = $server->driver();
+            if ($driver instanceof ReadsSessions || ! $driver instanceof ReadsWatchHistory) {
+                continue;
+            }
+            $rows = [];
+            foreach (ServerAccount::query()->where('media_server_id', $server->id)->whereNotNull('remote_id')->get(['user_id', 'remote_id', 'remote_username']) as $account) {
+                try {
+                    $plays = $driver->watched((string) $account->remote_id, 300);
+                } catch (Throwable) {
+                    continue; // Next time; the server's own health shows the failure.
+                }
+                foreach ($plays as $play) {
+                    $started = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
+                    if ($started > 0) {
+                        $rows[] = $this->row($server, 'history', $play, $started, (string) $account->remote_username, (int) $account->user_id);
+                    }
+                }
+            }
+            $added += $this->insert($rows);
+        }
+
+        return $added;
+    }
+
+    /** @var array<int, array<string, int>> server => lower user name => member */
+    private array $userIds = [];
+
+    /** @return array<string, int> */
+    private function userIds(MediaServer $server): array
+    {
+        return $this->userIds[$server->id] ??= ServerAccount::query()->where('media_server_id', $server->id)->whereNotNull('remote_username')->get(['user_id', 'remote_username'])
+            ->mapWithKeys(fn (ServerAccount $a) => [mb_strtolower((string) $a->remote_username) => (int) $a->user_id])->all();
+    }
+
+    /**
+     * @param  Collection<int, MediaServer>  $servers
+     * @param  array<string, mixed>  $play
+     */
+    private function serverFor($servers, array $play): ?MediaServer
+    {
+        $byName = $servers->first(fn (MediaServer $s) => mb_strtolower($s->name) === mb_strtolower((string) ($play['server_name'] ?? '')));
+        if ($byName !== null) {
+            return $byName;
+        }
+        $ofType = $servers->filter(fn (MediaServer $s) => $s->type === ServerType::tryFrom((string) ($play['server_type'] ?? '')));
+
+        return $ofType->count() === 1 ? $ofType->first() : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $play
+     * @return array<string, mixed>
+     */
+    private function row(MediaServer $server, string $source, array $play, int $started, string $username, ?int $userId = null): array
+    {
+        $watched = (int) ($play['duration_ms'] ?? 0);
+        $show = trim((string) ($play['show_title'] ?? '')) ?: null;
+        $at = Carbon::createFromTimestamp($started);
+
+        return [
+            'media_server_id' => $server->id, 'user_id' => $userId, 'source' => $source,
+            'session_key' => 'imp:'.sha1($source.'|'.$username.'|'.$started.'|'.($play['media_title'] ?? '').'|'.($play['item'] ?? '')),
+            'remote_user' => $username === '' ? null : mb_substr($username, 0, 120), 'title' => mb_substr($show ?? ((string) ($play['media_title'] ?? '') ?: '?'), 0, 250),
+            'show' => $show === null ? null : mb_substr($show, 0, 250), 'episode' => $show === null ? null : mb_substr((string) ($play['media_title'] ?? ''), 0, 250),
+            'media_type' => mb_substr((string) ($play['media_type'] ?? ''), 0, 20) ?: null,
+            'client' => mb_substr((string) ($play['player'] ?? ''), 0, 80) ?: null, 'device' => mb_substr((string) ($play['device'] ?? ''), 0, 120) ?: null,
+            'platform' => mb_substr((string) ($play['platform'] ?? ''), 0, 80) ?: null,
+            'watched_ms' => $watched > 0 ? $watched : null, 'started_at' => $at, 'last_seen_at' => $at->copy()->addMilliseconds($watched), 'ended_at' => $at->copy()->addMilliseconds($watched),
+        ];
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    private function insert(array $rows): int
+    {
+        $added = 0;
+        foreach (array_chunk($rows, 500) as $chunk) {
+            $added += PlaySession::query()->insertOrIgnore($chunk);
+        }
+
+        return $added;
+    }
+}

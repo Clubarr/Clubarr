@@ -1,8 +1,10 @@
 <script setup>
 import { Deferred, Link, router } from '@inertiajs/vue3';
-import { ChartNoAxesColumn, Clock3, Film, MonitorPlay, Play } from 'lucide-vue-next';
+import { ChartNoAxesColumn, Clock3, Eye, Film, MonitorPlay, Play, Trash2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import Heatmap from '../components/analytics/Heatmap.vue';
+import MxDialog from '../components/member/MxDialog.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import MxSection from '../components/member/MxSection.vue';
 import MxSkeleton from '../components/member/MxSkeleton.vue';
@@ -10,7 +12,7 @@ import { t, tc } from '../support/i18n.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, numbers: Object, available: Boolean,
-    serverOptions: Array, selectedServer: String,
+    serverOptions: Array, selectedServer: String, stored: Object, forgetHistoryUrl: String,
 });
 const range = ref('month');
 const switching = ref(false);
@@ -28,6 +30,15 @@ const leadingDevice = computed(() => Object.entries(stats.value?.platforms ?? {}
 const topHours = computed(() => Math.max(.1, ...(stats.value?.titles ?? []).map(item => item.hours)));
 const hours = value => t(':hours h', { hours: number.format(value) });
 const plays = count => tc('{1} :count play|[2,*] :count plays', count);
+
+const confirming = ref(false);
+const forgetting = ref(false);
+function forget() {
+    forgetting.value = true;
+    router.post(props.forgetHistoryUrl, {}, { preserveScroll: true, onFinish: () => { forgetting.value = false; confirming.value = false; } });
+}
+const minutes = value => t(':minutes min', { minutes: number.format(value) });
+const when = iso => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
 function changeServer(event) {
     router.get(props.urls.stats, { server: event.target.value || undefined }, {
@@ -125,10 +136,59 @@ function changeServer(event) {
                 </div>
             </template>
         </Deferred>
+
+        <MxSection :title="t('Seen by Clubarr')" :intro="t('What Clubarr itself saw you play in the last 30 days. Only you can see this.')">
+            <Deferred data="stored">
+                <template #fallback><MxSkeleton :lines="4" :label="t('Loading what Clubarr has seen…')" /></template>
+                <MxEmpty v-if="!stored?.totals?.allPlays" :icon="Eye" :title="t('Clubarr has not seen any plays yet')" :body="t('Plays show up here after you watch something on one of your servers.')" />
+                <template v-else>
+                    <div class="mx-grid stats-metrics" style="--mx-col: 12rem">
+                        <article class="mx-card stats-metric"><Play :size="20" aria-hidden="true" /><strong>{{ number.format(stored.totals.plays) }}</strong><span>{{ t('Plays') }}</span></article>
+                        <article class="mx-card stats-metric"><Clock3 :size="20" aria-hidden="true" /><strong>{{ stored.totals.hours === null ? '—' : hours(stored.totals.hours) }}</strong><span>{{ t('Watch time') }}</span></article>
+                        <article class="mx-card stats-metric"><Film :size="20" aria-hidden="true" /><strong>{{ number.format(stored.totals.requests) }}</strong><span>{{ t('Requests') }}</span></article>
+                    </div>
+                    <div class="mx-grid" style="--mx-col: 22rem">
+                        <MxSection :title="t('Recent plays')" :level="3">
+                            <ul v-if="stored.recent.length" class="mx-card mx-list">
+                                <li v-for="(item, index) in stored.recent.slice(0, 8)" :key="index">
+                                    <div class="mx-list-main"><strong class="mx-truncate">{{ item.title }}<template v-if="item.episode"> · {{ item.episode }}</template></strong>
+                                        <span class="mx-muted mx-small">{{ [when(item.at), item.server, item.device, item.minutes === null ? null : minutes(item.minutes)].filter(Boolean).join(' · ') }}</span></div>
+                                </li>
+                            </ul>
+                        </MxSection>
+                        <MxSection :title="t('Top titles')" :level="3">
+                            <ol v-if="stored.titles.length" class="mx-card mx-list stats-top">
+                                <li v-for="(item, index) in stored.titles" :key="item.name"><span class="stats-rank" aria-hidden="true">{{ index + 1 }}</span><strong class="mx-list-main mx-truncate">{{ item.name }}</strong><span class="stats-value">{{ plays(item.plays) }}</span></li>
+                            </ol>
+                        </MxSection>
+                        <MxSection :title="t('Devices')" :level="3">
+                            <ul v-if="stored.devices.length" class="mx-card mx-list">
+                                <li v-for="item in stored.devices" :key="item.name"><strong class="mx-list-main mx-truncate">{{ item.name }}</strong><span class="stats-value">{{ plays(item.plays) }}</span></li>
+                            </ul>
+                        </MxSection>
+                        <MxSection :title="t('When you watch')" :level="3">
+                            <div class="mx-card"><Heatmap :data="stored.heatmap" :label="t('Your plays by weekday and hour')" prefix="mx" :height="220" /></div>
+                        </MxSection>
+                    </div>
+                </template>
+                <div v-if="forgetHistoryUrl && stored?.totals?.allPlays" class="stats-forget">
+                    <button type="button" class="mx-btn mx-btn-danger" @click="confirming = true"><Trash2 :size="18" aria-hidden="true" /> {{ t('Delete my stored viewing history') }}</button>
+                </div>
+            </Deferred>
+        </MxSection>
+
+        <MxDialog :open="confirming" :title="t('Delete my stored viewing history')" @close="confirming = false">
+            <p>{{ t('Clubarr will forget every play it has stored for you. This cannot be undone. Your server keeps its own history.') }}</p>
+            <template #actions>
+                <button type="button" class="mx-btn" @click="confirming = false">{{ t('Cancel') }}</button>
+                <button type="button" class="mx-btn mx-btn-danger" :disabled="forgetting" @click="forget">{{ t('Delete history') }}</button>
+            </template>
+        </MxDialog>
     </AppShell>
 </template>
 
 <style scoped>
+.stats-forget { margin-top: 1rem; }
 .stats-filters { align-items: flex-end; }
 .stats-server { min-width: 11rem; }
 .stats-range { display: inline-flex; padding: .2rem; border: 1px solid var(--mx-line); border-radius: 999px; background: var(--mx-surface); }

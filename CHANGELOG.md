@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Add Insights: Clubarr now records what plays on Jellyfin, Emby and Plex itself (every minute by default, configurable), reads Silo's play history per member, and can import Tracearr or Tautulli history (`php artisan clubarr:import-activity`). Nothing extra to install.
+- Add a live activity center: every stream with artwork, member, server, client and device, progress, direct play / direct stream / transcode with reason and hardware, codecs, resolution, bitrate and total bandwidth, with filters. It reads Clubarr's own collected picture, so opening it never adds load on the servers.
+- Add analytics for 24 hours, 7, 30, 90 days or chosen dates, compared with the period before: plays, hours, unique viewers, peak streams and bandwidth, a weekday-by-hour heatmap, top titles, libraries, devices and platforms, how things play, per server and per source; members (active, new, ended, ending soon, retention, onboarding completion, top watchers and requesters, per-member activity); requests (status, processing time, top titles and members, quota use, per source); and automation (success and failure rates, run time, retries, failed steps, slowest runs, upcoming).
+- Add server health: answering, response time, uptime over 24 hours, 7 and 30 days, version, last sync, live sessions, errors and status changes, plus every integration's state.
+- Add an alert center: thresholds for offline servers, slow answers, failing integrations, failed workflows, many streams, many transcodes, missing syncs and statistics that can't be collected, each with a severity and cooldown. One alert per problem, acknowledged by an admin, closed by itself when the problem is gone. Alerts go to the existing alert channels from a chosen severity, and can start workflows.
+- Add reports for any period with comparison, as CSV or JSON, and a daily, weekly or monthly report by mail for each admin who turns it on. Reports show only what the reader's role may see.
+- Members see the plays Clubarr stored about them on their statistics page and can delete them; admins can delete a member's history. Plays are kept 365 days, samples 30 days and daily sums three years by default.
+
 ## 0.33.0-beta
 
 - Add workflows: automations an admin builds from triggers (something happens in Clubarr, a schedule, a number of days around a membership's end, or by hand), conditions with yes/no branches, actions and waits. Actions extend or end access, disable, enable or remove a member's user on Plex, Jellyfin, Emby or Silo, change libraries where the server allows it, sync and check servers, send server invitations from a template, notify members by their own channel choices, alert the admins, and approve or decline Seerr requests made through Clubarr.

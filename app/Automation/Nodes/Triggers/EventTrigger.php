@@ -40,6 +40,8 @@ final class EventTrigger extends Trigger
         'server.sync_held' => ['A server sync was held (many users missing)', 'server'],
         'waitlist.joined' => ['Someone joined the waiting list', 'other'],
         'workflow.failed' => ['A workflow failed', 'other'],
+        'alert.opened' => ['The alert center opened an alert', 'other'],
+        'alert.resolved' => ['An alert was resolved', 'other'],
     ];
 
     /** Events whose member is the one who did it, not the entry's subject. */

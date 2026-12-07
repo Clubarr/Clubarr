@@ -8,6 +8,7 @@ use App\MediaServers\Contracts\ChecksRequestPlayback;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\MediaServers\Contracts\ListsRecentlyAdded;
 use App\MediaServers\Contracts\MediaServerDriver;
+use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Contracts\ReadsWatchHistory;
 use App\MediaServers\Contracts\SearchesLibrary;
 use App\MediaServers\Contracts\VerifiesLogins;
@@ -15,6 +16,7 @@ use App\MediaServers\Data\LibraryData;
 use App\MediaServers\Data\RecentItem;
 use App\MediaServers\Data\RemoteUser;
 use App\MediaServers\Data\ServerInfo;
+use App\MediaServers\Data\SessionData;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
 use App\Models\MediaRequest;
@@ -27,7 +29,7 @@ use Throwable;
  * Jellyfin and Emby share most of their API (both come from Media Browser).
  * The differences are in the two drivers that extend this one.
  */
-abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlayback, CreatesUsers, ListsRecentlyAdded, MediaServerDriver, ReadsWatchHistory, SearchesLibrary, VerifiesLogins
+abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlayback, CreatesUsers, ListsRecentlyAdded, MediaServerDriver, ReadsSessions, ReadsWatchHistory, SearchesLibrary, VerifiesLogins
 {
     protected ServerHttp $http;
 
@@ -233,6 +235,72 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         }
 
         return $remote;
+    }
+
+    /**
+     * What plays now, from /Sessions (Jellyfin and Emby share the format).
+     *
+     * @return list<SessionData>
+     */
+    public function sessions(): array
+    {
+        $found = [];
+        foreach ($this->http->json('GET', '/Sessions', ['ActiveWithinSeconds' => 960]) as $session) {
+            $item = is_array($session) ? ($session['NowPlayingItem'] ?? null) : null;
+            if (! is_array($item) || empty($item['Id'])) {
+                continue;
+            }
+            $play = (array) ($session['PlayState'] ?? []);
+            $transcode = is_array($session['TranscodingInfo'] ?? null) ? $session['TranscodingInfo'] : null;
+            $streams = array_filter((array) ($item['MediaStreams'] ?? []), 'is_array');
+            $video = collect($streams)->firstWhere('Type', 'Video');
+            $audio = collect($streams)->firstWhere('Type', 'Audio');
+            $method = (string) ($play['PlayMethod'] ?? '');
+            $reasons = $transcode['TranscodeReasons'] ?? null;
+            $bitrate = $transcode['Bitrate'] ?? ($item['MediaSources'][0]['Bitrate'] ?? ($video['BitRate'] ?? null));
+            $hardware = $transcode === null ? null : (isset($transcode['HardwareAccelerationType']) ? $transcode['HardwareAccelerationType'] !== '' && $transcode['HardwareAccelerationType'] !== 'none' : null);
+            $episode = $item['Type'] === 'Episode' && isset($item['ParentIndexNumber'], $item['IndexNumber']) ? sprintf('S%02dE%02d', $item['ParentIndexNumber'], $item['IndexNumber']).' · '.($item['Name'] ?? '') : null;
+            $found[] = new SessionData(
+                key: mb_substr((string) ($session['Id'] ?? '').':'.$item['Id'], 0, 120),
+                userId: isset($session['UserId']) ? (string) $session['UserId'] : null,
+                username: isset($session['UserName']) ? (string) $session['UserName'] : null,
+                title: (string) ($item['SeriesName'] ?? $item['Name'] ?? ''),
+                show: isset($item['SeriesName']) ? (string) $item['SeriesName'] : null,
+                episode: $episode,
+                type: match ($item['Type'] ?? '') {
+                    'Movie' => 'movie', 'Episode' => 'episode', 'Audio' => 'track', default => strtolower((string) ($item['Type'] ?? '')) ?: null
+                },
+                posterRef: (string) ($item['SeriesId'] ?? $item['Id']),
+                positionMs: isset($play['PositionTicks']) ? intdiv((int) $play['PositionTicks'], 10000) : null,
+                durationMs: isset($item['RunTimeTicks']) ? intdiv((int) $item['RunTimeTicks'], 10000) : null,
+                state: ($play['IsPaused'] ?? false) ? 'paused' : 'playing',
+                client: isset($session['Client']) ? (string) $session['Client'] : null,
+                device: isset($session['DeviceName']) ? (string) $session['DeviceName'] : null,
+                platform: isset($session['DeviceType']) ? (string) $session['DeviceType'] : null,
+                videoCodec: $transcode['VideoCodec'] ?? ($video['Codec'] ?? null),
+                audioCodec: $transcode['AudioCodec'] ?? ($audio['Codec'] ?? null),
+                height: isset($transcode['Height']) ? (int) $transcode['Height'] : (isset($video['Height']) ? (int) $video['Height'] : null),
+                bitrateKbps: is_numeric($bitrate) ? intdiv((int) $bitrate, 1000) : null,
+                decision: match ($method) {
+                    'DirectPlay' => SessionData::DIRECT_PLAY, 'DirectStream' => SessionData::DIRECT_STREAM, 'Transcode' => SessionData::TRANSCODE, default => null
+                },
+                transcodeReason: $reasons === null ? null : mb_substr(is_array($reasons) ? implode(', ', $reasons) : (string) $reasons, 0, 200),
+                hardware: $hardware,
+            );
+        }
+
+        return $found;
+    }
+
+    public function sessionPoster(string $ref): ?array
+    {
+        if (! preg_match('/^[A-Za-z0-9-]{1,64}$/', $ref)) {
+            return null;
+        }
+        $response = $this->http->send('GET', '/Items/'.$ref.'/Images/Primary', ['fillHeight' => 360, 'quality' => 85]);
+        $type = (string) $response->header('Content-Type');
+
+        return str_starts_with($type, 'image/') ? [$type, $response->body()] : null;
     }
 
     /** @return list<string> users currently playing a media item */

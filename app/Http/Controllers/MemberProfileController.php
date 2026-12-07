@@ -7,6 +7,7 @@ use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\ExtraUser;
 use App\Models\MediaServer;
+use App\Models\PlaySession;
 use App\Models\ServerAccount;
 use App\Models\User;
 use App\Notifications\EmailChangeLink;
@@ -359,5 +360,16 @@ final class MemberProfileController
         Inertia::flash('notice', $message);
 
         return to_route('filament.app.auth.profile');
+    }
+
+    /** The member removes the plays Clubarr stored about them (their own only). */
+    public function forgetHistory(Request $request): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $removed = PlaySession::forget($member);
+        Audit::log('member.history_forgotten', $member, ['plays' => $removed, 'by' => 'member']);
+
+        return back()->with('success', __('Your stored viewing history was removed.'));
     }
 }
