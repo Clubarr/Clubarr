@@ -209,7 +209,12 @@ final class Theme
         return (self::plugin($scope)?->manifest['theme']['engine'] ?? 1) === 2 ? 2 : 1;
     }
 
-    /** Data-only preview: discard everything except the same allowlisted theme presets. */
+    /**
+     * Data-only preview: discard everything except the same allowlisted theme presets.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, mixed>|null
+     */
     public static function preview(array $manifest): ?array
     {
         if (($manifest['type'] ?? null) !== 'theme' || ! is_array($manifest['theme'] ?? null)) {
