@@ -81,7 +81,7 @@ on Laravel's queue and scheduler, a visual workflow builder, and an
 automation dashboard. Plex, Jellyfin, Emby and Silo through their real
 driver capabilities.
 
-## 6. Analytics, Monitoring & Insights — done on `feature/analytics-monitoring`
+## 6. Analytics, Monitoring & Insights — done, released as v0.34.0-beta
 
 See [analytics-monitoring.md](audit/analytics-monitoring.md): one collector
 for live sessions (Jellyfin, Emby, Plex; Silo through its play history),

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.34.0-beta
 
 - Add Insights: Clubarr now records what plays on Jellyfin, Emby and Plex itself (every minute by default, configurable), reads Silo's play history per member, and can import Tracearr or Tautulli history (`php artisan clubarr:import-activity`). Nothing extra to install.
 - Add a live activity center: every stream with artwork, member, server, client and device, progress, direct play / direct stream / transcode with reason and hardware, codecs, resolution, bitrate and total bandwidth, with filters. It reads Clubarr's own collected picture, so opening it never adds load on the servers.
