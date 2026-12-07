@@ -78,6 +78,7 @@ class MediaRequestsController
                     return ['results' => array_map(function (array $title): array {
                         $poster = ltrim((string) $title['poster'], '/');
                         $title['poster'] = $poster !== '' ? route('filament.app.tmdb', ['file' => $poster]) : null;
+                        $title['idKind'] = 'tmdb';
 
                         return $title;
                     }, $service->search($member, $search)), 'error' => null];
@@ -159,7 +160,7 @@ class MediaRequestsController
             } else {
                 $source = $direct->sharedSources()[$type] ?? null;
                 $title = $source !== null && $targets->contains($source) ? $direct->details($source, $type, $id, $member) : null;
-                $mine = $member->mediaRequests()->where('type', $type)->where($type === 'movie' ? 'tmdb_id' : 'arr_title_id', $id)->where($open)->exists();
+                $mine = $member->mediaRequests()->where('type', $type)->where('arr_title_id', $id)->where($open)->exists();
             }
         } catch (Throwable $error) {
             if (! $error instanceof MediaServerException) {
