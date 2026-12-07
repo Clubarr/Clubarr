@@ -6,6 +6,7 @@ use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\MediaServers\Contracts\MediaServerDriver;
 use App\MediaServers\DriverFactory;
+use App\Services\Health\IntegrationHealth;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +32,16 @@ class MediaServer extends Model
     protected $fillable = ['type', 'name', 'url', 'public_url', 'api_key', 'settings', 'request_settings', 'is_enabled', 'capacity'];
 
     protected $hidden = ['api_key', 'request_settings'];
+
+    protected static function booted(): void
+    {
+        static::updated(function (self $server): void {
+            if ($server->wasChanged(['name', 'url', 'is_enabled'])) {
+                IntegrationHealth::forget((string) $server->getOriginal('name'), (string) $server->getOriginal('url'));
+            }
+        });
+        static::deleted(fn (self $server) => IntegrationHealth::forget($server->name, $server->url));
+    }
 
     protected function casts(): array
     {
