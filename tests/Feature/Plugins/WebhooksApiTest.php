@@ -132,7 +132,10 @@ class WebhooksApiTest extends TestCase
         $created = $this->postJson('/api/v1/webhooks', ['name' => 'Zap', 'url' => 'https://93.184.216.34/z', 'events' => ['server.down']], $auth)->assertCreated();
         $this->assertTrue(WebhookEndpoint::find($created->json('id'))->public_only);
         $this->assertStringStartsWith('whsec_', $created->json('secret'));
-        $this->getJson('/api/v1/webhooks', $auth)->assertOk()->assertJsonPath('data.0.name', 'Zap')->assertJsonMissingPath('data.0.secret');
+        $admins = $this->endpoint(); // added on the page, may be local: not the API's to see or remove
+        $this->getJson('/api/v1/webhooks', $auth)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Zap')->assertJsonMissingPath('data.0.secret');
+        $this->deleteJson('/api/v1/webhooks/'.$admins->id, [], $auth)->assertNotFound();
+        $this->assertModelExists($admins);
         $this->getJson('/api/v1/members', $auth)->assertForbidden();
         $this->deleteJson('/api/v1/webhooks/'.$created->json('id'), [], $auth)->assertNoContent();
 

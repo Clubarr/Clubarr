@@ -12,12 +12,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-/** /api/v1/webhooks for keys with webhooks:manage (secrets are returned once, on create). */
+/** /api/v1/webhooks for keys with webhooks:manage: only endpoints made through the API (public_only); the ones admins add on the page stay out of reach. Secrets are returned once, on create. */
 final class WebhooksApiController
 {
     public function index(): JsonResponse
     {
-        return response()->json(['data' => WebhookEndpoint::query()->orderBy('id')->get()->map(fn (WebhookEndpoint $e) => ['id' => $e->id, 'name' => $e->name, 'url' => $e->url, 'events' => $e->events, 'enabled' => $e->enabled])]);
+        return response()->json(['data' => WebhookEndpoint::query()->where('public_only', true)->orderBy('id')->get()->map(fn (WebhookEndpoint $e) => ['id' => $e->id, 'name' => $e->name, 'url' => $e->url, 'events' => $e->events, 'enabled' => $e->enabled])]);
     }
 
     public function store(Request $request): JsonResponse
@@ -39,6 +39,7 @@ final class WebhooksApiController
 
     public function destroy(Request $request, WebhookEndpoint $endpoint): JsonResponse
     {
+        abort_unless($endpoint->public_only, 404);
         $endpoint->delete();
         Audit::log('webhook.removed', null, ['name' => $endpoint->name, 'via' => 'api:'.$request->attributes->get('api_key')->name]);
 
