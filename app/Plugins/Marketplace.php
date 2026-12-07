@@ -225,6 +225,7 @@ final class Marketplace
             'installed' => $installed?->version,
             'installedState' => $installed?->state,
             'installedPreview' => $installed === null ? null : Theme::preview($installed->manifest),
+            'installedUrl' => $installed === null ? null : route('filament.admin.studio.plugins.show', array_combine(['vendor', 'name'], explode('/', $installed->id, 2))),
             'update' => $installed !== null && $latest !== null && Semver::compare($latest['version'], $installed->version) > 0 ? $latest['version'] : null,
         ];
     }
