@@ -24,7 +24,7 @@ final class Catalogue
             Actions\ExtendAccess::class, Actions\EndAccess::class, Actions\DisableMember::class, Actions\EnableMember::class, Actions\SetInactivityGrace::class,
             Actions\DisableAccount::class, Actions\EnableAccount::class, Actions\RemoveAccount::class, Actions\SetLibraries::class, Actions\CheckAccount::class,
             Actions\SyncServer::class, Actions\InviteFromTemplate::class,
-            Actions\NotifyMember::class, Actions\AlertAdmins::class,
+            Actions\NotifyMember::class, Actions\AlertAdmins::class, Actions\SendWebhook::class,
             Actions\DecideSeerrRequest::class,
             Delay::class, Stop::class,
         ];

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ServerType;
-use App\Http\Middleware\ApplySiteLocale;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\User;
@@ -12,6 +11,7 @@ use App\Services\Backups;
 use App\Services\SingleSignOn;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
+use App\Support\Languages;
 use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
@@ -182,7 +182,7 @@ final class AdminSettingsController
         return match ($tab) {
             'general' => [$group('Your Clubarr', [
                 $this->field('site_name', 'Name', 'text', ['required', 'string', 'max:60'], max: 60),
-                $select('locale', 'Language', ApplySiteLocale::LOCALES, ['required', Rule::in(array_keys(ApplySiteLocale::LOCALES))]),
+                $select('locale', 'Language', Languages::options(), ['required', Rule::in(array_keys(Languages::options()))]),
                 $text('help_text', 'Getting started text', 5000, 'textarea', 'Plain text shown to members on their page.'),
                 $toggle('update_check', 'Tell me when a new Clubarr version is out', 'Checks the public GitHub release list daily.'),
             ])],

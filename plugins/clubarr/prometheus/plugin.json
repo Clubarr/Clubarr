@@ -1,0 +1,15 @@
+{
+    "id": "clubarr/prometheus",
+    "name": "Prometheus metrics",
+    "version": "1.0.0",
+    "type": "extension",
+    "description": "Exposes Clubarr's numbers (members, streams, servers, workflows, alerts) in the Prometheus text format for external monitoring such as Prometheus, Grafana Agent or VictoriaMetrics.",
+    "author": "Clubarr",
+    "license": "MIT",
+    "repository": "https://github.com/Lolles1911/Clubarr-next",
+    "clubarr": ">=0.34",
+    "sdk": "1",
+    "permissions": ["api.routes"],
+    "autoload": {"Clubarr\\Prometheus\\": "src/"},
+    "provider": "Clubarr\\Prometheus\\PrometheusPlugin"
+}

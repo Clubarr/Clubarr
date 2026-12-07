@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Plugin;
 use App\Models\SiteImage;
+use App\Plugins\Manifest;
+use App\Plugins\Plugins;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\HtmlString;
 use Throwable;
@@ -32,6 +35,11 @@ final class Theme
 
     public static function current(): string
     {
+        // An active theme plugin decides the base theme (Plugins → Themes).
+        $plugin = self::plugin();
+        if ($plugin !== null && in_array($plugin->manifest['theme']['base'] ?? null, self::THEMES, true)) {
+            return $plugin->manifest['theme']['base'];
+        }
         $theme = (string) app(SiteSettings::class)->get('theme');
 
         return in_array($theme, self::THEMES, true) ? $theme : 'foyer';
@@ -54,9 +62,9 @@ final class Theme
     }
 
     /** Text on the accent colour (buttons, a mail's top): dark or white, whichever reads better. */
-    public static function onAccentHex(): string
+    public static function onAccentHex(?string $accent = null): string
     {
-        $hex = ltrim(self::accentHex(), '#');
+        $hex = ltrim($accent ?? self::accentHex(), '#');
         $channel = function (string $pair): float {
             $c = hexdec($pair) / 255;
 
@@ -167,6 +175,62 @@ final class Theme
         $images = collect($keys)->take(24)->map(fn ($key) => '<img src="'.e(route('filament.app.join-poster', ['key' => $key])).'" alt="" loading="lazy">')->implode('');
 
         return new HtmlString('<div class="cb-backdrop" aria-hidden="true">'.str_repeat($images, count($keys) < 12 ? 2 : 1).'</div>');
+    }
+
+    /** The active theme plugin (enabled, of type theme), or null for Clubarr's own look. */
+    public static function plugin(): ?Plugin
+    {
+        $id = (string) app(SiteSettings::class)->get('theme_plugin');
+
+        return $id === '' ? null : Plugins::enabled('theme')->firstWhere('id', $id);
+    }
+
+    /** CSS variable(s) each theme token sets, on member (mx) and admin (cx) pages. */
+    public const PLUGIN_TOKENS = [
+        'background' => ['--mx-bg', '--cx-bg'], 'surface' => ['--mx-surface', '--cx-surface'], 'raised' => ['--mx-raised', '--cx-surface-2'],
+        'text' => ['--mx-text', '--cx-text'], 'muted' => ['--mx-muted', '--cx-muted'], 'line' => ['--mx-line', '--cx-line'],
+        'accent-text' => ['--mx-accent-text', '--cx-accent-text'], 'radius' => ['--mx-radius', '--cx-radius'],
+    ];
+
+    public const FONT_STACKS = [
+        'system' => 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+        'serif' => 'ui-serif, Georgia, Cambria, "Times New Roman", serif',
+        'rounded' => 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif',
+        'mono' => 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+    ];
+
+    /** A theme plugin's tokens as CSS (values were checked against Manifest::THEME_TOKENS on install, and again here). */
+    public static function pluginCss(): HtmlString|string
+    {
+        $plugin = self::plugin();
+        if ($plugin === null) {
+            return '';
+        }
+        $css = '';
+        foreach (['light', 'dark'] as $mode) {
+            $vars = [];
+            foreach ((array) ($plugin->manifest['theme']['tokens'][$mode] ?? []) as $name => $value) {
+                if (! Manifest::validToken((string) $name, $value)) {
+                    continue;
+                }
+                if ($name === 'accent' && ! preg_match('/^#[0-9a-fA-F]{6}$/', (string) app(SiteSettings::class)->get('brand_color'))) {
+                    $vars[] = '--accent:'.$value; // the admin's own accent colour still wins
+                    $vars[] = '--on-accent:'.self::onAccentHex($value); // readable text on it, per light and dark
+                } elseif ($name === 'font') {
+                    $vars[] = '--member-font:'.self::FONT_STACKS[$value];
+                    $vars[] = '--cx-font:'.self::FONT_STACKS[$value];
+                } else {
+                    foreach (self::PLUGIN_TOKENS[$name] ?? [] as $var) {
+                        $vars[] = $var.':'.$value;
+                    }
+                }
+            }
+            if ($vars !== []) {
+                $css .= 'html:root[data-mx-theme="'.$mode.'"],html:root[data-cx-theme="'.$mode.'"]{'.implode(';', $vars).'}';
+            }
+        }
+
+        return $css === '' ? '' : new HtmlString('<style id="clubarr-theme-plugin">'.$css.'</style>');
     }
 
     /** The admin's own CSS, safe inside a <style> tag (no "<", so it can't end the tag). */

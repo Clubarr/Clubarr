@@ -1,0 +1,18 @@
+{
+    "id": "clubarr/example",
+    "name": "Example plugin",
+    "version": "1.0.0",
+    "type": "extension",
+    "description": "Shows every SDK 1 extension point: a dashboard widget, a workflow step, an event hook, a navigation link, an analytics card and a report section. Read its code next to docs/plugins/README.md.",
+    "author": "Clubarr",
+    "license": "MIT",
+    "homepage": "https://github.com/Lolles1911/Clubarr-next/blob/main/docs/plugins/README.md",
+    "clubarr": ">=0.34",
+    "sdk": "1",
+    "permissions": ["workflow", "widgets", "navigation", "hooks", "analytics", "reports"],
+    "autoload": {"Clubarr\\Example\\": "src/"},
+    "provider": "Clubarr\\Example\\ExamplePlugin",
+    "config": [
+        {"name": "greeting", "label": "Greeting on the dashboard widget", "type": "text"}
+    ]
+}

@@ -71,6 +71,8 @@ final class AuthorizeAdminRoute
         'alert-center.rules' => Permission::SETTINGS,
         'alert-center' => Permission::SYSTEM,
         'alert-center.*' => Permission::SYSTEM,
+        'plugins' => Permission::PLUGINS,
+        'plugins.*' => Permission::PLUGINS,
         'reports.schedule' => Permission::SETTINGS,
         'reports' => Permission::STATISTICS,
         'reports.*' => Permission::STATISTICS,
@@ -115,6 +117,8 @@ final class AuthorizeAdminRoute
         'site-pages.*' => Permission::WEBSITE,
         'pictures.*' => Permission::WEBSITE,
         'api-keys.*' => self::FULL,
+        'webhooks' => self::FULL,
+        'webhooks.*' => self::FULL,
     ];
 
     public function handle(Request $request, Closure $next): Response

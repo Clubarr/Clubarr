@@ -27,7 +27,10 @@ function texts() {
     // Phase 6 (D12): the Insights pages and their charts are translated too.
     const insights = [...files(join(root, 'resources/js/components/analytics')), join(root, 'resources/js/support/analytics.js'),
         ...['AdminAnalytics', 'AdminLiveActivity', 'AdminMemberAnalytics', 'AdminMemberActivity', 'AdminServerHealth', 'AdminRequestAnalytics', 'AdminAutomationAnalytics', 'AdminAlertCenter', 'AdminReports'].map(page => join(root, 'resources/js/pages', `${page}.vue`))];
-    const sources = [...automation, ...insights, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
+    // Phase 7 (D12): the plugin pages and the small admin pieces they use are translated too.
+    const plugins = [...['AdminPlugins', 'AdminPlugin', 'AdminMarketplace', 'AdminLanguages', 'AdminWebhooks'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
+        ...['TrustedCodeNotice', 'PluginBadges'].map(name => join(root, `resources/js/components/admin/${name}.vue`))];
+    const sources = [...automation, ...insights, ...plugins, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
     const found = new Map();
     // t('…'), tc('…') and mark('…'), single-quoted, with escaped quotes allowed.
     const call = /\b(?:t|tc|mark)\(\s*'((?:[^'\\]|\\.)*)'/g;

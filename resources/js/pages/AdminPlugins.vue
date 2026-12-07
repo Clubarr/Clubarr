@@ -1,0 +1,164 @@
+<script setup>
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { ArrowDown, ArrowUp, Download, LayoutDashboard, Languages, Package, Palette, ShieldAlert, Store, Upload } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import AppShell from '../components/AppShell.vue';
+import EmptyState from '../components/admin/EmptyState.vue';
+import Notice from '../components/admin/Notice.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import Panel from '../components/admin/Panel.vue';
+import PluginBadges from '../components/admin/PluginBadges.vue';
+import StatusBadge from '../components/admin/StatusBadge.vue';
+import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
+import { t } from '../support/i18n.js';
+
+const props = defineProps({ uploadLimitMb: Number,
+    site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
+    permissions: Object, themes: Array, activeTheme: String, widgets: Array, widgetLayout: Object,
+});
+const act = (url, data = {}) => router.post(url, data, { preserveScroll: true });
+const page = usePage();
+const errors = computed(() => page.props.errors ?? {});
+
+// Upload
+const upload = useForm({ file: null, signature: '', trust: false });
+const fileInput = ref(null);
+function send() {
+    upload.post(props.urls.upload, { forceFormData: true, preserveScroll: true, onSuccess: () => { upload.reset(); if (fileInput.value) fileInput.value.value = ''; } });
+}
+
+// Themes
+const themeChoices = computed(() => props.themes.filter(theme => theme.state === 'enabled'));
+const colours = tokens => Object.entries(tokens ?? {}).filter(([, v]) => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v)).slice(0, 8);
+
+// Widgets: the saved order first, then the rest; hidden ones stay in the list so they can come back.
+const widgetOrder = ref([]);
+const hidden = ref([...(props.widgetLayout?.hidden ?? [])]);
+const byKey = computed(() => Object.fromEntries(props.widgets.map(w => [w.key, w])));
+widgetOrder.value = [...new Set([...(props.widgetLayout?.order ?? []), ...props.widgets.map(w => w.key)])].filter(key => byKey.value[key]);
+function move(index, by) {
+    const list = [...widgetOrder.value];
+    const to = index + by;
+    if (to < 0 || to >= list.length) return;
+    [list[index], list[to]] = [list[to], list[index]];
+    widgetOrder.value = list;
+}
+const saveWidgets = () => act(props.urls.widgets, { order: widgetOrder.value, hidden: hidden.value });
+
+// Recovery mode
+const confirmSafe = () => { if (props.safeMode || window.confirm(t('Turn on recovery mode? No plugin code will run until you turn it off.'))) act(props.urls.safeMode, { on: !props.safeMode }); };
+const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.status === 'ok' ? ['ok', t('Healthy')] : i.status === 'fail' ? ['fail', t('Failing')] : i.status === 'warn' ? ['warn', t('Warning')] : ['info', t('Set up')]);
+</script>
+
+<template>
+    <AppShell :title="t('Plugins')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <div class="cx-auto">
+            <PageHeader :eyebrow="t('System')" :title="t('Plugins')" :description="t('Add features, looks and languages to Clubarr.')">
+                <Link class="cx-btn" :href="urls.marketplace"><Store :size="15" aria-hidden="true" /> {{ t('Marketplace') }}</Link>
+                <Link class="cx-btn" :href="urls.languages"><Languages :size="15" aria-hidden="true" /> {{ t('Languages') }}</Link>
+            </PageHeader>
+            <Notice />
+            <p v-if="errors.plugin" class="cx-notice is-fail" role="alert"><ShieldAlert :size="17" aria-hidden="true" />{{ errors.plugin }}</p>
+            <p v-if="safeMode" class="cx-notice is-warn" role="status"><ShieldAlert :size="17" aria-hidden="true" />{{ t('Recovery mode is on. No plugin code runs.') }}</p>
+            <TrustedCodeNotice />
+
+            <Panel :title="t('Installed')" :icon="Package" flush>
+                <ul v-if="installed.length" class="cx-list">
+                    <li v-for="p in installed" :key="p.id" style="flex-wrap: wrap; align-items: flex-start">
+                        <div class="cx-list-main">
+                            <Link class="cx-link" :href="p.url">{{ p.name }}</Link>
+                            <span>{{ p.id }} · {{ t('version :version', { version: p.version }) }}</span>
+                            <PluginBadges :state="p.state" :verified="p.verified" :type="p.type" />
+                            <small v-if="p.update">{{ t('Update available: :version', { version: p.update.version }) }}</small>
+                            <small v-if="!p.compatible" class="cx-error">{{ t('Not compatible with this version of Clubarr.') }}</small>
+                            <small v-if="p.error" class="cx-error">{{ p.error }}</small>
+                        </div>
+                        <div class="cx-actions">
+                            <button v-if="p.update" type="button" class="cx-btn is-sm" @click="act(p.update.url, { id: p.id })"><Download :size="14" aria-hidden="true" /> {{ t('Update') }}<span class="sr-only"> {{ p.name }}</span></button>
+                            <Link class="cx-btn is-sm" :href="p.url">{{ t('Details') }}<span class="sr-only"> {{ p.name }}</span></Link>
+                        </div>
+                    </li>
+                </ul>
+                <EmptyState v-else :icon="Package" :title="t('No plugins installed')" :text="t('Install one that ships with Clubarr, from the marketplace, or upload a .zip.')" />
+            </Panel>
+
+            <Panel :title="t('Shipped with Clubarr')" :description="t('Official plugins that are part of this release.')" :icon="Package" flush>
+                <ul v-if="bundled.length" class="cx-list">
+                    <li v-for="m in bundled" :key="m.id" style="flex-wrap: wrap">
+                        <div class="cx-list-main">
+                            <strong>{{ m.name }}</strong>
+                            <span>{{ m.id }} · {{ t('version :version', { version: m.version }) }}</span>
+                            <span v-if="m.description">{{ m.description }}</span>
+                            <span v-if="m.permissions?.length">{{ t('Asks for:') }} {{ m.permissions.map(k => permissions[k] ?? k).join(', ') }}</span>
+                            <PluginBadges :verified="true" :type="m.type" />
+                        </div>
+                        <button type="button" class="cx-btn is-sm" :disabled="!m.compatible" @click="act(m.install, { id: m.id })"><Download :size="14" aria-hidden="true" /> {{ t('Install') }}<span class="sr-only"> {{ m.name }}</span></button>
+                    </li>
+                </ul>
+                <EmptyState v-else :icon="Package" :title="t('Everything that ships with Clubarr is installed')" />
+            </Panel>
+
+            <Panel :title="t('Built-in integrations')" :description="t('Part of Clubarr itself. Set them up under Integrations.')" :icon="Package" flush>
+                <ul class="cx-list">
+                    <li v-for="i in builtIn" :key="i.name">
+                        <div class="cx-list-main"><strong>{{ i.name }}</strong><small v-if="i.lastError" class="cx-error">{{ i.lastError }}</small></div>
+                        <StatusBadge :status="integrationStatus(i)[0]" :label="integrationStatus(i)[1]" />
+                    </li>
+                </ul>
+                <template v-if="urls.integrations" #footer><Link class="cx-link" :href="urls.integrations">{{ t('Open integrations') }}</Link></template>
+            </Panel>
+
+            <Panel :title="t('Upload a plugin')" :description="t('A .zip package of at most :mb MB. Its files are checked before anything is installed.', { mb: uploadLimitMb })" :icon="Upload">
+                <form class="cx-form-grid" @submit.prevent="send">
+                    <label class="cx-field">{{ t('Plugin package (.zip)') }}<input ref="fileInput" type="file" accept=".zip,application/zip" required @input="upload.file = $event.target.files[0]"></label>
+                    <label class="cx-field">{{ t('Signature (optional)') }}<input v-model.trim="upload.signature" maxlength="200" autocomplete="off"><small>{{ t('A signature from a publisher key you trust makes the plugin verified.') }}</small></label>
+                    <label class="cx-check"><input v-model="upload.trust" type="checkbox"> {{ t('I trust this author. Install it even if it is unverified.') }}</label>
+                    <small v-if="upload.errors.file || upload.errors.plugin || upload.errors.trust" class="cx-error" role="alert">{{ upload.errors.file ?? upload.errors.plugin ?? upload.errors.trust }}</small>
+                    <div><button class="cx-btn is-primary" :disabled="upload.processing || !upload.file">{{ t('Install package') }}</button></div>
+                </form>
+                <p class="cx-hint">{{ t('Plugins are kept in :path. An installed plugin stays off until you turn it on.', { path }) }}</p>
+            </Panel>
+
+            <Panel :title="t('Theme')" :description="t('A theme plugin changes colours only. It contains no code.')" :icon="Palette">
+                <p v-if="!themeChoices.length" class="cx-hint">{{ t('No theme plugin is turned on. Install and turn one on to choose it here.') }}</p>
+                <fieldset class="cx-field" style="border: 0; padding: 0; margin: 0">
+                    <legend class="sr-only">{{ t('Theme') }}</legend>
+                    <label class="cx-check"><input type="radio" name="theme" :checked="!activeTheme" @change="act(urls.theme, { id: null })"> {{ t('Clubarr\'s own look') }}</label>
+                    <div v-for="theme in themeChoices" :key="theme.id" style="display: grid; gap: .35rem">
+                        <label class="cx-check"><input type="radio" name="theme" :checked="activeTheme === theme.id" @change="act(urls.theme, { id: theme.id })"> {{ theme.name }}<span v-if="theme.base" class="cx-chip">{{ t('Base: :base', { base: theme.base }) }}</span></label>
+                        <ul class="cx-chips" :aria-label="t('Colours of :name', { name: theme.name })">
+                            <li v-for="[token, value] in colours(theme.tokens)" :key="token" class="cx-chip">
+                                <span :style="{ display: 'inline-block', width: '.8rem', height: '.8rem', borderRadius: '3px', background: value, border: '1px solid var(--cx-line-strong)', verticalAlign: '-1px' }" aria-hidden="true" /> {{ token }} {{ value }}
+                            </li>
+                        </ul>
+                    </div>
+                </fieldset>
+                <small v-if="errors.theme" class="cx-error" role="alert">{{ errors.theme }}</small>
+            </Panel>
+
+            <Panel :title="t('Dashboard widgets')" :description="t('Cards that plugins add to the overview. Reorder or hide them.')" :icon="LayoutDashboard" flush>
+                <ul v-if="widgetOrder.length" class="cx-list">
+                    <li v-for="(key, index) in widgetOrder" :key="key">
+                        <div class="cx-list-main"><strong>{{ byKey[key].label }}</strong><small>{{ byKey[key].plugin }}</small></div>
+                        <label class="cx-check"><input v-model="hidden" type="checkbox" :value="key"> {{ t('Hide') }}<span class="sr-only"> {{ byKey[key].label }}</span></label>
+                        <div class="cx-actions">
+                            <button type="button" class="cx-icon-btn" :disabled="index === 0" :aria-label="t('Move :name up', { name: byKey[key].label })" @click="move(index, -1)"><ArrowUp :size="16" /></button>
+                            <button type="button" class="cx-icon-btn" :disabled="index === widgetOrder.length - 1" :aria-label="t('Move :name down', { name: byKey[key].label })" @click="move(index, 1)"><ArrowDown :size="16" /></button>
+                        </div>
+                    </li>
+                </ul>
+                <EmptyState v-else :icon="LayoutDashboard" :title="t('No plugin widgets')" :text="t('Widgets appear here when an enabled plugin adds one.')" />
+                <template v-if="widgetOrder.length" #footer><button type="button" class="cx-btn is-primary" @click="saveWidgets">{{ t('Save widgets') }}</button></template>
+            </Panel>
+
+            <Panel :title="t('Recovery mode')" :icon="ShieldAlert">
+                <p>{{ t('Recovery mode stops all plugin code from running, so you can get back in if a plugin breaks Clubarr. Your plugins and their data are kept.') }}</p>
+                <p v-if="safeModeByEnv" class="cx-hint">{{ t('It is also forced on by the server settings, so it cannot be turned off here.') }}</p>
+                <div class="cx-actions" style="margin-top: .6rem">
+                    <StatusBadge :status="safeMode ? 'warn' : 'ok'" :label="safeMode ? t('Recovery mode is on') : t('Recovery mode is off')" />
+                    <button type="button" class="cx-btn" :disabled="safeModeByEnv && safeMode" @click="confirmSafe">{{ safeMode ? t('Turn off recovery mode') : t('Turn on recovery mode') }}</button>
+                </div>
+            </Panel>
+        </div>
+    </AppShell>
+</template>

@@ -15,6 +15,9 @@ a few environment variables:
 | `DB_BUSY_TIMEOUT` | SQLite: milliseconds a write waits for another one to finish (default 15000). |
 | `DB_QUEUE_RETRY_AFTER` | Seconds before a job whose worker stopped is tried again (default 1860, longer than the longest job). |
 | `CLUBARR_SKIP_UPDATE_BACKUP` | `1` skips the copy of the database made before an update migrates it (see Updates). |
+| `CLUBARR_PLUGINS_PATH` | Where installed plugins, themes and language packs live (Docker: `/config/plugins`). |
+| `CLUBARR_SAFE_MODE` | `1` starts Clubarr without running any plugin code (recovery mode); language packs still load. |
+| `CLUBARR_PLUGIN_KEYS` | Comma-separated base64 ed25519 publisher keys whose signed plugins count as verified (more can be added under Plugins → Marketplace). |
 
 ## /config
 
@@ -24,6 +27,7 @@ a few environment variables:
 | `app.key` | The encryption key. API keys, the mail password and two-factor secrets are encrypted with it. **Without it they can't be read**, so back it up with the database. |
 | `setup-token` | Exists only until the first admin is made. |
 | `backups/` | Nightly copies of the database (the newest 7), and one made before each update that changes the database. `CLUBARR_BACKUP_PATH` puts them elsewhere. |
+| `plugins/` | Installed plugins, themes and language packs (their settings are in the database, encrypted). Kept across container updates. `plugins/.safe-mode` turns on recovery mode. |
 | `clubarr.sqlite-wal`, `clubarr.sqlite-shm` | SQLite's write-ahead log, next to the database while Clubarr runs. Back them up with it (or stop the container first); the backups Clubarr makes itself don't need them. |
 
 Back up the whole folder. All files are readable only by Clubarr's user.

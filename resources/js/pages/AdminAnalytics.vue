@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred } from '@inertiajs/vue3';
-import { Activity, AudioLines, Clock3, Film, Gauge, Info, Library, MonitorSmartphone, Play, Server, TrendingUp, Users } from 'lucide-vue-next';
+import { Activity, AudioLines, Clock3, Film, Gauge, Info, Library, MonitorSmartphone, Play, Plug, Server, TrendingUp, Users } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -20,7 +20,7 @@ import { number } from '../support/format.js';
 import { locale, t, tc } from '../support/i18n.js';
 
 const props = defineProps({
-    site: Object, viewer: Object, urls: Object, current: String, period: Object, ranges: Array, server: Number, servers: Array, summary: Object, collecting: Boolean,
+    site: Object, viewer: Object, urls: Object, current: String, period: Object, ranges: Array, server: Number, servers: Array, summary: Object, collecting: Boolean, pluginCards: Array,
 });
 const hours = v => (v === null || v === undefined ? null : t(':hours h', { hours: new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v) }));
 const plays = n => tc('{1} :count play|[2,*] :count plays', n);
@@ -108,6 +108,25 @@ const hint = { hours: t('Only plays where the source reported the watch time are
                         <EmptyState v-else :icon="Server" :title="t('No media servers')" />
                     </Panel>
                 </template>
+            </Deferred>
+
+            <Deferred v-if="pluginCards !== null" data="pluginCards">
+                <template #fallback><span class="sr-only" role="status">{{ t('Loading plugin cards') }}</span></template>
+                <section v-if="pluginCards?.length" :aria-label="t('From plugins')">
+                    <h2 class="cx-eyebrow">{{ t('From plugins') }}</h2>
+                    <div class="cx-stats">
+                        <div v-for="card in pluginCards" :key="card.key" class="cx-stat" :class="card.error ? 'is-fail' : null">
+                            <span class="cx-stat-label"><Plug :size="15" aria-hidden="true" />{{ card.label }}</span>
+                            <template v-if="card.error"><strong class="cx-stat-value">{{ t('Error') }}</strong><span class="cx-stat-detail">{{ t(':plugin could not show this card: :error', { plugin: card.plugin, error: card.error }) }}</span></template>
+                            <template v-else>
+                                <strong v-if="card.data?.value !== undefined" class="cx-stat-value">{{ card.data.value }}</strong>
+                                <span v-if="card.data?.detail" class="cx-stat-detail">{{ card.data.detail }}</span>
+                                <span v-for="([label, value], i) in card.data?.items ?? []" :key="i" class="cx-stat-detail">{{ label }}: {{ value }}</span>
+                                <span class="cx-stat-detail">{{ card.plugin }}</span>
+                            </template>
+                        </div>
+                    </div>
+                </section>
             </Deferred>
         </div>
     </AppShell>

@@ -8,8 +8,10 @@ PGID="${PGID:-1000}"
 if [ "$(id -u)" = "0" ]; then
     [ "$(id -g clubarr)" = "$PGID" ] || groupmod -o -g "$PGID" clubarr
     [ "$(id -u clubarr)" = "$PUID" ] || usermod -o -u "$PUID" clubarr
-    mkdir -p /config
+    mkdir -p /config /config/plugins
     chown clubarr:clubarr /config
+    # Installed plugins, themes and language packs: kept across container updates.
+    chown -R clubarr:clubarr /config/plugins
     chown -R clubarr:clubarr /app/storage /app/bootstrap/cache
     # nginx and php-fpm write their temp/pid files here.
     mkdir -p /run/nginx /var/lib/nginx/tmp /var/log/nginx

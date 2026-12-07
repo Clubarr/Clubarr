@@ -1,0 +1,287 @@
+<?php
+
+namespace App\Plugins;
+
+use App\Models\Plugin;
+use App\Models\User;
+use App\Plugins\Sdk\Extensions;
+use App\Services\Audit;
+use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Throwable;
+
+/**
+ * Installing, enabling, disabling, updating and removing plugins. Files are
+ * written to a staging folder first and moved into place only when every
+ * check passed; an update keeps the previous version until the new one is
+ * in, and puts it back if anything fails. Members' data is never touched:
+ * a plugin's own tables go only when the admin asks for that.
+ */
+final class PluginManager
+{
+    /**
+     * Installs (or updates) from a zip.
+     *
+     * @param  bool  $trusted  the admin confirmed an unverified plugin
+     */
+    /** @param  string|null  $expectedId  the plugin the source said this is (registries): checked before anything is written */
+    public function install(string $zip, string $source, ?string $signature = null, bool $trusted = false, ?User $by = null, ?string $expectedId = null, ?string $expectedVersion = null): Plugin
+    {
+        $package = Package::extract($zip);
+        $manifest = $package['manifest'];
+        try {
+            if (($expectedId !== null && $manifest->id() !== $expectedId) || ($expectedVersion !== null && $manifest->version() !== $expectedVersion)) {
+                throw new InvalidPlugin([__('The package is a different plugin or version than the registry said. Nothing was installed.')]);
+            }
+            $verified = $source === 'bundled' || Trust::verify($package['checksum'], $signature);
+            if (! $verified && ! $trusted) {
+                throw new InvalidPlugin([__('This plugin is not verified. Confirm that you trust its author to install it.')]);
+            }
+            $this->checkInstallable($manifest);
+            $existing = Plugin::query()->find($manifest->id());
+            if ($existing !== null && Semver::compare($manifest->version(), $existing->version) < 0) {
+                throw new InvalidPlugin([__('Version :new is older than the installed :old.', ['new' => $manifest->version(), 'old' => $existing->version])]);
+            }
+
+            return $existing === null ? $this->place($package, $source, $verified, $by) : $this->update($existing, $package, $source, $verified);
+        } finally {
+            if (is_dir($package['dir'])) {
+                File::deleteDirectory($package['dir']);
+            }
+        }
+    }
+
+    /** Installs one of the plugins shipped with Clubarr (in plugins/ of the code). */
+    public function installBundled(string $id, ?User $by = null): Plugin
+    {
+        $source = self::bundledPath($id);
+        if ($source === null) {
+            throw new InvalidPlugin([__('That plugin is not shipped with Clubarr.')]);
+        }
+        $zip = tempnam(sys_get_temp_dir(), 'plugin');
+        $archive = new \ZipArchive;
+        $archive->open($zip, \ZipArchive::OVERWRITE);
+        foreach (File::allFiles($source) as $file) {
+            $archive->addFile($file->getPathname(), $file->getRelativePathname());
+        }
+        $archive->close();
+        try {
+            return $this->install($zip, 'bundled', null, true, $by);
+        } finally {
+            @unlink($zip);
+        }
+    }
+
+    public static function bundledPath(string $id): ?string
+    {
+        if (! preg_match('#^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$#D', $id)) {
+            return null;
+        }
+        $dir = base_path('plugins/'.$id);
+
+        return is_file($dir.'/plugin.json') ? $dir : null;
+    }
+
+    public function enable(Plugin $plugin): void
+    {
+        $manifest = $plugin->manifest();
+        if (! $manifest->compatible()) {
+            throw new InvalidPlugin([__('This plugin does not work with this Clubarr version (:needs).', ['needs' => $manifest->data['clubarr']])]);
+        }
+        foreach ($manifest->requires() as $id => $constraint) {
+            $dependency = Plugin::query()->find($id);
+            if ($dependency === null || $dependency->state !== Plugin::ENABLED || ! Semver::satisfies($dependency->version, $constraint)) {
+                throw new InvalidPlugin([__('Enable :id :version first.', ['id' => $id, 'version' => $constraint])]);
+            }
+        }
+        $this->migrate($plugin);
+        // Try it once now: a plugin that can't start is not switched on.
+        app(PluginBoot::class)->bootOne($plugin->fresh() ?? $plugin, throw: true);
+        $plugin->forceFill(['state' => Plugin::ENABLED, 'error' => null, 'failed_at' => null])->save();
+        Plugins::forget();
+        self::refreshCode();
+        Audit::log('plugin.enabled', null, ['plugin' => $plugin->id, 'version' => $plugin->version]);
+    }
+
+    public function disable(Plugin $plugin): void
+    {
+        $dependents = Plugin::query()->where('state', Plugin::ENABLED)->get()->filter(fn (Plugin $p) => array_key_exists($plugin->id, (array) ($p->manifest['requires'] ?? [])));
+        if ($dependents->isNotEmpty()) {
+            throw new InvalidPlugin([__('Disable :list first; they need this plugin.', ['list' => $dependents->pluck('id')->implode(', ')])]);
+        }
+        $plugin->forceFill(['state' => Plugin::DISABLED])->save();
+        app(Extensions::class)->forgetPlugin($plugin->id);
+        Plugins::forget();
+        self::refreshCode();
+        Audit::log('plugin.disabled', null, ['plugin' => $plugin->id]);
+    }
+
+    /** Removes a disabled plugin; its own tables only when $removeData. */
+    public function uninstall(Plugin $plugin, bool $removeData = false): void
+    {
+        // Checked before anything changes, so a refused uninstall leaves the plugin as it was.
+        $dependents = Plugin::query()->get()->filter(fn (Plugin $p) => $p->id !== $plugin->id && array_key_exists($plugin->id, (array) ($p->manifest['requires'] ?? [])));
+        if ($dependents->isNotEmpty()) {
+            throw new InvalidPlugin([__('Remove :list first; they need this plugin.', ['list' => $dependents->pluck('id')->implode(', ')])]);
+        }
+        if ($plugin->state === Plugin::ENABLED) {
+            $this->disable($plugin);
+        }
+        if ($removeData && is_dir(Plugins::dir($plugin->id).'/migrations')) {
+            app(Migrator::class)->reset([Plugins::dir($plugin->id).'/migrations']);
+        }
+        File::deleteDirectory(Plugins::dir($plugin->id));
+        DB::table('plugin_errors')->where('plugin_id', $plugin->id)->delete();
+        $plugin->delete();
+        Plugins::forget();
+        self::refreshCode();
+        Audit::log('plugin.uninstalled', null, ['plugin' => $plugin->id, 'data_removed' => $removeData]);
+    }
+
+    /** @param array<string, mixed> $values */
+    public function configure(Plugin $plugin, array $values): void
+    {
+        $fields = (array) ($plugin->manifest['config'] ?? []);
+        $clean = [];
+        foreach ($fields as $field) {
+            $name = $field['name'];
+            $value = $values[$name] ?? null;
+            if ($field['type'] === 'secret' && ($value === null || $value === '')) {
+                $value = $plugin->config[$name] ?? null; // empty keeps the saved secret
+            }
+            $clean[$name] = match ($field['type']) {
+                'number' => is_numeric($value) ? (int) $value : null,
+                'boolean' => (bool) $value,
+                'select' => is_scalar($value) && array_key_exists((string) $value, (array) ($field['options'] ?? [])) ? (string) $value : null,
+                default => $value === null ? null : mb_substr((string) $value, 0, 2000),
+            };
+        }
+        $plugin->forceFill(['config' => $clean])->save();
+        Audit::log('plugin.configured', null, ['plugin' => $plugin->id]);
+    }
+
+    public static function fail(Plugin $plugin, Throwable|string $error, string $context = 'boot'): void
+    {
+        $message = mb_substr($error instanceof Throwable ? class_basename($error).': '.$error->getMessage() : $error, 0, 500);
+        try {
+            DB::table('plugin_errors')->insert(['plugin_id' => $plugin->id, 'message' => $message, 'context' => mb_substr($context, 0, 200), 'created_at' => now()]);
+            $old = DB::table('plugin_errors')->where('plugin_id', $plugin->id)->orderByDesc('id')->skip(50)->value('id');
+            if ($old !== null) {
+                DB::table('plugin_errors')->where('plugin_id', $plugin->id)->where('id', '<=', $old)->delete();
+            }
+            if ($context === 'boot') {
+                Plugin::query()->whereKey($plugin->id)->update(['state' => Plugin::FAILED, 'error' => $message, 'failed_at' => now()]);
+                Plugins::forget();
+            }
+        } catch (Throwable) {
+            // Never let recording an error become another error.
+        }
+        report($error instanceof Throwable ? $error : new \RuntimeException($message));
+    }
+
+    private function checkInstallable(Manifest $manifest): void
+    {
+        $errors = [];
+        if (! $manifest->compatible()) {
+            $errors[] = __('This plugin does not work with this Clubarr version (:needs).', ['needs' => $manifest->data['clubarr']]);
+        }
+        foreach ($manifest->requires() as $id => $constraint) {
+            $dependency = Plugin::query()->find($id);
+            if ($dependency === null || ! Semver::satisfies($dependency->version, $constraint)) {
+                $errors[] = __('It needs :id :version installed first.', ['id' => $id, 'version' => $constraint]);
+            }
+        }
+        if ($errors !== []) {
+            throw new InvalidPlugin($errors);
+        }
+    }
+
+    /** @param array{dir: string, manifest: Manifest, checksum: string} $package */
+    private function place(array $package, string $source, bool $verified, ?User $by): Plugin
+    {
+        $manifest = $package['manifest'];
+        $target = Plugins::dir($manifest->id());
+        File::ensureDirectoryExists(dirname($target), 0750);
+        File::deleteDirectory($target);
+        File::moveDirectory($package['dir'], $target);
+        $plugin = Plugin::query()->create(['id' => $manifest->id(), 'name' => $manifest->data['name'], 'version' => $manifest->version(), 'type' => $manifest->type(),
+            'state' => Plugin::DISABLED, 'source' => mb_substr($source, 0, 300), 'verified' => $verified, 'manifest' => $manifest->data, 'checksum' => $package['checksum'],
+            'installed_by' => $by?->id, 'config' => []]);
+        self::refreshCode();
+        Audit::log('plugin.installed', null, ['plugin' => $plugin->id, 'version' => $plugin->version, 'verified' => $verified, 'source' => $source]);
+
+        return $plugin;
+    }
+
+    /** @param array{dir: string, manifest: Manifest, checksum: string} $package */
+    private function update(Plugin $plugin, array $package, string $source, bool $verified): Plugin
+    {
+        $target = Plugins::dir($plugin->id);
+        $backup = Plugins::path().'/.rollback/'.$plugin->id.'-'.$plugin->version.'-'.time();
+        File::ensureDirectoryExists(dirname($backup), 0750);
+        $previous = $plugin->only(['version', 'name', 'manifest', 'checksum', 'verified', 'source', 'type']);
+        File::moveDirectory($target, $backup);
+        $manifest = $package['manifest'];
+        try {
+            if (! File::moveDirectory($package['dir'], $target)) {
+                throw new \RuntimeException('Could not put the new version in place.');
+            }
+            $plugin->forceFill(['name' => $manifest->data['name'], 'version' => $manifest->version(), 'type' => $manifest->type(), 'manifest' => $manifest->data,
+                'checksum' => $package['checksum'], 'verified' => $verified, 'source' => mb_substr($source, 0, 300)])->save();
+            if ($plugin->state === Plugin::ENABLED) {
+                $this->migrate($plugin);
+                if (! Plugins::safeMode()) { // in recovery mode nothing runs; it is tried when recovery mode ends
+                    app(PluginBoot::class)->forget($plugin->id);
+                    app(PluginBoot::class)->bootOne($plugin, throw: true);
+                }
+            }
+        } catch (Throwable $e) {
+            if (is_dir($target)) {
+                File::deleteDirectory($target);
+            }
+            File::moveDirectory($backup, $target);
+            $plugin->forceFill($previous)->save();
+            self::fail($plugin, $e, 'update');
+            throw new InvalidPlugin([__('The update failed and version :version was put back: :reason', ['version' => $previous['version'], 'reason' => mb_substr($e->getMessage(), 0, 200)])]);
+        }
+        File::deleteDirectory($backup);
+        self::refreshCode();
+        Audit::log('plugin.updated', null, ['plugin' => $plugin->id, 'from' => $previous['version'], 'to' => $plugin->version]);
+
+        return $plugin;
+    }
+
+    /**
+     * The image caches compiled PHP without checking files (opcache.validate_timestamps=0)
+     * and queue workers keep classes in memory: after a plugin changes, both start fresh.
+     */
+    public static function refreshCode(): void
+    {
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
+        try {
+            Artisan::call('queue:restart');
+        } catch (Throwable) {
+            // no cache store yet; workers pick it up on their next restart
+        }
+    }
+
+    private function migrate(Plugin $plugin): void
+    {
+        $dir = Plugins::dir($plugin->id).'/migrations';
+        if (! is_dir($dir)) {
+            return;
+        }
+        if (! in_array('database', (array) ($plugin->manifest['permissions'] ?? []), true)) {
+            throw new InvalidPlugin([__('This plugin has migrations but did not ask for the "database" permission.')]);
+        }
+        $migrator = app(Migrator::class);
+        if (! $migrator->repositoryExists()) {
+            $migrator->getRepository()->createRepository();
+        }
+        $migrator->run([$dir]);
+    }
+}

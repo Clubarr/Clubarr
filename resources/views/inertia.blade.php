@@ -50,6 +50,7 @@
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/clubarr-share.js') }}" defer></script>
     <script nonce="{{ Vite::cspNonce() }}">try { var t = localStorage.getItem('cx-theme'); document.documentElement.dataset.cxTheme = t === 'dark' || t === 'light' ? t : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); var m = localStorage.getItem('mx-theme'); document.documentElement.dataset.mxTheme = m === 'dark' || m === 'light' ? m : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') } catch (e) {}</script>
     @vite('resources/js/clubarr.js')
+    {{ Theme::pluginCss() }}
     {{ Theme::customCss() }}
     @inertiaHead
     <script nonce="{{ Vite::cspNonce() }}">if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})) }</script>

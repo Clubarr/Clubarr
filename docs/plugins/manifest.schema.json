@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Lolles1911/Clubarr-next/blob/main/docs/plugins/manifest.schema.json",
+  "title": "Clubarr plugin manifest (plugin.json), version 1",
+  "description": "Checked by App\\Plugins\\Manifest on install; that check is authoritative.",
+  "type": "object",
+  "required": ["id", "name", "version", "type", "clubarr", "sdk"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 80},
+    "version": {"type": "string", "description": "Semantic version, e.g. 1.2.0 or 1.2.0-beta.1"},
+    "type": {"enum": ["extension", "theme", "language"]},
+    "description": {"type": "string", "maxLength": 500},
+    "author": {"type": "string", "maxLength": 120},
+    "license": {"type": "string", "maxLength": 60},
+    "homepage": {"type": "string", "pattern": "^https://"},
+    "repository": {"type": "string", "pattern": "^https://"},
+    "clubarr": {"type": "string", "description": "Version constraint: ^ ~ >= <= > < = * and || (pre-release suffixes of Clubarr are ignored)"},
+    "sdk": {"const": "1"},
+    "requires": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]{1,40}/[a-z0-9][a-z0-9-]{1,40}$"},
+      "additionalProperties": {"type": "string"}
+    },
+    "permissions": {
+      "type": "array", "uniqueItems": true,
+      "items": {"enum": ["workflow", "widgets", "navigation", "hooks", "analytics", "reports", "api.routes", "database", "http"]}
+    },
+    "autoload": {"type": "object", "maxProperties": 1, "additionalProperties": {"type": "string"}, "description": "PSR-4 namespace => folder inside the plugin; not App\\"},
+    "provider": {"type": "string", "description": "Class extending App\\Plugins\\Sdk\\Plugin, inside the autoload namespace"},
+    "config": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["name", "label", "type"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,40}$"},
+          "label": {"type": "string"},
+          "type": {"enum": ["text", "textarea", "number", "select", "boolean", "secret"]},
+          "options": {"type": "object", "additionalProperties": {"type": "string"}},
+          "help": {"type": "string"}
+        }
+      }
+    },
+    "language": {
+      "type": "object", "required": ["code", "name", "file"],
+      "properties": {
+        "code": {"type": "string", "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$"},
+        "name": {"type": "string"},
+        "file": {"type": "string", "description": "Path inside the plugin, named <code>.json"}
+      }
+    },
+    "theme": {
+      "type": "object", "required": ["base", "tokens"],
+      "properties": {
+        "base": {"enum": ["foyer", "streaming", "midnight", "classic"]},
+        "tokens": {
+          "type": "object", "additionalProperties": false,
+          "properties": {"light": {"$ref": "#/$defs/tokens"}, "dark": {"$ref": "#/$defs/tokens"}}
+        }
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "extension"}}}, "then": {"required": ["autoload", "provider"]}},
+    {"if": {"properties": {"type": {"const": "language"}}}, "then": {"required": ["language"]}},
+    {"if": {"properties": {"type": {"const": "theme"}}}, "then": {"required": ["theme"]}}
+  ],
+  "$defs": {
+    "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+    "tokens": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "accent": {"$ref": "#/$defs/color"}, "accent-text": {"$ref": "#/$defs/color"},
+        "background": {"$ref": "#/$defs/color"}, "surface": {"$ref": "#/$defs/color"}, "raised": {"$ref": "#/$defs/color"},
+        "text": {"$ref": "#/$defs/color"}, "muted": {"$ref": "#/$defs/color"}, "line": {"$ref": "#/$defs/color"},
+        "radius": {"type": "string", "pattern": "^\\d{1,2}px$"},
+        "font": {"enum": ["system", "serif", "rounded", "mono"]}
+      }
+    }
+  }
+}

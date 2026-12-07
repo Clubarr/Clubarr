@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
 import {
-    Activity, ArrowUpRight, BellRing, CalendarClock, CircleAlert, CirclePlay, ClipboardList, Database, DatabaseBackup, Info, ListTodo, Megaphone,
+    Activity, ArrowUpRight, Plug, BellRing, CalendarClock, CircleAlert, CirclePlay, ClipboardList, Database, DatabaseBackup, Info, ListTodo, Megaphone,
     OctagonAlert, Server, ShieldCheck, Sparkles, Ticket, TrendingUp, UserPlus, Users, UserX,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
@@ -18,7 +18,7 @@ import { date, number, relative } from '../support/format.js';
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, quickActions: Array,
     memberships: Object, admissions: Object, requests: Object, growth: Object, backups: Object,
-    servers: Array, health: Object, attention: Array, jobs: Object, activity: Array, watching: Array, addServer: String, auditUrl: String,
+    servers: Array, pluginWidgets: Array, health: Object, attention: Array, jobs: Object, activity: Array, watching: Array, addServer: String, auditUrl: String,
 });
 
 const actionIcons = { ticket: Ticket, 'user-plus': UserPlus, megaphone: Megaphone, database: DatabaseBackup, server: Server, activity: Activity };
@@ -149,6 +149,27 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
                 </Deferred>
             </Panel>
         </div>
+
+        <Deferred v-if="pluginWidgets !== null" data="pluginWidgets">
+            <template #fallback><span class="sr-only" role="status">Loading plugin cards</span></template>
+            <section v-if="pluginWidgets?.length" aria-label="From plugins">
+                <h2 class="cx-eyebrow">From plugins</h2>
+                <div class="cx-stats">
+                    <component :is="widget.data?.url ? 'a' : 'div'" v-for="widget in pluginWidgets" :key="widget.key" class="cx-stat" :class="widget.error ? 'is-fail' : null"
+                        v-bind="widget.data?.url ? { href: widget.data.url, ...(external(widget.data.url) ? { target: '_blank', rel: 'noopener noreferrer' } : {}) } : {}">
+                        <span class="cx-stat-label"><Plug :size="15" aria-hidden="true" />{{ widget.label }}</span>
+                        <template v-if="widget.error"><strong class="cx-stat-value">Error</strong><span class="cx-stat-detail">{{ widget.plugin }} could not show this card: {{ widget.error }}</span></template>
+                        <template v-else>
+                            <strong v-if="widget.data?.value !== undefined" class="cx-stat-value">{{ widget.data.value }}</strong>
+                            <span v-if="widget.data?.detail" class="cx-stat-detail">{{ widget.data.detail }}</span>
+                            <span v-if="widget.data?.text" class="cx-stat-detail">{{ widget.data.text }}</span>
+                            <span v-for="([label, value], i) in widget.data?.items ?? []" :key="i" class="cx-stat-detail">{{ label }}: {{ value }}</span>
+                            <span class="cx-stat-detail">{{ widget.plugin }}</span>
+                        </template>
+                    </component>
+                </div>
+            </section>
+        </Deferred>
 
         <div class="cx-grid cx-grid-2">
             <Panel v-if="memberships !== null" title="Memberships ending soon" :icon="CalendarClock" flush>

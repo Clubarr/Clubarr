@@ -1,0 +1,213 @@
+# Plugins, themes and language packs
+
+Clubarr can be extended with three kinds of plugin, all installed and managed
+under **Admin → System → Plugins** (full admins, permission
+`plugins.manage`):
+
+| Type | What it is | Runs code? |
+|---|---|---|
+| `extension` | PHP code that adds workflow steps, dashboard widgets, navigation links, event hooks, analytics cards, report sections and API endpoints | **Yes** |
+| `theme` | A base theme plus design tokens (colours, radius, font) | No, data only |
+| `language` | A JSON file of translated texts | No, data only |
+
+> **Security.** An extension plugin is trusted code: it runs inside Clubarr
+> with the same access as Clubarr itself (database, files, secrets,
+> network). The permissions it declares guard honest plugins against
+> mistakes; they are **not a sandbox**. Install only extensions from authors
+> you trust. Themes and language packs are checked data files and contain
+> no code.
+
+## Where things live
+
+- Installed plugins: `CLUBARR_PLUGINS_PATH`, which is `/config/plugins` in
+  Docker. They survive restarts, updates and recreating the container. Their
+  settings are in the database (encrypted).
+- Plugins shipped with Clubarr are in `plugins/` in the code and are copied
+  into place when the admin installs them, so updating the image never
+  changes an installed plugin by itself.
+
+## Installing, updating, removing
+
+- **Shipped with Clubarr**: Plugins → Shipped with Clubarr → Install.
+- **From a registry**: Plugins → Marketplace (see [registry.md](registry.md)).
+- **Upload**: Plugins → Upload a `.zip`, optionally with a signature.
+
+Every package is checked before anything is written: at most 20 MB and 2000
+files, no absolute paths, `..` or links, only allowed file types (data
+plugins: json/md/txt; extensions also php/sql), a valid manifest,
+compatibility with this Clubarr and the SDK, dependencies installed, and
+`php -l` on every PHP file. A plugin is **verified** only with a valid
+ed25519 signature by a trusted publisher key (or when shipped with Clubarr).
+An unverified plugin needs the admin to confirm they trust its author.
+
+New plugins start **disabled**. Enabling runs the plugin's migrations (only
+with the `database` permission) and starts it; if it throws, it is not
+enabled and the error is shown.
+
+**Updating** installs the new version beside the old one. If anything fails
+(package, migrations, start-up) the old folder and version are put back;
+migrations that already ran stay, so write additive migrations. An older
+version is never installed over a newer one.
+
+**Uninstalling** removes the plugin's files. Its data (tables, settings) is
+kept unless the admin ticks "also remove its data". A plugin another enabled
+plugin needs can't be disabled or removed.
+
+### When a plugin breaks Clubarr
+
+- A plugin that throws while starting is switched to **failed** with its
+  error, and Clubarr carries on. A failing hook, widget, card or endpoint is
+  recorded in the plugin's error log (the last 50) without switching it off.
+- **Recovery mode** runs no plugin code at all: Plugins → Recovery mode, or
+  create `/config/plugins/.safe-mode`, or set `CLUBARR_SAFE_MODE=1`. Language
+  packs still load. Remove the file (or the variable) to leave it.
+- A plugin update's PHP errors beyond syntax show on the next request (PHP
+  can't reload a class in the same process); the plugin is then switched off
+  with its error.
+
+## Writing a plugin
+
+A plugin is a folder `vendor/name/` with `plugin.json` at its root; zip the
+folder (or its contents) to install it. The manifest is described by
+[manifest.schema.json](manifest.schema.json).
+
+### Manifest
+
+```json
+{
+  "id": "acme/hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "type": "extension",
+  "description": "Says hello.",
+  "author": "Acme",
+  "license": "MIT",
+  "homepage": "https://example.com/hello",
+  "repository": "https://github.com/acme/hello",
+  "clubarr": ">=0.35",
+  "sdk": "1",
+  "requires": {"clubarr/example": "^1.0"},
+  "permissions": ["widgets", "hooks"],
+  "autoload": {"Acme\\Hello\\": "src/"},
+  "provider": "Acme\\Hello\\HelloPlugin",
+  "config": [
+    {"name": "greeting", "label": "Greeting", "type": "text"},
+    {"name": "token", "label": "API token", "type": "secret"}
+  ]
+}
+```
+
+- `id`: `vendor/name`, lowercase letters, digits and dashes.
+- `version`: semver. `clubarr`: a constraint (`^`, `~`, `>=`, `<`, `*`,
+  `||`); pre-release suffixes of Clubarr are ignored. `sdk`: `"1"`.
+- `permissions`: what the plugin may register: `workflow`, `widgets`,
+  `navigation`, `hooks`, `analytics`, `reports`, `api.routes`, `database`
+  (its own migrations), `http` (declares outgoing calls; informational).
+  Registering something not declared fails.
+- `autoload`: PSR-4 inside the plugin folder; `App\` can't be used.
+- `config`: fields the admin fills in (`text`, `textarea`, `number`,
+  `select` with `options`, `boolean`, `secret`). Secrets are encrypted and
+  never sent to the browser.
+
+### Provider (SDK 1)
+
+```php
+namespace Acme\Hello;
+
+use App\Plugins\Sdk\Extensions;
+use App\Plugins\Sdk\Plugin;
+use App\Support\Permission;
+
+final class HelloPlugin extends Plugin
+{
+    public function register(Extensions $x): void
+    {
+        $greeting = (string) $this->context->config('greeting', 'Hello');
+
+        // Dashboard widget, for staff with the permission (default statistics.view).
+        $x->widget('greeting', 'Greeting', fn () => ['value' => $greeting], Permission::STATISTICS);
+
+        // Hook: runs after Clubarr writes an audit entry with this action ("*" = all).
+        $x->on('member.access_ended', function (string $action, ?string $subjectType, ?int $subjectId, array $meta) {
+            // …
+        });
+
+        // Workflow step (extends App\Automation\Action; key starts with "plugin.").
+        $x->workflowNode(new SayHello);
+
+        // Navigation: area admin|member, a /path or https address, optional permission.
+        $x->navigation('admin', 'docs', 'Hello docs', 'https://example.com/hello', Permission::PLUGINS);
+
+        // Analytics card and report section: get an App\Analytics\Period.
+        $x->analyticsCard('count', 'Hellos', fn ($period) => ['value' => 42, 'detail' => 'this period']);
+        $x->reportSection('count', 'Hellos', fn ($period) => ['said' => 42]);
+
+        // API endpoint: GET /api/v1/plugins/acme/hello/ping for keys with the scope.
+        $x->apiRoute('GET', 'ping', 'plugin:acme/hello:read', fn ($request) => ['pong' => true]);
+    }
+}
+```
+
+`$this->context` gives `id()`, `version()`, `path('file')`, `config('name')`
+and `can('permission')`.
+
+Widget and card data: `['value' => …, 'detail' => …]`, `['items' => [[label,
+value], …]]`, `['text' => …]` or `['url' => …]`; anything else is dropped.
+Show only real data; return nothing rather than inventing numbers.
+
+Migrations go in `migrations/` inside the plugin and run on
+enable (needs `database`). Prefix your tables with your plugin's name.
+
+The complete example is [`plugins/clubarr/example`](../../plugins/clubarr/example):
+a workflow step, a hook, a widget, a link, an analytics card, a report section
+and a setting. [`plugins/clubarr/prometheus`](../../plugins/clubarr/prometheus)
+is a real integration (metrics for external monitoring).
+
+### Theme
+
+```json
+{
+  "id": "acme/theme-forest", "name": "Forest", "version": "1.0.0", "type": "theme",
+  "clubarr": ">=0.35", "sdk": "1",
+  "theme": {
+    "base": "classic",
+    "tokens": {
+      "light": {"accent": "#2f7d4f", "background": "#f4f7f4", "surface": "#ffffff", "raised": "#ebf1ec",
+                "text": "#132018", "muted": "#4b5d50", "line": "#d3ded6", "accent-text": "#1d5a37", "radius": "8px", "font": "system"},
+      "dark":  {"accent": "#6fcf97", "background": "#0d1510", "surface": "#142019", "text": "#e5efe8"}
+    }
+  }
+}
+```
+
+`base` is one of `foyer`, `streaming`, `midnight`, `classic`. Colours are
+`#rrggbb`, `radius` is `0px`–`99px`, `font` is `system`, `serif`, `rounded`
+or `mono`. Nothing else is accepted. The admin's own accent colour still
+wins; text on the accent is picked for contrast. Check your colours reach
+WCAG AA contrast (4.5:1 for text). Example:
+[`plugins/clubarr/theme-nordic`](../../plugins/clubarr/theme-nordic).
+Choose a theme under Plugins → Themes; "Clubarr's own look" restores the
+default.
+
+### Language pack
+
+```json
+{
+  "id": "acme/lang-sv", "name": "Svenska", "version": "1.0.0", "type": "language",
+  "clubarr": ">=0.35", "sdk": "1",
+  "language": {"code": "sv", "name": "Svenska", "file": "lang/sv.json"}
+}
+```
+
+The file maps Clubarr's English texts to yours, with the same
+`:placeholders`. Lines you leave out fall back to English, so a pack can be
+partial. Coverage is shown under Settings → Languages, where the admin turns
+the language on; members then choose it in their profile. Updating the pack
+brings new lines without a Clubarr update or restart. Start from
+`lang/da.json` for the full list of texts. Example:
+[`plugins/clubarr/lang-nb`](../../plugins/clubarr/lang-nb).
+
+### Signing
+
+See [registry.md](registry.md#signing-a-release). Give admins your public
+key; they add it under Plugins → Marketplace → Trusted publisher keys.

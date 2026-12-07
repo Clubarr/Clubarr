@@ -4,8 +4,11 @@ namespace App\Analytics;
 
 use App\Models\Alert;
 use App\Models\MediaServer;
+use App\Models\Plugin;
 use App\Models\ServerCheck;
 use App\Models\User;
+use App\Plugins\PluginManager;
+use App\Plugins\Sdk\Extensions;
 use App\Services\Health\IntegrationHealth;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
@@ -56,10 +59,30 @@ final class Reports
                     'failedChecks' => ServerCheck::query()->where('media_server_id', $s->id)->where('up', false)->whereBetween('checked_at', [$period->from, $period->to])->count()])->all()],
                 'integrations' => ! $system ? null : ['current' => array_map(fn (array $i) => ['name' => $i['name'], 'status' => $i['status'], 'lastError' => $i['last_error']], IntegrationHealth::all())],
                 'automation' => ! $automationAllowed ? null : ['current' => $this->automation->summary($period)['totals'], 'previous' => $this->automation->summary($previous)['totals']],
+                'plugins' => $this->pluginSections($period) ?: null,
                 'alerts' => ! $system ? null : ['current' => Alert::query()->whereBetween('opened_at', [$period->from, $period->to])->selectRaw('severity, count(*) as n')->groupBy('severity')->pluck('n', 'severity')
                     ->map(fn ($n) => (int) $n)->all()],
             ]),
         ];
+    }
+
+    /** @return array{current: array<string, int|float|string|null>}|array{} sections plugins add (SDK reportSection), as "label · metric" */
+    private function pluginSections(Period $period): array
+    {
+        $current = [];
+        foreach (app(Extensions::class)->reportSections() as $key => $section) {
+            try {
+                foreach ((array) ($section['data'])($period) as $metric => $value) {
+                    $current[$section['label'].' · '.$metric] = is_scalar($value) || $value === null ? $value : json_encode($value);
+                }
+            } catch (\Throwable $e) {
+                if (($plugin = Plugin::query()->find($section['plugin'])) !== null) {
+                    PluginManager::fail($plugin, $e, 'report '.$key);
+                }
+            }
+        }
+
+        return $current === [] ? [] : ['current' => $current];
     }
 
     /** @return list<list<string>> section, metric, value, previous */

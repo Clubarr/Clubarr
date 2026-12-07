@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Plugins\Plugins;
 use App\Services\Branding;
 use App\Services\SiteSettings;
+use App\Support\Languages;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -29,25 +31,16 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'branding' => fn () => ['name' => (string) app(SiteSettings::class)->get('site_name'), 'logo' => Branding::logoUrl()],
+            // Controllers answer many actions with ->with('success'); Notice shows it.
+            'successMessage' => fn () => $request->session()->get('success'),
             'csrfToken' => $request->session()->token(),
             'locale' => $locale,
-            'locales' => ApplySiteLocale::LOCALES,
+            'locales' => Languages::options(),
             // The language's lines for t() in the Vue pages: sent once per language and release,
             // then kept by the browser across visits (an Inertia "once" prop).
-            'translations' => Inertia::once(fn () => self::lines($locale))
-                ->as('translations-'.$locale.'-'.substr(md5((string) config('clubarr.version')), 0, 8)),
+            // Keyed by language, release and installed packs: a pack update reaches browsers without a Clubarr update.
+            'translations' => Inertia::once(fn () => Languages::lines($locale))
+                ->as('translations-'.$locale.'-'.substr(md5((string) config('clubarr.version').'|'.Plugins::enabled('language')->map(fn ($p) => $p->id.$p->version)->implode(',')), 0, 8)),
         ];
-    }
-
-    /** @return array<string, string> */
-    private static function lines(string $locale): array
-    {
-        $file = lang_path($locale.'.json');
-        if ($locale === 'en' || ! is_file($file)) {
-            return [];
-        }
-        $lines = json_decode((string) file_get_contents($file), true);
-
-        return is_array($lines) ? $lines : [];
     }
 }

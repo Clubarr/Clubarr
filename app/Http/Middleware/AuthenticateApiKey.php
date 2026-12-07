@@ -12,7 +12,7 @@ class AuthenticateApiKey
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $key = ApiKey::findByToken((string) $request->bearerToken());
+        $key = ApiKey::forRequest($request);
         if ($key === null) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }

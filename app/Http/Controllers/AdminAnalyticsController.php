@@ -12,7 +12,10 @@ use App\Analytics\ServerHealth;
 use App\MediaServers\Contracts\ReadsSessions;
 use App\Models\MediaServer;
 use App\Models\PlaySession;
+use App\Models\Plugin;
 use App\Models\User;
+use App\Plugins\PluginManager;
+use App\Plugins\Sdk\Extensions;
 use App\Services\Audit;
 use App\Support\AdminRole;
 use App\Support\Permission;
@@ -59,8 +62,28 @@ final class AdminAnalyticsController
             'server' => $server,
             'servers' => MediaServer::query()->orderBy('name')->get(['id', 'name', 'type'])->map(fn (MediaServer $s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type->value]),
             'summary' => Inertia::defer(fn () => $media->summary($period, $server)),
+            'pluginCards' => Inertia::defer(fn () => $this->pluginCards($period), 'plugins'),
             'collecting' => Cache::has('clubarr:activity:collected_at'),
         ]);
+    }
+
+    /** @return list<array<string, mixed>> cards plugins add (SDK analyticsCard); one that fails shows an error */
+    private function pluginCards(Period $period): array
+    {
+        $cards = [];
+        foreach (app(Extensions::class)->analyticsCards() as $key => $card) {
+            try {
+                $data = ($card['data'])($period);
+                $cards[] = ['key' => $key, 'label' => $card['label'], 'plugin' => $card['plugin'], 'data' => is_array($data) ? array_intersect_key($data, array_flip(['value', 'detail', 'items'])) : null, 'error' => null];
+            } catch (\Throwable $e) {
+                if (($plugin = Plugin::query()->find($card['plugin'])) !== null) {
+                    PluginManager::fail($plugin, $e, 'analytics '.$key);
+                }
+                $cards[] = ['key' => $key, 'label' => $card['label'], 'plugin' => $card['plugin'], 'data' => null, 'error' => __('This card could not load.')];
+            }
+        }
+
+        return $cards;
     }
 
     public function live(Request $request): Response

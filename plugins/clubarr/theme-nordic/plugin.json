@@ -1,0 +1,18 @@
+{
+    "id": "clubarr/theme-nordic",
+    "name": "Nordic",
+    "version": "1.0.0",
+    "type": "theme",
+    "description": "A calm theme in fjord blue and birch white, with a deep night palette for dark mode. An example of a theme plugin.",
+    "author": "Clubarr",
+    "license": "MIT",
+    "clubarr": ">=0.34",
+    "sdk": "1",
+    "theme": {
+        "base": "classic",
+        "tokens": {
+            "light": {"accent": "#2f6f8f", "accent-text": "#1f4f66", "background": "#f3f6f8", "surface": "#ffffff", "raised": "#eaf0f3", "text": "#14212b", "muted": "#4c5d6a", "line": "#d5dee4", "radius": "10px", "font": "system"},
+            "dark": {"accent": "#6fb3d2", "accent-text": "#a9d3e6", "background": "#0d161d", "surface": "#132029", "raised": "#1a2a35", "text": "#e6eef3", "muted": "#9fb1bd", "line": "#24363f"}
+        }
+    }
+}

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Plugins\Sdk\Extensions;
 use App\Services\Branding;
 use App\Services\MemberInvites;
 use App\Services\NavigationBadges;
@@ -21,6 +22,10 @@ final class StudioLayout
             'viewer' => ['name' => $user->name, 'admin' => (bool) $user->is_admin, 'role' => $staff ? AdminRole::label($user) : null,
                 'permissions' => $staff ? AdminRole::permissions($user) : [], 'full' => $staff && AdminRole::full($user)],
             'current' => $page,
+            // Links plugins add (SDK navigation), for this area and this viewer's permissions.
+            'pluginNavigation' => array_values(array_map(fn (array $n) => ['key' => $n['key'], 'label' => $n['label'], 'url' => $n['url']],
+                array_filter(app(Extensions::class)->navigationFor($staff ? 'admin' : 'member'),
+                    fn (array $n) => $n['permission'] === null || ($staff ? AdminRole::can($user, $n['permission']) : false)))),
             'navigationBadges' => fn () => app(NavigationBadges::class)->for($user, $staff),
             'urls' => [
                 'navigationUpdates' => route($staff ? 'filament.admin.studio.navigation' : 'filament.app.studio.navigation'),
@@ -47,6 +52,10 @@ final class StudioLayout
                 'analyticsServers' => $staff && AdminRole::can($user, Permission::SYSTEM) ? route('filament.admin.studio.analytics.servers') : null,
                 'alertCenter' => $staff && AdminRole::can($user, Permission::SYSTEM) ? route('filament.admin.studio.alert-center') : null,
                 'reports' => $staff && AdminRole::can($user, Permission::STATISTICS) ? route('filament.admin.studio.reports') : null,
+                'plugins' => $staff && AdminRole::can($user, Permission::PLUGINS) ? route('filament.admin.studio.plugins') : null,
+                'languages' => $staff && AdminRole::can($user, Permission::SETTINGS) ? route('filament.admin.studio.settings.languages') : null,
+                'webhooks' => $staff && AdminRole::full($user) ? route('filament.admin.studio.webhooks') : null,
+                'apiKeys' => $staff && AdminRole::full($user) ? route('filament.admin.studio.api-keys') : null,
                 'backups' => $staff && AdminRole::can($user, Permission::BACKUPS_VIEW) ? route('filament.admin.studio.backups') : null,
                 'roles' => $staff && AdminRole::can($user, Permission::ADMINS) ? route('filament.admin.studio.roles') : null,
                 'settings' => $staff && AdminRole::can($user, Permission::SETTINGS) ? route('filament.admin.studio.settings') : null,

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Add plugins: extensions (PHP code that adds workflow steps, dashboard widgets, navigation links, event hooks, analytics cards, report sections and API endpoints through SDK 1), themes and language packs, installed under System → Plugins and kept in `/config/plugins` across container updates. Extension plugins are trusted code with Clubarr's full access, not sandboxed; themes and language packs are data only.
+- Every package is checked before anything is written (size, paths, links, file types, manifest, compatibility, dependencies, PHP syntax). Plugins signed with a trusted publisher key (ed25519) are verified; anything else needs the admin to confirm they trust its author. New plugins start disabled; updates roll back by themselves when they fail; uninstalling keeps the plugin's data unless the admin asks to remove it; a plugin that fails to start is switched off with its error while Clubarr carries on; recovery mode runs no plugin code.
+- Add a marketplace: the plugins shipped with Clubarr and registries the admin adds (a JSON file on any public https address, e.g. in a GitHub repository), with search, categories, version history, compatibility and verified badges. No central service and no registry by default. Clubarr checks for updates once a day and tells the admins; it never installs on its own.
+- Ship four official plugins: Prometheus metrics for external monitoring, an example plugin using every extension point, the Nordic theme and a partial Norwegian language pack.
+- Add Settings → Languages: turn languages on and off, choose the site's language and the one new members start in, see each language's coverage, and install language packs that update without a Clubarr update or restart. At least one language stays on, members only choose languages that are on, and missing texts fall back to English.
+- Add theme plugins (a base theme with checked colours, radius and font for light and dark) and plugin widgets on the dashboard in an order the admin sets.
+- Add outgoing webhooks for the events workflows start from: signed with HMAC-SHA256, retried with growing waits, with a delivery history, a test button and a workflow step "Send to a webhook".
+- API keys can be limited to scopes and given their own request limit; keys made before keep working exactly as before. Add `/api/v1/openapi.json`, `/api/v1/webhooks`, and plugin endpoints under `/api/v1/plugins/…`.
+
 ## 0.34.0-beta
 
 - Add Insights: Clubarr now records what plays on Jellyfin, Emby and Plex itself (every minute by default, configurable), reads Silo's play history per member, and can import Tracearr or Tautulli history (`php artisan clubarr:import-activity`). Nothing extra to install.

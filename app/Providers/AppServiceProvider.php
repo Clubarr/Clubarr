@@ -6,7 +6,9 @@ use App\Automation\Catalogue;
 use App\Automation\Registry;
 use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
+use App\Models\ApiKey;
 use App\Models\User;
+use App\Plugins\Sdk\Extensions;
 use App\Services\Health\Heartbeats;
 use App\Services\Jobs\JobHistory;
 use App\Services\LoginGuard;
@@ -14,6 +16,7 @@ use App\Services\MailLog;
 use App\Services\SetupState;
 use App\Services\SiteMail;
 use App\Services\SiteSettings;
+use App\Support\Languages;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -41,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(SiteSettings::class);
         $this->app->singleton(SetupState::class);
         $this->app->singleton(DriverFactory::class);
-        $this->app->singleton(Registry::class, fn ($app) => new Registry(array_map(fn (string $node) => $app->make($node), Catalogue::nodes())));
+        $this->app->singleton(Registry::class, fn ($app) => new Registry([...array_map(fn (string $node) => $app->make($node), Catalogue::nodes()), ...$app->make(Extensions::class)->nodes()]));
     }
 
     public function boot(): void
@@ -78,10 +81,16 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // The API: per key presented (or none) and per IP, so guessing keys is slow too.
-        RateLimiter::for('clubarr-api', fn (Request $request) => [
-            Limit::perMinute(60)->by('key:'.hash('sha256', (string) $request->bearerToken())),
-            Limit::perMinute(120)->by('ip:'.$request->ip()),
-        ]);
+        // A key may have its own limit (API keys page); otherwise 60 a minute. The per-IP limit
+        // (for guessing keys) rises with a valid key's own limit, so a higher limit really applies.
+        RateLimiter::for('clubarr-api', function (Request $request) {
+            $perKey = max(1, min(6000, (int) (ApiKey::forRequest($request)->rate_limit ?? 60)));
+
+            return [
+                Limit::perMinute($perKey)->by('key:'.hash('sha256', (string) $request->bearerToken())),
+                Limit::perMinute(max(120, $perKey))->by('ip:'.$request->ip()),
+            ];
+        });
         RateLimiter::for('clubarr-api-write', fn (Request $request) => Limit::perHour(100)->by('key:'.hash('sha256', (string) $request->bearerToken())));
 
         Event::listen(Login::class, function (Login $event) {
@@ -97,9 +106,6 @@ class AppServiceProvider extends ServiceProvider
 
     private function applySiteLocale(): void
     {
-        $locale = app(SiteSettings::class)->get('locale');
-        if (isset(ApplySiteLocale::LOCALES[$locale])) {
-            app()->setLocale($locale);
-        }
+        app()->setLocale(Languages::site());
     }
 }

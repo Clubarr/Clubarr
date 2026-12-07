@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Workflow, X } from 'lucide-vue-next';
+import { Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { initials } from '../../support/format.js';
 import { readTheme, toggleTheme } from '../../support/theme.js';
@@ -39,6 +39,10 @@ const groups = computed(() => {
         ] },
         { group: 'System', items: [
             { key: 'system', label: 'System health', icon: Activity, url: u.system },
+            { key: 'plugins', label: 'Plugins', icon: Plug, url: u.plugins },
+            { key: 'languages', label: 'Languages', icon: Languages, url: u.languages },
+            { key: 'webhooks', label: 'Webhooks', icon: Webhook, url: u.webhooks },
+            { key: 'api-keys', label: 'API keys', icon: KeyRound, url: u.apiKeys },
             { key: 'jobs', label: 'Jobs & queues', icon: ListTodo, url: u.jobs },
             { key: 'workflows', label: 'Automation', icon: Workflow, url: u.workflows },
             { key: 'backups', label: 'Backups', icon: DatabaseBackup, url: u.backups },
@@ -47,9 +51,11 @@ const groups = computed(() => {
             { key: 'management', label: 'More tools', icon: PanelsTopLeft, url: u.admin },
         ] },
     ];
+    const extra = (page.props.pluginNavigation ?? []).filter(n => n.url);
+    if (extra.length) items.push({ group: 'From plugins', items: extra.map(n => ({ key: `plugin:${n.key}`, label: n.label, icon: Plug, url: n.url, external: /^https:\/\//.test(n.url) })) });
     return items.map(g => ({ ...g, items: g.items.filter(i => i.url) })).filter(g => g.items.length);
 });
-const flat = computed(() => groups.value.flatMap(g => g.items.map(i => ({ ...i, group: g.group ?? 'Overview' }))));
+const flat = computed(() => groups.value.flatMap(g => g.items.filter(i => !i.external).map(i => ({ ...i, group: g.group ?? 'Overview' }))));
 const known = computed(() => new Set(flat.value.map(i => i.key)));
 const activeNav = computed(() => {
     const c = props.current;
@@ -115,7 +121,11 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
             <nav class="cx-nav" aria-label="Admin navigation">
                 <template v-for="group in groups" :key="group.group ?? 'top'">
                     <p v-if="group.group" class="cx-nav-group">{{ group.group }}</p>
-                    <Link v-for="item in group.items" :key="item.key" class="cx-nav-link" :href="item.url" :title="collapsed ? item.label : undefined"
+                    <template v-for="item in group.items" :key="item.key">
+                    <a v-if="item.external" class="cx-nav-link" :href="item.url" target="_blank" rel="noopener noreferrer" :title="collapsed ? item.label : undefined">
+                        <component :is="item.icon" :size="18" aria-hidden="true" /><span class="cx-nav-label">{{ item.label }}</span><span class="sr-only"> (opens in a new tab)</span>
+                    </a>
+                    <Link v-else class="cx-nav-link" :href="item.url" :title="collapsed ? item.label : undefined"
                         :aria-current="item.key === activeNav ? 'page' : undefined">
                         <component :is="item.icon" :size="18" aria-hidden="true" />
                         <span class="cx-nav-label">{{ item.label }}</span>
@@ -123,6 +133,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                             {{ badges[item.badge ?? item.key] > 99 ? '99+' : badges[item.badge ?? item.key] }}
                         </span>
                     </Link>
+                    </template>
                 </template>
             </nav>
             <div class="cx-sidebar-foot">
