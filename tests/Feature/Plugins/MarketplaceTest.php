@@ -156,6 +156,21 @@ class MarketplaceTest extends TestCase
         $this->assertDatabaseHas('plugins', ['id' => 'acme/hello', 'version' => '0.9.0']);
     }
 
+    public function test_marketplace_exposes_working_action_urls_and_installs_cinema(): void
+    {
+        $page = $this->actingAs($this->admin)->studio('/admin/plugins/marketplace', 'AdminMarketplace');
+        $page->assertJsonPath('props.urls.install', route('filament.admin.studio.plugins.marketplace.install'))
+            ->assertJsonPath('props.urls.sources', route('filament.admin.studio.plugins.marketplace.sources'))
+            ->assertJsonPath('props.urls.refresh', route('filament.admin.studio.plugins.marketplace.refresh'))
+            ->assertJsonPath('props.urls.plugins', route('filament.admin.studio.plugins'))
+            ->assertJsonPath('props.urls.overview', route('filament.admin.studio.overview'));
+
+        $this->post($page->json('props.urls.install'), ['source' => 'bundled', 'id' => 'clubarr/theme-cinema', 'version' => '1.0.0', 'trust' => false])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('filament.admin.studio.plugins.show', ['vendor' => 'clubarr', 'name' => 'theme-cinema']));
+        $this->assertDatabaseHas('plugins', ['id' => 'clubarr/theme-cinema', 'version' => '1.0.0', 'verified' => true, 'state' => 'disabled']);
+    }
+
     public function test_the_marketplace_page_lists_sources_and_entries(): void
     {
         $this->registry(file_get_contents($this->helloPackage()));
