@@ -82,6 +82,35 @@ class ThemeEngineV2Test extends TestCase
         $this->assertStringNotContainsString('--mx-theme-lift:-4px', $css);
     }
 
+    public function test_atmosphere_is_opt_in_and_respects_intensity_and_motion_controls(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($this->manifest(['effects' => ['motion' => 'atmospheric', 'glow' => 'soft', 'posters' => 'lift']]))]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_member_plugin' => $plugin->id]);
+        $this->assertSame('balanced', Theme::atmosphere('member'));
+        $this->assertSame('balanced', Theme::atmosphere('public'));
+        $this->assertNull(Theme::atmosphere('admin'));
+        $this->assertStringContainsString('--mx-atmosphere-drift:mx-atmosphere-drift', (string) Theme::pluginCss());
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->post('/admin/plugins/theme', ['selections' => ['admin' => 'default', 'member' => $plugin->id, 'public' => 'inherit'],
+            'intensity' => 'immersive'])->assertSessionHasNoErrors();
+        $this->assertSame('immersive', Theme::atmosphere('member'));
+        $this->post('/admin/plugins/theme', ['selections' => ['admin' => 'default', 'member' => $plugin->id, 'public' => 'inherit'],
+            'intensity' => 'arbitrary-css'])->assertSessionHasErrors('intensity');
+        $this->assertSame('immersive', Theme::atmosphere('member'));
+
+        app(SiteSettings::class)->set(['theme_glow' => '0']);
+        $this->assertStringNotContainsString('--mx-atmosphere-drift:mx-atmosphere-drift', (string) Theme::pluginCss());
+        $this->assertSame('immersive', Theme::atmosphere('member'));
+        app(SiteSettings::class)->set(['animations' => '0']);
+        $this->assertNull(Theme::atmosphere('member'));
+        $this->assertFalse(Theme::motionAllowed());
+        $this->assertStringNotContainsString('--mx-theme-motion:mx-theme-enter', (string) Theme::pluginCss());
+        $this->assertStringNotContainsString('--mx-theme-lift:-4px', (string) Theme::pluginCss());
+    }
+
     public function test_effect_values_are_presets_not_css_or_code(): void
     {
         $this->expectException(InvalidPlugin::class);
