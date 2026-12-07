@@ -57,7 +57,7 @@ final class Enforcer
         $this->sanctions = [];
         $live = PlaySession::query()->where('source', PlaySession::SOURCE_LIVE)->whereNull('ended_at')->whereNotNull('user_id')
             ->where('last_seen_at', '>=', $now->copy()->subSeconds(ActivityCollector::interval() * 3))->get()->groupBy('user_id');
-        $users = User::query()->with('groups')->whereIn('id', $live->keys())->where('is_admin', false)->get();
+        $users = User::query()->with('groups')->whereIn('id', $live->keys())->where('is_admin', false)->whereNull('disabled_at')->get();
         $events = 0;
         $actions = 0;
         foreach ($users as $user) {
@@ -222,16 +222,21 @@ final class Enforcer
         if ($action === 'suspend' && $recent) {
             return $this->record($action, EnforcementAction::SKIPPED, $user, $policy, $event, __('Already suspended once in the last 24 hours.'));
         }
+        if ($action === 'suspend' && $user->disabled_at !== null) {
+            // Someone already disabled them: a suspension here would later "reactivate" what an admin decided.
+            return $this->record($action, EnforcementAction::SKIPPED, $user, $policy, $event, __('Already disabled; not suspended again.'));
+        }
         try {
             $admin = app(MemberAdmin::class);
             $failed = $user->disabled_at === null ? $admin->disable($user) : [];
+            $ownDisable = AuditLog::query()->where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)->where('action', 'member.disabled')->max('id');
             if ($action === 'revoke') {
                 $user->forceFill(['access_expires_at' => $now])->save();
             }
             DB::table('sessions')->where('user_id', $user->id)->delete(); // signed out of Clubarr everywhere
             $until = $action === 'suspend' ? $now->copy()->addHours(max(1, (int) ($policy?->action('suspend_hours', 24) ?? 24))) : null;
             $row = $this->record($action, $failed === [] ? EnforcementAction::DONE : EnforcementAction::FAILED, $user, $policy, $event,
-                $failed === [] ? ($until ? __('Suspended until :time.', ['time' => $until->toDayDateTimeString()]) : __('Access revoked.')) : implode('; ', $failed), ['approved' => $approved?->id], $until, $by);
+                $failed === [] ? ($until ? __('Suspended until :time.', ['time' => $until->toDayDateTimeString()]) : __('Access revoked.')) : implode('; ', $failed), ['approved' => $approved?->id, 'disable_audit_id' => $ownDisable], $until, $by);
             Audit::log('security.sanction_applied', $user, ['action' => $action, 'until' => $until?->toIso8601String(), 'policy' => $policy?->name, 'event' => $event?->id], $by?->id);
             if ($approved !== null) {
                 $approved->forceFill(['status' => 'approved', 'decided_by' => $by?->id, 'decided_at' => $now])->save();
@@ -254,8 +259,9 @@ final class Enforcer
             if ($user === null || $user->disabled_at === null) {
                 continue;
             }
-            $byHand = AuditLog::query()->where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)->where('action', 'member.disabled')
-                ->where('created_at', '>', $suspension->created_at->copy()->addMinute())->exists();
+            // Any disable after the suspension's own (by an admin, a workflow, inactivity) means it stays as they left it.
+            $own = (int) ($suspension->details['disable_audit_id'] ?? 0);
+            $byHand = $own === 0 || AuditLog::query()->where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)->where('action', 'member.disabled')->where('id', '>', $own)->exists();
             if ($byHand || $user->hasAccessExpired()) {
                 continue;
             }

@@ -30,3 +30,4 @@ Schedule::command('clubarr:plugin-updates')->dailyAt('04:40')->withoutOverlappin
 Schedule::command('clubarr:webhooks')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:security-cleanup')->dailyAt('03:50')->withoutOverlapping();
 Schedule::command('clubarr:enforce-policies')->everyMinute()->withoutOverlapping(5);
+Schedule::command('clubarr:detect-sharing')->hourlyAt(41)->withoutOverlapping(30);

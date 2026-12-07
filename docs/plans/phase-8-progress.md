@@ -13,11 +13,14 @@
 
 - [x] M3 enforcer: `Security\Enforcer` (events with fingerprint and episodes, grace, cooldown (skipped steps don't count), 30-day ladder, monitor/dry-run rows, sanctions need `security_auto_sanctions` + policy `allow_sanctions` + approval unless off, >5 members held + `security.sweep_held`, one suspension a day, admins/exempt never; actions record, warn_member (MemberRequests::tell + on-screen message), notify_admins, stop_stream (ControlsSessions, otherwise "watched only"), suspend (MemberAdmin::disable, sign out web sessions, auto reactivation unless re-disabled by hand), revoke, require_approval, plugin actions; blocked devices stopped), `clubarr:enforce-policies` every minute, `Security\StreamingLimits` (push transcode/remux/bitrate to Jellyfin/Emby only from enforcing policies, only the rules set), audit events as workflow triggers + webhook events, admin alert group "security". `EnforcerTest` (10). BackupsTest's empty-database test now starts from an empty file (db:wipe's in-place clearing corrupted SQLite with more tables).
 
+- [x] M4 sharing detection: `Security\SharingDetector` + hourly `clubarr:detect-sharing`: concurrent plays from different public networks, many networks (7 d), many untrusted devices (30 d), country changes and impossible travel (geo; ≥1,000 km and >900 km/h), unusual activity vs the member's own 3-week normal, repeated violations, plugin risk rules; thresholds in `security_sharing`; score 0–100 with explanations, cached per member; a case only at the threshold with ≥2 signals; never sanctions. `SharingDetectionTest` (7, incl. household/LAN, one VPN blip, mobile data, trusted devices, neighbour countries).
+- [x] Security review fix: suspensions are reversible only when the enforcer itself disabled the member; reactivation skips any later disable (compared by audit id); disabled members are not evaluated. `EnforcerTest` (+1).
+
 ## In progress
-- [ ] M4 sharing detection.
+- [ ] M5 security center backend, devices/sessions, auth review, privacy export.
 
 ## Remaining
-M5 security center backend + auth + integrations, M6 UI, docs, reviews, PR.
+M6 UI, docs, reviews, PR.
 
 ## Test results
 | When | What | Result |
@@ -29,4 +32,4 @@ M5 security center backend + auth + integrations, M6 UI, docs, reviews, PR.
 - `InsightsTest` large-history test has a 10 s wall-clock assertion that can fail when the machine is busy (passed alone and on rerun).
 
 ## Next step
-M4: `Security\SharingDetector` (hourly, play_sessions 30 d): concurrent different networks, many networks 7 d, many devices 30 d (trusted excluded), country changes and impossible travel (geo), unusual activity vs own normal, repeated violations, plugin risk rules; weights/thresholds in setting `security_sharing`; score 0–100 with explanations; event only at threshold with ≥2 signals; never a sanction unless explicitly turned on. False-positive tests (household, LAN, VPN/one-off, mobile).
+M5: `Permission::SECURITY`; controllers: Security Center (KPIs, events filter/search/ack/resolve/dismiss, approve/decline held actions, manual suspend/revoke/stop, enforcement history), policies CRUD (+ enforcement matrix, apply limits), member security profile (effective rules, risk, devices, web sessions, events), devices (trust/block/forget), web sessions revoke; member side: own devices + sessions; settings (geo, retention, sanctions switch, sharing thresholds, mask IPs); failed sign-ins as events; member data export adds devices/sessions/events; routes + MAP.

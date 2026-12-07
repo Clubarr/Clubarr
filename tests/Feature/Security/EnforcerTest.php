@@ -14,6 +14,7 @@ use App\Models\SecurityEvent;
 use App\Models\User;
 use App\Security\Enforcer;
 use App\Security\StreamingLimits;
+use App\Services\MemberAdmin;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -161,6 +162,23 @@ class EnforcerTest extends TestCase
         SecurityEvent::query()->update(['status' => 'resolved']);
         $this->enforce();
         $this->assertSame('skipped', EnforcementAction::where('action', 'suspend')->latest('id')->first()->status, 'once a day at most');
+    }
+
+    public function test_a_suspension_never_undoes_an_admins_own_disable(): void
+    {
+        app(SiteSettings::class)->set(['security_auto_sanctions' => '1']);
+        $this->policy(['grace_minutes' => 0, 'allow_sanctions' => true, 'approval' => false, 'suspend_hours' => 1, 'ladder' => [['at' => 1, 'do' => ['suspend']]]], ['mode' => 'enforce']);
+        $this->streams($this->anna);
+        $this->enforce();
+        $this->travel(5)->minutes();
+        app(MemberAdmin::class)->disable($this->anna->fresh()); // an admin decides to keep them out
+        $this->travel(2)->hours();
+        $this->assertSame(0, app(Enforcer::class)->reactivate());
+        $this->assertNotNull($this->anna->fresh()->disabled_at);
+
+        $bob = $this->member('Bob');
+        app(MemberAdmin::class)->disable($bob);
+        $this->assertSame('skipped', app(Enforcer::class)->sanction('suspend', $bob->fresh(), null, null, now())->status, 'already disabled: no reversible suspension');
     }
 
     public function test_many_members_at_once_are_held_and_admins_and_exempt_members_are_never_touched(): void
