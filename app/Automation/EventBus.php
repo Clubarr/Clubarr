@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowRun;
 use App\Plugins\PluginHooks;
+use App\Security\LoginEvents;
 use App\Services\Audit;
 use App\Services\Webhooks;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +55,7 @@ final class EventBus
     {
         app(PluginHooks::class)->dispatch($entry);
         Webhooks::fromAudit($entry);
+        LoginEvents::fromAudit($entry);
 
         $workflows = Workflow::query()->where('enabled', true)->where('trigger_type', 'event')->where('trigger_key', $entry->action)->with('activeVersion')->get();
         if ($workflows->isEmpty()) {

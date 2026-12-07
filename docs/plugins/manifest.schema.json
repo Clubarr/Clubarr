@@ -24,7 +24,7 @@
     },
     "permissions": {
       "type": "array", "uniqueItems": true,
-      "items": {"enum": ["workflow", "widgets", "navigation", "hooks", "analytics", "reports", "api.routes", "database", "http"]}
+      "items": {"enum": ["workflow", "widgets", "navigation", "hooks", "analytics", "reports", "api.routes", "security", "database", "http"]}
     },
     "autoload": {"type": "object", "maxProperties": 1, "additionalProperties": {"type": "string"}, "description": "PSR-4 namespace => folder inside the plugin; not App\\"},
     "provider": {"type": "string", "description": "Class extending App\\Plugins\\Sdk\\Plugin, inside the autoload namespace"},

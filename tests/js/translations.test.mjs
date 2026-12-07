@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const danish = JSON.parse(readFileSync(join(root, 'lang/da.json'), 'utf8'));
 
 // Member pages move to the new look one by one; each one that has is listed here.
-export const MEMBER_PAGES = ['MemberHome', 'MemberProfile', 'MemberStart', 'Join', 'PublicRegistration', 'SignIn', 'PasswordReset', 'ClaimAccount', 'WaitlistReturn', 'MemberRequests', 'MemberStats', 'MemberClub', 'MemberWishes', 'MemberHelp', 'MemberDevices', 'MemberInvitations', 'MemberLibrary', 'MemberAccess'];
+export const MEMBER_PAGES = ['MemberHome', 'MemberProfile', 'MemberStart', 'Join', 'PublicRegistration', 'SignIn', 'PasswordReset', 'ClaimAccount', 'WaitlistReturn', 'MemberRequests', 'MemberStats', 'MemberClub', 'MemberWishes', 'MemberHelp', 'MemberDevices', 'MemberInvitations', 'MemberLibrary', 'MemberAccess', 'MemberSecurity'];
 
 function files(dir) {
     return readdirSync(dir).flatMap(name => {
@@ -30,7 +30,10 @@ function texts() {
     // Phase 7 (D12): the plugin pages and the small admin pieces they use are translated too.
     const plugins = [...['AdminPlugins', 'AdminPlugin', 'AdminMarketplace', 'AdminLanguages', 'AdminWebhooks'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
         ...['TrustedCodeNotice', 'PluginBadges'].map(name => join(root, `resources/js/components/admin/${name}.vue`))];
-    const sources = [...automation, ...insights, ...plugins, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
+    // Phase 8: the Security Center, policies and their small pieces are translated too.
+    const security = [...['AdminSecurity', 'AdminSecurityMember', 'AdminSecurityHistory', 'AdminSecuritySettings', 'AdminPolicies'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
+        join(root, 'resources/js/components/admin/SecurityNav.vue'), join(root, 'resources/js/support/security.js')];
+    const sources = [...automation, ...insights, ...plugins, ...security, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
     const found = new Map();
     // t('…'), tc('…') and mark('…'), single-quoted, with escaped quotes allowed.
     const call = /\b(?:t|tc|mark)\(\s*'((?:[^'\\]|\\.)*)'/g;

@@ -32,6 +32,7 @@ class AdminAlerts
         'club_report' => ['club.reported'],
         'workflows' => ['workflow.failed', 'workflow.awaiting_approval', 'workflow.sweep_held'],
         'alerts' => ['alert.opened'],
+        'security' => ['security.admin_notified', 'security.sharing_suspected', 'security.sanction_applied', 'security.sweep_held'],
     ];
 
     /** Only Discord's own webhook addresses are accepted (nothing else is ever called). */
@@ -53,6 +54,7 @@ class AdminAlerts
             'club_report' => __('A post in the club is reported'),
             'workflows' => __('A workflow fails or waits for your approval'),
             'alerts' => __('The alert center opens an alert (from the minimum severity set there)'),
+            'security' => __('Security: a policy asks to tell you, possible account sharing, or a member is suspended'),
         ];
     }
 
@@ -105,6 +107,10 @@ class AdminAlerts
             'waitlist.delivery_failed' => __('A waiting list invitation could not be emailed. Review it in Admissions.', [], $locale),
             'waitlist.joined' => __('On the waiting list: :name', ['name' => $subject instanceof WaitlistEntry ? ($subject->name ?: $subject->email) : '?'], $locale),
             'stream.limit' => __(':name was over :limit streams; Clubarr stopped ":title".', ['name' => $subject?->getAttribute('name'), 'limit' => $meta['limit'] ?? '?', 'title' => (string) ($meta['title'] ?? '')], $locale),
+            'security.admin_notified' => __('Security: :title', ['title' => (string) ($meta['title'] ?? '')], $locale),
+            'security.sharing_suspected' => __('Possible account sharing: :name (risk :risk). Review it in the Security Center.', ['name' => $subject?->getAttribute('name') ?? '?', 'risk' => $meta['risk'] ?? '?'], $locale),
+            'security.sanction_applied' => __(':name: :action by an access policy.', ['name' => $subject?->getAttribute('name') ?? '?', 'action' => ($meta['action'] ?? '') === 'revoke' ? __('access revoked', [], $locale) : __('suspended', [], $locale)], $locale),
+            'security.sweep_held' => __('Security: :count members would have been sanctioned at once; all held for your review.', ['count' => $meta['members'] ?? '?'], $locale),
             'plugin.update_available' => __('Plugin update: :plugin :version (you have :current). Update it under Plugins.', ['plugin' => (string) ($meta['plugin'] ?? '?'), 'version' => (string) ($meta['version'] ?? '?'), 'current' => (string) ($meta['current'] ?? '?')], $locale),
             'clubarr.new_version' => __('Clubarr :version is out (you have :current): :url', ['version' => $meta['version'] ?? '?', 'current' => config('clubarr.version'), 'url' => $meta['url'] ?? ''], $locale),
             'auth.locked' => __(':name is locked for :minutes minutes after :count failed sign-ins.', ['name' => $subject?->getAttribute('name') ?? '?', 'minutes' => $meta['minutes'] ?? '?', 'count' => $meta['failures'] ?? '?'], $locale),

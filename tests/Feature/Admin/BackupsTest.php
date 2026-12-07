@@ -208,7 +208,12 @@ class BackupsTest extends TestCase
 
     public function test_a_new_empty_database_needs_no_backup_before_migrating(): void
     {
-        Artisan::call('db:wipe', ['--force' => true]);
+        // A really new database: an empty file (db:wipe's in-place clearing can corrupt SQLite's schema page in tests).
+        DB::purge('sqlite');
+        foreach (['', '-wal', '-shm'] as $suffix) {
+            @unlink($this->dir.'/clubarr.sqlite'.$suffix);
+        }
+        touch($this->dir.'/clubarr.sqlite');
         $this->artisan('clubarr:backup', ['--before-update' => true])->assertSuccessful();
         $this->assertSame([], glob($this->dir.'/backups/*') ?: []);
     }

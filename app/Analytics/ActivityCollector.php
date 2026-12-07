@@ -6,8 +6,10 @@ use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Data\SessionData;
 use App\Models\ActivitySample;
 use App\Models\MediaServer;
+use App\Models\MemberDevice;
 use App\Models\PlaySession;
 use App\Models\ServerAccount;
+use App\Security\Geo;
 use App\Services\SiteSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -104,6 +106,29 @@ final class ActivityCollector
             array_filter($previous['sessions'] ?? [], fn (array $old) => ($old['serverId'] ?? null) === $server)));
     }
 
+    /**
+     * The member's media device: made the first time it plays, its last address and time kept fresh.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    private function device(MediaServer $server, array $fields, bool $newPlay, Carbon $now): void
+    {
+        $key = MemberDevice::keyFor($server->id, $fields['device_id'], $fields['client'], $fields['device']);
+        $device = MemberDevice::query()->firstOrNew(['user_id' => $fields['user_id'], 'device_key' => $key],
+            ['media_server_id' => $server->id, 'first_seen_at' => $now, 'plays' => 0]);
+        $device->fill(['name' => $fields['device'], 'client' => $fields['client'], 'platform' => $fields['platform'], 'last_seen_at' => $now]
+            + ($fields['ip'] !== null ? ['last_ip' => $fields['ip'], 'last_country' => $fields['country']] : []));
+        if ($newPlay) {
+            $device->plays++;
+        }
+        // A write per device every few minutes at most, not every tick.
+        if ($device->exists && ! $newPlay && ! $device->isDirty(['last_ip', 'name', 'client', 'platform']) && $device->getOriginal('last_seen_at') !== null
+            && Carbon::parse($device->getOriginal('last_seen_at'))->gt($now->copy()->subMinutes(5))) {
+            return;
+        }
+        $device->save();
+    }
+
     /** @return array<string, int> remote user id => member id */
     private function members(MediaServer $server): array
     {
@@ -132,8 +157,13 @@ final class ActivityCollector
                     'height' => $session->height, 'bitrate_kbps' => $session->bitrateKbps, 'bandwidth_kbps' => $session->bandwidthKbps,
                     'duration_ms' => $session->durationMs, 'position_ms' => $session->positionMs, 'last_seen_at' => $now,
                     'user_id' => $members[$session->userId ?? ''] ?? null,
+                    'ip' => $session->ip, 'local' => $session->local, 'country' => Geo::country($session->ip),
+                    'device_id' => $session->deviceId, 'control_id' => $session->controlId,
                 ];
                 $row = $open->get($session->key);
+                if ($fields['user_id'] !== null) {
+                    $this->device($server, $fields, $row === null, $now);
+                }
                 if ($row === null) {
                     PlaySession::query()->create($fields + ['media_server_id' => $server->id, 'source' => PlaySession::SOURCE_LIVE, 'session_key' => $session->key,
                         'started_at' => $now, 'watched_ms' => 0, 'peak_bandwidth_kbps' => $session->bandwidthKbps ?? $session->bitrateKbps]);

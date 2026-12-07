@@ -271,3 +271,71 @@ settings saved. Never passwords or keys.
 - A signed-in admin is never given an invitation's access without choosing
   it; the choice is kept in the session and checked again on joining.
 
+
+## Access policies, sharing detection and the Security Center (Phase 8)
+
+### What Clubarr collects for this, and for how long
+
+| Data | From | Kept |
+|---|---|---|
+| IP address of each playback, and whether it was on the server's own network | Jellyfin/Emby `RemoteEndPoint`, Plex `Player.address`/`local` | Cleared after 30 days (Settings → Security → IP retention) |
+| Device id, name, client, platform of each playback | the media server | With the play (Phase 6 retention) |
+| Media devices per member (first/last seen, plays, last address, trusted, blocked) | the collector | Unused devices deleted after 180 days; trusted/blocked kept; their last address cleared with the IP retention |
+| Country of a playback | **only** when the admin turned on local geolocation | Cleared with the IP |
+| Security events and enforcement history | Clubarr | Resolved/dismissed events and old actions deleted after 365 days |
+| Signed-in browser sessions (IP, user agent) | Laravel's database sessions | Until they expire or are ended |
+
+`clubarr:security-cleanup` runs daily. Members download everything Clubarr
+keeps about them (Security → Download my data); admins with
+`security.manage` can export or forget a member's security data, and
+removing a member deletes all of it.
+
+### Geolocation
+
+Off by default and fully local. To use it, download a free IP-to-country
+file (DB-IP "IP to Country Lite" CSV, CC BY 4.0, or IP2Location LITE DB1)
+into `/config/geo/`, run
+`php artisan clubarr:geo-import /config/geo/<file>.csv` in the container's
+console, then turn it on under Settings → Security. Clubarr never sends a
+member's IP address anywhere. Country-level only: VPNs, mobile carriers and
+satellite links make IP geolocation imprecise, and the detection treats it
+so (impossible travel needs two countries over 1,000 km apart and a speed
+above 900 km/h).
+
+### What can be enforced, per server
+
+| | Jellyfin / Emby | Plex | Silo |
+|---|---|---|---|
+| Stop one stream | Yes (`/Sessions/{id}/Playing/Stop`) | Yes with Plex Pass (`/status/sessions/terminate`) | No (no sessions API) |
+| Message on the screen | Yes | No | No |
+| Transcode / Direct Stream / bitrate | The server refuses it (user policy, opt-in "apply") | Watched; stream stopped | Not seen |
+| Suspend / revoke | Yes (server user disabled) | Yes (share removed/disabled) | Yes |
+
+Rules a server can't act on are marked "monitored only"; Clubarr never
+claims to enforce them.
+
+### Safeguards against wrong sanctions
+
+- New policies only watch (monitor mode); dry-run records what would happen.
+- A violation must last the grace period; a policy acts at most once per
+  cooldown; each repeat in 30 days climbs one step of its ladder.
+- Suspend and revoke need the global "automatic sanctions" switch, the
+  policy's own "allow sanctions", and by default an admin's approval.
+- A policy's allowed times are in the club's time zone (the container's
+  `TZ`; Unraid sets it), shown in the editor.
+- At most one automatic suspension per member a day; more than five
+  members at once are all held for review.
+- Admins and exempt members are never covered; a member someone disabled
+  by hand is never "reactivated" by a suspension ending.
+- Sharing detection is a suspicion: it needs the threshold **and** two
+  signals, explains each signal, and never sanctions anyone by itself.
+- IP addresses are masked in the Security Center unless an admin reveals
+  them, which is audited. Every action is in the audit log.
+
+### Sign-in and sessions
+
+Existing protections stay (lock after 10 failed passwords for 15 minutes,
+throttles, two-factor for admins, single sign-on, API key scopes). New:
+a lock becomes a security event; admins can end a member's sign-ins or
+sign them out everywhere (also done on every suspension or revocation);
+members see their signed-in browsers and can sign out the others.

@@ -100,7 +100,17 @@ theme plugins and dashboard widgets, official plugins (Prometheus, example,
 Nordic theme, Norwegian), outgoing signed webhooks, API key scopes and
 OpenAPI. Extension plugins are trusted code, not sandboxed.
 
-## 8. Integration Engine
+## 8. Advanced Access & Security — done on `feature/advanced-access-security`
+
+See [advanced-access-security.md](audit/advanced-access-security.md):
+access policies with honest per-server enforcement, an enforcement engine
+that starts in monitor mode and guards against wrong sanctions,
+rule-based account sharing detection with explained risk scores, device
+and session management, the Security Center, optional local geolocation
+and privacy retention. Security events feed workflows, webhooks and
+alerts; plugins can extend all of it.
+
+## 9. Integration Engine
 
 One consistent way to talk to the outside world.
 
@@ -112,7 +122,7 @@ One consistent way to talk to the outside world.
 - Media server drivers as plugins (needs `ServerType` to stop being a
   closed enum), and real isolation for plugin code if it is ever wanted.
 
-## 9. Production Release
+## 10. Production Release
 
 1.0: supported for real clubs.
 

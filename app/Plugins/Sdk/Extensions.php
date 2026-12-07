@@ -37,6 +37,21 @@ final class Extensions
     /** @var list<array{plugin: string, method: string, path: string, scope: string, action: Closure}> */
     private array $apiRoutes = [];
 
+    /** @var array<string, array{plugin: string, label: string, check: Closure}> */
+    private array $accessRules = [];
+
+    /** @var array<string, array{plugin: string, label: string, check: Closure}> */
+    private array $riskRules = [];
+
+    /** @var array<string, array{plugin: string, label: string, run: Closure}> */
+    private array $enforcementActions = [];
+
+    /** @var list<array{plugin: string, handler: Closure}> */
+    private array $securityHandlers = [];
+
+    /** @var array<string, array{plugin: string, label: string, data: Closure}> */
+    private array $securityWidgets = [];
+
     /** Runs a plugin's register() with it as the one registering. */
     public function for(PluginContext $context, Closure $register): void
     {
@@ -105,6 +120,71 @@ final class Extensions
         $this->apiRoutes[] = ['plugin' => $this->plugin(), 'method' => $method, 'path' => trim($path, '/'), 'scope' => $scope, 'action' => $action];
     }
 
+    /** A custom access rule: $check(User, list<array> playbacks, mixed policy value) returns a message when broken, or null. Key: plugin:<id>:<key>. */
+    public function accessRule(string $key, string $label, Closure $check): void
+    {
+        $this->need('security');
+        $this->accessRules['plugin:'.$this->key($key)] = ['plugin' => $this->plugin(), 'label' => $label, 'check' => $check];
+    }
+
+    /** A custom sharing/risk signal: $check(User, Collection<PlaySession> 30 days) returns ['points' => 0–100, 'why' => text] or null. */
+    public function riskRule(string $key, string $label, Closure $check): void
+    {
+        $this->need('security');
+        $this->riskRules[$this->key($key)] = ['plugin' => $this->plugin(), 'label' => $label, 'check' => $check];
+    }
+
+    /** An enforcement action admins can put on a policy's ladder: $run(User, SecurityEvent, array violation) returns a summary. */
+    public function enforcementAction(string $key, string $label, Closure $run): void
+    {
+        $this->need('security');
+        $this->enforcementActions['plugin:'.$this->key($key)] = ['plugin' => $this->plugin(), 'label' => $label, 'run' => $run];
+    }
+
+    /** Called for every security event opened or seen again: $handler(SecurityEvent). */
+    public function onSecurityEvent(Closure $handler): void
+    {
+        $this->need('security');
+        $this->securityHandlers[] = ['plugin' => $this->plugin(), 'handler' => $handler];
+    }
+
+    /** A card on the Security Center (security.manage): $data() returns ['value' => …, 'detail' => …] or ['items' => …]. */
+    public function securityWidget(string $key, string $label, Closure $data): void
+    {
+        $this->need('security');
+        $this->securityWidgets[$this->key($key)] = ['plugin' => $this->plugin(), 'label' => $label, 'data' => $data];
+    }
+
+    /** @return array<string, array{plugin: string, label: string, check: Closure}> */
+    public function accessRules(): array
+    {
+        return $this->accessRules;
+    }
+
+    /** @return array<string, array{plugin: string, label: string, check: Closure}> */
+    public function riskRules(): array
+    {
+        return $this->riskRules;
+    }
+
+    /** @return array<string, array{plugin: string, label: string, run: Closure}> */
+    public function enforcementActions(): array
+    {
+        return $this->enforcementActions;
+    }
+
+    /** @return list<array{plugin: string, handler: Closure}> */
+    public function securityHandlers(): array
+    {
+        return $this->securityHandlers;
+    }
+
+    /** @return array<string, array{plugin: string, label: string, data: Closure}> */
+    public function securityWidgets(): array
+    {
+        return $this->securityWidgets;
+    }
+
     /** @return list<Node> */
     public function nodes(): array
     {
@@ -158,6 +238,11 @@ final class Extensions
         $this->reports = array_filter($this->reports, $keep);
         $this->apiRoutes = array_values(array_filter($this->apiRoutes, $keep));
         $this->hooks = array_map(fn ($list) => array_values(array_filter($list, $keep)), $this->hooks);
+        $this->accessRules = array_filter($this->accessRules, $keep);
+        $this->riskRules = array_filter($this->riskRules, $keep);
+        $this->enforcementActions = array_filter($this->enforcementActions, $keep);
+        $this->securityHandlers = array_values(array_filter($this->securityHandlers, $keep));
+        $this->securityWidgets = array_filter($this->securityWidgets, $keep);
     }
 
     private function need(string $permission): void

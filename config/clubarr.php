@@ -1,6 +1,9 @@
 <?php
 
 return [
+    // The club's local time zone (Docker/Unraid TZ), for times admins set such as a policy's allowed hours.
+    'timezone' => env('TZ', 'UTC'),
+
     'version' => '0.35.0-beta',
 
     // The GitHub repository releases come from (the update check reads its public releases list).

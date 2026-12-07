@@ -39,6 +39,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon $started_at
  * @property Carbon $last_seen_at
  * @property Carbon|null $ended_at
+ * @property string|null $ip cleared after the IP retention
+ * @property bool|null $local on the server's own network
+ * @property string|null $country only with geolocation on
+ * @property string|null $device_id
+ * @property string|null $control_id the server's handle to stop this playback
  * @property-read MediaServer $mediaServer
  * @property-read User|null $user
  */
@@ -52,7 +57,7 @@ class PlaySession extends Model
 
     protected function casts(): array
     {
-        return ['hardware' => 'boolean', 'height' => 'integer', 'bitrate_kbps' => 'integer', 'bandwidth_kbps' => 'integer', 'peak_bandwidth_kbps' => 'integer',
+        return ['hardware' => 'boolean', 'local' => 'boolean', 'height' => 'integer', 'bitrate_kbps' => 'integer', 'bandwidth_kbps' => 'integer', 'peak_bandwidth_kbps' => 'integer',
             'duration_ms' => 'integer', 'position_ms' => 'integer', 'watched_ms' => 'integer',
             'started_at' => 'datetime', 'last_seen_at' => 'datetime', 'ended_at' => 'datetime'];
     }

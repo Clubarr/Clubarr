@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
+import { Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { initials } from '../../support/format.js';
 import { readTheme, toggleTheme } from '../../support/theme.js';
@@ -40,6 +40,7 @@ const groups = computed(() => {
         { group: 'System', items: [
             { key: 'system', label: 'System health', icon: Activity, url: u.system },
             { key: 'plugins', label: 'Plugins', icon: Plug, url: u.plugins },
+            { key: 'security', label: 'Security', icon: ShieldAlert, url: u.security },
             { key: 'languages', label: 'Languages', icon: Languages, url: u.languages },
             { key: 'webhooks', label: 'Webhooks', icon: Webhook, url: u.webhooks },
             { key: 'api-keys', label: 'API keys', icon: KeyRound, url: u.apiKeys },

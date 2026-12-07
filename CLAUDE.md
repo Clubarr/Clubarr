@@ -38,3 +38,7 @@
   `git status`/`git log`, then continue from the next unfinished step.
 - Plugins with backend code are trusted code with full system access: never
   describe them as sandboxed. Language packs and themes are data only.
+- Security enforcement (Phase 8): new access policies start in monitor
+  mode; suspensions and revocations need the admin's explicit switch;
+  never claim a server enforces what its API can't do (mark it
+  "monitored only"); one suspicious signal is never proof of sharing.
