@@ -50,12 +50,6 @@ class MediaRequest extends Model
     /** Ended without the title: it can be asked for again, and it says nothing about what the club wants. */
     public const CLOSED = ['declined', 'cancelled', 'expired'];
 
-    /** Radarr and Seerr use TMDB movie IDs; only direct series use TVDB IDs. */
-    public static function idKind(string $type, bool $direct): string
-    {
-        return $type === 'tv' && $direct ? 'tvdb' : 'tmdb';
-    }
-
     protected $fillable = ['user_id', 'wish_id', 'submission_key', 'type', 'tmdb_id', 'title', 'media_server_id', 'arr_title_id', 'server_name',
         'season_number', 'episode_numbers', 'cost', 'fulfilled_units', 'refunded_units', 'status', 'expires_at', 'next_check_at',
         'imported_episodes', 'playable_episodes', 'email_when_ready', 'ready_at', 'ready_read_at', 'last_error', 'seerr_request_id'];
@@ -70,6 +64,12 @@ class MediaRequest extends Model
             'cost' => 'integer', 'fulfilled_units' => 'integer', 'refunded_units' => 'integer',
             'created_at' => 'datetime', 'expires_at' => 'datetime', 'next_check_at' => 'datetime',
         ];
+    }
+
+    /** Radarr and Seerr use TMDB movie IDs; only direct series use TVDB IDs. */
+    public static function idKind(string $type, bool $direct): string
+    {
+        return $type === 'tv' && $direct ? 'tvdb' : 'tmdb';
     }
 
     /** @return BelongsTo<MediaServer, $this> */
