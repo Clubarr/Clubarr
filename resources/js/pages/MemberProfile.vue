@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { KeyRound, LogIn, MonitorSmartphone } from 'lucide-vue-next';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxDialog from '../components/member/MxDialog.vue';
 import MxNotice from '../components/member/MxNotice.vue';
@@ -22,20 +22,25 @@ const props = defineProps({
 });
 const page = usePage();
 
-const TABS = ['overview', 'profile', 'security', 'notifications', 'membership'];
+const TABS = ['overview', 'profile', 'security', 'settings', 'membership'];
 const tabs = computed(() => [
     { key: 'overview', label: t('Overview') },
     { key: 'profile', label: t('Profile') },
     { key: 'security', label: t('Security') },
-    { key: 'notifications', label: t('Notifications') },
+    { key: 'settings', label: t('Settings') },
     { key: 'membership', label: t('Membership') },
 ]);
 const tab = ref(props.security.adminSetup ? 'security' : 'overview');
-onMounted(() => {
+function readTabHash() {
     const hash = window.location.hash.slice(1);
     if (TABS.includes(hash)) tab.value = hash;
-    else if (hash === 'settings') tab.value = 'notifications';
+    else if (hash === 'notifications') tab.value = 'settings';
+}
+onMounted(() => {
+    readTabHash();
+    window.addEventListener('hashchange', readTabHash);
 });
+onUnmounted(() => window.removeEventListener('hashchange', readTabHash));
 watch(tab, value => { if (typeof window !== 'undefined') history.replaceState(history.state, '', `#${value}`); });
 
 const details = useForm({ name: props.account.name, email: props.account.email, current_password: '', password: '', password_confirmation: '' });
@@ -155,14 +160,6 @@ const notice = computed(() => props.notice || page.flash?.notice);
                     <div><button class="mx-btn mx-btn-primary" :disabled="details.processing">{{ t('Save details') }}</button></div>
                 </form>
             </section>
-            <section v-if="urls.locale && Object.keys(page.props.locales ?? {}).length > 1" class="mx-card" aria-labelledby="acc-language">
-                <h2 id="acc-language">{{ t('Language') }}</h2>
-                <label class="mx-field acc-form"><span>{{ t('Language for your pages and emails') }}</span>
-                    <select :value="locale()" @change="chooseLocale">
-                        <option v-for="(name, code) in page.props.locales" :key="code" :value="code" :lang="code">{{ name }}</option>
-                    </select>
-                </label>
-            </section>
         </div>
 
         <!-- Security -->
@@ -188,8 +185,16 @@ const notice = computed(() => props.notice || page.flash?.notice);
             </section>
         </div>
 
-        <!-- Notifications -->
-        <div v-show="tab === 'notifications'" id="panel-notifications" role="tabpanel" aria-labelledby="tab-notifications" class="acc-panel">
+        <!-- Settings -->
+        <div v-show="tab === 'settings'" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" class="acc-panel">
+            <section v-if="urls.locale && Object.keys(page.props.locales ?? {}).length > 1" class="mx-card" aria-labelledby="acc-language">
+                <h2 id="acc-language">{{ t('Language') }}</h2>
+                <label class="mx-field acc-form"><span>{{ t('Language for your pages and emails') }}</span>
+                    <select :value="locale()" @change="chooseLocale">
+                        <option v-for="(name, code) in page.props.locales" :key="code" :value="code" :lang="code">{{ name }}</option>
+                    </select>
+                </label>
+            </section>
             <section class="mx-card" aria-labelledby="acc-notify">
                 <h2 id="acc-notify">{{ t('What you hear about, and where') }}</h2>
                 <NotificationMatrix :notifications="notifications" />

@@ -47,5 +47,8 @@
     "Your servers": "Dine servere",
     "Sign-in took too long. Please try again.": "Innloggingen tok for lang tid. Prøv igjen.",
     "Could not connect. Check your connection and try again.": "Kunne ikke koble til. Kontroller tilkoblingen og prøv igjen.",
-    "Signing in…": "Logger inn…"
+    "Signing in…": "Logger inn…",
+    "Library": "Bibliotek",
+    "Additional navigation": "Ekstra navigasjon",
+    "Settings": "Innstillinger"
 }
