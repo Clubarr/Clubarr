@@ -17,13 +17,20 @@
 
 - [x] M3 admin API: `AdminWorkflowsController` + 18 routes under `admin/workflows` (dashboard, create from template, builder data, save as version, draft check, enable/disable, restore version, dry/real run with member, export/import (unknown server/group/template ids dropped), delete, member picker (emails only with members.view), run detail, retry from failed step, approve one or whole held sweep, cancel); `Permission::AUTOMATION` (Operator gets it), route map, nav url `workflows`; `Automation\Templates` (7). `AdminWorkflowsTest` (10).
 
+- [x] Permission fix (`93db029`): nodes declare staff permissions; save/import/restore/enable/real run/retry/approve require them.
+- [x] M4 builder (`2895a0a`, Sonnet subagent): Vue Flow canvas in its own chunk (52.8 kB gzip), palette with drag-and-drop and Add buttons, yes/no handles, config panel from the schema, live validation, versions, test dialog, import/export.
+- [x] M5 dashboard and run page (`f26e2ba`, Sonnet subagent); nav entry; 341 Danish lines; translations test scans the automation pages (`c4da711`).
+- [x] Browser check (`b6cc073`): 390/820/1440 light/dark, no console errors; fixed sideways scroll, filter wrapping, trigger words; builder add/save/dry-run worked in Chromium.
+- [x] Final review (Sonnet) and fixes (`32d15e5`): see the audit doc.
+- [x] M6 docs: audit, CHANGELOG, ROADMAP, `AutomationMigrationTest`.
+
 ## In progress
 
-- [ ] M4 builder UI.
+- [ ] CI on the last push, then the PR against main (no merge).
 
 ## Remaining
 
-M4 builder, M5 dashboard, M6 verification and delivery.
+The PR.
 
 ## Test results
 
@@ -32,6 +39,7 @@ M4 builder, M5 dashboard, M6 verification and delivery.
 | M1 | full suite, Pint, Larastan, build | 442 passed; clean |
 | M2 | full suite, Pint, Larastan | 455 passed; clean |
 | M3 | full suite, Pint, Larastan | 465 passed; clean |
+| Final | full suite, Pint, Larastan, npm test, build | 472 passed; 63 JS; clean |
 
 ## Known problems / blockers
 
@@ -39,4 +47,6 @@ M4 builder, M5 dashboard, M6 verification and delivery.
 
 ## Next step
 
-M4: `npm i @vue-flow/core`, `resources/js/pages/AdminWorkflowBuilder.vue` (lazy Vue Flow chunk, palette, drag-and-drop and keyboard add/connect, yes/no handles, config panel from `catalogue[].fields` incl. `show`, server/group/template/libraries/weekdays pickers, validation via `urls.validate`, save, versions, enable, dry-run with member picker, export, import), `AdminWorkflowRun.vue`; then M5 `AdminAutomation.vue`; nav entry in `AdminLayout.vue` (System → Automation). Texts with `t()` + Danish.
+CI on the last push, then open the PR against main. Do not merge, tag, release or deploy.
+
+Demo: `php -S 127.0.0.1:8898` in `public/` with `DB_DATABASE=$S/p5.sqlite`; admin demo-admin@example.com / Admin-pass-1234; scripts `$S/shots/p5.mjs`, `builder-fn.mjs`.
