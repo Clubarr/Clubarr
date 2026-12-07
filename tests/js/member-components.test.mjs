@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import MemberHome from '../../resources/js/pages/MemberHome.vue';
 import MemberLayout from '../../resources/js/components/member/MemberLayout.vue';
 import MxEmpty from '../../resources/js/components/member/MxEmpty.vue';
 import MxNotice from '../../resources/js/components/member/MxNotice.vue';
@@ -131,4 +132,19 @@ test('the member layout is translated', async () => {
     assert.match(html, /Opdag/);
     assert.match(html, /Gå til indhold/);
     setTranslations({}, 'en');
+});
+
+test('the member home offers playback shortcuts for all three watchable servers', async () => {
+    const accounts = ['Plex', 'Silo', 'Jellyfin'].map((name, index) => ({
+        id: index + 1, name, status: 'active', watch: 'https://media.example/' + index,
+    }));
+    const html = await render(MemberHome, {
+        site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls, current: 'home',
+        accounts, membership: { state: 'unlimited', servers: 3 }, warnings: [],
+        announcements: [], maintenance: [], resume: null, stats: null,
+    });
+    for (const account of accounts) {
+        const links = html.match(new RegExp('href="' + account.watch + '"', 'g')) ?? [];
+        assert.ok(links.length >= 2, account.name + ' must appear in both the membership ticket and server tiles');
+    }
 });
