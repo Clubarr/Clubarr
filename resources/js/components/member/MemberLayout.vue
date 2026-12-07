@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, Languages, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Star, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, Languages, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, ShieldCheck, Star, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { locale, t } from '../../support/i18n.js';
 import { readMemberTheme, toggleMemberTheme } from '../../support/memberTheme.js';
@@ -9,7 +9,7 @@ const props = defineProps({ title: { type: String, required: true }, site: Objec
 const page = usePage();
 
 // Where each page belongs in the navigation.
-const SECTION = { home: 'home', requests: 'discover', find: 'discover', access: 'access', devices: 'access', invite: 'access', club: 'club', wishes: 'club', help: 'help', stats: 'account', account: 'account' };
+const SECTION = { home: 'home', requests: 'discover', find: 'discover', access: 'access', devices: 'access', invite: 'access', club: 'club', wishes: 'club', help: 'help', stats: 'account', account: 'account', 'my-security': 'account' };
 const active = computed(() => SECTION[props.current] ?? props.current);
 
 const nav = computed(() => [
@@ -26,6 +26,7 @@ const more = computed(() => [
     props.urls.find && props.urls.requests ? { label: t('Find on my servers'), icon: Search, url: props.urls.find } : null,
     props.urls.wishes ? { label: t('Wishes'), icon: Star, url: props.urls.wishes } : null,
     props.urls.devices ? { label: t('Devices'), icon: MonitorSmartphone, url: props.urls.devices } : null,
+    props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: ShieldCheck, url: props.urls.mySecurity } : null,
     props.urls.inviteFriend ? { label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
     props.viewer?.admin && props.urls.overview ? { label: t('Admin'), icon: PanelsTopLeft, url: props.urls.overview } : null,
 ].filter(Boolean));

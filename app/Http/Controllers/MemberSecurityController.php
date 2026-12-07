@@ -32,7 +32,7 @@ final class MemberSecurityController
         $member = $request->user();
         $view = new SecurityCenter(true);
 
-        return Inertia::render('MemberSecurity', StudioLayout::for($member, 'security') + [
+        return Inertia::render('MemberSecurity', StudioLayout::for($member, 'my-security') + [
             'devices' => MemberDevice::query()->with('mediaServer:id,name')->where('user_id', $member->id)->orderByDesc('last_seen_at')->limit(50)->get()->map(fn (MemberDevice $d) => [
                 'id' => $d->id, 'name' => $d->name, 'client' => $d->client, 'platform' => $d->platform, 'server' => $d->mediaServer->name ?? null, 'ip' => $d->last_ip, 'country' => $d->last_country,
                 'blocked' => $d->blocked, 'last' => $d->last_seen_at->toIso8601String(), 'first' => $d->first_seen_at->toIso8601String(),

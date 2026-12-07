@@ -54,7 +54,7 @@ final class AdminSecurityController
             'kpis' => $view->kpis(),
             'events' => $events->through(fn (SecurityEvent $e) => $view->event($e) + ['urls' => $this->eventUrls($e)]),
             'awaiting' => EnforcementAction::query()->with('user')->where('status', EnforcementAction::AWAITING)->latest('id')->limit(50)->get()
-                ->map(fn ($a) => $view->action($a) + ['approveUrl' => in_array($a->action, ['suspend', 'revoke'], true) ? route('filament.admin.studio.security.actions.decide', [$a, 'approve']) : null,
+                ->map(fn ($a) => $view->action($a) + ['memberUrl' => $a->user_id ? route('filament.admin.studio.security.member', $a->user_id) : null, 'approveUrl' => in_array($a->action, ['suspend', 'revoke'], true) ? route('filament.admin.studio.security.actions.decide', [$a, 'approve']) : null,
                     'declineUrl' => route('filament.admin.studio.security.actions.decide', [$a, 'decline'])]),
             'risk' => $risk->map(fn ($r, $id) => ['member' => ['id' => $id, 'name' => $names[$id] ?? '?'], 'score' => $r['score'], 'signals' => count($r['signals']),
                 'url' => route('filament.admin.studio.security.member', $id)])->values(),
