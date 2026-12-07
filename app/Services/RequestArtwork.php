@@ -86,7 +86,8 @@ final class RequestArtwork
         }
     }
 
-    /** Read previously fetched metadata without any integration request.
+    /**
+     * Read previously fetched metadata without any integration request.
      *
      * @return array{poster: ?string, year: ?int, title: ?string}
      */
@@ -194,7 +195,7 @@ final class RequestArtwork
             return;
         }
         try {
-            if (Cache::get($key)['poster'] ?? null) {
+            if ((Cache::get($key)['poster'] ?? null) !== null) {
                 return;
             }
             $lock = Cache::lock($key.':lock', $this->lockSeconds());
@@ -202,7 +203,7 @@ final class RequestArtwork
                 return;
             }
             try {
-                if (! (Cache::get($key)['poster'] ?? null)) {
+                if ((Cache::get($key)['poster'] ?? null) === null) {
                     $this->store($key, $result);
                 }
             } finally {
