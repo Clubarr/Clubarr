@@ -87,7 +87,7 @@ class SessionFactsTest extends TestCase
         Http::fake(['jf.local/Users/jf-anna' => Http::response(['Policy' => ['IsAdministrator' => false, 'EnableVideoPlaybackTranscoding' => true]]), 'jf.local/*' => Http::response('', 204)]);
         $driver = $this->jf->driver();
         $driver->stopSession('s1', 'Too many streams');
-        $driver->limitStreaming('jf-anna', false, true, 8000);
+        $driver->limitStreaming('jf-anna', ['transcode' => false, 'direct_stream' => true, 'max_bitrate_kbps' => 8000]);
         Http::assertSent(fn (Request $r) => $r->url() === 'http://jf.local/Sessions/s1/Message' && $r['Text'] === 'Too many streams');
         Http::assertSent(fn (Request $r) => $r->url() === 'http://jf.local/Sessions/s1/Playing/Stop');
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/Users/jf-anna/Policy') && $r['EnableVideoPlaybackTranscoding'] === false && $r['EnablePlaybackRemuxing'] === true && $r['RemoteClientBitrateLimit'] === 8_000_000);

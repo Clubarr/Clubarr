@@ -502,13 +502,19 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         $this->http->send('POST', '/Sessions/'.rawurlencode($controlId).'/Message', json: ['Header' => mb_substr($header, 0, 60), 'Text' => mb_substr($text, 0, 300), 'TimeoutMs' => 15000]);
     }
 
-    public function limitStreaming(string $remoteId, bool $transcode, bool $directStream, ?int $bitrateKbps): void
+    public function limitStreaming(string $remoteId, array $limits): void
     {
         $policy = $this->ordinaryUser($remoteId)['Policy'] ?? [];
-        $policy['EnableVideoPlaybackTranscoding'] = $transcode;
-        $policy['EnableAudioPlaybackTranscoding'] = $transcode;
-        $policy['EnablePlaybackRemuxing'] = $directStream;
-        $policy['RemoteClientBitrateLimit'] = $bitrateKbps === null ? 0 : $bitrateKbps * 1000; // 0 = no limit
+        if (array_key_exists('transcode', $limits)) {
+            $policy['EnableVideoPlaybackTranscoding'] = (bool) $limits['transcode'];
+            $policy['EnableAudioPlaybackTranscoding'] = (bool) $limits['transcode'];
+        }
+        if (array_key_exists('direct_stream', $limits)) {
+            $policy['EnablePlaybackRemuxing'] = (bool) $limits['direct_stream'];
+        }
+        if (array_key_exists('max_bitrate_kbps', $limits)) {
+            $policy['RemoteClientBitrateLimit'] = (int) ($limits['max_bitrate_kbps'] ?? 0) * 1000; // 0 = no limit
+        }
         $this->http->send('POST', '/Users/'.rawurlencode($remoteId).'/Policy', json: $policy);
     }
 

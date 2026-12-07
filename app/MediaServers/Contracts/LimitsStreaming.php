@@ -10,6 +10,10 @@ namespace App\MediaServers\Contracts;
  */
 interface LimitsStreaming
 {
-    /** @param  int|null  $bitrateKbps  null: no limit */
-    public function limitStreaming(string $remoteId, bool $transcode, bool $directStream, ?int $bitrateKbps): void;
+    /**
+     * Sets only the keys given; the server's other settings stay as they are.
+     *
+     * @param  array{transcode?: bool, direct_stream?: bool, max_bitrate_kbps?: int|null}  $limits  max_bitrate_kbps null or 0: no limit
+     */
+    public function limitStreaming(string $remoteId, array $limits): void;
 }

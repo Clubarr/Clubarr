@@ -45,9 +45,9 @@ final class Geo
         if (array_key_exists($key, $cache)) {
             return $cache[$key];
         }
-        $row = DB::table('geo_ranges')->where('start', '<=', $key)->orderByDesc('start')->first(['end', 'country']);
+        $row = DB::table('geo_ranges')->where('ip_from', '<=', $key)->orderByDesc('ip_from')->first(['ip_to', 'country']);
 
-        return $cache[$key] = ($row !== null && strcmp($key, (string) $row->end) <= 0) ? strtoupper((string) $row->country) : null;
+        return $cache[$key] = ($row !== null && strcmp($key, (string) $row->ip_to) <= 0) ? strtoupper((string) $row->country) : null;
     }
 
     /** 32 hex characters; IPv4 as an IPv4-mapped IPv6 address, so both share one ordering. */

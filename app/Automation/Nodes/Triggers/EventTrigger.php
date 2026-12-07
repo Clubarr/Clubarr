@@ -42,6 +42,11 @@ final class EventTrigger extends Trigger
         'workflow.failed' => ['A workflow failed', 'other'],
         'alert.opened' => ['The alert center opened an alert', 'other'],
         'alert.resolved' => ['An alert was resolved', 'other'],
+        'security.violation' => ['A member broke an access policy', 'user'],
+        'security.sharing_suspected' => ['Possible account sharing was found', 'user'],
+        'security.blocked_device' => ['A member played on a blocked device', 'user'],
+        'security.sanction_applied' => ['A member was suspended or lost access by a policy', 'user'],
+        'security.reactivated' => ['A suspension ended and access is back', 'user'],
     ];
 
     /** Events whose member is the one who did it, not the entry's subject. */

@@ -43,10 +43,10 @@ return new class extends Migration
         // Optional, local IP-to-country data the admin imports (clubarr:geo-import); never fetched by Clubarr.
         Schema::create('geo_ranges', function (Blueprint $table) {
             $table->id();
-            $table->string('start', 32); // 16 bytes as hex (IPv4 as ::ffff:a.b.c.d), so text order is address order
-            $table->string('end', 32);
+            $table->string('ip_from', 32); // 16 bytes as hex (IPv4 as ::ffff:a.b.c.d), so text order is address order
+            $table->string('ip_to', 32);
             $table->string('country', 2);
-            $table->index('start');
+            $table->index('ip_from');
         });
     }
 

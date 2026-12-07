@@ -39,6 +39,24 @@ class AccessPolicy extends Model
         return ['enabled' => 'boolean', 'dry_run' => 'boolean', 'priority' => 'integer', 'scope_id' => 'integer', 'rules' => 'array', 'actions' => 'array', 'exempt_user_ids' => 'array'];
     }
 
+    /** What a policy does when broken: one more step each time it is broken again in 30 days. */
+    public const ACTIONS = ['record', 'warn_member', 'notify_admins', 'stop_stream', 'suspend', 'revoke', 'require_approval'];
+
+    /** Sanctions: only with the global switch and the policy's own allow_sanctions, and after approval unless the admin turned that off. */
+    public const SANCTIONS = ['suspend', 'revoke'];
+
+    /** @return array<string, mixed> a new policy's actions: watch, then warn, then tell the admins and stop the stream; no sanctions */
+    public static function defaultActions(): array
+    {
+        return ['ladder' => [['at' => 1, 'do' => ['record']], ['at' => 2, 'do' => ['warn_member']], ['at' => 3, 'do' => ['notify_admins', 'stop_stream']]],
+            'grace_minutes' => 2, 'cooldown_minutes' => 60, 'suspend_hours' => 24, 'allow_sanctions' => false, 'approval' => true];
+    }
+
+    public function action(string $key, mixed $default = null): mixed
+    {
+        return ($this->actions ?? [])[$key] ?? self::defaultActions()[$key] ?? $default;
+    }
+
     public function exempts(User $user): bool
     {
         return in_array($user->id, array_map('intval', (array) $this->exempt_user_ids), true);

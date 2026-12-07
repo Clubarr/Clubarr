@@ -44,7 +44,7 @@ class ImportGeoData extends Command
 
                     continue;
                 }
-                $batch[] = ['start' => $from, 'end' => $to, 'country' => $country];
+                $batch[] = ['ip_from' => $from, 'ip_to' => $to, 'country' => $country];
                 if (count($batch) === 500) {
                     DB::table('geo_ranges')->insert($batch);
                     $rows += 500;

@@ -11,19 +11,22 @@
 
 - [x] M2 policy engine: migration `2027_05_01_000200` (access_policies, security_events, enforcement_actions), models, `Security\Rules` (catalogue, clean/validate, enforcement per server type: server/stop/monitor), `Security\Network` (CIDR, household /24 /48, masking), `Security\PolicyEngine` (effective rules with specificity > priority > newest, exemptions, admins skipped; violations: streams/transcodes (global and per-server), devices, servers, libraries, IP allow/deny (LAN never breaks allow), countries, hours (over midnight), Direct Stream/transcode, height, bitrate, plugin rules). SDK: `accessRule`, `riskRule`, `enforcementAction`, `onSecurityEvent`, `securityWidget` (permission `security`). `PolicyEngineTest` (9).
 
+- [x] M3 enforcer: `Security\Enforcer` (events with fingerprint and episodes, grace, cooldown (skipped steps don't count), 30-day ladder, monitor/dry-run rows, sanctions need `security_auto_sanctions` + policy `allow_sanctions` + approval unless off, >5 members held + `security.sweep_held`, one suspension a day, admins/exempt never; actions record, warn_member (MemberRequests::tell + on-screen message), notify_admins, stop_stream (ControlsSessions, otherwise "watched only"), suspend (MemberAdmin::disable, sign out web sessions, auto reactivation unless re-disabled by hand), revoke, require_approval, plugin actions; blocked devices stopped), `clubarr:enforce-policies` every minute, `Security\StreamingLimits` (push transcode/remux/bitrate to Jellyfin/Emby only from enforcing policies, only the rules set), audit events as workflow triggers + webhook events, admin alert group "security". `EnforcerTest` (10). BackupsTest's empty-database test now starts from an empty file (db:wipe's in-place clearing corrupted SQLite with more tables).
+
 ## In progress
-- [ ] M3 enforcer.
+- [ ] M4 sharing detection.
 
 ## Remaining
-M4 sharing detection, M5 security center backend + auth + integrations, M6 UI, docs, reviews, PR.
+M5 security center backend + auth + integrations, M6 UI, docs, reviews, PR.
 
 ## Test results
 | When | What | Result |
 |---|---|---|
 | M1 | full suite, Pint, Larastan | 554 passed; clean |
+| M2–M3 | full suite, Pint, Larastan | 573 passed; clean |
 
 ## Known problems / blockers
 - `InsightsTest` large-history test has a 10 s wall-clock assertion that can fail when the machine is busy (passed alone and on rerun).
 
 ## Next step
-M3: `Security\Enforcer` + `clubarr:enforce-policies` after each collection (events with fingerprint, grace, cooldown, ladder, monitor/dry-run, sanctions switch, approval, safeguards), actions (record, warn member, notify admins, stop stream via ControlsSessions/Tracearr, suspend + auto reactivation, revoke, require approval, plugin actions), Jellyfin/Emby limit push, audit events + workflow triggers + alert group.
+M4: `Security\SharingDetector` (hourly, play_sessions 30 d): concurrent different networks, many networks 7 d, many devices 30 d (trusted excluded), country changes and impossible travel (geo), unusual activity vs own normal, repeated violations, plugin risk rules; weights/thresholds in setting `security_sharing`; score 0–100 with explanations; event only at threshold with ≥2 signals; never a sanction unless explicitly turned on. False-positive tests (household, LAN, VPN/one-off, mobile).
