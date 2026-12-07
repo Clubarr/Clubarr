@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { t } from '../../../support/i18n.js';
+import { catalogueAction } from '../../../support/requestAvailability.js';
 import { STATUSES, TYPES, countRequests, filterRequests } from '../../../support/requestFilters.js';
 import MxEmpty from '../MxEmpty.vue';
 import MxNotice from '../MxNotice.vue';
@@ -10,6 +11,7 @@ import RequestEntry from './RequestEntry.vue';
 // The member's requests, filtered by type and status over what is loaded.
 const props = defineProps({
     history: Array, loading: Boolean, error: String,
+    catalogueContext: { type: Object, default: () => ({ enabled: true, direct: false }) }, searchLink: Function,
     destinations: { type: Array, default: () => [] }, server: { type: String, default: 'all' }, limit: { type: Number, default: 20 },
     initialType: { type: String, default: 'all' }, initialStatus: { type: String, default: 'all' },
 });
@@ -63,7 +65,7 @@ const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
                 </div>
             </div>
             <ul v-if="shown.length" class="entries" role="list" :aria-label="t('My requests')">
-                <RequestEntry v-for="entry in shown" :key="entry.key" :entry="entry" @read="emit('read', $event)" @details="emit('details', $event)" />
+                <RequestEntry v-for="entry in shown" :key="entry.key" :entry="entry" :details-action="catalogueAction(entry, catalogueContext)" :search-url="catalogueAction(entry, catalogueContext) === 'search' ? searchLink?.(entry) : undefined" @read="emit('read', $event)" @details="emit('details', $event)" />
             </ul>
             <MxEmpty v-else :title="emptyTitle">
                 <button v-if="filtered" class="mx-btn mx-btn-small" type="button" @click="reset">{{ t('Show all requests') }}</button>

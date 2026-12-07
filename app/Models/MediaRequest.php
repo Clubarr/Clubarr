@@ -66,6 +66,12 @@ class MediaRequest extends Model
         ];
     }
 
+    /** Radarr and Seerr use TMDB movie IDs; only direct series use TVDB IDs. */
+    public static function idKind(string $type, bool $direct): string
+    {
+        return $type === 'tv' && $direct ? 'tvdb' : 'tmdb';
+    }
+
     /** @return BelongsTo<MediaServer, $this> */
     public function mediaServer(): BelongsTo
     {

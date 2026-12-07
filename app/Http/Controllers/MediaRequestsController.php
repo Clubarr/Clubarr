@@ -78,6 +78,7 @@ class MediaRequestsController
                     return ['results' => array_map(function (array $title): array {
                         $poster = ltrim((string) $title['poster'], '/');
                         $title['poster'] = $poster !== '' ? route('filament.app.tmdb', ['file' => $poster]) : null;
+                        $title['idKind'] = 'tmdb';
 
                         return $title;
                     }, $service->search($member, $search)), 'error' => null];
@@ -136,6 +137,10 @@ class MediaRequestsController
         $targets = $usesSeerr ? collect() : $direct->targets($member);
         $seerr = $usesSeerr && $member->seerr_access && $member->hasActiveAccess() && $service->enabled();
         abort_unless($seerr || $targets->isNotEmpty(), 403);
+        // A page loaded before an integration switch must not resolve the same number in another catalogue.
+        $idKind = $request->validate(['idKind' => ['sometimes', 'required', Rule::in(['tmdb', 'tvdb'])]])['idKind'] ?? null;
+        abort_if($idKind !== null && $idKind !== MediaRequest::idKind($type, ! $usesSeerr), 409);
+
         // A declined, cancelled or expired request is not "mine": the title can be asked for again.
         $open = fn ($query) => $query->whereNull('status')->orWhereNotIn('status', MediaRequest::CLOSED);
 
@@ -150,7 +155,8 @@ class MediaRequestsController
                         'available' => 'available', 'partial' => 'partial', 'requested', 'processing' => 'requested', 'blocked' => 'unavailable', default => 'requestable',
                     },
                 ];
-                $mine = $member->mediaRequests()->where('type', $type)->where('tmdb_id', $id)->where($open)->exists();
+                $mine = $member->mediaRequests()->where('type', $type)->where('tmdb_id', $id)
+                    ->when($type === 'tv', fn ($query) => $query->whereNull('arr_title_id'))->where($open)->exists();
             } else {
                 $source = $direct->sharedSources()[$type] ?? null;
                 $title = $source !== null && $targets->contains($source) ? $direct->details($source, $type, $id, $member) : null;

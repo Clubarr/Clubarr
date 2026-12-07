@@ -280,6 +280,48 @@ class DiscoveryTest extends TestCase
         $this->assertSame([['Breaking Bad', 81189, 2], ['Stranger Things', 305288, 1]], array_map(fn ($i) => [$i['title'], $i['tmdb'], $i['members']], $items));
     }
 
+    public function test_popular_keeps_tvdb_and_tmdb_series_with_the_same_number_separate(): void
+    {
+        $bob = User::create(['name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'Member-pass-1']);
+        $this->requested($this->anna, 'tv', 42, 'TMDB series');
+        MediaRequest::create(['user_id' => $bob->id, 'type' => 'tv', 'tmdb_id' => 0, 'arr_title_id' => 42, 'title' => 'TVDB series', 'status' => 'queued', 'cost' => 1]);
+        $this->requested($this->anna, 'movie', 42, 'Shared movie');
+        MediaRequest::create(['user_id' => $bob->id, 'type' => 'movie', 'tmdb_id' => 42, 'arr_title_id' => 42, 'title' => 'Shared movie', 'status' => 'queued', 'cost' => 1]);
+
+        $items = collect(app(Discovery::class)->popular($this->anna)['items'])->keyBy('title');
+        $this->assertCount(3, $items);
+        $this->assertSame(['tmdb', 1], [$items['TMDB series']['idKind'], $items['TMDB series']['members']]);
+        $this->assertSame(['tvdb', 1], [$items['TVDB series']['idKind'], $items['TVDB series']['members']]);
+        $this->assertSame(['tmdb', 2], [$items['Shared movie']['idKind'], $items['Shared movie']['members']]);
+        Http::assertNothingSent();
+    }
+
+    public function test_title_details_reject_stale_tvdb_identity_before_contacting_seerr(): void
+    {
+        $this->seerr();
+        $this->actingAs($this->anna)->getJson('/requests/title/tv/42?idKind=tvdb')->assertStatus(409);
+        Http::assertNothingSent();
+    }
+
+    public function test_title_details_reject_stale_tmdb_series_identity_before_contacting_sonarr(): void
+    {
+        MediaServer::firstOrFail()->update(['request_settings' => ['tv' => ['url' => 'http://series.test', 'key' => 'arr-secret', 'profile' => 3, 'root' => '/library']]]);
+        app(SiteSettings::class)->set(['request_provider' => 'arr']);
+        $this->actingAs($this->anna)->getJson('/requests/title/tv/42?idKind=tmdb')->assertStatus(409);
+        Http::assertNothingSent();
+    }
+
+    public function test_direct_history_keeps_the_original_series_identifier_kind_after_mode_switch(): void
+    {
+        MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'tv', 'tmdb_id' => 0, 'arr_title_id' => 42, 'title' => 'TVDB series', 'status' => 'queued', 'cost' => 1]);
+        $this->seerr();
+        $history = app(Requests::class)->recent($this->anna, includeSeerr: false);
+        $this->assertSame('TVDB series', $history[0]['title']);
+        $this->assertSame(42, $history[0]['tmdb']);
+        $this->assertSame('tvdb', $history[0]['idKind']);
+        Http::assertNothingSent();
+    }
+
     public function test_a_declined_or_cancelled_request_does_not_mark_the_title_as_mine_and_partial_is_its_own_state(): void
     {
         $this->seerr();

@@ -124,7 +124,7 @@ final class DirectRequests
             }
 
             return [
-                'type' => $type, 'tmdb' => $id,
+                'type' => $type, 'tmdb' => $id, 'idKind' => MediaRequest::idKind($type, true),
                 'title' => (string) ($title['title'] ?? ''), 'year' => (int) ($title['year'] ?? 0),
                 'state' => $state, 'inProgress' => $inProgress && $state !== 'queued',
                 'poster' => CatalogPoster::url(CatalogPoster::fromArr($title['images'] ?? [])),

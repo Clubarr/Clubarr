@@ -1,4 +1,5 @@
 <script setup>
+import { Link } from '@inertiajs/vue3';
 import { Bell, Play } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { mark, t, tc } from '../../../support/i18n.js';
@@ -7,7 +8,7 @@ import MxPoster from '../MxPoster.vue';
 import MxStatus from '../MxStatus.vue';
 
 // One of the member's requests, with how far it is and what can be done next.
-const props = defineProps({ entry: { type: Object, required: true } });
+const props = defineProps({ entry: { type: Object, required: true }, detailsAction: String, searchUrl: String });
 const emit = defineEmits(['read', 'details']);
 
 const EPISODES = {
@@ -18,7 +19,7 @@ const OPEN = ['queued', 'processing', 'partial_ready', 'imported'];
 const status = computed(() => requestStatus(props.entry.status));
 const percent = computed(() => (props.entry.cost > 0 ? Math.round((props.entry.playable / props.entry.cost) * 100) : 0));
 const progress = computed(() => t(':ready of :total episodes ready to watch', { ready: props.entry.playable, total: props.entry.cost }));
-const hasDetails = computed(() => props.entry.type && props.entry.tmdb > 0);
+const hasDetails = computed(() => props.detailsAction === 'details');
 </script>
 
 <template>
@@ -55,12 +56,13 @@ const hasDetails = computed(() => props.entry.type && props.entry.tmdb > 0);
             </ul>
         </details>
 
-        <div v-if="entry.watch || entry.open || entry.readUrl || hasDetails" class="entry-actions">
+        <div v-if="entry.watch || entry.open || entry.readUrl || hasDetails || searchUrl" class="entry-actions">
             <a v-if="entry.watch" class="mx-btn mx-btn-small" :href="entry.watchLink ?? entry.watch" target="_blank" rel="noopener noreferrer">
                 <Play :size="14" aria-hidden="true" />{{ t('Watch on :server', { server: entry.server }) }}
             </a>
             <a v-else-if="entry.open" class="mx-btn mx-btn-small" :href="entry.open" target="_blank" rel="noopener noreferrer">{{ t('Open :server', { server: entry.server }) }}</a>
             <button v-if="hasDetails" class="mx-btn mx-btn-small" type="button" :aria-label="t('Details for :title', { title: entry.title })" @click="emit('details', entry)">{{ t('Details') }}</button>
+            <Link v-if="searchUrl" class="mx-btn mx-btn-small" :href="searchUrl" :aria-label="t('Search catalogue for :title', { title: entry.title })">{{ t('Search catalogue') }}</Link>
             <button v-if="entry.readUrl" class="mx-btn mx-btn-small" type="button" @click="emit('read', entry)">{{ t('Mark as seen') }}</button>
         </div>
     </li>

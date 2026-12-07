@@ -3,7 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { t, tc } from '../../../support/i18n.js';
 import { inlineFailure } from '../../../support/inlineFailure.js';
-import { emptyMessage, titleKey } from '../../../support/requestAvailability.js';
+import { catalogueIdKind, emptyMessage, titleKey } from '../../../support/requestAvailability.js';
 import { requestStatus } from '../../../support/requestStatus.js';
 import MxDialog from '../MxDialog.vue';
 import MxNotice from '../MxNotice.vue';
@@ -40,9 +40,11 @@ async function loadDetail() {
     detailError.value = '';
     detailLoading.value = true;
     try {
-        const url = props.titleUrl.replace('TITLE_TYPE', encodeURIComponent(title.type)).replace('TITLE_ID', String(title.tmdb));
+        const url = new URL(props.titleUrl.replace('TITLE_TYPE', encodeURIComponent(title.type)).replace('TITLE_ID', String(title.tmdb)), window.location.origin);
+        url.searchParams.set('idKind', title.idKind ?? catalogueIdKind(title.type, props.direct));
         const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
         if (request.signal.aborted) return;
+        if (response.status === 409) throw new Error(t('The request catalogue has changed. Reload the page and search for this title again.'));
         if (response.status === 404) throw new Error(t('We could not find this title.'));
         if (!response.ok) throw new Error(t('Could not load the details. Try again in a moment. (HTTP :status)', { status: response.status }));
         const data = await response.json();

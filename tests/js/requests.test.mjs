@@ -5,7 +5,7 @@ import QuotaSummary from '../../resources/js/components/member/requests/QuotaSum
 import TitleDetail from '../../resources/js/components/member/requests/TitleDetail.vue';
 import TitleFacts from '../../resources/js/components/member/requests/TitleFacts.vue';
 import { setTranslations } from '../../resources/js/support/i18n.js';
-import { requestState, requestable } from '../../resources/js/support/requestAvailability.js';
+import { catalogueAction, requestState, requestable } from '../../resources/js/support/requestAvailability.js';
 import { countRequests, filterRequests } from '../../resources/js/support/requestFilters.js';
 import { render } from './stubs.mjs';
 
@@ -193,4 +193,29 @@ test('request history displays the supplied poster and falls back without one', 
     const html = await render(MyRequests, { history: [{ ...history[0], poster: '/tmdb/arrival.jpg' }, history[1]] });
     assert.match(html, /src="\/tmdb\/arrival.jpg"/);
     assert.match(html, /mx-poster-fallback/);
+});
+
+test('historical titles use details only when their identifier namespace matches the active catalogue', () => {
+    const seerr = { enabled: true, direct: false };
+    const sonarr = { enabled: true, direct: true, types: ['movie', 'tv'], type: 'tv' };
+    const tvdb = { type: 'tv', tmdb: 42, idKind: 'tvdb', title: 'TVDB series' };
+    const tmdb = { type: 'tv', tmdb: 42, idKind: 'tmdb', title: 'TMDB series' };
+    assert.equal(catalogueAction(tvdb, seerr), 'search');
+    assert.equal(catalogueAction(tmdb, sonarr), 'search');
+    assert.equal(catalogueAction(tvdb, sonarr), 'details');
+    assert.equal(catalogueAction(tmdb, seerr), 'details');
+    assert.equal(catalogueAction({ ...tmdb, idKind: undefined }, seerr), 'search');
+    assert.equal(catalogueAction({ type: 'movie', tmdb: 42, idKind: 'tmdb', title: 'Movie' }, seerr), 'details');
+    assert.equal(catalogueAction(tvdb, { ...sonarr, type: 'movie' }), 'search');
+    assert.equal(catalogueAction(tvdb, { ...sonarr, types: ['movie'] }), 'none');
+    assert.equal(catalogueAction(tvdb, { ...seerr, enabled: false }), 'none');
+});
+
+test('history offers a catalogue search instead of incorrect series details after a provider change', async () => {
+    const entry = { ...history[1], tmdb: 42, idKind: 'tvdb', title: 'TVDB series' };
+    const html = await render(MyRequests, { history: [entry], catalogueContext: { enabled: true, direct: false }, searchLink: () => '/requests?search=TVDB+series' });
+    assert.match(html, /href="\/requests\?search=TVDB\+series"/);
+    assert.doesNotMatch(html, /Details for/);
+    const inactive = await render(MyRequests, { history: [entry], catalogueContext: { enabled: false, direct: false } });
+    assert.doesNotMatch(inactive, /Details for|Search catalogue/);
 });

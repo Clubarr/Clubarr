@@ -19,6 +19,16 @@ const SEERR = {
 
 export const GOOD_STATES = ['available', 'aired_available', 'playable'];
 
+// The same number can name different series in TMDB and TVDB. Never guess a translation.
+export const catalogueIdKind = (type, direct) => type === 'tv' && direct ? 'tvdb' : 'tmdb';
+export function catalogueAction(item, ctx) {
+    if (!ctx.enabled || !['movie', 'tv'].includes(item.type)) return 'none';
+    if (ctx.direct && !ctx.types?.includes(item.type)) return 'none';
+    const kind = item.idKind ?? (item.type === 'movie' ? 'tmdb' : null);
+    if (item.tmdb > 0 && kind === catalogueIdKind(item.type, ctx.direct) && (!ctx.direct || ctx.type === item.type)) return 'details';
+    return typeof item.title === 'string' && item.title.trim() && !/^#\d+$/.test(item.title.trim()) ? 'search' : 'none';
+}
+
 export const titleKey = title => `${title.type}-${title.tmdb}`;
 export const availability = (title, ctx) => ctx.checked?.[titleKey(title)] ?? title;
 export const watchLinks = (title, ctx) => ctx.playback?.[title.tmdb] ?? [];
