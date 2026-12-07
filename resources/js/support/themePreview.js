@@ -1,6 +1,6 @@
 const defaults = {
-    light: { background: '#f5f6f8', surface: '#ffffff', raised: '#eceff3', text: '#20242c', muted: '#555d6b', line: '#d5d9df', accent: '#7c3aed', 'accent-text': '#6d28d9', radius: '10px', font: 'system' },
-    dark: { background: '#111318', surface: '#1e222b', raised: '#292e38', text: '#f3f4f6', muted: '#b5bcc7', line: '#3a414e', accent: '#a78bfa', 'accent-text': '#c4b5fd', radius: '10px', font: 'system' },
+    light: { background: '#f2f1f6', surface: '#ffffff', raised: '#f7f6fa', text: '#1c1923', muted: '#59536a', line: '#dcd9e4', accent: '#7c3aed', 'accent-text': '#6d28d9', radius: '14px', font: 'system' },
+    dark: { background: '#16131b', surface: '#1f1b25', raised: '#27222f', text: '#f2eee8', muted: '#b3abbd', line: '#332d3c', accent: '#7c3aed', 'accent-text': '#c4b5fd', radius: '14px', font: 'system' },
 };
 const fonts = { system: 'system-ui, sans-serif', serif: 'Georgia, serif', rounded: 'ui-rounded, system-ui, sans-serif', mono: 'ui-monospace, monospace' };
 const keys = { background: 'bg', surface: 'surface', raised: 'raised', text: 'text', muted: 'muted', line: 'line', accent: 'accent', 'accent-text': 'accent-text', radius: 'radius', font: 'font' };
@@ -26,6 +26,7 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
         const value = theme?.tokens?.[selected]?.[key];
         if (key === 'font' ? Object.hasOwn(fonts, value) : key === 'radius' ? typeof value === 'string' && /^\d{1,2}px$/.test(value) : color(value)) tokens[key] = value;
     }
+    if (!color(theme?.tokens?.[selected]?.accent)) tokens.accent = ({ foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' })[theme?.base] ?? '#7c3aed';
     if (color(brandAccent)) tokens.accent = brandAccent;
     const style = Object.fromEntries(Object.entries(keys).map(([key, name]) => ['--tp-' + name, key === 'font' ? fonts[tokens[key]] : tokens[key]]));
     const effects = scope !== 'admin' && theme?.engine === 2 ? theme.effects ?? {} : {};
