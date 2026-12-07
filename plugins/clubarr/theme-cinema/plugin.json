@@ -1,9 +1,9 @@
 {
     "id": "clubarr/theme-cinema",
     "name": "Cinema",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "type": "theme",
-    "description": "A restrained cinema-club look: charcoal, soft amber, warm ivory in light mode, spacious poster rows and subtle motion. Built on Theme Engine V2.",
+    "description": "A cinematic club atmosphere in charcoal and soft amber, with warm ivory in light mode, animated light, membership-card highlights, staggered entrance motion and poster lift.",
     "author": "Clubarr",
     "license": "MIT",
     "clubarr": ">=0.35",
@@ -40,7 +40,7 @@
         "effects": {
             "glow": "soft",
             "glass": "off",
-            "motion": "subtle",
+            "motion": "atmospheric",
             "posters": "lift",
             "hero": "cinematic",
             "navigation": "classic",

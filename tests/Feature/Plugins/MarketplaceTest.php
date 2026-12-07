@@ -4,6 +4,7 @@ namespace Tests\Feature\Plugins;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Plugins\Manifest;
 use App\Plugins\Marketplace;
 use App\Plugins\PluginManager;
 use App\Services\SiteSettings;
@@ -165,10 +166,11 @@ class MarketplaceTest extends TestCase
             ->assertJsonPath('props.urls.plugins', route('filament.admin.studio.plugins'))
             ->assertJsonPath('props.urls.overview', route('filament.admin.studio.overview'));
 
-        $this->post($page->json('props.urls.install'), ['source' => 'bundled', 'id' => 'clubarr/theme-cinema', 'version' => '1.0.0', 'trust' => false])
+        $version = Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->version();
+        $this->post($page->json('props.urls.install'), ['source' => 'bundled', 'id' => 'clubarr/theme-cinema', 'version' => $version, 'trust' => false])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('filament.admin.studio.plugins.show', ['vendor' => 'clubarr', 'name' => 'theme-cinema']));
-        $this->assertDatabaseHas('plugins', ['id' => 'clubarr/theme-cinema', 'version' => '1.0.0', 'verified' => true, 'state' => 'disabled']);
+        $this->assertDatabaseHas('plugins', ['id' => 'clubarr/theme-cinema', 'version' => $version, 'verified' => true, 'state' => 'disabled']);
     }
 
     public function test_the_marketplace_page_lists_sources_and_entries(): void

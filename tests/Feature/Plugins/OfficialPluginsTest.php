@@ -13,6 +13,7 @@ use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\Manifest;
 use App\Plugins\PluginManager;
+use App\Plugins\Plugins;
 use App\Services\Audit;
 use App\Services\SiteSettings;
 use App\Services\Theme;
@@ -77,6 +78,9 @@ class OfficialPluginsTest extends TestCase
         $this->assertSame($cinema->id, Theme::plugin('member')?->id);
         $this->assertSame($cinema->id, Theme::plugin('public')?->id);
         $this->assertSame(2, Theme::engine('member'));
+        $this->assertSame('1.1.0', $cinema->version);
+        $this->assertSame('balanced', Theme::atmosphere('member'));
+        $this->assertNull(Theme::atmosphere('admin'));
         $css = (string) Theme::pluginCss();
         $this->assertStringContainsString('--cx-bg:#0d161d', $css);
         $this->assertStringContainsString('--mx-bg:#11151b', $css);
@@ -84,11 +88,31 @@ class OfficialPluginsTest extends TestCase
         $this->assertStringNotContainsString('--cx-bg:#11151b', $css);
         $this->assertStringContainsString('--mx-theme-glow:18%', $css);
         $this->assertStringContainsString('--mx-theme-motion:mx-theme-enter', $css);
+        $this->assertStringContainsString('--mx-atmosphere-shine:mx-atmosphere-shine', $css);
         $this->assertStringContainsString('--mx-theme-lift:-4px', $css);
         $this->assertStringNotContainsString('--mx-theme-glass-filter:blur', $css);
 
         app(SiteSettings::class)->set(['animations' => '0']);
         $this->assertStringNotContainsString('--mx-theme-motion:mx-theme-enter', (string) Theme::pluginCss());
+    }
+
+    public function test_updating_cinema_keeps_enabled_state_and_selected_theme(): void
+    {
+        $manager = app(PluginManager::class);
+        $old = Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->data;
+        $old['version'] = '1.0.0';
+        $old['theme']['effects']['motion'] = 'subtle';
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($old)]), 'bundled');
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_member_plugin' => $plugin->id]);
+        $this->assertNull(Theme::atmosphere('member'));
+
+        $updated = $manager->installBundled($plugin->id, $this->admin);
+        Plugins::forget();
+        $this->assertSame('1.1.0', $updated->version);
+        $this->assertSame(Plugin::ENABLED, $updated->state);
+        $this->assertSame($plugin->id, Theme::plugin('member')?->id);
+        $this->assertSame('balanced', Theme::atmosphere('member'));
     }
 
     public function test_prometheus_metrics_need_a_key_with_the_metrics_scope(): void

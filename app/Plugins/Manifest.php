@@ -37,7 +37,7 @@ final class Manifest
     public const THEME_EFFECTS = [
         'glow' => ['off', 'soft', 'strong'],
         'glass' => ['off', 'soft'],
-        'motion' => ['off', 'subtle'],
+        'motion' => ['off', 'subtle', 'atmospheric'],
         'posters' => ['off', 'lift'],
         'hero' => ['classic', 'cinematic'],
         'navigation' => ['classic', 'pill'],

@@ -209,6 +209,35 @@ final class Theme
         return (self::plugin($scope)?->manifest['theme']['engine'] ?? 1) === 2 ? 2 : 1;
     }
 
+    public const MOTION_INTENSITIES = ['subtle', 'balanced', 'immersive'];
+
+    public static function motionAllowed(): bool
+    {
+        $settings = app(SiteSettings::class);
+
+        return $settings->get('animations') !== '0' && $settings->get('theme_motion') !== '0';
+    }
+
+    public static function motionIntensity(): string
+    {
+        $value = (string) app(SiteSettings::class)->get('theme_motion_intensity');
+
+        return in_array($value, self::MOTION_INTENSITIES, true) ? $value : 'balanced';
+    }
+
+    private static function atmosphereFor(?Plugin $plugin): ?string
+    {
+        $theme = $plugin?->manifest['theme'] ?? [];
+
+        return ($theme['engine'] ?? 1) === 2 && ($theme['effects']['motion'] ?? null) === 'atmospheric' && self::motionAllowed()
+            ? self::motionIntensity() : null;
+    }
+
+    public static function atmosphere(string $scope): ?string
+    {
+        return $scope === 'admin' ? null : self::atmosphereFor(self::plugin($scope));
+    }
+
     /** CSS variable(s) each theme token sets, on member (mx) and admin (cx) pages. */
     public const PLUGIN_TOKENS = [
         'background' => ['--mx-bg', '--cx-bg'], 'surface' => ['--mx-surface', '--cx-surface'], 'raised' => ['--mx-raised', '--cx-surface-2'],
@@ -244,7 +273,7 @@ final class Theme
             if (in_array($name, ['glow', 'glass', 'motion', 'posters'], true) && $settings->get('theme_'.$name) === '0') {
                 continue;
             }
-            if ($name === 'motion' && $settings->get('animations') === '0') {
+            if (in_array($name, ['motion', 'posters'], true) && ! self::motionAllowed()) {
                 continue;
             }
             $preset = match ($name) {
@@ -254,7 +283,11 @@ final class Theme
                     default => [],
                 },
                 'glass' => $value === 'soft' ? ['--mx-theme-glass:12px', '--mx-theme-glass-filter:blur(12px)', '--mx-theme-opacity:88%'] : [],
-                'motion' => $value === 'subtle' ? ['--mx-theme-motion:mx-theme-enter', '--mx-theme-duration:240ms'] : [],
+                'motion' => match ($value) {
+                    'subtle' => ['--mx-theme-motion:mx-theme-enter', '--mx-theme-duration:240ms'],
+                    'atmospheric' => ['--mx-theme-motion:mx-theme-enter', '--mx-theme-duration:420ms'],
+                    default => [],
+                },
                 'posters' => $value === 'lift' ? ['--mx-theme-lift:-4px', '--mx-theme-poster-scale:1.04'] : [],
                 'hero' => $value === 'cinematic' ? ['--mx-theme-hero:24%', '--mx-theme-hero-padding:1.5rem'] : [],
                 'navigation' => $value === 'pill' ? ['--mx-theme-nav:999px', '--mx-theme-nav-glow:22%'] : [],
@@ -262,6 +295,11 @@ final class Theme
                 default => [],
             };
             $vars = [...$vars, ...$preset];
+        }
+
+        if (self::atmosphereFor($plugin) !== null && $settings->get('theme_glow') !== '0' && in_array($effects['glow'] ?? null, ['soft', 'strong'], true)) {
+            $vars[] = '--mx-atmosphere-drift:mx-atmosphere-drift';
+            $vars[] = '--mx-atmosphere-shine:mx-atmosphere-shine';
         }
 
         return $vars;

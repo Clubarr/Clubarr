@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -57,6 +58,7 @@ final class AdminPluginsController
                 'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
             'activeTheme' => Theme::plugin()?->id,
             'themeSelections' => collect(Theme::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => Theme::selection($scope)])->all(),
+            'themeIntensity' => Theme::motionIntensity(),
             'themeEffects' => collect(['glow', 'glass', 'motion', 'posters'])->mapWithKeys(fn (string $effect) => [$effect => app(SiteSettings::class)->get('theme_'.$effect) !== '0'])->all(),
             'widgets' => app(Widgets::class)->available(),
             'widgetLayout' => Widgets::layout(),
@@ -74,6 +76,7 @@ final class AdminPluginsController
                 'selections.public' => ['required', 'string', 'max:83'],
                 'effects' => ['sometimes', 'array:glow,glass,motion,posters'],
                 'effects.*' => ['required', 'boolean'],
+                'intensity' => ['sometimes', 'required', 'string', Rule::in(Theme::MOTION_INTENSITIES)],
             ]);
             $values = [];
             foreach (Theme::SCOPES as $scope) {
@@ -86,8 +89,11 @@ final class AdminPluginsController
             foreach ($data['effects'] ?? [] as $effect => $enabled) {
                 $values['theme_'.$effect] = $enabled ? '1' : '0';
             }
+            if (isset($data['intensity'])) {
+                $values['theme_motion_intensity'] = $data['intensity'];
+            }
             app(SiteSettings::class)->set($values);
-            Audit::log('plugin.theme_chosen', null, ['selections' => $data['selections'], 'effects' => $data['effects'] ?? []]);
+            Audit::log('plugin.theme_chosen', null, ['selections' => $data['selections'], 'effects' => $data['effects'] ?? [], 'intensity' => Theme::motionIntensity()]);
 
             return back()->with('success', __('Theme applied.'));
         }
