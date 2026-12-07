@@ -42,7 +42,10 @@ function install(e) {
         preserveScroll: true, onStart: () => { installing.value = key(e); }, onFinish: () => { installing.value = ''; },
     });
 }
-const canInstall = e => { const v = chosen(e); return v && v.compatible && (v.verified || trust[key(e)]); };
+const canInstall = e => { const v = chosen(e); return v && v.version !== e.installed && v.compatible && (v.verified || trust[key(e)]); };
+// The type is shown already; these categories would only repeat it.
+const shownCategories = e => (e.categories ?? []).filter(c => !['other', 'themes', 'languages'].includes(c));
+const installLabel = e => (!e.installed ? t('Install') : chosen(e)?.version === e.installed ? t('This version is installed') : t('Install this version'));
 
 const sourcesForm = useForm({ registries: props.sources.map(s => s.url).join('\n'), keys: props.trustedKeys ?? '' });
 const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll: true });
@@ -79,7 +82,7 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                                     <StatusBadge :status="e.verified ? 'ok' : 'warn'" :label="e.verified ? t('Verified') : t('Unverified')" />
                                     <span v-if="e.official" class="cx-chip"><BadgeCheck :size="12" aria-hidden="true" /> {{ t('Official') }}</span>
                                     <span class="cx-chip">{{ t(TYPES[e.type] ?? e.type) }}</span>
-                                    <span v-for="c in e.categories ?? []" :key="c" class="cx-chip">{{ c }}</span>
+                                    <span v-for="c in shownCategories(e)" :key="c" class="cx-chip">{{ c }}</span>
                                 </span>
                                 <p style="margin: 0">{{ e.description }}</p>
                                 <small>{{ e.author }}<template v-if="e.sourceName"> · {{ e.sourceName }}</template></small>
@@ -99,7 +102,7 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                                 </template>
                                 <div class="cx-actions">
                                     <button type="button" class="cx-btn is-primary is-sm" :disabled="!canInstall(e) || installing === key(e)" @click="install(e)">
-                                        <Download :size="14" aria-hidden="true" /> {{ e.installed ? t('Install this version') : t('Install') }}<span class="sr-only"> {{ e.name }}</span>
+                                        <Download :size="14" aria-hidden="true" /> {{ installLabel(e) }}<span class="sr-only"> {{ e.name }}</span>
                                     </button>
                                     <a v-if="safe(e.homepage)" class="cx-link" :href="safe(e.homepage)" target="_blank" rel="noopener noreferrer">{{ t('Documentation') }}<span class="sr-only"> {{ e.name }}</span></a>
                                     <a v-if="safe(e.repository)" class="cx-link" :href="safe(e.repository)" target="_blank" rel="noopener noreferrer">{{ t('Source code') }}<span class="sr-only"> {{ e.name }}</span></a>

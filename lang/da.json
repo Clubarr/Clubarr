@@ -1765,6 +1765,7 @@
     "This title is already available.": "Denne titel findes allerede.",
     "This title is not out yet, or cannot be requested here.": "Titlen er ikke udkommet endnu, eller kan ikke anmodes her.",
     "This version has no valid signature from a trusted publisher.": "Denne version har ingen gyldig signatur fra en betroet udgiver.",
+    "This version is installed": "Denne version er installeret",
     "This workflow has not run yet.": "Dette workflow har ikke kørt endnu.",
     "This workflow has steps that take access away. Running it for real will start them now.": "Dette workflow har trin, der fjerner adgang. Hvis du kører det for alvor, starter de nu.",
     "Threshold (:unit)": "Grænse (:unit)",
