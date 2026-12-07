@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -75,7 +76,7 @@ final class AdminPluginsController
                 'selections.public' => ['required', 'string', 'max:83'],
                 'effects' => ['sometimes', 'array:glow,glass,motion,posters'],
                 'effects.*' => ['required', 'boolean'],
-                'intensity' => ['sometimes', 'required', 'string', \Illuminate\Validation\Rule::in(Theme::MOTION_INTENSITIES)],
+                'intensity' => ['sometimes', 'required', 'string', Rule::in(Theme::MOTION_INTENSITIES)],
             ]);
             $values = [];
             foreach (Theme::SCOPES as $scope) {
