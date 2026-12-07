@@ -175,6 +175,22 @@
             .status-grid { grid-template-columns: 1fr; }
             .status-grid .row { flex-direction: row; align-items: center; }
         }
+        /* Shared V2 visual presets; only validated values can reach these variables. */
+        body.site-public { background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) var(--mx-theme-glow, 0%), transparent), transparent 55%); background-repeat: no-repeat; }
+        .site-public .hero:not(:has(.cb-bg)), .site-public .status-grid .row, .site-public .card {
+            background-color: color-mix(in srgb, var(--card) var(--mx-theme-opacity, 100%), transparent);
+            backdrop-filter: blur(var(--mx-theme-glass, 0px));
+        }
+        .site-public .hero:not(:has(.cb-bg)) { background-image: linear-gradient(125deg, color-mix(in srgb, var(--accent) var(--mx-theme-hero, 0%), transparent), transparent 80%); }
+        .site-public main, .site-public .top { max-width: var(--mx-max, 1100px); }
+        @keyframes mx-theme-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: no-preference) {
+            .site-public .hero { animation: var(--mx-theme-motion, none) var(--mx-theme-duration, 0ms) ease-out both; }
+        }
+        @media (forced-colors: active) {
+            body.site-public, .site-public .hero:not(:has(.cb-bg)) { background-image: none; }
+            .site-public .card, .site-public .status-grid .row { background: Canvas; backdrop-filter: none; }
+        }
     </style>
     {{ \App\Services\Theme::pluginCss() }}
     {!! \App\Services\Backdrop::style() !!}
