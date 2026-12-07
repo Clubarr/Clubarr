@@ -1,0 +1,114 @@
+<script setup>
+import { Deferred } from '@inertiajs/vue3';
+import { Activity, AudioLines, Clock3, Film, Gauge, Info, Library, MonitorSmartphone, Play, Server, TrendingUp, Users } from 'lucide-vue-next';
+import { computed } from 'vue';
+import AppShell from '../components/AppShell.vue';
+import EmptyState from '../components/admin/EmptyState.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import Panel from '../components/admin/Panel.vue';
+import AnalyticsNav from '../components/analytics/AnalyticsNav.vue';
+import Donut from '../components/analytics/Donut.vue';
+import Heatmap from '../components/analytics/Heatmap.vue';
+import Kpi from '../components/analytics/Kpi.vue';
+import PageSkeleton from '../components/analytics/PageSkeleton.vue';
+import PeriodBar from '../components/analytics/PeriodBar.vue';
+import Poster from '../components/analytics/Poster.vue';
+import RankBars from '../components/analytics/RankBars.vue';
+import SeriesChart from '../components/analytics/SeriesChart.vue';
+import { DECISION_KEYS, bandwidth, decisionLabel, decisionTone, sourceLabel } from '../support/analytics.js';
+import { number } from '../support/format.js';
+import { locale, t, tc } from '../support/i18n.js';
+
+const props = defineProps({
+    site: Object, viewer: Object, urls: Object, current: String, period: Object, ranges: Array, server: Number, servers: Array, summary: Object, collecting: Boolean,
+});
+const hours = v => (v === null || v === undefined ? null : t(':hours h', { hours: new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v) }));
+const plays = n => tc('{1} :count play|[2,*] :count plays', n);
+const bars = rows => rows.map(r => ({ label: r.name, value: r.plays, text: plays(r.plays), sub: hours(r.hours) }));
+const trend = computed(() => props.summary?.trend ?? []);
+const decisions = computed(() => DECISION_KEYS.map(k => ({ name: t(decisionLabel(k)), value: props.summary?.decisions?.[k] ?? 0, tone: decisionTone(k) === 'off' ? 'off' : decisionTone(k) })));
+const sources = computed(() => Object.entries(props.summary?.sources ?? {}).map(([k, v]) => ({ label: t(sourceLabel(k)), value: v, text: plays(v) })).sort((a, b) => b.value - a.value));
+const serversBars = computed(() => (props.summary?.servers ?? []).map(s => ({ label: s.name, value: s.plays, text: plays(s.plays), sub: [s.type, hours(s.hours)].filter(Boolean).join(' · ') })));
+const hint = { hours: t('Only plays where the source reported the watch time are counted.'), peak: t('Needs live activity collected from your servers.') };
+</script>
+
+<template>
+    <AppShell :title="t('Analytics')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <div class="cx-auto">
+            <PageHeader :eyebrow="t('Insights')" :title="t('Analytics')" :description="t('What your members watch, from what Clubarr has seen and imported.')" />
+            <AnalyticsNav :urls="urls" :current="current" />
+            <PeriodBar :period="period" :ranges="ranges" :url="urls.analytics" :servers="servers" :server="server" />
+
+            <p v-if="!collecting" class="cx-notice is-info" role="status"><Info :size="17" aria-hidden="true" />{{ t('Statistics start collecting automatically. Until the first collection has run, there is nothing to show. To bring in older history from Tracearr or Tautulli, run the clubarr:import-activity command.') }}</p>
+
+            <Deferred data="summary">
+                <template #fallback><PageSkeleton /></template>
+                <template v-if="summary">
+                    <div class="cx-stats">
+                        <Kpi :label="t('Plays')" :value="number(summary.totals.plays)" :icon="Play" :current="summary.totals.plays" :previous="summary.previous.plays" />
+                        <Kpi :label="t('Hours watched')" :value="summary.totals.hours === null ? null : number(summary.totals.hours)" :icon="Clock3" :current="summary.totals.hours" :previous="summary.previous.hours" :hint="hint.hours" />
+                        <Kpi :label="t('Unique viewers')" :value="number(summary.totals.users)" :icon="Users" :current="summary.totals.users" :previous="summary.previous.users" />
+                        <Kpi :label="t('Peak streams')" :value="summary.totals.peakStreams === null ? null : number(summary.totals.peakStreams)" :icon="Activity" :current="summary.totals.peakStreams" :previous="summary.previous.peakStreams" :hint="hint.peak" />
+                        <Kpi :label="t('Peak bandwidth')" :value="summary.totals.peakBandwidthKbps === null ? null : bandwidth(summary.totals.peakBandwidthKbps, locale())" :icon="Gauge" :current="summary.totals.peakBandwidthKbps" :previous="summary.previous.peakBandwidthKbps" :hint="hint.peak" />
+                        <Kpi :label="t('Average bandwidth')" :value="summary.totals.avgBandwidthKbps === null ? null : bandwidth(summary.totals.avgBandwidthKbps, locale())" :icon="AudioLines" :current="summary.totals.avgBandwidthKbps" :previous="summary.previous.avgBandwidthKbps" :hint="hint.peak" />
+                    </div>
+
+                    <Panel :title="t('Plays and hours over time')" :icon="TrendingUp">
+                        <SeriesChart v-if="trend.length" :label="t('Plays and hours over time')" :labels="trend.map(r => r.label)"
+                            :series="[{ name: t('Plays'), data: trend.map(r => r.plays), area: true }, { name: t('Hours watched'), data: trend.map(r => r.hours), tone: 'info', axis: 1 }]" />
+                        <EmptyState v-else :icon="TrendingUp" :title="t('No plays in this period')" :text="t('Choose a longer period, or wait for the first plays to be collected.')" />
+                    </Panel>
+
+                    <div class="cx-grid cx-grid-2">
+                        <Panel :title="t('When people watch')" :description="t('Plays by weekday and hour.')" :icon="Clock3">
+                            <Heatmap v-if="summary.totals.plays" :data="summary.heatmap" :label="t('Plays by weekday and hour')" />
+                            <EmptyState v-else :icon="Clock3" :title="t('No plays in this period')" />
+                        </Panel>
+                        <Panel :title="t('How it is played')" :description="t('Direct play, direct stream or transcode.')" :icon="Film">
+                            <Donut v-if="decisions.some(d => d.value)" :items="decisions" :label="t('Playback types')" />
+                            <EmptyState v-else :icon="Film" :title="t('No plays in this period')" />
+                        </Panel>
+                    </div>
+
+                    <div class="cx-grid cx-grid-2">
+                        <Panel :title="t('Most played titles')" :icon="Film" flush>
+                            <ol v-if="summary.titles.length" class="cx-list">
+                                <li v-for="(title, i) in summary.titles" :key="title.name">
+                                    <span class="ca-rank" aria-hidden="true">{{ i + 1 }}</span>
+                                    <Poster :src="title.poster" :name="title.name" />
+                                    <div class="cx-list-main"><strong>{{ title.name }}</strong><span>{{ [title.type, hours(title.hours)].filter(Boolean).join(' · ') }}</span></div>
+                                    <span class="cx-list-aside">{{ plays(title.plays) }}</span>
+                                </li>
+                            </ol>
+                            <EmptyState v-else :icon="Film" :title="t('No titles yet')" />
+                        </Panel>
+                        <Panel :title="t('Libraries')" :icon="Library" flush>
+                            <RankBars v-if="summary.libraries.length" :items="bars(summary.libraries)" />
+                            <EmptyState v-else :icon="Library" :title="t('No library data')" :text="t('Not every source reports the library.')" />
+                        </Panel>
+                    </div>
+
+                    <div class="cx-grid cx-grid-3">
+                        <Panel :title="t('Clients and devices')" :icon="MonitorSmartphone" flush>
+                            <RankBars v-if="summary.devices.length" :items="bars(summary.devices)" />
+                            <EmptyState v-else :icon="MonitorSmartphone" :title="t('No client data')" />
+                        </Panel>
+                        <Panel :title="t('Platforms')" :icon="MonitorSmartphone" flush>
+                            <RankBars v-if="summary.platforms.length" :items="bars(summary.platforms)" />
+                            <EmptyState v-else :icon="MonitorSmartphone" :title="t('No platform data')" />
+                        </Panel>
+                        <Panel :title="t('Where the data comes from')" :description="t('Plays by source.')" :icon="Info" flush>
+                            <RankBars v-if="sources.length" :items="sources" />
+                            <EmptyState v-else :icon="Info" :title="t('No plays in this period')" />
+                        </Panel>
+                    </div>
+
+                    <Panel :title="t('Per server')" :icon="Server" flush>
+                        <RankBars v-if="serversBars.length" :items="serversBars" />
+                        <EmptyState v-else :icon="Server" :title="t('No media servers')" />
+                    </Panel>
+                </template>
+            </Deferred>
+        </div>
+    </AppShell>
+</template>
