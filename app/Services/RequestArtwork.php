@@ -195,7 +195,7 @@ final class RequestArtwork
             return;
         }
         try {
-            if ((Cache::get($key)['poster'] ?? null) !== null) {
+            if ($this->hasFreshPoster($key)) {
                 return;
             }
             $lock = Cache::lock($key.':lock', $this->lockSeconds());
@@ -203,7 +203,7 @@ final class RequestArtwork
                 return;
             }
             try {
-                if ((Cache::get($key)['poster'] ?? null) === null) {
+                if (! $this->hasFreshPoster($key)) {
                     $this->store($key, $result);
                 }
             } finally {
@@ -212,6 +212,18 @@ final class RequestArtwork
         } catch (Throwable) {
             // Priming is best effort; a cache error must not break search or discovery.
         }
+    }
+
+    /**
+     * Cache contents can change between the checks before and after the lock.
+     *
+     * @phpstan-impure
+     */
+    private function hasFreshPoster(string $key): bool
+    {
+        $cached = Cache::get($key);
+
+        return is_array($cached) && isset($cached['poster']);
     }
 
     /** @param array{poster: ?string, year: ?int, title: ?string} $result */
