@@ -37,7 +37,7 @@ class PolicyEngineTest extends TestCase
 
     private function policy(array $rules, string $scope = 'global', array $extra = []): AccessPolicy
     {
-        return AccessPolicy::create(['name' => $scope.' '.json_encode($rules), 'scope' => $scope, 'rules' => $rules, 'actions' => []] + $extra);
+        return AccessPolicy::create(['name' => $scope.' '.hash('sha256', json_encode($rules, JSON_THROW_ON_ERROR)), 'scope' => $scope, 'rules' => $rules, 'actions' => []] + $extra);
     }
 
     private function play(MediaServer $server, array $extra = [], int $minutesAgo = 10): PlaySession
