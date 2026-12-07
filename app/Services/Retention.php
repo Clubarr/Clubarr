@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AccessRequest;
 use App\Models\ActivityDaily;
 use App\Models\ActivitySample;
+use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
@@ -61,6 +62,9 @@ class Retention
         }
         if (($daily = $keep('retention_daily_days', 1095)) > 0) {
             ActivityDaily::where('date', '<', now()->subDays($daily)->toDateString())->delete();
+        }
+        if (($alerts = $keep('retention_alerts_days', 180)) > 0) {
+            $removed['alerts'] = Alert::where('status', Alert::RESOLVED)->where('resolved_at', '<', now()->subDays($alerts))->delete();
         }
         $removed['mails'] = app(MailLog::class)->prune();
         // Opened links nobody joined with are forgotten after 90 days.

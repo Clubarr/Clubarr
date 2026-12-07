@@ -37,7 +37,7 @@ final class ActivityCollector
         return in_array($set, self::INTERVALS, true) ? $set : 60;
     }
 
-    /** @return array{at: string, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>} */
+    /** @return array{at: string|null, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>} */
     public static function live(): array
     {
         $live = Cache::get(self::LIVE);

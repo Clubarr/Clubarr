@@ -16,8 +16,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * activity_daily: per server and day, the numbers long ranges need.
  *
- * server_checks: how long the check took and why it failed; media_servers
- * remembers the version the server last reported.
+ * server_checks: how long the check took and why it failed.
  */
 return new class extends Migration
 {
@@ -93,17 +92,10 @@ return new class extends Migration
             $table->unsignedInteger('response_ms')->nullable();
             $table->string('error', 300)->nullable();
         });
-
-        Schema::table('media_servers', function (Blueprint $table) {
-            $table->string('version', 40)->nullable();
-        });
     }
 
     public function down(): void
     {
-        Schema::table('media_servers', function (Blueprint $table) {
-            $table->dropColumn('version');
-        });
         Schema::table('server_checks', function (Blueprint $table) {
             $table->dropColumn(['response_ms', 'error']);
         });
