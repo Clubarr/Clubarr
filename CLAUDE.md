@@ -12,6 +12,12 @@
 - Secrets never go in logs, the audit log, exceptions, Livewire public
   properties or the browser.
 
+## Shared development handoff
+
+- Read [docs/plans/theme-track-progress.md](docs/plans/theme-track-progress.md) before resuming the stability/theme work. It records the owner's design decisions, merged changes, open pull requests, known limitations and the next step. Fetch current GitHub state before relying on its CI snapshot.
+- Every coding agent (Claude, ChatGPT, Codex or another) must update the relevant progress file and shared handoff whenever it changes the cross-agent state. Record implementation paths, test evidence, unverified behaviour and PR/commit references. Keep release and merge status factual.
+- The owner inserted a theme track (9, 10, 10.1, 11) ahead of the original integration and production milestones; those original goals remain pending. See ROADMAP for the distinction.
+
 ## Permanent rules (every phase)
 
 - Stack stays: Laravel, Inertia, Vue 3, one Docker container (Unraid), SQLite
