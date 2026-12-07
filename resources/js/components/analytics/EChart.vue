@@ -101,10 +101,13 @@ onBeforeUnmount(() => {
     <figure class="ca-chart">
         <div ref="box" role="img" :aria-label="label" :style="{ height: `${height}px` }" />
         <p v-if="failed" class="cx-hint" role="status">{{ t('The chart could not be loaded. The table below has the same numbers.') }}</p>
-        <table v-if="table" :class="failed ? 'cx-table-wrap' : 'sr-only mx-sr'">
-            <caption>{{ label }}</caption>
-            <thead><tr><th v-for="(h, i) in table.head" :key="i" scope="col">{{ h }}</th></tr></thead>
-            <tbody><tr v-for="(row, r) in table.rows" :key="r"><template v-for="(cell, c) in row" :key="c"><th v-if="c === 0" scope="row">{{ cell }}</th><td v-else>{{ cell }}</td></template></tr></tbody>
-        </table>
+        <!-- The table in a hidden box: a table itself ignores height and overflow, so .sr-only on it would still take space. -->
+        <div v-if="table" :class="failed ? 'cx-table-wrap' : 'sr-only'">
+            <table>
+                <caption>{{ label }}</caption>
+                <thead><tr><th v-for="(h, i) in table.head" :key="i" scope="col">{{ h }}</th></tr></thead>
+                <tbody><tr v-for="(row, r) in table.rows" :key="r"><template v-for="(cell, c) in row" :key="c"><th v-if="c === 0" scope="row">{{ cell }}</th><td v-else>{{ cell }}</td></template></tr></tbody>
+            </table>
+        </div>
     </figure>
 </template>

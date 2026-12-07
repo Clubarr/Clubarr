@@ -96,3 +96,4 @@ export const RULE_TEXTS = [
 ];
 export const SEVERITIES = [mark('info'), mark('warning'), mark('critical')];
 export const SEVERITY_TONE = { info: 'info', warning: 'warn', critical: 'fail' };
+export const SEVERITY_LABEL = { info: mark('Information'), warning: mark('Warning'), critical: mark('Critical') };

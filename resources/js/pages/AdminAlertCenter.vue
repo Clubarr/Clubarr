@@ -9,7 +9,7 @@ import Panel from '../components/admin/Panel.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import AnalyticsNav from '../components/analytics/AnalyticsNav.vue';
 import Kpi from '../components/analytics/Kpi.vue';
-import { SEVERITY_TONE } from '../support/analytics.js';
+import { SEVERITY_LABEL, SEVERITY_TONE } from '../support/analytics.js';
 import { dateTime, number, relative } from '../support/format.js';
 import { mark, t, tc } from '../support/i18n.js';
 
@@ -51,7 +51,7 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
                         </select>
                         <select :value="filters.severity ?? ''" :aria-label="t('Severity')" @change="filter({ severity: $event.target.value || undefined })">
                             <option value="">{{ t('All severities') }}</option>
-                            <option v-for="s in ['critical', 'warning', 'info']" :key="s" :value="s">{{ t(s) }}</option>
+                            <option v-for="s in ['critical', 'warning', 'info']" :key="s" :value="s">{{ t(SEVERITY_LABEL[s]) }}</option>
                         </select>
                     </form>
                 </template>
@@ -59,7 +59,7 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
                     <li v-for="a in alerts.data" :key="a.id" style="align-items: flex-start; flex-wrap: wrap">
                         <div class="cx-list-main">
                             <span class="ca-badges">
-                                <StatusBadge :status="SEVERITY_TONE[a.severity] ?? 'off'" :label="t(a.severity)" />
+                                <StatusBadge :status="SEVERITY_TONE[a.severity] ?? 'off'" :label="t(SEVERITY_LABEL[a.severity] ?? a.severity)" />
                                 <StatusBadge :status="a.status === 'open' ? 'warn' : a.status === 'resolved' ? 'ok' : 'info'" :label="t(STATUSES[a.status] ?? a.status)" />
                             </span>
                             <strong>{{ a.title }}</strong>
@@ -106,7 +106,7 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
                             <label class="cx-check"><input v-model="form.rules[r.key].enabled" type="checkbox"> {{ t('Enabled') }}</label>
                             <label class="cx-field">{{ t('Threshold (:unit)', { unit: t(r.unit) }) }}<input v-model.number="form.rules[r.key].threshold" type="number" min="1" max="100000" required inputmode="numeric"></label>
                             <label class="cx-field">{{ t('Severity') }}
-                                <select v-model="form.rules[r.key].severity"><option v-for="s in ['info', 'warning', 'critical']" :key="s" :value="s">{{ t(s) }}</option></select>
+                                <select v-model="form.rules[r.key].severity"><option v-for="s in ['info', 'warning', 'critical']" :key="s" :value="s">{{ t(SEVERITY_LABEL[s]) }}</option></select>
                             </label>
                             <label class="cx-field">{{ t('Cooldown (minutes)') }}<input v-model.number="form.rules[r.key].cooldown" type="number" min="0" max="1440" required inputmode="numeric"></label>
                             <small v-for="(msg, key) in form.errors" v-show="key.startsWith(`rules.${r.key}.`)" :key="key" class="cx-error" role="alert">{{ msg }}</small>
@@ -114,7 +114,7 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
                     </ul>
                     <div style="padding: 0 1rem 1rem; display: grid; gap: .75rem">
                         <label class="cx-field" style="max-width: 20rem">{{ t('Send notifications from this severity') }}
-                            <select v-model="form.minSeverity" style="min-height: 2.75rem"><option v-for="s in ['info', 'warning', 'critical']" :key="s" :value="s">{{ t(s) }}</option></select>
+                            <select v-model="form.minSeverity" style="min-height: 2.75rem"><option v-for="s in ['info', 'warning', 'critical']" :key="s" :value="s">{{ t(SEVERITY_LABEL[s]) }}</option></select>
                             <small v-if="form.errors.minSeverity" class="cx-error" role="alert">{{ form.errors.minSeverity }}</small>
                         </label>
                         <div><button class="cx-btn is-primary ca-tall" :disabled="form.processing">{{ t('Save rules') }}</button></div>
