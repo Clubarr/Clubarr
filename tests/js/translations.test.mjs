@@ -29,7 +29,7 @@ function texts() {
         ...['AdminAnalytics', 'AdminLiveActivity', 'AdminMemberAnalytics', 'AdminMemberActivity', 'AdminServerHealth', 'AdminRequestAnalytics', 'AdminAutomationAnalytics', 'AdminAlertCenter', 'AdminReports'].map(page => join(root, 'resources/js/pages', `${page}.vue`))];
     // Phase 7 (D12): the plugin pages and the small admin pieces they use are translated too.
     const plugins = [...['AdminPlugins', 'AdminPlugin', 'AdminMarketplace', 'AdminLanguages', 'AdminWebhooks'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
-        ...['TrustedCodeNotice', 'PluginBadges'].map(name => join(root, `resources/js/components/admin/${name}.vue`))];
+        ...['TrustedCodeNotice', 'PluginBadges', 'ThemePreview'].map(name => join(root, `resources/js/components/admin/${name}.vue`))];
     // Phase 8: the Security Center, policies and their small pieces are translated too.
     const security = [...['AdminSecurity', 'AdminSecurityMember', 'AdminSecurityHistory', 'AdminSecuritySettings', 'AdminPolicies'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
         join(root, 'resources/js/components/admin/SecurityNav.vue'), join(root, 'resources/js/support/security.js')];
