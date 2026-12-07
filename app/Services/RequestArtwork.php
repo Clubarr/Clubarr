@@ -34,15 +34,12 @@ final class RequestArtwork
         $key = $source.':'.$type.':'.$id;
 
         try {
-            $fresh = Cache::get($key);
-            if (is_array($fresh)) {
-                return $fresh;
+            $cached = $this->cachedOrCoolingDown($key, $source);
+            if ($cached !== null) {
+                return $cached;
             }
 
             $stale = Cache::get($key.':stale', self::EMPTY);
-            if (Cache::get($source.':unavailable')) {
-                return $stale;
-            }
             // Two Arr reads, each with up to three HTTP attempts. Never wait for another worker.
             $lock = Cache::lock($key.':lock', $this->lockSeconds());
             if (! $lock->get()) {
@@ -50,14 +47,11 @@ final class RequestArtwork
             }
             try {
                 // A worker might have finished after the first cache read.
-                $fresh = Cache::get($key);
-                if (is_array($fresh)) {
-                    return $fresh;
+                $cached = $this->cachedOrCoolingDown($key, $source);
+                if ($cached !== null) {
+                    return $cached;
                 }
                 $stale = Cache::get($key.':stale', self::EMPTY);
-                if (Cache::get($source.':unavailable')) {
-                    return $stale;
-                }
 
                 try {
                     if ($direct && $server !== null) {
@@ -153,6 +147,24 @@ final class RequestArtwork
         }
 
         return 'clubarr:request-artwork:v2:'.hash_hmac('sha256', serialize([...$identity, rtrim(trim($url), '/'), $token]), (string) config('app.key'));
+    }
+
+    /**
+     * A shared cache read is not pure: another worker may populate the title
+     * or open the source cooldown between the checks around lock acquisition.
+     *
+     * @phpstan-impure
+     *
+     * @return array{poster: ?string, year: ?int, title: ?string}|null
+     */
+    private function cachedOrCoolingDown(string $key, string $source): ?array
+    {
+        $fresh = Cache::get($key);
+        if (is_array($fresh)) {
+            return $fresh;
+        }
+
+        return Cache::get($source.':unavailable') ? Cache::get($key.':stale', self::EMPTY) : null;
     }
 
     private function lockSeconds(): int
