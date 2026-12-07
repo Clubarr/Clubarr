@@ -84,6 +84,7 @@ class DirectRequestsTest extends TestCase
             ->assertJsonPath('props.catalog.results.1.poster', null)
             ->assertJsonPath('props.catalog.results.1.state', 'none')->assertDontSee('other.example.test');
         $this->studio('/requests?search=Example&target='.$series->id.'&type=tv', 'MemberRequests', 'catalog')
+            ->assertJsonPath('props.catalog.results.0.idKind', 'tvdb')
             ->assertJsonPath('props.catalog.results.0.poster', route('filament.app.tvdb', 'series/501/posters/example.jpg'))
             ->assertJsonPath('props.catalog.results.0.state', 'partial')
             ->assertJsonPath('props.catalog.results.1.state', 'available')
