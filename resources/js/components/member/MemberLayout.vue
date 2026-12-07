@@ -1,35 +1,43 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, Languages, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, ShieldCheck, Star, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Settings, ShieldCheck, Star, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { locale, t } from '../../support/i18n.js';
+import { t } from '../../support/i18n.js';
 import { readMemberTheme, toggleMemberTheme } from '../../support/memberTheme.js';
 
 const props = defineProps({ title: { type: String, required: true }, site: Object, viewer: Object, urls: Object, current: String, badges: Object });
 const page = usePage();
 
 // Where each page belongs in the navigation.
-const SECTION = { home: 'home', requests: 'discover', find: 'discover', access: 'access', devices: 'access', invite: 'access', club: 'club', wishes: 'club', help: 'help', stats: 'account', account: 'account', 'my-security': 'account' };
+const SECTION = { home: 'home', requests: 'discover', find: 'library', access: 'access', devices: 'access', invite: 'access', club: 'club', wishes: 'wishes', help: 'help', stats: 'stats', account: 'account', 'my-security': 'account' };
 const active = computed(() => SECTION[props.current] ?? props.current);
 
-const nav = computed(() => [
+const primaryNav = computed(() => [
     { key: 'home', label: t('Home'), icon: House, url: props.urls.home },
-    { key: 'discover', label: t('Discover'), icon: Compass, url: props.urls.requests ?? props.urls.find, badge: 'requests' },
+    { key: 'discover', label: t('Discover'), icon: Compass, url: props.urls.requests, badge: 'requests' },
     { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access, badge: 'access' },
     { key: 'club', label: t('Club'), icon: Users, url: props.urls.club, badge: 'club' },
     { key: 'help', label: t('Help'), icon: CircleHelp, url: props.badges?.helpLink ?? props.urls.help, badge: 'help' },
 ].filter(item => item.url));
 
+const secondaryNav = computed(() => [
+    { key: 'library', label: t('Library'), icon: Search, url: props.urls.find },
+    { key: 'wishes', label: t('Wishes'), icon: Star, url: props.urls.wishes },
+    { key: 'stats', label: t('Statistics'), icon: BarChart3, url: props.urls.stats },
+].filter(item => item.url));
+const nav = computed(() => [
+    ...primaryNav.value.filter(item => ['home', 'discover'].includes(item.key)),
+    ...secondaryNav.value,
+    ...primaryNav.value.filter(item => !['home', 'discover'].includes(item.key)),
+]);
+
 const more = computed(() => [
     { label: t('My account'), icon: UserRound, url: props.urls.account },
-    { label: t('Statistics'), icon: BarChart3, url: props.urls.stats },
-    props.urls.find && props.urls.requests ? { label: t('Find on my servers'), icon: Search, url: props.urls.find } : null,
-    props.urls.wishes ? { label: t('Wishes'), icon: Star, url: props.urls.wishes } : null,
     props.urls.devices ? { label: t('Devices'), icon: MonitorSmartphone, url: props.urls.devices } : null,
     props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: ShieldCheck, url: props.urls.mySecurity } : null,
     props.urls.inviteFriend ? { label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
     props.viewer?.admin && props.urls.overview ? { label: t('Admin'), icon: PanelsTopLeft, url: props.urls.overview } : null,
-].filter(Boolean));
+].filter(item => item?.url));
 
 const initials = computed(() => (props.viewer?.name ?? '').trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase());
 const count = key => {
@@ -49,12 +57,6 @@ function closeMenu(focusButton = false) {
 }
 function outside(event) { if (menuOpen.value && !menu.value?.contains(event.target)) closeMenu(); }
 function escape(event) { if (event.key === 'Escape' && menuOpen.value) closeMenu(true); }
-
-const locales = computed(() => Object.entries(page.props?.locales ?? {}));
-function chooseLocale(code) {
-    if (!props.urls.locale || code === locale()) return;
-    router.post(props.urls.locale, { locale: code }, { preserveScroll: true, onFinish: () => closeMenu() });
-}
 
 // Screen readers pronounce the page in its language; it changes without a full reload.
 watch(() => page.props?.locale, code => {
@@ -107,17 +109,11 @@ onUnmounted(() => {
                                 <strong>{{ viewer?.name }}</strong>
                             </div>
                             <Link v-for="item in more" :key="item.url" :href="item.url" class="mx-menu-item"><component :is="item.icon" :size="18" aria-hidden="true" />{{ item.label }}</Link>
+                            <a v-if="urls.account" :href="urls.account + '#settings'" class="mx-menu-item" @click="closeMenu()"><Settings :size="18" aria-hidden="true" />{{ t('Settings') }}</a>
                             <hr class="mx-menu-sep">
                             <button type="button" class="mx-menu-item" :aria-pressed="theme === 'dark' ? 'true' : 'false'" @click="switchTheme">
                                 <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />{{ t('Dark mode') }}
                             </button>
-                            <template v-if="urls.locale && locales.length > 1">
-                                <div role="group" :aria-label="t('Language')">
-                                    <button v-for="[code, name] in locales" :key="code" type="button" class="mx-menu-item" :lang="code" :aria-pressed="code === locale() ? 'true' : 'false'" @click="chooseLocale(code)">
-                                        <Languages :size="18" aria-hidden="true" />{{ name }}
-                                    </button>
-                                </div>
-                            </template>
                             <hr class="mx-menu-sep">
                             <form :action="urls.logout" method="post">
                                 <input type="hidden" name="_token" :value="page.props?.csrfToken">
@@ -129,11 +125,17 @@ onUnmounted(() => {
             </div>
         </header>
         <main id="mx-content" class="mx-main" tabindex="-1">
+            <nav v-if="secondaryNav.length" class="mx-secondary-nav" :aria-label="t('Additional navigation')">
+                <Link v-for="item in secondaryNav" :key="item.key" :href="item.url" class="mx-nav-link" :aria-current="item.key === active ? 'page' : undefined">
+                    <component :is="item.icon" :size="18" aria-hidden="true" />
+                    <span>{{ item.label }}</span>
+                </Link>
+            </nav>
             <slot />
         </main>
         <footer class="mx-foot">Clubarr {{ site?.version }}</footer>
-        <nav class="mx-tabbar" :aria-label="t('Main navigation')" :style="{ '--mx-tabs': nav.length }">
-            <Link v-for="item in nav" :key="item.key" :href="item.url" class="mx-tab" :aria-current="item.key === active ? 'page' : undefined">
+        <nav class="mx-tabbar" :aria-label="t('Main navigation')" :style="{ '--mx-tabs': primaryNav.length }">
+            <Link v-for="item in primaryNav" :key="item.key" :href="item.url" class="mx-tab" :aria-current="item.key === active ? 'page' : undefined">
                 <component :is="item.icon" :size="21" aria-hidden="true" />
                 <span>{{ item.label }}</span>
                 <span v-if="item.badge && count(item.badge)" class="mx-count"><span class="mx-sr">{{ t('New:') }} </span>{{ count(item.badge) }}</span>
