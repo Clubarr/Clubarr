@@ -197,6 +197,10 @@ final class Manifest
                 || ! is_string($field['label'] ?? null) || ! in_array($field['type'] ?? null, self::FIELD_TYPES, true)) {
                 return [__('Each config field needs a name, a label and a type (:types).', ['types' => implode(', ', self::FIELD_TYPES)])];
             }
+            $options = $field['options'] ?? null;
+            if ($field['type'] === 'select' && (! is_array($options) || $options === [] || array_is_list($options) || array_filter($options, fn ($label) => ! is_string($label)) !== [])) {
+                return [__('A select field needs "options": an object of value => label.')];
+            }
         }
 
         return [];

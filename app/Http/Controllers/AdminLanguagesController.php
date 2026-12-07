@@ -25,7 +25,7 @@ final class AdminLanguagesController
     {
         /** @var User $admin */
         $admin = $request->user();
-        $layout = StudioLayout::for($admin, 'settings');
+        $layout = StudioLayout::for($admin, 'languages');
         $managePlugins = AdminRole::can($admin, Permission::PLUGINS);
         $layout['urls'] += ['save' => route('filament.admin.studio.settings.languages.save'), 'plugins' => $managePlugins ? route('filament.admin.studio.plugins') : null];
         $enabled = Languages::enabled();

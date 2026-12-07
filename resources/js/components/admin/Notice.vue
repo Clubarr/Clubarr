@@ -5,7 +5,7 @@ import { computed } from 'vue';
 
 // The flash message the server sends after an action.
 const page = usePage();
-const notice = computed(() => page.flash?.notice);
+const notice = computed(() => page.flash?.notice ?? page.props.successMessage);
 </script>
 
 <template>

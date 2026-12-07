@@ -4,6 +4,9 @@ namespace Tests\Feature\Plugins;
 
 use App\Models\Plugin;
 use App\Models\User;
+use App\Plugins\InvalidPlugin;
+use App\Plugins\Manifest;
+use App\Plugins\PluginManager;
 use App\Plugins\Plugins;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
@@ -87,6 +90,23 @@ class PluginManagerTest extends TestCase
         $this->assertStringNotContainsString('super-secret-token', $page->getContent());
         $this->assertSame([null, true], [$page->json('props.fields.1.value'), $page->json('props.fields.1.set')]);
         $this->assertStringNotContainsString('super-secret-token', (string) \DB::table('plugins')->value('config'), 'encrypted at rest');
+    }
+
+    public function test_select_settings_take_only_their_options(): void
+    {
+        $manifest = fn ($options) => ['id' => 'acme/lang-xx', 'name' => 'X', 'version' => '1.0.0', 'type' => 'language', 'clubarr' => '>=0.1', 'sdk' => '1',
+            'language' => ['code' => 'xx', 'name' => 'X', 'file' => 'xx.json'], 'config' => [['name' => 'mode', 'label' => 'Mode', 'type' => 'select', 'options' => $options]]];
+        try {
+            Manifest::fromArray($manifest(['a', 'b']));
+            $this->fail('a list of options was accepted');
+        } catch (InvalidPlugin $e) {
+            $this->assertStringContainsString('options', implode(' ', $e->errors));
+        }
+        $plugin = app(PluginManager::class)->install($this->zip(['plugin.json' => json_encode($manifest(['1' => 'One', 'b' => 'Bee'])), 'xx.json' => '{}']), 'upload', null, true);
+        app(PluginManager::class)->configure($plugin, ['mode' => '1']);
+        $this->assertSame(['mode' => '1'], $plugin->fresh()->config);
+        app(PluginManager::class)->configure($plugin, ['mode' => 'evil']);
+        $this->assertSame(['mode' => null], $plugin->fresh()->config);
     }
 
     public function test_enable_disable_errors_and_uninstall_from_the_manager(): void

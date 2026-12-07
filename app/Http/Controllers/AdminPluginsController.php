@@ -103,7 +103,7 @@ final class AdminPluginsController
                 'dependents' => Plugin::query()->get()->filter(fn (Plugin $p) => array_key_exists($plugin->id, (array) ($p->manifest['requires'] ?? [])))->pluck('id')->values(),
             ],
             'fields' => $fields,
-            'errors' => DB::table('plugin_errors')->where('plugin_id', $plugin->id)->orderByDesc('id')->limit(30)->get(['message', 'context', 'created_at']),
+            'errorLog' => DB::table('plugin_errors')->where('plugin_id', $plugin->id)->orderByDesc('id')->limit(30)->get(['message', 'context', 'created_at']),
         ]);
     }
 

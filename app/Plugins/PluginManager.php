@@ -149,7 +149,7 @@ final class PluginManager
             $clean[$name] = match ($field['type']) {
                 'number' => is_numeric($value) ? (int) $value : null,
                 'boolean' => (bool) $value,
-                'select' => in_array($value, array_keys((array) ($field['options'] ?? [])), true) ? $value : null,
+                'select' => is_scalar($value) && array_key_exists((string) $value, (array) ($field['options'] ?? [])) ? (string) $value : null,
                 default => $value === null ? null : mb_substr((string) $value, 0, 2000),
             };
         }

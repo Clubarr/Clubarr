@@ -31,6 +31,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'branding' => fn () => ['name' => (string) app(SiteSettings::class)->get('site_name'), 'logo' => Branding::logoUrl()],
+            // Controllers answer many actions with ->with('success'); Notice shows it.
+            'successMessage' => fn () => $request->session()->get('success'),
             'csrfToken' => $request->session()->token(),
             'locale' => $locale,
             'locales' => Languages::options(),
