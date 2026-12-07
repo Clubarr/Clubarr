@@ -7,7 +7,7 @@
         use App\Services\Backdrop;
         use App\Services\Theme;
         $look = Theme::pageColors();
-        $public = request()->routeIs('filament.*.auth.login', 'filament.*.auth.password-reset.*', 'filament.app.setup', 'filament.app.apply', 'filament.app.waitlist', 'filament.app.claim', 'filament.app.ticket.guest', 'filament.app.join');
+        $public = request()->routeIs('filament.*.auth.login', 'filament.*.auth.password-reset.*', 'filament.app.setup', 'filament.app.apply', 'filament.app.waitlist', 'filament.app.waitlist.restore', 'filament.app.claim', 'filament.app.ticket.guest', 'filament.app.join');
         $font = Theme::font();
         $fontFamily = strtolower(str_replace(' ', '-', $font));
         // The member pages (Phase 4) use the club's font too; the admin area keeps the system font.
@@ -24,8 +24,12 @@
             :root { --public-font: '{{ $font }}', system-ui, sans-serif; }
             .public-layout { position: relative; font-family: var(--public-font); }
             .public-layout h1 { font-family: var(--cb-font-display, var(--public-font)); }
-            .clubarr-public-backdrop { position: fixed; inset: 0; pointer-events: none; }
-            body:not(:has(.public-layout)) .clubarr-public-backdrop { display: none; }
+            .clubarr-public-backdrop { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+            body:has(.mx-public) .clubarr-public-backdrop { display: block; }
+            .clubarr-public-backdrop .cb-bg-fixed, .clubarr-public-backdrop .cb-backdrop { z-index: 0; }
+            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public { background: transparent; }
+            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-top,
+            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-showcase { background: var(--mx-surface); }
         </style>
     @elseif ($member)
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ $fontFamily }}:400,500,600,700&display=swap">
