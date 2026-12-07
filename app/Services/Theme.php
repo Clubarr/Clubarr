@@ -218,7 +218,11 @@ final class Theme
         'mono' => 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
     ];
 
-    /** V2 effects are fixed presets, not plugin-provided CSS. Admin layout is unchanged. */
+    /**
+     * V2 effects are fixed presets, not plugin-provided CSS. Admin layout is unchanged.
+     *
+     * @return list<string>
+     */
     private static function effectVars(Plugin $plugin): array
     {
         $theme = $plugin->manifest['theme'] ?? [];
