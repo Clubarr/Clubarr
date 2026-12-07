@@ -23,22 +23,15 @@ test('the counter stays within its real endpoints and reaches the exact target',
 
 import { readFileSync } from 'node:fs';
 import MotionMetric from '../../resources/js/components/member/MotionMetric.vue';
-import { page, render } from './stubs.mjs';
+import { render } from './stubs.mjs';
 
 test('motion metric preserves the exact value in SSR and for assistive technology', async () => {
-    page.props.themeAtmosphere = { member: 'balanced' };
-    try {
-        const html = await render(MotionMetric, { value: 42, format: n => n + ' plays' });
-        assert.match(html, /aria-hidden="true">42 plays/);
-        assert.match(html, /class="mx-sr">42 plays/);
-        page.props.themeMotionEnabled = false;
-        const still = await render(MotionMetric, { value: 42, format: n => n + ' plays' });
-        assert.match(still, /42 plays/);
-        assert.doesNotMatch(still, /aria-hidden/);
-    } finally {
-        delete page.props.themeAtmosphere;
-        delete page.props.themeMotionEnabled;
-    }
+    const html = await render(MotionMetric, { value: 42, format: n => n + ' plays', profile: 'balanced' });
+    assert.match(html, /aria-hidden="true">42 plays/);
+    assert.match(html, /class="mx-sr">42 plays/);
+    const still = await render(MotionMetric, { value: 42, format: n => n + ' plays' });
+    assert.match(still, /42 plays/);
+    assert.doesNotMatch(still, /aria-hidden/);
 });
 
 test('atmosphere stylesheet scopes animation to opt-in themes and reduced-motion safe media', () => {
