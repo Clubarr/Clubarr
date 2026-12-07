@@ -77,8 +77,7 @@ const widgetRows = data => Object.entries(data ?? {});
             </Panel>
 
             <Panel :title="t('Events')" :icon="ShieldAlert" flush>
-                <template #actions>
-                    <form class="cx-filters" role="search" @submit.prevent="filter()">
+                    <form class="cx-filters" role="search" style="padding: .8rem 1rem; border-bottom: 1px solid var(--cx-line)" @submit.prevent="filter()">
                         <input v-model="q" type="search" :aria-label="t('Search events or members')" :placeholder="t('Search')" maxlength="100">
                         <select :value="filters.status" :aria-label="t('Status')" @change="filter({ status: $event.target.value })">
                             <option v-for="(label, key) in STATUS_FILTER" :key="key" :value="key">{{ t(label) }}</option>
@@ -93,7 +92,6 @@ const widgetRows = data => Object.entries(data ?? {});
                         </select>
                         <button class="cx-btn">{{ t('Search') }}</button>
                     </form>
-                </template>
                 <ul v-if="events.data.length" class="cx-list">
                     <li v-for="e in events.data" :key="e.id" style="flex-wrap: wrap; align-items: flex-start">
                         <div class="cx-list-main">

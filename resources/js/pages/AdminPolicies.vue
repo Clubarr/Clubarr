@@ -78,6 +78,14 @@ const post = url => router.post(url, {}, { preserveScroll: true });
 const remove = () => { router.delete(removing.value.urls.delete, { preserveScroll: true }); removing.value = null; };
 const apply = () => { post(cat.applyLimitsUrl); applying.value = false; };
 const ruleErrors = computed(() => Object.entries(form.errors).filter(([k]) => k === 'rules' || k.startsWith('rules.')).map(([, m]) => m));
+// "Transcoding allowed: No", "Most streams at the same time: 2": the value, not only the rule's name.
+function ruleSummary(key, value) {
+    const label = t(cat.rules.find(r => r.key === key)?.label ?? key);
+    if (typeof value === 'boolean') return `${label}: ${value ? t('Yes') : t('No')}`;
+    if (Array.isArray(value)) return `${label}: ${value.length > 3 ? t(':count items', { count: value.length }) : value.join(', ')}`;
+    if (value && typeof value === 'object' && 'from' in value) return `${label}: ${value.from}–${value.to}`;
+    return `${label}: ${value}`;
+}
 </script>
 
 <template>
@@ -214,7 +222,7 @@ const ruleErrors = computed(() => Object.entries(form.errors).filter(([k]) => k 
                                 <StatusBadge v-if="p.actions.allow_sanctions" status="warn" :label="t('Sanctions allowed')" />
                             </span>
                             <small>{{ t(SCOPE_LABEL[p.scope] ?? p.scope) }}<template v-if="p.target">: {{ p.target }}</template> · {{ t('Priority :n', { n: p.priority }) }}</small>
-                            <small>{{ p.rules ? Object.keys(p.rules).map(k => t(cat.rules.find(r => r.key === k)?.label ?? k)).join(', ') : '' }}</small>
+                            <small>{{ p.rules ? Object.entries(p.rules).map(([k, v]) => ruleSummary(k, v)).join(' · ') : '' }}</small>
                             <small v-if="p.exempt.length">{{ t('Exempt: :names', { names: p.exempt.map(e => e.name).join(', ') }) }}</small>
                         </div>
                         <div class="cx-actions">

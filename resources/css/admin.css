@@ -254,7 +254,7 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx-panel-head .cx-field { grid-auto-flow: column; align-items: center; gap: .5rem; }
 
 /* Tables */
-.cx-table-wrap, .cx .table-wrap { overflow-x: auto; }
+.cx-table-wrap, .cx .table-wrap { overflow-x: auto; position: relative; } /* positioned, so screen-reader-only text inside is clipped too */
 .cx table { width: 100%; border-collapse: collapse; font-size: .84rem; text-align: left; }
 .cx th { position: sticky; top: 0; padding: .55rem 1rem; border-bottom: 1px solid var(--cx-line); background: var(--cx-surface-2); color: var(--cx-muted); font-size: .72rem; font-weight: 650;
     letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
