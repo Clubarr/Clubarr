@@ -17,7 +17,7 @@ function switchTheme() { theme.value = toggleMemberTheme(); }
 
 <template>
     <Head :title="`${title} · ${brand.name}`" />
-    <div class="mx mx-public" :class="{ wide, 'has-body': $slots.body, 'has-showcase': showcase && !$slots.body }">
+    <div class="mx mx-public" :data-theme-engine="page.props.themeEngine?.public === 2 ? 2 : undefined" :class="{ wide, 'has-body': $slots.body, 'has-showcase': showcase && !$slots.body }">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
         <div class="mx-public-inner">
             <header class="mx-public-top">
