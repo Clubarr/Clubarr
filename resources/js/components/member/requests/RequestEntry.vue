@@ -3,6 +3,7 @@ import { Bell, Play } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { mark, t, tc } from '../../../support/i18n.js';
 import { requestStatus } from '../../../support/requestStatus.js';
+import MxPoster from '../MxPoster.vue';
 import MxStatus from '../MxStatus.vue';
 
 // One of the member's requests, with how far it is and what can be done next.
@@ -23,9 +24,10 @@ const hasDetails = computed(() => props.entry.type && props.entry.tmdb > 0);
 <template>
     <li :id="entry.anchor" :tabindex="entry.anchor ? -1 : undefined" class="entry" :class="{ 'is-ready': ['available', 'partial_ready'].includes(entry.status) }">
         <div class="entry-head">
+            <div class="entry-art"><MxPoster :src="entry.poster" :title="entry.title" :width="64" /></div>
             <div class="entry-title">
                 <h3>{{ entry.title }}<template v-if="entry.season != null"> · {{ t('Season :number', { number: entry.season }) }}</template></h3>
-                <p class="mx-hint">{{ entry.server }}</p>
+                <p class="mx-hint">{{ entry.server }}<template v-if="entry.year"> · {{ entry.year }}</template></p>
             </div>
             <div class="entry-status">
                 <span v-if="entry.readUrl" class="mx-status is-ok"><Bell :size="14" aria-hidden="true" />{{ t('New') }}</span>
@@ -69,6 +71,8 @@ const hasDetails = computed(() => props.entry.type && props.entry.tmdb > 0);
 .entry.is-ready { border-inline-start: 4px solid var(--mx-accent); }
 .entry:target { border-color: var(--mx-accent); }
 .entry-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: start; justify-content: space-between; }
+.entry-art { width: 4rem; flex: 0 0 4rem; }
+.entry-title { flex: 1 1 10rem; min-width: 0; }
 .entry-title h3, .entry-title p { margin: 0; overflow-wrap: anywhere; }
 .entry-status { display: flex; gap: .4rem; flex-wrap: wrap; }
 .entry-progress { display: grid; gap: .3rem; }

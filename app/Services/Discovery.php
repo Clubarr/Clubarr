@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Integrations\Seerr;
 use App\Models\MediaRequest;
+use App\Models\MediaServer;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -59,22 +60,27 @@ class Discovery
         return $this->dashboard->upcoming($member);
     }
 
-    /** @return list<array{type: string, tmdb: int, title: string, year: null, poster: null, members: int}> */
+    /** @return list<array{type: string, tmdb: int, title: string, year: ?int, poster: ?string, members: int}> */
     private function club(): array
     {
-        return Cache::remember('clubarr:discover:club', 900, fn () => MediaRequest::query()
+        return Cache::remember('clubarr:discover:club:v2', 900, fn () => MediaRequest::query()
             ->where('created_at', '>=', now()->subDays(self::CLUB_DAYS))
             // What the club wants: a request the admin declined, or the member cancelled, says nothing about that.
             // Requests through Seerr are saved without a status.
             ->where(fn ($query) => $query->whereNull('status')->orWhereNotIn('status', ['declined', 'cancelled']))
             // Direct series have tmdb_id 0 and their Sonarr id in arr_title_id (the id their details use).
-            ->select('type', DB::raw('COALESCE(arr_title_id, tmdb_id) as title_id'), DB::raw('MAX(title) as title'), DB::raw('COUNT(DISTINCT user_id) as members'))
+            ->select('type', DB::raw('COALESCE(arr_title_id, tmdb_id) as title_id'), DB::raw('MAX(title) as title'), DB::raw('COUNT(DISTINCT user_id) as members'), DB::raw('MAX(media_server_id) as source_server_id'), DB::raw('MAX(arr_title_id) as direct_id'))
             ->groupBy('type', DB::raw('COALESCE(arr_title_id, tmdb_id)'))
             ->orderByDesc('members')->orderBy('title')
             ->limit(self::LIMIT)->toBase()->get()
-            ->map(fn (object $row) => [
-                'type' => (string) $row->type, 'tmdb' => (int) $row->title_id, 'title' => (string) $row->title,
-                'year' => null, 'poster' => null, 'members' => (int) $row->members,
-            ])->all());
+            ->map(function (object $row): array {
+                $server = $row->source_server_id === null ? null : MediaServer::find($row->source_server_id);
+                $art = app(RequestArtwork::class)->get((string) $row->type, (int) $row->title_id, $server, $row->direct_id !== null);
+
+                return [
+                    'type' => (string) $row->type, 'tmdb' => (int) $row->title_id, 'title' => (string) $row->title,
+                    'year' => $art['year'], 'poster' => $art['poster'], 'members' => (int) $row->members,
+                ];
+            })->all());
     }
 }

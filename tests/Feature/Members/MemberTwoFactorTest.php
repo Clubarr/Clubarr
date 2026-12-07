@@ -196,11 +196,13 @@ class MemberTwoFactorTest extends TestCase
 
     public function test_a_used_code_cannot_disable_it_again(): void
     {
-        $this->enable($this->anna);
-        $secret = $this->anna->fresh()->app_authentication_secret;
+        $secret = $this->start($this->anna);
+        $code = (new Google2FA)->getCurrentOtp($secret);
+        $this->post('/profile/two-factor/enable', ['code' => $code])->assertRedirect('/profile')->assertSessionHasNoErrors();
+        $this->actingAs($this->anna->fresh());
 
-        // The code that just enabled two-factor is spent.
-        $this->post('/profile/two-factor/disable', ['password' => self::PASSWORD, 'code' => (new Google2FA)->getCurrentOtp($secret)])->assertSessionHasErrors('code');
+        // Replay the exact code used to enable two-factor, even if the TOTP clock has advanced.
+        $this->post('/profile/two-factor/disable', ['password' => self::PASSWORD, 'code' => $code])->assertSessionHasErrors('code');
         $this->assertSame($secret, $this->anna->fresh()->app_authentication_secret);
     }
 

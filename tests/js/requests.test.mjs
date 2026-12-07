@@ -188,3 +188,9 @@ test('title details: partly available shows its own status and watch links, no r
     assert.match(html, /Watch on Home/);
     assert.doesNotMatch(html, />\s*Request\s*</);
 });
+
+test('request history displays the supplied poster and falls back without one', async () => {
+    const html = await render(MyRequests, { history: [{ ...history[0], poster: '/tmdb/arrival.jpg' }, history[1]] });
+    assert.match(html, /src="\/tmdb\/arrival.jpg"/);
+    assert.match(html, /mx-poster-fallback/);
+});

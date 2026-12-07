@@ -310,7 +310,7 @@ class Requests
             } elseif ($destination !== 'all') {
                 $query->where('media_server_id', (int) $destination);
             }
-            $direct = $query->latest('created_at')->latest('id')->limit($limit)->get()
+            $direct = $query->with('mediaServer')->latest('created_at')->latest('id')->limit($limit)->get()
                 ->map(fn (MediaRequest $request) => $this->directHistory($request, $watchable->get($request->playback_server_id ?? $request->media_server_id ?? 0)))->all();
         }
 
@@ -321,7 +321,10 @@ class Requests
         try {
             $rows = $this->seerr->requestsOf($this->seerrUser($user), $limit);
             foreach ($rows as $index => &$row) {
-                $row['title'] = $mine[$row['type'].$row['tmdb']]->title ?? ($this->seerr->title($row['type'], $row['tmdb'])['title'] ?? '#'.$row['tmdb']);
+                $art = app(RequestArtwork::class)->get($row['type'], $row['tmdb']);
+                $row['title'] = $mine[$row['type'].$row['tmdb']]->title ?? $art['title'] ?? '#'.$row['tmdb'];
+                $row['poster'] = $art['poster'];
+                $row['year'] = $art['year'];
                 $row['key'] = 'seerr-'.$index;
                 $row['server'] = 'Seerr';
             }
@@ -365,7 +368,10 @@ class Requests
             }
         }
 
+        $art = app(RequestArtwork::class)->get($request->type, (int) $request->arr_title_id, $request->mediaServer, true);
+
         return [
+            'poster' => $art['poster'], 'year' => $art['year'],
             'key' => 'arr-'.$request->id, 'anchor' => 'request-'.$request->id, 'title' => $request->title, 'status' => $status,
             'type' => $request->type, 'tmdb' => (int) $request->arr_title_id,
             'server' => $account?->mediaServer->name ?? $request->server_name, 'season' => $request->type === 'tv' ? $request->season_number : null,
