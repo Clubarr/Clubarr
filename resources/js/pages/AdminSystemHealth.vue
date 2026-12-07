@@ -3,6 +3,7 @@ import { Deferred, Link, router } from '@inertiajs/vue3';
 import { Activity, CalendarClock, Database, DatabaseBackup, FileJson, HardDrive, ListTodo, Plug, RefreshCw, Server, Tag } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import Meter from '../components/admin/Meter.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
@@ -11,9 +12,18 @@ import Skeleton from '../components/admin/Skeleton.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import { bytes, dateTime, number, relative, seconds, statusLabel } from '../support/format.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, snapshot: Object, jsonUrl: String, releasesUrl: String, php: String, environment: Object });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, snapshot: Object, jsonUrl: String, forgetIntegrationUrl: String, releasesUrl: String, php: String, environment: Object });
 const c = computed(() => props.snapshot?.components ?? {});
 const refreshing = ref(false);
+const selected = ref(null);
+const removing = ref(false);
+function forgetIntegration() {
+    if (!selected.value || !props.forgetIntegrationUrl || removing.value) return;
+    router.post(props.forgetIntegrationUrl, { name: selected.value.name, host: selected.value.host, confirm: true }, {
+        preserveScroll: true, onStart: () => { removing.value = true; }, onSuccess: () => { selected.value = null; refresh(); },
+        onFinish: () => { removing.value = false; },
+    });
+}
 const overall = { ok: 'Everything is running.', warn: 'Clubarr runs, but something needs a look.', fail: 'Something important is not working.' };
 const scheduleLabels = { off: 'Off', '6h': 'Every 6 hours', '12h': 'Every 12 hours', daily: 'Daily', weekly: 'Weekly' };
 
@@ -154,6 +164,7 @@ function refresh() {
                                 <small v-if="service.status === 'fail'" class="cx-error">{{ service.last_error ?? `HTTP ${service.last_status}` }}</small>
                             </div>
                             <StatusBadge :status="service.status" />
+                            <button v-if="forgetIntegrationUrl" type="button" class="cx-btn" :disabled="removing" @click="selected = service">Forget status</button>
                         </li>
                     </ul>
                     <EmptyState v-else :icon="Plug" title="No calls yet" text="Services appear here once Clubarr has talked to them." />
@@ -168,5 +179,8 @@ function refresh() {
                 </dl>
             </Panel>
         </Deferred>
+        <ConfirmDialog :open="!!selected" title="Forget integration status?" confirm-label="Forget status" :busy="removing" @close="selected = null" @confirm="forgetIntegration">
+            <p>Remove the recorded status for {{ selected?.name }} ({{ selected?.host }}). This does not disable or remove the integration. A new call will record its actual status again.</p>
+        </ConfirmDialog>
     </AppShell>
 </template>

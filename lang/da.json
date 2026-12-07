@@ -2405,5 +2405,8 @@
     "— :name": "— :name",
     "Sign-in took too long. Please try again.": "Login tog for lang tid. Prøv igen.",
     "Could not connect. Check your connection and try again.": "Kunne ikke oprette forbindelse. Kontrollér din forbindelse, og prøv igen.",
-    "Signing in…": "Logger ind…"
+    "Signing in…": "Logger ind…",
+    "Clear status history": "Ryd statushistorik",
+    "Clear status history?": "Ryd statushistorikken?",
+    "Hide all previous status changes from this view. The audit log, uptime measurements and current status are kept.": "Skjul alle tidligere statusændringer i denne visning. Revisionsloggen, oppetidsmålingerne og den aktuelle status bevares."
 }

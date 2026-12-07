@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Health;
 
+use App\Analytics\ServerHealth;
 use App\Enums\ServerType;
 use App\Jobs\QueueNames;
 use App\MediaServers\ServerHttp;
 use App\Models\ApiKey;
 use App\Models\MediaServer;
 use App\Models\User;
+use App\Services\Audit;
 use App\Services\Health\Heartbeats;
 use App\Services\Health\IntegrationHealth;
 use App\Services\Health\SystemHealth;
@@ -115,6 +117,41 @@ class SystemHealthTest extends TestCase
 
         $server->delete();
         $this->assertSame([], IntegrationHealth::all());
+    }
+
+    public function test_admin_can_forget_one_obsolete_integration_without_affecting_other_services(): void
+    {
+        IntegrationHealth::record('Plex', 'http://old.local', false);
+        IntegrationHealth::record('Plex', 'http://new.local', true);
+        $url = '/admin/system/integrations/forget';
+        $data = ['name' => 'Plex', 'host' => 'old.local'];
+        $this->actingAs($this->admin)->post($url, $data)->assertSessionHasErrors('confirm');
+        $this->assertCount(2, IntegrationHealth::all());
+        $this->post($url, $data + ['confirm' => true])->assertRedirect('/admin/system');
+        $this->assertSame(['new.local'], array_column(IntegrationHealth::all(), 'host'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'integration.health_forgotten']);
+        IntegrationHealth::record('Plex', 'http://old.local', false);
+        $this->assertCount(2, IntegrationHealth::all());
+    }
+
+    public function test_status_history_can_be_cleared_without_deleting_audit_events(): void
+    {
+        $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k']);
+        Audit::log('server.down', $server);
+        $this->assertCount(1, app(ServerHealth::class)->overview()['changes']);
+        $this->actingAs($this->admin)->post('/admin/analytics/servers/clear-changes', ['confirm' => true])->assertRedirect();
+        $this->assertSame([], app(ServerHealth::class)->overview()['changes']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'server.down', 'subject_id' => $server->id]);
+        Audit::log('server.up', $server);
+        $this->assertCount(1, app(ServerHealth::class)->overview()['changes']);
+        $this->assertTrue(app(ServerHealth::class)->overview()['changes'][0]['up']);
+    }
+
+    public function test_members_cannot_clear_health_records(): void
+    {
+        $member = User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Member-pass-1']);
+        $this->actingAs($member)->post('/admin/system/integrations/forget', ['name' => 'Plex', 'host' => 'old.local', 'confirm' => true])->assertForbidden();
+        $this->post('/admin/analytics/servers/clear-changes', ['confirm' => true])->assertForbidden();
     }
 
     public function test_a_media_server_shows_its_check_and_last_sync(): void

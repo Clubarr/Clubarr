@@ -1,7 +1,9 @@
 <script setup>
+import { router } from '@inertiajs/vue3';
 import { CircleAlert, History, Info, Plug, Server } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
@@ -11,7 +13,13 @@ import SeriesChart from '../components/analytics/SeriesChart.vue';
 import { dateTime, duration, relative } from '../support/format.js';
 import { mark, t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, health: Object });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, health: Object, clearChangesUrl: String });
+const clearing = ref(false);
+const confirmClear = ref(false);
+function clearChanges() {
+    if (!props.clearChangesUrl || clearing.value) return;
+    router.post(props.clearChangesUrl, { confirm: true }, { preserveScroll: true, onStart: () => { clearing.value = true; }, onSuccess: () => { confirmClear.value = false; }, onFinish: () => { clearing.value = false; } });
+}
 const STATUS = { ok: [mark('Answering'), 'ok'], fail: [mark('Not answering'), 'fail'], off: [mark('Off'), 'off'], unknown: [mark('Not checked yet'), 'off'] };
 const COLLECTION = { ok: mark('Collecting'), failed: mark('Failing'), unsupported: mark('Not available') };
 const names = computed(() => Object.fromEntries(props.health.servers.map(s => [s.id, s.name])));
@@ -63,6 +71,7 @@ const hasDown = latency => latency.some(p => !p.up);
 
             <div class="cx-grid cx-grid-2">
                 <Panel :title="t('Status changes')" :icon="History" flush>
+                    <template v-if="clearChangesUrl && health.changes.length" #actions><button type="button" class="cx-btn" :disabled="clearing" @click="confirmClear = true">{{ t('Clear status history') }}</button></template>
                     <ul v-if="health.changes.length" class="cx-list">
                         <li v-for="(c, i) in health.changes" :key="i">
                             <StatusBadge :status="c.up ? 'ok' : 'fail'" :label="c.up ? t('Back up') : t('Went down')" />
@@ -92,5 +101,8 @@ const hasDown = latency => latency.some(p => !p.up);
                 </Panel>
             </div>
         </div>
+        <ConfirmDialog :open="confirmClear" :title="t('Clear status history?')" :confirm-label="t('Clear status history')" :cancel-label="t('Cancel')" :busy="clearing" @close="confirmClear = false" @confirm="clearChanges">
+            <p>{{ t('Hide all previous status changes from this view. The audit log, uptime measurements and current status are kept.') }}</p>
+        </ConfirmDialog>
     </AppShell>
 </template>

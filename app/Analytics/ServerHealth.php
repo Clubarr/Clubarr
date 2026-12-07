@@ -8,6 +8,7 @@ use App\Models\MediaServer;
 use App\Models\ServerCheck;
 use App\Services\Health\Heartbeats;
 use App\Services\Health\IntegrationHealth;
+use App\Services\SiteSettings;
 
 /**
  * Every media server's health from Clubarr's own checks (every 5 minutes):
@@ -25,10 +26,18 @@ final class ServerHealth
         return [
             'servers' => MediaServer::query()->orderBy('name')->get()->map(fn (MediaServer $s) => $this->server($s, $live))->all(),
             'integrations' => IntegrationHealth::all(),
-            'changes' => AuditLog::query()->whereIn('action', ['server.up', 'server.down'])->latest('id')->limit(30)->get(['action', 'subject_id', 'meta', 'created_at'])
+            'changes' => AuditLog::query()->whereIn('action', ['server.up', 'server.down'])->where('id', '>', (int) app(SiteSettings::class)->get('internal_health_changes_after_id', '0'))->latest('id')->limit(30)->get(['action', 'subject_id', 'meta', 'created_at'])
                 ->map(fn (AuditLog $e) => ['server' => (int) $e->subject_id, 'up' => $e->action === 'server.up', 'error' => $e->meta['error'] ?? null, 'at' => $e->created_at->toIso8601String()])->all(),
             'collectedAt' => $live['at'],
         ];
+    }
+
+    /** Hide previous status changes in this view without deleting audit events or uptime checks. */
+    public function clearChanges(): void
+    {
+        $settings = app(SiteSettings::class);
+        $latest = (int) AuditLog::query()->whereIn('action', ['server.up', 'server.down'])->max('id');
+        $settings->set(['internal_health_changes_after_id' => (string) max($latest, (int) $settings->get('internal_health_changes_after_id', '0'))]);
     }
 
     /**
