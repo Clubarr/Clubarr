@@ -70,12 +70,19 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 
 ## Plugin reliability follow-up — FIX-018 and FIX-019
 
-- Review branch: `fix/plugin-version-and-filesystem-safety`; do not merge without verified green CI and owner approval.
+- PR #32 merged at 4a733ea427368fb8398779e2e3aea3e17fff402a after all six CI jobs passed (run 47942712321); no separate push run was returned.
 - FIX-018: Marketplace passes the requested version and bundled plugin identity into the package manager's existing exact-match verification. Stale or nonexistent versions are rejected without a new install/update.
 - FIX-019: require a successful staging-to-live move before creating the plugin record; do not delete an unregistered existing plugin folder. Updates require a successful live-to-backup move before replacing files. Backup directory names use a random suffix. If replacement fails, restore the previous files and manifest; if restoration also fails, preserve the backup and mark the plugin failed so it does not boot. Missing manifest files block activation. Enabled plugin cache is invalidated on update/rollback. Recovery copies live under the configured plugin root's `.rollback/vendor/` directory.
-- Regression tests in MarketplaceTest and PluginEngineTest cover wrong versions, failed install/backup/replacement/rollback moves, retained unregistered folders, and activation with missing files. Written before fixes; full CI not yet verified.
+- Regression tests in MarketplaceTest and PluginEngineTest cover wrong versions, failed install/backup/replacement/rollback moves, retained unregistered folders, and activation with missing files. Written before fixes; PR CI passed 6/6.
 - Scope: filesystem move failure handling, not complete transactional rollback of plugin database migrations or a general concurrent installation redesign. Failed restore needs administrator file recovery.
-- Remaining prioritized work: FIX-020 request identity across Seerr/Arr mode changes, then poster cache/API load and integration status retention.
+- Remaining prioritized work after FIX-020: poster cache/API load and integration status retention.
+
+## Request catalogue identity — FIX-020
+
+- Review branch `fix/request-catalogue-identity`. Sonarr series use TVDB identifiers, whereas Seerr series and both movie providers use TMDB identifiers. Previously a numeric collision could merge unrelated series in Discovery and open the wrong title after a provider change.
+- Discovery groups by type, numeric ID and identifier namespace; cache version bumped. Direct artwork uses the original direct source, and movies still count distinct members across providers. History and search rows now expose `idKind`. The current catalogue opens compatible IDs only; incompatible series lead to a title search rather than guessing a cross-provider mapping. No catalogue action is offered without request access or a supported content type.
+- The title-detail request now carries its identifier namespace and the server rejects an incompatible explicit namespace with HTTP 409 before contacting an integration. Existing clients that omit this optional parameter retain their existing contract.
+- No migrations, quota changes, automatic ID conversion, or submission through the historical provider. Historical Seerr availability and history still depend on existing integration settings. Tests cover namespace collision, direct history, stale lookups in both directions, catalogue link selection and provider search identity. CI and real-browser checks pending.
 
 ## Resuming with any coding agent
 
