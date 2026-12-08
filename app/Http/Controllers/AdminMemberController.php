@@ -270,6 +270,7 @@ final class AdminMemberController
     {
         $this->authorize($request->user(), $member);
         abort_unless($account->user_id === $member->id, 404);
+        abort_unless($account->mediaServer->is_enabled, 409);
         $data = $request->validate(['all' => ['required', 'boolean'], 'libraries' => ['array', 'list'], 'libraries.*' => ['required', 'string', 'distinct']]);
         $ids = $data['libraries'] ?? [];
         if (! $data['all'] && ($ids === [] || $account->mediaServer->libraries()->whereIn('external_id', $ids)->count() !== count($ids))) {
