@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject library changes for unlinked server accounts and add final member access regressions and beta verification checklist.
+
 - Harden individual member library changes and server-account removal with shared reconciliation locking, stale library-draft detection, refreshed authorization and safer error messages.
 
 - Improve existing-account import and staged migration with searchable candidates, fresh refresh, account review, duplicate-destination protection and explicit confirmation without automatic source removal.
