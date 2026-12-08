@@ -287,6 +287,10 @@ final class AdminWorkflowsController
         return Inertia::render('AdminWorkflowRun', $layout + [
             'run' => $this->runRow($run) + [
                 'version' => $run->version->number, 'context' => $this->safeContext($run), 'error' => $run->error,
+                'startedAt' => $run->started_at?->toIso8601String(), 'observedAt' => now()->toIso8601String(),
+                'workflowEnabled' => $run->workflow->enabled, 'canManage' => $this->missing($admin, $graph->permissions($this->registry)) === [],
+                'canRetryRun' => ! $run->dry_run && $run->workflow->enabled && in_array($run->status, [WorkflowRun::FAILED, WorkflowRun::CANCELLED], true)
+                    && (! isset($run->context['sweep']) || $run->approved_at !== null),
                 'approvedAt' => $run->approved_at?->toIso8601String(), 'approvedBy' => $run->approved_by === null ? null : User::query()->whereKey($run->approved_by)->value('name'),
                 'sweep' => $run->context['sweep'] ?? null,
                 'sweepSize' => isset($run->context['sweep']) ? WorkflowRun::query()->where('workflow_id', $run->workflow_id)->where('status', WorkflowRun::AWAITING_APPROVAL)->where('context->sweep', $run->context['sweep'])->count() : 0,

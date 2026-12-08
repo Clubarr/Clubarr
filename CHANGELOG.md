@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improve automation run monitoring with recorded step counts, elapsed time, step filters, pausable refresh, explicit stopped state and permission-aware approval/retry controls.
+
 - Expand the automation template library to twelve built-in templates with search, category filters, step previews, setup and approval hints, and permission-aware selection. Install as disabled drafts.
 
 - Add automation nodes for approved member request quota overrides, saved quota conditions and local request status conditions, with existing permission and dry-run safeguards.

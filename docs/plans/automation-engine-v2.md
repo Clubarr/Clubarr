@@ -7,9 +7,9 @@ Target v0.46.0-beta, owner approved direction. Extend existing Laravel workflow 
 | 1 | Automation Control Center | Merged (#86, CI #865 6/6) |
 | 2 | Visual Workflow Builder V2 | Merged (#87, CI #877 6/6) |
 | 3 | Triggers & Events V2 | Merged (#88, CI #889 6/6) |
-| 4 | Actions & Conditions V2 | PR #89 CI #905 6/6; merge pending |
-| 5 | Automation Templates | Implemented on stacked branch; CI pending |
-| 6 | Execution & Monitoring V2 | Planned |
+| 4 | Actions & Conditions V2 | Merged (#89, CI #905 6/6) |
+| 5 | Automation Templates | PR #90 CI #916 6/6; merge pending |
+| 6 | Execution & Monitoring V2 | Implemented on stacked branch; CI pending |
 | 7 | Engine Hardening | Planned |
 | 8 | Verification & Beta | Planned |
 
@@ -40,6 +40,12 @@ Existing dry-run, execution, graph, permission checks and provider capability co
 ## Phase 5 — Automation Templates V2
 
 Branch `feature/automation-templates-v2` stacked on `feature/automation-actions-v2`. Phase 4 PR #89 [CI #905](https://github.com/Lolles1911/Clubarr-next/actions/runs/48150350938) passed all six jobs, not merged. Preserve seven existing built-in templates and add five: media server recovery notification, held library sync review, scheduled request retry alert, exhausted quota after refund (fixed quota 5, explicitly approved and customizable), and declined membership extension alert. Use existing event/condition/action nodes and permission checks. Server sends display-only catalogue metadata derived from the registry (category, step labels/kinds, setup fields, explicit approval flag, allowed), not raw graph configuration. Existing create endpoint still validates permissions and creates disabled drafts; no actions run on installation. Search translated names, descriptions, categories and steps; show role restrictions, configuration hints and selected template. English/Danish UI labels; template message bodies use existing editable English defaults. Two PHP regression cases authored first (metadata and permission restrictions, new graph validity and disabled installation). No new dependencies, routes or migrations. Local RED/GREEN, browser/provider and practical testing unavailable; CI pending. Setup hints are conservative reference-field hints, not a complete readiness check; review all settings and alert channels before enabling. No marketplace, automatic activation, or user-generated template sharing in this phase. Next Phase 6 Execution & Monitoring after sequential owner-approved merges.
+
+## Phase 6 — Execution & Monitoring V2
+
+Phase 4 merged PR #89 at 40f53e33094a0fc3ba2ef2b6f05db8c59586b3ae, CI #905 6/6. Phase 5 PR #90 retargeted to main, [CI #916](https://github.com/Lolles1911/Clubarr-next/actions/runs/48151063939) 6/6; merge pending. Branch `feature/automation-monitoring-v2` is based on `feature/automation-templates-v2`.
+
+Run details show recorded completed/previewed, failed, waiting/running/retrying, skipped and not-reached step counts (unknown states separate). No estimated percentage or invented start time. Show actual created/start/finish times, elapsed wall time, server snapshot time and recorded step duration. Independent all/reached/attention step filters, attempts, branch outcomes and existing summaries/errors. Pause/resume automatic five-second partial reload, stop polling while hidden, ended, mutating or unmounted; manual refresh remains available. Distinguish stopped from failed runs. Backend projects existing graph permission and retry eligibility; approval/retry controls hidden when unavailable, existing server-side validation authoritative and cancellation semantics unchanged. Display validation errors. Four regression cases (three JS including SSR, one PHP) added; Danish strings checked. No new dependencies, routes, migrations or executor changes. Local RED/GREEN and practical browser/provider/load tests unavailable; CI pending. Existing step rows retain only the latest attempt, not a full immutable attempt history; elapsed time includes waiting and does not measure CPU time. Snapshot time indicates age, not a guarantee of network connectivity. Existing partial reload errors are handled by Inertia; no dedicated network failure banner or full execution graph replay. Next phase 7 Engine Hardening after approved sequential merges.
 
 ## Previous beta
 
