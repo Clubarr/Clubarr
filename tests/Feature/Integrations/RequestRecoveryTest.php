@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\DirectRequests;
 use App\Services\Requests;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -51,6 +52,32 @@ class RequestRecoveryTest extends TestCase
         Http::fake();
         app(DirectRequests::class)->check($entry);
         $this->assertSame('declined', MediaRequest::findOrFail($entry->id)->status);
+        Http::assertNothingSent();
+    }
+    public function test_scheduler_skips_busy_request_and_recovers_after_lock_release(): void
+    {
+        $member = User::factory()->create();
+        $entry = $member->mediaRequests()->create([
+            'title' => 'Film', 'type' => 'movie', 'tmdb_id' => 42, 'arr_title_id' => 42,
+            'status' => 'queued', 'cost' => 1, 'next_check_at' => now()->subMinute(),
+            'expires_at' => now()->addDay(),
+        ]);
+        Http::fake();
+        $lock = Cache::lock('clubarr:media-request:'.$entry->id, 180);
+        $this->assertTrue($lock->get());
+        try {
+            $this->artisan('clubarr:check-requests')->assertSuccessful();
+            $this->assertSame('queued', $entry->fresh()->status);
+            $this->assertSame(0, $entry->fresh()->refunded_units);
+        } finally {
+            $lock->release();
+        }
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->assertSame('cancelled', $entry->fresh()->status);
+        $this->assertSame(1, $entry->fresh()->refunded_units);
+        $this->artisan('clubarr:check-requests')->assertSuccessful();
+        $this->assertSame(1, $entry->fresh()->refunded_units);
+        $this->assertDatabaseCount('media_requests', 1);
         Http::assertNothingSent();
     }
 }
