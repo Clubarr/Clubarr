@@ -149,6 +149,21 @@ final class MemberProfileController
     }
 
     /** The member's own language, or back to the site's (empty). */
+    public function theme(Request $request): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $data = $request->validate([
+            'scope' => ['required', Rule::in(['member', 'admin'])],
+            'mode' => ['required', Rule::in(['light', 'dark'])],
+        ]);
+        abort_if($data['scope'] === 'admin' && ! $member->is_admin, 403);
+        $field = $data['scope'] === 'admin' ? 'admin_theme' : 'member_theme';
+        $member->forceFill([$field => $data['mode']])->save();
+
+        return back();
+    }
+
     public function locale(Request $request): RedirectResponse
     {
         /** @var User $member */

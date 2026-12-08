@@ -3,7 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Settings, ShieldCheck, Star, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { t } from '../../support/i18n.js';
-import { readMemberTheme, toggleMemberTheme } from '../../support/memberTheme.js';
+import { useAccountTheme } from '../../support/accountTheme.js';
 
 const props = defineProps({ title: { type: String, required: true }, site: Object, viewer: Object, urls: Object, current: String, badges: Object });
 const page = usePage();
@@ -45,8 +45,7 @@ const count = key => {
     return value > 0 ? (value > 99 ? '99+' : String(value)) : null;
 };
 
-const theme = ref('light');
-function switchTheme() { theme.value = toggleMemberTheme(); }
+const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAccountTheme('member', page);
 
 const menuOpen = ref(false);
 const menu = ref(null);
@@ -65,7 +64,6 @@ watch(() => page.props?.locale, code => {
 
 let stopNavigate;
 onMounted(() => {
-    theme.value = readMemberTheme();
     document.addEventListener('click', outside);
     document.addEventListener('keydown', escape);
     stopNavigate = router.on('navigate', () => closeMenu());
@@ -96,9 +94,10 @@ onUnmounted(() => {
                     </Link>
                 </nav>
                 <div class="mx-bar-tools">
-                    <button type="button" class="mx-icon-btn mx-hide-small" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" @click="switchTheme">
+                    <button type="button" class="mx-icon-btn mx-hide-small" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
                         <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />
                     </button>
+                    <small v-if="themeFailed" role="alert">{{ t('Could not save your theme preference. Try again.') }}</small>
                     <div ref="menu" class="mx-menu">
                         <button ref="menuButton" type="button" class="mx-menu-btn" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="mx-account-menu" @click="menuOpen = !menuOpen">
                             <span class="mx-avatar" aria-hidden="true">{{ initials }}</span>
@@ -111,7 +110,7 @@ onUnmounted(() => {
                             <Link v-for="item in more" :key="item.url" :href="item.url" class="mx-menu-item"><component :is="item.icon" :size="18" aria-hidden="true" />{{ item.label }}</Link>
                             <a v-if="urls.account" :href="urls.account + '#settings'" class="mx-menu-item" @click="closeMenu()"><Settings :size="18" aria-hidden="true" />{{ t('Settings') }}</a>
                             <hr class="mx-menu-sep">
-                            <button type="button" class="mx-menu-item" :aria-pressed="theme === 'dark' ? 'true' : 'false'" @click="switchTheme">
+                            <button type="button" class="mx-menu-item" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
                                 <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />{{ t('Dark mode') }}
                             </button>
                             <hr class="mx-menu-sep">

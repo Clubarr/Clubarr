@@ -3,7 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { initials } from '../../support/format.js';
-import { readTheme, toggleTheme } from '../../support/theme.js';
+import { useAccountTheme } from '../../support/accountTheme.js';
 import CommandPalette from './CommandPalette.vue';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
@@ -72,14 +72,11 @@ const collapsed = ref(false);
 const drawer = ref(false);
 const menu = ref(false);
 const palette = ref(false);
-const theme = ref('light');
+const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAccountTheme('admin', page);
 
 function toggleCollapsed() {
     collapsed.value = !collapsed.value;
     try { localStorage.setItem('cx-sidebar', collapsed.value ? 'collapsed' : 'open'); } catch { /* private mode */ }
-}
-function switchTheme() {
-    theme.value = toggleTheme();
 }
 function onKey(event) {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -96,7 +93,6 @@ function closeMenu(event) {
 let stopNavigate;
 onMounted(() => {
     try { collapsed.value = localStorage.getItem('cx-sidebar') === 'collapsed'; } catch { /* private mode */ }
-    theme.value = readTheme();
     window.addEventListener('keydown', onKey);
     document.addEventListener('click', closeMenu);
     stopNavigate = router.on('navigate', () => { drawer.value = false; menu.value = false; });
@@ -158,9 +154,10 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                     <Search :size="16" aria-hidden="true" /><span>Search members, pages…</span><kbd class="cx-kbd">{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
                 </button>
                 <div class="cx-topbar-end">
-                    <button type="button" class="cx-icon-btn" :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'" @click="switchTheme">
+                    <button type="button" class="cx-icon-btn" :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'"  :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
                         <component :is="theme === 'dark' ? Sun : Moon" :size="18" />
                     </button>
+                    <small v-if="themeFailed" role="alert">Could not save your theme preference. Try again.</small>
                     <div class="cx-menu">
                         <button type="button" class="cx-menu-trigger" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu">
                             <span class="cx-avatar" aria-hidden="true">{{ initials(viewer.name) }}</span>

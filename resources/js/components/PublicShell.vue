@@ -1,18 +1,15 @@
 <script setup>
 import { Head, usePage } from '@inertiajs/vue3';
 import { Clapperboard, Moon, Sun } from 'lucide-vue-next';
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import { t } from '../support/i18n.js';
-import { readMemberTheme, toggleMemberTheme } from '../support/memberTheme.js';
+import { useAccountTheme } from '../support/accountTheme.js';
 
 defineProps({ title: String, wide: Boolean, showcase: Boolean });
 const page = usePage();
 const brand = computed(() => page.props.branding ?? { name: 'Clubarr', logo: null });
 
-// The page sets data-mx-theme before it paints; this only follows the member's switch.
-const theme = ref('light');
-onMounted(() => { theme.value = readMemberTheme(); });
-function switchTheme() { theme.value = toggleMemberTheme(); }
+const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAccountTheme('member', page);
 </script>
 
 <template>
@@ -26,9 +23,10 @@ function switchTheme() { theme.value = toggleMemberTheme(); }
                     <span v-else class="mx-brand-mark" aria-hidden="true"><Clapperboard :size="18" /></span>
                     <span>{{ brand.name }}</span>
                 </a>
-                <button type="button" class="mx-icon-btn" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" @click="switchTheme">
+                <button type="button" class="mx-icon-btn" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
                     <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />
                 </button>
+                <small v-if="themeFailed" role="alert">{{ t('Could not save your theme preference. Try again.') }}</small>
             </header>
             <main id="mx-content" class="mx-public-main" tabindex="-1">
                 <aside v-if="showcase && !$slots.body" class="mx-public-showcase">

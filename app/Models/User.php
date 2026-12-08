@@ -52,6 +52,8 @@ use SensitiveParameter;
  * @property string|null $oidc_sub
  * @property bool $seerr_access
  * @property string|null $admin_note
+ * @property string|null $member_theme
+ * @property string|null $admin_theme
  * @property string|null $locale the member's own language (one that is on, see Languages); null: the site's
  * @property array<string, array<string, bool>>|null $notification_preferences see MemberNotifications; null: everything on
  * @property array{device?: string|null, done?: list<string>, completed_at?: string|null}|null $onboarding see MemberOnboarding
@@ -99,6 +101,18 @@ class User extends Authenticatable implements HasLocalePreference
             'inactive_paused_at' => 'datetime',
             'inactive_warned_at' => 'datetime',
         ];
+    }
+
+    /** Personal display modes, independent of the installed site theme. */
+    public function themePreference(string $scope): ?string
+    {
+        $mode = match ($scope) {
+            'member' => $this->member_theme,
+            'admin' => $this->is_admin ? $this->admin_theme : null,
+            default => null,
+        };
+
+        return in_array($mode, ['light', 'dark'], true) ? $mode : null;
     }
 
     /** The language the member chose themselves, when it is one Clubarr has. */
