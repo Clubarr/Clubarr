@@ -39,6 +39,30 @@ final class MemberControlCenter
         }
     }
 
+    /** @return array{state: string, expiring: bool, accounts: array{total: int, active: int, pending: int, disabled: int, serverDisabled: int}, eligibleAccounts: int} */
+    public function profile(User $member): array
+    {
+        $state = match (true) {
+            $member->disabled_at !== null => 'disabled',
+            $member->hasAccessExpired() => 'expired',
+            default => 'enabled',
+        };
+        $accounts = $member->loadMissing('serverAccounts.mediaServer')->serverAccounts;
+        $counts = ['total' => $accounts->count(), 'active' => 0, 'pending' => 0, 'disabled' => 0, 'serverDisabled' => 0];
+        foreach ($accounts as $account) {
+            $key = $account->mediaServer->is_enabled ? $account->status->value : 'serverDisabled';
+            $counts[$key]++;
+        }
+
+        return [
+            'state' => $state,
+            'expiring' => $state === 'enabled' && $member->access_expires_at !== null
+                && $member->access_expires_at->lte(now()->addDays(self::EXPIRY_DAYS)),
+            'accounts' => $counts,
+            'eligibleAccounts' => $state === 'enabled' ? $counts['active'] : 0,
+        ];
+    }
+
     /** @return array<string, int> */
     public function totals(Carbon $at): array
     {
