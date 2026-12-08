@@ -263,7 +263,18 @@ final class DirectRequests
         try {
             Cache::lock('clubarr:request-quota:'.$member->id, 180)->block(2, function () use ($member, $serverId, $type, $id, $season, $expectedCost, $selection, $email, $submissionKey): void {
                 $member->refresh();
-                if ($submissionKey !== null && $member->mediaRequests()->where('submission_key', $submissionKey)->exists()) {
+                $saved = $submissionKey === null ? null : $member->mediaRequests()->where('submission_key', $submissionKey)->first();
+                if ($saved !== null) {
+                    $sameSelection = $selection === null || ($saved->episode_numbers !== null
+                        && count($selection) === count($saved->episode_numbers)
+                        && array_diff($selection, $saved->episode_numbers) === []
+                        && array_diff($saved->episode_numbers, $selection) === []);
+                    if ($saved->wish_id !== null || $saved->arr_title_id !== $id || $saved->type !== $type
+                        || $saved->media_server_id !== $serverId || $saved->season_number !== $season
+                        || $saved->cost !== $expectedCost || ! $sameSelection) {
+                        throw new MediaServerException(__('This submission reference belongs to a different request.'));
+                    }
+
                     return;
                 }
                 $server = $this->server($member, $serverId, $type);
@@ -330,6 +341,12 @@ final class DirectRequests
 
     public function check(MediaRequest $request): void
     {
+        if ($request->arr_title_id === null || $request->arr_title_id < 1
+            || ! in_array($request->type, ['movie', 'tv'], true)
+            || ! in_array($request->status, [...MediaRequest::ACTIVE, ...MediaRequest::AWAITING_PLAYBACK], true)) {
+            return;
+        }
+
         if (in_array($request->status, MediaRequest::AWAITING_PLAYBACK, true)) {
             if ($request->wish_id !== null) {
                 $this->checkWishPlayback($request);
