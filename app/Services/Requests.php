@@ -235,7 +235,12 @@ class Requests
         try {
             Cache::lock('clubarr:request-quota:'.$user->id, 180)->block(2, function () use ($user, $type, $tmdb, $submissionKey): void {
                 $user->refresh();
-                if ($submissionKey !== null && $user->mediaRequests()->where('submission_key', $submissionKey)->exists()) {
+                $saved = $submissionKey === null ? null : $user->mediaRequests()->where('submission_key', $submissionKey)->first();
+                if ($saved !== null) {
+                    if ($saved->arr_title_id !== null || $saved->type !== $type || $saved->tmdb_id !== $tmdb || $saved->wish_id !== null) {
+                        throw new MediaServerException(__('This submission reference belongs to a different request.'));
+                    }
+
                     return;
                 }
                 if ($this->seerr === null || ! $user->hasActiveAccess() || ! $user->seerr_access) {
