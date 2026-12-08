@@ -1,60 +1,114 @@
-<p align="center"><img src="public/clubarr-icon.png" width="96" alt=""></p>
+<p align="center">
+  <img src="public/clubarr-icon.png" width="112" alt="Clubarr Next logo">
+</p>
 
-# Clubarr Next
+<h1 align="center">Clubarr Next</h1>
 
-Clubarr Next is a fresh-install edition of Clubarr. Members start on the
-member dashboard, and admins start at `/admin`. The app uses Laravel with Inertia
-and Vue for the member area, setup, account security and administration. It builds on the original Clubarr integrations.
+<p align="center"><strong>Your media servers. Your members. One control center.</strong></p>
 
-**Invitations, accounts and a member page for your Plex, Jellyfin, Emby and
-Silo servers.** Self-hosted, one Docker container. *Beta.*
+<p align="center">
+  A self-hosted platform for managing media access, invitations, members, requests and automation across Plex, Jellyfin, Emby and Silo.
+</p>
 
-- **Invitations**: a link per person or group, valid until a date, for a
-  number of uses, with the servers and libraries you choose, and access for a
-  number of days (or until you remove it). A welcome page in steps with
-  your greeting and posters, a proper mail, QR code and share button,
-  Discord message, templates, many at once, reminders, and members
-  inviting friends within a monthly number.
-- **Members get their own account** (email and password, optional
-  two-factor sign-in; required for admins unless you turn it off) and a page with their servers, user names, how to open
-  them, when access ends, and a new password for watching.
-- **Every server the way it works**: Jellyfin and Emby users are made for
-  them; Plex is shared with their own Plex account (sign in with Plex, or
-  just type the Plex email);
-  Silo users are made on Silo's own page.
-- **Admin**: media servers, invitations, members (pause, end, remove),
-  importing users who already exist on a server, mail, and a log of
-  everything.
-- **Automatic**: access that ends pauses the users on the servers, with a
-  mail a few days before.
-- **Tracearr**: members see what plays on their users (and stop it), their
-  devices, hours watched and posters; a limit on streams at the same time.
-- **Requests** use a shared Radarr connection for films and Sonarr for series, or Seerr for both. Direct requests count missing episodes individually and return quota for unavailable titles at the deadline.
-- **Discord**: members link their account and get a role while they have
-  access.
-- **Member limit per server** and a **waiting list** that invites the next
-  in line by itself.
-- **A member area worth coming back to**: membership and days left at a
-  glance, a button per server, what is new on their libraries, a guide to
-  get started on their device, requests with popular titles and where each
-  stands, and a profile where they choose language and which notifications
-  come by mail, push or Discord. Light and dark, phone first, in English
-  and Danish.
-- **Messages** to all members or one server's: by mail, Discord and a banner
-  on their page.
-- **Alerts for you** in a Discord channel (new member, server down, waiting
-  list, stream limit, new version), each on or off.
-- **Backups**: every night in `/config/backups`, and a password-locked file
-  to download; restore from either.
-- **Your look**: your logo and accent colour.
-- **Members help themselves**: ask for more time, report a problem, a
-  weekly mail of what is new, delete their account.
-- **Automatic**: servers kept in step, inactive members paused, server users
-  removed after access ends, applications to join, Seerr users at once.
-- **Single sign-on** with OpenID Connect (Authentik, Authelia, Keycloak).
-- English, and Danish for most of it.
+<p align="center">
+  <a href="https://github.com/Lolles1911/Clubarr-next/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lolles1911/Clubarr-next?include_prereleases&label=release"></a>
+  <a href="https://github.com/Lolles1911/Clubarr-next/actions/workflows/tests.yml"><img alt="CI" src="https://github.com/Lolles1911/Clubarr-next/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Lolles1911/Clubarr-next/pkgs/container/clubarr-next"><img alt="Docker architectures: amd64 and arm64" src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue"></a>
+</p>
 
-## Install
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#integrations">Integrations</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="https://github.com/Lolles1911/Clubarr-next/releases">Releases</a>
+</p>
+
+> [!NOTE]
+> Clubarr Next is in active beta development. The V2 engines described below are implemented; live provider, browser and multi-worker verification remains ongoing. Back up your configuration before updating.
+
+## What is Clubarr Next?
+
+Clubarr Next brings the administration of a private media community into one application. Invite members, manage their access across multiple servers, let them discover and request content, automate recurring tasks and monitor the health of your services.
+
+Members get their own portal; administrators get a dedicated control center at `/admin`. Clubarr complements your existing media servers and request providers. It does not host, download or stream media itself.
+
+- **Self-hosted:** one Docker container, with SQLite by default.
+- **Multi-server:** manage different media server types together.
+- **Member-first:** responsive portal, onboarding, notifications, light and dark themes.
+- **Extensible:** workflow automation, scoped API keys, plugins, themes and language packs.
+
+## Features
+
+| Area | What Clubarr Next offers |
+| --- | --- |
+| **Admin Control Center** | Dashboard, prioritized attention list, system health, jobs and queues, backup management, audit log and granular staff permissions. |
+| **Invitation Engine V2** | Invitation control center, guided builder, reusable templates, library and access presets, link delivery, approval and redemption tracking. |
+| **Media Server Engine V2** | Server dashboards, connection wizard, member account management, library manager, connection health and live activity where supported. |
+| **Request Engine V2** | Discover, review-first request builder, individual request manager, download observations, quota policies, import evidence, retries and recovery. |
+| **Member management** | Access expiry, renewal, suspension, existing-user linking and import, groups, server capacity and waiting lists. |
+| **Member portal** | Personal dashboard, server access, getting-started guides, watch history, requests, wishes, support tickets and notification preferences. |
+| **Automation** | Visual workflows with triggers, conditions, actions, schedules, delays, dry runs, approvals, retries and execution history. |
+| **Analytics & monitoring** | Playback and member insights, request statistics, server health, live activity, alerts and scheduled reports, subject to provider capabilities. |
+| **Security** | Two-factor authentication, OpenID Connect, staff roles, device and session management, access policies and account-sharing risk monitoring. |
+| **Customization** | Branding, public pages, member themes including Cinema, configurable visual effects, language packs and plugin marketplace. |
+| **Community & communications** | Member applications, community wishes and voting, club posts, movie nights, challenges, email newsletters and Discord integration. |
+
+### Request Engine V2
+
+The complete eight-phase request overhaul brings the member and admin workflows together:
+
+1. **Discover** films and series through the configured catalogue, popular titles and available artwork.
+2. **Build and review** a request, choose missing episodes for direct series requests, and see the cost and remaining quota before confirming.
+3. **Manage** requests through the administrative control center, filtered history and individual request details.
+4. **Observe** Arr downloads on demand and distinguish queue evidence, import and authorized playback confirmation.
+5. **Apply policies** using existing member permissions, groups, individual overrides and rolling weekly quotas.
+6. **Recover safely** with existing request locks, submission references, bounded retries and validated webhook hints.
+
+Direct Radarr/Sonarr requests charge one unit per film or selected missing episode; Seerr requests charge one unit per title. Seerr retains control of its external approval workflow. Missing download evidence does not mean a download has finished, and Sonarr queue evidence is series-wide rather than episode-specific.
+
+[Request Engine V2 development plan](docs/plans/request-engine-v2.md) · [Verification checklist](docs/plans/request-v2-smoke-test.md)
+
+## Integrations
+
+### Media servers
+
+| Server | Member access | Playback monitoring |
+| --- | --- | --- |
+| **Plex** | Plex account sharing and library access | Live activity; history via Tracearr or Tautulli |
+| **Jellyfin** | User creation, existing-user linking, library access and password management | Live sessions and playback history |
+| **Emby** | User creation, existing-user linking, library access and password management | Live sessions and playback history |
+| **Silo** | Provider-specific invitation links and account management | Playback history; live sessions are not supported by the Silo integration |
+
+Capabilities depend on the provider, account permissions and configuration. Plex sharing uses Plex's non-public sharing API and may need updates when Plex changes it.
+
+[Media server setup and capability details](docs/media-servers.md)
+
+### Connected services
+
+| Integration | Purpose |
+| --- | --- |
+| **Radarr** | Film catalogue and direct movie requests, queue and import checks |
+| **Sonarr** | Series catalogue, missing-episode requests, queue and import checks |
+| **Seerr (Overseerr / Jellyseerr)** | External movie and series requests as the member's linked user |
+| **Tracearr / Tautulli** | Playback statistics and monitoring; features depend on the configured source |
+| **Discord** | Account linking, member roles, alerts and commands |
+| **OpenID Connect** | Single sign-on with compatible identity providers such as Authentik, Authelia or Keycloak |
+| **SMTP / IMAP** | Welcome mail, reminders, newsletters and ticket replies |
+| **ntfy / Telegram / Gotify / webhooks** | Administrative notifications and integrations |
+
+The Integration Control Center centralizes connection tests, health observations and diagnostics. Authenticated inbound notifications from Seerr, Sonarr and Radarr can trigger workflows or bring forward verified local checks.
+
+[Configuration guide](docs/configuration.md) · [Inbound webhooks](docs/inbound-webhooks.md) · [Integration SDK](docs/plugins/integration-sdk.md)
+
+## Quick start
+
+### Docker Compose
+
+Clubarr Next ships as a single image for **Linux AMD64 and ARM64**. No separate database, queue or Redis container is required for the default installation.
+
+Create a `docker-compose.yml` file:
 
 ```yaml
 services:
@@ -62,37 +116,116 @@ services:
     image: ghcr.io/lolles1911/clubarr-next:beta
     container_name: clubarr-next
     restart: unless-stopped
-    ports: ["8080:8080"]
+    stop_grace_period: 30s
+    ports:
+      - "8080:8080"
     environment:
-      APP_URL: "https://club.example.com"   # the address people open
+      APP_URL: "http://localhost:8080"
       TZ: "Europe/Copenhagen"
+      PUID: "1000"
+      PGID: "1000"
     volumes:
       - ./clubarr-next-config:/config
 ```
 
-Start it, then read the **setup token** in the log
-(`docker logs clubarr-next`) and open Clubarr in your browser. On **Unraid**, use
-[the template](unraid/clubarr.xml).
+Set `APP_URL` to the real address that members will use (a LAN address or your HTTPS domain), and adjust the user/group IDs for your host.
 
-Then add a server under **Admin → Media servers**, set up mail, and create
-an invitation. An invitation can include multiple servers, with a choice of
-libraries for each. Configure Sonarr or Radarr under **Admin → Request settings** to grant Requests on an invitation with a weekly limit. Seerr can also be used.
+```bash
+docker compose up -d
+docker compose logs clubarr
+```
 
-Use a new config directory when starting Clubarr Next alongside Clubarr.
+1. Open Clubarr in your browser on port **8080**.
+2. Enter the one-time setup token from the container log and create your first administrator.
+3. Open `/admin`, add your first media server and test its connection.
+4. Configure mail and optional integrations, then create an invitation.
 
-To install from a source checkout, build the image from the repository root
-with `docker build -t ghcr.io/lolles1911/clubarr-next:beta .`. Then use the
-Compose example above.
+The complete [Compose example](docker-compose.example.yml) includes reverse proxy settings.
+
+### Unraid
+
+Use the [Unraid Docker template](unraid/clubarr.xml) or configure a container manually:
+
+| Setting | Value |
+| --- | --- |
+| Repository | `ghcr.io/lolles1911/clubarr-next:beta` |
+| Network | Bridge |
+| Web UI container port | `8080/tcp` |
+| Host config path | `/mnt/user/appdata/clubarr-next` |
+| Container config path | `/config` |
+| PUID / PGID | `99` / `100` |
+| Extra parameters | `--stop-timeout=30` |
+| Privileged | No |
+
+Set `APP_URL` to your public or LAN address. Keep the setup token private and back up the entire config directory.
+
+### Configuration, updates and backups
+
+- **Database:** SQLite is built in; PostgreSQL, MariaDB and MySQL are optional. CI covers PostgreSQL 17 and MariaDB 11.
+- **Reverse proxy:** use HTTPS for public access, configure `TRUSTED_PROXIES` for the actual proxy and set `SESSION_SECURE_COOKIE=true` when using HTTPS only.
+- **Persistence:** keep `/config`, including the database and encryption key, across updates.
+- **Updates:** back up first, then pull and recreate the container:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+SQLite installations receive a pre-migration backup by default. Back up external databases using their own tools. Use a separate config directory when installing Clubarr Next alongside the original Clubarr; do not assume that the old database can be reused.
+
+See the [configuration guide](docs/configuration.md) for all environment variables, backup and restore, and rollback instructions. Find available image versions in [GitHub Releases](https://github.com/Lolles1911/Clubarr-next/releases) and [GitHub Container Registry](https://github.com/Lolles1911/Clubarr-next/pkgs/container/clubarr-next).
+
+## Plugins & themes
+
+Extend Clubarr through its built-in Plugin Manager:
+
+- **Extensions:** workflow actions, widgets, event hooks, API endpoints and integration adapters.
+- **Themes:** member and public interface styling, design tokens and appearance options.
+- **Language packs:** additional translations beyond the built-in English and Danish experience.
+
+Plugins are stored in `/config/plugins`. The manager supports package validation, signatures, trust confirmation, updates and recovery mode. PHP extensions are trusted code with application-level access, not sandboxed; only install extensions from authors you trust.
+
+[Plugin SDK](docs/plugins/README.md) · [Marketplace registries](docs/plugins/registry.md)
+
+## Architecture & development
+
+| Layer | Technology |
+| --- | --- |
+| Backend | Laravel 13, PHP 8.3+ (PHP 8.4 in Docker) |
+| Frontend | Inertia 3, Vue 3, Vite |
+| Database | SQLite by default; optional PostgreSQL, MariaDB or MySQL |
+| Background work | Laravel queue and scheduler |
+| Deployment | Single Docker image, AMD64 and ARM64 |
+| API | Scoped REST API keys and signed outgoing webhooks |
+
+CI runs PHP 8.3/8.4 tests, Pint, Larastan, frontend tests and build, database compatibility checks and Docker upgrade/restart smoke tests. Real-provider and browser smoke tests are tracked separately in the development plans.
+
+Read the [development guide](docs/development.md) before contributing, and use [CLAUDE.md](CLAUDE.md) for shared development conventions and current handoff.
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): addresses, reverse proxy, mail, backups
-- [Media servers](docs/media-servers.md): what each server needs
-- [Security](docs/security.md): how Clubarr protects your servers and members
-- [Development](docs/development.md): structure, tests, adding a server type
-- [Roadmap](docs/ROADMAP.md) and the [foundation audit](docs/audit/foundation-audit.md)
+| Guide | Description |
+| --- | --- |
+| [Configuration](docs/configuration.md) | Environment variables, reverse proxy, mail, backups and updates |
+| [Media servers](docs/media-servers.md) | Provider setup, member access and capabilities |
+| [REST API](docs/api.md) | API authentication and endpoints |
+| [Inbound webhooks](docs/inbound-webhooks.md) | Secure provider notifications |
+| [Plugins & SDK](docs/plugins/README.md) | Extensions, themes and translations |
+| [Security](docs/security.md) | Authentication, permissions and privacy |
+| [Development](docs/development.md) | Architecture, coding conventions and tests |
+| [Roadmap](docs/ROADMAP.md) | Development progress and production release goals |
+| [Changelog](CHANGELOG.md) | Features, improvements and fixes |
+
+## Support & contributing
+
+Report bugs and feature requests through [GitHub Issues](https://github.com/Lolles1911/Clubarr-next/issues). Include your Clubarr version, affected provider and relevant steps to reproduce. Remove API keys, passwords and private member data from logs and screenshots.
+
+For vulnerabilities, follow the private reporting process in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[AGPL-3.0-or-later](LICENSE). Clubarr's API calls for Jellyfin, Emby and Plex
-follow those used by [Wizarr](https://github.com/wizarrrr/wizarr) (MIT).
+Clubarr Next is licensed under [AGPL-3.0-or-later](LICENSE). Clubarr's API calls for Jellyfin, Emby and Plex follow those used by [Wizarr](https://github.com/wizarrrr/wizarr) (MIT).
+
+---
+
+<p align="center"><strong>Clubarr Next</strong> · Built for self-hosted media communities.</p>
