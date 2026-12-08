@@ -40,9 +40,9 @@ final class AdminSystemHealthController
     {
         $admin = $request->user();
         abort_unless($admin instanceof User && AdminRole::full($admin), 403);
-        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'host' => ['required', 'string', 'max:255'], 'confirm' => ['accepted']]);
-        if (IntegrationHealth::forgetObserved($data['name'], $data['host'])) {
-            Audit::log('integration.health_forgotten', null, ['name' => $data['name'], 'host' => $data['host']], $admin->id);
+        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'host' => ['required', 'string', 'max:255'], 'endpoint' => ['nullable', 'string', 'max:512'], 'confirm' => ['accepted']]);
+        if (IntegrationHealth::forgetObserved($data['name'], $data['host'], $data['endpoint'] ?? null)) {
+            Audit::log('integration.health_forgotten', null, ['name' => $data['name'], 'host' => $data['host'], 'endpoint' => $data['endpoint'] ?? null], $admin->id);
         }
 
         return redirect()->route('filament.admin.studio.system');
