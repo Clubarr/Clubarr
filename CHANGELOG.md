@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replace the admin dashboard stream preview with a permission-scoped, automatically refreshed collector-based playback widget, measured server coverage, playback details and stale-observation protection.
+
 - Add an editable dashboard widget grid with accessible reordering, responsive half/full widths and reset, preserving existing sections and permission boundaries.
 
 - Redesign the admin dashboard with a responsive recorded-status command overview, larger key figures, grouped operations and analytics, server cards and clearer stream snapshot evidence.

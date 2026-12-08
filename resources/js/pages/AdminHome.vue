@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
 import {
-    Activity, ArrowUpRight, Plug, BellRing, CalendarClock, CircleAlert, CirclePlay, ClipboardList, Database, DatabaseBackup, Info, ListTodo, Megaphone,
+    Activity, ArrowUpRight, Plug, BellRing, CalendarClock, CircleAlert, ClipboardList, Database, DatabaseBackup, Info, ListTodo, Megaphone,
     OctagonAlert, Server, ShieldCheck, Sparkles, Ticket, TrendingUp, UserPlus, Users, UserX,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
@@ -10,6 +10,7 @@ import BarChart from '../components/admin/BarChart.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import DashboardOverview from '../components/admin/DashboardOverview.vue';
 import DashboardWidgetGrid from '../components/admin/DashboardWidgetGrid.vue';
+import DashboardLiveActivity from '../components/admin/DashboardLiveActivity.vue';
 import Panel from '../components/admin/Panel.vue';
 import Skeleton from '../components/admin/Skeleton.vue';
 import Stat from '../components/admin/Stat.vue';
@@ -19,7 +20,7 @@ import { date, number, relative } from '../support/format.js';
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, quickActions: Array,
     memberships: Object, admissions: Object, requests: Object, growth: Object, backups: Object,
-    servers: Array, pluginWidgets: Array, health: Object, attention: Array, jobs: Object, activity: Array, watching: Array, addServer: String, auditUrl: String,
+    servers: Array, pluginWidgets: Array, health: Object, attention: Array, jobs: Object, activity: Array, liveDataUrl: String, liveInterval: Number, addServer: String, auditUrl: String,
 });
 
 const actionIcons = { ticket: Ticket, 'user-plus': UserPlus, megaphone: Megaphone, database: DatabaseBackup, server: Server, activity: Activity };
@@ -50,7 +51,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
             </nav>
         </DashboardOverview>
 
-        <DashboardWidgetGrid :data="{ memberships, admissions, requests, backups, growth, jobs, pluginWidgets, activity }">
+        <DashboardWidgetGrid :data="{ memberships, admissions, requests, backups, growth, jobs, pluginWidgets, activity, servers, liveDataUrl }">
             <template #metrics>
         <section class="dashboard-section" aria-labelledby="dashboard-metrics">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Club performance</span><h2 id="dashboard-metrics">Key figures</h2></div><span>Saved membership and request data</span></div>
@@ -211,18 +212,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
                     <EmptyState v-else :icon="Server" title="No media servers" text="Add a media server to start inviting members." />
                 </Deferred>
             </Panel>
-            <Panel title="Recent stream snapshot" :icon="CirclePlay" description="Up to 8 reported streams; not a complete live count" flush>
-                <Deferred data="watching">
-                    <template #fallback><Skeleton :lines="3" label="Loading streams" /></template>
-                    <ul v-if="watching?.length" class="cx-list">
-                        <li v-for="(stream, index) in watching" :key="index">
-                            <CirclePlay :size="17" aria-hidden="true" />
-                            <div class="cx-list-main"><strong>{{ stream.title }}</strong><span>{{ stream.who }}<template v-if="stream.player"> · {{ stream.player }}</template></span></div>
-                        </li>
-                    </ul>
-                    <EmptyState v-else :icon="CirclePlay" title="No streams reported" text="An empty snapshot does not prove that every server is idle." />
-                </Deferred>
-            </Panel>
+            <DashboardLiveActivity v-if="liveDataUrl" :url="liveDataUrl" :details-url="urls.live" :interval="liveInterval" />
             </div>
         </section>
             </template>
