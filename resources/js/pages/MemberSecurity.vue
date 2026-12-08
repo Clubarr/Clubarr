@@ -1,5 +1,5 @@
 <script setup>
-import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Download, LogOut, MonitorSmartphone } from 'lucide-vue-next';
 import { ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -16,9 +16,19 @@ const page = usePage();
 const reporting = ref(null);
 const ending = ref(null);
 const out = useForm({});
-const report = () => out.post(reporting.value.reportUrl, { preserveScroll: true, onSuccess: () => { reporting.value = null; } });
-const endSession = () => router.post(props.urls.endSession, { id: ending.value.id }, { preserveScroll: true, onSuccess: () => { ending.value = null; } });
-const signOutOthers = () => router.post(props.urls.signOutOthers, {}, { preserveScroll: true });
+const sessionAction = useForm({ id: '' });
+const allOthers = ref(false);
+const report = () => { if (!out.processing && reporting.value) out.post(reporting.value.reportUrl, { preserveScroll: true, onSuccess: () => { reporting.value = null; } }); };
+const endSession = () => {
+    if (sessionAction.processing || !ending.value || ending.value.current) return;
+    sessionAction.id = ending.value.id;
+    sessionAction.post(props.urls.endSession, { preserveScroll: true, onSuccess: () => { ending.value = null; } });
+};
+const others = useForm({});
+const signOutOthers = () => {
+    if (others.processing || !allOthers.value) return;
+    others.post(props.urls.signOutOthers, { preserveScroll: true, onSuccess: () => { allOthers.value = false; } });
+};
 </script>
 
 <template>
@@ -38,11 +48,11 @@ const signOutOthers = () => router.post(props.urls.signOutOthers, {}, { preserve
                     <LogOut :size="20" class="sec-icon" aria-hidden="true" />
                     <div class="mx-list-main"><strong class="mx-truncate">{{ s.agent || t('Unknown browser') }}</strong><span class="mx-muted mx-small">{{ [s.ip, dateTime(s.last)].filter(Boolean).join(' · ') }}</span></div>
                     <MxStatus v-if="s.current" status="info" :label="t('This browser')" />
-                    <button v-else class="mx-btn mx-btn-small sec-btn" type="button" @click="ending = s">{{ t('Sign out') }}<span class="sr-only"> {{ s.agent }}</span></button>
+                    <button v-else class="mx-btn mx-btn-small sec-btn" type="button"  :disabled="others.processing || sessionAction.processing" @click="sessionAction.clearErrors(); ending = s">{{ t('Sign out') }}<span class="sr-only"> {{ s.agent }}</span></button>
                 </li>
             </ul>
             <MxEmpty v-else :icon="LogOut" :title="t('No signed-in browsers.')" />
-            <button v-if="sessions.length > 1" class="mx-btn sec-btn" type="button" @click="signOutOthers"><LogOut :size="16" aria-hidden="true" />{{ t('Sign out everywhere else') }}</button>
+            <button v-if="sessions.length > 1" class="mx-btn sec-btn" type="button"  :disabled="others.processing || sessionAction.processing" @click="allOthers = true"><LogOut :size="16" aria-hidden="true" />{{ t('Sign out everywhere else') }}</button>
         </MxSection>
 
         <MxSection :title="t('Devices on the media servers')" :intro="t('Devices that played something on your accounts. Some servers do not report every detail.')">
@@ -82,13 +92,14 @@ const signOutOthers = () => router.post(props.urls.signOutOthers, {}, { preserve
                 <button class="mx-btn mx-btn-danger" type="submit" form="report-form" :disabled="out.processing">{{ t('Report this device') }}</button>
             </template>
         </MxDialog>
-        <MxDialog :open="!!ending" :title="t('Sign out this browser?')" @close="ending = null">
-            <form id="end-form" @submit.prevent="endSession"><p>{{ ending?.agent }}</p></form>
+        <MxDialog :open="!!ending" :title="t('Sign out this browser?')" @close="!sessionAction.processing && (ending = null)">
+            <form id="end-form" @submit.prevent="endSession"><p>{{ ending?.agent }}</p><p v-if="sessionAction.errors.id" class="mx-error" role="alert">{{ sessionAction.errors.id }}</p></form>
             <template #actions>
                 <button type="button" class="mx-btn" @click="ending = null">{{ t('Cancel') }}</button>
-                <button class="mx-btn mx-btn-danger" type="submit" form="end-form">{{ t('Sign out') }}</button>
+                <button class="mx-btn mx-btn-danger" type="submit" form="end-form" :disabled="sessionAction.processing">{{ t('Sign out') }}</button>
             </template>
         </MxDialog>
+        <MxDialog :open="allOthers" :title="t('Sign out everywhere else')" @close="!others.processing && (allOthers = false)"><p>{{ t('This signs out other Clubarr browsers, not media server apps.') }}</p><template #actions><button type="button" class="mx-btn" :disabled="others.processing" @click="allOthers = false">{{ t('Cancel') }}</button><button type="button" class="mx-btn mx-btn-danger" :disabled="others.processing" @click="signOutOthers">{{ t('Sign out everywhere else') }}</button></template></MxDialog>
     </AppShell>
 </template>
 

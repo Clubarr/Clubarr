@@ -164,6 +164,9 @@ class SiteSettings
         // inviting friends (invitations a month; 0 = off) from a template.
         'invite_welcome' => '',
         'invite_reminder_days' => '3',
+        'portal_home_discovery' => '1',
+        'portal_statistics' => '1',
+        'portal_library_link' => '1',
         'member_invites_per_month' => '0',
         'member_invite_template_id' => '',
         // Members' invitations wait for an admin ('1') or work at once ('0').

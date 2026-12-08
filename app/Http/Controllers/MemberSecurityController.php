@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,7 +47,9 @@ final class MemberSecurityController
 
     public function endSession(Request $request): RedirectResponse
     {
-        SecurityCenter::endWebSession($request->user(), $request->validate(['id' => ['required', 'string', 'size:64']])['id']);
+        if (! SecurityCenter::endWebSession($request->user(), $request->validate(['id' => ['required', 'string', 'size:64']])['id'])) {
+            throw ValidationException::withMessages(['id' => __('That browser session is no longer available.')]);
+        }
 
         return back()->with('success', __('Signed out on that browser.'));
     }

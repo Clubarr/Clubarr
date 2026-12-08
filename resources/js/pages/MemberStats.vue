@@ -9,6 +9,7 @@ import MxEmpty from '../components/member/MxEmpty.vue';
 import MxSection from '../components/member/MxSection.vue';
 import MxSkeleton from '../components/member/MxSkeleton.vue';
 import { t, tc } from '../support/i18n.js';
+import { filterTitles } from '../support/memberPortalV3.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, numbers: Object, available: Boolean,
@@ -17,6 +18,9 @@ const props = defineProps({
 const range = ref('month');
 const switching = ref(false);
 const stats = computed(() => props.numbers?.[range.value]);
+const titleQuery = ref('');
+const visibleTop = computed(() => filterTitles(stats.value?.titles, titleQuery.value));
+const visibleRecent = computed(() => filterTitles(stats.value?.recent, titleQuery.value));
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const month = new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit', timeZone: 'UTC' });
@@ -97,11 +101,12 @@ function changeServer(event) {
                     </div>
                 </MxSection>
 
+                <label class="mx-field"><span>{{ t('Search returned viewing titles') }}</span><input v-model="titleQuery" class="mx-input" type="search" maxlength="100"></label>
                 <div class="mx-grid" style="--mx-col: 22rem">
                     <MxSection :title="t('Most watched')">
-                        <ol v-if="stats.titles.length" class="mx-card mx-list stats-top">
-                            <li v-for="(item, index) in stats.titles" :key="item.title">
-                                <span class="stats-rank" aria-hidden="true">{{ index + 1 }}</span>
+                        <ol v-if="visibleTop.length" class="mx-card mx-list stats-top">
+                            <li v-for="item in visibleTop" :key="item.title">
+                                <span class="stats-rank" aria-hidden="true">{{ stats.titles.indexOf(item) + 1 }}</span>
                                 <div class="mx-list-main">
                                     <strong class="mx-truncate">{{ item.title }}</strong>
                                     <div class="mx-progress" aria-hidden="true"><span :style="{ width: `${Math.max(3, item.hours / topHours * 100)}%` }" /></div>
@@ -109,15 +114,15 @@ function changeServer(event) {
                                 <span class="stats-value">{{ hours(item.hours) }}</span>
                             </li>
                         </ol>
-                        <MxEmpty v-else :icon="Film" :title="t('No titles reported.')" />
+                        <MxEmpty v-else :icon="Film" :title="stats.titles.length ? t('No matching titles') : t('No titles reported.')" />
                     </MxSection>
                     <MxSection :title="t('Recently watched')">
-                        <ul v-if="stats.recent.length" class="mx-card mx-list">
-                            <li v-for="(item, index) in stats.recent" :key="index">
+                        <ul v-if="visibleRecent.length" class="mx-card mx-list">
+                            <li v-for="(item, index) in visibleRecent" :key="index">
                                 <div class="mx-list-main"><strong class="mx-truncate">{{ item.title }}</strong><span class="mx-muted mx-small">{{ [item.date, item.device].filter(Boolean).join(' · ') }}</span></div>
                             </li>
                         </ul>
-                        <MxEmpty v-else :icon="Play" :title="t('No recent titles reported.')" />
+                        <MxEmpty v-else :icon="Play" :title="stats.recent.length ? t('No matching titles') : t('No recent titles reported.')" />
                     </MxSection>
                     <MxSection :title="t('Players and devices')">
                         <ul class="mx-card mx-list">

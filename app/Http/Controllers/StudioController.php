@@ -90,9 +90,9 @@ class StudioController
             'membership' => $membership,
             'onboardingPending' => app(MemberOnboarding::class)->pending($member),
             'warnings' => $dashboard->warnings($member, $serverAccounts, $membership),
-            'stats' => $canWatch && $accounts->contains('status', 'active') ? Inertia::defer(fn () => $dashboard->stats($member), group: 'discover') : null,
-            'fresh' => Inertia::defer(fn () => $dashboard->fresh($member), group: 'discover'),
-            'upcoming' => Inertia::defer(fn () => $dashboard->upcoming($member), group: 'discover'),
+            'stats' => $layout['site']['portal']['statistics'] && $canWatch && $accounts->contains('status', 'active') ? Inertia::defer(fn () => $dashboard->stats($member), group: 'discover') : null,
+            'fresh' => $layout['site']['portal']['discovery'] ? Inertia::defer(fn () => $dashboard->fresh($member), group: 'discover') : [],
+            'upcoming' => $layout['site']['portal']['discovery'] ? Inertia::defer(fn () => $dashboard->upcoming($member), group: 'discover') : [],
             'accounts' => $accounts,
             'requestQuota' => $requestAccess ? [
                 'limit' => $member->request_limit, 'remaining' => $requests->remaining($member),

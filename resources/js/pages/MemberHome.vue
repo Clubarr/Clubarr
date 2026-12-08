@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
 import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Ticket, Wrench } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import HomeRequest from '../components/member/HomeRequest.vue';
@@ -14,6 +14,7 @@ import MxTicket from '../components/member/MxTicket.vue';
 import ServerTile from '../components/member/ServerTile.vue';
 import TitleRail from '../components/member/TitleRail.vue';
 import { mark, t, tc } from '../support/i18n.js';
+import { accountOverview, filterAccounts, portalVisible } from '../support/memberPortalV3.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
@@ -26,6 +27,12 @@ const firstName = computed(() => (props.viewer?.name ?? '').trim().split(/\s+/)[
 const watchable = computed(() => props.accounts.filter(account => account.watch));
 const hasActive = computed(() => props.accounts.some(account => account.status === 'active'));
 const m = computed(() => props.membership);
+const overview = computed(() => accountOverview(props.accounts));
+const serverQuery = ref('');
+const serverState = ref('');
+const shownServers = computed(() => filterAccounts(props.accounts, serverQuery.value, serverState.value));
+const showDiscovery = computed(() => portalVisible(props.site?.portal, 'discovery'));
+const showStatistics = computed(() => portalVisible(props.site?.portal, 'statistics'));
 
 const ticket = computed(() => {
     const state = m.value.state;
@@ -60,20 +67,32 @@ const notices = computed(() => props.warnings.filter(warning => !['expired', 'pa
 
 const quickActions = computed(() => [
     props.requestQuota?.canSubmit ? { key: 'request', label: t('Request a title'), icon: Compass, url: props.urls.requests } : null,
-    hasActive.value && props.urls.find ? { key: 'find', label: t('Where can I watch it?'), icon: Search, url: props.urls.find } : null,
+    hasActive.value && props.urls.find && portalVisible(props.site?.portal, 'library') ? { key: 'find', label: t('Where can I watch it?'), icon: Search, url: props.urls.find } : null,
     { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access },
-    { key: 'stats', label: t('Statistics'), icon: BarChart3, url: props.urls.stats },
+    showStatistics.value && props.urls.stats ? { key: 'stats', label: t('Statistics'), icon: BarChart3, url: props.urls.stats } : null,
     props.urls.inviteFriend ? { key: 'invite', label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
     { key: 'help', label: t('Get help'), icon: CircleHelp, url: props.urls.help },
-].filter(Boolean));
+].filter(action => action?.url));
 
 </script>
 
 <template>
     <AppShell :title="t('Home')" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="mx-head">
-            <div class="mx-head-text">
+        <header class="portal-hero">
+            <div class="portal-hero-content">
+                <span class="portal-eyebrow">{{ site.name }} · {{ t('Member portal') }}</span>
                 <h1>{{ firstName ? t('Welcome back, :name', { name: firstName }) : t('Welcome back') }}</h1>
+                <p>{{ t('Your media, requests and membership in one place.') }}</p>
+                <div class="portal-hero-actions">
+                    <a v-if="watchable.length" class="mx-btn mx-btn-primary" :href="watchable[0].watch" target="_blank" rel="noopener noreferrer"><Play :size="18" aria-hidden="true" />{{ t('Watch on :server', { server: watchable[0].name }) }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                    <Link v-if="requestQuota?.canSubmit && requestQuota.remaining !== 0 && urls.requests" class="mx-btn" :href="urls.requests"><Compass :size="18" aria-hidden="true" />{{ t('Request a title') }}</Link>
+                    <Link class="mx-btn" :href="urls.access">{{ t('My access') }}</Link>
+                </div>
+            </div>
+            <div class="portal-overview" :aria-label="t('Your access at a glance')">
+                <div><strong>{{ overview.total }}</strong><span>{{ t('Linked accounts') }}</span></div>
+                <div><strong>{{ overview.watchable }}</strong><span>{{ t('Ready to watch') }}</span></div>
+                <div><strong>{{ overview.pending }}</strong><span>{{ t('Setup pending') }}</span></div>
             </div>
         </header>
 
@@ -126,22 +145,24 @@ const quickActions = computed(() => [
             <div class="home-main">
                 <MxSection id="servers" :title="t('Your servers')">
                     <template #actions><Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
-                    <div v-if="accounts.length" class="mx-grid" style="--mx-col: 15rem">
-                        <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
+                    <form v-if="accounts.length > 1" class="portal-filters" role="search" @submit.prevent><input v-model="serverQuery" class="mx-input" type="search" maxlength="100" :aria-label="t('Search your servers')" :placeholder="t('Search your servers')"><select v-model="serverState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="active">{{ t('Active') }}</option><option value="pending">{{ t('Pending') }}</option><option value="inactive">{{ t('Inactive') }}</option><option value="unavailable">{{ t('Unavailable') }}</option></select></form>
+                    <div v-if="shownServers.length" class="mx-grid" style="--mx-col: 15rem">
+                        <ServerTile v-for="account in shownServers" :key="account.id" :account="account" />
                     </div>
+                    <MxEmpty v-else-if="accounts.length" :title="t('No matching servers')" />
                     <MxEmpty v-else :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
                         <Link class="mx-btn mx-btn-small" :href="urls.join">{{ t('Enter invitation code') }}</Link>
                     </MxEmpty>
                 </MxSection>
 
-                <Deferred data="fresh">
+                <Deferred v-if="showDiscovery" data="fresh">
                     <template #fallback><MxSkeleton :posters="6" :label="t('Loading new titles…')" /></template>
                     <MxSection v-if="fresh?.length" id="fresh" :title="t('New on your servers')">
                         <TitleRail :items="fresh.map(item => ({ ...item, detail: item.server }))" :label="t('New on your servers')" />
                     </MxSection>
                 </Deferred>
 
-                <Deferred data="upcoming">
+                <Deferred v-if="showDiscovery" data="upcoming">
                     <template #fallback><span /></template>
                     <MxSection v-if="upcoming?.length" id="upcoming" :title="t('Coming soon')" :intro="t('Expected on the servers in the next two weeks.')">
                         <TitleRail :items="upcoming.map(item => ({ ...item, detail: `${item.date} · ${item.detail}`.replace(/ · $/, '') }))" :label="t('Coming soon')" />
@@ -167,7 +188,7 @@ const quickActions = computed(() => [
                     <Link v-if="requestQuota.canSubmit && requestQuota.remaining !== 0" class="mx-btn mx-btn-primary" :href="urls.requests">{{ t('Request a title') }}</Link>
                 </section>
 
-                <section v-if="stats !== null && hasActive" class="mx-card home-card" aria-labelledby="home-stats">
+                <section v-if="showStatistics && stats !== null && hasActive" class="mx-card home-card" aria-labelledby="home-stats">
                     <div class="mx-section-head">
                         <h2 id="home-stats">{{ t('Your month') }}</h2>
                         <Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.stats">{{ t('Statistics') }}</Link>
@@ -198,6 +219,22 @@ const quickActions = computed(() => [
 </template>
 
 <style scoped>
+.portal-hero { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; gap: clamp(1.25rem, 3vw, 2.5rem); padding: clamp(1.25rem, 4vw, 3rem); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: linear-gradient(120deg, var(--mx-surface) 10%, color-mix(in srgb, var(--mx-accent-text) 9%, var(--mx-surface)) 100%); }
+.portal-hero::before { content: ''; pointer-events: none; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at 90% 5%, color-mix(in srgb, var(--mx-accent-text) 15%, transparent), transparent 60%); }
+.portal-hero-content { min-width: 0; display: grid; gap: .75rem; align-content: start; }
+.portal-eyebrow { font-size: .75rem; letter-spacing: .12em; font-weight: 700; text-transform: uppercase; color: var(--mx-accent-text); overflow-wrap: anywhere; }
+.portal-hero h1 { font-size: clamp(1.9rem, 4.5vw, 3.5rem); line-height: 1.1; letter-spacing: -.035em; margin: 0; overflow-wrap: anywhere; color: var(--mx-text); }
+.portal-hero p { color: var(--mx-text); margin: 0; max-width: 42ch; }
+.portal-hero-actions, .portal-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.portal-hero-actions .mx-btn { min-height: 2.75rem; white-space: normal; }
+.portal-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.portal-overview > div { background: var(--mx-surface); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); padding: .8rem .65rem; display: grid; gap: .25rem; min-width: 0; }
+.portal-overview strong { font-size: clamp(1.4rem, 3vw, 2.15rem); font-variant-numeric: tabular-nums; color: var(--mx-text); }
+.portal-overview span { font-size: .78rem; color: var(--mx-text); overflow-wrap: anywhere; }
+.portal-filters .mx-input { min-width: 0; flex: 1 1 10rem; }
+@media (max-width: 860px) { .portal-hero { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) { .home-action { transition: transform 160ms ease, border-color 160ms ease; } .home-action:hover { transform: translateY(-2px); } }
+:global([data-theme-motion="off"]) .home-action { transition: none; transform: none; }
 .home-top { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: stretch; }
 .home-actions { display: grid; gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
 .home-action { display: flex; align-items: center; gap: .7rem; min-height: 3.25rem; padding: .6rem .9rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); color: var(--mx-text); font-weight: 600; font-size: .9375rem; text-decoration: none; }
