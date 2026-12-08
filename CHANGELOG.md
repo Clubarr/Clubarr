@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Invitation Builder V2: quick creation from saved templates, four-step guided setup, link and member access presets, restricted-library validation, explicit recipient draft and complete access review. Preserve existing create endpoint, link sharing and redemption.
+
 - Refresh admin Invitations with a responsive Control Center, separate approval/activation/stalled filters, dedicated template/redeemed views, and compact recorded delivery, visit, redemption and server-account activity. Retain the existing builder, link actions and access rules.
 
 - Improve Integration Control Center mobile layout with compact status grid, wrapping connection cards, expandable diagnostics and separate failed/stale observations. Add full-admin inbound webhook management with encrypted secret rotation, explicit disable and environment compatibility, plus recent processed events from the audit log.

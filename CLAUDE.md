@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Invitation Builder V2 (phase 2): four-step admin draft flow, quick create from usable templates, explicit library guardrails, normalized existing POST payload, escaped recipient/access review. Never convert empty restricted libraries to all libraries, preserve zero requests, keep backend validation and actual join unchanged. Phase 1 merged (#46 CI #412 6/6). See docs/plans/invitation-engine-v2.md; CI/mobile verification pending.
+
 - Invitation Engine V2 is a separate six-slice follow-up. Phase 1 Control Center from b00c391: use real recorded visits/redemptions and current server-account counts, never infer completed people from a shared link. Activation filter includes existing pending access on withdrawn links; withdrawal does not revoke member access. Keep existing secret reveal POST and permissions, no new provisioning or redemption changes. See docs/plans/invitation-engine-v2.md; CI/mobile verification pending.
 
 - Control Center V2: mobile layout uses bounded wrapping cards, 2×2 metrics and collapsible diagnostics; stale observations are not failures. Full admins can manage inbound webhooks through encrypted SiteSettings, preserving environment defaults; explicit disabled overrides environment. Never expose saved tokens or raw payloads. Recent processed events reuse audit history. See integration-engine-progress; CI/browser verification pending.

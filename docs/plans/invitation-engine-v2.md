@@ -20,11 +20,33 @@ provisioning. Merge and release remain separate owner approvals.
 - [x] No changes to code reveal/rotation, bulk, builder, template creation,
   onboarding or permissions. No new remote calls, migrations or dependencies.
 - [x] Four feature and three JS regression cases authored first.
-- [ ] CI and practical browser/mobile test. Local full RED/GREEN unavailable.
+- [x] PR #46 CI #412 passed 6/6; merged ebcc936.
+- [ ] Practical browser/mobile test. Local full RED/GREEN unavailable.
+
+## 2. Invitation Builder V2
+
+Base ebcc936, branch feature/invitation-builder-v2. Owner requested next phase.
+
+- [x] Four steps: access, rules, personalize, review. Backward step navigation,
+  focus management, mobile layout and separate link/member access presets.
+- [x] Quick create from up to four usable existing templates; preserve template
+  redemption limits (single vs shared), server/library selections and rules.
+- [x] Validate restricted library selection and numeric rules again at final
+  submit. Do not silently interpret an empty restricted selection as all access.
+  Server-side validation remains authoritative; unchanged POST contract.
+- [x] Escaped recipient draft preview and full access review, including groups,
+  stream limits, onboarding guide, requests and delivery. Preview is not an
+  exact rendered member join page and creates no actual invitation.
+- [x] Strip hidden template delivery, expiry and unavailable request values from
+  submission. Preserve zero quota. Existing post-create copy/share/QR remains.
+- [x] Five JS regression cases authored first (including SSR preview).
+- [ ] CI and actual mobile/browser verification. Local full RED/GREEN unavailable.
+- No changes to provisioning, redemption, API, database or dependencies.
+  Template design customization, actual member UI and template management
+  remain subsequent phases.
 
 ## Next slices
 
-2. Invitation Builder V2: simpler guided setup and safe review/preview.
 3. Invitation Templates V2: discoverability, reuse and configuration.
 4. Join & Onboarding V2: recipient UX, mobile, translations, provider-specific
    next steps. Never expose invitation or provider secrets.
