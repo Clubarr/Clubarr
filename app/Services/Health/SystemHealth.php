@@ -3,9 +3,9 @@
 namespace App\Services\Health;
 
 use App\Jobs\QueueNames;
-use App\Services\Jobs\QueueCounts;
 use App\Models\MediaServer;
 use App\Services\Backups;
+use App\Services\Jobs\QueueCounts;
 use App\Services\SiteSettings;
 use App\Services\UpdateCheck;
 use Illuminate\Database\Migrations\Migrator;

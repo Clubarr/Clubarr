@@ -91,6 +91,7 @@ class JobsTest extends TestCase
 
     public function test_queue_overview_aggregates_ready_delayed_and_reserved_jobs_in_one_query(): void
     {
+        $this->travelTo(now()->startOfSecond());
         $now = now()->getTimestamp();
         DB::table('jobs')->insert([
             ['queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => $now - 60, 'created_at' => $now - 60],
