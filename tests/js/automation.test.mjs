@@ -44,3 +44,21 @@ test('an approval run offers approve all and stop all', async () => {
     assert.match(html, /Stop all/);
     assert.doesNotMatch(html, /Try again/);
 });
+
+test('monitoring counts terminal, waiting and unvisited steps separately', async () => {
+    const { summarizeSteps, filterSteps } = await import('../../resources/js/support/automationMonitoring.js');
+    const steps = [{id:'a', status:'succeeded'}, {id:'b', status:'preview'}, {id:'c', status:'retrying', error:'Network'}, {id:'d', status:'not_reached'}, {id:'e', status:'failed'}, {id:'f', status:'skipped'}];
+    assert.deepEqual(summarizeSteps(steps), { total:6, done:2, failed:1, pending:1, skipped:1, notReached:1, other:0 });
+    assert.deepEqual(filterSteps(steps, 'attention').map(s => s.id), ['c','e']);
+    assert.deepEqual(filterSteps(steps, 'reached').map(s => s.id), ['a','b','c','e','f']);
+    assert.equal(summarizeSteps([{status:'unexpected'}]).other, 1);
+    assert.deepEqual(filterSteps(steps, 'all'), steps);
+});
+test('wall clock durations require real timestamps and never invent a start', async () => {
+    const { elapsedSeconds } = await import('../../resources/js/support/automationMonitoring.js');
+    const start = '2026-12-08T10:00:00Z';
+    assert.equal(elapsedSeconds(start, '2026-12-08T10:01:05Z'), 65);
+    assert.equal(elapsedSeconds(null, '2026-12-08T10:01:05Z'), null);
+    assert.equal(elapsedSeconds(start, '2026-12-08T09:00:00Z'), null);
+    assert.equal(elapsedSeconds(start, 'bad'), null);
+});
