@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Analytics\ActivityCollector;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\Ticket;
@@ -9,7 +10,6 @@ use App\Models\User;
 use App\Plugins\Widgets;
 use App\Services\Admin\Dashboard;
 use App\Services\Health\SystemHealth;
-use App\Services\Watching;
 use App\Support\AdminRole;
 use App\Support\Permission;
 use App\Support\StudioLayout;
@@ -42,7 +42,8 @@ final class AdminDashboardController
             'jobs' => $system ? Inertia::defer(fn () => $dashboard->jobs(), 'health') : null,
             'activity' => Inertia::defer(fn () => $dashboard->activity(), 'activity'),
             'pluginWidgets' => Inertia::defer(fn () => app(Widgets::class)->forAdmin($admin), 'plugins'),
-            'watching' => Inertia::defer(fn () => array_slice(app(Watching::class)->everyoneNow(), 0, 8), 'activity'),
+            'liveDataUrl' => $dashboard->can(Permission::STATISTICS_LIVE) ? route('filament.admin.studio.analytics.live.data') : null,
+            'liveInterval' => ActivityCollector::interval(),
             'addServer' => $dashboard->can(Permission::SERVERS) && ! MediaServer::exists() ? route('filament.admin.studio.servers.new') : null,
             'auditUrl' => AdminRole::can($admin, Permission::AUDIT) ? route('filament.admin.studio.audit') : null,
         ]);
