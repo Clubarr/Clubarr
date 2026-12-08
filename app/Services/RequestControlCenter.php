@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\MediaRequest;
 use App\Models\User;
 use App\Support\AdminRole;
@@ -93,6 +94,46 @@ final class RequestControlCenter
         ];
     }
 
+    /** @return array<string, mixed> */
+    public function detail(User $admin, MediaRequest $entry): array
+    {
+        $direct = $entry->arr_title_id !== null;
+        $canViewMembers = AdminRole::can($admin, Permission::MEMBERS_VIEW);
+        $audit = null;
+        if (AdminRole::can($admin, Permission::AUDIT)) {
+            $audit = AuditLog::query()->where('subject_type', $entry->getMorphClass())->where('subject_id', $entry->id)
+                ->whereIn('action', ['request.queued', 'request.quota_returned', 'request.retry_scheduled'])
+                ->latest('id')->limit(30)->get()->map(fn (AuditLog $log) => [
+                    'action' => $log->action, 'at' => $log->created_at->toIso8601String(),
+                ])->all();
+        }
+
+        return [
+            'summary' => $this->row($admin, $entry, $canViewMembers),
+            'requestedEpisodes' => $direct ? $entry->episode_numbers : null,
+            'importedEpisodes' => $direct ? $entry->imported_episodes : null,
+            'playableEpisodes' => $direct ? $entry->playable_episodes : null,
+            'fulfilled' => $direct ? $entry->fulfilled_units : null,
+            'readyAt' => $direct ? $entry->ready_at?->toIso8601String() : null,
+            'deadline' => $direct ? $entry->expires_at?->toIso8601String() : null,
+            'nextCheck' => $direct ? $entry->next_check_at?->toIso8601String() : null,
+            'error' => ! $direct || $entry->last_error === null ? null : match ($entry->last_error) {
+                'send' => __('Arr could not accept this request.'),
+                'check' => __('Clubarr could not read import progress from Arr.'),
+                default => __('An unclassified request error was recorded.'),
+            },
+            'retryUrl' => self::canRetry($entry) ? route('filament.admin.studio.requests.queue.retry', $entry) : null,
+            'audit' => $audit,
+            'backUrl' => route('filament.admin.studio.requests.queue'),
+        ];
+    }
+
+    public static function canRetry(MediaRequest $entry): bool
+    {
+        return $entry->arr_title_id !== null && $entry->last_error !== null
+            && in_array($entry->status, MediaRequest::ACTIVE, true) && $entry->expires_at?->isFuture() === true;
+    }
+
     /**
      * @param  Builder<MediaRequest>  $query
      * @return Builder<MediaRequest>
@@ -119,6 +160,7 @@ final class RequestControlCenter
 
         return [
             'id' => $entry->id, 'title' => $entry->title, 'type' => $entry->type,
+            'detailUrl' => route('filament.admin.studio.requests.queue.detail', $entry),
             'source' => ! $direct ? 'seerr' : match ($entry->type) {
                 'movie' => 'radarr', 'tv' => 'sonarr', default => 'unknown',
             },

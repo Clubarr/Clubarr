@@ -305,6 +305,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
                 ->whereIn('provider', ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'])->middleware('throttle:20,1')->name('studio.integrations.save');
             Route::get('/request-settings', [StudioConnectionsController::class, 'requestSettings'])->name('studio.requests.settings');
             Route::get('/request-queue', [AdminRequestQueueController::class, 'show'])->name('studio.requests.queue');
+            Route::get('/request-queue/{mediaRequest}', [AdminRequestQueueController::class, 'detail'])->whereNumber('mediaRequest')->name('studio.requests.queue.detail');
             Route::get('/request-queue/{server}/{type}', [AdminRequestQueueController::class, 'issues'])->whereIn('type', ['movie', 'tv'])
                 ->middleware('throttle:20,1,admin-request-queue')->name('studio.requests.queue.issues');
             Route::post('/request-queue/{server}/{type}', [AdminRequestQueueController::class, 'refresh'])->whereIn('type', ['movie', 'tv'])

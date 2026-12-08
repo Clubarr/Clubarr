@@ -38,18 +38,25 @@ final class AdminRequestQueueController
             ->latest('id')->paginate(20)->withQueryString()->through(fn (MediaRequest $entry) => [
                 'id' => $entry->id, 'title' => $entry->title, 'server' => $entry->server_name, 'status' => $entry->status,
                 'deadline' => $entry->expires_at?->translatedFormat('j M Y, H:i'), 'refund' => $entry->refunded_units,
-                'nextRetry' => $entry->last_error !== null && in_array($entry->status, MediaRequest::ACTIVE, true)
-                    && $entry->expires_at?->isFuture() ? $entry->next_check_at?->translatedFormat('j M Y, H:i') : null,
+                'nextRetry' => RequestControlCenter::canRetry($entry) ? $entry->next_check_at?->translatedFormat('j M Y, H:i') : null,
                 'error' => match ($entry->last_error) {
                     'send' => __('Arr could not accept this request.'),
                     'check' => __('Clubarr could not read import progress from Arr.'),
                     default => $entry->status === 'expired' ? __('The deadline passed before everything was imported.') : __('The destination or access was unavailable.'),
                 },
-                'retryUrl' => $entry->last_error !== null && in_array($entry->status, MediaRequest::ACTIVE, true)
-                    && $entry->expires_at?->isFuture() ? route('filament.admin.studio.requests.queue.retry', $entry) : null,
+                'retryUrl' => RequestControlCenter::canRetry($entry) ? route('filament.admin.studio.requests.queue.retry', $entry) : null,
             ]);
 
         return Inertia::render('AdminRequestQueue', StudioLayout::for($admin, 'request-queue') + compact('destinations', 'recent') + ['center' => $center->for($admin, $request)]);
+    }
+
+    public function detail(Request $request, MediaRequest $mediaRequest, RequestControlCenter $center): Response
+    {
+        /** @var User $admin */
+        $admin = $request->user();
+        abort_unless(AdminRole::can($admin, Permission::REQUESTS), 403);
+
+        return Inertia::render('AdminRequestDetail', StudioLayout::for($admin, 'request-queue') + ['detail' => $center->detail($admin, $mediaRequest)]);
     }
 
     public function issues(MediaServer $server, string $type): JsonResponse
