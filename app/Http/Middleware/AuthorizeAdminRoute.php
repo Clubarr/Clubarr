@@ -29,6 +29,7 @@ final class AuthorizeAdminRoute
     /** @var array<string, string> exact names first; "prefix.*" covers prefix and everything under it */
     public const MAP = [
         'overview' => self::ANY,
+        'dashboard.preferences' => self::ANY,
         'navigation' => self::ANY,
         'navigation.preferences' => self::ANY,
         'management' => self::ANY,
