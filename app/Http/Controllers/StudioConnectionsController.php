@@ -35,10 +35,10 @@ class StudioConnectionsController
 
         return Inertia::render('IntegrationSettings', StudioLayout::for($admin, 'integrations') + [
             'connections' => collect(IntegrationProvider::globalApiOptions())->map(fn ($name, $id) => [
-                    'id' => $id, 'name' => $name, 'url' => (string) $settings->get($id.'_url'),
-                    'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),
-                    'saveUrl' => route('filament.admin.studio.integrations.save', ['provider' => $id]),
-                ])->values(),
+                'id' => $id, 'name' => $name, 'url' => (string) $settings->get($id.'_url'),
+                'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),
+                'saveUrl' => route('filament.admin.studio.integrations.save', ['provider' => $id]),
+            ])->values(),
             'discordUrl' => route('filament.admin.studio.discord'),
             'selected' => $request->string('provider')->value(),
         ]);
