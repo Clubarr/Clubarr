@@ -74,6 +74,7 @@ final class MediaServerOverview
     private static function query(): Builder
     {
         $latest = ServerCheck::query()->whereColumn('media_server_id', 'media_servers.id')->latest('checked_at')->orderByDesc('id')->limit(1);
+
         return MediaServer::query()->withCount([
             'libraries',
             'accounts as active_accounts_count' => fn ($q) => $q->where('status', AccountStatus::Active),
@@ -86,7 +87,7 @@ final class MediaServerOverview
     }
 
     /** @param array{at: string|null, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>} $snapshot */
-    public static function fresh(array $snapshot): bool
+    private static function fresh(array $snapshot): bool
     {
         $timestamp = is_string($snapshot['at']) ? strtotime($snapshot['at']) : false;
 
