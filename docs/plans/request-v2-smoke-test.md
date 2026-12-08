@@ -1,6 +1,6 @@
 # Request Engine V2 — release verification
 
-This is a release checklist, not a record of completed live tests. The seven merged slices passed their six-job PR gates; phase 8 must pass its own gate and the exact main release commit must be verified before tagging. Use disposable test accounts and authorized test media. Do not exercise production mutations just to test a release.
+This is a release checklist, not a record of completed live tests. All eight merged slices passed their six-job PR gates (phase 8 PR #67, CI #631, merge c996b00); the exact main release commit must be verified before tagging. Use disposable test accounts and authorized test media. Do not exercise production mutations just to test a release.
 
 ## Automated coverage
 
@@ -35,7 +35,7 @@ Required CI: PHP 8.3 and 8.4 (including Pint, Vue and JS checks as configured), 
 
 ## Release gate
 
-- [ ] Phase 8 PR CI passes all six jobs and owner approves merge.
+- [x] Phase 8 PR CI passes all six jobs and owner approves merge (PR #67, CI #631).
 - [ ] Latest intended main commit passes CI; review Unreleased changelog and outstanding live checks.
 - [ ] Owner approves new beta tag. Never move an existing published tag.
 - [ ] Release workflow completes; verify amd64/arm64 manifest, release tag and build version.
