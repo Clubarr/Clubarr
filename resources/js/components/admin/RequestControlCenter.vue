@@ -69,6 +69,17 @@ function selectStatus(status) {
                 <template v-if="center.links.analytics" #footer><Link :href="center.links.analytics" class="cx-btn">Request analytics</Link></template>
             </Panel>
         </div>
+        <Panel v-if="center.policy" title="Request policies" description="Current configuration, not the policy used when historical requests were submitted.">
+            <dl class="rc-quota">
+                <div><dt>Request provider</dt><dd>{{ center.policy.provider === 'seerr' ? 'Seerr' : 'Radarr / Sonarr' }}</dd></div>
+                <div><dt>Configuration</dt><dd>{{ center.policy.configured ? 'Configured (not a live connection check)' : 'Not configured' }}</dd></div>
+                <div><dt>Quota window</dt><dd>Rolling {{ center.policy.windowDays }} days</dd></div>
+                <div><dt>Request units</dt><dd>{{ center.policy.provider === 'seerr' ? 'One per title' : 'One per film or selected missing episode' }}</dd></div>
+            </dl>
+            <p class="cx-hint">Group defaults use the most generous rule unless an individual override is set. Community wishes do not consume member quota.</p>
+            <p class="cx-hint">{{ center.policy.provider === 'seerr' ? 'Seerr controls external approval; Clubarr does not verify its approval rules here.' : 'Direct requests use the existing access, availability and quota checks; no separate manual approval workflow is configured here.' }}</p>
+            <template v-if="center.links.settings" #footer><Link :href="center.links.settings" class="cx-btn">Manage request settings</Link></template>
+        </Panel>
         <Panel title="All requests" :description="number(center.records.total) + ' matching records'">
             <form class="rc-filters" @submit.prevent="apply">
                 <label class="cx-field">Search titles<input v-model="filters.search" type="search" maxlength="100" placeholder="Film or series"></label>
