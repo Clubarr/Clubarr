@@ -262,13 +262,26 @@ class StudioController
         $status = $this->invitationStatus($request);
         $stalled = app(InvitationProgress::class)->stalledInvitationIds();
         $liveLinks = Invitation::query()->where('is_template', false)->whereNull('revoked_at');
+        // Withdrawal prevents new redemptions; existing members may still need activation.
+        $activation = Invitation::query()->where('is_template', false)->whereHas('accounts', fn ($accounts) => $accounts
+            ->where('status', AccountStatus::Pending->value)
+            ->whereHas('mediaServer', fn ($server) => $server->where('is_enabled', true))
+            ->whereHas('user', fn ($user) => $user->whereNull('disabled_at')
+                ->where(fn ($query) => $query->whereNull('access_expires_at')->orWhere('access_expires_at', '>', now())))
+            ->whereExists(fn ($pivot) => $pivot->selectRaw('1')->from('invitation_media_server')
+                ->whereColumn('invitation_media_server.invitation_id', 'server_accounts.invitation_id')
+                ->whereColumn('invitation_media_server.media_server_id', 'server_accounts.media_server_id')));
         $invitations = Invitation::query()->with(['mediaServers', 'accounts.user:id,name,disabled_at,access_expires_at', 'creator:id,name'])
+            ->withCount(['progress as recorded_visits_count' => fn ($query) => $query->whereNotNull('opened_at'),
+                'progress as recorded_joins_count' => fn ($query) => $query->whereNotNull('account_at')])
             ->withMax('discordDeliveries', 'created_at')->where('is_template', $status === 'templates')->latest('id');
         match ($status) {
             'open' => $invitations->usable(),
             'awaiting' => $invitations->where('awaiting_approval', true)->whereNull('revoked_at'),
             'withdrawn' => $invitations->whereNotNull('revoked_at'),
             'stuck' => $invitations->whereNull('revoked_at')->whereIn('id', $stalled),
+            'activation' => $invitations->whereIn('id', (clone $activation)->select('invitations.id')),
+            'redeemed' => $invitations->where('uses', '>', 0),
             'expired' => $invitations->whereNull('revoked_at')->where('awaiting_approval', false)->where('expires_at', '<=', now()),
             'used' => $invitations->whereNull('revoked_at')->where('awaiting_approval', false)
                 ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
@@ -290,6 +303,8 @@ class StudioController
                 'awaiting' => (clone $liveLinks)->where('awaiting_approval', true)->count(),
                 'stuck' => (clone $liveLinks)->whereIn('id', $stalled)->count(),
                 'templates' => Invitation::query()->where('is_template', true)->count(),
+                'activation' => $activation->count(),
+                'redeemed' => Invitation::query()->where('is_template', false)->where('uses', '>', 0)->count(),
             ],
             'invitations' => $invitations->paginate(15)->withQueryString()->through($this->invitationRow(...)),
             'requestsEnabled' => app(MediaRequests::class)->configured(),
@@ -357,6 +372,8 @@ class StudioController
             'uses' => $invite->uses, 'limit' => $invite->max_uses, 'template' => $invite->is_template,
             'accessDays' => $invite->access_days, 'canRequest' => $invite->seerr_access,
             'delivery' => $invite->deliverySummary(),
+            'recordedVisits' => (int) $invite->getAttribute('recorded_visits_count'),
+            'recordedJoins' => (int) $invite->getAttribute('recorded_joins_count'),
             'activeAccounts' => $available->where('status', AccountStatus::Active)->count(),
             'waitingAccounts' => $available->where('status', AccountStatus::Pending)->count(),
             'problem' => $problem, 'state' => $state,
@@ -525,7 +542,7 @@ class StudioController
     {
         $status = $request->input('status');
 
-        return in_array($status, ['open', 'awaiting', 'withdrawn', 'templates', 'stuck', 'expired', 'used'], true) ? $status : '';
+        return in_array($status, ['open', 'awaiting', 'withdrawn', 'templates', 'stuck', 'expired', 'used', 'activation', 'redeemed'], true) ? $status : '';
     }
 
     private function serverState(MediaServer $server): string

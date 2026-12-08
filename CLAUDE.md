@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Invitation Engine V2 is a separate six-slice follow-up. Phase 1 Control Center from b00c391: use real recorded visits/redemptions and current server-account counts, never infer completed people from a shared link. Activation filter includes existing pending access on withdrawn links; withdrawal does not revoke member access. Keep existing secret reveal POST and permissions, no new provisioning or redemption changes. See docs/plans/invitation-engine-v2.md; CI/mobile verification pending.
+
 - Control Center V2: mobile layout uses bounded wrapping cards, 2×2 metrics and collapsible diagnostics; stale observations are not failures. Full admins can manage inbound webhooks through encrypted SiteSettings, preserving environment defaults; explicit disabled overrides environment. Never expose saved tokens or raw payloads. Recent processed events reuse audit history. See integration-engine-progress; CI/browser verification pending.
 
 - Release version fix: owner reported UI still showing 0.35.0-beta. Docker previously set only the OCI version label, not Laravel config. Release images now stamp /app/.build-version (not /config); CI compares booted config to a distinct build tag and checks it after restart. The published v0.40.0-beta tag targets feature/member-navigation-settings at b02c71b, not current main, so it lacks Integration Engine. Do not move the published tag; publish v0.40.1-beta from the verified main commit after green CI and verify the image build. No data reset needed.

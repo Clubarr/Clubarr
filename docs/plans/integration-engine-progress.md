@@ -91,7 +91,7 @@ Owner reported horizontal overflow in the deployed integration cards and request
 - Responsive two-column stat grid, bounded cards and wrapping long endpoint/status text; compact summaries with expandable diagnostics; explanatory disclosure. Separate failed calls from stale/unobserved status. No global layout overrides.
 - Full-admin-only inbound webhook tab: environment compatibility (default), encrypted managed secret/rotation, explicit disable even with environment token. No secret in Inertia props or audit metadata; existing token field is excluded from session flash. Existing auth, allowlist, queue and polling remain unchanged. Configuration is per provider, not per instance.
 - Recent 30 processed inbound events from existing audit log. No raw payload or delivery/rejection/test log, no time series. UI status refresh remains cached, not a remote ping.
-- Five backend feature tests and two JS cases authored before code. CI and real mobile/browser verification pending. No new dependency or migration.
+- Five backend feature tests and two JS cases authored before code. PR #45 CI #408 passed 6/6 and merged b00c391. Real mobile/browser verification pending. No new dependency or migration.
 
 ## Remaining work
 
