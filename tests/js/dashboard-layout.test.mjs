@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dashboardWidgets, normalizeLayout, moveWidget, resizeWidget, visibleWidgets } from '../../resources/js/support/dashboardLayout.js';
+import { dashboardWidgets, normalizeLayout, moveWidget, resizeWidget, visibleWidgets, setWidgetHidden } from '../../resources/js/support/dashboardLayout.js';
 
 test('layout keeps known widgets once and restores omitted defaults', () => {
     const layout = normalizeLayout([{ id: 'media', size: 'half' }, { id: 'media', size: 'wide' }, { id: 'unknown', size: 'half' }, { id: 'metrics', size: 'bad' }]);
@@ -40,4 +40,15 @@ test('media widget is hidden when server and live playback permissions are both 
     const layout = normalizeLayout(null);
     assert.ok(!visibleWidgets(layout, { servers: null, liveDataUrl: null }).some(item => item.id === 'media'));
     assert.ok(visibleWidgets(layout, { servers: null, liveDataUrl: '/admin/analytics/live/data' }).some(item => item.id === 'media'));
+});
+
+test('personal visibility preserves order and protects the operations widget', () => {
+    const initial = normalizeLayout([{ id: 'media', size: 'half', hidden: true }, { id: 'operations', size: 'wide', hidden: true }]);
+    assert.equal(initial[0].hidden, true);
+    assert.equal(initial[1].hidden, false);
+    assert.equal(setWidgetHidden(initial, 'media', false)[0].hidden, false);
+    assert.equal(setWidgetHidden(initial, 'operations', true)[1].hidden, false);
+    assert.ok(!visibleWidgets(initial, {}).some(item => item.id === 'media'));
+    assert.ok(visibleWidgets(initial, {}, true).some(item => item.id === 'media'));
+    assert.ok(!visibleWidgets(initial, { servers: null, liveDataUrl: null }, true).some(item => item.id === 'media'));
 });

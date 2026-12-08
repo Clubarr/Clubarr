@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import StatusBadge from './StatusBadge.vue';
 import { number, relative } from '../../support/format.js';
 
-const props = defineProps({ name: String, attention: Array, health: Object, servers: Array });
+const props = defineProps({ name: String, attention: Array, health: Object, servers: Array, mediaHidden: Boolean });
 const counts = computed(() => (props.attention ?? []).reduce((result, item) => {
     result[item.level] = (result[item.level] ?? 0) + 1;
     return result;
@@ -42,13 +42,13 @@ const levels = ['critical', 'warning', 'task', 'info'];
                     <template v-else-if="health"><StatusBadge :status="health.status" /><span class="summary-detail">Checked {{ relative(health.checked_at) }}</span></template>
                 </div>
             </a>
-            <a v-if="servers !== null" href="#dashboard-servers" class="summary-tile">
+            <a v-if="servers !== null" :href="mediaHidden ? '#dashboard-widget-editor' : '#dashboard-servers'" class="summary-tile">
                 <span class="summary-icon"><Server :size="20" aria-hidden="true" /></span>
                 <div><span class="summary-label">Media servers</span>
                     <strong v-if="servers === undefined">Loading server status</strong>
                     <strong v-else-if="!servers.length">No configured servers</strong>
                     <strong v-else>{{ healthy }} of {{ servers.length }} healthy</strong>
-                    <span v-if="servers?.length" class="summary-detail">From recorded health checks</span>
+                    <span v-if="servers?.length" class="summary-detail">From recorded health checks<template v-if="mediaHidden"> · widget hidden; edit layout to show</template></span>
                 </div>
             </a>
         </div>

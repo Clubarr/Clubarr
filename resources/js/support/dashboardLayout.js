@@ -18,18 +18,18 @@ export function normalizeLayout(layout) {
         const widget = byId.get(item?.id);
         if (!widget || seen.has(widget.id)) continue;
         seen.add(widget.id);
-        result.push({ id: widget.id, size: sizes.has(item.size) ? item.size : widget.size });
+        result.push({ id: widget.id, size: sizes.has(item.size) ? item.size : widget.size, hidden: widget.id !== 'operations' && item.hidden === true });
     }
     for (const widget of dashboardWidgets) {
-        if (!seen.has(widget.id)) result.push({ id: widget.id, size: widget.size });
+        if (!seen.has(widget.id)) result.push({ id: widget.id, size: widget.size, hidden: false });
     }
     return result;
 }
 
-export function visibleWidgets(layout, data) {
+export function visibleWidgets(layout, data, includeHidden = false) {
     return normalizeLayout(layout).filter(item => {
         const fields = byId.get(item.id).fields;
-        return fields.length === 0 || fields.some(field => data[field] !== null);
+        return (includeHidden || !item.hidden) && (fields.length === 0 || fields.some(field => data[field] !== null));
     });
 }
 
@@ -47,4 +47,8 @@ export function moveWidget(layout, id, direction, eligibleIds = null) {
 
 export function resizeWidget(layout, id, size) {
     return normalizeLayout(layout).map(item => item.id === id && sizes.has(size) ? { ...item, size } : item);
+}
+
+export function setWidgetHidden(layout, id, hidden) {
+    return normalizeLayout(layout).map(item => item.id === id && id !== 'operations' ? { ...item, hidden: hidden === true } : item);
 }

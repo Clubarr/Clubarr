@@ -4,7 +4,7 @@ import {
     Activity, ArrowUpRight, Plug, CalendarClock, ClipboardList, Database, DatabaseBackup, ListTodo, Megaphone,
     Server, Sparkles, Ticket, TrendingUp, UserPlus, Users, UserX,
 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import DashboardTrend from '../components/admin/DashboardTrend.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -19,11 +19,14 @@ import StatusBadge from '../components/admin/StatusBadge.vue';
 import { date, number, relative } from '../support/format.js';
 
 const props = defineProps({
+    dashboardLayout: Array, dashboardPreferencesUrl: String,
     site: Object, viewer: Object, urls: Object, current: String, quickActions: Array,
     memberships: Object, admissions: Object, requests: Object, growth: Object, backups: Object,
     servers: Array, pluginWidgets: Array, health: Object, attention: Array, jobs: Object, activity: Array, liveDataUrl: String, liveInterval: Number, addServer: String, auditUrl: String,
 });
 
+const activeLayout = ref(props.dashboardLayout ?? []);
+const mediaHidden = computed(() => activeLayout.value.some(item => item.id === 'media' && item.hidden));
 const actionIcons = { ticket: Ticket, 'user-plus': UserPlus, megaphone: Megaphone, database: DatabaseBackup, server: Server, activity: Activity };
 const componentLabels = { database: 'Database', queue: 'Queue workers', scheduler: 'Scheduler', media_servers: 'Media servers', integrations: 'Integrations', backups: 'Backups', disk: 'Disk space' };
 
@@ -37,7 +40,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
 <template>
     <AppShell title="Overview" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="dashboard-v2">
-        <DashboardOverview :name="site.name" :attention="attention" :health="health" :servers="servers">
+        <DashboardOverview :media-hidden="mediaHidden" :name="site.name" :attention="attention" :health="health" :servers="servers">
             <nav v-if="quickActions?.length || addServer" class="cx-actions dashboard-quick-actions" aria-label="Quick actions">
                 <a v-if="addServer" class="cx-btn is-primary" :href="addServer"><Server :size="16" /> Add your first media server</a>
                 <Link v-for="action in quickActions" :key="action.label" class="cx-btn" :href="action.url">
@@ -46,7 +49,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
             </nav>
         </DashboardOverview>
 
-        <DashboardWidgetGrid :data="{ memberships, admissions, requests, backups, growth, jobs, pluginWidgets, activity, servers, liveDataUrl }">
+        <DashboardWidgetGrid :initial-layout="dashboardLayout" :preferences-url="dashboardPreferencesUrl" @layout-change="activeLayout = $event" :data="{ memberships, admissions, requests, backups, growth, jobs, pluginWidgets, activity, servers, liveDataUrl }">
             <template #metrics>
         <section class="dashboard-section" aria-labelledby="dashboard-metrics">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Club performance</span><h2 id="dashboard-metrics">Key figures</h2></div><span>Saved membership and request data</span></div>

@@ -53,6 +53,7 @@ use SensitiveParameter;
  * @property bool $seerr_access
  * @property string|null $admin_note
  * @property array{favorites: list<string>, closed: list<string>}|null $admin_navigation
+ * @property list<array{id: string, size: string, hidden: bool}>|null $admin_dashboard_layout
  * @property string|null $member_theme
  * @property string|null $admin_theme
  * @property string|null $locale the member's own language (one that is on, see Languages); null: the site's
@@ -67,7 +68,7 @@ class User extends Authenticatable implements HasLocalePreference
     /** Only what a person may set about themselves; is_admin etc. are set explicitly. */
     protected $fillable = ['name', 'email', 'password'];
 
-    protected $hidden = ['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes', 'oidc_sub', 'admin_note'];
+    protected $hidden = ['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes', 'oidc_sub', 'admin_note', 'admin_dashboard_layout'];
 
     protected function casts(): array
     {
@@ -92,6 +93,7 @@ class User extends Authenticatable implements HasLocalePreference
             'request_limit' => 'integer',
             'request_overrides' => 'array',
             'admin_navigation' => 'array',
+            'admin_dashboard_layout' => 'array',
             'notification_preferences' => 'array',
             'onboarding' => 'array',
             'seerr_user_id' => 'integer',

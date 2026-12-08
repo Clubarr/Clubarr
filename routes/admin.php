@@ -9,6 +9,7 @@ use App\Http\Controllers\AdminAuditController;
 use App\Http\Controllers\AdminBackupsController;
 use App\Http\Controllers\AdminCommunityController;
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\AdminDashboardPreferencesController;
 use App\Http\Controllers\AdminDecisionsController;
 use App\Http\Controllers\AdminHealthController;
 use App\Http\Controllers\AdminInvitationController;
@@ -69,6 +70,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
 
         Route::middleware([RequireAdminTwoFactor::class, AuthorizeAdminRoute::class])->group(function () {
             Route::get('/', [AdminDashboardController::class, 'show'])->name('studio.overview');
+            Route::post('/dashboard/preferences', AdminDashboardPreferencesController::class)->middleware('throttle:30,1,admin-dashboard-preferences')->name('studio.dashboard.preferences');
             Route::get('/search', [AdminDashboardController::class, 'search'])->middleware('throttle:60,1,admin-search')->name('studio.search');
             Route::get('/system', [AdminSystemHealthController::class, 'show'])->name('studio.system');
             Route::post('/system/integrations/forget', [AdminSystemHealthController::class, 'forgetIntegration'])->middleware('throttle:20,1,admin-health-cleanup')->name('studio.system.forget-integration');
