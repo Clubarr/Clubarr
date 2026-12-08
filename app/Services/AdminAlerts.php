@@ -9,6 +9,7 @@ use App\Models\MediaServer;
 use App\Models\User;
 use App\Models\WaitlistEntry;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Messages to the admins' Discord channel (a webhook), for the events they
@@ -73,7 +74,10 @@ class AdminAlerts
         return ($order[$severity] ?? 0) >= ($order[(string) app(SiteSettings::class)->get('alerts_min_severity')] ?? 1);
     }
 
-    /** Missing route means all configured channels; an explicit empty list means none. */
+    /** Missing route means all configured channels; an explicit empty list means none.
+     *
+     * @return list<string>
+     */
     public static function channelsFor(string $event): array
     {
         $configured = AlertChannels::configured();
@@ -147,6 +151,11 @@ class AdminAlerts
         };
         if ($text !== null) {
             foreach (self::channelsFor($event) as $channel) {
+                $minutes = max(0, min(60, (int) app(SiteSettings::class)->get('alerts_repeat_minutes')));
+                $fingerprint = 'clubarr:alert-repeat:'.hash('sha256', $channel.'|'.$action.'|'.($subject?->getMorphClass() ?? '').'|'.($subject?->getKey() ?? '').'|'.$text);
+                if ($minutes > 0 && ! Cache::add($fingerprint, true, now()->addMinutes($minutes))) {
+                    continue;
+                }
                 SendAdminAlert::dispatch(app(SiteSettings::class)->get('site_name').': '.$text, $channel);
             }
         }
