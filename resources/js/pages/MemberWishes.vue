@@ -3,6 +3,7 @@ import { Link, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { Check, Plus, Sparkles } from 'lucide-vue-next';
 import { onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import CommunityTabs from '../components/member/CommunityTabs.vue';
 import MxDialog from '../components/member/MxDialog.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import MxNotice from '../components/member/MxNotice.vue';
@@ -78,10 +79,10 @@ const votes = count => tc('{1} :count vote|[0,*] :count votes', count);
 </script>
 
 <template>
-    <AppShell :title="t('Wishes')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+    <AppShell :title="t('Community')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="mx-head">
             <div class="mx-head-text">
-                <h1>{{ t('Wishes') }}</h1>
+                <h1>{{ t('Community') }}</h1>
                 <p>{{ t('Suggest a title for the club to vote on.') }}</p>
             </div>
             <div class="mx-head-actions">
@@ -89,6 +90,7 @@ const votes = count => tc('{1} :count vote|[0,*] :count votes', count);
                 <button type="button" class="mx-btn mx-btn-primary" @click="writing = true"><Plus :size="18" aria-hidden="true" />{{ t('Wish for a title') }}</button>
             </div>
         </header>
+        <CommunityTabs :urls="urls" :portal="site?.portal" active="wishes" />
         <MxNotice v-if="page.flash.notice" tone="ok" :title="page.flash.notice" role="status" />
 
         <MxSection :title="t('Open wishes')">

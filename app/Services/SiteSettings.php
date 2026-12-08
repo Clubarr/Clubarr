@@ -167,6 +167,9 @@ class SiteSettings
         'portal_home_discovery' => '1',
         'portal_statistics' => '1',
         'portal_library_link' => '1',
+        'portal_community_wishes' => '1',
+        'portal_community_events' => '1',
+        'portal_community_news' => '1',
         'member_invites_per_month' => '0',
         'member_invite_template_id' => '',
         // Members' invitations wait for an admin ('1') or work at once ('0').

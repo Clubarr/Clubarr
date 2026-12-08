@@ -17,6 +17,9 @@
 
 ## Shared development handoff
 
+- Community V2 added to beta 48 PR #102: one member Community nav entry, shared Activity/Wishes/Events/News route tabs, real existing member-scoped events/challenges and RSVP back to Events, bounded authorized news feed, optional tab visibility settings with Activity fallback, old /club and /wishes URLs and feature permissions unchanged. No new migration/dependency for Community; existing ignored-account migration remains. CI #1055 failures addressed: request SSR expects both new All labels, member HTML access denial redirects; staff denial remains 403. New PHP and JS tests authored, exact CI and browser/live checks pending. See docs/plans/community-v2.md.
+
+
 - Beta 48 live feedback on feature/beta48-feedback: distinct request filters, row-flow equal discover posters, usable-invite check for anonymous stalled visits and active enabled pending accounts, central unmanaged user review with per-server counts/timestamps, scan/import/link/ignore/restore and compact accordion navigation with Security/Automation groups. Migration ignored_remote_accounts; existing permissions, provider API behavior, favorite/search links retained. New server-scoped review and link permissions; no remote deletion. Tests authored first, exact CI and browser/live provider checks pending. See docs/plans/beta48-feedback.md. Production Readiness #101 merged ddfb79a after #1050 all six green; user screenshot shows 0.47.0-beta. No merge or release without owner approval and exact green CI.
 
 

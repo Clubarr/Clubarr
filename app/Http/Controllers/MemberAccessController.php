@@ -187,7 +187,7 @@ final class MemberAccessController
     {
         /** @var User $member */
         $member = $request->user();
-        $data = $request->validate(['coming' => ['required', 'boolean']]);
+        $data = $request->validate(['coming' => ['required', 'boolean'], 'community' => ['sometimes', 'boolean']]);
         abort_unless(MovieNight::upcomingFor($member)->contains('id', $night), 404);
         if ($data['coming']) {
             $member->movieNights()->syncWithoutDetaching([$night]);
@@ -195,7 +195,7 @@ final class MemberAccessController
             $member->movieNights()->detach($night);
         }
 
-        return to_route('filament.app.studio.access');
+        return $request->boolean('community') ? to_route('filament.app.studio.club', ['tab' => 'events']) : to_route('filament.app.studio.access');
     }
 
     private function ownAccount(Request $request, int $id): ServerAccount

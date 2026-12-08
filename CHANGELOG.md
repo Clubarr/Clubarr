@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Unify Club and Wishes into Community navigation with Activity, Wishes, Events and News tabs, existing movie-night RSVP and challenge progress, and optional administrator tab visibility.
+
 - Distinguish member request filters, fix discover poster grid flow and exclude exhausted invitation visits from stalled joins.
 - Add unmanaged user review by media server with scan, import, existing member link and reversible ignore; compact admin navigation into expandable groups.
 

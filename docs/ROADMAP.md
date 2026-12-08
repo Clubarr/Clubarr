@@ -205,6 +205,10 @@ One consistent way to talk to the outside world.
 
 [Feedback fixes](plans/beta48-feedback.md): distinct filters, mobile grid, stalled invitation logic, unmanaged users review/import/link/ignore, compact admin navigation. Exact CI and practical verification pending.
 
+## Community V2 — beta 48
+
+[Plan and verification](plans/community-v2.md): shared member navigation and route tabs, real events/challenges and RSVP, bounded news, optional tab visibility. Existing permissions and deep links preserved.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.

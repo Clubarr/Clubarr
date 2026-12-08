@@ -45,6 +45,8 @@ class UnmanagedUsersTest extends TestCase
     {
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         $this->actingAs(User::factory()->create());
-        $this->get('/admin/media-servers/unmanaged')->assertForbidden();
+        $this->get('/admin/media-servers/unmanaged')->assertRedirect();
+        $staff = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        $this->actingAs($staff)->get('/admin/media-servers/unmanaged')->assertForbidden();
     }
 }
