@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import Panel from './Panel.vue';
 import StatusBadge from './StatusBadge.vue';
 import { dateTime, duration } from '../../support/format.js';
+import { groups, integrationGroups, matchingIntegrations } from '../../support/integrationStatus.js';
 
 const props = defineProps({ rows: { type: Array, default: () => [] }, busy: Boolean });
 const emit = defineEmits(['select', 'test']);
@@ -14,26 +15,16 @@ const statuses = {
     unknown: ['info', 'Not observed'], unconfigured: ['off', 'Not configured'], disabled: ['off', 'Disabled'],
 };
 const circuitLabels = { disabled: 'Disabled', closed: 'Closed', cooldown: 'Cooldown / recovery lease', recovery_due: 'Ready to retry', unknown: 'Unknown' };
-const groups = [
-    { id: 'ok', label: 'Healthy observations', states: ['ok'] },
-    { id: 'attention', label: 'Needs attention', states: ['fail', 'stale'] },
-    { id: 'unknown', label: 'Not observed', states: ['unknown'] },
-    { id: 'off', label: 'Inactive', states: ['unconfigured', 'disabled'] },
-];
-const counts = computed(() => groups.map(group => ({ ...group, count: props.rows.filter(row => group.states.includes(row.status)).length })));
-const filtered = computed(() => props.rows.filter(row => {
-    const query = search.value.trim().toLowerCase();
-    return (filter.value === 'all' || groups.find(group => group.id === filter.value)?.states.includes(row.status))
-        && (!query || [row.name, row.provider, row.endpoint].some(value => String(value ?? '').toLowerCase().includes(query)));
-}));
+const counts = computed(() => integrationGroups(props.rows));
+const filtered = computed(() => matchingIntegrations(props.rows, filter.value, search.value));
 function observedAt(timestamp) { return timestamp === null || timestamp === undefined ? '—' : dateTime(new Date(timestamp * 1000).toISOString()); }
 function capabilityLabel(value) { return value.replaceAll('_', ' '); }
 </script>
 
 <template>
     <div class="cx-integration-overview">
-        <div class="cx-stats">
-            <button v-for="group in counts" :key="group.id" type="button" class="cx-stat" :class="{ 'is-warn': group.id === 'attention', 'is-selected': filter === group.id }" :aria-pressed="filter === group.id" @click="filter = filter === group.id ? 'all' : group.id">
+        <div class="cx-stats cx-integration-stats">
+            <button v-for="group in counts" :key="group.id" type="button" class="cx-stat" :class="{ 'is-fail': group.id === 'fail', 'is-warn': group.id === 'unknown', 'is-selected': filter === group.id }" :aria-pressed="filter === group.id" @click="filter = filter === group.id ? 'all' : group.id">
                 <span class="cx-stat-label">{{ group.label }}</span>
                 <span class="cx-stat-value">{{ group.count }}</span>
             </button>
@@ -43,20 +34,26 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
             <label class="cx-field">Status<select v-model="filter"><option value="all">All connections</option><option v-for="group in groups" :key="group.id" :value="group.id">{{ group.label }}</option></select></label>
             <span class="cx-hint" role="status">{{ filtered.length }} of {{ rows.length }} connections</span>
         </div>
-        <div v-if="filtered.length" class="cx-grid cx-grid-3">
-            <Panel v-for="row in filtered" :key="row.id" :title="row.name" :description="row.endpoint ?? 'No configured endpoint'">
+        <div v-if="filtered.length" class="cx-grid cx-grid-3 cx-integration-cards">
+            <Panel v-for="row in filtered" :key="row.id" :title="row.name" class="cx-integration-card">
                 <template #actions><StatusBadge :status="statuses[row.status]?.[0] ?? 'info'" :label="statuses[row.status]?.[1] ?? 'Unknown'" /></template>
-                <dl class="cx-dl">
+                <p class="cx-integration-endpoint" :title="row.endpoint ?? undefined">{{ row.endpoint ?? 'No configured endpoint' }}</p>
+                <div class="cx-integration-metrics">
+                    <div><span class="cx-hint">Last success</span><strong>{{ observedAt(row.last_success_at) }}</strong></div>
+                    <div><span class="cx-hint">Call duration</span><strong>{{ duration(row.latency_ms) }}</strong></div>
+                </div>
+                <details class="cx-integration-capabilities">
+                    <summary>Diagnostics</summary>
+                    <dl class="cx-dl">
                     <template v-if="row.plugin"><dt>Plugin</dt><dd>{{ row.plugin }}</dd></template>
-                    <dt>Last success</dt><dd>{{ observedAt(row.last_success_at) }}</dd>
                     <dt>Last failure</dt><dd>{{ observedAt(row.last_failure_at) }}</dd>
                     <dt>Last error code</dt><dd>{{ row.last_status ?? '—' }}</dd>
-                    <dt>Call duration</dt><dd>{{ duration(row.latency_ms) }}</dd>
                     <template v-for="(circuit, index) in row.circuits" :key="index">
                         <dt>{{ row.circuits.length > 1 ? (index === 0 ? 'Probe circuit' : 'API circuit') : 'Read circuit' }}</dt>
                         <dd>{{ circuitLabels[circuit.state] ?? 'Unknown' }}<span v-if="circuit.retry_after !== null"> · {{ circuit.retry_after }} s</span><span v-if="circuit.failures !== null"> · {{ circuit.failures }} failures</span></dd>
                     </template>
-                </dl>
+                    </dl>
+                </details>
                 <details class="cx-integration-capabilities">
                     <summary>Adapter capabilities ({{ row.capabilities.length }})</summary>
                     <ul><li v-for="feature in row.capabilities" :key="feature">{{ capabilityLabel(feature) }}</li></ul>
@@ -75,11 +72,37 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
 </template>
 
 <style scoped>
-.cx-integration-overview { display: grid; gap: 1rem; }
+.cx-integration-overview { display: grid; gap: .85rem; min-width: 0; width: 100%; }
+.cx-integration-overview > *, .cx-integration-cards > * { min-width: 0; }
+.cx-integration-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+.cx-integration-stats .cx-stat { padding: .65rem .8rem; }
+.cx-integration-stats .cx-stat-label { min-width: 0; overflow-wrap: anywhere; }
+.cx-integration-card :deep(.cx-panel-head) { flex-wrap: wrap; align-items: flex-start; gap: .4rem; }
+.cx-integration-card :deep(.cx-panel-head > div) { min-width: 0; max-width: 100%; }
+.cx-integration-card :deep(.cx-panel-head h2) { overflow-wrap: anywhere; }
+.cx-integration-card :deep(.cx-status) { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.cx-integration-card :deep(.cx-status svg) { flex-shrink: 0; }
+.cx-integration-card :deep(.cx-panel-body) { min-width: 0; }
+.cx-integration-endpoint { overflow-wrap: anywhere; color: var(--cx-muted); font-size: .78rem; margin: 0 0 .65rem; }
+.cx-integration-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.cx-integration-metrics > div { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.cx-integration-metrics strong { font-size: .83rem; }
+.cx-integration-card :deep(.cx-dl) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow-wrap: anywhere; }
+.cx-integration-card :deep(.cx-btn) { max-width: 100%; white-space: normal; }
+@media (max-width: 720px) {
+    .cx-integration-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cx-integration-cards { grid-template-columns: minmax(0, 1fr); }
+    .cx-integration-card :deep(.cx-panel-head), .cx-integration-card :deep(.cx-panel-body) { padding: .7rem .8rem; }
+    .cx-integration-card :deep(.cx-panel-foot) { padding: .55rem .8rem; }
+}
+@media (max-width: 390px) {
+    .cx-integration-filters .cx-field { flex-basis: 100%; max-width: none; }
+}
 .cx-integration-overview .cx-stat { text-align: start; cursor: pointer; }
 .cx-integration-overview .cx-stat.is-selected { outline: 2px solid var(--cx-accent); outline-offset: -2px; }
 .cx-integration-filters { align-items: end; }
-.cx-integration-filters .cx-field { flex: 1 1 10rem; max-width: 22rem; }
+.cx-integration-filters .cx-field { flex: 1 1 10rem; max-width: 22rem; min-width: 0; }
+.cx-integration-filters input, .cx-integration-filters select { width: 100%; min-width: 0; max-width: 100%; }
 .cx-integration-capabilities { margin-top: .9rem; font-size: .82rem; }
 .cx-integration-capabilities summary { cursor: pointer; padding: .35rem 0; }
 .cx-integration-capabilities ul { margin: .4rem 0; padding-inline-start: 1.3rem; overflow-wrap: anywhere; }

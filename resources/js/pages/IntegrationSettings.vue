@@ -2,12 +2,15 @@
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import InboundWebhookSettings from '../components/admin/InboundWebhookSettings.vue';
 import IntegrationOverview from '../components/admin/IntegrationOverview.vue';
 import Notice from '../components/admin/Notice.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, connections: Array, selected: String, discordUrl: String, integrationOverview: { type: Array, default: () => [] } });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, connections: Array, selected: String, discordUrl: String, integrationOverview: { type: Array, default: () => [] }, webhookSettings: { type: Array, default: null }, webhookHistory: { type: Array, default: () => [] }, selectedTab: { type: String, default: 'connections' } });
+const tab = ref(props.selectedTab);
+watch(() => props.selectedTab, value => { tab.value = value; });
 const refreshing = ref(false);
 const testingPlugin = ref(false);
 const pluginError = ref('');
@@ -24,7 +27,7 @@ function loadConnection() {
 watch(selection, loadConnection, { immediate: true });
 
 function refresh() {
-    router.reload({ only: ['integrationOverview'], onStart: () => { refreshing.value = true; }, onFinish: () => { refreshing.value = false; } });
+    router.reload({ only: ['integrationOverview', 'webhookSettings', 'webhookHistory'], onStart: () => { refreshing.value = true; }, onFinish: () => { refreshing.value = false; } });
 }
 async function selectConnection(provider) {
     if (form.processing) return;
@@ -54,12 +57,18 @@ function save(test) {
 
 <template>
     <AppShell title="Integrations" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <PageHeader eyebrow="Servers" title="Integration Control Center" description="Configured connections, recent observations and adapter capabilities.">
+        <div class="cx-integration-page">
+        <PageHeader eyebrow="Servers" title="Integration Control Center" description="Connections, health and inbound notifications.">
             <button type="button" class="cx-btn" :disabled="refreshing || form.processing || testingPlugin" @click="refresh">{{ refreshing ? 'Refreshing…' : 'Refresh status' }}</button>
             <Link class="cx-btn" :href="discordUrl">Discord settings</Link>
         </PageHeader>
         <Notice />
-        <p class="cx-hint">Status is based on observed calls, not a live ping. Healthy observations older than 15 minutes are marked stale. Durations include retries and may be sampled once a minute. Adapter capabilities do not guarantee remote permissions. Connections with the same name and origin share health observations. Circuit timers are a snapshot; refresh to update them.</p>
+        <div v-if="webhookSettings" class="cx-actions cx-integration-tabs" aria-label="Integration sections">
+            <button type="button" class="cx-btn" :aria-pressed="tab === 'connections'" @click="tab = 'connections'">Connections</button>
+            <button type="button" class="cx-btn" :aria-pressed="tab === 'webhooks'" @click="tab = 'webhooks'">Inbound webhooks</button>
+        </div>
+        <div v-show="tab === 'connections'" class="cx-integration-section">
+        <details class="cx-integration-info"><summary>How health status works</summary><p class="cx-hint">Status is based on observed calls, not a live ping. Healthy observations older than 15 minutes are marked stale. Durations include retries and may be sampled once a minute. Adapter capabilities do not guarantee remote permissions. Connections with the same name and origin share health observations. Circuit timers are a snapshot; refresh to update them.</p></details>
         <p v-if="pluginError" class="cx-notice is-fail" role="alert">{{ pluginError }}</p>
         <IntegrationOverview :rows="integrationOverview" :busy="form.processing || testingPlugin || refreshing" @select="selectConnection" @test="testPlugin" />
         <Panel title="Service connection" description="Configure and test a global API connection.">
@@ -84,5 +93,20 @@ function save(test) {
                 </div>
             </form>
         </Panel>
+        </div>
+        <InboundWebhookSettings v-if="webhookSettings && tab === 'webhooks'" :settings="webhookSettings" :history="webhookHistory" />
+        </div>
     </AppShell>
 </template>
+
+<style scoped>
+.cx-integration-page, .cx-integration-section { display: grid; gap: .85rem; min-width: 0; width: 100%; }
+.cx-integration-page > *, .cx-integration-section > * { min-width: 0; }
+.cx-integration-page :deep(.cx-page-header > div) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.cx-integration-tabs .cx-btn[aria-pressed=true] { border-color: var(--cx-accent); }
+.cx-integration-info { padding: .55rem .75rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); }
+.cx-integration-info summary { cursor: pointer; font-size: .8rem; color: var(--cx-muted); }
+.cx-integration-info p { margin-top: .5rem; }
+.cx-integration-page :deep(.settings-form), .cx-integration-page :deep(.settings-form label) { min-width: 0; }
+.cx-integration-page :deep(.settings-form input), .cx-integration-page :deep(.settings-form select) { min-width: 0; width: 100%; max-width: 100%; }
+</style>

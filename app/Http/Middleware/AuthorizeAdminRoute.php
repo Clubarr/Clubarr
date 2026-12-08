@@ -84,6 +84,7 @@ final class AuthorizeAdminRoute
         'maintenance.*' => Permission::SERVERS,
         'requests.queue.*' => Permission::REQUESTS,
         'requests.*' => Permission::INTEGRATIONS,
+        'integrations.webhook-save' => self::FULL,
         'integrations.*' => Permission::INTEGRATIONS,
         'discord.*' => Permission::INTEGRATIONS,
         '@pages.integrations' => Permission::INTEGRATIONS,

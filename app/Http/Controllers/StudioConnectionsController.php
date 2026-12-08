@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Enums\ServerType;
 use App\Integrations\ArrRequests;
+use App\Integrations\InboundWebhook;
 use App\Integrations\IntegrationEngine;
 use App\Integrations\IntegrationOverview;
 use App\Integrations\IntegrationProvider;
 use App\Integrations\PluginIntegrations;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
+use App\Models\AuditLog;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Audit;
@@ -37,6 +39,20 @@ class StudioConnectionsController
 
         return Inertia::render('IntegrationSettings', StudioLayout::for($admin, 'integrations') + [
             'integrationOverview' => IntegrationOverview::for($admin),
+            'webhookSettings' => AdminRole::full($admin) ? collect(InboundWebhook::PROVIDERS)->map(fn (string $provider) => [
+                'provider' => $provider,
+                'mode' => $settings->get('inbound_'.$provider.'_mode'),
+                'enabled' => InboundWebhook::secret($provider) !== null,
+                'endpoint' => url('/api/integrations/'.$provider.'/webhook'),
+                'save_url' => route('filament.admin.studio.integrations.webhook-save', ['provider' => $provider]),
+            ])->all() : null,
+            'webhookHistory' => AdminRole::full($admin) ? AuditLog::query()->where('action', 'integration.webhook_received')->latest('id')->limit(30)->get()
+                ->map(fn (AuditLog $entry) => [
+                    'id' => $entry->id, 'at' => $entry->created_at->toIso8601String(),
+                    'provider' => $entry->meta['provider'] ?? null, 'event' => $entry->meta['event'] ?? null,
+                    'title_id' => $entry->meta['title_id'] ?? null,
+                ])->all() : [],
+            'selectedTab' => $request->query('tab') === 'webhooks' && AdminRole::full($admin) ? 'webhooks' : 'connections',
             'connections' => collect(IntegrationProvider::globalApiOptions())->map(fn ($name, $id) => [
                 'id' => $id, 'name' => $name, 'url' => (string) $settings->get($id.'_url'),
                 'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),
@@ -45,6 +61,24 @@ class StudioConnectionsController
             'discordUrl' => route('filament.admin.studio.discord'),
             'selected' => $request->string('provider')->value(),
         ]);
+    }
+
+    public function saveInboundWebhook(Request $request, string $provider): RedirectResponse
+    {
+        abort_unless(AdminRole::full(), 403);
+        abort_unless(in_array($provider, InboundWebhook::PROVIDERS, true), 404);
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['environment', 'managed', 'disabled'])],
+            'token' => ['required_if:mode,managed', 'nullable', 'string', 'regex:/^[A-Za-z0-9_-]{32,128}$/D'],
+        ]);
+        app(SiteSettings::class)->set([
+            'inbound_'.$provider.'_secret' => $data['mode'] === 'managed' ? $data['token'] : '',
+            'inbound_'.$provider.'_mode' => $data['mode'],
+        ]);
+        Audit::log('integration.webhook_configured', null, ['provider' => $provider, 'mode' => $data['mode']]);
+        Inertia::flash('notice', __('Inbound webhook settings saved.'));
+
+        return to_route('filament.admin.studio.integrations', ['tab' => 'webhooks']);
     }
 
     public function testPluginIntegration(string $vendor, string $name, string $adapter): RedirectResponse
