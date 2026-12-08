@@ -100,9 +100,9 @@ class Checks
                 __('Opened an invitation without finishing, or still have to accept a Plex share or finish a Silo user. See who, and remind them.'),
                 route('filament.admin.studio.invitations', ['status' => 'stuck']));
         }
-        $unlinked = MediaServer::all()->sum(fn (MediaServer $m) => (int) $m->setting('unlinked', 0));
+        $unlinked = MediaServer::where('is_enabled', true)->get()->sum(fn (MediaServer $m) => (int) $m->setting('unlinked', 0));
         if ($unlinked > 0) {
-            $add('todo', __('Users on the servers not in Clubarr: :count', ['count' => $unlinked]), __('Import them, or clean them up, under Media servers.'), route('filament.admin.studio.servers'));
+            $add('todo', __('Users on the servers not in Clubarr: :count', ['count' => $unlinked]), __('Import them, or clean them up, under Media servers.'), route('filament.admin.studio.servers.unmanaged'));
         }
 
         $order = ['bad' => 0, 'warn' => 1, 'todo' => 2, 'ok' => 3];

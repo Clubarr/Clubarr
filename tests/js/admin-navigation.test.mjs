@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Mail } from 'lucide-vue-next';
 import AdminNavItem from '../../resources/js/components/admin/AdminNavItem.vue';
 import { render } from './stubs.mjs';
-import { activeAdminPage, favoritePages, searchAdminPages } from '../../resources/js/support/adminNavigation.js';
+import { activeAdminPage, favoritePages, openAdminGroup, searchAdminPages } from '../../resources/js/support/adminNavigation.js';
 
 const pages = [
     { key: 'overview', label: 'Overview', url: '/admin' },
@@ -13,6 +13,13 @@ const pages = [
     { key: 'site-pages', label: 'Pages', url: '/admin/pages', group: 'Website' },
     { key: 'admin-waitlist', label: 'Waiting list', url: '/admin/waitlist-entries', group: 'People' },
 ];
+
+test('compact menu opens only the active or first preferred group', () => {
+    const groups = [{ id: 'top', group: null, items: [{ key: 'overview' }] }, { id: 'people', group: 'People', items: [{ key: 'members' }] }, { id: 'media', group: 'Media', items: [{ key: 'servers' }] }];
+    assert.equal(openAdminGroup(groups, 'servers', ['media']), 'media');
+    assert.equal(openAdminGroup(groups, 'overview', ['people', 'media']), null);
+    assert.equal(openAdminGroup(groups, 'overview', []), 'people');
+});
 
 test('most specific page wins for nested admin routes and query strings', () => {
     assert.equal(activeAdminPage(pages, 'plugins', '/admin/plugins/marketplace?q=x'), 'marketplace');

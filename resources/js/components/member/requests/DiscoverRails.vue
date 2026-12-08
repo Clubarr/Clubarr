@@ -71,8 +71,10 @@ const featured = computed(() => cards.value.find(item => item.poster && (item.se
 .discover-feature-content { display: grid; gap: .55rem; min-width: 0; justify-items: start; overflow-wrap: anywhere; }
 .discover-feature h3 { font-size: clamp(1.2rem, 3vw, 2rem); margin: 0; }
 .discover-feature p { margin: 0; }
-.discover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); gap: .8rem; overflow: visible; }
+.discover-grid { display: grid; grid-auto-flow: row; grid-auto-columns: minmax(0, 1fr); align-items: start; scroll-snap-type: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); gap: .8rem; overflow: visible; }
 .discover-grid :deep(li) { min-width: 0; width: auto; }
-.discover-grid :deep(.mx-title-card) { width: 100%; }
-@media (max-width: 420px) { .discover-feature { grid-template-columns: minmax(0, 6rem) minmax(0, 1fr); gap: .7rem; } .discover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.discover-grid :deep(.mx-title-card) { width: 100%; min-width: 0; align-content: start; }
+.discover-grid :deep(.mx-poster) { width: 100%; min-width: 0; aspect-ratio: 2 / 3; }
+.discover-grid :deep(.mx-poster img) { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 600px) { .discover-feature { grid-template-columns: minmax(0, 6rem) minmax(0, 1fr); gap: .7rem; } .discover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

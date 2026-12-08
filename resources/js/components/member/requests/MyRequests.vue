@@ -53,11 +53,13 @@ const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
                 <template #actions><button class="mx-btn mx-btn-small" type="button" @click="emit('retry')">{{ t('Retry history') }}</button></template>
             </MxNotice>
             <div v-if="history.length" class="filters">
+                <div class="filter-label">{{ t('Content type') }}</div>
                 <div class="filter" role="group" :aria-label="t('Filter by type')">
                     <button v-for="[key, label] in TYPES" :key="key" type="button" class="mx-btn mx-btn-small" :aria-pressed="type === key ? 'true' : 'false'" :class="{ 'mx-btn-primary': type === key }" @click="type = key">
                         {{ t(label) }} <span class="count">{{ counts.types[key] }}</span>
                     </button>
                 </div>
+                <div v-if="!stale" class="filter-label">{{ t('Request status') }}</div>
                 <div v-if="!stale" class="filter" role="group" :aria-label="t('Filter by status')">
                     <button v-for="[key, label] in STATUSES" :key="key" type="button" class="mx-btn mx-btn-small" :aria-pressed="status === key ? 'true' : 'false'" :class="{ 'mx-btn-primary': status === key }" @click="status = key">
                         {{ t(label) }} <span class="count">{{ counts.statuses[key] }}</span>
@@ -78,6 +80,7 @@ const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
 <style scoped>
 .server-filter { min-width: min(100%, 12rem); }
 .filters { display: grid; gap: .5rem; }
+.filter-label { color: var(--mx-muted); font-size: .8rem; font-weight: 600; }
 .filter { display: flex; gap: .4rem; flex-wrap: wrap; }
 .count { font-variant-numeric: tabular-nums; opacity: .75; }
 .entries { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }

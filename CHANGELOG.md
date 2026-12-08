@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Distinguish member request filters, fix discover poster grid flow and exclude exhausted invitation visits from stalled joins.
+- Add unmanaged user review by media server with scan, import, existing member link and reversible ignore; compact admin navigation into expandable groups.
+
 - Protect existing SQLite installations from silent encryption-key replacement, extend upgrade/recovery smoke checks, verify ARM64 runtime and published image platforms, and document safe rollback and RC verification.
 
 - Reduce repeated analytics and queue count queries, aggregate daily job charts in the database, and coalesce navigation refresh events with a request timeout.

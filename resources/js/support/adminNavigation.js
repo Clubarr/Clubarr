@@ -32,3 +32,9 @@ export function searchAdminPages(pages, query) {
         .sort((a, b) => Number(b.label.toLowerCase() === q) - Number(a.label.toLowerCase() === q)
             || Number(b.label.toLowerCase().startsWith(q)) - Number(a.label.toLowerCase().startsWith(q)));
 }
+
+// One expanded group; active nested routes take precedence over stored preferences.
+export function openAdminGroup(groups, active, closed = []) {
+    const named = groups.filter(group => group.group);
+    return named.find(group => group.items.some(item => item.key === active))?.id ?? named.find(group => !closed.includes(group.id))?.id ?? null;
+}

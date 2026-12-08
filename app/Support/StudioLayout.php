@@ -41,6 +41,7 @@ final class StudioLayout
                 'adminApplications' => AdminRole::can($user, Permission::ADMISSIONS) ? route('filament.admin.studio.applications') : null,
                 'adminWaitlist' => $user->is_admin ? route('filament.admin.studio.waitlist') : null,
                 'servers' => AdminRole::can($user, Permission::SERVERS) ? route('filament.admin.studio.servers') : null,
+                'unmanagedUsers' => AdminRole::can($user, Permission::SERVERS) ? route('filament.admin.studio.servers.unmanaged') : null,
                 'integrations' => AdminRole::can($user, Permission::INTEGRATIONS) ? route('filament.admin.studio.integrations') : null,
                 'audit' => AdminRole::can($user, Permission::AUDIT) ? route('filament.admin.studio.audit') : null,
                 'requestSettings' => AdminRole::can($user, Permission::INTEGRATIONS) ? route('filament.admin.studio.requests.settings') : null,

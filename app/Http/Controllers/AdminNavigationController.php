@@ -17,7 +17,7 @@ final class AdminNavigationController
         $data = $request->validate([
             'favorites' => ['present', 'array', 'list', 'max:20'],
             'favorites.*' => ['required', 'string', 'distinct', Rule::in(array_keys(AdminNavigation::links($user)))],
-            'closed' => ['present', 'array', 'list', 'max:8'],
+            'closed' => ['present', 'array', 'list', 'max:'.count(AdminNavigation::GROUPS)],
             'closed.*' => ['required', 'string', 'distinct', Rule::in(AdminNavigation::GROUPS)],
         ]);
         $user->forceFill(['admin_navigation' => $data])->save();

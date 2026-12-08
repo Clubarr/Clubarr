@@ -1,8 +1,8 @@
 // Filters for "My requests", over the history already loaded.
 import { mark } from './i18n.js';
 
-export const TYPES = [['all', mark('All')], ['movie', mark('Films')], ['tv', mark('Series')]];
-export const STATUSES = [['all', mark('All')], ['waiting', mark('Waiting')], ['processing', mark('In progress')], ['ready', mark('Ready')], ['declined', mark('Declined')]];
+export const TYPES = [['all', mark('All types')], ['movie', mark('Films')], ['tv', mark('Series')]];
+export const STATUSES = [['all', mark('All statuses')], ['waiting', mark('Waiting')], ['processing', mark('In progress')], ['ready', mark('Ready')], ['declined', mark('Declined')]];
 
 const BUCKET = {
     pending: 'waiting', requested: 'waiting', queued: 'waiting',

@@ -110,10 +110,13 @@ class InvitationProgress
 
         return Progress::query()
             ->where('opened_at', '>', now()->subDays(30))
-            ->where(fn ($q) => $q->where(fn ($q) => $q->whereNull('account_at')->where('opened_at', '<', $before))
+            ->where(fn ($q) => $q->where(fn ($q) => $q->whereNull('account_at')->where('opened_at', '<', $before)->whereHas('invitation', fn ($invite) => Invitation::applyUsable($invite)))
                 ->orWhere(fn ($q) => $q->where('account_at', '<', $before)->whereNotNull('user_id')
                     ->whereExists(fn ($e) => $e->selectRaw('1')->from('server_accounts')->whereColumn('server_accounts.user_id', 'invitation_progress.user_id')
-                        ->whereColumn('server_accounts.invitation_id', 'invitation_progress.invitation_id')->where('server_accounts.status', AccountStatus::Pending->value))));
+                        ->whereColumn('server_accounts.invitation_id', 'invitation_progress.invitation_id')->where('server_accounts.status', AccountStatus::Pending->value)
+                        ->whereExists(fn ($server) => $server->selectRaw('1')->from('media_servers')->whereColumn('media_servers.id', 'server_accounts.media_server_id')->where('is_enabled', true))
+                        ->whereExists(fn ($user) => $user->selectRaw('1')->from('users')->whereColumn('users.id', 'server_accounts.user_id')->whereNull('disabled_at')
+                            ->where(fn ($active) => $active->whereNull('access_expires_at')->orWhere('access_expires_at', '>', now()))))));
     }
 
     /** Reminds someone who joined and is waiting (mail, Discord, phone); once a day at most. */
