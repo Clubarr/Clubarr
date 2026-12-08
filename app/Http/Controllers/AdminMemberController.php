@@ -66,6 +66,7 @@ final class AdminMemberController
             ],
             'profileOverview' => $member === null ? null : app(MemberControlCenter::class)->profile($member),
             'groupPolicy' => $member === null ? null : app(GroupRules::class)->policy($member),
+            'lifecycle' => $member === null ? null : app(MemberControlCenter::class)->lifecycle($member),
             'requestAccess' => $member === null ? null : app(MediaRequests::class)->accessSummary($member),
             'requestServers' => $member === null ? [] : app(MediaRequests::class)->serverAccess($member),
             'requestOverrides' => $member->request_overrides ?? [],
