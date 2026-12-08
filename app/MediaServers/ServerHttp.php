@@ -19,7 +19,8 @@ use Throwable;
  * looks passing: the connection was refused or dropped, or the server (or a
  * proxy in front of it) answered 429, 502, 503 or 504. Waits grow: 250 ms,
  * then 1 s. Writes are never repeated (a second "make this user" could make
- * two), and a timeout is not repeated either (a server that hangs would
+ * two). Providers that mutate through GET must explicitly disable retries,
+ * and a timeout is not repeated either (a server that hangs would
  * otherwise keep a page waiting three times as long).
  */
 final class ServerHttp
@@ -55,11 +56,11 @@ final class ServerHttp
      * @param  array<mixed>|null  $json
      * @param  array<string, string>  $headers  extra headers for this call
      */
-    public function send(string $method, string $path, array $query = [], ?array $json = null, array $headers = []): Response
+    public function send(string $method, string $path, array $query = [], ?array $json = null, array $headers = [], bool $retryRead = true): Response
     {
         $url = $this->base.'/'.ltrim($path, '/');
         $pending = $this->pending($headers);
-        if (in_array(strtoupper($method), ['GET', 'HEAD'], true)) {
+        if ($retryRead && in_array(strtoupper($method), ['GET', 'HEAD'], true)) {
             $pending->retry(self::RETRY_WAITS, when: fn (Throwable $e) => self::passing($e), throw: false);
         }
         try {
@@ -90,9 +91,9 @@ final class ServerHttp
     }
 
     /** @return array<mixed> */
-    public function json(string $method, string $path, array $query = [], ?array $json = null, array $headers = []): array
+    public function json(string $method, string $path, array $query = [], ?array $json = null, array $headers = [], bool $retryRead = true): array
     {
-        $data = $this->send($method, $path, $query, $json, $headers)->json();
+        $data = $this->send($method, $path, $query, $json, $headers, $retryRead)->json();
 
         return is_array($data) ? $data : [];
     }

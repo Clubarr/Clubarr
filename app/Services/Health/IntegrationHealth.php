@@ -2,6 +2,7 @@
 
 namespace App\Services\Health;
 
+use App\Integrations\IntegrationProvider;
 use App\Logging\RedactSecrets;
 use App\Models\MediaServer;
 use App\Services\SiteSettings;
@@ -18,8 +19,6 @@ final class IntegrationHealth
     private const INDEX = 'clubarr:integrations';
 
     private const KEEP_DAYS = 7;
-
-    private const PROVIDERS = ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'];
 
     /** @return array{host: string, endpoint: string}|null */
     private static function address(string $base): ?array
@@ -129,7 +128,7 @@ final class IntegrationHealth
     /** @param array<string, string|null> $before */
     public static function settingsChanged(array $before): void
     {
-        foreach (self::PROVIDERS as $provider) {
+        foreach (array_keys(IntegrationProvider::globalApiOptions()) as $provider) {
             $old = (string) ($before[$provider.'_url'] ?? '');
             if ($old !== '') {
                 self::forget($provider, $old);
@@ -190,7 +189,7 @@ final class IntegrationHealth
                 $keys[$key] = true;
             }
         };
-        foreach (self::PROVIDERS as $provider) {
+        foreach (array_keys(IntegrationProvider::globalApiOptions()) as $provider) {
             $url = (string) $settings->get($provider.'_url');
             if ($url !== '' && (string) $settings->get($provider.'_api_key') !== '') {
                 $add($provider, $url);
@@ -241,7 +240,7 @@ final class IntegrationHealth
                         continue;
                     }
                     $name = mb_strtolower((string) ($entry['name'] ?? ''));
-                    if (in_array($name, [...self::PROVIDERS, 'discord'], true)) {
+                    if (in_array($name, [...array_keys(IntegrationProvider::globalApiOptions()), 'discord'], true)) {
                         $configured ??= self::configuredKeys();
                         if (! isset($configured[$key])) {
                             Cache::forget($key);

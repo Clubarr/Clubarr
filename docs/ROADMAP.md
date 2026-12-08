@@ -126,12 +126,14 @@ The owner chose to preserve the admin design and improve the member/public exper
 - IMP-021 — artwork cache optimization: merged (#34), 6/6 CI; [progress](plans/poster-cache-progress.md).
 - IMP-022 — integration status retention and cleanup: merged (#35), released in v0.38.0-beta; port-aware identity and parallel load test verified; [progress](plans/integration-health-progress.md).
 - IMP-023 — account-level theme preference: merged (#36), 12/12 CI jobs; [progress](plans/account-theme-progress.md).
-- IMP-024 — consistency of older settings, mail and website pages: PR #37 (initial head 12/12 CI); [progress](plans/admin-ui-consistency-progress.md).
-- IMP-025 — Admin Navigation V2: included in PR #37; [progress](plans/admin-navigation-progress.md).
+- IMP-024 — consistency of older settings, mail and website pages: merged (#37), final PR CI #373 6/6; [progress](plans/admin-ui-consistency-progress.md).
+- IMP-025 — Admin Navigation V2: merged (#37); [progress](plans/admin-navigation-progress.md).
 
-The following original roadmap milestones remain pending; their numbers predate the inserted theme track. Do not confuse them with the theme phases.
+The following original roadmap milestones now resume with Integration Engine; their numbers predate the inserted theme track. Do not confuse them with the theme phases.
 
-## 9. Integration Engine
+## 9. Integration Engine — in progress
+
+[Plan](plans/integration-engine.md) · [Progress](plans/integration-engine-progress.md). Foundation implementation is on `feature/integration-engine-foundation`; CI pending.
 
 One consistent way to talk to the outside world.
 

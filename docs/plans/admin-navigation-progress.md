@@ -11,7 +11,8 @@ Extend open PR #37 (feature/admin-ui-consistency). Base main a93b44f, v0.39.0-be
 - [x] Search all authorized internal navigation entries even when closed. Multi-word label/group/key search ranks exact and prefix titles; existing server-side entity search remains.
 - [x] Add PHP regression tests for permission visibility, persistence and account isolation, stale favorites, rejected invalid payloads. JS tests for nested active route selection, favorite ordering/filtering, search, pin semantics. Initial tests authored before implementation; full CI pending.
 - [x] Update shared Claude handoff, roadmap and changelog.
-- [ ] Combined PR CI and practical browser verification (390/820/1440, light/dark, keyboard, mobile drawer, multiple accounts).
+- [x] Combined PR CI [373](https://github.com/Lolles1911/Clubarr-next/actions/runs/47961359993) passed 6/6; owner-approved merge #37: d59e216.
+- [ ] Practical browser verification (390/820/1440, light/dark, keyboard, mobile drawer, multiple accounts).
 
 ## Decisions and limits
 

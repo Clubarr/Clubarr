@@ -4,7 +4,6 @@ namespace App\Integrations;
 
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
-use App\Services\SiteSettings;
 
 /**
  * Tautulli (Plex): what plays now, stopping a stream, plays and what was
@@ -23,17 +22,15 @@ class Tautulli implements WatchSource
 
     public static function fromSettings(): ?self
     {
-        $settings = app(SiteSettings::class);
-        $url = (string) $settings->get('tautulli_url');
-        $key = (string) $settings->get('tautulli_api_key');
+        $credentials = IntegrationEngine::credentials(IntegrationProvider::Tautulli);
 
-        return $url !== '' && $key !== '' ? new self($url, $key) : null;
+        return $credentials === null ? null : new self($credentials['url'], $credentials['key']);
     }
 
     /** @return array<string, mixed> the "data" of an API command */
     private function call(string $cmd, array $params = []): array
     {
-        $answer = $this->http->json('GET', '/api/v2', ['apikey' => $this->key, 'cmd' => $cmd] + $params)['response'] ?? [];
+        $answer = $this->http->json('GET', '/api/v2', ['apikey' => $this->key, 'cmd' => $cmd] + $params, retryRead: $cmd !== 'terminate_session')['response'] ?? [];
         if (($answer['result'] ?? '') !== 'success') {
             throw new MediaServerException(__('Tautulli answered: :message', ['message' => mb_substr((string) ($answer['message'] ?? '?'), 0, 200)]));
         }

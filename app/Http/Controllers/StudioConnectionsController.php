@@ -4,9 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Enums\ServerType;
 use App\Integrations\ArrRequests;
-use App\Integrations\Seerr;
-use App\Integrations\Tautulli;
-use App\Integrations\Tracearr;
+use App\Integrations\IntegrationEngine;
+use App\Integrations\IntegrationProvider;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
 use App\Models\MediaServer;
@@ -35,8 +34,7 @@ class StudioConnectionsController
         $settings = app(SiteSettings::class);
 
         return Inertia::render('IntegrationSettings', StudioLayout::for($admin, 'integrations') + [
-            'connections' => collect(['tracearr' => 'Tracearr', 'tautulli' => 'Tautulli', 'seerr' => 'Seerr',
-                'sonarr' => 'Sonarr', 'radarr' => 'Radarr'])->map(fn ($name, $id) => [
+            'connections' => collect(IntegrationProvider::globalApiOptions())->map(fn ($name, $id) => [
                     'id' => $id, 'name' => $name, 'url' => (string) $settings->get($id.'_url'),
                     'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),
                     'saveUrl' => route('filament.admin.studio.integrations.save', ['provider' => $id]),
@@ -49,7 +47,7 @@ class StudioConnectionsController
     public function saveIntegration(Request $request, string $provider): RedirectResponse
     {
         abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
-        abort_unless(in_array($provider, ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'], true), 404);
+        abort_unless(array_key_exists($provider, IntegrationProvider::globalApiOptions()), 404);
         $data = $request->validate([
             'url' => ['nullable', 'url:http,https', 'max:255'], 'api_key' => ['nullable', 'string', 'max:500'],
             'test' => ['boolean'],
@@ -69,12 +67,7 @@ class StudioConnectionsController
                 if ($key === '') {
                     throw ValidationException::withMessages(['api_key' => __('Enter the key for this address.')]);
                 }
-                match ($provider) {
-                    'tracearr' => (new Tracearr($url, $key))->servers(),
-                    'tautulli' => (new Tautulli($url, $key))->version(),
-                    'seerr' => (new Seerr($url, $key))->version(),
-                    'sonarr', 'radarr' => (new ServerHttp($url, ['X-Api-Key' => $key], $provider))->json('GET', '/api/v3/system/status'),
-                };
+                IntegrationEngine::testGlobal(IntegrationProvider::from($provider), $url, $key);
             } catch (MediaServerException $error) {
                 throw ValidationException::withMessages(['url' => $error->getMessage()]);
             }

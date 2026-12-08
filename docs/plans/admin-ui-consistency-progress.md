@@ -12,7 +12,7 @@ Base: main a93b44f (PR #36 merged). Branch: feature/admin-ui-consistency. Owner 
 - [x] Four JS regression cases authored first: tab semantics, form field accessibility and secret placeholders, save error/pending controls, eight migrated page components. Existing feature tests for Settings/Mail/Site remain the server-side gate.
 - [x] Claude handoff, roadmap, changelog, verified PR #36 merge and CI.
 - [x] Initial IMP-024 head 4173929: PR and push CI runs [362](https://github.com/Lolles1911/Clubarr-next/actions/runs/47956934641) and [363](https://github.com/Lolles1911/Clubarr-next/actions/runs/47956964373), 12/12 jobs passed.
-- [ ] Final combined IMP-024/025 CI before merge. v0.39.0-beta was published while PR #37 remained open.
+- [x] Final combined IMP-024/025 PR CI [373](https://github.com/Lolles1911/Clubarr-next/actions/runs/47961359993) 6/6 passed after fixing Pint import ordering. Owner-approved merge #37: d59e216. v0.39.1-beta publication not verified.
 - [ ] Actual browser checks at 390/820/1440, light/dark, keyboard navigation, form submission and dialogs.
 
 ## Limitations

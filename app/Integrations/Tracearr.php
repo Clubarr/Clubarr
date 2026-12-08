@@ -4,7 +4,6 @@ namespace App\Integrations;
 
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
-use App\Services\SiteSettings;
 
 /**
  * Tracearr's public API (a "trr_pub_" key, Settings → Data & API in
@@ -23,11 +22,9 @@ class Tracearr implements WatchSource
     /** The client from Settings, or null when Tracearr is not set up. */
     public static function fromSettings(): ?self
     {
-        $settings = app(SiteSettings::class);
-        $url = (string) $settings->get('tracearr_url');
-        $key = (string) $settings->get('tracearr_api_key');
+        $credentials = IntegrationEngine::credentials(IntegrationProvider::Tracearr);
 
-        return $url !== '' && $key !== '' ? new self($url, $key) : null;
+        return $credentials === null ? null : new self($credentials['url'], $credentials['key']);
     }
 
     /** @return list<array<string, mixed>> the media servers Tracearr watches */
