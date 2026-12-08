@@ -132,7 +132,7 @@ final class MediaAnalytics
         $rows = $this->plays($period, $server)->selectRaw('decision, count(*) as n')->groupBy('decision')->pluck('n', 'decision');
 
         return ['direct_play' => (int) ($rows['direct_play'] ?? 0), 'direct_stream' => (int) ($rows['direct_stream'] ?? 0), 'transcode' => (int) ($rows['transcode'] ?? 0),
-            'unknown' => (int) $rows->filter(fn ($n, $k) => ! in_array($k, ['direct_play', 'direct_stream', 'transcode'], true))->sum()];
+            'unknown' => (int) $rows->filter(fn ($n, $k) => in_array($k, ['direct_play', 'direct_stream', 'transcode'], true) === false)->sum()];
     }
 
     /** @return list<array{id: int, name: string, type: string, plays: int, hours: float|null}> */

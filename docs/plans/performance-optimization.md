@@ -19,3 +19,7 @@ Target the next combined beta after PRs #98 and #99, subject to owner release de
 - [ ] Unraid staging upgrade and restore drill; exact green main CI and owner-approved beta with AMD64/ARM64 verification.
 
 No measured percentage speedup claimed. This is query/polling optimization, not a complete load test, index audit, cache rewrite or production-readiness certification. Existing percentile job statistics still materialize the selected time window. Full runtime and browser tests not available locally.
+
+## CI #1042 follow-up
+
+PHP 8.3/8.4 reported a Pint style issue in MediaAnalytics. MariaDB rejected the reserved SQL alias `delayed`, causing queue and health tests to fail. Rename the internal alias to `delayed_count` without changing the public field or aggregation, and use an explicit false comparison in the decision filter. Existing regression tests reproduce the SQL failure on MariaDB; no tests disabled. New CI pending.
