@@ -19,7 +19,7 @@ const selected = ref(null);
 const removing = ref(false);
 function forgetIntegration() {
     if (!selected.value || !props.forgetIntegrationUrl || removing.value) return;
-    router.post(props.forgetIntegrationUrl, { name: selected.value.name, host: selected.value.host, confirm: true }, {
+    router.post(props.forgetIntegrationUrl, { name: selected.value.name, host: selected.value.host, endpoint: selected.value.endpoint, confirm: true }, {
         preserveScroll: true, onStart: () => { removing.value = true; }, onSuccess: () => { selected.value = null; refresh(); },
         onFinish: () => { removing.value = false; },
     });
@@ -157,10 +157,10 @@ function refresh() {
                 <Panel title="Outside services" :icon="Plug" description="Seen through Clubarr's own calls" flush>
                     <template #actions><StatusBadge :status="c.integrations?.status" /></template>
                     <ul v-if="c.integrations?.services?.length" class="cx-list">
-                        <li v-for="service in c.integrations.services" :key="`${service.name}-${service.host}`">
+                        <li v-for="service in c.integrations.services" :key="`${service.name}-${service.endpoint ?? service.host}`">
                             <div class="cx-list-main">
                                 <strong>{{ service.name }}</strong>
-                                <span>{{ service.host }} · {{ service.status === 'fail' ? 'Last failure' : 'Last success' }} {{ relative(service.status === 'fail' ? service.last_failure_at : service.last_success_at) }}</span>
+                                <span>{{ service.endpoint ?? service.host }} · {{ service.status === 'fail' ? 'Last failure' : 'Last success' }} {{ relative(service.status === 'fail' ? service.last_failure_at : service.last_success_at) }}</span>
                                 <small v-if="service.status === 'fail' && service.last_success_at">Last success {{ relative(service.last_success_at) }}</small>
                                 <small v-if="service.status === 'fail'" class="cx-error">{{ service.last_error ?? (service.last_status != null ? `HTTP ${service.last_status}` : 'Connection failed') }}</small>
                             </div>
@@ -181,7 +181,7 @@ function refresh() {
             </Panel>
         </Deferred>
         <ConfirmDialog :open="!!selected" title="Forget integration status?" confirm-label="Forget status" :busy="removing" @close="selected = null" @confirm="forgetIntegration">
-            <p>Remove the recorded status for {{ selected?.name }} ({{ selected?.host }}). This does not disable or remove the integration. A new call will record its actual status again.</p>
+            <p>Remove the recorded status for {{ selected?.name }} ({{ selected?.endpoint ?? selected?.host }}). This does not disable or remove the integration. A new call will record its actual status again.</p>
         </ConfirmDialog>
     </AppShell>
 </template>
