@@ -13,6 +13,7 @@ use App\Support\MemberNotifications;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -32,18 +33,18 @@ class Redeemer
     public function redeem(Invitation $invitation, ?User $existing, ?array $newAccount, string $username, ?string $serverPassword, ?array $plex, array $linked = []): User
     {
         $user = $existing ?? new User(['name' => $newAccount['name'], 'email' => $newAccount['email'], 'password' => $newAccount['password']]);
-        $made = Cache::lock(Waitlist::SEAT_LOCK, 300)->get(function () use ($invitation, $existing, $user, $username, $serverPassword, $plex, $linked): array {
-            $invitation->load('mediaServers');
-            self::checkSeats($invitation, $existing);
-            $this->reserve($invitation);
+        $result = Cache::lock(Waitlist::SEAT_LOCK, 300)->get(function () use ($invitation, $existing, $user, $username, $serverPassword, $plex, $linked): array {
+            $invitation->loadMissing('mediaServers');
+            $this->reserve($invitation, $existing);
 
             return $this->provision($user, $invitation, $username, $serverPassword, $plex, $linked);
         });
-        if ($made === false) {
+        if ($result === false) {
             throw new InvitationProblem(__('Clubarr is setting up another invitation. Please try again in a moment.'));
         }
 
-        $this->complete($user, $invitation, $made, $existing === null);
+        [$made, $enableGroupAccounts] = $result;
+        $this->complete($user, $invitation, $made, $existing === null, $enableGroupAccounts);
 
         return $user;
     }
@@ -59,7 +60,7 @@ class Redeemer
         }
 
         try {
-            DB::transaction(function () use ($user, $invitation, $made) {
+            $enableGroupAccounts = DB::transaction(function () use ($user, $invitation, $made): bool {
                 if ($user->exists) {
                     $locked = User::query()->lockForUpdate()->findOrFail($user->id);
                     $user->setRawAttributes($locked->getAttributes(), true);
@@ -85,6 +86,16 @@ class Redeemer
                 }
                 $user->save();
                 $this->access->record($user, $invitation, $made);
+                $enable = false;
+                if ($invitation->member_group_id !== null) {
+                    $user->groups()->syncWithoutDetaching([$invitation->member_group_id]);
+                    $enable = app(GroupRules::class)->applyLocal($user);
+                }
+                app(MemberOnboarding::class)->start($user);
+                // Do not clear the reminder belonging to a rotated code.
+                Invitation::whereKey($invitation->id)->where('code_hash', $invitation->code_hash)->update(['reminder_link' => null]);
+
+                return $enable;
             });
         } catch (Throwable $e) {
             $this->access->undo($made);
@@ -93,42 +104,49 @@ class Redeemer
             throw $e;
         }
 
-        return $made;
+        return [$made, $enableGroupAccounts];
     }
 
-    private function complete(User $user, Invitation $invitation, array $made, bool $welcome): void
+    private function complete(User $user, Invitation $invitation, array $made, bool $welcome, bool $enableGroupAccounts): void
     {
         Audit::log('invitation.redeemed', $invitation, ['servers' => array_map(fn ($r) => $r['server']->name, $made)], $user->id);
-        if ($invitation->member_group_id !== null) {
-            $user->groups()->syncWithoutDetaching([$invitation->member_group_id]);
-            app(GroupRules::class)->apply($user);
-        }
-        // The link kept for a reminder is not needed any more.
-        $invitation->forceFill(['reminder_link' => null])->save();
-        $this->tellCreator($invitation, $user);
-        // Getting started shows the steps for the new servers, until the member has done them.
-        app(MemberOnboarding::class)->start($user);
-        app(DiscordSync::class)->sync($user);
-        // Their own user in Overseerr/Jellyseerr right away (on the queue: Seerr can be slow).
-        if ($user->seerr_access && app(Requests::class)->enabled()) {
-            $userId = $user->id;
-            dispatch(function () use ($userId) {
-                $member = User::find($userId);
-                try {
-                    $member && app(Requests::class)->seerrUser($member);
-                } catch (Throwable $e) {
-                    Log::info('Clubarr: no Seerr user yet for user '.$userId.': '.class_basename($e));
+        if ($enableGroupAccounts) {
+            self::followUp($invitation, $user, 'group_enable', function () use ($user): void {
+                if ($this->access->enableAll($user) !== []) {
+                    throw new RuntimeException('Some group accounts could not be enabled.');
                 }
             });
         }
-        if ($welcome) {
-            try {
-                $user->notify(new Welcome);
-            } catch (Throwable $e) {
-                report($e);
+        self::followUp($invitation, $user, 'creator_notice', fn () => $this->tellCreator($invitation, $user));
+        self::followUp($invitation, $user, 'discord', fn () => app(DiscordSync::class)->sync($user));
+        self::followUp($invitation, $user, 'seerr_queue', function () use ($user): void {
+            // Their own user in Seerr, on the queue. Do not repeat redemption when dispatch fails.
+            if ($user->seerr_access && app(Requests::class)->enabled()) {
+                $userId = $user->id;
+                dispatch(function () use ($userId) {
+                    $member = User::find($userId);
+                    try {
+                        $member && app(Requests::class)->seerrUser($member);
+                    } catch (Throwable $e) {
+                        Log::info('Clubarr: no Seerr user yet for user '.$userId.': '.class_basename($e));
+                    }
+                });
             }
+        });
+        if ($welcome) {
+            self::followUp($invitation, $user, 'welcome', fn () => $user->notify(new Welcome));
         }
+    }
 
+    /** Best-effort side effects after the account and reservation were committed. */
+    public static function followUp(Invitation $invitation, User $user, string $step, callable $work): void
+    {
+        try {
+            $work();
+        } catch (Throwable $e) {
+            Audit::log('invitation.followup_failed', $invitation, ['step' => $step, 'user_id' => $user->id], $user->id);
+            Log::warning('Clubarr: invitation follow-up failed.', ['invitation' => $invitation->id, 'step' => $step, 'exception' => class_basename($e)]);
+        }
     }
 
     /** Mails the one who made the invitation (admin or member) that it was used. */
@@ -174,9 +192,9 @@ class Redeemer
         return max($current, $offered);
     }
 
-    private function reserve(Invitation $invitation): void
+    private function reserve(Invitation $invitation, ?User $existing): void
     {
-        DB::transaction(function () use ($invitation) {
+        DB::transaction(function () use ($invitation, $existing) {
             $locked = Invitation::whereKey($invitation->id)->lockForUpdate()->firstOrFail();
             if ($locked->code_hash !== $invitation->code_hash) {
                 throw new InvitationProblem(__('This invitation code is not valid.'));
@@ -184,8 +202,26 @@ class Redeemer
             if (($problem = $locked->problem()) !== null) {
                 throw new InvitationProblem($problem);
             }
+            // The form was validated against this snapshot. Never provision from stale access settings.
+            foreach (['max_uses', 'access_days', 'max_streams', 'request_limit', 'seerr_access', 'member_group_id', 'wizard_bundle_id'] as $field) {
+                if (array_key_exists($field, $invitation->getRawOriginal()) && $invitation->getAttribute($field) !== $locked->getAttribute($field)) {
+                    throw new InvitationProblem(__('Invitation settings changed. Reopen the link and try again.'));
+                }
+            }
+            if (self::scopeSnapshot($invitation) !== self::scopeSnapshot($locked)) {
+                throw new InvitationProblem(__('Invitation settings changed. Reopen the link and try again.'));
+            }
+            self::checkSeats($locked, $existing);
+            $invitation->setRelation('mediaServers', $locked->mediaServers);
             $locked->increment('uses');
         });
+    }
+
+    private static function scopeSnapshot(Invitation $invitation): array
+    {
+        return $invitation->mediaServers->mapWithKeys(fn ($server) => [
+            $server->id => [$server->type->value, $server->is_enabled, $invitation->libraryIdsFor($server)],
+        ])->sortKeys()->all();
     }
 
     private function release(Invitation $invitation): void

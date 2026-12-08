@@ -2484,5 +2484,6 @@
     "Your account details are used to set up access to the selected servers.": "Dine kontooplysninger bruges til at konfigurere adgang til de valgte servere.",
     "Use your own Plex account to accept server access.": "Brug din egen Plex-konto til at acceptere serveradgang.",
     "Use at least 10 characters, including letters and numbers.": "Brug mindst 10 tegn, inklusive bogstaver og tal.",
-    "Setting up your account…": "Konfigurerer din konto…"
+    "Setting up your account…": "Konfigurerer din konto…",
+    "Invitation settings changed. Reopen the link and try again.": "Invitationens indstillinger er ændret. Åbn linket igen, og prøv igen."
 }

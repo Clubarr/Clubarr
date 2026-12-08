@@ -4,14 +4,19 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
+use App\Models\AuditLog;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\DiscordSync;
+use App\Services\InvitationProblem;
+use App\Services\Redeemer;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 
 class JoinTest extends TestCase
@@ -91,6 +96,51 @@ class JoinTest extends TestCase
         $this->post('/join/'.$secondCode, ['username' => 'anna', 'password' => 'Anna-pass-123', 'password_confirmation' => 'Anna-pass-123']);
 
         $this->assertSame([2, null], [$user->fresh()->max_streams, $user->fresh()->request_limit]);
+    }
+
+    public function test_stale_access_settings_are_rejected_before_provisioning(): void
+    {
+        Http::fake();
+        [$invitation] = $this->invitation();
+        $invitation->load('mediaServers');
+        Invitation::whereKey($invitation->id)->update(['access_days' => 1]);
+        try {
+            app(Redeemer::class)->redeem($invitation, null, ['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Anna-pass-123'], 'anna', 'Anna-pass-123', null);
+            $this->fail('The stale invitation must be refused.');
+        } catch (InvitationProblem) {
+            $this->assertSame(0, $invitation->fresh()->uses);
+            Http::assertNothingSent();
+        }
+    }
+
+    public function test_changed_library_scope_is_rejected_before_provisioning(): void
+    {
+        Http::fake();
+        [$invitation] = $this->invitation();
+        $invitation->load('mediaServers');
+        $invitation->mediaServers()->updateExistingPivot($this->jellyfin->id, ['library_ids' => null]);
+        try {
+            app(Redeemer::class)->redeem($invitation, null, ['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Anna-pass-123'], 'anna', 'Anna-pass-123', null);
+            $this->fail('Changed library scope must be refused.');
+        } catch (InvitationProblem) {
+            $this->assertSame(0, $invitation->fresh()->uses);
+            Http::assertNothingSent();
+        }
+    }
+
+    public function test_followup_failure_does_not_repeat_a_committed_redemption(): void
+    {
+        $this->fakeJellyfin();
+        [$invitation, $code] = $this->invitation();
+        $this->mock(DiscordSync::class, fn ($mock) => $mock->shouldReceive('sync')->andThrow(new RuntimeException('private failure details')));
+        $this->join($code)->assertSessionHasNoErrors()->assertRedirect(route('filament.app.studio.start', ['invitation' => $invitation->id]));
+
+        $this->assertSame(1, $invitation->fresh()->uses);
+        $this->assertSame(1, ServerAccount::count());
+        $this->assertAuthenticatedAs(User::where('email', 'anna@example.com')->sole());
+        $failure = AuditLog::query()->where('action', 'invitation.followup_failed')->sole();
+        $this->assertSame('discord', $failure->meta['step']);
+        $this->assertStringNotContainsString('private failure details', json_encode($failure->meta));
     }
 
     public function test_a_used_up_invitation_cannot_be_used_again(): void

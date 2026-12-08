@@ -41,6 +41,9 @@ final class AdminInvitationController
         $failure = $invitation->is_template ? null : AuditLog::query()
             ->whereMorphedTo('subject', $invitation)->where('action', 'invitation.redeem_failed')->latest('id')->first();
 
+        $followup = $invitation->is_template ? null : AuditLog::query()
+            ->whereMorphedTo('subject', $invitation)->where('action', 'invitation.followup_failed')->latest('id')->first();
+
         return Inertia::render('AdminInvitation', StudioLayout::for($admin, 'invitations') + [
             'invitation' => [
                 ...$invitation->only(['label', 'greeting', 'max_uses', 'access_days', 'max_streams', 'seerr_access', 'request_limit', 'member_group_id', 'wizard_bundle_id']),
@@ -89,6 +92,19 @@ final class AdminInvitationController
                     'plex_share_permission' => __('Plex rejected the server credentials. Reconnect with the server owner account.'),
                     'plex_share_rejected' => __('Plex rejected the share. Check the target account and selected libraries.'),
                     default => __('The media server refused the request to set up access.'),
+                },
+            ],
+            'followupFailure' => $followup === null ? null : [
+                'when' => $followup->created_at->translatedFormat('j M Y, H:i'),
+                'step' => match ($followup->meta['step'] ?? null) {
+                    'group_enable' => 'Group account activation',
+                    'creator_notice' => 'Creator notification',
+                    'discord' => 'Discord sync',
+                    'seerr_queue' => 'Seerr queue',
+                    'welcome' => 'Welcome email',
+                    'newsletter' => 'Newsletter preference',
+                    'progress' => 'Joining progress',
+                    default => 'Post-join task',
                 },
             ],
             'delivery' => $invitation->loadMax('discordDeliveries', 'created_at')->deliverySummary(),
