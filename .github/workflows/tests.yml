@@ -71,6 +71,11 @@ jobs:
           php tests/Load/sqlite-load.php "$RUNNER_TEMP/load.sqlite" delete 12 5 || true
           php tests/Load/sqlite-load.php "$RUNNER_TEMP/load.sqlite" wal 12 10
 
+      - name: Integration health under load (6 workers, 120 distinct endpoints)
+        if: matrix.php == '8.4'
+        timeout-minutes: 3
+        run: php tests/Load/integration-health-load.php 6 20
+
   static-analysis:
     runs-on: ubuntu-latest
     name: Static analysis (Larastan)

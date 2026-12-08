@@ -123,8 +123,9 @@ The owner chose to preserve the admin design and improve the member/public exper
 
 - FIX-018 / FIX-019 — plugin installation safety: merged (#32).
 - FIX-020 — request catalogue identity: merged (#33), MariaDB compatibility verified.
-- IMP-021 — artwork cache optimization: review branch; [progress](plans/poster-cache-progress.md).
-- IMP-022 — integration status retention and cleanup: planned.
+- IMP-021 — artwork cache optimization: merged (#34), 6/6 CI; [progress](plans/poster-cache-progress.md).
+- IMP-022 — integration status retention and cleanup: review branch; [progress](plans/integration-health-progress.md).
+- IMP-023 — account-level theme preference: planned.
 
 The following original roadmap milestones remain pending; their numbers predate the inserted theme track. Do not confuse them with the theme phases.
 

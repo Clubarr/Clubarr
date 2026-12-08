@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use App\Services\Health\IntegrationHealth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
@@ -213,6 +214,18 @@ class SiteSettings
     /** @param array<string, string|null> $values */
     public function set(array $values): void
     {
+        $before = [];
+        foreach (['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'] as $provider) {
+            if (array_key_exists($provider.'_url', $values) || array_key_exists($provider.'_api_key', $values)) {
+                $before[$provider.'_url'] = $this->get($provider.'_url');
+            }
+        }
+        $discord = ['discord_client_id', 'discord_client_secret', 'discord_bot_token'];
+        if (array_intersect($discord, array_keys($values)) !== []) {
+            foreach ($discord as $key) {
+                $before[$key] = $this->get($key);
+            }
+        }
         foreach ($values as $key => $value) {
             if (! array_key_exists($key, self::DEFAULTS) && ! str_starts_with($key, 'internal_')) {
                 continue; // only known settings
@@ -221,6 +234,9 @@ class SiteSettings
             Setting::updateOrCreate(['key' => $key], ['value' => $value !== null && $value !== '' && in_array($key, self::SECRET, true) ? Crypt::encryptString($value) : $value]);
         }
         $this->forget();
+        if ($before !== []) {
+            IntegrationHealth::settingsChanged($before);
+        }
     }
 
     /** Reads the settings again on next use (a long-running queue worker between jobs). */

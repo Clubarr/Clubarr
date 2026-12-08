@@ -134,6 +134,19 @@ class SystemHealthTest extends TestCase
         $this->assertCount(2, IntegrationHealth::all());
     }
 
+    public function test_admin_forgets_only_the_selected_port(): void
+    {
+        IntegrationHealth::record('Radarr', 'http://arr.test:7878', false, 503);
+        IntegrationHealth::record('Radarr', 'http://arr.test:7879', true);
+        $url = '/admin/system/integrations/forget';
+        $data = ['name' => 'Radarr', 'host' => 'arr.test', 'confirm' => true];
+        $this->actingAs($this->admin)->post($url, $data)->assertRedirect();
+        $this->assertCount(2, IntegrationHealth::all());
+        $this->post($url, $data + ['endpoint' => 'http://arr.test:7878'])->assertRedirect();
+        $this->assertSame(['http://arr.test:7879'], array_column(IntegrationHealth::all(), 'endpoint'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'integration.health_forgotten']);
+    }
+
     public function test_status_history_can_be_cleared_without_deleting_audit_events(): void
     {
         $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k']);
