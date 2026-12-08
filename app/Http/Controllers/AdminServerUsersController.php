@@ -52,7 +52,7 @@ final class AdminServerUsersController
                 'active' => (int) $counts->get('active', 0), 'pending' => (int) $counts->get('pending', 0),
                 'disabled' => (int) $counts->get('disabled', 0), 'held' => Waitlist::held($server),
             ],
-            'records' => $records, 'search' => $search, 'status' => $status?->value ?? '',
+            'records' => $records, 'search' => $search, 'status' => $status->value ?? '',
             'links' => [
                 'self' => route('filament.admin.studio.servers.accounts', $server),
                 'dashboard' => route('filament.admin.studio.servers.dashboard', $server),
