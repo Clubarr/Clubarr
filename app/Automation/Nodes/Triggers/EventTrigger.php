@@ -39,6 +39,7 @@ final class EventTrigger extends Trigger
         'server.up' => ['A media server answers again', 'server'],
         'server.sync_held' => ['A server sync was held (many users missing)', 'server'],
         'waitlist.joined' => ['Someone joined the waiting list', 'other'],
+        'integration.webhook_received' => ['An integration sent a notification', 'other'],
         'workflow.failed' => ['A workflow failed', 'other'],
         'alert.opened' => ['The alert center opened an alert', 'other'],
         'alert.resolved' => ['An alert was resolved', 'other'],

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in inbound Seerr, Sonarr and Radarr notification endpoints with dedicated bearer secrets, event allowlists, bounded JSON, short duplicate suppression and queued normalized events for workflows. Arr import notifications bring matching pending request checks forward; normal polling remains enabled and verifies availability.
+
 - Add an Integration Control Center on the existing connections page with provider and per-server connection cards, sampled call duration, latest success/failure, stale observations, read-circuit state, capability lists and searchable status filters. Preserve existing settings and permissions; refresh does not contact remote services.
 
 - Standardize connection test results and adapter capability metadata across Plex, Jellyfin, Emby, Silo, Seerr, Sonarr, Radarr, Tracearr, Tautulli and Discord. Reuse existing authenticated probes, leave unknown versions unavailable, and preserve the existing admin forms and permissions.

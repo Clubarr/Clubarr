@@ -46,15 +46,29 @@ Base main f5e7b47; branch feature/integration-control-center. Owner approved imp
 - [x] Read-only circuit diagnostics expose disabled/closed/cooldown-or-recovery-lease/recovery-due/unknown, failure count and remaining seconds. No forced reset or bypass. Global Arr displays separate probe and API circuit snapshots.
 - [x] Existing admin PageHeader, Panel, StatusBadge and Notice; searchable and filterable cards, count filters, capability disclosures, refresh of cached status only, and links to existing settings/probe forms. Existing routes, permissions and form payloads retained.
 - [x] Six feature cases authored first: empty inventory/no network, port and stale/disabled distinction, per-server Arr, actual duration/cooldown, limited staff and member denial.
-- [ ] CI and real-browser checks; no local Laravel/Vue dependencies available here.
+- [x] PR #41 CI [391](https://github.com/Lolles1911/Clubarr-next/actions/runs/47967337957) passed 6/6; owner-approved merge dab52a8.
+- [ ] Real-browser checks; no local Laravel/Vue dependencies available here.
 
 Scope: this is cached diagnostic status, not uptime monitoring; healthy observations older than 15 minutes are marked stale. Health uses existing name+origin grouping, so separate paths or duplicate credentials can share health; circuits use the existing base-path identity. Plex cloud health is still in System Health; Discord bot/OAuth permissions are not inferred. Durations are sampled logical call times, not an RTT distribution. Latest failure time/code only, not a full historical timeline. Existing tests/links are the recovery workflow, not an automatic mutation or force-probe. No new schedule, dependency, DB migration or route.
+
+## Webhook Engine (fifth slice)
+
+Base main dab52a8, branch feature/integration-webhook-engine. Owner approved implementation, not merge/release.
+
+- [x] Native Seerr, Sonarr and Radarr POST receivers; dedicated opt-in environment secrets, constant-time Authorization comparison, HTTP throttle 30/min per IP, 64 KiB application payload limit, depth limit, JSON object and event allowlists. No untrusted identifiers except positive bounded Arr title ID, no arbitrary URL, member or actor.
+- [x] Provider test notifications return success without queueing. Identical authenticated body within five minutes is deduplicated via atomic cache add; cache/dispatch failures return 503. Queue contains only provider, allowed event and optional title ID.
+- [x] Arr import (Download) notifications bring forward at most 25 matching existing processing/partial checks per event under the same per-request lock as the scheduler. No new request, no forced availability, no access action, no direct remote call. The scheduled checker verifies real availability; polling stays unchanged. Provider-wide signals can match multiple configured instances by title ID; each subsequent check uses its own stored connection.
+- [x] A distinct integration.webhook_received event passes through existing audit and Automation Engine with no external subject or actor. Only existing owner-configured workflows act. Existing outbound webhooks and Discord signed interactions retained.
+- [x] Nine feature tests authored first for configuration/auth, test notifications, bounds, allowlists, dedup/secret exclusion, event bus and request hints.
+- [ ] CI/live-provider verification, local RED/GREEN (Composer/vendor unavailable here), durable delivery/replay protection and authenticated provider-specific playback events.
+
+Scope: this initial receiver supports three of ten providers; others continue polling or existing Discord handling. Bearer auth is not an HMAC signature; duplicate suppression is finite, not indefinite replay protection. Shared cache required for cross-worker suppression. Per-provider secret, not per-instance authentication. No raw payload storage, webhook history UI, new dependencies or schema. Queue processing is best effort; missed events fall back to polling. See docs/inbound-webhooks.md.
 
 ## Remaining work
 
 - [ ] Consolidate Discord OAuth and remaining connection construction; existing Discord OAuth form POST and per-server Arr configuration remain separate. Existing media drivers are retained, not rewritten.
 - [ ] Provider-specific quotas, comprehensive failure classification, malformed response and mutation contract coverage; initial read circuit and all ten connection/auth fixtures implemented. Contracts CI passed; broader coverage pending.
-- [ ] Inbound webhook contracts and polling fallback.
+- [ ] Broader inbound provider contracts, per-instance credentials, durable delivery/replay protection and verified polling reduction; initial Seerr/Sonarr/Radarr receivers implemented, CI pending.
 - [ ] Browser/production diagnostics verification, historical metrics if needed, plugin extensibility, real-service checks, audit and release.
 
 No schema/dependency change or new permissions. No live integrations contacted. No claim of production readiness or completed milestone.

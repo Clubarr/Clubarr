@@ -18,6 +18,13 @@ return [
     // Opt-in safe-read circuit breaker and shared provider cooldowns.
     'integration_resilience' => (bool) env('CLUBARR_INTEGRATION_RESILIENCE', false),
 
+    // Dedicated inbound webhook secrets. Empty or invalid means disabled.
+    'inbound_webhooks' => [
+        'seerr' => env('CLUBARR_WEBHOOK_SEERR_SECRET', ''),
+        'sonarr' => env('CLUBARR_WEBHOOK_SONARR_SECRET', ''),
+        'radarr' => env('CLUBARR_WEBHOOK_RADARR_SECRET', ''),
+    ],
+
     // Where the one-time setup token is kept until the first admin exists.
     'setup_token_path' => env('CLUBARR_SETUP_TOKEN_PATH', storage_path('app/setup-token')),
 
