@@ -31,7 +31,7 @@ const percent = computed(() => props.server.capacity > 0 ? Math.min(100, Math.ma
                 <div v-if="server.activityState !== 'restricted'"><span class="cx-hint"><Play :size="14" aria-hidden="true" /> Active streams</span><strong>{{ server.activityState === 'ok' ? number(server.streams) : (activity[server.activityState] ?? 'Not measured') }}</strong></div>
             </div>
             <section class="ms-capacity" :aria-label="'Capacity for ' + server.name">
-                <div class="ms-capacity-head"><span><Users :size="15" aria-hidden="true" /> Occupied seats</span><strong>{{ number(server.occupied) }}<template v-if="server.capacity !== null"> / {{ number(server.capacity) }}</template><template v-else> · Unlimited</template></strong></div>
+                <div class="ms-capacity-head"><span><Users :size="15" aria-hidden="true" /> Occupied seats</span><strong>{{ number(server.occupied) + (server.capacity !== null ? ' / ' + number(server.capacity) : ' · Unlimited') }}</strong></div>
                 <div v-if="server.capacity !== null" class="ms-meter" :class="{ 'is-full': server.full }" role="progressbar" aria-label="Seat capacity" :aria-valuenow="Math.min(server.occupied, server.capacity)" :aria-valuemax="server.capacity" :aria-valuemin="0" :aria-valuetext="server.occupied + ' of ' + server.capacity + ' seats occupied'">
                     <div :style="{ width: percent + '%' }"></div>
                 </div>

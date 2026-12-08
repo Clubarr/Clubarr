@@ -24,7 +24,7 @@ final class MediaServerOverview
     public function for(User $admin, string $search, string $status, string $type): array
     {
         $status = in_array($status, self::STATUSES, true) ? $status : 'all';
-        $type = ServerType::tryFrom($type)?->value ?? '';
+        $type = ServerType::tryFrom($type)->value ?? '';
         $cutoff = now()->subMinutes(15);
         $canViewLive = AdminRole::can($admin, Permission::STATISTICS_LIVE);
         $snapshot = $canViewLive ? ActivityCollector::live() : ['at' => null, 'servers' => [], 'sessions' => []];
