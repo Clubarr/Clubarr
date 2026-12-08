@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Admin Dashboard V2 phase 1: redesigned AdminHome with responsive command overview, key figures, operations, trends, server cards, stream snapshot and member activity. Existing deferred data, permission gates, charts, quick actions and plugin cards preserved. Distinguish recorded status from live streams; no new polling, routes, dependencies or migrations. Three SSR regressions authored first; CI/browser verification pending, no local RED/GREEN. Branch feature/admin-dashboard-v2-phase1 stacked on mobile member directory PR #77 (CI #738 6/6; device retest pending), both intended for beta 45. See docs/plans/admin-dashboard-v2.md. Next phase 2 Widget Engine after owner merge.
+
 - Mobile directory regression reported on v0.44.0-beta (iPhone screenshot: identity column wrapped into fragments because fixed table columns consume narrow viewport). Branch fix/mobile-member-directory adds responsive DirectoryCard below 56rem, keeps desktop table and shared selection/filter/pagination; readable identity, status, quota, server/group and expiry facts, explicit manage action. Two SSR component tests authored first; local RED/GREEN and actual iPhone/browser verification unavailable. CI pending. No new dependencies/routes/migrations. Test at 390/430/820/1440 px, dark/light, admin/non-admin and bulk select before releasing a patch beta.
 - v0.44.0-beta published 2026-12-08 from d2278b73c45be0c3146bc2f5205463490ed15b10; workflows 48080981671 and 48084341603 completed successfully. Device regression reported; fix pending CI.
 
