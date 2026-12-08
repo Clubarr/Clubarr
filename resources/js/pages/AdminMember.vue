@@ -1,14 +1,22 @@
 <script setup>
 import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, ArrowUpRight, Mail, RefreshCw, Server } from 'lucide-vue-next';
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import AdminExistingServerUser from '../components/AdminExistingServerUser.vue';
 import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, roles: { type: Array, default: () => [] }, canEdit: { type: Boolean, default: true }, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
-    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array });
+    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array, profileOverview: Object });
 const page = usePage();
+const membershipLabels = { enabled: 'Enabled', expired: 'Expired', disabled: 'Suspended' };
+const quotaLabels = { not_allowed: 'Not allowed', inactive: 'Membership inactive', no_access: 'No linked active access', no_destination: 'No request destination', quota_exhausted: 'Quota exhausted', enabled: 'Enabled' };
+const quotaLabel = computed(() => {
+    if (!props.requestAccess) return 'Unavailable';
+    if (!props.requestAccess.allowed) return 'Not allowed';
+    if (props.requestAccess.remaining === null) return 'Unlimited';
+    return `${props.requestAccess.remaining} of ${props.requestAccess.limit} left`;
+});
 onMounted(() => {
     const id = location.hash.slice(1);
     if (id === 'request-access' || /^server-account-\d+$/.test(id)) document.getElementById(id)?.focus();
@@ -77,8 +85,35 @@ function removeAccess(url, message) {
     <AppShell :title="member?.name ?? 'New account'" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <div><Link class="text-link" :href="urls.members"><ArrowLeft :size="16" /> Members</Link><h1>{{ member?.name ?? 'New account' }}</h1></div>
-            <button type="button" class="button secondary" v-if="accessUrl" :disabled="access.processing" @click="changeAccess">{{ member.disabled ? 'Enable access' : 'Disable access' }}</button>
+            <button type="button" class="button secondary" v-if="canEdit && accessUrl" :disabled="access.processing" @click="changeAccess">{{ member.disabled ? 'Enable access' : 'Disable access' }}</button>
         </header>
+        <section v-if="profileOverview" class="surface section profile-overview" aria-labelledby="profile-overview-heading">
+            <div class="section-heading">
+                <div><p class="eyebrow">Member Dashboard</p><h2 id="profile-overview-heading">Membership overview</h2></div>
+                <span class="pill" :class="{ good: profileOverview.state === 'enabled' }">{{ membershipLabels[profileOverview.state] }}</span>
+            </div>
+            <p v-if="!canEdit" class="muted" role="status">Read-only access. You can review this member but cannot change the account.</p>
+            <div class="profile-metrics">
+                <div class="profile-metric"><span class="muted">Access ends</span><strong>{{ member.ends ? member.ends.replace('T', ' ') : 'No end date' }}</strong><small v-if="profileOverview.expiring" class="muted">Expiring in the next 7 days</small><small v-else class="muted">Saved membership date</small></div>
+                <div class="profile-metric"><span class="muted">Eligible server accounts</span><strong>{{ profileOverview.eligibleAccounts }} / {{ profileOverview.accounts.total }}</strong><small class="muted">Enabled member and active account on enabled server</small></div>
+                <div class="profile-metric"><span class="muted">Weekly request quota</span><strong>{{ quotaLabel }}</strong><small class="muted">{{ quotaLabels[requestAccess?.state] ?? 'Unavailable' }}</small></div>
+                <div class="profile-metric"><span class="muted">Concurrent streams</span><strong>{{ member.max_streams ?? 'Unlimited' }}</strong><small class="muted">Saved member limit</small></div>
+            </div>
+            <div class="profile-account-counts" aria-label="Saved media account states">
+                <span>Active: <strong>{{ profileOverview.accounts.active }}</strong></span>
+                <span>Pending: <strong>{{ profileOverview.accounts.pending }}</strong></span>
+                <span>Disabled accounts: <strong>{{ profileOverview.accounts.disabled }}</strong></span>
+                <span>Disabled servers: <strong>{{ profileOverview.accounts.serverDisabled }}</strong></span>
+            </div>
+            <p class="muted profile-note">Saved account status is not a live health, library or playback check. Stream limits depend on configured monitoring and provider capabilities.</p>
+            <nav class="profile-nav" aria-label="Member profile sections">
+                <a class="text-link" href="#server-access-heading">Server access</a>
+                <a v-if="requestAccess" class="text-link" href="#request-access">Requests</a>
+                <a class="text-link" href="#membership-heading">Membership</a>
+                <a class="text-link" href="#account-details-heading">Account details</a>
+                <a class="text-link" href="#recent-member-activity">Recent activity</a>
+            </nav>
+        </section>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section v-if="member" class="surface section" aria-labelledby="server-access-heading">
             <div class="section-heading access-heading">
@@ -106,15 +141,15 @@ function removeAccess(url, message) {
                     <p v-if="account.accessDifference" class="difference">The account’s enabled status differs between Clubarr and the server.</p>
                     <p v-if="page.flash.serverNotice?.account === account.id" class="server-notice" role="status">{{ page.flash.serverNotice.text }}</p>
                     <div class="server-actions">
-                        <button v-if="account.checkUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.checkUrl)"><RefreshCw :size="15" aria-hidden="true" /> {{ selectedAccount === account.id ? 'Working…' : 'Check this server' }}</button>
-                        <button v-if="account.remindUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.remindUrl)"><Mail :size="15" aria-hidden="true" /> Email setup reminder</button>
-                        <button v-if="account.replaceUrl" class="button primary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.replaceUrl)">Create new Silo link</button>
-                        <button v-if="account.applyLibrariesUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.applyLibrariesUrl)">Apply Clubarr libraries to server</button>
-                        <button v-if="account.copyLibrariesUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.copyLibrariesUrl)">Save server libraries in Clubarr</button>
-                        <button v-if="account.syncAccessUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.syncAccessUrl)">Apply Clubarr access to server</button>
+                        <button v-if="canEdit && account.checkUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.checkUrl)"><RefreshCw :size="15" aria-hidden="true" /> {{ selectedAccount === account.id ? 'Working…' : 'Check this server' }}</button>
+                        <button v-if="canEdit && account.remindUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.remindUrl)"><Mail :size="15" aria-hidden="true" /> Email setup reminder</button>
+                        <button v-if="canEdit && account.replaceUrl" class="button primary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.replaceUrl)">Create new Silo link</button>
+                        <button v-if="canEdit && account.applyLibrariesUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.applyLibrariesUrl)">Apply Clubarr libraries to server</button>
+                        <button v-if="canEdit && account.copyLibrariesUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.copyLibrariesUrl)">Save server libraries in Clubarr</button>
+                        <button v-if="canEdit && account.syncAccessUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.syncAccessUrl)">Apply Clubarr access to server</button>
                         <Link v-if="account.inviteUrl" class="text-link" :href="account.inviteUrl">View invitation <ArrowUpRight :size="15" aria-hidden="true" /></Link>
                     </div>
-                    <details class="server-management">
+                    <details v-if="canEdit" class="server-management">
                         <summary>Manage access</summary>
                         <form v-if="account.saveUrl" class="settings-form" @submit.prevent="selections[account.id].post(account.saveUrl, { preserveScroll: true })">
                             <label class="checkbox-label"><input v-model="selections[account.id].all" type="checkbox"> Allow all libraries</label>
@@ -129,7 +164,7 @@ function removeAccess(url, message) {
                     </details>
                 </li>
             </ul>
-            <form v-if="availableServers.length" class="settings-form" @submit.prevent="link.post(linkUrl, { preserveScroll: true, onSuccess: () => link.reset() })">
+            <form v-if="canEdit && availableServers.length" class="settings-form" @submit.prevent="link.post(linkUrl, { preserveScroll: true, onSuccess: () => link.reset() })">
                 <h3>Link an existing server user</h3>
                 <p class="muted">Add access this member already has on another server.</p>
                 <AdminExistingServerUser :servers="availableServers" :form="link" />
@@ -138,7 +173,7 @@ function removeAccess(url, message) {
             </form>
         </section>
         <section v-if="member" class="surface section">
-            <div class="section-heading"><h2>Membership</h2>
+            <div class="section-heading"><h2 id="membership-heading">Membership</h2>
                 <Link v-if="member.inactivityUrl" class="text-link" :href="member.inactivityUrl">Inactivity exception</Link>
             </div>
             <ul class="lines">
@@ -152,7 +187,7 @@ function removeAccess(url, message) {
             </ul>
         </section>
         <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings" :show-servers="false">
-            <form class="settings-form" @submit.prevent="saveRequests">
+            <form v-if="canEdit" class="settings-form" @submit.prevent="saveRequests">
                 <label v-if="requestRules.seerr_access.length || requestOverrides.includes('seerr_access')" class="checkbox-label">
                     <input v-model="requests.override_access" type="checkbox"> Set request permission for this member
                 </label>
@@ -186,8 +221,9 @@ function removeAccess(url, message) {
             <p v-else class="muted">No media servers configured.</p>
         </RequestAccess>
         <section class="surface section">
-            <h2>{{ member ? 'Account details' : 'Add a member manually' }}</h2>
-            <form class="settings-form" @submit.prevent="saveMember">
+            <h2 id="account-details-heading">{{ member ? 'Account details' : 'Add a member manually' }}</h2>
+            <form class="settings-form" @submit.prevent="canEdit && saveMember()">
+                <fieldset :disabled="!canEdit" class="profile-edit-fields">
                 <fieldset v-if="!member && availableServers.length" class="server-option settings-form">
                     <legend>Existing media server access (optional)</legend>
                     <p class="muted">Choose an account that already has access on the server. Clubarr links it without changing its server password or library permissions.</p>
@@ -215,9 +251,10 @@ function removeAccess(url, message) {
                 <label>Private admin note<textarea v-model="form.admin_note" maxlength="5000" rows="3"></textarea></label>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
                 <button class="button primary" :disabled="form.processing || (!member && !!form.server && !form.remote)">{{ member ? 'Save member' : (form.remote ? 'Create member and link access' : 'Create member') }}</button>
+                </fieldset>
             </form>
         </section>
-        <section v-if="member" class="surface section">
+        <section v-if="member && canEdit" class="surface section">
             <h2>Account actions</h2>
             <div class="row-actions">
                 <button type="button" class="button secondary" :disabled="tools.processing" @click="sendPassword">Send password reset link</button>
@@ -238,12 +275,21 @@ function removeAccess(url, message) {
         </Deferred>
         <div v-if="member" class="dashboard-grid">
             <section class="surface section"><h2>Recent requests</h2><ul v-if="member.requests.length" class="lines"><li v-for="entry in member.requests" :key="entry.id"><strong>{{ entry.title }}</strong><span class="pill">{{ entry.status }}</span></li></ul><p v-else class="muted">No requests.</p></section>
-            <section class="surface section"><h2>Recent activity</h2><ul v-if="events.length" class="lines"><li v-for="entry in events" :key="entry.id"><strong>{{ entry.action }}</strong><span class="muted">{{ entry.when }}</span></li></ul><p v-else class="muted">No recent activity.</p></section>
+            <section class="surface section"><h2 id="recent-member-activity">Recent activity</h2><ul v-if="events.length" class="lines"><li v-for="entry in events" :key="entry.id"><strong>{{ entry.action }}</strong><span class="muted">{{ entry.when }}</span></li></ul><p v-else class="muted">No recent activity.</p></section>
         </div>
     </AppShell>
 </template>
 
 <style scoped>
+.profile-overview { display: grid; gap: .85rem; }
+.profile-overview h2 { margin: 0; }
+.profile-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.profile-metric { display: grid; gap: .35rem; padding: .85rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--base); overflow-wrap: anywhere; }
+.profile-metric strong { font-size: 1.15rem; }
+.profile-account-counts, .profile-nav { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
+.profile-account-counts { font-size: .85rem; }
+.profile-note { font-size: .85rem; margin: 0; }
+.profile-edit-fields { display: grid; gap: .85rem; border: 0; margin: 0; padding: 0; min-width: 0; }
 .access-heading h2 { margin: 0; }
 .server-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: .85rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 .server-card { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--base); padding: 1rem; scroll-margin-top: 1.25rem; }
