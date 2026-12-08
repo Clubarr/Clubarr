@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reduce dashboard live playback payloads to eight detail records while preserving full measured totals, expire failed observations and scope legacy dashboard diagnostic links to authorized destinations.
+
 - Save personal dashboard widget order, widths and visibility to each staff account, with explicit save, cancel and reset, validated preferences and protected attention/system visibility.
 
 - Add a searchable, severity-filtered dashboard attention center with safe review links, compact prioritized previews and a permission-scoped upcoming membership expiry warning.
