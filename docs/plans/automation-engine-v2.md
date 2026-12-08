@@ -65,6 +65,10 @@ Additional cross-phase regressions cover immutable version pinning during delaye
 
 All eight phases merged. Phase 7 #92 b2e93ee7ad810976900a003e173a03031a4193ee, [CI #943](https://github.com/Lolles1911/Clubarr-next/actions/runs/48152746539) 6/6. Phase 8 #93 3131721a31870485d2a11cc76e8519c0806bdf8b, [CI #952](https://github.com/Lolles1911/Clubarr-next/actions/runs/48153354742) 6/6. Owner approved beta 46 publication. Final exact main CI, release/tag and multiarchitecture build verification remain pending. Practical smoke tests remain unchecked.
 
+## Combined beta follow-up
+
+Exact automation-only main 7dea28c638174297ddf6b09e44f4c3d84d0d04db passed CI #955 (48154660375); #956 cancelled. Owner subsequently requested [Notification Center V2](notification-center-v2.md) before beta 46. No beta 46 published at this checkpoint. Exact combined main CI and renewed release approval required.
+
 ## Previous beta
 
 v0.45.0-beta published 2026-12-08T16:46:26Z, tag commit 1fe16e351b8b926b936db5a06c140dc2a9a5c5d0. Main CI #850 (48108926618) succeeded; release workflow #52 (48110095579) succeeded. Later CI #851 cancelled. Independent image manifest and practical Unraid/browser/provider checks remain unverified.
