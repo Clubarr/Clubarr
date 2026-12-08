@@ -25,7 +25,7 @@ test('time, meta and excerpt helpers', () => {
 });
 
 const run = (over = {}) => ({ id: 7, workflow: 'Nightly', workflowId: 1, status: 'failed', trigger: 'On a schedule', dry: false, depth: 0, subject: 'Ann', createdAt: '2026-01-01T10:00:00Z',
-    finishedAt: null, resumeAt: null, error: null, version: 2, context: { event: null }, approvedAt: null, approvedBy: null, sweep: null, sweepSize: 0, ...over });
+    finishedAt: null, resumeAt: null, error: null, version: 2, canManage: true, workflowEnabled: true, canRetryRun: true, startedAt: null, observedAt: null, context: { event: null }, approvedAt: null, approvedBy: null, sweep: null, sweepSize: 0, ...over });
 const step = (id, status, over = {}) => ({ id, type: 'x', kind: 'action', label: `Step ${id}`, destructive: false, status, attempt: 1, summary: null, error: null, branch: null, startedAt: null, finishedAt: null, nextAttemptAt: null, ...over });
 const urls = { retry: '/r', approve: '/a', cancel: '/c', workflow: '/w', workflows: '/ws' };
 
@@ -61,4 +61,14 @@ test('wall clock durations require real timestamps and never invent a start', as
     assert.equal(elapsedSeconds(null, '2026-12-08T10:01:05Z'), null);
     assert.equal(elapsedSeconds(start, '2026-12-08T09:00:00Z'), null);
     assert.equal(elapsedSeconds(start, 'bad'), null);
+});
+
+test('monitoring shows real duration, separates stopped runs and hides forbidden retries', async () => {
+    const html = await render(AdminWorkflowRun, { site: { name: 'C' }, viewer: {}, urls, current: 'workflows',
+        run: run({ status:'cancelled', error:'Stopped by admin', canManage:false, startedAt:'2026-01-01T10:00:00Z', finishedAt:'2026-01-01T10:02:05Z' }),
+        steps: [step('a','succeeded'),step('b','not_reached')] });
+    assert.match(html, /Execution overview/);
+    assert.match(html, /2 min 5 sec/);
+    assert.match(html, /Run stopped/);
+    assert.doesNotMatch(html, /This run failed|Try again/);
 });
