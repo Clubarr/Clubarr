@@ -10,10 +10,12 @@ use App\Notifications\Welcome;
 use App\Services\AdminAlerts;
 use App\Services\AlertChannels;
 use App\Services\Audit;
+use App\Services\MailTexts;
 use App\Services\ServerSync;
 use App\Services\SiteSettings;
 use App\Services\UpdateCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -226,7 +228,7 @@ class AlertsAndUpdatesTest extends TestCase
     {
         $this->post('/admin/mail-texts', ['mail_text_request_ready_subject' => 'Ready: {title}', 'mail_text_request_ready_body' => 'Watch on {server}'])
             ->assertSessionHasNoErrors();
-        $mail = \App\Services\MailTexts::apply(new \Illuminate\Notifications\Messages\MailMessage, 'request_ready',
+        $mail = MailTexts::apply(new MailMessage, 'request_ready',
             ['title' => 'Example movie', 'server' => 'Example server'], 'Default', ['Default body']);
         $this->assertSame('Ready: Example movie', $mail->subject);
         $this->assertSame(['Watch on Example server'], $mail->introLines);
