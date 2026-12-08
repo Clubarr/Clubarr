@@ -267,4 +267,13 @@ class AdminWorkflowsTest extends TestCase
             ->assertJsonCount(1, 'props.upcoming');
         $this->assertSame(WorkflowRun::WAITING, $old->fresh()->status);
     }
+
+    public function test_operator_cannot_save_request_quota_action_without_member_management_permission(): void
+    {
+        $workflow = $this->workflow($this->valid(), false);
+        $operator = $this->staff(AdminRole::OPERATOR, 'quota-operator@example.com');
+        $graph = $this->chain('trigger.manual', [], [['action.set_request_quota', ['limit' => 2, 'require_approval' => true]]]);
+        $this->as($operator)->put('/admin/workflows/'.$workflow->id, ['name' => $workflow->name, 'graph' => $graph])->assertForbidden();
+        $this->assertSame(1, $workflow->fresh()->activeVersion->number);
+    }
 }
