@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
                 <div><small>Direct stream</small><strong>{{ number(totals.directStream) }}</strong></div>
                 <div><small>Transcodes</small><strong>{{ number(totals.transcode) }}</strong></div>
             </div>
-            <p class="cx-hint">{{ totals.measured }} of {{ totals.servers }} servers measured. <template v-if="totals.streams !== null">{{ totals.unknown }} streams with unknown playback type.</template></p>
+            <p v-if="data" class="cx-hint">{{ totals.measured }} of {{ totals.servers }} servers measured. <template v-if="totals.streams !== null">{{ totals.unknown }} streams with unknown playback type.</template></p>
             <p v-if="totals.bandwidthKbps !== null && totals.streams > 0" class="cx-hint">Reported bandwidth: {{ bandwidth(totals.bandwidthKbps) }} · {{ totals.bandwidthKnown }} of {{ totals.streams }} streams<template v-if="totals.estimated"> · includes bitrate estimates</template></p>
             <ul v-if="picture.servers.length" class="live-servers" aria-label="Playback coverage">
                 <li v-for="server in picture.servers" :key="server.id">
