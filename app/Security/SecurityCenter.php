@@ -43,7 +43,7 @@ final class SecurityCenter
             'violations7d' => SecurityEvent::query()->where('type', 'violation')->where('last_seen_at', '>=', now()->subDays(7))->count(),
             'sharingCases' => SecurityEvent::query()->where('type', 'sharing')->whereIn('status', $active)->count(),
             'highRisk' => count(array_filter(Cache::get(SharingDetector::RISK_CACHE, []), fn ($r) => (int) ($r['score'] ?? 0) >= SharingDetector::settings()['threshold'])),
-            'suspended' => EnforcementAction::query()->where('action', 'suspend')->where('status', EnforcementAction::DONE)->whereNull('reverted_at')->where('until', '>', now())->count(),
+            'suspended' => EnforcementAction::query()->where('action', 'suspend')->where('status', EnforcementAction::DONE)->whereNull('reverted_at')->where('until', '>', now())->whereNotNull('user_id')->distinct()->count('user_id'),
             'disabledMembers' => User::query()->where('is_admin', false)->whereNotNull('disabled_at')->count(),
             'awaitingApproval' => EnforcementAction::query()->where('status', EnforcementAction::AWAITING)->count(),
             'newDevices7d' => MemberDevice::query()->where('first_seen_at', '>=', now()->subDays(7))->count(),
@@ -84,6 +84,7 @@ final class SecurityCenter
                 'membership' => PolicyEngine::membership($user), 'groups' => $user->groups()->pluck('name')->all()],
             'rules' => ['all' => $rules(null), 'servers' => $servers->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type->value, 'rules' => $rules($s->id)])->all()],
             'risk' => SharingDetector::risk($user),
+            'riskObservedAt' => Cache::get(SharingDetector::RISK_CACHE, [])[$user->id]['at'] ?? null,
             'devices' => MemberDevice::query()->with('mediaServer:id,name')->where('user_id', $user->id)->orderByDesc('last_seen_at')->limit(100)->get()->map(fn (MemberDevice $d) => [
                 'id' => $d->id, 'name' => $d->name, 'client' => $d->client, 'platform' => $d->platform, 'server' => $d->mediaServer->name ?? null, 'ip' => $this->ip($d->last_ip),
                 'country' => $d->last_country, 'trusted' => $d->trusted, 'blocked' => $d->blocked, 'plays' => $d->plays, 'first' => $d->first_seen_at->toIso8601String(), 'last' => $d->last_seen_at->toIso8601String(),

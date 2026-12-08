@@ -55,11 +55,11 @@ const save = () => form.post(props.saveUrl, { preserveScroll: true });
 
                 <Panel :title="t('Sharing detection')" :description="t('One signal is never proof. A case opens only at the score and with two or more signals, and it is a suspicion for you to review.')" :icon="SlidersHorizontal">
                     <div class="cx-form-grid">
-                        <label v-for="[key, label] in SHARING" :key="key" class="cx-field">{{ t(label) }}<input v-model.number="form.sharing[key]" type="number" min="0" max="100000" required></label>
+                        <label v-for="[key, label] in SHARING" :key="key" class="cx-field">{{ t(label) }}<input v-model.number="form.sharing[key]" type="number" min="0" :max="key === 'threshold' ? 100 : 100000" required><small v-if="form.errors['sharing.' + key]" class="cx-error" role="alert">{{ form.errors['sharing.' + key] }}</small></label>
                     </div>
                     <small v-if="form.errors.sharing" class="cx-error" role="alert">{{ form.errors.sharing }}</small>
                 </Panel>
-                <div><button class="cx-btn is-primary" :disabled="form.processing">{{ t('Save settings') }}</button></div>
+                <div class="cx-actions"><button class="cx-btn is-primary" :disabled="form.processing || !form.isDirty">{{ t('Save settings') }}</button><button type="button" class="cx-btn" :disabled="form.processing || !form.isDirty" @click="form.reset(); form.clearErrors()">{{ t('Reset unsaved changes') }}</button></div>
             </form>
         </div>
     </AppShell>

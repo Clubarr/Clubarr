@@ -144,6 +144,23 @@ class SecurityCenterTest extends TestCase
         $this->assertSame(0, DB::table('sessions')->where('user_id', $this->anna->id)->count());
     }
 
+    public function test_missing_or_foreign_session_is_not_reported_as_ended(): void
+    {
+        DB::table('sessions')->insert(['id' => 'foreign-session', 'user_id' => $this->admin->id, 'payload' => '', 'last_activity' => now()->getTimestamp()]);
+        $this->actingAs($this->admin)->post('/admin/security/members/'.$this->anna->id.'/session', ['id' => hash('sha256', 'foreign-session')])->assertSessionHasErrors('id');
+        $this->assertDatabaseHas('sessions', ['id' => 'foreign-session', 'user_id' => $this->admin->id]);
+        $this->assertFalse(AuditLog::where('action', 'security.session_ended')->exists());
+    }
+
+    public function test_suspension_kpi_counts_members_not_repeated_actions(): void
+    {
+        $this->anna->forceFill(['disabled_at' => now()])->save();
+        foreach (range(1, 2) as $i) {
+            EnforcementAction::create(['user_id' => $this->anna->id, 'action' => 'suspend', 'status' => 'done', 'until' => now()->addHours($i)]);
+        }
+        $this->actingAs($this->admin)->studio('/admin/security', 'AdminSecurity')->assertJsonPath('props.kpis.suspended', 1);
+    }
+
     public function test_personal_data_is_exported_and_security_data_forgotten(): void
     {
         $this->device();
