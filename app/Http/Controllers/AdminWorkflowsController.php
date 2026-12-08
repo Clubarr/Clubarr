@@ -59,6 +59,15 @@ final class AdminWorkflowsController
         $week = WorkflowRun::query()->where('dry_run', false)->where('created_at', '>=', $since)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
         $finished = (int) ($week[WorkflowRun::SUCCEEDED] ?? 0) + (int) ($week[WorkflowRun::FAILED] ?? 0);
 
+        $open = WorkflowRun::query()->where('dry_run', false)->whereIn('status', WorkflowRun::OPEN)
+            ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+        $openCounts = [
+            'queued' => (int) ($open[WorkflowRun::QUEUED] ?? 0),
+            'running' => (int) ($open[WorkflowRun::RUNNING] ?? 0),
+            'waiting' => (int) ($open[WorkflowRun::WAITING] ?? 0),
+            'awaiting_approval' => (int) ($open[WorkflowRun::AWAITING_APPROVAL] ?? 0),
+        ];
+
         $layout = StudioLayout::for($admin, 'workflows');
         $layout['urls'] += $this->urls();
 
@@ -71,11 +80,12 @@ final class AdminWorkflowsController
                 'succeeded' => (int) ($week[WorkflowRun::SUCCEEDED] ?? 0),
                 'failed' => (int) ($week[WorkflowRun::FAILED] ?? 0),
                 'successRate' => $finished === 0 ? null : (int) round(100 * (int) ($week[WorkflowRun::SUCCEEDED] ?? 0) / $finished),
-                'approvals' => WorkflowRun::query()->where('status', WorkflowRun::AWAITING_APPROVAL)->count(),
-                'waiting' => WorkflowRun::query()->whereIn('status', [WorkflowRun::WAITING, WorkflowRun::QUEUED, WorkflowRun::RUNNING])->count(),
+                'approvals' => $openCounts['awaiting_approval'],
+                'waiting' => $openCounts['waiting'] + $openCounts['queued'] + $openCounts['running'],
+                'open' => $openCounts,
             ],
-            'workflows' => Workflow::query()->withCount(['runs as failed_count' => fn ($q) => $q->where('status', WorkflowRun::FAILED)->where('created_at', '>=', $since)])
-                ->withMax('runs as last_run_at', 'created_at')->orderByDesc('enabled')->orderBy('name')->get()
+            'workflows' => Workflow::query()->withCount(['runs as failed_count' => fn ($q) => $q->where('dry_run', false)->where('status', WorkflowRun::FAILED)->where('created_at', '>=', $since)])
+                ->withMax(['runs as last_run_at' => fn ($q) => $q->where('dry_run', false)], 'created_at')->orderByDesc('enabled')->orderBy('name')->get()
                 ->map(fn (Workflow $w) => ['id' => $w->id, 'name' => $w->name, 'description' => $w->description, 'enabled' => $w->enabled,
                     'trigger' => $this->triggerLabel($w), 'failed' => (int) $w->getAttribute('failed_count'),
                     'lastRunAt' => $w->getAttribute('last_run_at') ? Carbon::parse($w->getAttribute('last_run_at'))->toIso8601String() : null,

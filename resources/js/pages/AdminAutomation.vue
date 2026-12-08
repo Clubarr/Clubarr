@@ -1,7 +1,7 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { Activity, CalendarClock, Plug, Plus, Search, Upload, Workflow } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -10,6 +10,7 @@ import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import Stat from '../components/admin/Stat.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
+import { filterWorkflows } from '../support/automationOverview.js';
 import { RUN_STATUSES, excerpt, runStatus, triggerLabel, when } from '../support/automation.js';
 import { dateTime } from '../support/format.js';
 import { t, tc } from '../support/i18n.js';
@@ -19,6 +20,9 @@ const props = defineProps({
     workflows: Array, runs: Object, upcoming: Array, integrations: Array, templates: Object,
 });
 
+const workflowTerm = ref('');
+const workflowState = ref('all');
+const filteredWorkflows = computed(() => filterWorkflows(props.workflows, workflowState.value, workflowTerm.value));
 const term = ref(props.filters.q ?? '');
 function filter(extra = {}) {
     const query = { status: props.filters.status || undefined, workflow: props.filters.workflow || undefined, q: term.value || undefined, ...extra };
@@ -41,7 +45,7 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
 <template>
     <AppShell :title="t('Automation')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
-            <PageHeader :eyebrow="t('Automation')" :title="t('Workflows')" :description="t('Let Clubarr act on its own when something happens, on a schedule, or when a membership nears its end.')">
+            <PageHeader :eyebrow="t('Automation')" :title="t('Automation Control Center')" :description="t('Let Clubarr act on its own when something happens, on a schedule, or when a membership nears its end.')">
                 <button type="button" class="cx-btn" :disabled="importer.processing" @click="fileInput.click()"><Upload :size="16" aria-hidden="true" /> {{ t('Import') }}</button>
                 <input ref="fileInput" type="file" accept=".json,application/json" class="sr-only" tabindex="-1" :aria-label="t('Import a workflow file')" @change="upload">
                 <button type="button" class="cx-btn is-primary" @click="creating = true"><Plus :size="16" aria-hidden="true" /> {{ t('New workflow') }}</button>
@@ -49,7 +53,9 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
             <Notice />
             <p v-if="importer.errors.file || form.errors.name" class="cx-notice is-fail" role="alert">{{ importer.errors.file ?? form.errors.name }}</p>
 
-            <div class="cx-stats">
+            <section class="auto-overview" aria-labelledby="auto-overview-title">
+                <div class="auto-heading"><div><span class="cx-eyebrow">{{ t('Automation') }}</span><h2 id="auto-overview-title">{{ t('Operational overview') }}</h2></div><span class="cx-hint">{{ t('Recorded activity · real runs only') }}</span></div>
+            <div class="cx-stats auto-stats">
                 <Stat :label="t('Active workflows')" :value="stats.active" :icon="Workflow" />
                 <Stat :label="t('Inactive workflows')" :value="stats.inactive" />
                 <Stat :label="t('Runs in 7 days')" :value="stats.runs" :icon="Activity" />
@@ -59,9 +65,30 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
                     :href="stats.approvals ? `${urls.workflows}?status=awaiting_approval` : undefined" :detail="stats.approvals ? t('Review them') : tc(':count run in progress|:count runs in progress', stats.waiting)" />
             </div>
 
-            <Panel :title="t('Your workflows')" :icon="Workflow" flush>
-                <ul v-if="workflows.length" class="cx-list">
-                    <li v-for="w in workflows" :key="w.id">
+            <div class="auto-open">
+                <Link v-for="status in ['queued', 'running', 'waiting', 'awaiting_approval']" :key="status" :href="`${urls.workflows}?status=${status}#automation-runs`" class="auto-open-card">
+                    <StatusBadge :status="runStatus(status)[1]" :label="t(runStatus(status)[0])" />
+                    <strong>{{ stats.open[status] }}</strong>
+                    <span class="cx-hint">{{ t('View runs') }}</span>
+                </Link>
+            </div>
+            </section>
+
+            <Panel :title="t('Your workflows')" :icon="Workflow">
+                <div v-if="workflows.length" class="auto-directory">
+                    <div class="auto-directory-filters">
+                        <input v-model.trim="workflowTerm" type="search" maxlength="80" :placeholder="t('Search workflows')" :aria-label="t('Search workflows')">
+                        <select v-model="workflowState" :aria-label="t('Filter workflows')">
+                            <option value="all">{{ t('All workflows') }}</option>
+                            <option value="active">{{ t('Active workflows') }}</option>
+                            <option value="inactive">{{ t('Inactive workflows') }}</option>
+                            <option value="failed">{{ t('Workflows with failures') }}</option>
+                        </select>
+                    </div>
+                    <p class="cx-hint" role="status">{{ t(':shown of :total workflows', { shown: filteredWorkflows.length, total: workflows.length }) }}</p>
+                </div>
+                <div v-if="filteredWorkflows.length" class="auto-workflow-grid">
+                    <article v-for="w in filteredWorkflows" :key="w.id" class="auto-workflow-card">
                         <div class="cx-list-main">
                             <strong><Link class="cx-link" :href="w.url">{{ w.name }}</Link></strong>
                             <span>{{ t(w.trigger) }}<template v-if="w.description"> · {{ w.description }}</template></span>
@@ -69,15 +96,19 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
                         </div>
                         <span v-if="w.failed" class="cx-status is-fail">{{ t(':count failed', { count: w.failed }) }}</span>
                         <StatusBadge :status="w.enabled ? 'ok' : 'off'" :label="w.enabled ? t('On') : t('Off')" />
-                        <Link class="cx-btn" :href="w.url">{{ t('Open') }}<span class="sr-only"> {{ w.name }}</span></Link>
-                    </li>
-                </ul>
+                        <div class="auto-card-actions">
+                            <Link class="cx-btn" :href="w.url">{{ t('Open') }}<span class="sr-only"> {{ w.name }}</span></Link>
+                            <Link class="cx-btn" :href="`${urls.workflows}?workflow=${w.id}#automation-runs`">{{ t('View runs') }}</Link>
+                        </div>
+                    </article>
+                </div>
+                <EmptyState v-else-if="workflows.length" :title="t('No matching workflows')" :text="t('Change the search or filter.')" />
                 <EmptyState v-else :icon="Workflow" :title="t('No workflows yet')" :text="t('Start from a template or a blank canvas.')">
                     <button type="button" class="cx-btn is-primary" @click="creating = true"><Plus :size="16" aria-hidden="true" /> {{ t('New workflow') }}</button>
                 </EmptyState>
             </Panel>
 
-            <Panel :title="t('Runs')" :icon="Activity" flush>
+            <Panel id="automation-runs" :title="t('Runs')" :icon="Activity" flush>
                 <template #actions>
                     <form class="cx-filters" role="search" @submit.prevent="filter()">
                         <input v-model.trim="term" type="search" maxlength="80" :placeholder="t('Workflow or member')" :aria-label="t('Search runs')">
@@ -131,7 +162,7 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
                 </template>
             </Panel>
 
-            <div class="cx-grid cx-grid-2">
+            <div class="cx-grid cx-grid-2 auto-secondary">
                 <Panel :title="t('Coming up')" :icon="CalendarClock" flush>
                     <ul v-if="upcoming.length" class="cx-list">
                         <li v-for="(u, i) in upcoming" :key="i">
@@ -180,3 +211,23 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
         </div>
     </AppShell>
 </template>
+
+<style scoped>
+.cx-auto { display: grid; gap: 1.25rem; min-width: 0; }
+.auto-overview { display: grid; gap: .85rem; padding: clamp(.85rem, 2vw, 1.3rem); background: var(--cx-surface); border: 1px solid var(--cx-line); border-radius: .9rem; }
+.auto-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem; }
+.auto-heading h2 { margin: .2rem 0 0; font-size: 1.25rem; }
+.auto-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .65rem; }
+.auto-open, .auto-workflow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; min-width: 0; }
+.auto-open-card, .auto-workflow-card { display: grid; gap: .55rem; min-width: 0; justify-items: start; padding: .8rem; border: 1px solid var(--cx-line); border-radius: .7rem; background: var(--cx-surface-2); color: var(--cx-text); text-decoration: none; overflow-wrap: anywhere; }
+.auto-open-card strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
+.auto-open-card:hover { border-color: var(--cx-accent); }
+.auto-directory { display: grid; gap: .45rem; margin-bottom: .85rem; }
+.auto-directory p { margin: 0; }
+.auto-directory-filters, .auto-card-actions { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; }
+.auto-directory-filters input { flex: 1 1 12rem; min-width: 0; }
+.auto-directory-filters select, .auto-directory-filters input, .auto-card-actions .cx-btn { min-height: 44px; max-width: 100%; }
+.auto-workflow-card :deep(.cx-list-main) { min-width: 0; overflow-wrap: anywhere; }
+.auto-card-actions { margin-top: auto; }
+.auto-secondary :deep(.cx-list > li) { flex-wrap: wrap; }
+</style>

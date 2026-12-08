@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Redesign the automation control center with responsive workflow cards, independent search/state filters, pending-run shortcuts and production-only activity counts.
+
 - Reduce dashboard live playback payloads to eight detail records while preserving full measured totals, expire failed observations and scope legacy dashboard diagnostic links to authorized destinations.
 
 - Save personal dashboard widget order, widths and visibility to each staff account, with explicit save, cancel and reset, validated preferences and protected attention/system visibility.
