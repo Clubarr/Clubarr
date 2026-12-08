@@ -159,7 +159,7 @@ One consistent way to talk to the outside world.
 
 ## Member Management V2 — in progress
 
-[Plan and progress](plans/member-management-v2.md). Eight owner-approved phases. Member Control Center merged (#69, CI #649 6/6); Member Dashboard V2 merged (#70, CI #668 6/6; CI #660 Pint and guarded fixture corrected); Access Manager V2 merged (#71, CI #679 6/6); Groups & Policies V2 implemented on feature/member-groups-policies-v2, CI pending. Reuse existing member access, account, group and lifecycle services, preserve all four media provider contracts. Next Membership Lifecycle.
+[Plan and progress](plans/member-management-v2.md). Eight owner-approved phases. Member Control Center merged (#69, CI #649 6/6); Member Dashboard V2 merged (#70, CI #668 6/6; CI #660 Pint and guarded fixture corrected); Access Manager V2 merged (#71, CI #679 6/6); Groups & Policies V2 merged (#72, CI #691 6/6); Membership Lifecycle V2 implemented on feature/member-lifecycle-v2, CI pending. Reuse existing member access, account, group and lifecycle services, preserve all four media provider contracts. Next Import & Migration.
 
 ## 10. Production Release
 

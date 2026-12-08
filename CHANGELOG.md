@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a membership lifecycle overview with saved suspension, expiry and inactivity evidence, protected renewal-date suggestions, and confirmation before changing a member's end date.
+
 - Explain saved membership policies, current group defaults and individual request overrides, highlight mismatches and add rule review and confirmation to the group editor.
 
 - Improve member Access Manager with explicit saved library scope, missing catalogue selections, provider-aware edit modes, review and confirmation of library changes, and disabled-server mutation protection.
