@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Standardize connection test results and adapter capability metadata across Plex, Jellyfin, Emby, Silo, Seerr, Sonarr, Radarr, Tracearr, Tautulli and Discord. Reuse existing authenticated probes, leave unknown versions unavailable, and preserve the existing admin forms and permissions.
+
 - Add an opt-in shared-cache circuit breaker for integration reads, with a single recovery probe, bounded exponential cooldown and HTTP Retry-After handling for rate limits. Local cooldowns are distinguishable from remote failures; writes and state-changing GET requests are never blocked by the read circuit.
 
 - Begin Integration Engine: centralize the ten built-in provider identifiers, global connection settings and connection tests while preserving the existing provider adapters. Do not retry Tautulli session termination, which uses GET despite changing remote state.
