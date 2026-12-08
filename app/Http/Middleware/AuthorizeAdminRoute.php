@@ -64,6 +64,7 @@ final class AuthorizeAdminRoute
         'statistics.live' => Permission::STATISTICS_LIVE,
         'analytics.live' => Permission::STATISTICS_LIVE,
         'analytics.live.data' => Permission::STATISTICS_LIVE,
+        'analytics.live.summary' => Permission::STATISTICS_LIVE,
         'analytics.servers' => Permission::SYSTEM,
         'analytics.servers.clear-changes' => self::FULL,
         'analytics.members.show' => Permission::MEMBERS_VIEW,
