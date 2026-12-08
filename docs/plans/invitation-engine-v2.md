@@ -110,7 +110,9 @@ Base 6f62b1e, branch feature/invitation-engine-hardening. Owner requested next p
   automation, stale access settings/library scope and post-commit failure.
   Extend the existing approval test and add stored libraries to restricted
   template fixtures.
-- [ ] CI, live provider and practical concurrency tests; full local RED/GREEN
+- [x] PR #50 CI #435 passed 6/6 after fixing catalogue callback arity;
+  merged 4257e49.
+- [ ] Live provider and practical concurrency tests; full local RED/GREEN
   unavailable.
 - Remaining limitations: no durable outbox/idempotency key for all remote
   writes, ambiguous provider timeouts/failed cleanup and existing-linked
@@ -120,9 +122,42 @@ Base 6f62b1e, branch feature/invitation-engine-hardening. Owner requested next p
   races and lock lease expiry require further review. No new dependencies
   or schema changes.
 
-## Next slices
+## 6. Verification and beta readiness
 
-6. Verification: browser and actual providers, security audit, release.
+Base 4257e49, branch feature/invitation-v2-verification. Owner requested next phase.
+
+- [x] Review application decision, provisioning compensation, pending
+  activation, invitation detail failure diagnostics, permissions and
+  secret handling boundaries from source.
+- [x] Lock pending application rows inside a transaction encompassing
+  invitation creation and the application decision, for normal approvals,
+  renewal approvals and declines. Existing outer cache lock and retry-email
+  action retained; delivery stays outside the database transaction.
+- [x] Add safe rollback warnings for known failed deletions, unreverted
+  existing linked account changes, untracked claims and unknown remote
+  identity. No credentials, claim URLs, remote response or blind deletion.
+  Admin detail shows the ten latest historical warnings; no claim that
+  historical warnings represent current remote state.
+- [x] Report pending activation check failures even when subsequent server
+  sync succeeds, deduplicate server names and skip disabled server sync.
+- [x] Four regression cases authored first: stale approval/decline, local
+  decision write failure, failed remote cleanup and failed activation check.
+- [x] Document staged smoke test and release gates in
+  [invitation-v2-smoke-test.md](invitation-v2-smoke-test.md).
+- [ ] PR CI 6/6 and merged main CI.
+- [ ] Browser/mobile and isolated live provider test; actual simultaneous
+  submissions and forced provider failures. No credentials or live test
+  environment available here. Local full RED/GREEN unavailable.
+- [ ] Owner approval to publish beta from verified main. No tag yet.
+- No new storage or dependencies. Known limits: no durable remote
+  provisioning idempotency, no automatic claim revocation or restoration
+  of linked users, and reservation lease/crash ambiguity remains. Rollback
+  alerts are diagnostic and best effort; a timed-out first write may be
+  unknown. Existing reservation release policy unchanged; administrators
+  should withdraw affected links when appropriate until review is complete.
+  Beta testing is not production certification.
+
+
 
 Separate full activity/audit timeline and invitation settings UI are not
 included in phase 1; card observations and existing detail page remain the

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Serialize application approvals, renewals and declines with database transactions. Record incomplete invitation cleanup safely in admin details and report pending activation failures even if server user sync succeeds. Add invitation beta verification checklist.
+
 - Harden invitation creation and redemption: validate template readiness across API, automation, members, waiting list and applications; save approval state atomically and ignore stale decisions; refuse changed access scope before reserving. Keep local onboarding and group rules in the redemption transaction and record post-join failures separately instead of repeating account creation.
 
 - Refresh the recipient invitation and member onboarding experience with mobile server cards, actual guide progress, clearer account setup, and current server readiness counts. Do not mark disabled servers or expired memberships ready or show unavailable onboarding setup/watch links.
