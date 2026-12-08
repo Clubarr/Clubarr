@@ -14,6 +14,7 @@ use App\Models\WizardBundle;
 use App\Services\Audit;
 use App\Services\InvitationMaker;
 use App\Services\InvitationProgress;
+use App\Services\InvitationTemplateCatalog;
 use App\Services\MemberInvites;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
@@ -79,6 +80,7 @@ final class AdminInvitationController
                         ]),
                     ];
                 }),
+            'templateStatus' => $invitation->is_template ? InvitationTemplateCatalog::inspect($invitation) : null,
             'lastFailure' => $failure === null ? null : [
                 'when' => $failure->created_at->translatedFormat('j M Y, H:i'),
                 'reason' => match ($failure->meta['reason'] ?? null) {
@@ -162,6 +164,9 @@ final class AdminInvitationController
                 'send_to' => ['nullable', 'email', 'max:190'],
                 'send_discord' => ['nullable', 'regex:/^\d{15,22}$/'],
             ]);
+            if (! InvitationTemplateCatalog::inspect($invitation)['ready']) {
+                throw ValidationException::withMessages(['template_id' => __('Repair the template servers and libraries before creating invitations.')]);
+            }
             [$settings, $pivot] = $maker->setupOf($invitation);
             [$created, $code] = $maker->create([
                 'label' => $fields['label'] ?? null,

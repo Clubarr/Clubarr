@@ -6,7 +6,7 @@ import AppShell from '../components/AppShell.vue';
 import InvitationShare from '../components/InvitationShare.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, invitation: Object, servers: Array, groups: Array, wizards: Array, rows: Array, delivery: Array, lastFailure: Object, saveUrl: String, actionUrl: String, removeUrl: String, canSend: Boolean, mailEnabled: Boolean, discordEnabled: Boolean });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, invitation: Object, servers: Array, groups: Array, wizards: Array, rows: Array, delivery: Array, lastFailure: Object, saveUrl: String, actionUrl: String, removeUrl: String, canSend: Boolean, mailEnabled: Boolean, discordEnabled: Boolean, templateStatus: Object });
 const page = usePage();
 const invite = props.invitation;
 const form = useForm({ label: invite.label, greeting: invite.greeting, expires_at: invite.expiry, max_uses: invite.max_uses, access_days: invite.access_days, max_streams: invite.max_streams, seerr_access: invite.seerr_access, request_limit: invite.request_limit, member_group_id: invite.member_group_id, wizard_bundle_id: invite.wizard_bundle_id, servers: invite.selected.map(server => ({ ...server, libraries: [...server.libraries] })) });
@@ -49,7 +49,12 @@ function run(name) {
             </template>
             <template v-else>
                 <h2>Create from this template</h2>
-                <form class="settings-form" @submit.prevent="run('use-template')">
+                <div v-if="templateStatus && !templateStatus.ready" class="cx-template-notice" role="status">
+                    <p><strong>Repair template before creating invitations.</strong></p>
+                    <p v-for="issue in templateStatus.issues" :key="issue">{{ issue }}</p>
+                    <a class="text-link" href="#invitation-settings">Edit access settings</a>
+                </div>
+                <form v-else class="settings-form" @submit.prevent="run('use-template')">
                     <label>Invitation name<input v-model.trim="action.label" maxlength="120"></label>
                     <label>Link expires<input v-model="action.expires_at" type="datetime-local"></label>
                     <label>Welcome message<textarea v-model="action.greeting" rows="2" maxlength="1000"></textarea></label>
@@ -138,4 +143,5 @@ function run(name) {
 
 <style scoped>
 .progress-entry { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+.cx-template-notice { color: var(--cx-warn); overflow-wrap: anywhere; display: grid; gap: .35rem; }
 </style>
