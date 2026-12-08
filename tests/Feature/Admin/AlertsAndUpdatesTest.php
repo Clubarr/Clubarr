@@ -235,4 +235,18 @@ class AlertsAndUpdatesTest extends TestCase
         $this->expectException(\RuntimeException::class);
         AlertChannels::send('discord', 'Test');
     }
+
+    public function test_optional_repeat_cooldown_does_not_change_default_routing(): void
+    {
+        Queue::fake();
+        app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK]);
+        $this->post('/admin/alerts', ['events' => ['waitlist_joined'], 'test' => false, 'repeatMinutes' => 2])
+            ->assertSessionHasNoErrors();
+        Audit::log('waitlist.joined');
+        Audit::log('waitlist.joined');
+        Queue::assertPushed(SendAdminAlert::class, 1);
+        $this->travel(3)->minutes();
+        Audit::log('waitlist.joined');
+        Queue::assertPushed(SendAdminAlert::class, 2);
+    }
 }
