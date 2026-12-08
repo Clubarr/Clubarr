@@ -9,9 +9,9 @@ Target v0.46.0-beta, owner approved direction. Extend existing Laravel workflow 
 | 3 | Triggers & Events V2 | Merged (#88, CI #889 6/6) |
 | 4 | Actions & Conditions V2 | Merged (#89, CI #905 6/6) |
 | 5 | Automation Templates | Merged (#90, CI #916 6/6) |
-| 6 | Execution & Monitoring V2 | PR #91 CI #930 6/6; merge pending |
-| 7 | Engine Hardening | Implemented on stacked branch; CI pending |
-| 8 | Verification & Beta | Planned |
+| 6 | Execution & Monitoring V2 | Merged (#91, CI #930 6/6) |
+| 7 | Engine Hardening | PR #92 retargeted to main; CI #943 pending |
+| 8 | Verification & Beta | Regression tests and checklist added; CI pending |
 
 ## Phase 1 — Automation Control Center
 
@@ -54,6 +54,12 @@ Phase 5 merged PR #90 11847b1edce3ff73af0bc3818fe09e6fc3db7c2f, CI #916 (4815106
 Refresh executor run state and reject future waiting resumes before executing. Compare-and-set initial execution and pause transitions against the expected state; a stopped run cannot be revived by these late updates. Preserve already-running restart recovery on MariaDB when an unchanged update reports zero affected rows. Condition exceptions never choose or traverse either branch after retries are exhausted, even if a draft contains continue_on_error. Serialize actions with the canonical member lock for request/account/member subjects; TTL aligned with run/slot locks. Late failed-job callback ignores non-running states, including approval; conditional state transition under transaction/row lock. Scheduler claims only still-due waiting and still-stale queued/running runs. Manual retry claims the expected terminal state before resetting failed steps in the same transaction. Existing per-run lock, idempotency keys, graph limits, sweep limits and depth limits remain.
 
 Five PHP regressions authored first for stale cancellation, premature condition retry, fail-closed branching, canonical member lock, late worker failure during approval. No new dependencies, migrations, routes or provider contracts. Local RED/GREEN and practical multi-worker/load testing unavailable; CI pending. These safeguards do not guarantee exactly-once remote effects: a process or network failure between an external mutation and durable step completion can repeat that effect. In-flight external calls cannot be undone by cancellation; cache locks must share a backend across workers. Batch approval race and provider-specific idempotency need further review. No promise of serialized access across manual edits or unrelated server-scoped workflows. Next phase 8 Verification & Beta after approved sequential merges.
+
+## Phase 8 — Verification & Beta
+
+Phase 6 merged PR #91 at 4bc23e980ab42c318f3b9a591df2f7409a14d047, [CI #930](https://github.com/Lolles1911/Clubarr-next/actions/runs/48151960162) 6/6. Phase 7 PR #92 retargeted to main, [CI #943](https://github.com/Lolles1911/Clubarr-next/actions/runs/48152746539) last checked 3/6 successful, three pending. Branch `feature/automation-verification-v2` stacked on `feature/automation-hardening-v2`.
+
+Additional cross-phase regressions cover immutable version pinning during delayed runs even after workflow edits and repeated dispatch, and quota template installation/dry-run/monitoring with no changes to member quota or overrides and no production run count. No runtime changes, dependencies, migrations or routes in this slice. See [staging and release checklist](automation-v2-smoke-test.md) for all twelve templates, responsive UI, existing graph editor, permissions, real Plex/Jellyfin/Emby/Silo and Seerr/direct Arr integrations, multi-worker failure and cancellation scenarios, backup/upgrade/rollback and release manifest verification. Tests authored, local execution unavailable, CI pending. No practical verification claimed. Merge phase 7 first after green CI and owner approval; retarget phase 8 and verify its exact CI. Release only with green exact main CI and separate owner approval. Target v0.46.0-beta; no release published.
 
 ## Previous beta
 
