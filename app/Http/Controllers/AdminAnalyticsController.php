@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Analytics\ActivityCollector;
 use App\Analytics\AutomationAnalytics;
+use App\Analytics\DashboardLiveSummary;
 use App\Analytics\MediaAnalytics;
 use App\Analytics\MemberAnalytics;
 use App\Analytics\Period;
@@ -101,6 +102,11 @@ final class AdminAnalyticsController
     public function liveData(): JsonResponse
     {
         return response()->json($this->liveActivity())->header('Cache-Control', 'private, no-store');
+    }
+
+    public function liveSummary(DashboardLiveSummary $summary): JsonResponse
+    {
+        return response()->json($summary->snapshot())->header('Cache-Control', 'private, no-store');
     }
 
     /** @return array<string, mixed> */
