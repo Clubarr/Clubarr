@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Automation;
 
+use App\Automation\Graph;
+use App\Automation\Registry;
+use App\Automation\Templates;
 use App\Enums\ServerType;
 use App\Models\MediaServer;
 use App\Models\User;
@@ -275,5 +278,36 @@ class AdminWorkflowsTest extends TestCase
         $graph = $this->chain('trigger.manual', [], [['action.set_request_quota', ['limit' => 2, 'require_approval' => true]]]);
         $this->as($operator)->put('/admin/workflows/'.$workflow->id, ['name' => $workflow->name, 'graph' => $graph])->assertSessionHasErrors('graph');
         $this->assertSame(1, $workflow->fresh()->activeVersion->number);
+    }
+
+    public function test_template_library_previews_requirements_and_permission_restrictions(): void
+    {
+        $page = $this->as($this->admin)->studio('/admin/workflows', 'AdminAutomation');
+        $templates = collect($page->json('props.templates'))->keyBy('key');
+        $this->assertSame('Requests', $templates['review_quota_after_refund']['category']);
+        $this->assertTrue($templates['review_quota_after_refund']['allowed']);
+        $this->assertTrue($templates['review_quota_after_refund']['approval']);
+        $this->assertCount(3, $templates['review_quota_after_refund']['steps']);
+        $this->assertNotEmpty($templates['nightly_sync']['setup']);
+        $this->assertArrayNotHasKey('graph', $templates['review_quota_after_refund']);
+
+        $operator = $this->staff(AdminRole::OPERATOR, 'templates-op@example.com');
+        $restricted = collect($this->as($operator)->studio('/admin/workflows', 'AdminAutomation')->json('props.templates'))->keyBy('key');
+        $this->assertFalse($restricted['review_quota_after_refund']['allowed']);
+        $this->as($operator)->post('/admin/workflows', ['name' => 'Restricted', 'template' => 'review_quota_after_refund'])->assertSessionHasErrors('graph');
+        $this->assertSame(0, Workflow::count());
+    }
+
+    public function test_new_templates_are_valid_drafts_and_do_not_execute_on_install(): void
+    {
+        $keys = ['server_recovered', 'library_sync_review', 'request_retry_alert', 'review_quota_after_refund', 'extension_declined_notice'];
+        foreach ($keys as $key) {
+            $template = Templates::get($key);
+            $this->assertNotNull($template);
+            $this->assertSame([], Graph::from($template['graph'])->errors(app(Registry::class)), $key);
+            $this->as($this->admin)->post('/admin/workflows', ['name' => $key, 'template' => $key])->assertRedirect();
+        }
+        $this->assertSame(count($keys), Workflow::query()->where('enabled', false)->count());
+        $this->assertSame(0, WorkflowRun::count());
     }
 }
