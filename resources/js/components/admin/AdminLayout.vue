@@ -1,10 +1,12 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
-import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
+import { Bell, ChevronDown, ChevronRight, FileText, Globe, Image, Mail, Megaphone, Newspaper, Palette, Star, Trophy, Wrench, Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { initials } from '../../support/format.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
 import CommandPalette from './CommandPalette.vue';
+import AdminNavItem from './AdminNavItem.vue';
+import { activeAdminPage, favoritePages } from '../../support/adminNavigation.js';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
 const page = usePage();
@@ -14,6 +16,7 @@ const badges = inject('navigationBadges', ref({}));
 // address only for what the viewer's role may open.
 const groups = computed(() => {
     const u = props.urls;
+    const nav = page.props.adminNavigation?.links ?? {};
     const items = [
         { group: null, items: [{ key: 'overview', label: 'Overview', icon: Gauge, url: u.overview }] },
         { group: 'People', items: [
@@ -21,11 +24,19 @@ const groups = computed(() => {
             { key: 'invitations', label: 'Invitations', icon: Ticket, url: u.invitations },
             { key: 'admin-applications', label: 'Admissions', icon: UserRound, url: u.adminApplications },
             { key: 'admin-tickets', label: 'Support', icon: MessagesSquare, url: badges.value.tickets === badges.value['admin-tickets'] ? (badges.value.ticketsLink ?? u.adminTickets) : u.adminTickets },
+            { key: 'member-groups', label: 'Member groups', icon: Users, url: nav['member-groups'] },
+            { key: 'admin-waitlist', label: 'Waiting list', icon: ListTodo, url: nav['admin-waitlist'] },
+            { key: 'admin-extensions', label: 'Extension requests', icon: ListChecks, url: nav['admin-extensions'] },
+            { key: 'admin-wishes', label: 'Wishes', icon: Sparkles, url: nav['admin-wishes'] },
+            { key: 'wizard', label: 'Onboarding', icon: ListChecks, url: nav.wizard },
+            { key: 'wizard-bundles', label: 'Onboarding bundles', icon: Inbox, url: nav['wizard-bundles'] },
             { key: 'roles', label: 'Roles', icon: KeyRound, url: u.roles },
         ] },
         { group: 'Media', items: [
             { key: 'servers', label: 'Media servers', icon: Server, url: u.servers },
             { key: 'integrations', label: 'Integrations', icon: Plug, url: u.integrations },
+            { key: 'discord', label: 'Discord', icon: MessagesSquare, url: nav.discord },
+            { key: 'maintenance', label: 'Maintenance', icon: Wrench, url: nav.maintenance },
             { key: 'request-settings', label: 'Request settings', icon: Sparkles, url: u.requestSettings },
             { key: 'request-queue', label: 'Request queue', icon: Inbox, url: u.requestQueue, badge: 'request-settings' },
             { key: 'admin-statistics', label: 'Statistics', icon: ChartColumn, url: u.adminStatistics },
@@ -34,18 +45,44 @@ const groups = computed(() => {
             { key: 'analytics', label: 'Analytics', icon: ChartLine, url: u.analytics },
             { key: 'analytics-live', label: 'Live activity', icon: Radio, url: u.live },
             { key: 'analytics-servers', label: 'Server health', icon: HeartPulse, url: u.analyticsServers },
+            { key: 'analytics-members', label: 'Member analytics', icon: Users, url: nav['analytics-members'] },
+            { key: 'analytics-requests', label: 'Request analytics', icon: ChartLine, url: nav['analytics-requests'] },
+            { key: 'analytics-automation', label: 'Automation analytics', icon: Workflow, url: nav['analytics-automation'] },
             { key: 'alert-center', label: 'Alert center', icon: Siren, url: u.alertCenter },
             { key: 'reports', label: 'Reports', icon: FileChartColumn, url: u.reports },
+        ] },
+        { group: 'Community', items: [
+            { key: 'club-moderation', label: 'Club posts', icon: MessagesSquare, url: nav['club-moderation'] },
+            { key: 'movie-nights', label: 'Movie nights', icon: Clapperboard, url: nav['movie-nights'] },
+            { key: 'challenges', label: 'Challenges', icon: Trophy, url: nav.challenges },
+            { key: 'announcements', label: 'Announcements', icon: Megaphone, url: nav.announcements },
+        ] },
+        { group: 'Mail', items: [
+            { key: 'mail', label: 'Mail settings', icon: Mail, url: nav.mail },
+            { key: 'mail-texts', label: 'Mail texts', icon: FileText, url: nav['mail-texts'] },
+            { key: 'newsletters', label: 'Newsletters', icon: Newspaper, url: nav.newsletters },
+            { key: 'mail-log', label: 'Mail log', icon: ListChecks, url: nav['mail-log'] },
+        ] },
+        { group: 'Website', items: [
+            { key: 'look', label: 'Appearance', icon: Palette, url: nav.look },
+            { key: 'front-page', label: 'Front page', icon: Globe, url: nav['front-page'] },
+            { key: 'site-pages', label: 'Pages', icon: FileText, url: nav['site-pages'] },
+            { key: 'pictures', label: 'Pictures', icon: Image, url: nav.pictures },
         ] },
         { group: 'System', items: [
             { key: 'system', label: 'System health', icon: Activity, url: u.system },
             { key: 'plugins', label: 'Plugins', icon: Plug, url: u.plugins },
+            { key: 'marketplace', label: 'Plugin Marketplace', icon: Sparkles, url: nav.marketplace },
             { key: 'security', label: 'Security', icon: ShieldAlert, url: u.security },
+            { key: 'policies', label: 'Access policies', icon: ShieldCheck, url: nav.policies },
             { key: 'languages', label: 'Languages', icon: Languages, url: u.languages },
             { key: 'webhooks', label: 'Webhooks', icon: Webhook, url: u.webhooks },
             { key: 'api-keys', label: 'API keys', icon: KeyRound, url: u.apiKeys },
             { key: 'jobs', label: 'Jobs & queues', icon: ListTodo, url: u.jobs },
             { key: 'workflows', label: 'Automation', icon: Workflow, url: u.workflows },
+            { key: 'access-automation', label: 'Access automation', icon: ListChecks, url: nav['access-automation'] },
+            { key: 'alerts', label: 'Notification settings', icon: Bell, url: nav.alerts },
+            { key: 'checks', label: 'System checks', icon: ListChecks, url: nav.checks },
             { key: 'backups', label: 'Backups', icon: DatabaseBackup, url: u.backups },
             { key: 'audit', label: 'Audit log', icon: ListChecks, url: u.audit },
             { key: 'settings', label: 'Settings', icon: Settings, url: u.settings },
@@ -54,19 +91,77 @@ const groups = computed(() => {
     ];
     const extra = (page.props.pluginNavigation ?? []).filter(n => n.url);
     if (extra.length) items.push({ group: 'From plugins', items: extra.map(n => ({ key: `plugin:${n.key}`, label: n.label, icon: Plug, url: n.url, external: /^https:\/\//.test(n.url) })) });
-    return items.map(g => ({ ...g, items: g.items.filter(i => i.url) })).filter(g => g.items.length);
+    return items.map(g => ({
+        ...g,
+        id: g.group?.toLowerCase().replaceAll(' ', '-') ?? 'top',
+        items: g.items.map(i => ({
+            ...i,
+            // The authoritative map applies the exact same permissions as the route.
+            url: page.props.adminNavigation && !i.key.startsWith('plugin:')
+                ? (nav[i.key] && i.key === 'admin-tickets' ? i.url || nav[i.key] : nav[i.key])
+                : i.url,
+        })).filter(i => i.url),
+    })).filter(g => g.items.length);
 });
 const flat = computed(() => groups.value.flatMap(g => g.items.filter(i => !i.external).map(i => ({ ...i, group: g.group ?? 'Overview' }))));
-const known = computed(() => new Set(flat.value.map(i => i.key)));
-const activeNav = computed(() => {
-    const c = props.current;
-    if (['admin-extensions', 'admin-wishes', 'club-moderation'].includes(c)) return 'admin-tickets';
-    if (c === 'admin-waitlist') return 'admin-applications';
-    if (c === 'member-groups') return 'members';
-    if (['analytics-members', 'analytics-requests', 'analytics-automation'].includes(c)) return 'analytics';
-    if (c === 'checks') return known.value.has('system') ? 'system' : 'management';
-    return known.value.has(c) ? c : 'management';
-});
+const activeNav = computed(() => activeAdminPage(flat.value, props.current, page.url));
+const preferences = ref({ favorites: [], closed: [] });
+const navigationSaving = ref(false);
+const navigationError = ref(false);
+const activeClosed = ref(null);
+const pinned = computed(() => favoritePages(flat.value, preferences.value.favorites));
+const pinnedKeys = computed(() => new Set(pinned.value.map(p => p.key)));
+watch(() => page.props.adminNavigation, data => {
+    preferences.value = { favorites: data?.favorites ?? [], closed: data?.closed ?? [] };
+}, { immediate: true });
+watch(activeNav, () => { activeClosed.value = null; });
+
+async function saveNavigation(next) {
+    const url = page.props.adminNavigation?.saveUrl;
+    if (!url || navigationSaving.value) return false;
+    navigationSaving.value = true;
+    navigationError.value = false;
+    try {
+        const response = await fetch(url, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': page.props.csrfToken },
+            body: JSON.stringify(next),
+        });
+        if (!response.ok || response.redirected) throw new Error();
+        const saved = await response.json();
+        if (!Array.isArray(saved.favorites) || !Array.isArray(saved.closed)) throw new Error();
+        preferences.value = saved;
+        return true;
+    } catch {
+        navigationError.value = true;
+        return false;
+    } finally {
+        navigationSaving.value = false;
+    }
+}
+
+function groupActive(group) {
+    return group.items.some(item => item.key === activeNav.value);
+}
+function groupOpen(group) {
+    return !group.group || (collapsed.value && !drawer.value) || !preferences.value.closed.includes(group.id)
+        || (groupActive(group) && activeClosed.value !== group.id);
+}
+async function toggleGroup(group) {
+    const closing = groupOpen(group);
+    const closed = preferences.value.closed.filter(id => id !== group.id);
+    if (closing) closed.push(group.id);
+    if (await saveNavigation({ favorites: pinned.value.map(p => p.key), closed })) {
+        if (groupActive(group)) activeClosed.value = closing ? group.id : null;
+    }
+}
+async function toggleFavorite(item) {
+    const favorites = pinned.value.map(p => p.key);
+    if (favorites.includes(item.key)) favorites.splice(favorites.indexOf(item.key), 1);
+    else if (favorites.length < 20) favorites.push(item.key);
+    else return;
+    await saveNavigation({ favorites, closed: preferences.value.closed });
+}
 
 const collapsed = ref(false);
 const drawer = ref(false);
@@ -116,22 +211,27 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                 <span class="cx-brand-text"><span>{{ site.name }}</span><small>Control center</small></span>
             </Link>
             <nav class="cx-nav" aria-label="Admin navigation">
-                <template v-for="group in groups" :key="group.group ?? 'top'">
-                    <p v-if="group.group" class="cx-nav-group">{{ group.group }}</p>
-                    <template v-for="item in group.items" :key="item.key">
-                    <a v-if="item.external" class="cx-nav-link" :href="item.url" target="_blank" rel="noopener noreferrer" :title="collapsed ? item.label : undefined">
-                        <component :is="item.icon" :size="18" aria-hidden="true" /><span class="cx-nav-label">{{ item.label }}</span><span class="sr-only"> (opens in a new tab)</span>
-                    </a>
-                    <Link v-else class="cx-nav-link" :href="item.url" :title="collapsed ? item.label : undefined"
-                        :aria-current="item.key === activeNav ? 'page' : undefined">
-                        <component :is="item.icon" :size="18" aria-hidden="true" />
-                        <span class="cx-nav-label">{{ item.label }}</span>
-                        <span v-if="badges[item.badge ?? item.key] > 0" class="cx-nav-count" :aria-label="`${badges[item.badge ?? item.key]} waiting`">
-                            {{ badges[item.badge ?? item.key] > 99 ? '99+' : badges[item.badge ?? item.key] }}
-                        </span>
-                    </Link>
-                    </template>
-                </template>
+                <p v-if="navigationError" class="cx-nav-error" role="alert">Could not save navigation. Try again.</p>
+                <div v-if="pinned.length" class="cx-nav-section" aria-label="Favorites">
+                    <p class="cx-nav-group cx-favorites-heading"><Star :size="13" aria-hidden="true" /> Favorites</p>
+                    <AdminNavItem v-for="item in pinned" :key="item.key" :item="item" :active="item.key === activeNav"
+                        :current-page="item.key === activeNav" :pinned="true" :can-pin="true" :saving="navigationSaving"
+                        :badge="badges[item.badge ?? item.key]" :collapsed="collapsed" @pin="toggleFavorite(item)" />
+                </div>
+                <div v-for="group in groups" :key="group.id" class="cx-nav-section">
+                    <button v-if="group.group" type="button" class="cx-nav-group cx-nav-group-toggle" :class="{ 'is-active': groupActive(group) }"
+                        :aria-expanded="groupOpen(group)" :aria-controls="'cx-nav-' + group.id"
+                        :disabled="navigationSaving || !page.props.adminNavigation?.saveUrl" @click="toggleGroup(group)">
+                        <span>{{ group.group }}</span><component :is="groupOpen(group) ? ChevronDown : ChevronRight" :size="15" aria-hidden="true" />
+                    </button>
+                    <div v-show="groupOpen(group)" :id="'cx-nav-' + group.id" class="cx-nav-items">
+                        <AdminNavItem v-for="item in group.items" :key="item.key" :item="item" :active="item.key === activeNav"
+                            :current-page="item.key === activeNav && !pinnedKeys.has(item.key)" :pinned="pinnedKeys.has(item.key)"
+                            :can-pin="!!page.props.adminNavigation?.saveUrl && !item.key.startsWith('plugin:')"
+                            :saving="navigationSaving || (!pinnedKeys.has(item.key) && pinned.length >= 20)"
+                            :badge="badges[item.badge ?? item.key]" :collapsed="collapsed" @pin="toggleFavorite(item)" />
+                    </div>
+                </div>
             </nav>
             <div class="cx-sidebar-foot">
                 <Link class="cx-nav-link" :href="urls.home" :title="collapsed ? 'Member view' : undefined">

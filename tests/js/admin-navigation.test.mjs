@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Mail } from 'lucide-vue-next';
+import AdminNavItem from '../../resources/js/components/admin/AdminNavItem.vue';
+import { render } from './stubs.mjs';
+import { activeAdminPage, favoritePages, searchAdminPages } from '../../resources/js/support/adminNavigation.js';
+
+const pages = [
+    { key: 'overview', label: 'Overview', url: '/admin' },
+    { key: 'plugins', label: 'Plugins', url: '/admin/plugins' },
+    { key: 'marketplace', label: 'Plugin Marketplace', url: '/admin/plugins/marketplace', group: 'System' },
+    { key: 'mail', label: 'Mail settings', url: '/admin/mail', group: 'Mail' },
+    { key: 'site-pages', label: 'Pages', url: '/admin/pages', group: 'Website' },
+    { key: 'admin-waitlist', label: 'Waiting list', url: '/admin/waitlist-entries', group: 'People' },
+];
+
+test('most specific page wins for nested admin routes and query strings', () => {
+    assert.equal(activeAdminPage(pages, 'plugins', '/admin/plugins/marketplace?q=x'), 'marketplace');
+    assert.equal(activeAdminPage(pages, 'site-pages', '/admin/pages/3/edit'), 'site-pages');
+    assert.equal(activeAdminPage(pages, 'admin-waitlist', '/admin/waitlist-entries'), 'admin-waitlist');
+    assert.equal(activeAdminPage(pages, 'unknown', '/admin/unknown'), 'management');
+});
+
+test('favorites use authorized pages only, preserve order and remove duplicates', () => {
+    assert.deepEqual(favoritePages(pages, ['mail', 'forbidden', 'overview', 'mail']).map(p => p.key), ['mail', 'overview']);
+});
+
+test('search includes pages from closed groups, matches multiword terms and favors exact titles', () => {
+    assert.equal(searchAdminPages(pages, 'mail settings')[0].key, 'mail');
+    assert.equal(searchAdminPages(pages, 'website pages')[0].key, 'site-pages');
+    assert.equal(searchAdminPages(pages, 'marketplace')[0].key, 'marketplace');
+});
+
+test('pin is a separate accessible button and only the primary occurrence marks the active page', async () => {
+    const item = { ...pages[3], icon: Mail };
+    const primary = await render(AdminNavItem, { item, active: true, currentPage: true, pinned: true, canPin: true, badge: 3 });
+    const duplicate = await render(AdminNavItem, { item, active: true, pinned: true, canPin: true });
+    assert.match(primary, /aria-current="page"/);
+    assert.match(primary, /aria-pressed="true"/);
+    assert.match(primary, /Remove favorite: Mail settings/);
+    assert.match(primary, /3 waiting/);
+    assert.doesNotMatch(duplicate, /aria-current="page"/);
+    assert.match(duplicate, /data-active="true"/);
+    assert.doesNotMatch(await render(AdminNavItem, { item, canPin: false }), /<button/);
+});

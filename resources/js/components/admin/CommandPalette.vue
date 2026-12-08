@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { CornerDownLeft, FileText, MessagesSquare, Search, Server, Ticket, UserRound } from 'lucide-vue-next';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { searchAdminPages } from '../../support/adminNavigation.js';
 
 /**
  * The global search (Ctrl/Cmd+K): pages from the navigation are matched in
@@ -21,8 +22,8 @@ const sections = { member: 'Members', invitation: 'Invitations', server: 'Media 
 
 const pageResults = computed(() => {
     const q = query.value.trim().toLowerCase();
-    const list = q ? props.pages.filter(p => p.label.toLowerCase().includes(q) || (p.group ?? '').toLowerCase().includes(q)) : props.pages;
-    return list.slice(0, q ? 6 : 12).map(p => ({ type: 'page', label: p.label, detail: p.group, url: p.url, icon: p.icon ?? FileText }));
+    const list = searchAdminPages(props.pages, q);
+    return (q ? list : list.slice(0, 12)).map(p => ({ type: 'page', label: p.label, detail: p.group, url: p.url, icon: p.icon ?? FileText }));
 });
 const results = computed(() => [...pageResults.value, ...remote.value.map(r => ({ ...r, icon: icons[r.type] ?? FileText }))]);
 const grouped = computed(() => {

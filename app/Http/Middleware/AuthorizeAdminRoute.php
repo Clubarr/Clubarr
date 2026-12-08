@@ -30,6 +30,7 @@ final class AuthorizeAdminRoute
     public const MAP = [
         'overview' => self::ANY,
         'navigation' => self::ANY,
+        'navigation.preferences' => self::ANY,
         'management' => self::ANY,
         'search' => self::ANY,
 
