@@ -281,6 +281,9 @@ final class AdminMemberController
             $account = ServerAccount::with('mediaServer.libraries')->findOrFail($account->id);
             abort_unless($account->user_id === $member->id, 404);
             abort_unless($account->mediaServer->is_enabled, 409);
+            if ($account->remote_id === null) {
+                throw ValidationException::withMessages(['libraries' => __('Link the server account before changing libraries.')]);
+            }
             if (isset($data['revision']) && ! hash_equals($support->libraryRevision($member, $account), $data['revision'])) {
                 throw ValidationException::withMessages(['libraries' => __('Access or libraries changed. Review the current selection before saving again.')]);
             }
