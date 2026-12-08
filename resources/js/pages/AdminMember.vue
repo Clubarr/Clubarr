@@ -7,7 +7,7 @@ import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, roles: { type: Array, default: () => [] }, canEdit: { type: Boolean, default: true }, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
-    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array, profileOverview: Object, groupPolicy: Object });
+    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array, profileOverview: Object, groupPolicy: Object, lifecycle: Object });
 const page = usePage();
 const policyRows = computed(() => props.groupPolicy ? [
     { key: 'noEnd', label: 'No access end date', ...props.groupPolicy.noEnd },
@@ -51,7 +51,17 @@ watch([
 function saveRequests() {
     requests.post(props.requestAccessUrl, { preserveScroll: true });
 }
+function selectRenewal(preset) {
+    if (!props.canEdit || !props.lifecycle?.renewalAllowed) return;
+    form.ends = preset.ends;
+    document.getElementById('member-end-date')?.focus();
+}
+
 function saveMember() {
+    if (props.member && form.ends !== (props.member.ends ?? '')) {
+        const date = form.ends ? form.ends.replace('T', ' ') : 'No end date';
+        if (!window.confirm(`Save member details and change access end to ${date}? Existing group rules still apply. A suspended membership stays suspended; renewing expired access may restore server accounts.`)) return;
+    }
     form.transform(({ seerr_access, request_limit, ...details }) => props.member ? details : { ...details, seerr_access, request_limit })
         .post(props.saveUrl, { preserveScroll: true, onFinish: () => form.reset('password') });
 }
@@ -153,6 +163,7 @@ function removeAccess(url, message) {
                 <a class="text-link" href="#server-access-heading">Server access</a>
                 <a v-if="requestAccess" class="text-link" href="#request-access">Requests</a>
                 <a class="text-link" href="#membership-heading">Membership</a>
+                <a v-if="lifecycle" class="text-link" href="#lifecycle-heading">Lifecycle</a>
                 <a v-if="groupPolicy" class="text-link" href="#group-policy-heading">Groups &amp; policies</a>
                 <a class="text-link" href="#account-details-heading">Account details</a>
                 <a class="text-link" href="#recent-member-activity">Recent activity</a>
@@ -239,6 +250,44 @@ function removeAccess(url, message) {
                 <li v-if="member.groupNames.length"><span>Groups</span><strong>{{ member.groupNames.join(', ') }}</strong></li>
             </ul>
         </section>
+        <section v-if="lifecycle" class="surface section" aria-labelledby="lifecycle-heading">
+            <div class="section-heading"><h2 id="lifecycle-heading">Membership lifecycle</h2>
+                <Link v-if="member.inactivityUrl" class="text-link" :href="member.inactivityUrl">Manage inactivity rules</Link>
+            </div>
+            <div class="lifecycle-grid">
+                <article class="policy-card">
+                    <h3>Access and renewal</h3>
+                    <dl class="server-facts">
+                        <div><dt>Suspended</dt><dd>{{ lifecycle.suspended ? 'Yes' : 'No' }}</dd></div>
+                        <div><dt>Expired</dt><dd>{{ lifecycle.expired ? 'Yes' : 'No' }}</dd></div>
+                        <div><dt>Suspended since</dt><dd>{{ lifecycle.suspendedAt ?? 'Not recorded' }}</dd></div>
+                        <div><dt>Expiry warning</dt><dd>{{ lifecycle.expiryWarnedAt ?? 'Not recorded' }}</dd></div>
+                    </dl>
+                    <p v-if="lifecycle.suspended" class="muted">Renewing the date does not lift a membership suspension. Review access separately.</p>
+                    <p v-if="lifecycle.groupNoEnd" class="muted">A group supplies open-ended access. Review group policies instead of adding a renewal date.</p>
+                    <p v-else-if="!member.ends" class="muted">Access has no end date. No renewal is required.</p>
+                    <template v-if="canEdit && lifecycle.renewalAllowed">
+                        <p class="muted">Select a renewal date based on the saved end date, or today if it has expired. This only changes the account form; review and save it to apply.</p>
+                        <div class="row-actions">
+                            <button v-for="preset in lifecycle.renewalPresets" :key="preset.days" type="button" class="button secondary" @click="selectRenewal(preset)">+{{ preset.days }} days</button>
+                        </div>
+                        <p v-if="form.ends !== (member.ends ?? '')" class="difference" role="status">Proposed end: {{ form.ends ? form.ends.replace('T', ' ') : 'No end date' }} · Not saved</p>
+                    </template>
+                </article>
+                <article class="policy-card">
+                    <h3>Inactivity and protection</h3>
+                    <dl class="server-facts">
+                        <div><dt>Inactivity pause recorded</dt><dd>{{ lifecycle.inactivityPaused ? 'Yes' : 'No' }}</dd></div>
+                        <div><dt>Inactivity warning</dt><dd>{{ lifecycle.inactivityWarnedAt ?? 'Not recorded' }}</dd></div>
+                        <div><dt>Membership exemption or grace</dt><dd>{{ lifecycle.inactivityProtected ? 'Yes' : 'No' }}</dd></div>
+                        <div><dt>Grace until</dt><dd>{{ lifecycle.graceUntil ?? 'Not recorded' }}</dd></div>
+                        <div v-if="lifecycle.exemptGroups.length"><dt>Exempt groups</dt><dd>{{ lifecycle.exemptGroups.join(', ') }}</dd></div>
+                        <div v-if="lifecycle.selfPausedUntil"><dt>Self-pause until</dt><dd>{{ lifecycle.selfPausedUntil }}</dd></div>
+                    </dl>
+                    <p class="muted">Saved membership evidence only. Server-specific inactivity policies and live activity are evaluated separately by the existing automation.</p>
+                </article>
+            </div>
+        </section>
         <section v-if="groupPolicy" class="surface section" aria-labelledby="group-policy-heading">
             <div class="section-heading"><h2 id="group-policy-heading">Groups &amp; policies</h2></div>
             <p class="muted">Saved rules are shown separately from the defaults supplied by the current groups. Request overrides take precedence; other group rules can replace individual values when applied.</p>
@@ -309,7 +358,7 @@ function removeAccess(url, message) {
                     <label v-if="form.is_admin">Admin rights<select v-model="form.admin_role"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select></label>
                 </fieldset>
                 <div class="form-grid">
-                    <label>Access ends<input v-model="form.ends" type="datetime-local"></label>
+                    <label>Access ends<input id="member-end-date" v-model="form.ends" type="datetime-local"></label>
                     <label>Concurrent streams<input v-model.number="form.max_streams" type="number" min="1" max="50" placeholder="Unlimited"></label>
                 </div>
                 <template v-if="!member">
@@ -350,7 +399,7 @@ function removeAccess(url, message) {
 </template>
 
 <style scoped>
-.policy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
+.lifecycle-grid, .policy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
 .policy-card { border: 1px solid var(--line); border-radius: .75rem; padding: .85rem; overflow-wrap: anywhere; }
 .policy-card h3 { margin: 0; font-size: .95rem; }
 .profile-overview { display: grid; gap: .85rem; }
