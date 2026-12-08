@@ -60,15 +60,28 @@ Base main dab52a8, branch feature/integration-webhook-engine. Owner approved imp
 - [x] Arr import (Download) notifications bring forward at most 25 matching existing processing/partial checks per event under the same per-request lock as the scheduler. No new request, no forced availability, no access action, no direct remote call. The scheduled checker verifies real availability; polling stays unchanged. Provider-wide signals can match multiple configured instances by title ID; each subsequent check uses its own stored connection.
 - [x] A distinct integration.webhook_received event passes through existing audit and Automation Engine with no external subject or actor. Only existing owner-configured workflows act. Existing outbound webhooks and Discord signed interactions retained.
 - [x] Nine feature tests authored first for configuration/auth, test notifications, bounds, allowlists, dedup/secret exclusion, event bus and request hints.
-- [ ] CI/live-provider verification, local RED/GREEN (Composer/vendor unavailable here), durable delivery/replay protection and authenticated provider-specific playback events.
+- [x] PR #42 CI [395](https://github.com/Lolles1911/Clubarr-next/actions/runs/47968724499) passed 6/6; owner-approved merge e59e343.
+- [ ] Live-provider verification, local RED/GREEN (Composer/vendor unavailable here), durable delivery/replay protection and authenticated provider-specific playback events.
 
 Scope: this initial receiver supports three of ten providers; others continue polling or existing Discord handling. Bearer auth is not an HMAC signature; duplicate suppression is finite, not indefinite replay protection. Shared cache required for cross-worker suppression. Per-provider secret, not per-instance authentication. No raw payload storage, webhook history UI, new dependencies or schema. Queue processing is best effort; missed events fall back to polling. See docs/inbound-webhooks.md.
+
+## Integration SDK (sixth slice)
+
+Base main e59e343; branch feature/integration-sdk. Owner approved implementation, not merge/release.
+
+- [x] New additive SDK 1 IntegrationAdapter descriptor and Extensions::integration registration; requires declared integrations and http permissions, typed text address/secret credential fields, bounded names/capabilities and fixed relative probe path. Namespace plugin:<vendor>/<name>:<key> prevents built-in collisions; duplicate registration rejected and existing PluginBoot failure/disable cleanup reused.
+- [x] PluginIntegrations resolves current enabled extension registrations and encrypted configuration, hides all in recovery mode; PluginIntegrationConnection uses ServerHttp with bearer or X-Api-Key, shared retries/health/circuit state. Probe is transport-level GET only, not a proof of remote features.
+- [x] Plugin cards in the existing Control Center, no live requests during render; settings link and explicit throttled POST connection probe require both INTEGRATIONS and PLUGINS. No raw error or credential in new responses, plugin IDs visible only to authorized staff. Keep original media type enum and account/access rules.
+- [x] Seven regression tests authored first covering real plugin installation, shared transport, health, configuration, permissions, duplicates/path validation, disable/recovery and admin probe error redaction. Docs and manifest schema updated.
+- [ ] CI, browser/live-service checks and local RED/GREEN (Composer/vendor unavailable here). Initial CI #399: database and Docker jobs passed; Pint and Larastan failed. Follow-up simplifies overview formatting and moves runtime capability validation into a mixed-input helper; no intended behavior change. Fresh CI required.
+
+Scope: third-party external API connections, not replacement media-server drivers or plugin-defined account provisioning. Trusted PHP runs with full application rights; registration permission is not a sandbox. Plugin authors choose the fixed read-only endpoint and are responsible for API-specific response semantics and for never retrying state-changing GETs. No new DB migration, dependency or mandatory service. No generic third-party webhook receiver. Plugin capabilities are declared metadata, not verified permissions.
 
 ## Remaining work
 
 - [ ] Consolidate Discord OAuth and remaining connection construction; existing Discord OAuth form POST and per-server Arr configuration remain separate. Existing media drivers are retained, not rewritten.
 - [ ] Provider-specific quotas, comprehensive failure classification, malformed response and mutation contract coverage; initial read circuit and all ten connection/auth fixtures implemented. Contracts CI passed; broader coverage pending.
-- [ ] Broader inbound provider contracts, per-instance credentials, durable delivery/replay protection and verified polling reduction; initial Seerr/Sonarr/Radarr receivers implemented, CI pending.
-- [ ] Browser/production diagnostics verification, historical metrics if needed, plugin extensibility, real-service checks, audit and release.
+- [ ] Broader inbound provider contracts, per-instance credentials, durable delivery/replay protection and verified polling reduction; initial Seerr/Sonarr/Radarr receivers merged with green CI.
+- [ ] Browser/production diagnostics verification, historical metrics if needed, actual plugin media-server driver support and isolation research, real-service checks, final audit and owner-approved beta release.
 
 No schema/dependency change or new permissions. No live integrations contacted. No claim of production readiness or completed milestone.

@@ -9,6 +9,8 @@ import Panel from '../components/admin/Panel.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, connections: Array, selected: String, discordUrl: String, integrationOverview: { type: Array, default: () => [] } });
 const refreshing = ref(false);
+const testingPlugin = ref(false);
+const pluginError = ref('');
 const serviceSelect = ref(null);
 const selection = ref(props.connections.some(connection => connection.id === props.selected) ? props.selected : props.connections[0].id);
 const connection = computed(() => props.connections.find(entry => entry.id === selection.value));
@@ -31,6 +33,16 @@ async function selectConnection(provider) {
     serviceSelect.value?.focus();
 }
 
+function testPlugin(url) {
+    if (testingPlugin.value || form.processing || refreshing.value) return;
+    pluginError.value = '';
+    router.post(url, {}, {
+        preserveScroll: true,
+        onStart: () => { testingPlugin.value = true; },
+        onError: errors => { pluginError.value = errors.plugin_probe ?? 'Connection test failed.'; },
+        onFinish: () => { testingPlugin.value = false; },
+    });
+}
 function save(test) {
     form.test = test;
     form.post(connection.value.saveUrl, {
@@ -43,12 +55,13 @@ function save(test) {
 <template>
     <AppShell title="Integrations" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <PageHeader eyebrow="Servers" title="Integration Control Center" description="Configured connections, recent observations and adapter capabilities.">
-            <button type="button" class="cx-btn" :disabled="refreshing || form.processing" @click="refresh">{{ refreshing ? 'Refreshing…' : 'Refresh status' }}</button>
+            <button type="button" class="cx-btn" :disabled="refreshing || form.processing || testingPlugin" @click="refresh">{{ refreshing ? 'Refreshing…' : 'Refresh status' }}</button>
             <Link class="cx-btn" :href="discordUrl">Discord settings</Link>
         </PageHeader>
         <Notice />
         <p class="cx-hint">Status is based on observed calls, not a live ping. Healthy observations older than 15 minutes are marked stale. Durations include retries and may be sampled once a minute. Adapter capabilities do not guarantee remote permissions. Connections with the same name and origin share health observations. Circuit timers are a snapshot; refresh to update them.</p>
-        <IntegrationOverview :rows="integrationOverview" :busy="form.processing" @select="selectConnection" />
+        <p v-if="pluginError" class="cx-notice is-fail" role="alert">{{ pluginError }}</p>
+        <IntegrationOverview :rows="integrationOverview" :busy="form.processing || testingPlugin || refreshing" @select="selectConnection" @test="testPlugin" />
         <Panel title="Service connection" description="Configure and test a global API connection.">
             <form class="settings-form" @submit.prevent="save(false)">
                 <label>Service

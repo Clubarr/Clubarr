@@ -133,7 +133,7 @@ The following original roadmap milestones now resume with Integration Engine; th
 
 ## 9. Integration Engine — in progress
 
-[Plan](plans/integration-engine.md) · [Progress](plans/integration-engine-progress.md). Foundation merged (#38), PR CI #379 6/6. Resilience merged (#39), PR CI #383 6/6. Contracts merged (#40), PR CI #387 6/6. Control Center merged (#41), PR CI #391 6/6. Inbound webhook slice on `feature/integration-webhook-engine`; CI pending.
+[Plan](plans/integration-engine.md) · [Progress](plans/integration-engine-progress.md). Foundation merged (#38), PR CI #379 6/6. Resilience merged (#39), PR CI #383 6/6. Contracts merged (#40), PR CI #387 6/6. Control Center merged (#41), PR CI #391 6/6. Inbound webhooks merged (#42), PR CI #395 6/6. SDK slice on `feature/integration-sdk`; CI pending.
 
 One consistent way to talk to the outside world.
 

@@ -292,6 +292,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::delete('/webhooks/{endpoint}', [AdminWebhooksController::class, 'destroy'])->name('studio.webhooks.remove');
             Route::post('/webhooks/deliveries/{delivery}/retry', [AdminWebhooksController::class, 'retry'])->middleware('throttle:30,1,admin-webhooks')->name('studio.webhooks.retry');
             Route::get('/connections', [StudioConnectionsController::class, 'integrations'])->name('studio.integrations');
+            Route::post('/connections/plugins/{vendor}/{name}/{adapter}/test', [StudioConnectionsController::class, 'testPluginIntegration'])
+                ->where(['vendor' => '[a-z0-9-]+', 'name' => '[a-z0-9-]+', 'adapter' => '[a-z0-9-]+'])->middleware('throttle:10,1,admin-plugin-integration')->name('studio.integrations.plugin-test');
             Route::post('/connections/{provider}', [StudioConnectionsController::class, 'saveIntegration'])
                 ->whereIn('provider', ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'])->middleware('throttle:20,1')->name('studio.integrations.save');
             Route::get('/request-settings', [StudioConnectionsController::class, 'requestSettings'])->name('studio.requests.settings');
