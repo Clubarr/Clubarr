@@ -155,7 +155,7 @@ One consistent way to talk to the outside world.
 
 ## Request Engine V2 — in progress
 
-[Plan and progress](plans/request-engine-v2.md). Eight owner-approved slices. Request Control Center merged (#60, PR CI #500 6/6); main CI #501 was in progress at handoff. Provider/browser/scale checks remain outstanding. Next: individual Request Manager, then Discover, builder, download/import, policies, engine hardening and verification. Reuse existing request and provider contracts.
+[Plan and progress](plans/request-engine-v2.md). Eight owner-approved slices. Request Control Center merged (#60, PR CI #500 6/6); main CI #501 subsequently cancelled. Provider/browser/scale checks remain outstanding. Individual Request Manager implemented on feature/request-manager-v2, PR CI pending; next Discover, builder, download/import, policies, engine hardening and verification. Reuse existing request and provider contracts.
 
 ## 10. Production Release
 
