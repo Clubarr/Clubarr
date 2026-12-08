@@ -168,8 +168,10 @@ function openEditor(templateId = null, duplicate = false) {
 }
 
 function chooseKind(value) {
+    const wasTemplate = form.template;
     kind.value = value;
     form.template = value === 'template';
+    if (wasTemplate && !form.template) { expiry.value = '7'; form.expires_at = props.defaultExpiry; }
     if (form.template) { form.send_to = ''; form.send_discord = ''; sourceTemplate.value = ''; }
     unlimited.value = false;
     form.max_uses = value === 'shared' ? 10 : 1;
