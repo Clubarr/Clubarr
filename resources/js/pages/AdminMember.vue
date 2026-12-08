@@ -73,11 +73,11 @@ const libraryScopes = { unknown: 'Unknown selection', all: 'All libraries', rest
 const libraryModes = { remote: 'Changes the server and saved selection', saved: 'Changes the saved selection only', unavailable: 'Editing unavailable' };
 watch(() => props.accounts, accounts => {
     const next = Object.fromEntries(accounts.map(account => {
-        const revision = JSON.stringify([account.all, account.selected, account.libraryScope, account.libraryEditMode, account.libraries.map(library => library.external_id)]);
+        const revision = account.libraryRevision;
         const selection = selections.value[account.id];
         const same = selectionRevisions.get(account.id) === revision;
         selectionRevisions.set(account.id, revision);
-        return [account.id, same && selection ? selection : useForm({ all: account.selectionUnknown ? false : account.all, libraries: [...account.selected] })];
+        return [account.id, same && selection ? selection : useForm({ all: account.selectionUnknown ? false : account.all, libraries: [...account.selected], revision: account.libraryRevision })];
     }));
     for (const id of selectionRevisions.keys()) {
         if (!Object.hasOwn(next, id)) selectionRevisions.delete(id);
@@ -234,7 +234,7 @@ function removeAccess(url, message) {
                             </div>
                             <button class="button secondary" :disabled="selections[account.id].processing || !validLibrarySelection(account)">Review and save libraries</button>
                         </form>
-                        <button class="button secondary danger" type="button" :disabled="tools.processing" @click="removeAccess(account.removeUrl, `Remove this member’s access to ${account.name}?`)">Remove server access</button>
+                        <button class="button secondary danger" type="button" :disabled="tools.processing" @click="removeAccess(account.removeUrl, `Remove this member’s access to ${account.name}? This may delete the remote user on that server. Other linked servers are not selected.`)">Remove server access</button>
                     </details>
                 </li>
             </ul>

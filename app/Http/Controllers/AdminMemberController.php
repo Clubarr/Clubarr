@@ -28,6 +28,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -268,20 +269,36 @@ final class AdminMemberController
         ];
     }
 
-    public function libraries(Request $request, User $member, ServerAccount $account, AccessManager $access): RedirectResponse
+    public function libraries(Request $request, User $member, ServerAccount $account, AccessManager $access, MemberServerSupport $support): RedirectResponse
     {
         $this->authorize($request->user(), $member);
         abort_unless($account->user_id === $member->id, 404);
         abort_unless($account->mediaServer->is_enabled, 409);
-        $data = $request->validate(['all' => ['required', 'boolean'], 'libraries' => ['array', 'list'], 'libraries.*' => ['required', 'string', 'distinct']]);
-        $ids = $data['libraries'] ?? [];
-        if (! $data['all'] && ($ids === [] || $account->mediaServer->libraries()->whereIn('external_id', $ids)->count() !== count($ids))) {
-            throw ValidationException::withMessages(['libraries' => __('Choose libraries from this server.')]);
-        }
-        try {
-            $access->changeLibraries($account, $data['all'] ? null : $ids);
-        } catch (RuntimeException $error) {
-            throw ValidationException::withMessages(['libraries' => $error->getMessage()]);
+        $data = $request->validate(['all' => ['required', 'boolean'], 'libraries' => ['array', 'list'], 'libraries.*' => ['required', 'string', 'distinct'], 'revision' => ['sometimes', 'required', 'string', 'size:64']]);
+        $updated = Cache::lock('clubarr:account-reconcile:'.$account->id, 120)->get(function () use ($request, $member, $account, $access, $support, $data): bool {
+            $member->refresh();
+            $this->authorize($request->user(), $member);
+            $account = ServerAccount::with('mediaServer.libraries')->findOrFail($account->id);
+            abort_unless($account->user_id === $member->id, 404);
+            abort_unless($account->mediaServer->is_enabled, 409);
+            if (isset($data['revision']) && ! hash_equals($support->libraryRevision($member, $account), $data['revision'])) {
+                throw ValidationException::withMessages(['libraries' => __('Access or libraries changed. Review the current selection before saving again.')]);
+            }
+            $ids = $data['libraries'] ?? [];
+            if (! $data['all'] && ($ids === [] || $account->mediaServer->libraries()->whereIn('external_id', $ids)->count() !== count($ids))) {
+                throw ValidationException::withMessages(['libraries' => __('Choose libraries from this server.')]);
+            }
+            try {
+                $access->changeLibraries($account, $data['all'] ? null : $ids);
+            } catch (RuntimeException $error) {
+                report($error);
+                throw ValidationException::withMessages(['libraries' => __('Could not update libraries. Check the server connection and review the current access.')]);
+            }
+
+            return true;
+        });
+        if ($updated !== true) {
+            throw ValidationException::withMessages(['libraries' => __('This account is already being updated. Try again shortly.')]);
         }
 
         return $this->done($member, __('Libraries updated.'));
@@ -407,10 +424,21 @@ final class AdminMemberController
         $this->authorize($request->user(), $member);
         abort_unless($account->user_id === $member->id, 404);
         try {
-            $access->removeOne($account);
+            $removed = Cache::lock('clubarr:account-reconcile:'.$account->id, 120)->get(function () use ($request, $member, $account, $access): bool {
+                $member->refresh();
+                $this->authorize($request->user(), $member);
+                $account = ServerAccount::with('mediaServer')->findOrFail($account->id);
+                abort_unless($account->user_id === $member->id, 404);
+                $access->removeOne($account);
+
+                return true;
+            });
         } catch (MediaServerException $error) {
-            return $this->done($member, __('Could not remove the server account: :error', ['error' => $error->getMessage()]));
+            report($error);
+
+            return $this->done($member, __('Could not remove the server account. Check the server connection and review access.'));
         }
+        abort_unless($removed === true, 409);
 
         return $this->done($member, __('Server access removed.'));
     }

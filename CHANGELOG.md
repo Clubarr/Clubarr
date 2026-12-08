@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Harden individual member library changes and server-account removal with shared reconciliation locking, stale library-draft detection, refreshed authorization and safer error messages.
+
 - Improve existing-account import and staged migration with searchable candidates, fresh refresh, account review, duplicate-destination protection and explicit confirmation without automatic source removal.
 
 - Add a membership lifecycle overview with saved suspension, expiry and inactivity evidence, protected renewal-date suggestions, and confirmation before changing a member's end date.
