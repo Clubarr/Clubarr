@@ -21,11 +21,16 @@ Base eb73987 (Media Server Engine V2 phase 8 merged, main CI #497 green). Branch
 
 - Verification: [PR #60](https://github.com/Lolles1911/Clubarr-next/pull/60) merged into main on 2026-12-08, merge commit `bb92c7b690f4e736bc7a68768704883e4f4a509a`. [PR CI #500](https://github.com/Lolles1911/Clubarr-next/actions/runs/48053669066) passed all six jobs (PHP 8.3/8.4, PostgreSQL 17, MariaDB 11, Larastan, Docker build/update/restart). Main CI #501 was subsequently cancelled. No new release published.
 
-## Phase 2 — Request Manager (implemented on feature branch; CI pending)
+## Phase 2 — Request Manager (merged)
 
 Add individual request detail, observed lifecycle events, retry eligibility, permission-gated safe actions and audit. Preserve existing request semantics; do not invent lifecycle events or provider states.
 
 - Dedicated GET `/admin/request-queue/{mediaRequest}` with existing `requests.manage` route permission, shared row projection and a link from each request card. No provider calls; show persisted creation, playback confirmation, deadline and next check separately; episode evidence and units as recorded, unknown/external Seerr state explicitly not verified. Retry eligibility reused from existing active direct error/deadline policy; existing POST lock and database revalidation unchanged, no extra mutations.
-- Audit history limited to 30 directly linked queued/quota returned/retry scheduled events, with audit permission, no actor/IP/raw metadata. No complete transition history or remote Seerr decisions claimed. No migration or dependency. Three feature tests authored before implementation; local RED/GREEN unavailable, PR CI/browser/live verification pending. Next Phase 3 Discover V2 after owner merge.
+- Audit history limited to 30 directly linked queued/quota returned/retry scheduled events, with audit permission, no actor/IP/raw metadata. No complete transition history or remote Seerr decisions claimed. No migration or dependency. Three feature tests authored before implementation; local RED/GREEN unavailable, browser/live verification pending.
 
-- PR #61 CI correction: CI #516 reported Larastan's redundant nullsafe access on the non-null audit created_at timestamp. Fixed in c383254 by using normal property access; existing test gate retained. Original PHP 8.3/8.4 and PostgreSQL jobs passed; full replacement CI required.
+- PR #61 CI correction: CI #516 reported Larastan's redundant nullsafe access on the non-null audit created_at timestamp. Fixed in c383254 by using normal property access; existing test gate retained. Original PHP 8.3/8.4 and PostgreSQL jobs passed; replacement [CI #521](https://github.com/Lolles1911/Clubarr-next/actions/runs/48055570240) passed all six jobs; [PR #61](https://github.com/Lolles1911/Clubarr-next/pull/61) merged into main, commit `d1ad9246f906263d43d9aa62509c4ceb02195934`.
+
+## Phase 3 — Discover V2 (implemented on feature branch; CI pending)
+
+- Branch `feature/request-discover-v2`. Featured title uses an existing popular poster and permitted details/search action only. Filter locally by film/series and choose grid/rail; preserve provider order, distinct TVDB/TMDB series identity and existing access checks. Search moves above discovery, fallback retains destination and history filters. Upcoming remains a separate provider-supported rail. Added Danish controls and explicit empty states. No new provider reads, routes, migrations or dependencies.
+- Two JS tests authored before implementation for filtering, deduplication and absent data. Full CI, browser/mobile and live integration checks pending. Next Phase 4 Request Builder after owner merge.
