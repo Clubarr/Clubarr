@@ -333,4 +333,25 @@ class AdminWorkflowsTest extends TestCase
         $this->as($this->admin)->studio($path, 'AdminWorkflowRun')
             ->assertJsonPath('props.run.workflowEnabled', false);
     }
+
+    public function test_quota_template_is_disabled_on_install_and_preview_does_not_change_member(): void
+    {
+        $this->anna->forceFill(['request_limit' => 0, 'seerr_access' => true])->save();
+        $this->as($this->admin)->post('/admin/workflows', ['name' => 'Quota review', 'template' => 'review_quota_after_refund'])->assertRedirect();
+        $workflow = Workflow::sole();
+        $this->assertFalse($workflow->enabled);
+        $this->post('/admin/workflows/'.$workflow->id.'/run', ['dry' => true, 'member' => $this->anna->id])->assertRedirect();
+        $run = WorkflowRun::sole();
+        $this->assertTrue($run->dry_run);
+        $this->assertSame(WorkflowRun::SUCCEEDED, $run->status);
+        $this->assertSame(0, $this->anna->fresh()->request_limit);
+        $this->assertNull($this->anna->fresh()->request_overrides);
+        $this->assertSame(WorkflowRunStep::PREVIEW, $run->steps()->where('type', 'action.set_request_quota')->value('status'));
+        $this->studio('/admin/workflows/runs/'.$run->id, 'AdminWorkflowRun')
+            ->assertJsonPath('props.run.dry', true)
+            ->assertJsonPath('props.run.canRetryRun', false);
+        $this->studio('/admin/workflows', 'AdminAutomation')
+            ->assertJsonPath('props.stats.runs', 0)
+            ->assertJsonPath('props.stats.approvals', 0);
+    }
 }
