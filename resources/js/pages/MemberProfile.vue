@@ -11,6 +11,7 @@ import MxTabs from '../components/member/MxTabs.vue';
 import MxTicket from '../components/member/MxTicket.vue';
 import MxToggle from '../components/member/MxToggle.vue';
 import NotificationMatrix from '../components/member/NotificationMatrix.vue';
+import MemberInbox from '../components/member/MemberInbox.vue';
 import PushToggle from '../components/member/PushToggle.vue';
 import TwoFactorPanel from '../components/member/TwoFactorPanel.vue';
 import { locale, mark, t } from '../support/i18n.js';
@@ -195,6 +196,7 @@ const notice = computed(() => props.notice || page.flash?.notice);
                     </select>
                 </label>
             </section>
+            <MemberInbox :notifications="notifications" />
             <section class="mx-card" aria-labelledby="acc-notify">
                 <h2 id="acc-notify">{{ t('What you hear about, and where') }}</h2>
                 <NotificationMatrix :notifications="notifications" />
