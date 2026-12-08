@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Harden media server reconciliation with per-server locking, transactional catalogue updates, delayed confirmation of missing libraries, malformed-list and Silo pagination guards, pending-activation diagnostics and safe recovery through the existing sync schedule.
+
 - Upgrade existing Live Activity with server-scoped dashboard links and KPIs, shared snapshot freshness, explicit unavailable/historical states, client/state/search filters, identified viewers and bandwidth coverage. Hide raw collection errors and stop treating old or unreported observations as current.
 
 - Add a dedicated Library Manager with searchable stored library catalogue, account and invitation scope references, missing-selection warnings and a confirmed library-only sync with its own heartbeat. Preserve existing permission editors and provider capabilities.

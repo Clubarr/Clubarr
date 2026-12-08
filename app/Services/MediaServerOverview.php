@@ -132,6 +132,7 @@ final class MediaServerOverview
             'version' => is_string($version) ? mb_substr($version, 0, 80) : null,
             'checkedAt' => $server->last_checked_at?->toIso8601String(),
             'syncedAt' => $sync === null ? null : Carbon::createFromTimestamp($sync)->toIso8601String(),
+            'syncDiagnostics' => ServerSync::diagnostics($server),
             'responseMs' => $state === 'online' && $responseAt !== null && Carbon::parse($responseAt)->gte($cutoff) && is_numeric($latency) ? (int) $latency : null,
             'capacity' => $server->capacity, 'active' => $active, 'pending' => $pending,
             'disabled' => (int) $server->getAttribute('disabled_accounts_count'), 'held' => $held, 'occupied' => $occupied,

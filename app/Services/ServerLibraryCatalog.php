@@ -118,6 +118,7 @@ final class ServerLibraryCatalog
             'records' => $records, 'kinds' => $kinds, 'kind' => $kind, 'search' => $search,
             'canChangeLibraries' => $server->type->can(ChangesLibraries::class),
             'lastSync' => $lastSync === null ? null : Carbon::createFromTimestamp($lastSync)->toIso8601String(),
+            'syncDiagnostics' => ServerSync::diagnostics($server)['libraries'],
             'selected' => $selected === null ? null : [
                 'id' => $selected->id, 'name' => $selected->name,
                 'accountScopes' => $accountCounts['all'] + ($accountScopes[$selected->external_id] ?? 0),

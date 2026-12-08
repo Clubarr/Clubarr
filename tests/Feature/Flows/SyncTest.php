@@ -4,12 +4,15 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
+use App\MediaServers\MediaServerException;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\Health\Heartbeats;
 use App\Services\ServerSync;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -74,6 +77,81 @@ class SyncTest extends TestCase
 
         $this->assertTrue($result['held']);
         $this->assertSame(5, ServerAccount::count());
+    }
+
+    public function test_library_sync_retains_empty_response_and_requires_repeated_nonempty_removal(): void
+    {
+        $this->server->libraries()->create(['external_id' => 'a', 'name' => 'Films']);
+        $this->server->libraries()->create(['external_id' => 'b', 'name' => 'Shows']);
+        Http::fake(['jf.local/Library/MediaFolders' => Http::sequence()
+            ->push(['Items' => []])
+            ->push(['Items' => [['Id' => 'a', 'Name' => 'Films']]])
+            ->push(['Items' => [['Id' => 'a', 'Name' => 'Films']]])
+            ->push(['Items' => [['Id' => 'a', 'Name' => 'Films']]])]);
+        $sync = app(ServerSync::class);
+        $url = '/admin/media-servers/'.$this->server->id;
+        for ($i = 0; $i < 3; $i++) {
+            $this->from($url.'/libraries')->post($url.'/tools', ['action' => 'sync-libraries', 'return_to' => 'libraries'])->assertSessionHasErrors('server');
+            $this->assertSame(2, $this->server->libraries()->count());
+            $this->assertNull(Heartbeats::last('libraries:'.$this->server->id));
+        }
+        $this->travel(61)->seconds();
+        $this->assertSame(1, $sync->syncLibraries($this->server));
+        $this->assertSame(['a'], $this->server->libraries()->pluck('external_id')->all());
+        $this->assertNotNull(Heartbeats::last('libraries:'.$this->server->id));
+        $this->assertSame('ok', ServerSync::diagnostics($this->server)['libraries']['state']);
+    }
+
+    public function test_library_recovery_clears_the_removal_candidate(): void
+    {
+        $this->server->libraries()->create(['external_id' => 'a', 'name' => 'Films']);
+        $this->server->libraries()->create(['external_id' => 'b', 'name' => 'Shows']);
+        $both = ['Items' => [['Id' => 'a', 'Name' => 'Films'], ['Id' => 'b', 'Name' => 'Shows']]];
+        $partial = ['Items' => [['Id' => 'a', 'Name' => 'Films']]];
+        Http::fake(['jf.local/Library/MediaFolders' => Http::sequence()->push($partial)->push($both)->push($partial)]);
+        $sync = app(ServerSync::class);
+        $url = '/admin/media-servers/'.$this->server->id.'/tools';
+        $this->post($url, ['action' => 'sync-libraries'])->assertSessionHasErrors('server');
+        $this->travel(61)->seconds();
+        $this->assertSame(2, $sync->syncLibraries($this->server));
+        $this->travel(61)->seconds();
+        $this->post($url, ['action' => 'sync-libraries'])->assertSessionHasErrors('server');
+        $this->assertSame(2, $this->server->libraries()->count());
+    }
+
+    public function test_sync_lock_prevents_overlapping_user_and_library_reads(): void
+    {
+        Http::fake();
+        $lock = Cache::lock('clubarr:server-sync:'.$this->server->id, 900);
+        $this->assertTrue($lock->get());
+        try {
+            $url = '/admin/media-servers/'.$this->server->id.'/tools';
+            $this->post($url, ['action' => 'sync-libraries'])->assertSessionHasErrors('server');
+            try {
+                app(ServerSync::class)->syncUsers($this->server);
+                $this->fail('A concurrent user sync must not start.');
+            } catch (MediaServerException $error) {
+                $this->assertStringContainsString('already', $error->getMessage());
+            }
+            Http::assertNothingSent();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function test_invalid_remote_user_list_cannot_remove_a_linked_account(): void
+    {
+        $member = $this->member('Keep', 'u1');
+        Http::fake(['jf.local/Users' => Http::response([['Id' => 'other', 'Name' => 'Other'], ['Id' => '', 'Name' => 'Malformed']])]);
+        try {
+            app(ServerSync::class)->syncUsers($this->server);
+            $this->fail('Malformed list must be rejected.');
+        } catch (MediaServerException) {
+            $this->assertTrue($member->serverAccounts()->exists());
+            $this->assertNull($member->fresh()->disabled_at);
+            $this->assertNull(Heartbeats::last('sync:'.$this->server->id));
+            $this->assertSame('failed', ServerSync::diagnostics($this->server)['users']['state']);
+        }
     }
 
     public function test_remove_a_member_from_one_server_only(): void

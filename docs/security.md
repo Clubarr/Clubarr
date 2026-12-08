@@ -348,3 +348,15 @@ throttles, two-factor for admins, single sign-on, API key scopes). New:
 a lock becomes a security event; admins can end a member's sign-ins or
 sign them out everywhere (also done on every suspension or revocation);
 members see their signed-in browsers and can sign out the others.
+
+## Media server reconciliation
+
+Library and user sync share a per-server cache lock with a bounded 15-minute
+lease. A held library catalogue does not remove stored rows: empty replies
+cannot erase the catalogue, and a nonempty missing set must be observed again
+at least 60 seconds later. Existing account and invitation selections are not
+rewritten. Sync failures and held/partial results are shown separately from
+successful refresh timestamps. Remote reads and unrelated member/admin actions
+are not part of one transaction; the guard reduces accidental removals but is
+not a guarantee that every provider response is complete or that concurrent
+remote changes cannot occur.

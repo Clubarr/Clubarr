@@ -151,7 +151,7 @@ One consistent way to talk to the outside world.
 
 ## Media Server Engine V2 — in progress
 
-[Plan and progress](plans/media-server-engine-v2.md). Eight owner-approved slices. Control Center V2 merged (#52, CI #452 6/6); individual dashboard merged (#53, CI #462 6/6); connection wizard merged (#54, CI #468 6/6); user management merged (#55, CI #474 6/6); library manager merged (#56, CI #478 6/6); live activity in progress, then server engine and verification. Reuse existing health/activity/seat data and preserve Plex, Jellyfin, Emby and Silo contracts.
+[Plan and progress](plans/media-server-engine-v2.md). Eight owner-approved slices. Control Center V2 merged (#52, CI #452 6/6); individual dashboard merged (#53, CI #462 6/6); connection wizard merged (#54, CI #468 6/6); user management merged (#55, CI #474 6/6); library manager merged (#56, CI #478 6/6); live activity merged (#57, CI #482 6/6); server engine hardening in progress, then verification. Reuse existing health/activity/seat data and preserve Plex, Jellyfin, Emby and Silo contracts.
 
 ## 10. Production Release
 

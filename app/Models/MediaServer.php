@@ -31,6 +31,9 @@ class MediaServer extends Model
 {
     protected $fillable = ['type', 'name', 'url', 'public_url', 'api_key', 'settings', 'request_settings', 'is_enabled', 'capacity'];
 
+    // Match the database default before a newly created model is reloaded.
+    protected $attributes = ['is_enabled' => true];
+
     protected $hidden = ['api_key', 'request_settings'];
 
     protected static function booted(): void
