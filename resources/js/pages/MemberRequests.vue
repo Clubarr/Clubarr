@@ -22,6 +22,9 @@ const props = defineProps({
 // A title that cannot be opened by number searches for it instead, where availability, earlier requests and the quota are checked.
 function searchLink(item) {
     const query = new URLSearchParams({ search: item.title, type: item.type });
+    if (props.target > 0) query.set('target', String(props.target));
+    if (props.historyServer && props.historyServer !== 'all') query.set('historyServer', props.historyServer);
+    if (props.historyLimit > 20) query.set('historyLimit', String(props.historyLimit));
     return `${props.urls.requests}?${query}#results-title`;
 }
 const page = usePage();
@@ -213,8 +216,6 @@ function showSavedRequest(anchor) {
             </div>
         </RequestAccess>
 
-        <DiscoverRails v-if="discover !== null && !search" :discover="discover" :catalogue-context="catalogueContext" :search-link="searchLink" @open="openTitle($event)" />
-
         <SearchPanel v-if="catalogEnabled" :search="search" :type="type" :target="target" :content-types="contentTypes" :direct="direct"
             :searching="searching" :search-error="searchError" :created="page.flash.requestCreated"
             :catalog="catalog" :catalog-loading="catalogLoading" :catalog-error="catalogError"
@@ -222,6 +223,8 @@ function showSavedRequest(anchor) {
             :can-request="canSubmit && remaining !== 0" :busy="!!selected"
             @search="searchCatalog" @retry-catalog="reloadSection('catalog')" @retry-playback="reloadSection('playback')"
             @details="openTitle($event)" @request="openTitle($event, 'request')" />
+
+        <DiscoverRails v-if="discover !== null && !search" :discover="discover" :catalogue-context="catalogueContext" :search-link="searchLink" @open="openTitle($event)" />
 
         <MyRequests :catalogue-context="catalogueContext" :search-link="searchLink" :history="history" :loading="historyLoading" :error="historyError" :destinations="historyDestinations"
             :server="historyServer" :limit="historyLimit"
