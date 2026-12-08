@@ -143,6 +143,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             // Outside the analytics group's limit: posters and the live poll have their own.
             Route::get('/analytics/poster/{server}', [AdminAnalyticsController::class, 'poster'])->middleware('throttle:240,1,admin-analytics-poster')->name('studio.analytics.poster');
             Route::get('/analytics/live/data', [AdminAnalyticsController::class, 'liveData'])->middleware('throttle:30,1,admin-analytics-live')->name('studio.analytics.live.data');
+            Route::get('/analytics/live/summary', [AdminAnalyticsController::class, 'liveSummary'])->middleware('throttle:30,1,admin-analytics-live-summary')->name('studio.analytics.live.summary');
             Route::prefix('plugins')->name('studio.plugins')->group(function () {
                 Route::get('/', [AdminPluginsController::class, 'index']);
                 Route::post('/upload', [AdminPluginsController::class, 'upload'])->middleware('throttle:10,1,admin-plugins')->name('.upload');
