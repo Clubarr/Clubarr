@@ -83,7 +83,10 @@ final class RequestControlCenter
         $records = $rows->latest('id')->paginate(25, ['id', 'title', 'type', 'arr_title_id', 'user_id', 'wish_id', 'server_name', 'status', 'season_number', 'episode_numbers', 'cost', 'refunded_units', 'last_error', 'ready_at', 'created_at'], 'request_page')
             ->withQueryString()->through(fn (MediaRequest $entry) => $this->row($admin, $entry, $canViewMembers));
 
+        $requests = app(Requests::class);
+
         return [
+            'policy' => ['provider' => $requests->usesSeerr() ? 'seerr' : 'arr', 'configured' => $requests->configured(), 'windowDays' => Requests::WINDOW_DAYS],
             'totals' => $totals, 'pipeline' => $pipeline, 'records' => $records,
             'filters' => compact('search', 'status', 'source', 'origin', 'type'),
             'links' => [
@@ -110,7 +113,7 @@ final class RequestControlCenter
 
         return [
             'summary' => $this->row($admin, $entry, $canViewMembers),
-            'policy' => $canViewMembers && (! $entry->user->is_admin || AdminRole::full($admin))
+            'policy' => $entry->wish_id === null && $canViewMembers && (! $entry->user->is_admin || AdminRole::full($admin))
                 ? $this->policy($entry->user) : null,
             'downloadUrl' => $direct && in_array($entry->type, ['movie', 'tv'], true) && $entry->media_server_id !== null
                 ? route('filament.admin.studio.requests.queue.download', $entry) : null,
@@ -132,7 +135,11 @@ final class RequestControlCenter
         ];
     }
 
-    /** Current saved rules, not a reconstruction of the policy when the request was submitted. */
+    /**
+     * Current saved rules, not a reconstruction of the policy when the request was submitted.
+     *
+     * @return array<string, mixed>
+     */
     private function policy(User $member): array
     {
         $groups = $member->groups()->get();
