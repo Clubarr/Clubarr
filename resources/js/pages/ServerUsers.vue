@@ -40,7 +40,7 @@ function filter() {
 function clear() { term.value = ''; state.value = ''; filter(); }
 function toggle(id) { selected.value = toggleRemoteUser(selected.value, id); review.value = false; }
 async function scan() {
-    if (scanning.value || form.processing) return;
+    if (!props.server.enabled || scanning.value || form.processing) return;
     abort?.abort();
     abort = new AbortController();
     const signal = abort.signal;
@@ -65,7 +65,7 @@ async function scan() {
 }
 onBeforeUnmount(() => abort?.abort());
 function submit() {
-    if (!review.value || !selection.value.length || form.processing || scanning.value) return;
+    if (!props.server.enabled || !review.value || !selection.value.length || form.processing || scanning.value) return;
     form.remote = selection.value;
     form.post(props.links.tools, { preserveScroll: true, preserveState: true, onSuccess: () => { remote.value = null; selected.value = []; review.value = false; form.reset('remote'); }, onError: () => { review.value = false; } });
 }
@@ -107,7 +107,7 @@ function submit() {
                 <ServerLinkedUsers :records="records" />
             </Panel>
             <Panel v-else title="Import existing users" description="Scan only this media server. Server administrators and already linked users are excluded.">
-                <div class="cx-actions"><button type="button" class="cx-btn is-primary" :disabled="scanning || form.processing" @click="scan"><RefreshCw :size="16" aria-hidden="true" /> {{ scanning ? 'Scanning…' : 'Scan server users' }}</button></div>
+                <div class="cx-actions"><button type="button" class="cx-btn is-primary" :disabled="!server.enabled || scanning || form.processing" @click="scan"><RefreshCw :size="16" aria-hidden="true" /> {{ scanning ? 'Scanning…' : 'Scan server users' }}</button></div>
                 <p v-if="scanError" class="errors" role="alert">{{ scanError }} Try scanning again.</p>
                 <p v-if="scanning" class="cx-hint" role="status">Reading the remote user list…</p>
                 <EmptyState v-if="!scanning && !scanError && remote === null" title="Scan required" text="Nothing is imported or changed until you review and confirm selected users." />
@@ -128,7 +128,7 @@ function submit() {
                         <h3>Confirm import · {{ reviewed.length }} users</h3>
                         <p class="cx-hint">Clubarr rechecks that every selected account is still unlinked. Known email addresses may match existing members or create password setup emails; users without an email get a personal claim link. Administrator accounts will not be linked automatically.</p>
                         <ul><li v-for="row in reviewed" :key="row.id">{{ row.name }} · {{ row.method === 'email' ? 'Email workflow' : 'Claim link' }}</li></ul>
-                        <div class="cx-actions"><button type="button" class="cx-btn" :disabled="form.processing" @click="review = false">Back</button><button type="button" class="cx-btn is-primary" :disabled="form.processing || !selection.length" @click="submit">{{ form.processing ? 'Importing…' : 'Confirm import' }}</button></div>
+                        <div class="cx-actions"><button type="button" class="cx-btn" :disabled="form.processing" @click="review = false">Back</button><button type="button" class="cx-btn is-primary" :disabled="!server.enabled || form.processing || !selection.length" @click="submit">{{ form.processing ? 'Importing…' : 'Confirm import' }}</button></div>
                     </div>
                 </template>
                 <p v-for="(error, field) in form.errors" :key="field" class="errors" role="alert">{{ error }}</p>

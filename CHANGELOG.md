@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Complete Media Server Engine V2 release preparation: align legacy server health with fresh observations, prevent disabled server maintenance and ambiguous remote user imports, and document provider-specific verification and release gates.
+
 - Harden media server reconciliation with per-server locking, transactional catalogue updates, delayed confirmation of missing libraries, malformed-list and Silo pagination guards, pending-activation diagnostics and safe recovery through the existing sync schedule.
 
 - Upgrade existing Live Activity with server-scoped dashboard links and KPIs, shared snapshot freshness, explicit unavailable/historical states, client/state/search filters, identified viewers and bandwidth coverage. Hide raw collection errors and stop treating old or unreported observations as current.

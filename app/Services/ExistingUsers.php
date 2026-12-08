@@ -29,7 +29,15 @@ class ExistingUsers
         }
         // Cached as plain arrays: the cache does not bring objects back.
         try {
-            $rows = Cache::remember($key, 60, fn () => array_map(fn (RemoteUser $user) => $user->toArray(), $server->driver()->users()));
+            $rows = Cache::remember($key, 60, function () use ($server): array {
+                $users = $server->driver()->users();
+                $ids = array_map(fn (RemoteUser $user) => $user->id, $users);
+                if (in_array('', $ids, true) || count(array_unique($ids)) !== count($ids)) {
+                    throw new MediaServerException('The server returned an invalid user list. No users can be selected.');
+                }
+
+                return array_map(fn (RemoteUser $user) => $user->toArray(), $users);
+            });
         } catch (MediaServerException $error) {
             if ($throwOnFailure) {
                 throw $error;

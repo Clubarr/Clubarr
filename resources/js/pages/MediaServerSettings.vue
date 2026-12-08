@@ -163,6 +163,7 @@ async function findPlex() {
 }
 
 async function loadUsers() {
+    if (!props.server?.is_enabled || tools.processing) return;
     remoteError.value = '';
     remote.value = null;
     tools.reset('remote');
@@ -174,6 +175,7 @@ async function loadUsers() {
 }
 
 function run(action) {
+    if (!props.server?.is_enabled || tools.processing) return;
     if (action === 'clean' && !window.confirm('Delete the selected users on this server? This cannot be undone.')) return;
     tools.action = action;
     tools.post(props.toolsUrl, { preserveScroll: true, onSuccess: () => { tools.reset('remote'); remote.value = null; } });
@@ -332,11 +334,12 @@ function save() {
             </section>
         </div>
         <section v-if="toolsUrl" id="server-tools" class="surface section">
+            <p v-if="!server?.is_enabled" class="cx-hint">Enable and save this server before using maintenance tools.</p>
             <h2>Server tools</h2>
             <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
             <div class="row-actions">
-                <button class="button secondary" :disabled="tools.processing" @click="run('sync')">Sync libraries and member accounts</button>
-                <button class="button secondary" :disabled="tools.processing" @click="loadUsers">Find unlinked users</button>
+                <button class="button secondary" :disabled="!server?.is_enabled || tools.processing" @click="run('sync')">Sync libraries and member accounts</button>
+                <button class="button secondary" :disabled="!server?.is_enabled || tools.processing" @click="loadUsers">Find unlinked users</button>
             </div>
             <p v-if="remoteError" class="errors" role="alert">{{ remoteError }}</p>
             <template v-if="remote?.length">
@@ -345,8 +348,8 @@ function save() {
                     <label v-for="user in remote" :key="user.id" class="checkbox-label"><input v-model="tools.remote" type="checkbox" :value="user.id"> {{ user.name }} {{ user.email ? '· ' + user.email : '' }}</label>
                 </fieldset>
                 <div class="row-actions">
-                    <button class="button secondary" :disabled="tools.processing || !tools.remote.length" @click="run('import')">Import selected</button>
-                    <button class="button secondary danger" :disabled="tools.processing || !tools.remote.length" @click="run('clean')">Delete selected on server</button>
+                    <button class="button secondary" :disabled="!server?.is_enabled || tools.processing || !tools.remote.length" @click="run('import')">Import selected</button>
+                    <button class="button secondary danger" :disabled="!server?.is_enabled || tools.processing || !tools.remote.length" @click="run('clean')">Delete selected on server</button>
                 </div>
             </template>
             <p v-else-if="remote" class="muted">No unlinked users found.</p>
