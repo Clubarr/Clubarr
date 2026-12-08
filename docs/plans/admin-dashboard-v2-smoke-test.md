@@ -1,6 +1,6 @@
 # Admin Dashboard V2 — beta 45 verification
 
-Target: v0.45.0-beta. This checklist records expected results, not completed manual tests. All seven implementation phases are merged; phase 8 tests and documentation await CI. Mobile directory fix #77 is included.
+Target: v0.45.0-beta. This checklist records expected results, not completed manual tests. All eight phases are merged; phase 8 CI #848 passed all six jobs. Mobile directory fix #77 is included.
 
 ## Automated coverage
 
@@ -14,7 +14,7 @@ Target: v0.45.0-beta. This checklist records expected results, not completed man
 | Personal layout persistence and validation | `tests/Feature/Admin/DashboardPreferencesTest.php` |
 | Mobile directory regression | `tests/js/directory-card.test.mjs` |
 
-Phase 8 adds mixed provider coverage (measured zero vs failed, disabled and unsupported), stale compact snapshot expiry, and saved-layout recovery/private serialization. These regressions are authored, not yet executed locally or verified by CI.
+Phase 8 adds mixed provider coverage (measured zero vs failed, disabled and unsupported), stale compact snapshot expiry, and saved-layout recovery/private serialization. These regressions passed in PR #85 CI #848 (six jobs); no local or practical test execution.
 
 ## Practical checks (pending)
 
@@ -32,7 +32,7 @@ Phase 8 adds mixed provider coverage (measured zero vs failed, disabled and unsu
 ## Release gates
 
 - [x] Phases 1–7 merged: PRs #78–84; mobile fix #77 included. Phase 7 CI #838 passed all six jobs.
-- [ ] Phase 8 PR passes all six CI jobs and owner approves merge.
+- [x] Phase 8 PR #85 passed all six jobs in [CI #848](https://github.com/Lolles1911/Clubarr-next/actions/runs/48104436132) and merged with owner approval (3cf7a3b2daaf7c18c0e3e488d356d0904fa3d31e).
 - [ ] Exact main release commit passes all six CI jobs.
 - [ ] Owner approves v0.45.0-beta publication; confirm tag does not already exist. Never move a published tag.
 - [ ] Verify actual GitHub release, exact tag commit and successful Docker workflow with linux/amd64 and linux/arm64; verify versioned and beta image tags.
