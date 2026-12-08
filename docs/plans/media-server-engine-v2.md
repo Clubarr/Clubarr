@@ -34,3 +34,5 @@ Base 41aa028, branch feature/media-server-dashboard-v2. Owner requested merge an
 - Existing ServerCheck uptime and hourly SQL helper, 24 UTC buckets with gaps, latest ten failed-check times. No new collector, remote probe, dependency or migration.
 - Two feature and three SSR tests authored first; CI and live/mobile verification pending; full local RED/GREEN unavailable.
 - Next: phase 3 Connection Wizard. Existing server tools/connection form remain the working actions; no hardware telemetry, no new destructive operations.
+
+- CI #458: 733 PHP tests passed, but Larastan flagged redundant array_values and existing integration health load harness retained 118/120 observations. Correct redundant call; bounded retry of shared health index lock acquisition (three one-second attempts with jitter), regression coverage; original logs do not establish the exact drop cause. Strict load gate unchanged; new CI pending.

@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Phase 2 CI #458: 733 PHP tests passed, Larastan flagged redundant array_values; concurrent integration health harness missed 2/120 observations. Remove redundant call and retry transient shared-index lock acquisition up to three one-second attempts with small jitter; best-effort behavior and strict 120/120 gate unchanged. Added focused lock-timeout regression case. Lock timeout is a plausible cause, not proven by original logs; fresh CI required. No remote request retry or cache write replay intended.
+
 - Media Server Engine V2 phase 2: per-server dashboard route and card Manage link, shared overview row/observation policy, user counts and first 100 stored libraries, driver capabilities, fresh playback decision aggregates (statistics.live), 24-hour latency and existing uptime (system.view), existing settings/tools links. No remote calls or credential/session disclosure. Phase 1 merged (#52 CI #452 6/6); two feature + three SSR cases, CI/mobile verification pending. See docs/plans/media-server-engine-v2.md. Next connection wizard.
 
 - Media Server Engine V2 phase 1: dedicated paginated MediaServers control center with stored status and freshness, provider/name/status filters, existing Waitlist::held seat semantics, read-only cards and activity coverage from cached collector. Live aggregate requires statistics.live; health/live links retain permission checks. No raw endpoints/keys/session details, migrations or provider calls. Three feature + three SSR cases, CI/browser verification pending. See docs/plans/media-server-engine-v2.md. Invitation phase 6 merged (#51, CI #446 6/6); live verification remains open.

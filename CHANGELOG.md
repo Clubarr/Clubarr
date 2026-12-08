@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retry transient integration health index lock contention within a bounded three-attempt budget; retain best-effort observation recording and the strict concurrent load test.
+
 - Add an individual Media Server Dashboard V2 with overview, account counts, stored libraries, permission-gated playback breakdown and health history, capability descriptions and direct links to existing settings and sync tools.
 
 - Add Media Server Control Center V2 with responsive provider cards, health freshness, seat capacity including reserved waitlist seats, global summary and server-side filters. Reuse stored latency, sync heartbeat and permission-gated cached playback counts; never show missing activity as zero.

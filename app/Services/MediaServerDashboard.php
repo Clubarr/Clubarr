@@ -45,7 +45,7 @@ final class MediaServerDashboard
             'libraries' => $server->libraries()->limit(100)->get(['name', 'kind'])->map(fn ($library) => [
                 'name' => $library->name, 'kind' => $library->kind,
             ])->all(),
-            'capabilities' => array_values(array_map(fn ($key) => Capabilities::LABELS[$key], Capabilities::for($server))),
+            'capabilities' => array_map(fn ($key) => Capabilities::LABELS[$key], Capabilities::for($server)),
             'health' => AdminRole::can($admin, Permission::SYSTEM) ? $this->health($server) : null,
             'activity' => $activity,
             'links' => [
