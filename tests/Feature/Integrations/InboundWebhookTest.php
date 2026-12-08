@@ -110,12 +110,14 @@ class InboundWebhookTest extends TestCase
         $common = ['user_id' => $member->id, 'media_server_id' => $server->id, 'type' => 'movie', 'tmdb_id' => 42, 'arr_title_id' => 42, 'title' => 'Movie', 'next_check_at' => $later, 'cost' => 1];
         $matching = MediaRequest::create($common + ['status' => 'processing']);
         $queued = MediaRequest::create($common + ['status' => 'queued']);
+        $detached = MediaRequest::create(array_replace($common, ['media_server_id' => null, 'status' => 'processing']));
         $unrelated = MediaRequest::create(array_replace($common, ['arr_title_id' => 43, 'status' => 'processing']));
         $this->sendHook('radarr', ['eventType' => 'Download', 'movie' => ['tmdbId' => 42]], self::SECRET.'-radarr')->assertAccepted();
 
         $this->assertTrue($matching->fresh()->next_check_at->lte(now()));
         $this->assertSame('processing', $matching->fresh()->status);
         $this->assertTrue($queued->fresh()->next_check_at->eq($later));
+        $this->assertTrue($detached->fresh()->next_check_at->eq($later));
         $this->assertTrue($unrelated->fresh()->next_check_at->eq($later));
         Http::assertNothingSent();
     }

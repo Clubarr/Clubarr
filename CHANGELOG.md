@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Harden request submission replay validation, restrict scheduled processing to valid direct requests, and recheck webhook destination linkage under the existing request lock. Preserve same-request retries and prevent mismatched submission references from being accepted as successful.
+
 - Explain current request provider and quota policy in the Request Control Center, and show permission-gated member quota, group defaults, individual overrides and eligibility in the Request Manager. Existing policy enforcement and Seerr approval boundaries remain unchanged.
 
 - Add an explicit read-only download observation to the admin Request Manager with scoped Arr queue evidence, known byte progress, incomplete/unavailable states and clear separation from recorded import and playback confirmation.
