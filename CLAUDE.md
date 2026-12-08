@@ -17,6 +17,9 @@
 
 ## Shared development handoff
 
+- Security Center V2 initial integrated phases on feature/security-center-v2: distinct recorded suspension count; event filter reset, review note and confirmation, risk observation time/search, bounded device filters, device/session confirmations, accurate failed session termination, privacy settings draft reset and threshold UI. Existing policy/scoring/provider/permission behavior preserved. Four JS and two PHP regressions authored first; CI and practical checks pending. No new dependencies, migrations or routes. Limits: UI busy guard is not cross-worker locking, no security audit or policy engine rewrite. See docs/plans/security-center-v2.md. Analytics PR #95 merged 38d238524aef020fb3579051f0d4a6c5715dfbc8 after CI #1021 6/6; main CI #1022 was in progress when checked. Notification PR #94 main CI #1018 succeeded; beta 46 publication not verified, exact release sequencing pending. No merge or release for this slice.
+
+
 - Analytics & Insights V2 initial integrated slices on feature/analytics-insights-v2, target beta 47. See docs/plans/analytics-insights-v2.md: committed period preservation, chart metric, returned title/library/watcher sorting and watcher search, live polling pause/deadline/auth clearing, server status/name filters, permission-scoped report section exports, watch-time coverage and strict dates. Five JS and three PHP regressions authored first; CI/local browser/provider/scale verification pending. No new dependencies, migrations or routes. Limits: existing bounded ranking, no arbitrary report builder, no hardware estimates, scheduled reports unchanged. Notification Center V2 PR #94 merged dbd80c5983f10ba0b20cdd4329943831d2d33e4a after CI #1017 6/6; main CI #1018 was in progress when checked, release notes #148 succeeded. Beta 46 publication unverified; do not skip it or publish beta 47 without owner approval and exact green CI.
 
 

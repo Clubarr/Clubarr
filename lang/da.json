@@ -2669,5 +2669,22 @@
     "Automatic refresh paused; observations still expire.": "Automatisk opdatering på pause; observationer udløber stadig.",
     "Report section": "Rapportsektion",
     "All sections": "Alle sektioner",
-    "Downloads use the selected section. Scheduled reports remain unchanged.": "Downloads bruger den valgte sektion. Planlagte rapporter ændres ikke."
+    "Downloads use the selected section. Scheduled reports remain unchanged.": "Downloads bruger den valgte sektion. Planlagte rapporter ændres ikke.",
+    "That browser session is no longer available.": "Den browsersession er ikke længere tilgængelig.",
+    "Search returned risk scores": "Søg blandt viste risikoscorer",
+    "Observation time unavailable": "Observationstidspunkt ikke tilgængeligt",
+    "Risk observation is older than two hours.": "Risikoobservationen er mere end to timer gammel.",
+    "No matching risk scores": "Ingen matchende risikoscorer",
+    "Review note (optional)": "Notat til gennemgang (valgfrit)",
+    "Check the member and action before confirming.": "Kontrollér medlemmet og handlingen før bekræftelse.",
+    "Risk calculated at :time": "Risiko beregnet :time",
+    "No recorded risk observation": "Ingen registreret risikoobservation",
+    "Recent playback observations": "Seneste afspilningsobservationer",
+    "Recorded playback is not a continuous live check.": "Registreret afspilning er ikke en kontinuerlig livekontrol.",
+    "Filter the returned device history.": "Filtrér den viste enhedshistorik.",
+    "Search devices": "Søg efter enheder",
+    "No matching devices": "Ingen matchende enheder",
+    "Confirm device change": "Bekræft ændring af enhed",
+    "Check the selected device or session before confirming.": "Kontrollér den valgte enhed eller session før bekræftelse.",
+    "Reset unsaved changes": "Nulstil ikke-gemte ændringer"
 }

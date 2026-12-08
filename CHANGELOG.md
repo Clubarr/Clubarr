@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improve Security Center with distinct suspension counts, review-note confirmations, risk observation timestamps, device filters, confirmations for device/session changes, truthful missing-session errors and unsaved settings reset.
+
 - Improve Insights with chart metric selection, preserved server-filter date ranges, observed watch-time coverage, local ranking/search, live refresh controls and deadlines, server health filters and permission-scoped report section downloads. Reject impossible custom calendar dates.
 
 - Add Notification Center V2: recorded administrator-channel delivery states and history, per-event routing, optional duplicate-alert cooldown, editable request-ready mail and sample previews, private in-app member notes and read controls. Existing channels and security emails remain; delivery acceptance is not a receipt.

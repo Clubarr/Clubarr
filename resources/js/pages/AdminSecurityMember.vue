@@ -1,7 +1,7 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { Download, Eye, LogOut, MonitorSmartphone, ShieldAlert, Trash2 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -13,10 +13,27 @@ import StatusBadge from '../components/admin/StatusBadge.vue';
 import { dateTime, relative } from '../support/format.js';
 import { t } from '../support/i18n.js';
 import { ACTION_LABEL, ACTION_STATUS, ENFORCEMENT, EVENT_STATUS, MODE, SEVERITY, SIGNAL_NOTE } from '../support/security.js';
+import { filterDevices, riskObservation } from '../support/securityV2.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, rules: Object, risk: Object, devices: Array, browsers: Array, sessions: Array, streams: Array, events: Array, actions: Array, revealed: Boolean, memberUrls: Object, geo: Boolean });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, rules: Object, risk: Object, riskObservedAt: String, devices: Array, browsers: Array, sessions: Array, streams: Array, events: Array, actions: Array, revealed: Boolean, memberUrls: Object, geo: Boolean });
 const post = (url, data = {}) => router.post(url, data, { preserveScroll: true });
-const device = (d, op) => post(props.memberUrls.device.replace('__id__', d.id).replace('__op__', op));
+const deviceSearch = ref('');
+const deviceStatus = ref('');
+const visibleDevices = computed(() => filterDevices(props.devices, deviceSearch.value, deviceStatus.value));
+const pendingChange = ref(null);
+const changeBusy = ref(false);
+function askChange(url, title, detail, data = {}) {
+    if (changeBusy.value) return;
+    pendingChange.value = { url, title, detail, data };
+}
+function applyChange() {
+    if (!pendingChange.value || changeBusy.value) return;
+    const action = pendingChange.value;
+    router.post(action.url, action.data, { preserveScroll: true, onStart: () => { changeBusy.value = true; },
+        onSuccess: () => { pendingChange.value = null; }, onFinish: () => { changeBusy.value = false; } });
+}
+const device = (d, op) => askChange(props.memberUrls.device.replace('__id__', d.id).replace('__op__', op),
+    t('Confirm device change'), [d.name, d.server].filter(Boolean).join(' · '));
 const value = v => (Array.isArray(v) ? v.join(', ') : typeof v === 'object' && v !== null ? JSON.stringify(v) : typeof v === 'boolean' ? (v ? t('Allowed') : t('Forbidden')) : v);
 
 const sanction = useForm({ action: 'suspend', hours: 24, reason: '' });
@@ -41,7 +58,9 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
             <p v-else class="cx-hint">{{ t('Full IP addresses are shown. This was logged.') }}</p>
 
             <Panel :title="t('Risk')" :description="t(SIGNAL_NOTE)" :icon="ShieldAlert">
-                <p v-if="risk"><StatusBadge :status="risk.score >= 85 ? 'fail' : risk.score >= 60 ? 'warn' : 'info'" :label="t('Risk :score of 100', { score: risk.score })" /></p>
+                <p class="cx-hint">{{ riskObservedAt ? t('Risk calculated at :time', { time: dateTime(riskObservedAt) }) : t('No recorded risk observation') }}</p>
+                <p v-if="riskObservation(riskObservedAt, Date.now()) === 'stale'" class="cx-hint">{{ t('Risk observation is older than two hours.') }}</p>
+                <p v-if="risk && riskObservedAt"><StatusBadge :status="risk.score >= 85 ? 'fail' : risk.score >= 60 ? 'warn' : 'info'" :label="t('Risk :score of 100', { score: risk.score })" /></p>
                 <ul v-if="risk?.signals?.length" class="cx-list">
                     <li v-for="s in risk.signals" :key="s.key"><div class="cx-list-main"><strong>{{ s.label }} (+{{ s.points }})</strong><small>{{ s.why }}</small></div></li>
                 </ul>
@@ -66,7 +85,7 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
                 <EmptyState v-else :icon="ShieldAlert" :title="t('No policy applies to this member')" />
             </Panel>
 
-            <Panel :title="t('Playing now')" :icon="MonitorSmartphone" flush>
+            <Panel :title="t('Recent playback observations')" :description="t('Recorded playback is not a continuous live check.')" :icon="MonitorSmartphone" flush>
                 <div v-if="streams.length" class="cx-table-wrap">
                     <table>
                         <thead><tr><th scope="col">{{ t('Title') }}</th><th scope="col">{{ t('Server') }}</th><th scope="col">{{ t('Device') }}</th><th scope="col">{{ t('IP address') }}</th><th scope="col">{{ t('Country') }}</th><th scope="col">{{ t('Status') }}</th></tr></thead>
@@ -83,12 +102,13 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
                 <EmptyState v-else :icon="MonitorSmartphone" :title="t('Nothing playing')" />
             </Panel>
 
-            <Panel :title="t('Media devices')" :icon="MonitorSmartphone" flush>
-                <div v-if="devices.length" class="cx-table-wrap">
+            <Panel :title="t('Media devices')" :description="t('Filter the returned device history.')" :icon="MonitorSmartphone" flush>
+                <template #actions><form class="cx-filters" role="search" @submit.prevent><input v-model="deviceSearch" type="search" maxlength="100" :aria-label="t('Search devices')" :placeholder="t('Search devices')"><select v-model="deviceStatus" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="trusted">{{ t('Trusted') }}</option><option value="blocked">{{ t('Blocked') }}</option><option value="untrusted">{{ t('Not trusted') }}</option></select></form></template>
+                <div v-if="visibleDevices.length" class="cx-table-wrap">
                     <table>
                         <thead><tr><th scope="col">{{ t('Device') }}</th><th scope="col">{{ t('Server') }}</th><th scope="col">{{ t('IP address') }}</th><th scope="col">{{ t('Country') }}</th><th scope="col">{{ t('Last seen') }}</th><th scope="col">{{ t('Status') }}</th><th scope="col">{{ t('Actions') }}</th></tr></thead>
                         <tbody>
-                            <tr v-for="d in devices" :key="d.id">
+                            <tr v-for="d in visibleDevices" :key="d.id">
                                 <td>{{ d.name }}<small style="display: block">{{ [d.client, d.platform].filter(Boolean).join(' · ') }}</small></td>
                                 <td>{{ d.server }}</td><td class="cx-mono">{{ d.ip ?? t('Not available') }}</td><td>{{ d.country ?? t('Not available') }}</td>
                                 <td>{{ dateTime(d.last) }}<small style="display: block">{{ t('First seen :time', { time: relative(d.first) }) }}</small></td>
@@ -102,18 +122,18 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
                         </tbody>
                     </table>
                 </div>
-                <EmptyState v-else :icon="MonitorSmartphone" :title="t('No devices seen yet')" />
+                <EmptyState v-else :icon="MonitorSmartphone" :title="devices.length ? t('No matching devices') : t('No devices seen yet')" />
             </Panel>
 
             <Panel :title="t('Signed-in browsers')" :icon="LogOut" flush>
                 <template #actions>
-                    <button type="button" class="cx-btn is-sm" @click="post(memberUrls.signOut)"><LogOut :size="14" aria-hidden="true" /> {{ t('Sign out everywhere') }}</button>
+                    <button type="button" class="cx-btn is-sm" @click="askChange(memberUrls.signOut, t('Sign out everywhere'), member.name)"><LogOut :size="14" aria-hidden="true" /> {{ t('Sign out everywhere') }}</button>
                 </template>
                 <ul v-if="sessions.length" class="cx-list">
                     <li v-for="s in sessions" :key="s.id" style="flex-wrap: wrap">
                         <div class="cx-list-main"><span class="cx-mono">{{ s.ip ?? t('Not available') }}</span><small>{{ s.agent }}</small><small>{{ t('Last active :time', { time: relative(s.last) }) }}</small></div>
                         <StatusBadge v-if="s.current" status="info" :label="t('Your session')" />
-                        <button v-else type="button" class="cx-btn is-sm" @click="post(memberUrls.session, { id: s.id })">{{ t('End session') }}</button>
+                        <button v-else type="button" class="cx-btn is-sm" @click="askChange(memberUrls.session, t('End session'), s.agent, { id: s.id })">{{ t('End session') }}</button>
                     </li>
                 </ul>
                 <EmptyState v-else :icon="LogOut" :title="t('No signed-in browsers')" />
@@ -167,6 +187,7 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
             <p v-else-if="sanction.action === 'revoke'">{{ t('This revokes :name\'s access to the servers.', { name: member.name }) }}</p>
             <p v-else>{{ t(':name gets access back.', { name: member.name }) }}</p>
         </ConfirmDialog>
+        <ConfirmDialog :open="!!pendingChange" :title="pendingChange?.title ?? ''" :confirm-label="t('Confirm')" :cancel-label="t('Cancel')" :busy="changeBusy" @close="!changeBusy && (pendingChange = null)" @confirm="applyChange"><p>{{ pendingChange?.detail }}</p><p>{{ t('Check the selected device or session before confirming.') }}</p><p v-if="$page.props.errors?.id" class="cx-error" role="alert">{{ $page.props.errors.id }}</p></ConfirmDialog>
         <ConfirmDialog :open="confirming === 'forget'" :title="t('Delete security data?')" :confirm-label="t('Delete')" :cancel-label="t('Cancel')" danger @close="confirming = null" @confirm="post(memberUrls.forget); confirming = null">
             <p>{{ t('This cannot be undone.') }}</p>
         </ConfirmDialog>
