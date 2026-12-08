@@ -45,7 +45,8 @@ class MemberProfileOverviewTest extends TestCase
             ->assertJsonPath('props.profileOverview.eligibleAccounts', 1)
             ->assertJsonPath('props.requestAccess.remaining', 0)
             ->assertDontSee('private-server-token');
-        $member->update(['disabled_at' => now()]);
+        $member->forceFill(['disabled_at' => now()])->save();
+        $this->assertNotNull($member->fresh()->disabled_at);
         $this->studio($url, 'AdminMember')
             ->assertJsonPath('props.profileOverview.state', 'disabled')
             ->assertJsonPath('props.profileOverview.accounts.active', 1)
