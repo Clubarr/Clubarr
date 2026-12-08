@@ -634,6 +634,8 @@ final class DirectRequests
 
         $request->ready_at = now();
         $request->save();
+        \App\Support\InLocale::run($member->preferredLocale(), fn () => MemberInbox::record($member, MemberNotifications::REQUEST_STATUS,
+            __('Ready to watch: :title', ['title' => $request->title]), __('Your requested media is ready to watch.')));
         if ($request->email_when_ready && app(SiteSettings::class)->get('mail_enabled') === '1' && MemberNotifications::wants($member, MemberNotifications::REQUEST_STATUS, 'mail')) {
             $member->notify(new RequestedMediaReady($request->id));
         }
