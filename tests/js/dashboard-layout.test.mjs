@@ -35,3 +35,9 @@ test('movement among available widgets skips restricted positions', () => {
     assert.equal(moved[0].id, 'metrics');
     assert.equal(moved[4].id, 'operations');
 });
+
+test('media widget is hidden when server and live playback permissions are both absent', () => {
+    const layout = normalizeLayout(null);
+    assert.ok(!visibleWidgets(layout, { servers: null, liveDataUrl: null }).some(item => item.id === 'media'));
+    assert.ok(visibleWidgets(layout, { servers: null, liveDataUrl: '/admin/analytics/live/data' }).some(item => item.id === 'media'));
+});
