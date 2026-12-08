@@ -9,6 +9,7 @@ use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Audit;
 use App\Services\DirectRequests;
+use App\Services\RequestControlCenter;
 use App\Support\AdminRole;
 use App\Support\Permission;
 use App\Support\StudioLayout;
@@ -21,7 +22,7 @@ use Inertia\Response;
 
 final class AdminRequestQueueController
 {
-    public function show(Request $request, DirectRequests $direct): Response
+    public function show(Request $request, DirectRequests $direct, RequestControlCenter $center): Response
     {
         /** @var User $admin */
         $admin = $request->user();
@@ -34,7 +35,7 @@ final class AdminRequestQueueController
             ], $direct->types($server)))->values()->all();
         $recent = MediaRequest::query()->whereNotNull('arr_title_id')
             ->where(fn ($query) => $query->whereNotNull('last_error')->orWhereIn('status', ['expired', 'cancelled']))
-            ->latest('id')->paginate(20)->through(fn (MediaRequest $entry) => [
+            ->latest('id')->paginate(20)->withQueryString()->through(fn (MediaRequest $entry) => [
                 'id' => $entry->id, 'title' => $entry->title, 'server' => $entry->server_name, 'status' => $entry->status,
                 'deadline' => $entry->expires_at?->translatedFormat('j M Y, H:i'), 'refund' => $entry->refunded_units,
                 'nextRetry' => $entry->last_error !== null && in_array($entry->status, MediaRequest::ACTIVE, true)
@@ -48,7 +49,7 @@ final class AdminRequestQueueController
                     && $entry->expires_at?->isFuture() ? route('filament.admin.studio.requests.queue.retry', $entry) : null,
             ]);
 
-        return Inertia::render('AdminRequestQueue', StudioLayout::for($admin, 'request-queue') + compact('destinations', 'recent'));
+        return Inertia::render('AdminRequestQueue', StudioLayout::for($admin, 'request-queue') + compact('destinations', 'recent') + ['center' => $center->for($admin, $request)]);
     }
 
     public function issues(MediaServer $server, string $type): JsonResponse

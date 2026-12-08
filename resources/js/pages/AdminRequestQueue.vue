@@ -1,10 +1,12 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PortalPagination from '../components/PortalPagination.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import RequestControlCenter from '../components/admin/RequestControlCenter.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, destinations: Array, recent: Object });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, destinations: Array, recent: Object, center: Object });
 const page = usePage();
 const selected = ref(props.destinations[0]?.id ?? '');
 const connection = computed(() => props.destinations.find(row => row.id === selected.value));
@@ -39,18 +41,20 @@ async function load(refresh = false) {
     }
 }
 
-onMounted(() => load());
 onUnmounted(() => pending?.abort());
 </script>
 
 <template>
-    <AppShell title="Request queue" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <h1>Request queue</h1>
-            <Link :href="urls.requestSettings" class="button secondary">Request settings</Link>
-        </header>
-        <section class="surface section">
+    <AppShell title="Request Control Center" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <PageHeader eyebrow="Requests" title="Request Control Center" description="Monitor Clubarr requests and review download or import issues.">
+            <Link v-if="center.links.settings" :href="center.links.settings" class="cx-btn">Request settings</Link>
+            <a href="#download-issues" class="cx-btn">Download issues</a>
+        </PageHeader>
+        <RequestControlCenter :center="center" />
+        <div class="rc-legacy-tools">
+        <section id="download-issues" class="surface section">
             <h2>Download and import issues</h2>
+            <p class="muted">Load a destination explicitly to check its current Arr queue. These are separate from stored Clubarr request statuses.</p>
             <p v-if="!destinations.length">Connect Radarr or Sonarr in Request settings.</p>
             <template v-else>
                 <label>Destination
@@ -59,7 +63,7 @@ onUnmounted(() => pending?.abort());
                     </select>
                 </label>
                 <div class="row-actions">
-                    <button class="button secondary" type="button" :disabled="busy" @click="load()">Reload queue</button>
+                    <button class="button secondary" type="button" :disabled="busy" @click="load()">{{ issues ? 'Reload queue' : 'Load queue' }}</button>
                     <button class="button secondary" type="button" :disabled="busy" @click="load(true)">Ask Arr to recheck downloads</button>
                 </div>
                 <p v-if="busy" class="muted" role="status">Contacting Arr…</p>
@@ -97,5 +101,10 @@ onUnmounted(() => pending?.abort());
             <p v-else class="muted">No request issues recorded.</p>
             <PortalPagination :records="recent" label="Request issue pages" />
         </section>
+        </div>
     </AppShell>
 </template>
+
+<style scoped>
+.rc-legacy-tools { display: grid; gap: 1rem; margin-top: 1rem; }
+</style>
