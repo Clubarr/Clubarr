@@ -159,7 +159,7 @@ One consistent way to talk to the outside world.
 
 ## Member Management V2 — in progress
 
-[Plan and progress](plans/member-management-v2.md). Eight owner-approved phases. Member Control Center merged (#69, CI #649 6/6); Member Dashboard V2 merged (#70, CI #668 6/6; CI #660 Pint and guarded fixture corrected); Access Manager V2 merged (#71, CI #679 6/6); Groups & Policies V2 merged (#72, CI #691 6/6); Membership Lifecycle V2 merged (#73, CI #702 6/6); Import & Migration V2 merged (#74, CI #713 6/6); Engine Hardening V2 implemented on feature/member-hardening-v2, CI pending. Reuse existing member access, account, group and lifecycle services, preserve all four media provider contracts. Next Verification & Beta.
+[Plan and progress](plans/member-management-v2.md). Eight owner-approved phases. Member Control Center merged (#69, CI #649 6/6); Member Dashboard V2 merged (#70, CI #668 6/6; CI #660 Pint and guarded fixture corrected); Access Manager V2 merged (#71, CI #679 6/6); Groups & Policies V2 merged (#72, CI #691 6/6); Membership Lifecycle V2 merged (#73, CI #702 6/6); Import & Migration V2 merged (#74, CI #713 6/6); Engine Hardening V2 merged (#75, CI #725 6/6); Verification & Beta implemented on feature/member-verification-v2, CI pending. Reuse existing member access, account, group and lifecycle services, preserve all four media provider contracts. Next: green CI, approved merge and exact main CI before owner-approved v0.44.0-beta. [Verification checklist](plans/member-v2-smoke-test.md); live/provider, browser, multi-worker and upgrade checks pending.
 
 ## 10. Production Release
 
