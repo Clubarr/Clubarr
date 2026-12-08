@@ -65,13 +65,26 @@ final class IntegrationOverview
             }
         }
 
+        if (AdminRole::can($admin, Permission::PLUGINS)) {
+            foreach (PluginIntegrations::connections() as $connection) {
+                $base = $connection->base();
+                [$vendor, $name] = explode('/', $connection->plugin, 2);
+                $row = self::row($connection->id, $connection->id, $connection->adapter->label, $base ?? '', $connection->id, $base === null ? 'unconfigured' : 'configured',
+                    route('filament.admin.studio.plugins.show', ['vendor' => $vendor, 'name' => $name]), $base === null ? [] : [$base], $connection->capabilities());
+                $rows[] = $row + ['plugin' => $connection->plugin, 'test_url' => $base === null ? null : route('filament.admin.studio.integrations.plugin-test', [
+                    'vendor' => $vendor, 'name' => $name, 'adapter' => $connection->adapter->key,
+                ])];
+            }
+        }
+
         return $rows;
     }
 
     /** @param list<string> $bases
+     * @param list<string> $capabilities
      * @return array<string, mixed>
      */
-    private static function row(IntegrationProvider $provider, string $id, string $name, string $url, string $healthName, string $configuration, ?string $settingsUrl, array $bases): array
+    private static function row(IntegrationProvider|string $provider, string $id, string $name, string $url, string $healthName, string $configuration, ?string $settingsUrl, array $bases, array $capabilities = []): array
     {
         $observation = $configuration === 'configured' ? IntegrationHealth::observation($healthName, $url) : null;
         $lastSuccess = $observation['last_success_at'] ?? null;
@@ -88,9 +101,11 @@ final class IntegrationOverview
             }
         }
 
+        $providerId = $provider instanceof IntegrationProvider ? $provider->value : $provider;
+
         return [
             'id' => $id,
-            'provider' => $provider->value,
+            'provider' => $providerId,
             'name' => $name,
             'endpoint' => IntegrationHealth::origin($url),
             'status' => $status,
@@ -98,10 +113,10 @@ final class IntegrationOverview
             'last_failure_at' => $lastFailure,
             'last_status' => $observation['last_status'] ?? null,
             'latency_ms' => $observation['last_latency_ms'] ?? null,
-            'capabilities' => $provider->capabilities(),
+            'capabilities' => $provider instanceof IntegrationProvider ? $provider->capabilities() : $capabilities,
             'circuits' => $circuits,
             'settings_url' => $settingsUrl,
-            'select_provider' => $settingsUrl === null ? $provider->value : null,
+            'select_provider' => $settingsUrl === null && $provider instanceof IntegrationProvider ? $providerId : null,
         ];
     }
 }

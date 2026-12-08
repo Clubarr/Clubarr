@@ -6,7 +6,7 @@ import StatusBadge from './StatusBadge.vue';
 import { dateTime, duration } from '../../support/format.js';
 
 const props = defineProps({ rows: { type: Array, default: () => [] }, busy: Boolean });
-const emit = defineEmits(['select']);
+const emit = defineEmits(['select', 'test']);
 const filter = ref('all');
 const search = ref('');
 const statuses = {
@@ -47,6 +47,7 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
             <Panel v-for="row in filtered" :key="row.id" :title="row.name" :description="row.endpoint ?? 'No configured endpoint'">
                 <template #actions><StatusBadge :status="statuses[row.status]?.[0] ?? 'info'" :label="statuses[row.status]?.[1] ?? 'Unknown'" /></template>
                 <dl class="cx-dl">
+                    <template v-if="row.plugin"><dt>Plugin</dt><dd>{{ row.plugin }}</dd></template>
                     <dt>Last success</dt><dd>{{ observedAt(row.last_success_at) }}</dd>
                     <dt>Last failure</dt><dd>{{ observedAt(row.last_failure_at) }}</dd>
                     <dt>Last error code</dt><dd>{{ row.last_status ?? '—' }}</dd>
@@ -61,8 +62,11 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
                     <ul><li v-for="feature in row.capabilities" :key="feature">{{ capabilityLabel(feature) }}</li></ul>
                 </details>
                 <template #footer>
-                    <Link v-if="row.settings_url" class="cx-btn" :href="row.settings_url">Connection settings</Link>
-                    <button v-else-if="row.select_provider" type="button" class="cx-btn" :disabled="busy" @click="emit('select', row.select_provider)">Configure / test</button>
+                    <div class="cx-actions">
+                        <Link v-if="row.settings_url" class="cx-btn" :href="row.settings_url">{{ row.plugin ? 'Plugin settings' : 'Connection settings' }}</Link>
+                        <button v-else-if="row.select_provider" type="button" class="cx-btn" :disabled="busy" @click="emit('select', row.select_provider)">Configure / test</button>
+                        <button v-if="row.test_url" type="button" class="cx-btn" :disabled="busy" @click="emit('test', row.test_url)">Test connection</button>
+                    </div>
                 </template>
             </Panel>
         </div>

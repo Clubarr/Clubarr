@@ -25,6 +25,7 @@ final class Manifest
         'security' => 'Add access rules, risk signals, enforcement actions and security widgets',
         'database' => 'Create its own database tables',
         'http' => 'Call outside services',
+        'integrations' => 'Register external integration adapters',
     ];
 
     /** Design tokens a theme may set, and what each value must look like. */

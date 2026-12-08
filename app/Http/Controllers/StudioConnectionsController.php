@@ -7,6 +7,7 @@ use App\Integrations\ArrRequests;
 use App\Integrations\IntegrationEngine;
 use App\Integrations\IntegrationOverview;
 use App\Integrations\IntegrationProvider;
+use App\Integrations\PluginIntegrations;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
 use App\Models\MediaServer;
@@ -44,6 +45,21 @@ class StudioConnectionsController
             'discordUrl' => route('filament.admin.studio.discord'),
             'selected' => $request->string('provider')->value(),
         ]);
+    }
+
+    public function testPluginIntegration(string $vendor, string $name, string $adapter): RedirectResponse
+    {
+        abort_unless(AdminRole::can(null, Permission::INTEGRATIONS) && AdminRole::can(null, Permission::PLUGINS), 403);
+        $connection = PluginIntegrations::connection('plugin:'.$vendor.'/'.$name.':'.$adapter);
+        abort_if($connection === null || $connection->base() === null, 404);
+        try {
+            $connection->probe();
+        } catch (MediaServerException) {
+            throw ValidationException::withMessages(['plugin_probe' => __('The plugin integration could not be reached or rejected the test. Check its configuration and cooldown.')]);
+        }
+        Inertia::flash('notice', __('Plugin integration connection works.'));
+
+        return to_route('filament.admin.studio.integrations');
     }
 
     public function saveIntegration(Request $request, string $provider): RedirectResponse

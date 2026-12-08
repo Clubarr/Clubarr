@@ -101,7 +101,7 @@ folder (or its contents) to install it. The manifest is described by
 - `version`: semver. `clubarr`: a constraint (`^`, `~`, `>=`, `<`, `*`,
   `||`); pre-release suffixes of Clubarr are ignored. `sdk`: `"1"`.
 - `permissions`: what the plugin may register: `workflow`, `widgets`,
-  `navigation`, `hooks`, `analytics`, `reports`, `api.routes`, `security`, `database`
+  `navigation`, `hooks`, `analytics`, `reports`, `api.routes`, `security`, `integrations`, `database`
   (its own migrations), `http` (declares outgoing calls; informational).
   Registering something not declared fails.
 - `autoload`: PSR-4 inside the plugin folder; `App\` can't be used.
@@ -181,6 +181,10 @@ The complete example is [`plugins/clubarr/example`](../../plugins/clubarr/exampl
 a workflow step, a hook, a widget, a link, an analytics card, a report section
 and a setting. [`plugins/clubarr/prometheus`](../../plugins/clubarr/prometheus)
 is a real integration (metrics for external monitoring).
+
+### Integration adapters
+
+See [Integration SDK](integration-sdk.md) for registering a namespaced external API connection, using the shared HTTP client and showing its diagnostics in the Integration Control Center. This is additive to SDK 1; extensions remain trusted PHP code.
 
 ### Theme
 

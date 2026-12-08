@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an additive plugin Integration SDK for namespaced external API adapters, encrypted configuration, shared HTTP/resilience and Control Center diagnostics and explicit read-only connection tests. Requires declared integrations/http permissions; existing media types and access contracts remain unchanged.
+
 - Add opt-in inbound Seerr, Sonarr and Radarr notification endpoints with dedicated bearer secrets, event allowlists, bounded JSON, short duplicate suppression and queued normalized events for workflows. Arr import notifications bring matching pending request checks forward; normal polling remains enabled and verifies availability.
 
 - Add an Integration Control Center on the existing connections page with provider and per-server connection cards, sampled call duration, latest success/failure, stale observations, read-circuit state, capability lists and searchable status filters. Preserve existing settings and permissions; refresh does not contact remote services.

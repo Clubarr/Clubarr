@@ -16,6 +16,9 @@ final class Extensions
 {
     private ?PluginContext $current = null;
 
+    /** @var array<string, array{plugin: string, adapter: IntegrationAdapter}> */
+    private array $integrations = [];
+
     /** @var list<array{plugin: string, node: Node}> */
     private array $nodes = [];
 
@@ -70,6 +73,29 @@ final class Extensions
             throw new RuntimeException('Plugin workflow steps use keys starting with "plugin.".');
         }
         $this->nodes[] = ['plugin' => $this->plugin(), 'node' => $node];
+    }
+
+    /** Register a namespaced integration using declared plugin configuration fields. */
+    public function integration(IntegrationAdapter $adapter): void
+    {
+        $this->need('integrations');
+        $this->need('http');
+        $context = $this->current ?? throw new RuntimeException('Register integrations from a plugin provider.');
+        $fields = array_column((array) ($context->manifest->data['config'] ?? []), 'type', 'name');
+        if (($fields[$adapter->urlField] ?? null) !== 'text' || ($fields[$adapter->secretField] ?? null) !== 'secret') {
+            throw new RuntimeException('Integration address must be a text field and its credential a secret field.');
+        }
+        $key = 'plugin:'.$this->key($adapter->key);
+        if (isset($this->integrations[$key])) {
+            throw new RuntimeException('Duplicate integration adapter key.');
+        }
+        $this->integrations[$key] = ['plugin' => $this->plugin(), 'adapter' => $adapter];
+    }
+
+    /** @return array<string, array{plugin: string, adapter: IntegrationAdapter}> */
+    public function integrations(): array
+    {
+        return $this->integrations;
     }
 
     /** A dashboard widget: $data returns ['value' => …] or ['items' => [[label, value]…]] or ['text' => …]. */
@@ -233,6 +259,7 @@ final class Extensions
         $keep = fn (array $item) => $item['plugin'] !== $plugin;
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
+        $this->integrations = array_filter($this->integrations, $keep);
         $this->navigation = array_values(array_filter($this->navigation, $keep));
         $this->analytics = array_filter($this->analytics, $keep);
         $this->reports = array_filter($this->reports, $keep);
