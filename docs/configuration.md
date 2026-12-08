@@ -31,7 +31,7 @@ a few environment variables:
 | `plugins/` | Installed plugins, themes and language packs (their settings are in the database, encrypted). Kept across container updates. `plugins/.safe-mode` turns on recovery mode. |
 | `clubarr.sqlite-wal`, `clubarr.sqlite-shm` | SQLite's write-ahead log, next to the database while Clubarr runs. Back them up with it (or stop the container first); the backups Clubarr makes itself don't need them. |
 
-Back up the whole folder. All files are readable only by Clubarr's user.
+Back up the whole folder and keep the backup private. Protect the original encryption key and any externally supplied `APP_KEY` separately. For an existing nonempty SQLite database, startup refuses to generate a replacement key if `/config/app.key` is missing or empty and no `APP_KEY` was supplied. Restore the original key before starting. This does not verify that a supplied key matches the database. External databases require their own backup/key-management procedure.
 
 ## Backups
 
@@ -61,8 +61,13 @@ then Apply). At start, before the database is changed:
 2. The migrations run.
 3. The health check (`/up`, which also reads the database) turns healthy.
 
-Going back: start the previous image again, then restore the
-`clubarr-before-update-…` copy under Settings → Backup.
+### Rollback
+
+Before every update, record the exact running versioned image tag or digest and make a stopped, consistent copy of the entire config directory, including the original key and installed plugin files. For an external database, make a consistent native database backup and verify recovery. Code-only updates do not make an automatic pre-migration copy.
+
+If an upgrade fails, stop the new container and preserve its config and logs separately. Restore the pre-update config and any external database backup to a separate staging location first; use the previous pinned image with matching data. Do not start an old image against a newer migrated production database. After confirming the staged rollback, switch back to the restored data and pinned image. Never delete or regenerate the original key to fix startup. Changes after the selected backup are lost; provider-side changes are not undone.
+
+See [production readiness](plans/production-readiness.md) for the release checklist.
 
 ## Stopping
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Protect existing SQLite installations from silent encryption-key replacement, extend upgrade/recovery smoke checks, verify ARM64 runtime and published image platforms, and document safe rollback and RC verification.
+
 - Reduce repeated analytics and queue count queries, aggregate daily job charts in the database, and coalesce navigation refresh events with a request timeout.
 
 - Refresh member home with a responsive hero and linked-account overview, server filters, request shortcuts, viewing-title search, session confirmation and admin portal display settings (visibility only).

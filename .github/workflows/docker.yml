@@ -34,6 +34,20 @@ jobs:
           cache-from: type=gha
       - run: bash .github/scripts/container-smoke.sh clubarr-next:release-check
 
+      - name: Check ARM64 runtime before publishing
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          tags: clubarr-next:release-check-arm64
+          build-args: VERSION=${{ github.ref_name }}
+          cache-from: type=gha
+      - name: Run ARM64 PHP runtime under QEMU
+        run: |
+          test "$(docker image inspect -f '{{.Architecture}}' clubarr-next:release-check-arm64)" = arm64
+          docker run --rm --platform linux/arm64 --entrypoint php clubarr-next:release-check-arm64 -r 'foreach (["pdo_sqlite", "pdo_mysql", "pdo_pgsql", "openssl", "sodium", "intl"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing extension: ".$ext.PHP_EOL); exit(1); } } echo "ARM64 runtime checks passed", PHP_EOL;'
+
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -60,3 +74,14 @@ jobs:
           build-args: VERSION=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Verify published image platforms
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            docker buildx imagetools inspect --raw "$tag" | jq -e '([.manifests[]?.platform | select(.os == "linux") | .architecture] | unique) as $arch | ($arch | index("amd64") != null) and ($arch | index("arm64") != null)' >/dev/null
+            echo "Verified linux/amd64 and linux/arm64: $tag"
+          done <<< "$IMAGE_TAGS"

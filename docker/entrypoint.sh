@@ -23,6 +23,11 @@ run() { if [ "$(id -u)" = "0" ]; then su-exec clubarr "$@"; else "$@"; fi; }
 # The encryption key: made once, kept in /config, readable only by Clubarr.
 if [ -z "${APP_KEY:-}" ]; then
     if [ ! -s /config/app.key ]; then
+        # Do not silently replace the key of an existing SQLite installation.
+        if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ] && [ -s "${DB_DATABASE:-/config/clubarr.sqlite}" ]; then
+            echo "Clubarr: Existing SQLite database has no encryption key. Restore /config/app.key or supply the original APP_KEY. Not starting." >&2
+            exit 1
+        fi
         run sh -c 'umask 077; echo "base64:$(head -c 32 /dev/urandom | base64)" > /config/app.key'
         echo "Clubarr: made a new encryption key in /config/app.key. Back it up with the database."
     fi
