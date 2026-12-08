@@ -14,6 +14,9 @@
 
 ## Shared development handoff
 
+- README V2 PR #68 merged at cb6f462; CI #638 passed all six jobs. Public README now includes five existing development-audit screenshots and Unraid installation. Beta 43 release documentation merged.
+- Member Management V2 phase 1: existing /admin/users directory gains six responsive count/filter cards based on saved membership/account state, non-admin totals independent of filters, 7-day expiry and enabled members without an active enabled-server account. Existing actions remain; bulk URL now requires members.manage. Two feature regressions authored first; local RED/GREEN/browser verification unavailable, CI pending. No new routes/migrations/dependencies. See docs/plans/member-management-v2.md. Next Phase 2 Member Dashboard after owner merge.
+
 - README V2: rewrite public overview around the V2 engines, current integrations and capability boundaries, Docker/Unraid quick start, persistence, security, plugins and development. All Markdown relative file links checked against repository. README includes five existing audit screenshots (analytics, live activity, Security Center, Marketplace, member devices on mobile), explicitly labeled as development previews rather than verified current-beta screenshots. Documentation-only branch docs/readme-v2; no runtime changes, CI pending. v0.43.0-beta published 2026-12-08 from 663908b8eb174382c1bcfc42ff31f3634c21404c. Main CI #636 passed 6/6; Docker release workflow 48066111079 succeeded (configured amd64/arm64 build and push). Live provider/browser/multi-worker and actual Unraid upgrade verification remain outstanding.
 
 - Phase 8 PR #67 CI fix: CI #624: PHP 8.3/8.4 failed Pint return spacing in AdminRequestQueueController.php. Applied the exact formatter diff in e548ffe; content SHA matches CI's formatted file. Larastan passed; remaining jobs were running when checked. Replacement CI #631 passed all six jobs; PR #67 merged (c996b00).
