@@ -6,7 +6,7 @@ import Panel from './Panel.vue';
 import StatusBadge from './StatusBadge.vue';
 import { bandwidth, decisionLabel, decisionTone, progress, resolutionLabel } from '../../support/analytics.js';
 import { number, relative } from '../../support/format.js';
-import { dashboardLiveSummary } from '../../support/dashboardLive.js';
+import { compactLivePicture } from '../../support/dashboardLive.js';
 
 const props = defineProps({ url: String, detailsUrl: String, interval: Number });
 const data = ref(null);
@@ -14,7 +14,7 @@ const failed = ref(false);
 const loading = ref(false);
 const now = ref(Date.now());
 const seconds = Math.max(15, Number(props.interval) || 60);
-const picture = computed(() => dashboardLiveSummary(data.value, now.value, seconds, failed.value));
+const picture = computed(() => compactLivePicture(data.value, now.value, seconds, failed.value));
 const totals = computed(() => picture.value.totals);
 const serverStates = {
     ok: ['Collecting', 'ok'], failed: ['Not answering', 'fail'], unsupported: ['Not supported', 'off'],
@@ -32,14 +32,21 @@ async function refresh() {
     const timeout = setTimeout(() => request.abort(), 15000);
     try {
         const response = await fetch(props.url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: request.signal });
-        if (!response.ok || response.redirected) throw new Error('Unavailable');
+        if (!response.ok || response.redirected) {
+            if ([401, 403, 419].includes(response.status) || response.redirected) data.value = null;
+            throw new Error('Unavailable');
+        }
         const result = await response.json();
-        if (!Array.isArray(result.servers) || !Array.isArray(result.sessions)) throw new Error('Invalid snapshot');
-        if (disposed || controller !== request || request.signal.aborted) return;
+        if (!Array.isArray(result.servers) || !Array.isArray(result.preview) || !result.totals || !Number.isInteger(result.currentRecords) || !Number.isInteger(result.historical)) throw new Error('Invalid snapshot');
+        if (disposed || controller !== request) return;
+        if (request.signal.aborted) throw new Error('Refresh timed out');
         data.value = result;
         failed.value = false;
     } catch {
-        if (!disposed && controller === request && !document.hidden) failed.value = true;
+        if (!disposed && controller === request && !document.hidden) {
+            failed.value = true;
+            if (request.signal.aborted) data.value = null;
+        }
     } finally {
         clearTimeout(timeout);
         if (!disposed && controller === request) {
