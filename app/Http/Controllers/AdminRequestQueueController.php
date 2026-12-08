@@ -67,6 +67,7 @@ final class AdminRequestQueueController
         abort_if($server === null || ! $server->is_enabled, 404);
         try {
             $arr = $this->connection($server, $mediaRequest->type);
+
             return response()->json($arr->downloadObservation($mediaRequest->arr_title_id) + ['observedAt' => now()->toIso8601String()])->header('Cache-Control', 'private, no-store');
         } catch (MediaServerException) {
             return response()->json(['message' => __('Could not read the download queue from Arr.')], 503)->header('Cache-Control', 'private, no-store');
@@ -77,6 +78,7 @@ final class AdminRequestQueueController
     {
         try {
             $arr = $this->connection($server, $type);
+
             return response()->json($arr->queueIssues())->header('Cache-Control', 'private, no-store');
         } catch (MediaServerException) {
             return response()->json(['message' => __('Could not read the download queue from Arr.')], 503)->header('Cache-Control', 'private, no-store');
