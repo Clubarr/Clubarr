@@ -56,6 +56,7 @@ class NavigationPreferencesTest extends TestCase
     public function test_invalid_or_disallowed_preferences_are_rejected_and_stale_favorites_are_filtered(): void
     {
         $operator = User::factory()->create(['is_admin' => true, 'admin_role' => AdminRole::OPERATOR]);
+        $this->postJson('/admin/navigation/preferences', ['favorites' => [], 'closed' => []])->assertUnauthorized();
         $this->actingAs($operator)->postJson('/admin/navigation/preferences', ['favorites' => ['mail'], 'closed' => []])->assertUnprocessable();
         $this->postJson('/admin/navigation/preferences', ['favorites' => ['https://outside.test'], 'closed' => []])->assertUnprocessable();
         $this->postJson('/admin/navigation/preferences', ['favorites' => [], 'closed' => ['unknown']])->assertUnprocessable();
@@ -63,5 +64,7 @@ class NavigationPreferencesTest extends TestCase
         $this->assertSame(['maintenance'], AdminNavigation::preferences($operator)['favorites']);
         $member = User::factory()->create();
         $this->actingAs($member)->postJson('/admin/navigation/preferences', ['favorites' => [], 'closed' => []])->assertForbidden();
+        $operator->forceFill(['disabled_at' => now()])->save();
+        $this->assertSame([], AdminNavigation::links($operator));
     }
 }

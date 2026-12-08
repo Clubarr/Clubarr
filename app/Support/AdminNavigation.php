@@ -95,13 +95,16 @@ final class AdminNavigation
         return $links;
     }
 
-    /** @return array{favorites: list<string>, closed: list<string>} */
-    public static function preferences(User $user): array
+    /**
+     * @param  array<string, string>|null  $links
+     * @return array{favorites: list<string>, closed: list<string>}
+     */
+    public static function preferences(User $user, ?array $links = null): array
     {
         $stored = $user->admin_navigation ?? [];
 
         return [
-            'favorites' => array_values(array_unique(array_intersect($stored['favorites'] ?? [], array_keys(self::links($user))))),
+            'favorites' => array_values(array_unique(array_intersect($stored['favorites'] ?? [], array_keys($links ?? self::links($user))))),
             'closed' => array_values(array_unique(array_intersect($stored['closed'] ?? self::DEFAULT_CLOSED, self::GROUPS))),
         ];
     }

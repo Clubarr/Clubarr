@@ -23,7 +23,7 @@ const sections = { member: 'Members', invitation: 'Invitations', server: 'Media 
 const pageResults = computed(() => {
     const q = query.value.trim().toLowerCase();
     const list = searchAdminPages(props.pages, q);
-    return list.slice(0, q ? 24 : 12).map(p => ({ type: 'page', label: p.label, detail: p.group, url: p.url, icon: p.icon ?? FileText }));
+    return (q ? list : list.slice(0, 12)).map(p => ({ type: 'page', label: p.label, detail: p.group, url: p.url, icon: p.icon ?? FileText }));
 });
 const results = computed(() => [...pageResults.value, ...remote.value.map(r => ({ ...r, icon: icons[r.type] ?? FileText }))]);
 const grouped = computed(() => {

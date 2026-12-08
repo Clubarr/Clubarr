@@ -97,7 +97,9 @@ const groups = computed(() => {
         items: g.items.map(i => ({
             ...i,
             // The authoritative map applies the exact same permissions as the route.
-            url: page.props.adminNavigation && !i.key.startsWith('plugin:') ? nav[i.key] : i.url,
+            url: page.props.adminNavigation && !i.key.startsWith('plugin:')
+                ? (nav[i.key] && i.key === 'admin-tickets' ? i.url || nav[i.key] : nav[i.key])
+                : i.url,
         })).filter(i => i.url),
     })).filter(g => g.items.length);
 });
@@ -150,7 +152,7 @@ async function toggleGroup(group) {
     const closed = preferences.value.closed.filter(id => id !== group.id);
     if (closing) closed.push(group.id);
     if (await saveNavigation({ favorites: pinned.value.map(p => p.key), closed })) {
-        activeClosed.value = closing ? group.id : null;
+        if (groupActive(group)) activeClosed.value = closing ? group.id : null;
     }
 }
 async function toggleFavorite(item) {

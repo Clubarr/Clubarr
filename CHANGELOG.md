@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add direct Mail, Website and Community navigation, plus links to existing administration tools. Save collapsible categories and up to 20 ordered favorites on the admin account, respect route permissions, highlight nested pages correctly and search all authorized built-in navigation pages even when their categories are closed.
+
 - Align older Settings, Mail and Website administration screens with the existing admin design system. Reuse section tabs, panels, notices and accessible form fields, with consistent validation summaries and saving feedback. Keep existing mail tests, site editing, uploads and backup operations unchanged.
 
 - Save personal light/dark display choices on the account independently for the member portal and admin area. Existing browser/system defaults remain until the user chooses a mode. Account preferences take priority on signed-in Inertia pages, without changing global themes or guest browser choices.

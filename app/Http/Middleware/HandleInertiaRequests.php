@@ -44,7 +44,9 @@ class HandleInertiaRequests extends Middleware
                     return null;
                 }
 
-                return AdminNavigation::preferences($user) + ['links' => AdminNavigation::links($user),
+                $links = AdminNavigation::links($user);
+
+                return AdminNavigation::preferences($user, $links) + ['links' => $links,
                     'saveUrl' => route('filament.admin.studio.navigation.preferences', [], false)];
             }),
             'themePreferences' => Inertia::always(function () use ($request): ?array {

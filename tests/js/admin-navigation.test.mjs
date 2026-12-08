@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Mail } from 'lucide-vue-next';
+import AdminNavItem from '../../resources/js/components/admin/AdminNavItem.vue';
+import { render } from './stubs.mjs';
 import { activeAdminPage, favoritePages, searchAdminPages } from '../../resources/js/support/adminNavigation.js';
 
 const pages = [
@@ -26,4 +29,17 @@ test('search includes pages from closed groups, matches multiword terms and favo
     assert.equal(searchAdminPages(pages, 'mail settings')[0].key, 'mail');
     assert.equal(searchAdminPages(pages, 'website pages')[0].key, 'site-pages');
     assert.equal(searchAdminPages(pages, 'marketplace')[0].key, 'marketplace');
+});
+
+test('pin is a separate accessible button and only the primary occurrence marks the active page', async () => {
+    const item = { ...pages[3], icon: Mail };
+    const primary = await render(AdminNavItem, { item, active: true, currentPage: true, pinned: true, canPin: true, badge: 3 });
+    const duplicate = await render(AdminNavItem, { item, active: true, pinned: true, canPin: true });
+    assert.match(primary, /aria-current="page"/);
+    assert.match(primary, /aria-pressed="true"/);
+    assert.match(primary, /Remove favorite: Mail settings/);
+    assert.match(primary, /3 waiting/);
+    assert.doesNotMatch(duplicate, /aria-current="page"/);
+    assert.match(duplicate, /data-active="true"/);
+    assert.doesNotMatch(await render(AdminNavItem, { item, canPin: false }), /<button/);
 });

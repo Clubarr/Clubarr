@@ -111,7 +111,15 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 
 - Branch `feature/admin-ui-consistency`; see [admin-ui-consistency-progress.md](admin-ui-consistency-progress.md). Eight older page components use the existing PageHeader, Panel, Notice, cx-tabs, field styles and shared save controls. The legacy backup component also uses the existing panels. Existing requests, payloads, permissions, theme plugins and admin shell stay intact.
 - Shared dynamic settings fields now associate every input type with its help/errors, preserve password placeholders and disable controls during saves. Mail test buttons remain separate actions; save error summary and pending state are consistent. Native dialogs and sandboxed mail preview remain. Existing newsletter pages are not redesigned; shared section tabs apply where used.
-- CI and browser checks pending; next original milestone: Integration Engine, followed by Production Release.
+- PR #37 original IMP-024 head 4173929 passed all twelve jobs in runs 362 and 363. The owner published v0.39.0-beta while #37 was open, so the UI migration is not in that tag; do not claim otherwise.
+- Continue in the same PR with IMP-025; new CI must pass before merge.
+
+## Admin Navigation V2 — IMP-025
+
+- PR #37 now also includes [admin-navigation-progress.md](admin-navigation-progress.md). Dedicated Mail, Website and Community sections, direct access to other existing tools, collapsible categories, ordered favorites and a permission-aware command palette.
+- The built-in route registry is tied to AuthorizeAdminRoute's permission map. Only authorized routes are shown or accepted as favorites. The signed-in admin's bounded navigation preferences are stored in a nullable JSON column, separate from theme preferences. Never widen permissions.
+- Active routes use the longest matching path (including child pages); active sections open automatically. Desktop compact mode and mobile drawer reuse the same menu.
+- New CI and actual browser checks pending; next original milestone: Integration Engine, followed by Production Release.
 
 ## Resuming with any coding agent
 
