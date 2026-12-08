@@ -2516,5 +2516,12 @@
     "{1} :count title|[0,*] :count titles": "{1} :count titel|[0,*] :count titler",
     "Choose another content type.": "Vælg en anden indholdstype.",
     "No popular titles to show": "Ingen populære titler at vise",
-    "You can still search the catalogue.": "Du kan stadig søge i kataloget."
+    "You can still search the catalogue.": "Du kan stadig søge i kataloget.",
+    "Request steps": "Trin i anmodningen",
+    "Choose content": "Vælg indhold",
+    "Review request": "Gennemgå anmodning",
+    "Select all missing episodes": "Vælg alle manglende episoder",
+    "Clear selection": "Ryd valg",
+    ":count remaining after this request": ":count tilbage efter denne anmodning",
+    "Availability, access and quota are checked again when you send.": "Tilgængelighed, adgang og kvote kontrolleres igen, når du sender."
 }
