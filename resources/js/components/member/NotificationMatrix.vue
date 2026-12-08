@@ -16,9 +16,9 @@ const KINDS = {
     system: [mark('Messages from the club'), mark('Messages from the club and answers from support.')],
     operations: [mark('Maintenance and events'), mark('Planned maintenance and events such as movie nights.')],
 };
-const CHANNELS = { mail: mark('Email'), discord: mark('Discord'), push: mark('Push') };
+const CHANNELS = { mail: mark('Email'), discord: mark('Discord'), push: mark('Push'), in_app: mark('In-app') };
 
-const channels = computed(() => props.notifications.channels);
+const channels = computed(() => [...props.notifications.channels, ...(props.notifications.matrix?.membership?.in_app !== undefined ? ['in_app'] : [])]);
 const form = useForm({ preferences: JSON.parse(JSON.stringify(props.notifications.matrix ?? {})) });
 
 function save() {
@@ -55,6 +55,7 @@ function save() {
                 </tbody>
             </table>
         </div>
+        <p class="mx-muted mx-small">{{ t('In-app notes are kept for 30 days. Turning them off does not affect email, Discord or push preferences.') }}</p>
         <p class="mx-muted mx-small">{{ t('Security messages, such as a sign-in from a new device or a changed email address, always come by email.') }}</p>
         <ul v-if="form.hasErrors" class="mx-error" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
         <div class="nm-actions">
