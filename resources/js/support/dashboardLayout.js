@@ -5,7 +5,7 @@ export const dashboardWidgets = Object.freeze([
     { id: 'operations', label: 'Attention & system', size: 'wide', fields: [] },
     { id: 'trends', label: 'Growth & trends', size: 'wide', fields: ['growth', 'requests', 'jobs'] },
     { id: 'plugins', label: 'From plugins', size: 'wide', fields: ['pluginWidgets'] },
-    { id: 'media', label: 'Servers & streaming', size: 'wide', fields: [] },
+    { id: 'media', label: 'Servers & streaming', size: 'wide', fields: ['servers', 'liveDataUrl'] },
     { id: 'members', label: 'Upcoming & recent activity', size: 'wide', fields: ['memberships', 'activity'] },
 ]);
 const byId = new Map(dashboardWidgets.map(widget => [widget.id, widget]));
