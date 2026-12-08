@@ -59,6 +59,20 @@ final class AdminRequestQueueController
         return Inertia::render('AdminRequestDetail', StudioLayout::for($admin, 'request-queue') + ['detail' => $center->detail($admin, $mediaRequest)]);
     }
 
+    public function download(MediaRequest $mediaRequest): JsonResponse
+    {
+        abort_unless(AdminRole::can(null, Permission::REQUESTS), 403);
+        abort_if($mediaRequest->arr_title_id === null || ! in_array($mediaRequest->type, ['movie', 'tv'], true), 404);
+        $server = $mediaRequest->mediaServer;
+        abort_if($server === null || ! $server->is_enabled, 404);
+        $arr = $this->connection($server, $mediaRequest->type);
+        try {
+            return response()->json($arr->downloadObservation($mediaRequest->arr_title_id) + ['observedAt' => now()->toIso8601String()])->header('Cache-Control', 'private, no-store');
+        } catch (MediaServerException) {
+            return response()->json(['message' => __('Could not read the download queue from Arr.')], 503)->header('Cache-Control', 'private, no-store');
+        }
+    }
+
     public function issues(MediaServer $server, string $type): JsonResponse
     {
         $arr = $this->connection($server, $type);

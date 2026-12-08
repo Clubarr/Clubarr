@@ -1,5 +1,6 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
@@ -9,6 +10,37 @@ import { dateTime, number } from '../support/format.js';
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, detail: Object });
 const page = usePage();
 const retry = useForm({});
+const observation = ref(null);
+const loadingDownload = ref(false);
+const downloadError = ref(false);
+let downloadRequest;
+const downloadLabels = { queued: 'Queued', downloading: 'Downloading', paused: 'Paused', completed: 'Download completed', failed: 'Failed', stalled: 'Stalled', importpending: 'Import pending', importfailed: 'Import failed', importing: 'Importing', warning: 'Warning', error: 'Error', unknown: 'Unknown' };
+function clearDownload() {
+    downloadRequest?.abort();
+    downloadRequest = null;
+    observation.value = null;
+    loadingDownload.value = false;
+    downloadError.value = false;
+}
+async function loadDownload() {
+    if (!props.detail.downloadUrl || loadingDownload.value) return;
+    clearDownload();
+    const request = new AbortController();
+    downloadRequest = request;
+    loadingDownload.value = true;
+    try {
+        const response = await fetch(props.detail.downloadUrl, { headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (downloadRequest === request) observation.value = data;
+    } catch {
+        if (downloadRequest === request) downloadError.value = true;
+    } finally {
+        if (downloadRequest === request) loadingDownload.value = false;
+    }
+}
+watch(() => props.detail.downloadUrl, clearDownload);
+onBeforeUnmount(clearDownload);
 const auditLabels = { 'request.queued': 'Request queued', 'request.quota_returned': 'Quota returned', 'request.retry_scheduled': 'Retry scheduled' };
 const episodes = values => values === null ? 'Not recorded' : values.length ? values.join(', ') : 'None recorded';
 function scheduleRetry() {
@@ -23,7 +55,29 @@ function scheduleRetry() {
         </PageHeader>
         <div class="rm-layout">
             <RequestSummaryCard :entry="{ ...detail.summary, detailUrl: null }" />
-            <p class="cx-hint">Stored Clubarr data only. No live provider check is performed on this page.</p>
+            <p class="cx-hint">Stored Clubarr data is shown below. Live download evidence is loaded only on demand.</p>
+            <Panel title="Download observation" description="Read-only evidence from the configured Arr queue; download completion is not import or playback confirmation.">
+                <p v-if="!detail.downloadUrl" class="cx-hint">Download evidence is unavailable for this request source or destination.</p>
+                <template v-else>
+                    <button class="cx-btn" type="button" :disabled="loadingDownload" @click="loadDownload">{{ loadingDownload ? 'Checking…' : observation ? 'Refresh download evidence' : 'Check download evidence' }}</button>
+                    <p v-if="downloadError" role="alert">Download evidence is unavailable. Try again.</p>
+                    <div v-if="observation" class="rm-download" aria-live="polite">
+                        <p class="cx-hint">Observed {{ dateTime(observation.observedAt) }}. {{ observation.scope === 'series' ? 'Series-wide evidence; not limited to this request’s episodes.' : 'Movie-level evidence.' }}</p>
+                        <p v-if="observation.state === 'not_observed'">No matching download observed. This does not establish completion or failure.</p>
+                        <ul v-else class="rm-facts">
+                            <li v-for="(item, index) in observation.items" :key="index">
+                                <strong>{{ downloadLabels[item.status] || 'Unknown' }}</strong>
+                                <template v-if="item.percent !== null">
+                                    <progress :value="item.percent" max="100" :aria-label="'Observed download bytes: ' + item.percent + '%'" />
+                                    <span>{{ item.percent }}%</span>
+                                </template>
+                                <span v-else class="cx-hint">Byte progress unavailable</span>
+                            </li>
+                        </ul>
+                        <p v-if="observation.more" class="cx-hint">Queue evidence is incomplete; at most 100 records were inspected.</p>
+                    </div>
+                </template>
+            </Panel>
             <div class="rm-grid">
                 <Panel title="Lifecycle evidence" description="Only recorded dates are shown; scheduled dates are not completed events.">
                     <dl class="rm-facts">
@@ -79,4 +133,7 @@ function scheduleRetry() {
 .rm-facts dt, .rm-events span { color: var(--cx-muted); }
 .rm-facts dd { margin: 0; min-width: 0; font-weight: 600; }
 @media (max-width: 700px) { .rm-grid { grid-template-columns: minmax(0, 1fr); } }
+.rm-download { display: grid; gap: .6rem; margin-top: .75rem; }
+.rm-download li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) auto; gap: .5rem; align-items: center; }
+.rm-download progress { width: 100%; accent-color: var(--cx-accent); }
 </style>
