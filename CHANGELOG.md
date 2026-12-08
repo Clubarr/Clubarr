@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Explain current request provider and quota policy in the Request Control Center, and show permission-gated member quota, group defaults, individual overrides and eligibility in the Request Manager. Existing policy enforcement and Seerr approval boundaries remain unchanged.
+
 - Add an explicit read-only download observation to the admin Request Manager with scoped Arr queue evidence, known byte progress, incomplete/unavailable states and clear separation from recorded import and playback confirmation.
 
 - Add a two-step member Request Builder with missing-episode selection, exact review of quoted request units and projected remaining quota, explicit confirmation, and automatic review invalidation when the selection or context changes. Existing server-side checks and safe retry semantics remain authoritative.
