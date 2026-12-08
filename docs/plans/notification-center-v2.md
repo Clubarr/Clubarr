@@ -23,6 +23,8 @@ This is an initial integrated implementation of each phase, not a universal deli
 
 ## CI checkpoint — 2026-12-08
 
+Latest CI checkpoint: #1012 (48158605867) on `480d051` completed 4/6: PostgreSQL 17, MariaDB 11, Larastan and Docker passed; PHP 8.3/8.4 failed only the Pint step after the translation failures were cleared. Pint identified one style issue in tests/Feature/Admin/AlertsAndUpdatesTest.php. Fix `9259e7e7d0ab85416b31e75277792e43577ae530` applies its exact generated diff (MailTexts and MailMessage imports and short class names); resulting blob SHA `2ef33d7f3f1c78f0f02248bdc8ae860244be0fe5` matches Pint's reported prefix. No assertions, test gates or application code changed. Earlier CI #1006 was cancelled. Exact final PR head CI and practical checks still pending; no merge or release.
+
 PR [#94](https://github.com/Lolles1911/Clubarr-next/pull/94) is open. Initial [CI #1004](https://github.com/Lolles1911/Clubarr-next/actions/runs/48157414854) passed Larastan and Docker (2/6); PHP 8.3/8.4 failed JS translation coverage for `Mail log`, PostgreSQL 17/MariaDB 11 failed PHP translation coverage for `Your requested media is ready to watch.`. Existing translation tests reproduced the issues. Commit `0e23830a122045fb53bfc5d34d2b8999b51dd82e` adds the two Danish entries without changing tests or runtime behavior. JSON validity and preservation of all existing entries checked. [CI #1006](https://github.com/Lolles1911/Clubarr-next/actions/runs/48158328329) was in progress when checked. Recheck exact PR head after documentation changes; no local full suite or practical verification claimed. Merge/release remain pending.
 
 ## Verification checklist (completion pending)
