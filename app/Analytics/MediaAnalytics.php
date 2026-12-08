@@ -20,9 +20,10 @@ final class MediaAnalytics
     /** @return array<string, mixed> */
     public function summary(Period $period, ?int $server = null): array
     {
-        return Cache::remember('clubarr:analytics:media:'.$period->key().':'.($server ?? 'all'), 600, fn () => [
+        return Cache::remember('clubarr:analytics:media:v2:'.$period->key().':'.($server ?? 'all'), 600, fn () => [
             'period' => $period->toArray(),
             'totals' => $this->totals($period, $server),
+            'coverage' => $this->coverage($period, $server),
             'previous' => $this->totals($period->previous(), $server),
             'trend' => $this->trend($period, $server),
             'heatmap' => $this->heatmap($period, $server),
@@ -34,6 +35,14 @@ final class MediaAnalytics
             'servers' => $this->servers($period),
             'sources' => $this->plays($period, $server)->selectRaw('source, count(*) as plays')->groupBy('source')->pluck('plays', 'source')->map(fn ($n) => (int) $n)->all(),
         ]);
+    }
+
+    /** @return array{watchTimeKnown: int, plays: int} */
+    private function coverage(Period $period, ?int $server): array
+    {
+        $plays = $this->plays($period, $server);
+
+        return ['watchTimeKnown' => (clone $plays)->whereNotNull('watched_ms')->count(), 'plays' => $plays->count()];
     }
 
     /** @return Builder<PlaySession> */

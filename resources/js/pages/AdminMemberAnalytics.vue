@@ -1,5 +1,6 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import { CalendarClock, Clock3, Eye, Film, Percent, Server, TrendingUp, UserCheck, UserMinus, UserPlus, UserRoundX, Users } from 'lucide-vue-next';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -11,6 +12,7 @@ import PageSkeleton from '../components/analytics/PageSkeleton.vue';
 import PeriodBar from '../components/analytics/PeriodBar.vue';
 import SeriesChart from '../components/analytics/SeriesChart.vue';
 import { withId } from '../support/analytics.js';
+import { rankObserved, searchObserved } from '../support/insightsV2.js';
 import { date, dateTime, number, relative } from '../support/format.js';
 import { locale, t, tc } from '../support/i18n.js';
 
@@ -19,6 +21,9 @@ const pct = v => (v === null ? null : `${v}%`);
 const hours = v => (v === null || v === undefined ? '—' : t(':hours h', { hours: new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v) }));
 const plays = n => tc('{1} :count play|[2,*] :count plays', n);
 const link = id => withId(props.profileUrl, id);
+const watcherSearch = ref('');
+const watcherRank = ref('plays');
+const watchers = computed(() => rankObserved(searchObserved(props.summary?.watchers, watcherSearch.value), watcherRank.value));
 </script>
 
 <template>
@@ -67,15 +72,16 @@ const link = id => withId(props.profileUrl, id);
                             </ul>
                             <EmptyState v-else :icon="Clock3" :title="t('No activity yet')" />
                         </Panel>
-                        <Panel :title="t('Top watchers')" :icon="Film" flush>
-                            <ol v-if="summary.watchers.length" class="cx-list">
-                                <li v-for="(m, i) in summary.watchers" :key="m.id">
+                        <Panel :title="t('Top watchers')" :description="t('Search and sort the returned top watchers.')" :icon="Film" flush>
+                            <template #actions><form class="cx-filters" role="search" @submit.prevent><input v-model="watcherSearch" type="search" maxlength="100" :aria-label="t('Search top watchers')" :placeholder="t('Search top watchers')"><select v-model="watcherRank" :aria-label="t('Sort by')"><option value="plays">{{ t('Plays') }}</option><option value="hours">{{ t('Hours watched') }}</option></select></form></template>
+                            <ol v-if="watchers.length" class="cx-list">
+                                <li v-for="(m, i) in watchers" :key="m.id">
                                     <span class="ca-rank" aria-hidden="true">{{ i + 1 }}</span>
                                     <div class="cx-list-main"><strong><Link v-if="link(m.id)" class="cx-link" :href="link(m.id)">{{ m.name }}</Link><template v-else>{{ m.name }}</template></strong><span>{{ hours(m.hours) }}</span></div>
                                     <span class="cx-list-aside">{{ plays(m.plays) }}</span>
                                 </li>
                             </ol>
-                            <EmptyState v-else :icon="Film" :title="t('No plays in this period')" />
+                            <EmptyState v-else :icon="Film" :title="watcherSearch ? t('No matching watchers') : t('No plays in this period')" />
                         </Panel>
                         <Panel :title="t('Top requesters')" :icon="UserPlus" flush>
                             <ol v-if="summary.requesters.length" class="cx-list">

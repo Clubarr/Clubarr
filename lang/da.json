@@ -2652,5 +2652,22 @@
     "Identical alert cooldown (minutes)": "Ventetid for identiske advarsler (minutter)",
     "0 keeps existing behavior. Only identical audit alerts for the same subject and channel are suppressed.": "0 bevarer eksisterende adfærd. Kun identiske logbaserede advarsler om samme emne og kanal undertrykkes.",
     "Mail log": "Maillog",
-    "Your requested media is ready to watch.": "Dit ønskede medie er klar til at se."
+    "Your requested media is ready to watch.": "Dit ønskede medie er klar til at se.",
+    "Watch time reported for :known of :total plays (:percent%).": "Seertid registreret for :known af :total afspilninger (:percent%).",
+    "Chart metric": "Grafmåling",
+    "Plays and hours": "Afspilninger og timer",
+    "Ranking within the returned top titles and libraries.": "Rangering blandt de viste mest populære titler og biblioteker.",
+    "Sort by": "Sortér efter",
+    "All servers in the selected period, regardless of the overview server filter.": "Alle servere i den valgte periode, uanset oversigtens serverfilter.",
+    "Search and sort the returned top watchers.": "Søg og sortér blandt de viste mest aktive seere.",
+    "Search top watchers": "Søg blandt de mest aktive seere",
+    "No matching watchers": "Ingen matchende seere",
+    "Search servers": "Søg efter servere",
+    "No matching servers": "Ingen matchende servere",
+    "Resume automatic refresh": "Genoptag automatisk opdatering",
+    "Pause automatic refresh": "Sæt automatisk opdatering på pause",
+    "Automatic refresh paused; observations still expire.": "Automatisk opdatering på pause; observationer udløber stadig.",
+    "Report section": "Rapportsektion",
+    "All sections": "Alle sektioner",
+    "Downloads use the selected section. Scheduled reports remain unchanged.": "Downloads bruger den valgte sektion. Planlagte rapporter ændres ikke."
 }

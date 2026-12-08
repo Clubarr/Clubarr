@@ -48,6 +48,10 @@ final class AdminReportsController
     {
         $format = $request->query('format') === 'json' ? 'json' : 'csv';
         $report = $reports->build(Period::fromRequest($request), $request->user());
+        $section = $request->query('section');
+        if (is_string($section) && $section !== '') {
+            $report['sections'] = array_intersect_key($report['sections'], [$section => true]);
+        }
         Audit::log('report.exported', null, ['format' => $format, 'days' => $report['period']['days']]);
         $name = 'clubarr-report-'.now()->format('Y-m-d').'.'.$format;
         if ($format === 'json') {

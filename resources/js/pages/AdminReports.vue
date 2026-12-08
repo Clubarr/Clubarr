@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred, router } from '@inertiajs/vue3';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Download, FileJson, FileSpreadsheet, Mail } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import Notice from '../components/admin/Notice.vue';
@@ -12,6 +12,7 @@ import AnalyticsNav from '../components/analytics/AnalyticsNav.vue';
 import PageSkeleton from '../components/analytics/PageSkeleton.vue';
 import PeriodBar from '../components/analytics/PeriodBar.vue';
 import { changePct } from '../support/analytics.js';
+import { sectionUrl } from '../support/insightsV2.js';
 import { date, number } from '../support/format.js';
 import { mark, t } from '../support/i18n.js';
 
@@ -29,6 +30,9 @@ const METRICS = {
 };
 const SCHEDULES = { off: mark('Off'), daily: mark('Every day'), weekly: mark('Every Monday'), monthly: mark('First of the month') };
 const sections = computed(() => SECTIONS.filter(([key]) => props.report?.sections?.[key]).map(([key, label]) => ({ key, label, ...props.report.sections[key] })));
+const selected = ref('all');
+const chosen = computed(() => sections.value.some(s => s.key === selected.value) ? selected.value : 'all');
+const visibleSections = computed(() => chosen.value === 'all' ? sections.value : sections.value.filter(s => s.key === chosen.value));
 const rows = s => (Array.isArray(s.current) ? [] : Object.entries(s.current).filter(([k]) => k !== 'previous' || s.key !== 'requests').map(([k, v]) => ({ key: k, label: METRICS[k] ? t(METRICS[k]) : k, current: v, previous: s.previous?.[k] ?? null, compare: !!s.previous })));
 const show = v => (v === null || v === undefined ? t('Not available') : number(v));
 const subscribe = on => router.post(props.urls.subscribe, { on }, { preserveScroll: true });
@@ -40,8 +44,8 @@ const percent = (c, p) => changePct(c, p);
     <AppShell :title="t('Reports')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Insights')" :title="t('Reports')" :description="t('A summary of the period, compared with the one before it.')">
-                <a class="cx-btn ca-tall" :href="urls.csv" download><FileSpreadsheet :size="15" aria-hidden="true" /> {{ t('Download CSV') }}</a>
-                <a class="cx-btn ca-tall" :href="urls.json" download><FileJson :size="15" aria-hidden="true" /> {{ t('Download JSON') }}</a>
+                <a class="cx-btn ca-tall" :href="sectionUrl(urls.csv, chosen)" download><FileSpreadsheet :size="15" aria-hidden="true" /> {{ t('Download CSV') }}</a>
+                <a class="cx-btn ca-tall" :href="sectionUrl(urls.json, chosen)" download><FileJson :size="15" aria-hidden="true" /> {{ t('Download JSON') }}</a>
             </PageHeader>
             <AnalyticsNav :urls="urls" :current="current" />
             <Notice />
@@ -62,7 +66,9 @@ const percent = (c, p) => changePct(c, p);
                 <template #fallback><PageSkeleton :cards="0" :panels="4" /></template>
                 <template v-if="report">
                     <p class="cx-hint">{{ t('Period: :from to :to', { from: date(report.period.from), to: date(report.period.to) }) }}</p>
-                    <Panel v-for="s in sections" :key="s.key" :title="t(s.label)" flush>
+                    <label class="cx-field">{{ t('Report section') }}<select v-model="selected"><option value="all">{{ t('All sections') }}</option><option v-for="s in sections" :key="s.key" :value="s.key">{{ t(s.label) }}</option></select></label>
+                    <p class="cx-hint">{{ t('Downloads use the selected section. Scheduled reports remain unchanged.') }}</p>
+                    <Panel v-for="s in visibleSections" :key="s.key" :title="t(s.label)" flush>
                         <template v-if="s.key === 'servers'">
                             <ul v-if="s.current.length" class="cx-list">
                                 <li v-for="x in s.current" :key="x.name"><div class="cx-list-main"><strong>{{ x.name }}</strong><span>{{ x.type }}</span></div><span class="cx-list-aside">{{ t('Uptime') }}: {{ x.uptime === null ? t('Not available') : `${x.uptime}%` }}<br>{{ t(':count failed checks', { count: x.failedChecks }) }}</span></li>

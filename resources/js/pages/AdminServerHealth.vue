@@ -12,6 +12,7 @@ import AnalyticsNav from '../components/analytics/AnalyticsNav.vue';
 import SeriesChart from '../components/analytics/SeriesChart.vue';
 import { dateTime, duration, relative } from '../support/format.js';
 import { mark, t } from '../support/i18n.js';
+import { searchObserved } from '../support/insightsV2.js';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, health: Object, clearChangesUrl: String });
 const clearing = ref(false);
@@ -28,6 +29,9 @@ const ms = v => (v === null || v === undefined ? '—' : duration(v));
 const unix = ts => (ts ? new Date(ts * 1000).toISOString() : null);
 const marks = latency => Object.fromEntries(latency.flatMap((p, i) => (p.up ? [] : [[i, 'fail']])));
 const hasDown = latency => latency.some(p => !p.up);
+const search = ref('');
+const status = ref('');
+const visibleServers = computed(() => searchObserved(props.health.servers, search.value, status.value));
 </script>
 
 <template>
@@ -37,9 +41,15 @@ const hasDown = latency => latency.some(p => !p.up);
             <AnalyticsNav :urls="urls" :current="current" />
             <p class="cx-notice is-info" role="note"><Info :size="17" aria-hidden="true" />{{ t('CPU, memory and GPU are not shown: none of your integrations reports them.') }}</p>
 
+            <form v-if="health.servers.length" class="cx-filters" role="search" @submit.prevent>
+                <input v-model="search" type="search" maxlength="100" :aria-label="t('Search servers')" :placeholder="t('Search servers')">
+                <select v-model="status" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option v-for="(item, key) in STATUS" :key="key" :value="key">{{ t(item[0]) }}</option></select>
+                <button v-if="search || status" type="button" class="cx-btn" @click="search = ''; status = ''">{{ t('Clear filters') }}</button>
+            </form>
             <EmptyState v-if="!health.servers.length" :icon="Server" :title="t('No media servers')" :text="t('Add a media server to see its health here.')" />
+            <EmptyState v-else-if="!visibleServers.length" :icon="Server" :title="t('No matching servers')" />
             <div v-else class="cx-grid cx-grid-2">
-                <Panel v-for="s in health.servers" :key="s.id" :title="s.name" :description="s.type" :icon="Server" class="ca-server-card">
+                <Panel v-for="s in visibleServers" :key="s.id" :title="s.name" :description="s.type" :icon="Server" class="ca-server-card">
                     <template #actions><StatusBadge :status="STATUS[s.status]?.[1] ?? 'off'" :label="t(STATUS[s.status]?.[0] ?? 'Off')" /></template>
                     <dl class="ca-facts" style="padding: 0 0 1rem">
                         <div class="ca-fact"><dt>{{ t('Version') }}</dt><dd>{{ s.version ?? '—' }}</dd></div>

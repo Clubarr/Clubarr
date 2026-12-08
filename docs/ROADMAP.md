@@ -173,6 +173,10 @@ One consistent way to talk to the outside world.
 
 [Plan and progress](plans/notification-center-v2.md). All eight phases have initial integrated implementation on feature/notification-center-v2: Control Center, Channels, Templates, Rules, Member Notifications, Delivery & History, Hardening and Verification. Reuse existing notification infrastructure; durable admin-channel delivery states and private member inbox, per-event routing, sample template previews, optional repeat cooldown. One additive reversible migration. Target beta 46 together with Automation Engine V2. PR #94 initial CI #1004 failed four translation checks; both missing Danish keys fixed in `0e23830`. CI #1006 was in progress when checked; verify the exact final PR head. Practical checks pending, owner-approved merge and separate release approval required. Delivery coverage and exactly-once limitations are documented.
 
+## Analytics & Insights V2 — initial implementation, CI pending
+
+[Plan and progress](plans/analytics-insights-v2.md). Target beta 47. Eight initial slices: Control Center, Live Activity, Member Analytics, Media Analytics, Server Analytics, Reports & Export, data hardening and verification. Reuse existing permission-gated analytics, media capabilities and schedules. Practical verification, profiling, exact CI and release approval pending.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.
