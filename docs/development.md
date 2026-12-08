@@ -13,6 +13,18 @@ vendor/bin/pint           # code style
 vendor/bin/phpstan        # static analysis (Larastan)
 ```
 
+## Release versions
+
+Publish a new pre-release tag from the current verified main commit (not an
+old feature branch). The Docker workflow passes the tag through VERSION; the
+image writes its normalized semantic version to /app/.build-version, and
+Laravel uses it for the UI, update check and plugin compatibility. It lives
+outside /config and survives neither an image replacement nor a downgrade
+incorrectly: each image supplies its own stamp. Non-release/source builds
+use the source semantic fallback. CI builds a distinct version and verifies
+the booted application's config before and after a restart. Never reuse or
+move a published release tag to repair a wrong target; make a new patch tag.
+
 ## Vue interface
 
 Install the Node dependencies with `npm ci` and compile assets with

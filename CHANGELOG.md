@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix Docker release version reporting: stamp the normalized release tag into the image and use it in Laravel's version, update checks and plugin compatibility. Test that the booted application matches the image label before and after restart.
+
 - Add an additive plugin Integration SDK for namespaced external API adapters, encrypted configuration, shared HTTP/resilience and Control Center diagnostics and explicit read-only connection tests. Requires declared integrations/http permissions; existing media types and access contracts remain unchanged.
 
 - Add opt-in inbound Seerr, Sonarr and Radarr notification endpoints with dedicated bearer secrets, event allowlists, bounded JSON, short duplicate suppression and queued normalized events for workflows. Arr import notifications bring matching pending request checks forward; normal polling remains enabled and verifies availability.
