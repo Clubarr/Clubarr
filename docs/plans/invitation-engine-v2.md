@@ -1,0 +1,36 @@
+# Invitation Engine V2
+
+Owner requested review and then implementation of phase 1. Base main b00c391,
+branch feature/invitation-control-center-v2. Keep the existing Laravel/Vue
+stack, invite secret handling, permissions, seat reservation, access and
+provisioning. Merge and release remain separate owner approvals.
+
+## 1. Invitation Control Center
+
+- [x] Responsive admin PageHeader, 2×2 mobile summary grid, status badges,
+  compact cards, collapsible details, templates and redeemed views.
+- [x] Distinguish approval, activation and stalled links. Activation counts
+  links with current pending accounts on assigned enabled servers, excluding
+  disabled/expired members; includes withdrawn links because existing members
+  keep access. Counts overlap, independent of search and pagination.
+- [x] Recorded visits and joins from existing progress relation counts,
+  redemptions from uses, current active/pending server-account counts from
+  existing rows. No false all-complete claim or inference about manually
+  shared links; old progress data may be absent.
+- [x] No changes to code reveal/rotation, bulk, builder, template creation,
+  onboarding or permissions. No new remote calls, migrations or dependencies.
+- [x] Four feature and three JS regression cases authored first.
+- [ ] CI and practical browser/mobile test. Local full RED/GREEN unavailable.
+
+## Next slices
+
+2. Invitation Builder V2: simpler guided setup and safe review/preview.
+3. Invitation Templates V2: discoverability, reuse and configuration.
+4. Join & Onboarding V2: recipient UX, mobile, translations, provider-specific
+   next steps. Never expose invitation or provider secrets.
+5. Invitation Engine: recovery, safe automation, idempotency, failure review.
+6. Verification: browser and actual providers, security audit, release.
+
+Separate full activity/audit timeline and invitation settings UI are not
+included in phase 1; card observations and existing detail page remain the
+source of recipient-level progress. Scope is intentionally non-destructive.

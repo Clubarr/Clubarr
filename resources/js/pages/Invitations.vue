@@ -4,6 +4,9 @@ import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search, Serv
 import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import InvitationShare from '../components/InvitationShare.vue';
+import InvitationJourney from '../components/admin/InvitationJourney.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import StatusBadge from '../components/admin/StatusBadge.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, search: String, status: String,
     invitations: Object, createUrl: String, mediaServers: Array, requestsEnabled: Boolean, bulkUrl: String, templates: Array,
@@ -35,9 +38,12 @@ const kinds = [
     { id: 'template', icon: Server, title: 'Reusable template', description: 'Save server and access settings for future invitations.' },
 ];
 const views = [
-    { id: 'open', label: 'Available links' }, { id: 'awaiting', label: 'Awaiting approval' },
-    { id: 'stuck', label: 'Joining stalled' }, { id: 'templates', label: 'Templates' },
+    { id: 'open', label: 'Available links', tone: 'ok' },
+    { id: 'awaiting', label: 'Awaiting approval', tone: 'warn' },
+    { id: 'activation', label: 'Awaiting activation', tone: 'warn' },
+    { id: 'stuck', label: 'Joining stalled', tone: 'fail' },
 ];
+const stateTones = { Available: 'ok', Template: 'info', 'Awaiting approval': 'warn', Expired: 'off', 'Limit reached': 'info', Withdrawn: 'off', Unavailable: 'fail' };
 const form = useForm({ label: '', servers: [], expires_at: props.defaultExpiry, member_group_id: '', wizard_bundle_id: '', send_to: '', send_discord: '', max_uses: 1, access_days: null, seerr_access: false, request_limit: null, template: false, greeting: '', max_streams: null });
 const bulk = useForm({ template_id: null, emails: '', expires: 14, greeting: '' });
 const selectedServers = computed(() => new Map(form.servers.map(server => [server.id, server])));
@@ -171,19 +177,23 @@ function librarySummary(server) {
 
 <template>
     <AppShell title="Invitations" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <div><h1>Invitations</h1><p class="muted">Share access, reuse settings and see who still needs help joining.</p></div>
-            <div class="row-actions">
+        <div class="cx-invitation-center">
+        <PageHeader eyebrow="Admissions" title="Invitation Control Center" description="Manage invitations, access and joining progress.">
                 <button v-if="bulkUrl && usableTemplates.length" class="button secondary" type="button" @click="bulkEditor.showModal()">Bulk invitations</button>
                 <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="openEditor"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
-            </div>
-        </header>
-        <nav class="invitation-views" aria-label="Invitation summaries">
-            <button v-for="view in views" :key="view.id" class="surface invitation-view" :class="{ 'active-view': status === view.id }"
+        </PageHeader>
+        <nav class="cx-invite-tabs cx-actions" aria-label="Invitation sections">
+            <button type="button" class="cx-btn" :aria-pressed="status !== 'templates' && status !== 'redeemed'" @click="showView('')">Overview</button>
+            <button type="button" class="cx-btn" :aria-pressed="status === 'templates'" @click="showView('templates')">Templates · {{ totals.templates }}</button>
+            <button type="button" class="cx-btn" :aria-pressed="status === 'redeemed'" @click="showView('redeemed')">Redeemed · {{ totals.redeemed }}</button>
+        </nav>
+        <nav class="invitation-views cx-stats" aria-label="Invitation summaries">
+            <button v-for="view in views" :key="view.id" class="cx-stat invitation-view" :class="['is-' + view.tone, { 'active-view': status === view.id }]"
                 type="button" :aria-pressed="status === view.id" @click="showView(status === view.id ? '' : view.id)">
-                <span>{{ view.label }}</span><strong>{{ totals[view.id] }}</strong>
+                <span class="cx-stat-label">{{ view.label }}</span><strong class="cx-stat-value">{{ totals[view.id] }}</strong>
             </button>
         </nav>
+        <details class="cx-invite-explainer"><summary>About invitation status</summary><p class="cx-hint">Totals count invitations, not people. A shared link can be available while members are still joining. Visits and account joins are recorded observations; older invitations may have no history. Active and pending accounts count current server accounts, not unique members.</p></details>
         <section v-if="createdLink" ref="sharePanel" class="surface section" tabindex="-1" aria-label="Share invitation">
             <InvitationShare :link="createdLink" />
         </section>
@@ -205,17 +215,18 @@ function librarySummary(server) {
                 <label class="sr-only" for="status">Invitation status</label>
                 <select id="status" v-model="status" class="status-filter" @change="search">
                     <option value="">All invitations</option><option value="open">Available</option>
-                    <option value="awaiting">Awaiting approval</option><option value="stuck">Joining stalled</option>
+                    <option value="awaiting">Awaiting approval</option><option value="activation">Awaiting activation</option><option value="stuck">Joining stalled</option><option value="redeemed">Redeemed at least once</option>
                     <option value="expired">Expired</option><option value="used">Limit reached</option>
                     <option value="withdrawn">Withdrawn</option><option value="templates">Templates</option>
                 </select>
                 <button class="button secondary"><Search :size="16" /> Search</button>
             </form>
+            <div class="cx-invite-results"><p class="cx-hint" role="status">{{ invitations.total }} {{ status === 'templates' ? 'templates' : 'invitations' }} found</p><button v-if="status || searchTerm" class="cx-btn is-ghost" type="button" @click="searchTerm = ''; showView('')">Clear filters</button></div>
             <div v-if="invitations.data.length" class="invitation-grid">
                 <article v-for="invite in invitations.data" :key="invite.id" class="invitation-card">
                     <div class="card-heading">
                         <Link class="text-link invitation-name" :href="invite.edit">{{ invite.name }}</Link>
-                        <span class="pill" :class="{ good: !invite.problem }" :title="invite.problem">{{ invite.state }}</span>
+                        <StatusBadge :status="stateTones[invite.state] ?? 'off'" :label="invite.state" :title="invite.problem ?? undefined" />
                     </div>
                     <p class="muted">{{ invite.servers.join(' · ') || 'No media servers' }}</p>
                     <dl v-if="!invite.template" class="invite-facts">
@@ -225,14 +236,16 @@ function librarySummary(server) {
                     </dl>
                     <progress v-if="!invite.template && invite.limit" class="invite-progress" :value="invite.uses" :max="invite.limit"
                         :aria-label="invite.name + ' redemptions'"></progress>
-                    <ul v-if="!invite.template" class="invitation-meta">
+                    <InvitationJourney :invite="invite" />
+                    <details v-if="!invite.template" class="cx-invite-details">
+                    <summary>Invitation details</summary>
+                    <ul class="invitation-meta">
                         <li v-if="invite.usedBy.length">Used by {{ invite.usedBy.join(', ') }}</li>
                         <li v-if="invite.creator">Invited by {{ invite.creator }}</li>
-                        <li v-if="invite.waitingAccounts">{{ invite.waitingAccounts }} server {{ invite.waitingAccounts === 1 ? 'account' : 'accounts' }} awaiting activation</li>
-                        <li v-if="invite.activeAccounts">{{ invite.activeAccounts }} active server {{ invite.activeAccounts === 1 ? 'account' : 'accounts' }}</li>
                         <li v-for="delivery in invite.delivery" :key="delivery.channel" :title="delivery.sent">Sent via {{ delivery.channel }}</li>
                         <li v-if="invite.canRequest">Requests included</li>
                     </ul>
+                    </details>
                     <div class="row-actions card-actions">
                         <button v-if="invite.showLink" class="button secondary" type="button" :disabled="acting" @click="act(invite.showLink)">Show link</button>
                         <Link class="button secondary" :href="invite.edit">Manage <ArrowUpRight :size="15" /></Link>
@@ -253,6 +266,7 @@ function librarySummary(server) {
                 <Link v-if="invitations.next_page_url" class="icon-button" :href="invitations.next_page_url" aria-label="Next page"><ChevronRight :size="20" /></Link>
             </nav>
         </section>
+        </div>
         <dialog ref="confirmation" class="surface editor" aria-labelledby="confirm-heading">
             <form v-if="pending" @submit.prevent="act(pending.url)">
                 <h2 id="confirm-heading">{{ pending.type === 'rotate' ? 'Create a new link?' : 'Withdraw invitation?' }}</h2>
@@ -397,11 +411,36 @@ function librarySummary(server) {
 
 <style scoped>
 .invitation-views, .invitation-grid { display: grid; gap: .75rem; }
-.invitation-views { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); margin-bottom: 1.1rem; }
+.cx-invitation-center { display: grid; gap: .85rem; width: 100%; min-width: 0; }
+.cx-invitation-center > * { min-width: 0; }
+.cx-invitation-center :deep(.cx-page-header > div) { min-width: 0; overflow-wrap: anywhere; }
+.cx-invitation-center :deep(.cx-page-header .button) { white-space: normal; max-width: 100%; }
+.cx-invite-tabs .cx-btn[aria-pressed=true] { border-color: var(--cx-accent); background: var(--cx-surface-2); }
+.cx-invite-explainer { padding: .55rem .75rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); }
+.cx-invite-explainer summary, .cx-invite-details summary { cursor: pointer; color: var(--cx-muted); font-size: .8rem; }
+.cx-invite-results { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; margin-top: .5rem; }
+.invitation-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.invitation-views > *, .invitation-grid > * { min-width: 0; }
+.cx-invitation-center .search input, .cx-invitation-center .search select { min-width: 0; max-width: 100%; }
+.cx-invitation-center .search { flex-wrap: wrap; }
+.invitation-card :deep(.cx-status) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.invitation-card :deep(.cx-status svg) { flex-shrink: 0; }
+.invitation-card .card-heading > * { min-width: 0; max-width: 100%; }
+.invitation-card p, .invite-facts dd { overflow-wrap: anywhere; }
+.invite-facts > * { min-width: 0; }
+.cx-invite-details .invitation-meta { margin-top: .5rem; }
+@media (max-width: 720px) {
+    .invitation-views { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+    .invitation-grid { grid-template-columns: minmax(0, 1fr); }
+    .cx-invitation-center .search input, .cx-invitation-center .search select { flex: 1 1 100%; width: 100%; }
+    .cx-invitation-center .card-actions .button { min-height: 2.5rem; white-space: normal; }
+    .cx-invitation-center :deep(.cx-page-header .button) { min-height: 2.5rem; }
+}
 .invitation-view { display: grid; text-align: left; gap: .25rem; padding: .8rem 1rem; cursor: pointer; color: var(--foreground); }
-.invitation-view span { color: var(--quiet); font-size: .88rem; }
+.invitation-view span { color: var(--cx-muted); font-size: .78rem; overflow-wrap: anywhere; }
 .invitation-view strong { font-size: 1.4rem; }
-.invitation-view.active-view, .kind-option.active-view { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--base)); }
+.invitation-view.active-view { outline: 2px solid var(--cx-accent); outline-offset: -2px; }
+.kind-option.active-view { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--base)); }
 .invitation-grid { margin-top: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 .invitation-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: .75rem; padding: .9rem; min-width: 0; gap: .55rem; }
 .card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh admin Invitations with a responsive Control Center, separate approval/activation/stalled filters, dedicated template/redeemed views, and compact recorded delivery, visit, redemption and server-account activity. Retain the existing builder, link actions and access rules.
+
 - Improve Integration Control Center mobile layout with compact status grid, wrapping connection cards, expandable diagnostics and separate failed/stale observations. Add full-admin inbound webhook management with encrypted secret rotation, explicit disable and environment compatibility, plus recent processed events from the audit log.
 
 - Fix Docker release version reporting: stamp the normalized release tag into the image and use it in Laravel's version, update checks and plugin compatibility. Test that the booted application matches the image label before and after restart.

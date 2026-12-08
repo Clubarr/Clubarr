@@ -133,7 +133,7 @@ The following original roadmap milestones now resume with Integration Engine; th
 
 ## 9. Integration Engine — in progress
 
-[Plan](plans/integration-engine.md) · [Progress](plans/integration-engine-progress.md). Foundation merged (#38), PR CI #379 6/6. Resilience merged (#39), PR CI #383 6/6. Contracts merged (#40), PR CI #387 6/6. Control Center merged (#41), PR CI #391 6/6. Inbound webhooks merged (#42), PR CI #395 6/6. SDK merged (#43), PR CI #401 6/6. All six initial slices merged; version fix merged (#44, CI #403 6/6). Control Center V2 mobile and inbound settings follow-up in progress; live verification pending.
+[Plan](plans/integration-engine.md) · [Progress](plans/integration-engine-progress.md). Foundation merged (#38), PR CI #379 6/6. Resilience merged (#39), PR CI #383 6/6. Contracts merged (#40), PR CI #387 6/6. Control Center merged (#41), PR CI #391 6/6. Inbound webhooks merged (#42), PR CI #395 6/6. SDK merged (#43), PR CI #401 6/6. All six initial slices merged; version fix merged (#44, CI #403 6/6). Control Center V2 mobile and inbound settings merged (#45, CI #408 6/6); live verification pending.
 
 One consistent way to talk to the outside world.
 
@@ -144,6 +144,10 @@ One consistent way to talk to the outside world.
   support it.
 - Media server drivers as plugins (needs `ServerType` to stop being a
   closed enum), and real isolation for plugin code if it is ever wanted.
+
+## Invitation Engine V2 — in progress
+
+[Plan and progress](plans/invitation-engine-v2.md). Six owner-approved direction slices, starting with the read-only Invitation Control Center redesign. Preserve invitation redemption, server provisioning and existing permissions.
 
 ## 10. Production Release
 

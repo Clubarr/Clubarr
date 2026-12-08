@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import InvitationShare from '../components/InvitationShare.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, invitation: Object, servers: Array, groups: Array, wizards: Array, rows: Array, delivery: Array, lastFailure: Object, saveUrl: String, actionUrl: String, removeUrl: String, canSend: Boolean, mailEnabled: Boolean, discordEnabled: Boolean });
 const page = usePage();
@@ -30,13 +31,13 @@ function run(name) {
 
 <template>
     <AppShell :title="invitation.label || 'Invitation details'" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <div><Link class="text-link" :href="urls.invitations"><ArrowLeft :size="16" /> Invitations</Link><h1>{{ invitation.label || 'Invitation details' }}</h1></div>
-            <div v-if="!invitation.template" class="row-actions">
+        <Link class="text-link" :href="urls.invitations"><ArrowLeft :size="16" /> Invitation Control Center</Link>
+        <PageHeader eyebrow="Admissions" :title="invitation.label || 'Invitation details'" :description="invitation.template ? 'Reusable invitation settings' : 'Access settings and joining progress'">
+            <template v-if="!invitation.template">
                 <a class="button secondary" href="#invitation-progress">Joining progress</a>
                 <a class="button secondary" href="#invitation-settings">Access settings</a>
-            </div>
-        </header>
+            </template>
+        </PageHeader>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section v-if="invitation.awaiting || invitation.template" class="surface section">
             <template v-if="invitation.awaiting">
