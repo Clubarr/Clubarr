@@ -95,7 +95,10 @@ final class AdminWorkflowsController
             'integrations' => MediaServer::query()->orderBy('name')->get(['id', 'name', 'type', 'is_enabled', 'last_error', 'last_checked_at', 'url', 'api_key', 'settings'])
                 ->map(fn (MediaServer $s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type->value, 'status' => ! $s->is_enabled ? 'off' : ($s->last_error === null ? 'ok' : 'fail'),
                     'checkedAt' => $s->last_checked_at?->toIso8601String(), 'capabilities' => array_map(fn ($c) => Capabilities::LABELS[$c] ?? $c, Capabilities::for($s))]),
-            'templates' => collect(Templates::all())->map(fn (array $t, string $key) => ['key' => $key] + $t)->values(),
+            'templates' => collect(Templates::previews($this->registry))->map(fn (array $t, string $key) => [
+                'key' => $key,
+                'allowed' => $this->missing($admin, Graph::from(Templates::get($key)['graph'] ?? [])->permissions($this->registry)) === [],
+            ] + $t)->values(),
         ]);
     }
 
