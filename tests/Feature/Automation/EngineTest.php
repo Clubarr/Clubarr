@@ -479,4 +479,24 @@ class EngineTest extends TestCase
         $this->assertNull($run->fresh()->resume_at);
         $this->assertSame([], RecordAction::$calls);
     }
+
+    public function test_waiting_run_keeps_its_original_version_after_a_workflow_edit(): void
+    {
+        $workflow = $this->onEnded([['test.record', ['label' => 'before']], ['flow.delay', ['amount' => 1, 'unit' => 'hours']], ['test.record', ['label' => 'original']]]);
+        Audit::log('member.access_ended', $this->anna);
+        $run = WorkflowRun::sole();
+        $version = $run->workflow_version_id;
+        $this->assertSame(WorkflowRun::WAITING, $run->status);
+        app(Workflows::class)->save($workflow, $this->chain('trigger.event', ['event' => 'member.access_ended'], [['test.record', ['label' => 'new']]]));
+        $this->assertNotSame($version, $workflow->fresh()->active_version_id);
+        $this->travel(61)->minutes();
+        $this->tick();
+        $this->tick();
+        (new RunWorkflow($run->id))->handle(app(Executor::class));
+        $this->assertSame(WorkflowRun::SUCCEEDED, $run->fresh()->status);
+        $this->assertSame($version, $run->fresh()->workflow_version_id);
+        $this->assertSame(['before', 'original'], array_column(RecordAction::$calls, 'node'));
+        Audit::log('member.access_ended', $this->anna);
+        $this->assertSame(['before', 'original', 'new'], array_column(RecordAction::$calls, 'node'));
+    }
 }
