@@ -45,7 +45,7 @@ final class AdminDashboardController
             'jobs' => $system ? Inertia::defer(fn () => $dashboard->jobs(), 'health') : null,
             'activity' => Inertia::defer(fn () => $dashboard->activity(), 'activity'),
             'pluginWidgets' => Inertia::defer(fn () => app(Widgets::class)->forAdmin($admin), 'plugins'),
-            'liveDataUrl' => $dashboard->can(Permission::STATISTICS_LIVE) ? route('filament.admin.studio.analytics.live.data') : null,
+            'liveDataUrl' => $dashboard->can(Permission::STATISTICS_LIVE) ? route('filament.admin.studio.analytics.live.summary') : null,
             'liveInterval' => ActivityCollector::interval(),
             'addServer' => $dashboard->can(Permission::SERVERS) && ! MediaServer::exists() ? route('filament.admin.studio.servers.new') : null,
             'auditUrl' => AdminRole::can($admin, Permission::AUDIT) ? route('filament.admin.studio.audit') : null,
