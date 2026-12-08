@@ -14,7 +14,7 @@
 
 ## Shared development handoff
 
-- Request Engine V2 phase 3: Discover V2 adds featured popular title, responsive poster grid or rail, local movie/series filters and counts, explicit empty states, Danish text, and catalogue search before discovery. Search fallback preserves selected destination and history filters; existing catalogueAction authorization/context checks and provider data retained. Identity deduplication respects TMDB/TVDB namespace. No new provider calls, routes, dependencies or migrations. Two JS regression tests authored before implementation; full CI and browser/live verification pending. Next Phase 4 Request Builder after verification and owner merge.
+- Request Engine V2 phase 3: Discover V2 adds featured popular title, responsive poster grid or rail, local movie/series filters and counts, explicit empty states, Danish text, and catalogue search before discovery. Search fallback preserves selected destination and history filters; existing catalogueAction authorization/context checks and provider data retained. Identity deduplication respects TMDB/TVDB namespace. No new provider calls, routes, dependencies or migrations. Two JS regression tests authored before implementation; PR #62 merged (94f4ed0), CI #533 passed all six jobs. Browser/live verification pending. Next Phase 4 Request Builder.
 
 - Request Manager V2 PR #61 fix: CI #516 reported Larastan's redundant nullsafe access on the non-null audit created_at timestamp. Fixed in c383254 by using normal property access; existing test gate retained. Original PHP 8.3/8.4 and PostgreSQL jobs passed; replacement PR CI #521 passed all six jobs.
 
