@@ -7,9 +7,18 @@ import AppShell from '../components/AppShell.vue';
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, title: String, search: String,
     placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, role: String,
     bulkUrl: String, exportUrl: String, memberGroups: Array, canManageGroups: Boolean, mailEnabled: Boolean, groupFilter: Number, accessFilter: String,
-    requestFilter: String, showRequests: Boolean, filterServers: Array, serverFilter: Number });
+    requestFilter: String, showRequests: Boolean, filterServers: Array, serverFilter: Number, memberOverview: Object, lifecycle: String });
 const page = usePage();
 const term = ref(props.search);
+const lifecycle = ref(props.lifecycle ?? '');
+const overviewCards = computed(() => props.memberOverview ? [
+    { key: '', label: 'Members', value: props.memberOverview.total, note: 'Non-admin accounts' },
+    { key: 'enabled', label: 'Enabled', value: props.memberOverview.enabled, note: 'Not suspended or expired' },
+    { key: 'expiring', label: 'Expiring soon', value: props.memberOverview.expiring, note: `Next ${props.memberOverview.expiryDays} days` },
+    { key: 'expired', label: 'Expired', value: props.memberOverview.expired, note: 'Not suspended' },
+    { key: 'disabled', label: 'Suspended', value: props.memberOverview.disabled, note: 'Disabled membership' },
+    { key: 'without-active-server', label: 'No active server', value: props.memberOverview.withoutActiveServer, note: 'Enabled members needing access review' },
+] : []);
 const role = ref(props.role);
 const groupFilter = ref(props.groupFilter ?? '');
 const accessFilter = ref(props.accessFilter ?? '');
@@ -33,6 +42,7 @@ const batchImpact = {
     'remove-group': 'Removes the selected members from the group.',
     message: 'Sends the message to the selected members.',
 };
+watch(() => props.lifecycle, value => { lifecycle.value = value ?? ''; });
 watch(() => props.search, value => { term.value = value; });
 watch(() => props.role, value => { role.value = value; });
 watch(() => props.groupFilter, value => { groupFilter.value = value ?? ''; });
@@ -47,7 +57,20 @@ function search() {
         search: term.value || undefined, role: role.value && role.value !== 'all' ? role.value : undefined,
         group_filter: groupFilter.value || undefined, access_filter: accessFilter.value || undefined,
         request_filter: requestFilter.value || undefined, server_filter: serverFilter.value || undefined,
+        lifecycle: lifecycle.value || undefined,
     }, { preserveState: true, replace: true });
+}
+
+function chooseLifecycle(key) {
+    lifecycle.value = key;
+    if (role.value) role.value = 'members';
+    accessFilter.value = '';
+    search();
+}
+
+function changeRole() {
+    if (role.value === 'admins') lifecycle.value = '';
+    search();
 }
 
 function openBatch() {
@@ -75,6 +98,21 @@ function updateMembers() {
                 <Link v-if="createUrl" class="button primary" :href="createUrl"><Plus :size="18" /> {{ createLabel }}</Link>
             </div>
         </header>
+        <section v-if="memberOverview" aria-labelledby="member-overview-heading" class="member-overview">
+            <div class="member-overview-heading">
+                <div><p class="eyebrow">Membership lifecycle</p><h2 id="member-overview-heading">Member Control Center</h2></div>
+                <span class="muted">All members · saved state</span>
+            </div>
+            <div class="member-overview-grid">
+                <button v-for="card in overviewCards" :key="card.key" type="button" class="surface overview-card"
+                    :aria-pressed="lifecycle === card.key && (!role || role === 'members')" @click="chooseLifecycle(card.key)">
+                    <span>{{ card.label }}</span>
+                    <strong>{{ card.value }}</strong>
+                    <small class="muted">{{ card.note }}</small>
+                </button>
+            </div>
+            <p class="muted overview-note">Expiring and no active server are subsets of enabled members. Counts exclude administrators and are independent of directory filters. Server access reflects saved accounts, not a live connection check.</p>
+        </section>
         <p v-if="page.flash.notice" class="surface section batch-notice" role="status">{{ page.flash.notice }}</p>
         <section v-if="page.flash.memberBatchFailures" class="surface section" aria-labelledby="batch-failures">
             <h2 id="batch-failures">Media server changes needing a retry</h2>
@@ -91,11 +129,11 @@ function updateMembers() {
                 <label class="sr-only" for="search">{{ placeholder }}</label>
                 <input id="search" v-model="term" type="search" :placeholder="placeholder">
                 <label v-if="role" class="sr-only" for="directory-role">Account type</label>
-                <select v-if="role" id="directory-role" v-model="role" @change="search"><option value="all">All accounts</option><option value="members">Members only</option><option value="admins">Administrators only</option></select>
+                <select v-if="role" id="directory-role" v-model="role" @change="changeRole"><option value="all">All accounts</option><option value="members">Members only</option><option value="admins">Administrators only</option></select>
                 <select v-if="memberGroups?.length" v-model="groupFilter" aria-label="Filter by group" @change="search">
                     <option value="">All groups</option><option v-for="group in memberGroups" :key="group.id" :value="group.id">{{ group.name }}</option>
                 </select>
-                <select v-if="memberGroups" v-model="accessFilter" aria-label="Filter by access" @change="search">
+                <select v-if="memberGroups" v-model="accessFilter" aria-label="Filter by access" @change="lifecycle = ''; search()">
                     <option value="">All access states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option>
                 </select>
                 <select v-if="filterServers?.length" v-model="serverFilter" aria-label="Filter by media server" @change="search">
@@ -107,6 +145,10 @@ function updateMembers() {
                 </select>
                 <button class="button secondary"><Search :size="16" /> Search</button>
             </form>
+            <div v-if="memberOverview && lifecycle" class="row-actions">
+                <span class="pill">{{ overviewCards.find(card => card.key === lifecycle)?.label }}</span>
+                <button class="text-link" type="button" @click="lifecycle = ''; search()">Clear lifecycle filter</button>
+            </div>
             <div v-if="bulkUrl && selected.length" class="row-actions">
                 <button class="button secondary" type="button" @click="openBatch">Actions for {{ selected.length }} selected</button>
                 <button class="text-link" type="button" @click="selected = []">Clear selection</button>
@@ -178,6 +220,15 @@ function updateMembers() {
 </template>
 
 <style scoped>
+.member-overview { display: grid; gap: .75rem; margin-bottom: 1.25rem; }
+.member-overview-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.member-overview-heading h2 { margin: 0; }
+.member-overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: .75rem; }
+.overview-card { display: grid; gap: .45rem; text-align: left; padding: 1rem; color: inherit; cursor: pointer; font: inherit; }
+.overview-card strong { font-size: 1.8rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.overview-card[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
+.overview-card:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.overview-note { margin: 0; font-size: .85rem; }
 .batch-notice { white-space: pre-line; }
 .batch-preview { overflow-wrap: anywhere; }
 .request-state { display: grid; justify-items: start; gap: .2rem; }
