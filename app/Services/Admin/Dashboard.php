@@ -3,6 +3,7 @@
 namespace App\Services\Admin;
 
 use App\Enums\AccountStatus;
+use App\Http\Middleware\AuthorizeAdminRoute;
 use App\Models\AccessRequest;
 use App\Models\AuditLog;
 use App\Models\ClubPost;
@@ -22,8 +23,11 @@ use App\Services\Jobs\JobManager;
 use App\Services\MemberControlCenter;
 use App\Support\AdminRole;
 use App\Support\Permission;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * The Admin Control Center's dashboard: real numbers from the database and
@@ -203,7 +207,7 @@ final class Dashboard
             }
             if (($c['backups']['status'] ?? 'ok') === 'warn') {
                 $add('warning', __('No recent backup'), ($c['backups']['newest_at'] ?? null) === null ? __('There is no backup yet.') : __('The newest backup is :hours hours old.', ['hours' => $c['backups']['age_hours']]),
-                    route('filament.admin.studio.backups'), __('Open backups'));
+                    $this->can(Permission::BACKUPS_VIEW) ? route('filament.admin.studio.backups') : null, __('Open backups'));
             }
             if (($health['update']['available'] ?? false) === true) {
                 $add('info', __('Clubarr :version is available', ['version' => $health['update']['latest']]), __('You run :version.', ['version' => $health['update']['current']]), $health['update']['url'], __('Release notes'));
@@ -211,6 +215,9 @@ final class Dashboard
         }
         if ($this->can(Permission::SYSTEM)) {
             foreach (app(Checks::class)->all() as $check) {
+                if (! $this->mayOpenCheck($check['url'])) {
+                    continue;
+                }
                 if ($check['level'] === 'bad') {
                     $add('critical', $check['title'], $check['detail'], $check['url'], __('Open'));
                 } elseif ($check['level'] === 'todo' && ! str_contains($check['title'], 'scheduler')) {
@@ -257,6 +264,36 @@ final class Dashboard
         usort($unique, fn ($a, $b) => $order[$a['level']] <=> $order[$b['level']]);
 
         return $unique;
+    }
+
+    /** Legacy checks are shared with the system page; do not expose another
+     * permission's diagnostic or action in the dashboard.
+     */
+    private function mayOpenCheck(?string $url): bool
+    {
+        if ($url === null) {
+            return true;
+        }
+
+        $target = Request::create($url, 'GET');
+        $origin = Request::create(route('filament.admin.studio.overview'));
+        if ($target->getSchemeAndHttpHost() !== $origin->getSchemeAndHttpHost()) {
+            return false;
+        }
+        try {
+            $name = Route::getRoutes()->match($target)->getName();
+        } catch (HttpExceptionInterface) {
+            return false;
+        }
+        if ($name === null || ! str_starts_with($name, 'filament.admin.studio.')) {
+            return false;
+        }
+
+        return match ($permission = AuthorizeAdminRoute::permissionFor($name)) {
+            AuthorizeAdminRoute::ANY => true,
+            AuthorizeAdminRoute::FULL, null => AdminRole::full($this->admin),
+            default => $this->can($permission),
+        };
     }
 
     /** @return array<string, mixed>|null */
