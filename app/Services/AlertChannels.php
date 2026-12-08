@@ -49,10 +49,7 @@ final class AlertChannels
         $site = (string) $s->get('site_name');
         try {
             match ($channel) {
-                'discord' => Http::timeout(10)->withoutRedirecting()->post((string) AdminAlerts::webhook(), [
-                    'content' => mb_substr($text, 0, 1900),
-                    'allowed_mentions' => ['parse' => []], // a name can't ping @everyone
-                ])->throw(),
+                'discord' => self::discord($text),
                 'ntfy' => self::ntfy((string) $s->get('alerts_ntfy_url'), (string) $s->get('alerts_ntfy_token'), $site, $text),
                 'telegram' => (new ServerHttp('https://api.telegram.org', [], 'Telegram'))->send('POST', '/bot'.$s->get('alerts_telegram_token').'/sendMessage',
                     json: ['chat_id' => (string) $s->get('alerts_telegram_chat'), 'text' => mb_substr($text, 0, 4000), 'disable_web_page_preview' => true]),
@@ -62,6 +59,17 @@ final class AlertChannels
             };
         } catch (Throwable $e) {
             throw new RuntimeException(__(':channel did not take the message.', ['channel' => self::labels()[$channel] ?? $channel]).' ('.class_basename($e).')');
+        }
+    }
+
+    private static function discord(string $text): void
+    {
+        $response = Http::timeout(10)->withoutRedirecting()->post((string) AdminAlerts::webhook(), [
+            'content' => mb_substr($text, 0, 1900),
+            'allowed_mentions' => ['parse' => []],
+        ]);
+        if (! $response->successful()) {
+            throw new RuntimeException('Discord rejected the message');
         }
     }
 
