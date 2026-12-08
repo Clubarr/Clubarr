@@ -5,14 +5,14 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import ServerProviderPicker from '../components/admin/ServerProviderPicker.vue';
-import { connectionError as validateConnection, policyError, probeCurrent, providerDetails } from '../support/serverConnection.js';
+import { connectionError as validateConnection, initialProvider, policyError, probeCurrent, providerDetails } from '../support/serverConnection.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, server: Object, types: Object,
     saveUrl: String, serverId: Number, dashboardUrl: String, plexUrl: String, plexName: String, plexPending: Boolean, requestSetupUrl: String, toolsUrl: String, usersUrl: String, testUrl: String, removeUrl: String,
 });
 const form = useForm({
-    type: props.server?.type ?? 'jellyfin', name: props.server?.name ?? '', url: props.server?.url ?? '',
+    type: initialProvider(props.server, props.plexName, props.plexPending), name: props.server?.name ?? '', url: props.server?.url ?? '',
     public_url: props.server?.public_url ?? '', api_key: '', capacity: props.server?.capacity ?? null,
     is_enabled: props.server?.is_enabled ?? true,
 });

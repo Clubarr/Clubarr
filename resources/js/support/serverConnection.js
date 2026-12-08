@@ -7,6 +7,10 @@ export const providerDetails = {
     silo: { credential: 'Admin API key', help: 'Use a key belonging to a Silo admin account with the access required by Clubarr.', access: 'Invite by claim link', placeholder: 'https://silo.example.test' },
 };
 
+export function initialProvider(server, plexName, plexPending) {
+    return server?.type ?? (plexName || plexPending ? 'plex' : 'jellyfin');
+}
+
 export function validAddress(value) {
     if (typeof value !== 'string' || value.length > 255 || !/^https?:\/\//i.test(value) || /[?#]/.test(value)) return false;
     try {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { connectionError, policyError, probeCurrent, providerDetails } from '../../resources/js/support/serverConnection.js';
+import { connectionError, initialProvider, policyError, probeCurrent, providerDetails } from '../../resources/js/support/serverConnection.js';
 import ServerProviderPicker from '../../resources/js/components/admin/ServerProviderPicker.vue';
 import { render } from './stubs.mjs';
 
@@ -50,4 +50,11 @@ test('a successful probe belongs only to its original draft revision', () => {
     assert.equal(probeCurrent(null, 3), false);
     assert.equal(probeCurrent({ revision: 3, libraries: 0 }, 3), true);
     assert.equal(probeCurrent({ revision: 3, libraries: 0 }, 4), false);
+});
+
+test('Plex return resumes the Plex provider and existing edits retain their type', () => {
+    assert.equal(initialProvider(null, 'Owner', false), 'plex');
+    assert.equal(initialProvider(null, null, true), 'plex');
+    assert.equal(initialProvider({ type: 'silo' }, 'Owner', true), 'silo');
+    assert.equal(initialProvider(null, null, false), 'jellyfin');
 });
