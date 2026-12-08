@@ -67,7 +67,7 @@ final class IntegrationHealth
         }
     }
 
-    public static function record(string $name, string $base, bool $ok, ?int $status = null, ?string $error = null): void
+    public static function record(string $name, string $base, bool $ok, ?int $status = null, ?string $error = null, ?int $latencyMs = null): void
     {
         try {
             $address = self::address($base);
@@ -75,7 +75,7 @@ final class IntegrationHealth
                 return;
             }
             $key = self::key($name, $address['endpoint']);
-            Cache::lock(self::INDEX.':lock', 30)->block(1, function () use ($name, $address, $key, $ok, $status, $error): void {
+            Cache::lock(self::INDEX.':lock', 30)->block(1, function () use ($name, $address, $key, $ok, $status, $error, $latencyMs): void {
                 $now = now()->getTimestamp();
                 $entry = Cache::get($key);
                 $entry = is_array($entry) ? $entry : ['name' => $name] + $address + ['last_success_at' => null, 'last_failure_at' => null, 'last_error' => null, 'last_status' => null, 'failing' => false];
@@ -96,6 +96,7 @@ final class IntegrationHealth
                     $entry['last_status'] = $status;
                     $entry['last_error'] = $error === null ? null : mb_substr(RedactSecrets::text($error), 0, 300);
                 }
+                $entry['last_latency_ms'] = $latencyMs;
                 Cache::put($key, $entry, now()->addDays(self::KEEP_DAYS));
                 // Refresh even when the key was already indexed, so the index
                 // cannot expire before an actively observed service.
@@ -103,6 +104,34 @@ final class IntegrationHealth
             });
         } catch (Throwable) {
             // Health is a side note: never let it break the call.
+        }
+    }
+
+    /** Display the normalized origin only, never URL paths, credentials or query values. */
+    public static function origin(string $base): ?string
+    {
+        return self::address($base)['endpoint'] ?? null;
+    }
+
+    /** @return array{status: string, last_success_at: ?int, last_failure_at: ?int, last_status: ?int, last_latency_ms: ?int}|null */
+    public static function observation(string $name, string $base): ?array
+    {
+        try {
+            $key = self::keyForBase($name, $base);
+            $entry = $key === null ? null : Cache::get($key);
+            if (! is_array($entry)) {
+                return null;
+            }
+
+            return [
+                'status' => ($entry['failing'] ?? false) ? 'fail' : 'ok',
+                'last_success_at' => $entry['last_success_at'] ?? null,
+                'last_failure_at' => $entry['last_failure_at'] ?? null,
+                'last_status' => $entry['last_status'] ?? null,
+                'last_latency_ms' => $entry['last_latency_ms'] ?? null,
+            ];
+        } catch (Throwable) {
+            return null;
         }
     }
 
@@ -260,7 +289,7 @@ final class IntegrationHealth
         }
     }
 
-    /** @return list<array{name: string, host: string, endpoint: string, status: string, last_success_at: ?int, last_failure_at: ?int, last_status: ?int, last_error: ?string}> */
+    /** @return list<array{name: string, host: string, endpoint: string, status: string, last_success_at: ?int, last_failure_at: ?int, last_status: ?int, last_error: ?string, last_latency_ms?: ?int}> */
     public static function all(): array
     {
         $rows = [];

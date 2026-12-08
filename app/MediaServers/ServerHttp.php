@@ -67,6 +67,7 @@ final class ServerHttp
         if ($safeRead && ! ($permit['probe'] ?? false)) {
             $pending->retry(self::RETRY_WAITS, when: fn (Throwable $e) => self::passing($e, $resilient), throw: false);
         }
+        $started = hrtime(true);
         try {
             $response = $pending->send(strtoupper($method), $url, array_filter([
                 'query' => $query ?: null,
@@ -75,14 +76,14 @@ final class ServerHttp
         } catch (ConnectionException) {
             ReadResilience::finish($permit, null);
             $error = __('Could not reach :name at :url.', ['name' => $this->name, 'url' => $this->base]);
-            IntegrationHealth::record($this->name, $this->base, false, null, $error);
+            IntegrationHealth::record($this->name, $this->base, false, null, $error, (int) round((hrtime(true) - $started) / 1e6));
 
             throw new MediaServerException($error);
         }
         ReadResilience::finish($permit, $response->status(), $response->header('Retry-After'));
         // 404 is an answer about one thing (a user, an item), not about the service being unwell.
         IntegrationHealth::record($this->name, $this->base, $response->status() < 300 || $response->status() === 404, $response->status(),
-            $response->status() < 300 ? null : 'HTTP '.$response->status().' for '.strtoupper($method).' /'.ltrim($path, '/'));
+            $response->status() < 300 ? null : 'HTTP '.$response->status().' for '.strtoupper($method).' /'.ltrim($path, '/'), (int) round((hrtime(true) - $started) / 1e6));
 
         if ($response->status() === 401 || $response->status() === 403) {
             throw new MediaServerException(__(':name refused the key (:status). Check the key, and that it has admin rights.', ['name' => $this->name, 'status' => $response->status()]), $response->status());

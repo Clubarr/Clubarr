@@ -1,0 +1,121 @@
+<?php
+
+namespace Tests\Feature\Integrations;
+
+use App\Enums\ServerType;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Integrations\IntegrationOverview;
+use App\Integrations\ReadResilience;
+use App\MediaServers\ServerHttp;
+use App\Models\MediaServer;
+use App\Models\StaffRole;
+use App\Models\User;
+use App\Services\Health\IntegrationHealth;
+use App\Services\SiteSettings;
+use App\Support\Permission;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class IntegrationControlCenterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function admin(?string $role = null): User
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+
+        return User::factory()->create(['is_admin' => true, 'admin_role' => $role]);
+    }
+
+    private function server(string $url, bool $enabled = true): MediaServer
+    {
+        return MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Private media', 'url' => $url, 'api_key' => 'private-server-key', 'is_enabled' => $enabled]);
+    }
+
+    public function test_empty_configuration_lists_ten_providers_without_making_remote_calls(): void
+    {
+        Http::fake();
+        $overview = IntegrationOverview::for($this->admin());
+
+        $this->assertCount(10, $overview);
+        $this->assertSame(array_fill(0, 10, 'unconfigured'), array_column($overview, 'status'));
+        $this->assertSame(array_fill(0, 10, null), array_column($overview, 'latency_ms'));
+        Http::assertNothingSent();
+    }
+
+    public function test_endpoint_ports_stale_observations_and_disabled_servers_are_distinguished(): void
+    {
+        $admin = $this->admin();
+        $one = $this->server('http://media.test:8096');
+        $two = $this->server('http://media.test:8097');
+        $three = $this->server('http://media.test:8098', false);
+        IntegrationHealth::record('Private media', $one->url, true, 200, latencyMs: 42);
+        $this->travel(16)->minutes();
+        IntegrationHealth::record('Private media', $two->url, false, 503, 'private-server-key', 100);
+        $rows = collect(IntegrationOverview::for($admin))->keyBy('id');
+
+        $this->assertSame('stale', $rows['media:'.$one->id]['status']);
+        $this->assertSame(42, $rows['media:'.$one->id]['latency_ms']);
+        $this->assertSame('fail', $rows['media:'.$two->id]['status']);
+        $this->assertSame(503, $rows['media:'.$two->id]['last_status']);
+        $this->assertSame('disabled', $rows['media:'.$three->id]['status']);
+        $this->assertStringNotContainsString('private-server-key', json_encode($rows, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_global_and_per_server_arr_connections_have_distinct_rows(): void
+    {
+        $admin = $this->admin();
+        $server = $this->server('http://media.test');
+        $server->update(['request_settings' => ['movie' => ['url' => 'http://arr.test:7879', 'key' => 'private-arr-key', 'profile' => 1, 'root' => '/movies']]]);
+        app(SiteSettings::class)->set(['radarr_url' => 'http://arr.test:7878', 'radarr_api_key' => 'private-global-key']);
+        IntegrationHealth::record('Radarr', 'http://arr.test:7879/api/v3', true, 200);
+        $rows = collect(IntegrationOverview::for($admin))->keyBy('id');
+
+        $this->assertSame('unknown', $rows['global:radarr']['status']);
+        $this->assertSame('ok', $rows['arr:'.$server->id.':movie']['status']);
+        $this->assertStringNotContainsString('private-arr-key', json_encode($rows, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('private-global-key', json_encode($rows, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_http_observation_contains_measured_duration_and_circuit_state(): void
+    {
+        $admin = $this->admin();
+        config(['clubarr.integration_resilience' => true]);
+        $server = $this->server('http://media.test');
+        Http::fake(['media.test/*' => Http::response([], 200)]);
+        (new ServerHttp($server->url, [], $server->name))->json('GET', '/System/Info');
+        $rows = collect(IntegrationOverview::for($admin))->keyBy('id');
+        $this->assertIsInt($rows['media:'.$server->id]['latency_ms']);
+        $this->assertGreaterThanOrEqual(0, $rows['media:'.$server->id]['latency_ms']);
+
+        $permit = ReadResilience::begin($server->name, $server->url);
+        ReadResilience::finish($permit, 429, '120');
+        $rows = collect(IntegrationOverview::for($admin))->keyBy('id');
+        $this->assertSame('cooldown', $rows['media:'.$server->id]['circuits'][0]['state']);
+        $this->travel(120)->seconds();
+        $rows = collect(IntegrationOverview::for($admin))->keyBy('id');
+        $this->assertSame('recovery_due', $rows['media:'.$server->id]['circuits'][0]['state']);
+    }
+
+    public function test_integration_only_staff_cannot_read_media_server_diagnostics(): void
+    {
+        $role = StaffRole::create(['name' => 'Connections only', 'permissions' => [Permission::INTEGRATIONS]]);
+        $admin = $this->admin($role->key);
+        $this->server('http://private-host.test:8096');
+        $response = $this->actingAs($admin)->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(Request::create('/')) ?? '',
+        ])->get('/admin/connections')->assertOk()->assertJsonPath('component', 'IntegrationSettings')
+            ->assertJsonCount(6, 'props.integrationOverview');
+        $this->assertStringNotContainsString('private-host.test', (string) $response->getContent());
+        $this->assertStringNotContainsString('private-server-key', (string) $response->getContent());
+    }
+
+    public function test_member_cannot_open_control_center(): void
+    {
+        $this->admin();
+        $this->actingAs(User::factory()->create())->get('/admin/connections')->assertForbidden();
+    }
+}

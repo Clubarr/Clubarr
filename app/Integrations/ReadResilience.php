@@ -67,6 +67,29 @@ final class ReadResilience
         }
     }
 
+    /** Read-only state; an active lease and a cooldown both prevent new reads.
+     *
+     * @return array{state: string, retry_after: ?int, failures: ?int}
+     */
+    public static function diagnostics(string $name, string $base): array
+    {
+        if (! config('clubarr.integration_resilience', false)) {
+            return ['state' => 'disabled', 'retry_after' => null, 'failures' => null];
+        }
+        try {
+            $state = self::state(self::key($name, $base));
+            $remaining = max(0, $state['until'] - now()->getTimestamp());
+
+            return [
+                'state' => $remaining > 0 ? 'cooldown' : ($state['until'] !== 0 ? 'recovery_due' : 'closed'),
+                'retry_after' => $remaining > 0 ? $remaining : null,
+                'failures' => $state['failures'],
+            ];
+        } catch (Throwable) {
+            return ['state' => 'unknown', 'retry_after' => null, 'failures' => null];
+        }
+    }
+
     /** A bounded provider hint, in seconds; invalid or missing hints are ignored. */
     public static function retryDelay(?string $header): ?int
     {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ServerType;
 use App\Integrations\ArrRequests;
 use App\Integrations\IntegrationEngine;
+use App\Integrations\IntegrationOverview;
 use App\Integrations\IntegrationProvider;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
@@ -34,6 +35,7 @@ class StudioConnectionsController
         $settings = app(SiteSettings::class);
 
         return Inertia::render('IntegrationSettings', StudioLayout::for($admin, 'integrations') + [
+            'integrationOverview' => IntegrationOverview::for($admin),
             'connections' => collect(IntegrationProvider::globalApiOptions())->map(fn ($name, $id) => [
                 'id' => $id, 'name' => $name, 'url' => (string) $settings->get($id.'_url'),
                 'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),

@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Integration Engine slice 4: existing connections page is the Control Center; diagnostics are read-only cached observations, not live pings. Keep media rows behind SERVERS permission, never expose keys or raw remote errors, and do not bypass read cooldowns. See integration-engine-progress.
+
 - Integration Engine slice 3: use IntegrationEngine connection tests and IntegrationProbeResult for safe metadata; IntegrationProvider::capabilities describes implemented adapter features, not proof of permissions or live availability. Preserve existing driver interfaces, settings and admin response shapes.
 
 - Integration Engine slice 2: read resilience is opt-in via CLUBARR_INTEGRATION_RESILIENCE=true. Never use the read circuit to skip mutations, and never retry non-idempotent operations. See integration-engine-progress for scope and CI evidence.

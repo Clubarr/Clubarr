@@ -1,10 +1,15 @@
 <script setup>
-import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import IntegrationOverview from '../components/admin/IntegrationOverview.vue';
+import Notice from '../components/admin/Notice.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import Panel from '../components/admin/Panel.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, connections: Array, selected: String, discordUrl: String });
-const page = usePage();
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, connections: Array, selected: String, discordUrl: String, integrationOverview: { type: Array, default: () => [] } });
+const refreshing = ref(false);
+const serviceSelect = ref(null);
 const selection = ref(props.connections.some(connection => connection.id === props.selected) ? props.selected : props.connections[0].id);
 const connection = computed(() => props.connections.find(entry => entry.id === selection.value));
 const form = useForm({ url: '', api_key: '', test: false });
@@ -15,6 +20,16 @@ function loadConnection() {
     form.clearErrors();
 }
 watch(selection, loadConnection, { immediate: true });
+
+function refresh() {
+    router.reload({ only: ['integrationOverview'], onStart: () => { refreshing.value = true; }, onFinish: () => { refreshing.value = false; } });
+}
+async function selectConnection(provider) {
+    if (form.processing) return;
+    selection.value = provider;
+    await nextTick();
+    serviceSelect.value?.focus();
+}
 
 function save(test) {
     form.test = test;
@@ -27,16 +42,17 @@ function save(test) {
 
 <template>
     <AppShell title="Integrations" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <h1>Integrations</h1>
-            <Link class="button secondary" :href="discordUrl">Discord settings</Link>
-        </header>
-        <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
-        <section class="surface section">
-            <h2>Service connection</h2>
+        <PageHeader eyebrow="Servers" title="Integration Control Center" description="Configured connections, recent observations and adapter capabilities.">
+            <button type="button" class="cx-btn" :disabled="refreshing || form.processing" @click="refresh">{{ refreshing ? 'Refreshing…' : 'Refresh status' }}</button>
+            <Link class="cx-btn" :href="discordUrl">Discord settings</Link>
+        </PageHeader>
+        <Notice />
+        <p class="cx-hint">Status is based on observed calls, not a live ping. Healthy observations older than 15 minutes are marked stale. Durations include retries and may be sampled once a minute. Adapter capabilities do not guarantee remote permissions. Connections with the same name and origin share health observations. Circuit timers are a snapshot; refresh to update them.</p>
+        <IntegrationOverview :rows="integrationOverview" :busy="form.processing" @select="selectConnection" />
+        <Panel title="Service connection" description="Configure and test a global API connection.">
             <form class="settings-form" @submit.prevent="save(false)">
                 <label>Service
-                    <select v-model="selection" :disabled="form.processing">
+                    <select ref="serviceSelect" v-model="selection" :disabled="form.processing">
                         <option v-for="entry in connections" :key="entry.id" :value="entry.id">{{ entry.name }}{{ entry.configured ? ' · Configured' : '' }}</option>
                     </select>
                 </label>
@@ -54,6 +70,6 @@ function save(test) {
                     <button class="button primary" :disabled="form.processing">Save integration</button>
                 </div>
             </form>
-        </section>
+        </Panel>
     </AppShell>
 </template>
