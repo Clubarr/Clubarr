@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Member Management V2 phase 2: individual AdminMember adds responsive membership overview, expiry, saved account counts and eligibility (separate disabled server state), existing request quota and stream limit, section shortcuts. Read-only staff no longer see remote mutation controls or account actions; existing edit form disabled according to members.manage and mayHandle. Existing routes and server-side authorization unchanged. Two feature regressions authored first for all four providers and read-only role. Local RED/GREEN/browser verification unavailable; CI pending. No new dependencies/migrations. Phase 1 merged PR #69 (f59b834), CI #649 6/6. Next Access Manager after owner merge.
+
 - README V2 PR #68 merged at cb6f462; CI #638 passed all six jobs. Public README now includes five existing development-audit screenshots and Unraid installation. Beta 43 release documentation merged.
 - Member Management V2 phase 1: existing /admin/users directory gains six responsive count/filter cards based on saved membership/account state, non-admin totals independent of filters, 7-day expiry and enabled members without an active enabled-server account. Existing actions remain; bulk URL now requires members.manage. Two feature regressions authored first; local RED/GREEN/browser verification unavailable, CI pending. No new routes/migrations/dependencies. See docs/plans/member-management-v2.md. Next Phase 2 Member Dashboard after owner merge.
 
