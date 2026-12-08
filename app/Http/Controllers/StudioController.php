@@ -22,6 +22,7 @@ use App\Services\InvitationProgress;
 use App\Services\InvitationTemplateCatalog;
 use App\Services\LibrarySearch;
 use App\Services\MediaServerOverview;
+use App\Services\MemberControlCenter;
 use App\Services\MemberDashboard;
 use App\Services\MemberHistory;
 use App\Services\MemberOnboarding;
@@ -162,7 +163,7 @@ class StudioController
         ]);
     }
 
-    public function members(Request $request, MediaRequests $mediaRequests): Response
+    public function members(Request $request, MediaRequests $mediaRequests, MemberControlCenter $center): Response
     {
         /** @var User $admin */
         $admin = $request->user();
@@ -196,12 +197,19 @@ class StudioController
             $access === 'disabled' ? $members->whereNotNull('disabled_at') : $members->whereNull('disabled_at');
         }
 
+        $at = now();
+        $lifecycle = $request->string('lifecycle')->value();
+        $lifecycle = in_array($lifecycle, MemberControlCenter::FILTERS, true) && $role !== 'admins' ? $lifecycle : null;
+        if ($lifecycle !== null) {
+            $center->filter($members, $lifecycle, $at);
+        }
+
         $requestFilter = $request->string('request_filter')->value();
         $requestFilter = in_array($requestFilter, ['ready', 'off', 'exhausted', 'blocked'], true) ? $requestFilter : null;
         $mediaRequests->directoryStatus($members, $requestFilter);
 
         return Inertia::render('Directory', StudioLayout::for($admin, 'members') + [
-            'title' => 'Members', 'search' => $search, 'placeholder' => 'Name or email', 'stateLabel' => 'Status',
+            'title' => 'Members', 'memberOverview' => $center->totals($at), 'lifecycle' => $lifecycle, 'search' => $search, 'placeholder' => 'Name or email', 'stateLabel' => 'Status',
             'role' => $full ? $role : null,
             'createUrl' => AdminRole::can($admin, Permission::MEMBERS_CREATE) ? route('filament.admin.studio.members.new') : null,
             'createLabel' => 'Add member',
@@ -213,7 +221,7 @@ class StudioController
             'showRequests' => true,
             'requestFilter' => $requestFilter,
             'canManageGroups' => AdminRole::can($admin, Permission::MEMBERS_GROUPS),
-            'bulkUrl' => $role !== 'admins' ? route('filament.admin.studio.members.bulk') : null,
+            'bulkUrl' => $role !== 'admins' && AdminRole::can($admin, Permission::MEMBERS_MANAGE) ? route('filament.admin.studio.members.bulk') : null,
             'exportUrl' => AdminRole::can($admin, Permission::MEMBERS_EXPORT) ? route('filament.admin.studio.members.export') : null,
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'records' => $members->paginate(20)->withQueryString()->through(fn (User $member) => [
