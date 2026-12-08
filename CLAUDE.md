@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Integration Engine slice 5: inbound webhooks for Seerr/Sonarr/Radarr are disabled until dedicated environment secrets are configured. Never trust an external event as a Clubarr state transition; Arr import signals only bring existing read checks forward. Keep polling, auth, payload bounds and replay limitations. Read docs/inbound-webhooks.md and integration-engine-progress.
+
 - Integration Engine slice 4: existing connections page is the Control Center; diagnostics are read-only cached observations, not live pings. Keep media rows behind SERVERS permission, never expose keys or raw remote errors, and do not bypass read cooldowns. See integration-engine-progress.
 
 - Integration Engine slice 3: use IntegrationEngine connection tests and IntegrationProbeResult for safe metadata; IntegrationProvider::capabilities describes implemented adapter features, not proof of permissions or live availability. Preserve existing driver interfaces, settings and admin response shapes.
