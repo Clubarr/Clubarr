@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Integrations\Discord;
+use App\Integrations\IntegrationEngine;
 use App\Models\ApiKey;
 use App\Models\User;
 use App\Plugins\Sdk\Extensions;
@@ -138,7 +139,7 @@ final class AdminSystemController
                     $discord->registerCommands();
                     $notice = __('The commands are on your Discord server.');
                 } else {
-                    $notice = __('Connected to Discord bot :name.', ['name' => $discord->botName()]);
+                    $notice = __('Connected to Discord bot :name.', ['name' => IntegrationEngine::testDiscord($discord)->name]);
                 }
             } catch (RuntimeException) {
                 throw ValidationException::withMessages(['action' => __('Discord rejected the request. Check the credentials and bot permissions.')]);

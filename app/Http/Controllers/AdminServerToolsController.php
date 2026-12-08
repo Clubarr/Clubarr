@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ServerType;
+use App\Integrations\IntegrationEngine;
 use App\MediaServers\Data\RemoteUser;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
@@ -119,10 +120,9 @@ final class AdminServerToolsController
         try {
             $candidate = new MediaServer(['name' => $server->name ?? $type->label(), 'type' => $type,
                 'url' => ServerHttp::checkedBase($data['url']), 'api_key' => $key, 'settings' => $server?->settings]);
-            $driver = $candidate->driver();
-            $info = $driver->test();
+            $info = IntegrationEngine::testMedia($candidate, includeLibraries: true);
 
-            return response()->json(['name' => $info->name, 'version' => $info->version, 'libraries' => count($driver->libraries())]);
+            return response()->json(['name' => $info->name, 'version' => $info->version, 'libraries' => $info->libraryCount]);
         } catch (MediaServerException $error) {
             return response()->json(['message' => $error->getMessage()], 422);
         }

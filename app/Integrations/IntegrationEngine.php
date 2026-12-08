@@ -3,6 +3,7 @@
 namespace App\Integrations;
 
 use App\MediaServers\ServerHttp;
+use App\Models\MediaServer;
 use App\Services\SiteSettings;
 use InvalidArgumentException;
 
@@ -27,14 +28,35 @@ final class IntegrationEngine
     }
 
     /** Test credentials without saving them or performing a remote mutation. */
-    public static function testGlobal(IntegrationProvider $provider, string $url, string $key): void
+    public static function testGlobal(IntegrationProvider $provider, string $url, string $key): IntegrationProbeResult
     {
-        match ($provider) {
-            IntegrationProvider::Tracearr => (new Tracearr($url, $key))->servers(),
+        if ($provider === IntegrationProvider::Tracearr) {
+            (new Tracearr($url, $key))->servers();
+
+            return new IntegrationProbeResult($provider, $provider->label());
+        }
+        $version = match ($provider) {
             IntegrationProvider::Tautulli => (new Tautulli($url, $key))->version(),
             IntegrationProvider::Seerr => (new Seerr($url, $key))->version(),
-            IntegrationProvider::Sonarr, IntegrationProvider::Radarr => (new ServerHttp($url, ['X-Api-Key' => $key], $provider->value))->json('GET', '/api/v3/system/status'),
+            IntegrationProvider::Sonarr, IntegrationProvider::Radarr => (new ServerHttp($url, ['X-Api-Key' => $key], $provider->value))->json('GET', '/api/v3/system/status')['version'] ?? null,
             default => throw new InvalidArgumentException('Not a global URL/key integration.'),
         };
+
+        return new IntegrationProbeResult($provider, $provider->label(), is_string($version) && trim($version) !== '' && $version !== '?' ? $version : null);
+    }
+
+    /** Reuse the same media driver for the probe and optional library count. */
+    public static function testMedia(MediaServer $server, bool $includeLibraries = false): IntegrationProbeResult
+    {
+        $driver = $server->driver();
+        $info = $driver->test();
+
+        return new IntegrationProbeResult(IntegrationProvider::from($server->type->value), $info->name, $info->version, $includeLibraries ? count($driver->libraries()) : null);
+    }
+
+    /** Checks the bot token only, not OAuth or guild/role permissions. */
+    public static function testDiscord(Discord $discord): IntegrationProbeResult
+    {
+        return new IntegrationProbeResult(IntegrationProvider::Discord, $discord->botName());
     }
 }
