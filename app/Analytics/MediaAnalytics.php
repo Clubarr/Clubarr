@@ -64,7 +64,7 @@ final class MediaAnalytics
     }
 
     /**
-     * @param  array{plays: int, known: int, hours: ?float, users: int} $facts
+     * @param  array{plays: int, known: int, hours: ?float, users: int}  $facts
      * @return array<string, int|float|null>
      */
     private function totalsWithFacts(Period $period, ?int $server, array $facts): array

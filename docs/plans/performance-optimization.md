@@ -23,3 +23,5 @@ No measured percentage speedup claimed. This is query/polling optimization, not 
 ## CI #1042 follow-up
 
 PHP 8.3/8.4 reported a Pint style issue in MediaAnalytics. MariaDB rejected the reserved SQL alias `delayed`, causing queue and health tests to fail. Rename the internal alias to `delayed_count` without changing the public field or aggregation, and use an explicit false comparison in the decision filter. Existing regression tests reproduce the SQL failure on MariaDB; no tests disabled. New CI pending.
+
+CI #1044 confirmed MariaDB, PostgreSQL, Larastan and Docker passing. PHP 8.3/8.4 still failed Pint phpdoc_align. Corrected the PHPDoc spacing before `$facts` to match adjacent classes; no runtime change. Await exact new CI.
