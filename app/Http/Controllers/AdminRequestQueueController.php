@@ -65,8 +65,9 @@ final class AdminRequestQueueController
         abort_if($mediaRequest->arr_title_id === null || ! in_array($mediaRequest->type, ['movie', 'tv'], true), 404);
         $server = $mediaRequest->mediaServer;
         abort_if($server === null || ! $server->is_enabled, 404);
-        $arr = $this->connection($server, $mediaRequest->type);
         try {
+            $arr = $this->connection($server, $mediaRequest->type);
+
             return response()->json($arr->downloadObservation($mediaRequest->arr_title_id) + ['observedAt' => now()->toIso8601String()])->header('Cache-Control', 'private, no-store');
         } catch (MediaServerException) {
             return response()->json(['message' => __('Could not read the download queue from Arr.')], 503)->header('Cache-Control', 'private, no-store');
@@ -75,24 +76,25 @@ final class AdminRequestQueueController
 
     public function issues(MediaServer $server, string $type): JsonResponse
     {
-        $arr = $this->connection($server, $type);
         try {
+            $arr = $this->connection($server, $type);
+
             return response()->json($arr->queueIssues())->header('Cache-Control', 'private, no-store');
         } catch (MediaServerException) {
-            return response()->json(['message' => __('Could not read the download queue from Arr.')], 503);
+            return response()->json(['message' => __('Could not read the download queue from Arr.')], 503)->header('Cache-Control', 'private, no-store');
         }
     }
 
     public function refresh(MediaServer $server, string $type): JsonResponse
     {
-        $arr = $this->connection($server, $type);
         try {
+            $arr = $this->connection($server, $type);
             $arr->refreshDownloads();
             Audit::log('request.downloads_refreshed', $server, ['type' => $type]);
 
             return response()->json(['message' => __('Arr was asked to recheck its downloads.')], 202);
         } catch (MediaServerException) {
-            return response()->json(['message' => __('Arr could not start a download recheck.')], 503);
+            return response()->json(['message' => __('Arr could not start a download recheck.')], 503)->header('Cache-Control', 'private, no-store');
         }
     }
 

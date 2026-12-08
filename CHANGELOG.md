@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Return safe unavailable responses for invalid Arr connection configuration in request download, queue and refresh tools; add request recovery regressions and a release verification checklist.
+
 - Harden request submission replay validation, restrict scheduled processing to valid direct requests, and recheck webhook destination linkage under the existing request lock. Preserve same-request retries and prevent mismatched submission references from being accepted as successful.
 
 - Explain current request provider and quota policy in the Request Control Center, and show permission-gated member quota, group defaults, individual overrides and eligibility in the Request Manager. Existing policy enforcement and Seerr approval boundaries remain unchanged.
