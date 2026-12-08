@@ -13,6 +13,15 @@ const toggle = (item, on) => emit('update', on ? [...list.value, item] : list.va
 const library = computed(() => (props.options?.servers ?? []).find(s => s.id === props.config?.server)?.libraries ?? []);
 const missing = server => (props.field.needs ?? []).filter(key => !server.capabilities?.includes(key)).map(key => t(props.options?.capabilities?.[key] ?? key));
 const choices = computed(() => ({ group: props.options?.groups, template: props.options?.templates })[props.field.type] ?? []);
+const eventGroups = computed(() => {
+    const groups = new Map();
+    for (const [key, label] of Object.entries(props.field.options ?? {})) {
+        const group = props.field.groups?.[key] ?? '';
+        if (!groups.has(group)) groups.set(group, []);
+        groups.get(group).push({ key, label });
+    }
+    return [...groups].map(([label, entries]) => ({ label, entries }));
+});
 const hint = computed(() => `${props.id}-hint`);
 </script>
 
@@ -39,7 +48,14 @@ const hint = computed(() => `${props.id}-hint`);
         <label class="cx-field" :for="id">{{ t(field.label) }}<span v-if="field.required" class="wb-req"> *<span class="sr-only"> {{ t('required') }}</span></span></label>
         <select v-if="field.type === 'select' || field.type === 'event'" :id="id" v-model="model" :required="field.required" :aria-describedby="field.help ? hint : undefined">
             <option v-if="!field.required || value === undefined || value === null" value="">{{ t('Choose…') }}</option>
-            <option v-for="(label, key) in field.options" :key="key" :value="key">{{ t(label) }}</option>
+            <template v-if="field.type === 'event' && field.groups">
+                <optgroup v-for="group in eventGroups" :key="group.label" :label="t(group.label)">
+                    <option v-for="entry in group.entries" :key="entry.key" :value="entry.key">{{ t(entry.label) }}</option>
+                </optgroup>
+            </template>
+            <template v-else>
+                <option v-for="(label, key) in field.options" :key="key" :value="key">{{ t(label) }}</option>
+            </template>
         </select>
         <select v-else-if="field.type === 'server'" :id="id" v-model="model" :required="field.required" :aria-describedby="field.help ? hint : undefined">
             <option value="">{{ t('Choose…') }}</option>
