@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a searchable, severity-filtered dashboard attention center with safe review links, compact prioritized previews and a permission-scoped upcoming membership expiry warning.
+
 - Add independent interactive dashboard chart ranges, recorded totals, completed-period comparisons and accessible inspection of individual member, request and background-job periods.
 
 - Replace the admin dashboard stream preview with a permission-scoped, automatically refreshed collector-based playback widget, measured server coverage, playback details and stale-observation protection.
