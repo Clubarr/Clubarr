@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Notification Center V2: recorded administrator-channel delivery states and history, per-event routing, optional duplicate-alert cooldown, editable request-ready mail and sample previews, private in-app member notes and read controls. Existing channels and security emails remain; delivery acceptance is not a receipt.
+
 - Harden automation execution against stale cancellation and approval updates, premature retries, failed-condition branch traversal, duplicate recovery claims and overlapping member/request/account workflows.
 
 - Improve automation run monitoring with recorded step counts, elapsed time, step filters, pausable refresh, explicit stopped state and permission-aware approval/retry controls.
