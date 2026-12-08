@@ -167,7 +167,7 @@ One consistent way to talk to the outside world.
 
 ## Automation Engine V2 — in progress
 
-[Plan and progress](plans/automation-engine-v2.md). Eight phases; phase 1 Automation Control Center merged (#86, CI #865 6/6); phase 2 Visual Workflow Builder V2 merged (#87, CI #877 6/6); phase 3 Triggers & Events V2 merged (#88, CI #889 6/6); phase 4 Actions & Conditions V2 implemented on feature/automation-actions-v2, CI pending. Target v0.46.0-beta. Reuse existing workflow engine, versioned graphs, permissions and Plex/Jellyfin/Emby/Silo capabilities. Next owner-approved merge, then Automation Templates.
+[Plan and progress](plans/automation-engine-v2.md). Eight phases; phase 1 Automation Control Center merged (#86, CI #865 6/6); phase 2 Visual Workflow Builder V2 merged (#87, CI #877 6/6); phase 3 Triggers & Events V2 merged (#88, CI #889 6/6); phase 4 Actions & Conditions V2 PR #89 CI #905 6/6, merge pending; phase 5 Automation Templates implemented on stacked feature/automation-templates-v2, CI pending. Target v0.46.0-beta. Reuse existing workflow engine, versioned graphs, permissions and Plex/Jellyfin/Emby/Silo capabilities. Next owner-approved sequential merges, then Execution & Monitoring V2.
 
 ## 10. Production Release
 

@@ -31,7 +31,27 @@ function filter(extra = {}) {
 
 const creating = ref(false);
 const form = useForm({ name: '', template: '' });
-const create = () => form.post(props.urls.create, { onSuccess: () => { creating.value = false; } });
+const templateSearch = ref('');
+const templateCategory = ref('');
+const categories = computed(() => [...new Set((props.templates ?? []).map(tpl => tpl.category))]);
+const filteredTemplates = computed(() => {
+    const query = templateSearch.value.trim().toLowerCase();
+    return (props.templates ?? []).filter(tpl => (!templateCategory.value || tpl.category === templateCategory.value)
+        && (!query || [t(tpl.name), t(tpl.description), t(tpl.category), ...tpl.steps.map(step => t(step.label))].join(' ').toLowerCase().includes(query)));
+});
+const selectedTemplate = computed(() => (props.templates ?? []).find(tpl => tpl.key === form.template));
+function chooseTemplate(key) {
+    const previous = selectedTemplate.value;
+    const next = (props.templates ?? []).find(tpl => tpl.key === key);
+    if (next && !next.allowed) return;
+    if (!form.name.trim() || (previous && form.name === t(previous.name))) form.name = next ? t(next.name) : '';
+    form.template = key;
+    form.clearErrors();
+}
+function create() {
+    if (selectedTemplate.value && !selectedTemplate.value.allowed) return;
+    form.post(props.urls.create, { onSuccess: () => { creating.value = false; } });
+}
 
 const importer = useForm({ file: null });
 const fileInput = ref(null);
@@ -198,14 +218,37 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
                     <input v-model.trim="form.name" type="text" maxlength="120" required autocomplete="off">
                     <small v-if="form.errors.name" class="cx-error" role="alert">{{ form.errors.name }}</small>
                 </label>
-                <fieldset style="border: 0; padding: 0; margin: 1rem 0 0; display: grid; gap: .5rem">
-                    <legend class="cx-field" style="margin-bottom: .4rem">{{ t('Start from') }}</legend>
-                    <label class="cx-run-card" style="grid-template-columns: auto 1fr; align-items: start; cursor: pointer">
-                        <input v-model="form.template" type="radio" name="template" value=""><span><strong>{{ t('Blank workflow') }}</strong><br><span class="cx-hint">{{ t('Build it yourself on an empty canvas.') }}</span></span>
+                <fieldset class="auto-template-library">
+                    <legend class="cx-field">{{ t('Start from') }}</legend>
+                    <p class="cx-hint">{{ t('Templates are installed as disabled drafts. Review, test and enable them in the builder.') }}</p>
+                    <div class="auto-directory-filters">
+                        <input v-model.trim="templateSearch" type="search" maxlength="80" :placeholder="t('Search templates')" :aria-label="t('Search templates')">
+                        <select v-model="templateCategory" :aria-label="t('Template category')">
+                            <option value="">{{ t('All categories') }}</option>
+                            <option v-for="category in categories" :key="category" :value="category">{{ t(category) }}</option>
+                        </select>
+                    </div>
+                    <label class="cx-run-card auto-template-card">
+                        <input :checked="!form.template" type="radio" name="template" value="" @change="chooseTemplate('')">
+                        <span><strong>{{ t('Blank workflow') }}</strong><br><span class="cx-hint">{{ t('Build it yourself on an empty canvas.') }}</span></span>
                     </label>
-                    <label v-for="tpl in templates" :key="tpl.key" class="cx-run-card" style="grid-template-columns: auto 1fr; align-items: start; cursor: pointer">
-                        <input v-model="form.template" type="radio" name="template" :value="tpl.key"><span><strong>{{ t(tpl.name) }}</strong><br><span class="cx-hint">{{ t(tpl.description) }}</span></span>
+                    <label v-for="tpl in filteredTemplates" :key="tpl.key" class="cx-run-card auto-template-card" :class="{ 'is-restricted': !tpl.allowed }">
+                        <input :checked="form.template === tpl.key" type="radio" name="template" :value="tpl.key" :disabled="!tpl.allowed" @change="chooseTemplate(tpl.key)">
+                        <span class="auto-template-body">
+                            <span class="cx-hint">{{ t(tpl.category) }}</span>
+                            <strong>{{ t(tpl.name) }}</strong>
+                            <span class="cx-hint">{{ t(tpl.description) }}</span>
+                            <span class="auto-template-steps">
+                                <span v-for="(step, i) in tpl.steps" :key="i">{{ i + 1 }}. {{ t(step.label) }}</span>
+                            </span>
+                            <span v-if="tpl.approval" class="cx-hint">{{ t('Requires approval') }}</span>
+                            <span v-if="tpl.setup.length" class="cx-hint">{{ t('Configure before enabling: :fields', { fields: tpl.setup.map(field => t(field)).join(', ') }) }}</span>
+                            <span v-if="!tpl.allowed" class="cx-hint">{{ t('Your role cannot install this template.') }}</span>
+                        </span>
                     </label>
+                    <p v-if="!filteredTemplates.length" class="cx-hint" role="status">{{ t('No matching templates') }}</p>
+                    <p v-if="selectedTemplate" class="cx-hint" role="status">{{ t('Selected template: :name', { name: t(selectedTemplate.name) }) }}</p>
+                    <p v-if="form.errors.template || form.errors.graph" class="cx-error" role="alert">{{ form.errors.template ?? form.errors.graph }}</p>
                 </fieldset>
             </ConfirmDialog>
         </div>
@@ -230,4 +273,11 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
 .auto-workflow-card :deep(.cx-list-main) { min-width: 0; overflow-wrap: anywhere; }
 .auto-card-actions { margin-top: auto; }
 .auto-secondary :deep(.cx-list > li) { flex-wrap: wrap; }
+.auto-template-library { border: 0; padding: 0; margin: 1rem 0 0; display: grid; gap: .6rem; min-width: 0; }
+.auto-template-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; cursor: pointer; min-width: 0; }
+.auto-template-card.is-restricted { cursor: not-allowed; }
+.auto-template-card input { margin-top: .35rem; }
+.auto-template-body { display: grid; gap: .3rem; min-width: 0; overflow-wrap: anywhere; }
+.auto-template-steps { display: flex; flex-wrap: wrap; gap: .3rem; }
+.auto-template-steps span { padding: .2rem .4rem; border: 1px solid var(--cx-line); border-radius: .35rem; font-size: .75rem; }
 </style>

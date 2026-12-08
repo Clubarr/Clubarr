@@ -7,8 +7,8 @@ Target v0.46.0-beta, owner approved direction. Extend existing Laravel workflow 
 | 1 | Automation Control Center | Merged (#86, CI #865 6/6) |
 | 2 | Visual Workflow Builder V2 | Merged (#87, CI #877 6/6) |
 | 3 | Triggers & Events V2 | Merged (#88, CI #889 6/6) |
-| 4 | Actions & Conditions V2 | Implemented; CI pending |
-| 5 | Automation Templates | Planned |
+| 4 | Actions & Conditions V2 | PR #89 CI #905 6/6; merge pending |
+| 5 | Automation Templates | Implemented on stacked branch; CI pending |
 | 6 | Execution & Monitoring V2 | Planned |
 | 7 | Engine Hardening | Planned |
 | 8 | Verification & Beta | Planned |
@@ -36,6 +36,10 @@ Phase 2 merged PR #87 d70a9686b9fe50b6e52ceb7ae9bbc5ba74472755, [CI #877](https:
 - Request status: local saved request status via request subject or member-owned request.made reference; missing/unknown does not match. No external lookup, live Seerr status or new provider support. Non-request contexts cannot match.
 
 Existing dry-run, execution, graph, permission checks and provider capability contracts preserved. Three regression cases added (approval/preview, conditions, role restriction); Danish labels included. No new dependencies, routes or migrations. Local RED/GREEN, real provider/browser and concurrency testing unavailable; CI pending. Existing group defaults remain effective except the explicit quota override. Approval applies at run level per existing executor. Next phase 5 Automation Templates after owner-approved merge.
+
+## Phase 5 — Automation Templates V2
+
+Branch `feature/automation-templates-v2` stacked on `feature/automation-actions-v2`. Phase 4 PR #89 [CI #905](https://github.com/Lolles1911/Clubarr-next/actions/runs/48150350938) passed all six jobs, not merged. Preserve seven existing built-in templates and add five: media server recovery notification, held library sync review, scheduled request retry alert, exhausted quota after refund (fixed quota 5, explicitly approved and customizable), and declined membership extension alert. Use existing event/condition/action nodes and permission checks. Server sends display-only catalogue metadata derived from the registry (category, step labels/kinds, setup fields, explicit approval flag, allowed), not raw graph configuration. Existing create endpoint still validates permissions and creates disabled drafts; no actions run on installation. Search translated names, descriptions, categories and steps; show role restrictions, configuration hints and selected template. English/Danish UI labels; template message bodies use existing editable English defaults. Two PHP regression cases authored first (metadata and permission restrictions, new graph validity and disabled installation). No new dependencies, routes or migrations. Local RED/GREEN, browser/provider and practical testing unavailable; CI pending. Setup hints are conservative reference-field hints, not a complete readiness check; review all settings and alert channels before enabling. No marketplace, automatic activation, or user-generated template sharing in this phase. Next Phase 6 Execution & Monitoring after sequential owner-approved merges.
 
 ## Previous beta
 
