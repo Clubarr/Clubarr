@@ -1,12 +1,16 @@
 <script setup>
-import { useForm, usePage } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import Panel from '../components/admin/Panel.vue';
+import Notice from '../components/admin/Notice.vue';
+import SettingsActions from '../components/admin/SettingsActions.vue';
+import EmptyState from '../components/admin/EmptyState.vue';
 import AdminWebsiteNav from '../components/AdminWebsiteNav.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, sections: Array, enabled: Boolean, posters: Boolean,
     blocks: Array, pictures: Array, saveUrl: String, publicUrl: String, siteOpensAt: String, applicationsOpenAt: String });
-const page = usePage();
 const options = {
     hero: 'Hero', text: 'Text', image: 'Picture', posters: 'Posters', status: 'Server status',
     faq: 'Questions and answers', buttons: 'Buttons', join: 'Sign-in and join buttons', pages: 'Links to pages',
@@ -48,49 +52,51 @@ function save() {
 
 <template>
     <AppShell title="Front page" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Front page</h1><a v-if="enabled || siteOpensAt || applicationsOpenAt" class="button secondary" :href="publicUrl" target="_blank" rel="noopener">Open public address</a></header>
+        <PageHeader eyebrow="Website" title="Front page" description="Set visibility, opening dates and the public page blocks."><a v-if="enabled || siteOpensAt || applicationsOpenAt" class="cx-btn" :href="publicUrl" target="_blank" rel="noopener">Open public address</a></PageHeader>
         <AdminWebsiteNav :sections="sections" :current="current" />
-        <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
-        <form class="settings-form front-editor" @submit.prevent="save">
-            <section class="surface section settings-form front-visibility">
-                <h2>Visibility</h2>
-                <label class="checkbox-label"><input v-model="form.landing_enabled" type="checkbox"> Show a front page to visitors</label>
-                <label class="checkbox-label"><input v-model="form.landing_posters" type="checkbox"> Allow public posters from media servers</label>
-            </section>
-            <section class="surface section settings-form front-schedule">
-                <h2>Opening countdowns</h2>
-                <div class="form-grid">
-                    <label>Site opens<input v-model="form.landing_opens_at" type="datetime-local"></label>
-                    <label>Applications open<input v-model="form.apply_opens_at" type="datetime-local"></label>
+        <Notice />
+        <form class="cx-settings-layout front-editor" @submit.prevent="save">
+            <Panel title="Visibility" class="front-visibility">
+                <div class="cx-settings-fields">
+                <label class="cx-check"><input v-model="form.landing_enabled" type="checkbox"> Show a front page to visitors</label>
+                <label class="cx-check"><input v-model="form.landing_posters" type="checkbox"> Allow public posters from media servers</label>
+            </div>
+            </Panel>
+            <Panel title="Opening countdowns" class="front-schedule">
+                <div class="cx-settings-fields">
+                <div class="cx-form-grid">
+                    <label class="cx-field">Site opens<input v-model="form.landing_opens_at" type="datetime-local"></label>
+                    <label class="cx-field">Applications open<input v-model="form.apply_opens_at" type="datetime-local"></label>
                 </div>
-                <p class="muted">Times use your browser’s time zone ({{ timezone }}). Leave a date blank to skip that countdown. Applications must be enabled under Settings → Invitations.</p>
-                <p v-if="form.errors.landing_opens_at || form.errors.apply_opens_at" class="errors">{{ form.errors.landing_opens_at ?? form.errors.apply_opens_at }}</p>
-            </section>
-            <section class="surface section settings-form">
-                <h2>Page blocks</h2>
-                <p v-if="!form.landing_blocks.length" class="muted">No blocks yet.</p>
-                <fieldset v-for="(entry, index) in form.landing_blocks" :key="entry.id" class="server-option settings-form">
+                <p class="cx-hint">Times use your browser’s time zone ({{ timezone }}). Leave a date blank to skip that countdown. Applications must be enabled under Settings → Invitations.</p>
+                <p v-if="form.errors.landing_opens_at || form.errors.apply_opens_at" class="cx-error">{{ form.errors.landing_opens_at ?? form.errors.apply_opens_at }}</p>
+            </div>
+            </Panel>
+            <Panel title="Page blocks" class="cx-settings-wide">
+                <div class="cx-settings-fields">
+                <EmptyState v-if="!form.landing_blocks.length" title="No blocks yet" text="Choose a block type below to build your front page." />
+                <fieldset v-for="(entry, index) in form.landing_blocks" :key="entry.id" class="cx-settings-fields">
                     <legend>{{ options[entry.type] }}</legend>
-                    <div class="row-actions">
-                        <button type="button" class="button secondary" :disabled="index === 0" @click="move(form.landing_blocks, index, -1)">Move up</button>
-                        <button type="button" class="button secondary" :disabled="index + 1 === form.landing_blocks.length" @click="move(form.landing_blocks, index, 1)">Move down</button>
-                        <button type="button" class="button secondary" @click="form.landing_blocks.splice(index, 1)">Remove block</button>
+                    <div class="cx-actions">
+                        <button type="button" class="cx-btn" :disabled="index === 0" @click="move(form.landing_blocks, index, -1)">Move up</button>
+                        <button type="button" class="cx-btn" :disabled="index + 1 === form.landing_blocks.length" @click="move(form.landing_blocks, index, 1)">Move down</button>
+                        <button type="button" class="cx-btn" @click="form.landing_blocks.splice(index, 1)">Remove block</button>
                     </div>
                     <template v-if="entry.type === 'hero'">
-                        <label>Title<input v-model="entry.data.title" maxlength="120"></label>
-                        <label>Text<textarea v-model="entry.data.text" rows="3" maxlength="2000"></textarea></label>
-                        <div class="form-grid">
-                            <label>Height<select v-model="entry.data.height"><option value="normal">Fit the text</option><option value="tall">Tall</option><option value="full">Full screen</option></select></label>
-                            <label>Background<select v-model="entry.data.background"><option value="none">None</option><option value="site">Sign-in background</option><option value="image">Picture</option><option value="posters">Server posters</option><option value="gradient">Two colours</option></select></label>
+                        <label class="cx-field">Title<input v-model="entry.data.title" maxlength="120"></label>
+                        <label class="cx-field">Text<textarea v-model="entry.data.text" rows="3" maxlength="2000"></textarea></label>
+                        <div class="cx-form-grid">
+                            <label class="cx-field">Height<select v-model="entry.data.height"><option value="normal">Fit the text</option><option value="tall">Tall</option><option value="full">Full screen</option></select></label>
+                            <label class="cx-field">Background<select v-model="entry.data.background"><option value="none">None</option><option value="site">Sign-in background</option><option value="image">Picture</option><option value="posters">Server posters</option><option value="gradient">Two colours</option></select></label>
                         </div>
-                        <label class="checkbox-label"><input v-model="entry.data.logo" type="checkbox"> Show logo</label>
-                        <label class="checkbox-label"><input v-model="entry.data.buttons" type="checkbox"> Show sign-in and join buttons</label>
-                        <div v-if="entry.data.background === 'gradient'" class="form-grid">
-                            <label>From colour<input v-model="entry.data.from" type="text" placeholder="#112233" maxlength="7" pattern="#[0-9a-fA-F]{6}"></label>
-                            <label>To colour<input v-model="entry.data.to" type="text" placeholder="#445566" maxlength="7" pattern="#[0-9a-fA-F]{6}"></label>
+                        <label class="cx-check"><input v-model="entry.data.logo" type="checkbox"> Show logo</label>
+                        <label class="cx-check"><input v-model="entry.data.buttons" type="checkbox"> Show sign-in and join buttons</label>
+                        <div v-if="entry.data.background === 'gradient'" class="cx-form-grid">
+                            <label class="cx-field">From colour<input v-model="entry.data.from" type="text" placeholder="#112233" maxlength="7" pattern="#[0-9a-fA-F]{6}"></label>
+                            <label class="cx-field">To colour<input v-model="entry.data.to" type="text" placeholder="#445566" maxlength="7" pattern="#[0-9a-fA-F]{6}"></label>
                         </div>
                     </template>
-                    <label v-if="entry.type === 'image' || (entry.type === 'hero' && entry.data.background === 'image')">Picture
+                    <label class="cx-field" v-if="entry.type === 'image' || (entry.type === 'hero' && entry.data.background === 'image')">Picture
                         <select v-model="entry.data.image" :required="entry.type === 'image'" aria-label="Picture">
                             <option value="">Choose a picture</option>
                             <option v-if="entry.data.image && !pictures.some(image => image.key === entry.data.image)" :value="entry.data.image">Missing picture</option>
@@ -98,51 +104,44 @@ function save() {
                         </select>
                     </label>
                     <template v-if="entry.type === 'image'">
-                        <label>Caption<input v-model="entry.data.caption" maxlength="200"></label>
-                        <label>Link (optional)<input v-model="entry.data.link" maxlength="300" placeholder="/p/about"></label>
-                        <label class="checkbox-label"><input v-model="entry.data.wide" type="checkbox"> Wide picture</label>
+                        <label class="cx-field">Caption<input v-model="entry.data.caption" maxlength="200"></label>
+                        <label class="cx-field">Link (optional)<input v-model="entry.data.link" maxlength="300" placeholder="/p/about"></label>
+                        <label class="cx-check"><input v-model="entry.data.wide" type="checkbox"> Wide picture</label>
                     </template>
-                    <label v-if="['text', 'posters', 'status', 'faq', 'pages'].includes(entry.type)">Heading<input v-model="entry.data.heading" maxlength="120"></label>
-                    <label v-if="entry.type === 'text'">Text (Markdown)<textarea v-model="entry.data.body" rows="6" maxlength="10000"></textarea></label>
-                    <label v-if="entry.type === 'posters'">Posters to show<select v-model="entry.data.count"><option v-for="count in [6,12,18,24]" :key="count" :value="count">{{ count }}</option></select></label>
+                    <label class="cx-field" v-if="['text', 'posters', 'status', 'faq', 'pages'].includes(entry.type)">Heading<input v-model="entry.data.heading" maxlength="120"></label>
+                    <label class="cx-field" v-if="entry.type === 'text'">Text (Markdown)<textarea v-model="entry.data.body" rows="6" maxlength="10000"></textarea></label>
+                    <label class="cx-field" v-if="entry.type === 'posters'">Posters to show<select v-model="entry.data.count"><option v-for="count in [6,12,18,24]" :key="count" :value="count">{{ count }}</option></select></label>
                     <template v-if="['faq', 'buttons'].includes(entry.type)">
-                        <fieldset v-for="(item, position) in entry.data.items" :key="position" class="server-option settings-form">
+                        <fieldset v-for="(item, position) in entry.data.items" :key="position" class="cx-settings-fields">
                             <legend>{{ entry.type === 'faq' ? 'Question' : 'Button' }} {{ position + 1 }}</legend>
                             <template v-if="entry.type === 'faq'">
-                                <label>Question<input v-model="item.question" maxlength="200" required></label>
-                                <label>Answer (Markdown)<textarea v-model="item.answer" maxlength="3000" rows="3"></textarea></label>
+                                <label class="cx-field">Question<input v-model="item.question" maxlength="200" required></label>
+                                <label class="cx-field">Answer (Markdown)<textarea v-model="item.answer" maxlength="3000" rows="3"></textarea></label>
                             </template>
                             <template v-else>
-                                <label>Label<input v-model="item.label" maxlength="60" required></label>
-                                <label>Link<input v-model="item.url" maxlength="300" placeholder="/p/rules" required></label>
-                                <label>Style<select v-model="item.style"><option value="primary">Accent</option><option value="secondary">Secondary</option></select></label>
+                                <label class="cx-field">Label<input v-model="item.label" maxlength="60" required></label>
+                                <label class="cx-field">Link<input v-model="item.url" maxlength="300" placeholder="/p/rules" required></label>
+                                <label class="cx-field">Style<select v-model="item.style"><option value="primary">Accent</option><option value="secondary">Secondary</option></select></label>
                             </template>
-                            <div class="row-actions">
-                                <button type="button" class="button secondary" :disabled="position === 0" @click="move(entry.data.items, position, -1)">Move up</button>
-                                <button type="button" class="button secondary" :disabled="position + 1 === entry.data.items.length" @click="move(entry.data.items, position, 1)">Move down</button>
-                                <button type="button" class="button secondary" @click="entry.data.items.splice(position, 1)">Remove item</button>
+                            <div class="cx-actions">
+                                <button type="button" class="cx-btn" :disabled="position === 0" @click="move(entry.data.items, position, -1)">Move up</button>
+                                <button type="button" class="cx-btn" :disabled="position + 1 === entry.data.items.length" @click="move(entry.data.items, position, 1)">Move down</button>
+                                <button type="button" class="cx-btn" @click="entry.data.items.splice(position, 1)">Remove item</button>
                             </div>
                         </fieldset>
-                        <button type="button" class="button secondary" :disabled="entry.data.items.length >= (entry.type === 'faq' ? 30 : 6)" @click="addItem(entry)">{{ entry.type === 'faq' ? 'Add question' : 'Add button' }}</button>
+                        <button type="button" class="cx-btn" :disabled="entry.data.items.length >= (entry.type === 'faq' ? 30 : 6)" @click="addItem(entry)">{{ entry.type === 'faq' ? 'Add question' : 'Add button' }}</button>
                     </template>
-                    <ul v-if="Object.keys(form.errors).some(key => key.startsWith('landing_blocks.' + index + '.'))" class="errors" role="alert">
+                    <ul v-if="Object.keys(form.errors).some(key => key.startsWith('landing_blocks.' + index + '.'))" class="cx-error" role="alert">
                         <li v-for="(error, key) in form.errors" v-show="key.startsWith('landing_blocks.' + index + '.')" :key="key">{{ error }}</li>
                     </ul>
                 </fieldset>
-                <label>Block type<select v-model="kind" aria-label="Block type"><option v-for="(label, value) in options" :key="value" :value="value">{{ label }}</option></select></label>
-                <button type="button" class="button secondary" :disabled="form.landing_blocks.length >= 30" @click="form.landing_blocks.push(block(kind))">Add block</button>
-            </section>
-            <p v-if="form.errors.landing_blocks" class="errors" role="alert">{{ form.errors.landing_blocks }}</p>
-            <button type="submit" class="button primary" :disabled="form.processing">Save front page</button>
+                <label class="cx-field">Block type<select v-model="kind" aria-label="Block type"><option v-for="(label, value) in options" :key="value" :value="value">{{ label }}</option></select></label>
+                <button type="button" class="cx-btn" :disabled="form.landing_blocks.length >= 30" @click="form.landing_blocks.push(block(kind))">Add block</button>
+            </div>
+            </Panel>
+            <SettingsActions label="Save front page" :processing="form.processing" :errors="form.errors" />
         </form>
     </AppShell>
 </template>
 
-<style scoped>
-.front-editor { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; gap: 1rem; }
-.front-editor > .settings-form, .front-editor > .section > .settings-form { max-width: none; }
-.front-editor > :not(.front-visibility, .front-schedule) { grid-column: 1 / -1; }
-@media (max-width: 62rem) {
-    .front-editor { grid-template-columns: minmax(0, 1fr); }
-}
-</style>
+
