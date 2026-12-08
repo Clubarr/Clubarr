@@ -11,7 +11,7 @@ import LibraryReferenceList from '../components/admin/LibraryReferenceList.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 import { dateTime, number } from '../support/format.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, server: Object, counts: Object, invitationCounts: Object, records: Object, kinds: Array, kind: String, search: String, canChangeLibraries: Boolean, lastSync: String, selected: Object, issues: Object, links: Object });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, server: Object, counts: Object, invitationCounts: Object, records: Object, kinds: Array, kind: String, search: String, canChangeLibraries: Boolean, lastSync: String, syncDiagnostics: Object, selected: Object, issues: Object, links: Object });
 const page = usePage();
 const term = ref(props.search);
 const type = ref(props.kind);
@@ -25,7 +25,7 @@ function filter() {
 function clear() { term.value = ''; type.value = ''; filter(); }
 function synchronize() {
     if (!props.server.enabled || sync.processing || busy.value) return;
-    if (!window.confirm('Refresh this server’s stored library catalogue? Missing libraries will be removed from the catalogue. Existing account and invitation selections are not changed.')) return;
+    if (!window.confirm('Refresh this server’s stored library catalogue? Missing libraries require confirmation from a later successful read. Existing account and invitation selections are not changed.')) return;
     sync.post(props.links.tools, { preserveScroll: true });
 }
 </script>
@@ -38,6 +38,9 @@ function synchronize() {
                 <button class="cx-btn is-primary" type="button" :disabled="!server.enabled || sync.processing || busy" @click="synchronize"><RefreshCw :size="16" aria-hidden="true" /> {{ sync.processing ? 'Synchronizing…' : 'Sync libraries only' }}</button>
             </PageHeader>
             <p class="cx-hint">Last recorded library sync: {{ lastSync ? dateTime(lastSync) : 'Not recorded yet' }}. Account scopes below include all stored statuses, not verified or currently enabled remote access.</p>
+            <p v-if="syncDiagnostics?.state === 'held'" class="cx-notice is-warn" role="status">Removal held for safety: {{ syncDiagnostics.affected }} missing libraries. The previous catalogue is retained.</p>
+            <p v-else-if="syncDiagnostics?.state === 'failed'" class="cx-notice is-fail" role="status">The last library sync failed. Review the server connection and retry.</p>
+            <p v-else-if="syncDiagnostics?.state === 'running'" class="cx-hint">A library sync was started at {{ dateTime(syncDiagnostics.at) }}. Refresh to check the latest state.</p>
             <p v-if="!server.enabled" class="cx-notice is-warn">Server disabled. Library sync is unavailable.</p>
             <p v-if="page.flash.notice" class="cx-notice" role="status">{{ page.flash.notice }}</p>
             <p v-for="(error, field) in sync.errors" :key="field" class="errors" role="alert">{{ error }}</p>

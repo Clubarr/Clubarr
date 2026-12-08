@@ -13,11 +13,70 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use App\Services\Health\Heartbeats;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /** Checks a media server and reads its libraries into Clubarr. */
 class ServerSync
 {
+    private const LOCK_SECONDS = 900;
+
+    private const REMOVAL_CONFIRM_SECONDS = 60;
+
+    /** @return array{libraries: array<string, mixed>|null, users: array<string, mixed>|null} */
+    public static function diagnostics(MediaServer $server): array
+    {
+        return [
+            'libraries' => self::observation($server, 'libraries'),
+            'users' => self::observation($server, 'users'),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function observation(MediaServer $server, string $kind): ?array
+    {
+        try {
+            $row = Cache::get('clubarr:sync-status:'.$server->id.':'.$kind);
+
+            return is_array($row) ? $row : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private static function status(MediaServer $server, string $kind, string $state, int $affected = 0): void
+    {
+        try {
+            Cache::put('clubarr:sync-status:'.$server->id.':'.$kind, [
+                'state' => $state, 'at' => now()->toIso8601String(), 'affected' => $affected,
+            ], now()->addDays(7));
+        } catch (Throwable) {
+            // Diagnostics must not turn a completed sync into a failure.
+        }
+    }
+
+    private static function lockKey(MediaServer $server): string
+    {
+        return 'clubarr:server-sync:'.$server->id;
+    }
+
+    /** Refuse applying a response read using an obsolete connection. */
+    private function assertCurrent(MediaServer $server): void
+    {
+        $current = $server->fresh();
+        if ($current === null || $current->type !== $server->type || $current->url !== $server->url
+            || $current->api_key !== $server->api_key || $current->is_enabled !== $server->is_enabled) {
+            throw new MediaServerException('The server connection changed during synchronization. Try again.');
+        }
+    }
+
+    private function libraryCandidateKey(MediaServer $server): string
+    {
+        // Scope confirmation to the saved connection, without storing its key.
+        return 'clubarr:library-removal:'.$server->id.':'.hash('sha256', $server->url.'|'.$server->getRawOriginal('api_key'));
+    }
+
     /** Throws MediaServerException with a reason the admin can act on. */
     public function check(MediaServer $server): ServerInfo
     {
@@ -41,20 +100,70 @@ class ServerSync
         return $info;
     }
 
-    /** Reads the libraries; ones gone from the server are removed. Returns how many there are. */
+    /** Read a complete catalogue before applying it atomically. */
     public function syncLibraries(MediaServer $server): int
     {
+        $result = Cache::lock(self::lockKey($server), self::LOCK_SECONDS)->get(function () use ($server): int {
+            self::status($server, 'libraries', 'running');
+            try {
+                return $this->readLibraries($server);
+            } catch (Throwable $error) {
+                if ((self::observation($server, 'libraries')['state'] ?? null) !== 'held') {
+                    self::status($server, 'libraries', 'failed');
+                }
+                throw $error;
+            }
+        });
+        if ($result === false) {
+            throw new MediaServerException('This server is already synchronizing. Try again shortly.');
+        }
+
+        return $result;
+    }
+
+    private function readLibraries(MediaServer $server): int
+    {
+        $this->assertCurrent($server);
         $libraries = $server->driver()->libraries();
         $seen = [];
         foreach ($libraries as $library) {
-            if ($library->id === '') {
-                continue;
+            if ($library->id === '' || in_array($library->id, $seen, true)) {
+                throw new MediaServerException('The server returned an invalid library catalogue. The existing catalogue was kept.');
             }
-            Library::updateOrCreate(['media_server_id' => $server->id, 'external_id' => $library->id], ['name' => $library->name, 'kind' => $library->kind]);
             $seen[] = $library->id;
         }
-        $server->libraries()->whereNotIn('external_id', $seen)->delete();
+        $this->assertCurrent($server);
+        $existing = $server->libraries()->pluck('external_id')->all();
+        $missing = array_values(array_diff($existing, $seen));
+        $key = $this->libraryCandidateKey($server);
+        if ($missing !== []) {
+            // An empty answer is never sufficient evidence that all libraries were deleted.
+            $candidate = Cache::get($key);
+            sort($missing, SORT_STRING);
+            $confirmed = $seen !== [] && is_array($candidate) && ($candidate['missing'] ?? null) === $missing
+                && is_int($candidate['at'] ?? null) && $candidate['at'] <= now()->timestamp - self::REMOVAL_CONFIRM_SECONDS;
+            if (! $confirmed) {
+                if ($seen === []) {
+                    Cache::forget($key);
+                } elseif (! is_array($candidate) || ($candidate['missing'] ?? null) !== $missing) {
+                    Cache::put($key, ['missing' => $missing, 'at' => now()->timestamp], now()->addDay());
+                }
+                self::status($server, 'libraries', 'held', count($missing));
+                Audit::log('server.library_sync_held', $server, ['missing' => count($missing)]);
+
+                throw new MediaServerException('Library removal held for safety. The existing catalogue was kept. Retry after the server is available.');
+            }
+        }
+        DB::transaction(function () use ($server, $libraries, $seen): void {
+            $this->assertCurrent($server);
+            foreach ($libraries as $library) {
+                Library::updateOrCreate(['media_server_id' => $server->id, 'external_id' => $library->id], ['name' => $library->name, 'kind' => $library->kind]);
+            }
+            $server->libraries()->whereNotIn('external_id', $seen)->delete();
+        });
+        Cache::forget($key);
         Heartbeats::mark('libraries:'.$server->id);
+        self::status($server, 'libraries', 'ok');
 
         return count($seen);
     }
@@ -70,7 +179,33 @@ class ServerSync
      */
     public function syncUsers(MediaServer $server): array
     {
-        $remote = collect($server->driver()->users())->keyBy('id');
+        $result = Cache::lock(self::lockKey($server), self::LOCK_SECONDS)->get(function () use ($server): array {
+            self::status($server, 'users', 'running');
+            try {
+                return $this->readUsers($server);
+            } catch (Throwable $error) {
+                self::status($server, 'users', 'failed');
+                throw $error;
+            }
+        });
+        if ($result === false) {
+            throw new MediaServerException('This server is already synchronizing. Try again shortly.');
+        }
+
+        return $result;
+    }
+
+    /** @return array{changed: int, missing: int, removed: int, unlinked: int, held: bool} */
+    private function readUsers(MediaServer $server): array
+    {
+        $this->assertCurrent($server);
+        $rows = $server->driver()->users();
+        $ids = array_map(fn ($user) => $user->id, $rows);
+        if (in_array('', $ids, true) || count(array_unique($ids)) !== count($ids)) {
+            throw new MediaServerException('The server returned an invalid user list. No linked accounts were changed.');
+        }
+        $this->assertCurrent($server);
+        $remote = collect($rows)->keyBy('id');
         $changed = 0;
         $gone = [];
         $accounts = $server->accounts()->with('user')->whereNotNull('remote_id')->where('status', '!=', AccountStatus::Pending)->get();
@@ -94,16 +229,28 @@ class ServerSync
                 $changed++;
             }
         }
+        $pendingFailures = 0;
         foreach ($server->accounts()->with('mediaServer')->where('status', AccountStatus::Pending)->get() as $account) {
-            app(AccessManager::class)->refreshPending($account);
+            try {
+                app(AccessManager::class)->refreshPending($account, throwOnFailure: true);
+            } catch (Throwable) {
+                $pendingFailures++;
+            }
         }
 
         $held = $gone !== [] && (count($gone) > max(3, intdiv($accounts->count(), 2)) || $remote->isEmpty());
+        $removed = 0;
         if ($held) {
             Audit::log('server.sync_held', $server, ['missing' => count($gone)]);
         } else {
             foreach ($gone as $account) {
-                $this->forgetGone($account, $server);
+                // A concurrent link/access change may have replaced this account.
+                $current = $server->accounts()->with('user')->find($account->id);
+                if ($current !== null && $current->remote_id === $account->remote_id && $current->status === $account->status
+                    && $current->updated_at?->equalTo($account->updated_at)) {
+                    $this->forgetGone($current, $server);
+                    $removed++;
+                }
             }
         }
 
@@ -112,9 +259,18 @@ class ServerSync
         $unlinked = $remote->reject(fn ($u) => $u->isAdmin || $u->id === '' || in_array($u->id, $linked, true))->count();
         MediaServer::whereKey($server->id)->update(['settings' => json_encode(array_merge($server->fresh()->settings ?? [], ['unlinked' => $unlinked]))]);
 
-        Heartbeats::mark('sync:'.$server->id);
+        Cache::forget('clubarr:remote-users:'.$server->id);
+        if ($pendingFailures > 0) {
+            Audit::log('server.pending_sync_incomplete', $server, ['count' => $pendingFailures]);
+            self::status($server, 'users', 'partial', $pendingFailures);
+        } elseif ($held) {
+            self::status($server, 'users', 'held', count($gone));
+        } else {
+            Heartbeats::mark('sync:'.$server->id);
+            self::status($server, 'users', 'ok');
+        }
 
-        return ['changed' => $changed, 'missing' => count($gone), 'removed' => $held ? 0 : count($gone), 'unlinked' => $unlinked, 'held' => $held];
+        return ['changed' => $changed, 'missing' => count($gone), 'removed' => $removed, 'unlinked' => $unlinked, 'held' => $held];
     }
 
     /** Notes that a member watched or used a media account. */

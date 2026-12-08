@@ -49,7 +49,7 @@ class SiloDriver implements MediaServerDriver, ReadsWatchHistory, ShowsPosters, 
 
     public function users(): array
     {
-        return array_map(fn (array $a) => $this->remoteUser($a), $this->pages('/api/v2/admin/users'));
+        return array_map(fn (array $a) => $this->remoteUser($a), $this->pages('/api/v2/admin/users', requireCompleteList: true));
     }
 
     public function observedUser(string $remoteId): ?RemoteUser
@@ -307,20 +307,27 @@ class SiloDriver implements MediaServerDriver, ReadsWatchHistory, ShowsPosters, 
     {
         $items = [];
         $cursor = null;
+        $seenCursors = [];
+        $users = $path === '/api/v2/admin/users';
         do {
             $page = $this->http->json('GET', $path, ['limit' => 200] + ($cursor !== null ? ['cursor' => $cursor] : []));
-            if ($requireCompleteList && ! is_array($page['items'] ?? null)) {
-                throw new MediaServerException(__('Silo did not return its invitation list. The existing link was kept.'));
+            if ($requireCompleteList && (! is_array($page['items'] ?? null) || ! array_is_list($page['items']))) {
+                throw new MediaServerException($users ? 'Silo did not return its user list.' : __('Silo did not return its invitation list. The existing link was kept.'));
             }
             foreach ($page['items'] ?? [] as $item) {
                 if (is_array($item)) {
                     $items[] = $item;
+                } elseif ($requireCompleteList) {
+                    throw new MediaServerException($users ? 'Silo returned an invalid user list.' : __('Silo did not return the complete invitation list. The existing link was kept.'));
                 }
             }
             $more = ! empty($page['page']['has_more']);
             $next = $more ? ($page['page']['next_cursor'] ?? null) : null;
-            if ($requireCompleteList && $more && (! is_string($next) || $next === '' || $next === $cursor || count($items) >= 50000)) {
-                throw new MediaServerException(__('Silo did not return the complete invitation list. The existing link was kept.'));
+            if ($requireCompleteList && $more && (! is_string($next) || $next === '' || in_array($next, $seenCursors, true) || count($items) >= 50000 || count($seenCursors) >= 250)) {
+                throw new MediaServerException($users ? 'Silo did not return the complete user list.' : __('Silo did not return the complete invitation list. The existing link was kept.'));
+            }
+            if (is_string($next)) {
+                $seenCursors[] = $next;
             }
             $cursor = $next;
         } while ($cursor !== null && count($items) < 50000);

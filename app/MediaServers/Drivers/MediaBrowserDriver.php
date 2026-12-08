@@ -62,8 +62,12 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
 
     public function libraries(): array
     {
-        return array_values(array_map(fn (array $folder) => new LibraryData($this->folderPolicyId($folder), (string) ($folder['Name'] ?? ''), $folder['CollectionType'] ?? null),
-            array_filter($this->http->json('GET', '/Library/MediaFolders')['Items'] ?? [], 'is_array')));
+        $items = $this->http->json('GET', '/Library/MediaFolders')['Items'] ?? null;
+        if (! is_array($items) || ! array_is_list($items) || count(array_filter($items, 'is_array')) !== count($items)) {
+            throw new MediaServerException('The server did not return a complete library list.');
+        }
+
+        return array_map(fn (array $folder) => new LibraryData($this->folderPolicyId($folder), (string) ($folder['Name'] ?? ''), $folder['CollectionType'] ?? null), $items);
     }
 
     public function recentlyAdded(?array $libraryIds, int $limit): array
@@ -384,7 +388,12 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
 
     public function users(): array
     {
-        return array_values(array_map(fn (array $user) => $this->remoteUser($user), array_filter($this->http->json('GET', '/Users'), 'is_array')));
+        $items = $this->http->json('GET', '/Users');
+        if (! array_is_list($items) || count(array_filter($items, 'is_array')) !== count($items)) {
+            throw new MediaServerException('The server did not return a complete user list.');
+        }
+
+        return array_map(fn (array $user) => $this->remoteUser($user), $items);
     }
 
     public function createUser(string $username, string $password, ?array $libraryIds): RemoteUser

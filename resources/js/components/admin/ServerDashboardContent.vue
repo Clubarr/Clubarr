@@ -42,6 +42,18 @@ const marks = computed(() => Object.fromEntries((props.health?.latency ?? []).fl
                     <template #footer><div class="cx-actions"><Link :href="links.settings" class="cx-btn">Connection settings</Link><Link v-if="links.requests" :href="links.requests" class="cx-btn">Request settings</Link></div></template>
                 </Panel>
             </div>
+            <Panel v-if="server.syncDiagnostics" title="Synchronization" description="Last recorded outcomes; connection checks are separate.">
+                <div class="ms-dashboard-metrics">
+                    <div v-for="kind in ['libraries', 'users']" :key="kind">
+                        <span>{{ kind === 'libraries' ? 'Library catalogue' : 'Member accounts' }}</span>
+                        <strong>{{ ({ ok: 'Completed', held: 'Held for safety', failed: 'Failed', partial: 'Partial', running: 'Started' })[server.syncDiagnostics[kind]?.state] || 'Not recorded' }}</strong>
+                        <span v-if="server.syncDiagnostics[kind]?.at">{{ dateTime(server.syncDiagnostics[kind].at) }}</span>
+                        <span v-if="server.syncDiagnostics[kind]?.affected">{{ number(server.syncDiagnostics[kind].affected) }} need review</span>
+                    </div>
+                </div>
+                <p class="cx-hint">A held or partial synchronization does not count as a successful refresh. The next scheduled sync retries; inspect the server tools if it persists.</p>
+                <Link :href="links.settings + '#server-tools'" class="cx-btn">Server tools</Link>
+            </Panel>
             <Panel v-if="health" title="Health at a glance">
                 <div class="ms-dashboard-metrics">
                     <div><span>24-hour uptime</span><strong>{{ pct(health.uptime['24h']) }}</strong></div>
