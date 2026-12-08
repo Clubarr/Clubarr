@@ -189,4 +189,25 @@ class NotificationPreferencesTest extends TestCase
         $this->post('/profile/notifications', ['preferences' => ['requests' => 'off']])->assertSessionHasErrors('preferences.requests');
         $this->assertNull($this->anna->fresh()->notification_preferences);
     }
+
+    public function test_member_inbox_is_private_and_read_state_is_actor_scoped(): void
+    {
+        $bob = User::create(['name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'Member-pass-1']);
+        MemberRequests::tell($this->anna, 'My note', 'Private text', 'requests');
+        MemberRequests::tell($bob, 'Other note', 'Other private text', 'requests');
+        $page = $this->actingAs($this->anna)->studio('/profile', 'MemberProfile')
+            ->assertJsonPath('props.notifications.inbox.0.title', 'My note')
+            ->assertJsonPath('props.notifications.unread', 1)
+            ->assertJsonCount(1, 'props.notifications.inbox');
+        $this->assertStringNotContainsString('Other private text', $page->getContent());
+        $id = $page->json('props.notifications.inbox.0.id');
+        $other = DB::table('member_notices')->where('user_id', $bob->id)->value('id');
+        $this->post('/profile/notifications/read', ['id' => $other])->assertNotFound();
+        $this->post('/profile/notifications/read', ['id' => $id])->assertRedirect();
+        $this->assertDatabaseHas('member_notices', ['id' => $other, 'read_at' => null]);
+        $this->studio('/profile', 'MemberProfile')->assertJsonPath('props.notifications.unread', 0);
+        MemberNotifications::save($this->anna->fresh(), ['requests' => ['in_app' => false]]);
+        MemberRequests::tell($this->anna->fresh(), 'Not in inbox', 'Text', 'requests');
+        $this->assertSame(1, DB::table('member_notices')->where('user_id', $this->anna->id)->count());
+    }
 }

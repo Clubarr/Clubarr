@@ -15,6 +15,7 @@ use App\Services\Audit;
 use App\Services\DiscordSync;
 use App\Services\FamilyUsers;
 use App\Services\MemberHistory;
+use App\Services\MemberInbox;
 use App\Services\Requests as MediaRequests;
 use App\Services\SelfService;
 use App\Services\SingleSignOn;
@@ -85,7 +86,8 @@ final class MemberProfileController
                 'matrix' => (object) MemberNotifications::matrix($member),
                 'discordLinkable' => MemberNotifications::discordLinkable($member),
                 'save' => route('filament.app.profile.notifications'),
-            ],
+                'read' => route('filament.app.profile.notifications.read'),
+            ] + MemberInbox::forMember($member),
             'discord' => app(DiscordSync::class)->enabled() ? [
                 'linked' => $member->discord_id !== null, 'username' => $member->discord_username,
                 'connect' => route('filament.app.discord.connect'), 'disconnect' => route('filament.app.discord.disconnect'),
@@ -146,6 +148,17 @@ final class MemberProfileController
         MemberNotifications::save($member, $input);
 
         return back()->with('profileNotice', __('Notification settings saved.'));
+    }
+
+    public function readNotification(Request $request): RedirectResponse
+    {
+        /** @var User $member */
+        $member = $request->user();
+        $data = $request->validate(['id' => ['nullable', 'integer', 'min:1'], 'all' => ['nullable', 'boolean']]);
+        abort_unless(isset($data['id']) || $request->boolean('all'), 422);
+        MemberInbox::markRead($member, isset($data['id']) ? (int) $data['id'] : null);
+
+        return back();
     }
 
     /** Save only the authenticated account's selected display mode. */

@@ -7,6 +7,7 @@ use App\Models\Alert;
 use App\Models\User;
 use App\Services\AlertChannels;
 use App\Services\Audit;
+use App\Services\NotificationHistory;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
 use App\Support\Permission;
@@ -30,6 +31,7 @@ final class AdminAlertCenterController
         $layout = StudioLayout::for($admin, 'alert-center');
         $layout['urls'] += [
             'alertCenter' => route('filament.admin.studio.alert-center'),
+            'notificationMail' => AdminRole::can($admin, Permission::MAIL) ? route('filament.admin.studio.mail-log') : null,
             'rules' => AdminRole::can($admin, Permission::SETTINGS) ? route('filament.admin.studio.alert-center.rules') : null,
             'alertSettings' => AdminRole::can($admin, Permission::SETTINGS) && Route::has('filament.admin.studio.alerts') ? route('filament.admin.studio.alerts') : null,
             'workflows' => AdminRole::can($admin, Permission::AUTOMATION) ? route('filament.admin.studio.workflows') : null,
@@ -49,6 +51,7 @@ final class AdminAlertCenterController
             'rules' => collect(Monitor::rules())->map(fn (array $r, string $key) => $r + ['key' => $key, 'label' => Monitor::RULES[$key][0], 'unit' => Monitor::RULES[$key][2]])->values(),
             'minSeverity' => (string) app(SiteSettings::class)->get('alerts_min_severity'),
             'channels' => AlertChannels::configured(),
+            'delivery' => NotificationHistory::overview(AdminRole::can($admin, Permission::MAIL)),
         ]);
     }
 

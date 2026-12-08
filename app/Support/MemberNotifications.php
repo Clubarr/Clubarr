@@ -39,7 +39,7 @@ final class MemberNotifications
 
     public const EVENTS = [self::MEMBERSHIP, self::ACCESS, self::REQUESTS, self::REQUEST_STATUS, self::SYSTEM, self::OPERATIONS];
 
-    public const CHANNELS = ['mail', 'discord', 'push'];
+    public const CHANNELS = ['mail', 'discord', 'push', 'in_app'];
 
     public static function wants(User $user, string $event, string $channel): bool
     {
@@ -69,7 +69,7 @@ final class MemberNotifications
     /** @return array<string, array<string, bool>> every kind with the offered channels, as the member has them */
     public static function matrix(User $user): array
     {
-        $channels = self::availableChannels($user);
+        $channels = [...self::availableChannels($user), 'in_app'];
         $matrix = [];
         foreach (self::EVENTS as $event) {
             foreach ($channels as $channel) {

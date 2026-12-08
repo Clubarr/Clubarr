@@ -18,6 +18,7 @@ final class MailTexts
             'welcome' => ['label' => __('Welcome (a new member)'), 'vars' => ['name', 'site']],
             'ending_soon' => ['label' => __('Access ends soon'), 'vars' => ['name', 'site', 'date']],
             'ended' => ['label' => __('Access has ended'), 'vars' => ['name', 'site']],
+            'request_ready' => ['label' => __('Requested media ready'), 'vars' => ['name', 'site', 'title', 'server']],
         ];
     }
 

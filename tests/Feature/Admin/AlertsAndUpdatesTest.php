@@ -10,10 +10,12 @@ use App\Notifications\Welcome;
 use App\Services\AdminAlerts;
 use App\Services\AlertChannels;
 use App\Services\Audit;
+use App\Services\MailTexts;
 use App\Services\ServerSync;
 use App\Services\SiteSettings;
 use App\Services\UpdateCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -178,5 +180,75 @@ class AlertsAndUpdatesTest extends TestCase
         $mail = (new Welcome)->toMail($member);
         $this->assertSame('Hej Anna!', $mail->subject);
         $this->assertSame(['Velkommen til Clubarr Next.', 'God fornøjelse.'], $mail->introLines);
+    }
+
+    public function test_notification_routes_and_delivery_history_are_scoped_and_secret_free(): void
+    {
+        Queue::fake();
+        app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK, 'alerts_ntfy_url' => 'https://ntfy.example.com/secret-topic']);
+        $this->post('/admin/alerts', ['events' => ['waitlist_joined'], 'test' => false,
+            'eventChannels' => ['waitlist_joined' => ['discord']]])->assertSessionHasNoErrors();
+        Audit::log('waitlist.joined');
+        Queue::assertPushed(SendAdminAlert::class, 1);
+        Queue::assertPushed(SendAdminAlert::class, fn ($job) => $job->channel === 'discord');
+        Http::fake(['discord.com/*' => Http::response(null, 204)]);
+        $job = new SendAdminAlert('private message content', 'discord');
+        $job->handle();
+        $job->handle();
+        Http::assertSentCount(1);
+        $page = $this->studio('/admin/alert-center', 'AdminAlertCenter')
+            ->assertJsonPath('props.delivery.counts.accepted', 1)
+            ->assertJsonPath('props.delivery.recent.0.channel', 'discord')
+            ->assertJsonPath('props.delivery.recent.0.attempts', 1);
+        $this->assertStringNotContainsString('private message content', $page->getContent());
+        $this->assertStringNotContainsString('secret-topic', $page->getContent());
+        $this->post('/admin/alerts', ['events' => ['waitlist_joined'], 'test' => false, 'eventChannels' => ['waitlist_joined' => ['invalid']]])
+            ->assertSessionHasErrors('eventChannels.waitlist_joined.0');
+    }
+
+    public function test_failed_and_skipped_delivery_states_are_not_accepted(): void
+    {
+        app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK]);
+        Http::fake(['discord.com/*' => Http::response('', 500)]);
+        $job = new SendAdminAlert('test');
+        try {
+            $job->handle();
+            $this->fail('Expected failure');
+        } catch (\RuntimeException $error) {
+            $job->failed($error);
+        }
+        (new SendAdminAlert('not configured', 'ntfy'))->handle();
+        $this->studio('/admin/alert-center', 'AdminAlertCenter')
+            ->assertJsonPath('props.delivery.counts.failed', 1)
+            ->assertJsonPath('props.delivery.counts.skipped', 1)
+            ->assertJsonPath('props.delivery.counts.accepted', 0);
+    }
+
+    public function test_request_ready_template_can_be_saved_and_discord_redirect_is_not_success(): void
+    {
+        $this->post('/admin/mail-texts', ['mail_text_request_ready_subject' => 'Ready: {title}', 'mail_text_request_ready_body' => 'Watch on {server}'])
+            ->assertSessionHasNoErrors();
+        $mail = MailTexts::apply(new MailMessage, 'request_ready',
+            ['title' => 'Example movie', 'server' => 'Example server'], 'Default', ['Default body']);
+        $this->assertSame('Ready: Example movie', $mail->subject);
+        $this->assertSame(['Watch on Example server'], $mail->introLines);
+        app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK]);
+        Http::fake(['discord.com/*' => Http::response('', 302, ['Location' => 'https://other.example'])]);
+        $this->expectException(\RuntimeException::class);
+        AlertChannels::send('discord', 'Test');
+    }
+
+    public function test_optional_repeat_cooldown_does_not_change_default_routing(): void
+    {
+        Queue::fake();
+        app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK]);
+        $this->post('/admin/alerts', ['events' => ['waitlist_joined'], 'test' => false, 'repeatMinutes' => 2])
+            ->assertSessionHasNoErrors();
+        Audit::log('waitlist.joined');
+        Audit::log('waitlist.joined');
+        Queue::assertPushed(SendAdminAlert::class, 1);
+        $this->travel(3)->minutes();
+        Audit::log('waitlist.joined');
+        Queue::assertPushed(SendAdminAlert::class, 2);
     }
 }

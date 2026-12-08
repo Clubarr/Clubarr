@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Wish;
 use App\Notifications\RequestedMediaReady;
 use App\Support\CatalogPoster;
+use App\Support\InLocale;
 use App\Support\MemberNotifications;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
@@ -634,6 +635,8 @@ final class DirectRequests
 
         $request->ready_at = now();
         $request->save();
+        InLocale::run($member->preferredLocale(), fn () => MemberInbox::record($member, MemberNotifications::REQUEST_STATUS,
+            __('Ready to watch: :title', ['title' => $request->title]), __('Your requested media is ready to watch.')));
         if ($request->email_when_ready && app(SiteSettings::class)->get('mail_enabled') === '1' && MemberNotifications::wants($member, MemberNotifications::REQUEST_STATUS, 'mail')) {
             $member->notify(new RequestedMediaReady($request->id));
         }

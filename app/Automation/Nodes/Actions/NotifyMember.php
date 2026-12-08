@@ -9,7 +9,7 @@ use App\Services\MemberRequests;
 use App\Support\MemberNotifications;
 use App\Support\Permission;
 
-/** Tells the member by mail, Discord and push, as they chose for that kind of message. */
+/** Tells the member by mail, Discord, push and in-app, as they chose for that kind of message. */
 final class NotifyMember extends Action
 {
     public function key(): string
@@ -65,7 +65,7 @@ final class NotifyMember extends Action
     public function preview(RunContext $context, array $config): string
     {
         $member = $context->memberOrFail();
-        $channels = array_filter(['mail', 'discord', 'push'], fn ($c) => MemberNotifications::wants($member, (string) $config['kind'], $c));
+        $channels = array_filter([...MemberNotifications::availableChannels($member), 'in_app'], fn ($c) => MemberNotifications::wants($member, (string) $config['kind'], $c));
 
         return __('Would tell :name ":subject" (:channels)', ['name' => $member->name, 'subject' => Placeholders::fill((string) $config['subject'], $context),
             'channels' => $channels === [] ? __('they turned this kind off') : implode(', ', $channels)]);

@@ -1,6 +1,8 @@
 <script setup>
 import { useForm, usePage } from '@inertiajs/vue3';
 import { shallowRef, watch } from 'vue';
+import { previewMail } from '../support/notificationCenter.js';
+import { t } from '../support/i18n.js';
 import AdminSectionNav from '../components/AdminSectionNav.vue';
 import AdminSettingFields from '../components/AdminSettingFields.vue';
 import AppShell from '../components/AppShell.vue';
@@ -35,6 +37,12 @@ function save(action) {
             <Panel v-for="group in groups" :key="group.title" :title="group.title" :description="group.help">
                 <div class="cx-settings-fields">
                     <AdminSettingFields :fields="group.fields" :form="form" :disabled="form.processing" />
+                    <details v-if="group.previewVars" class="cx-mail-preview">
+                        <summary>{{ t('Preview with sample data') }}</summary>
+                        <p class="cx-hint">{{ t('Preview only. No message is sent.') }}</p>
+                        <strong>{{ previewMail(form[group.fields[0].id], group.fields[0].placeholder, group.previewVars) }}</strong>
+                        <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ previewMail(form[group.fields[1].id], group.fields[1].placeholder, group.previewVars) }}</p>
+                    </details>
                     <button v-if="group.action" class="cx-btn" type="button" :disabled="form.processing" @click="save(group.action)">
                         {{ group.action === 'smtp' ? 'Save and send me a test mail' : 'Save and test mailbox' }}
                     </button>

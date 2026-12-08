@@ -118,6 +118,7 @@ final class AdminMailController
             'welcome' => [__('Welcome to :site', ['site' => $site]), __('Your account is ready. On your page you see your servers, how to open them, and your user name.')],
             'ending_soon' => [__('Your access to :site ends soon', ['site' => $site]), __('Your access ends on :date. Want to keep watching? Ask the person who invited you.', ['date' => '{date}'])],
             'ended' => [__('Your access to :site has ended', ['site' => $site]), __('Your access has ended and your users on the servers are paused. If you get a new invitation, open it while signed in and you are back.')],
+            'request_ready' => [__('Ready to watch: :title', ['title' => '{title}']), __(':title has content ready to watch on :server.', ['title' => '{title}', 'server' => '{server}'])],
         ];
         $groups = [];
         foreach (MailTexts::mails() as $key => $mail) {
@@ -126,7 +127,10 @@ final class AdminMailController
             $fields[1]['placeholder'] = $defaults[$key][1];
             $groups[] = ['title' => $mail['label'], 'help' => __('You can use :vars. Start a new paragraph with an empty line.', [
                 'vars' => implode(', ', array_map(fn (string $var) => '{'.$var.'}', $mail['vars'])),
-            ]), 'fields' => $fields];
+            ]), 'fields' => $fields, 'previewVars' => array_intersect_key([
+                'name' => __('Example member'), 'site' => (string) $site, 'date' => now()->addWeek()->toDateString(),
+                'title' => __('Example movie'), 'server' => __('Example server'),
+            ], array_flip($mail['vars']))];
         }
 
         return Inertia::render('AdminMailSettings', StudioLayout::for($admin, 'mail-texts') + $this->nav() + [

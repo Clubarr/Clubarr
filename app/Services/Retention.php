@@ -6,11 +6,13 @@ use App\Models\AccessRequest;
 use App\Models\ActivityDaily;
 use App\Models\ActivitySample;
 use App\Models\Alert;
+use App\Models\AlertDelivery;
 use App\Models\AuditLog;
 use App\Models\ExtensionRequest;
 use App\Models\Invitation;
 use App\Models\InvitationProgress;
 use App\Models\KnownDevice;
+use App\Models\MemberNotice;
 use App\Models\PlaySession;
 use App\Models\ServerCheck;
 use App\Models\Ticket;
@@ -67,6 +69,8 @@ class Retention
             $removed['alerts'] = Alert::where('status', Alert::RESOLVED)->where('resolved_at', '<', now()->subDays($alerts))->delete();
         }
         $removed['mails'] = app(MailLog::class)->prune();
+        $removed['alertDeliveries'] = AlertDelivery::query()->where('updated_at', '<', now()->subDays(30))->delete();
+        $removed['memberNotices'] = MemberNotice::query()->where('created_at', '<', now()->subDays(30))->delete();
         // Opened links nobody joined with are forgotten after 90 days.
         InvitationProgress::whereNull('account_at')->where('opened_at', '<', now()->subDays(90))->delete();
         ServerCheck::where('checked_at', '<', now()->subDays(90))->delete();
