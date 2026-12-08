@@ -164,6 +164,8 @@ async function findPlex() {
 
 async function loadUsers() {
     remoteError.value = '';
+    remote.value = null;
+    tools.reset('remote');
     try {
         remote.value = (await requestJson(props.usersUrl)).users;
     } catch (error) {

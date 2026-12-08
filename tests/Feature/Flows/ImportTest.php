@@ -4,11 +4,15 @@ namespace Tests\Feature\Flows;
 
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
+use App\MediaServers\Data\RemoteUser;
+use App\MediaServers\MediaServerException;
 use App\Models\Claim;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\ExistingUsers;
 use App\Services\SiteSettings;
+use App\Services\UserImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -53,6 +57,35 @@ class ImportTest extends TestCase
 
             return [$claim->remote_username => $code];
         })->all();
+    }
+
+    public function test_import_rejects_stale_or_admin_selection_without_partial_import(): void
+    {
+        $url = '/admin/media-servers/'.$this->server->id;
+        $this->actingAs($this->admin)->from($url.'/users')->post($url.'/tools', ['action' => 'import', 'remote' => ['u1', 'admin0'], 'return_to' => 'users'])
+            ->assertRedirect($url.'/users')->assertSessionHasErrors('remote');
+        $this->assertSame(0, Claim::count());
+        $this->post($url.'/tools', ['action' => 'import', 'remote' => ['u1'], 'return_to' => 'users'])
+            ->assertRedirect($url.'/users')->assertSessionHas('inertia.flash_data.imports');
+        $this->assertSame(1, Claim::count());
+    }
+
+    public function test_remote_user_failure_does_not_appear_as_empty_scan(): void
+    {
+        $this->mock(ExistingUsers::class, function ($mock): void {
+            $mock->shouldReceive('unlinked')->once()->withArgs(fn (MediaServer $server, bool $fresh, bool $throwOnFailure) => $server->is($this->server) && $fresh && $throwOnFailure)
+                ->andThrow(new MediaServerException('Unavailable'));
+        });
+        $this->actingAs($this->admin)->getJson('/admin/media-servers/'.$this->server->id.'/unlinked')->assertStatus(503)->assertJsonPath('message', 'Unavailable');
+    }
+
+    public function test_automatic_email_import_never_links_to_an_admin_account(): void
+    {
+        $this->actingAs($this->admin);
+        $rows = app(UserImport::class)->import($this->server, [new RemoteUser('u1', 'remote user', $this->admin->email)]);
+
+        $this->assertSame('failed', $rows[0]['result']);
+        $this->assertSame(0, ServerAccount::count());
     }
 
     public function test_many_users_at_once_each_get_a_personal_link(): void
