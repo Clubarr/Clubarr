@@ -27,3 +27,11 @@ test('permission-restricted widgets are excluded but loading widgets remain elig
     assert.deepEqual(visibleWidgets(layout, {}).map(item => item.id), layout.map(item => item.id));
     assert.deepEqual(visibleWidgets(layout, { pluginWidgets: [] }).map(item => item.id), layout.map(item => item.id));
 });
+
+test('movement among available widgets skips restricted positions', () => {
+    const initial = normalizeLayout(null);
+    const moved = moveWidget(initial, 'media', -1, ['operations', 'media']);
+    assert.deepEqual(visibleWidgets(moved, { memberships: null, admissions: null, requests: null, backups: null, growth: null, jobs: null, pluginWidgets: null, activity: null }).map(item => item.id), ['media', 'operations']);
+    assert.equal(moved[0].id, 'metrics');
+    assert.equal(moved[4].id, 'operations');
+});
