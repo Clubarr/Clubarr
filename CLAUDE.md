@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Current owner-approved work: original roadmap Integration Engine (not theme phase 9). Read [plan](docs/plans/integration-engine.md) and [progress](docs/plans/integration-engine-progress.md) first. Preserve existing settings, driver contracts, permission checks and the shared HTTP client. Do not mark the entire engine complete until all acceptance gates pass.
+
 - Read [docs/plans/theme-track-progress.md](docs/plans/theme-track-progress.md) before resuming the stability/theme work. It records the owner's design decisions, merged changes, open pull requests, known limitations and the next step. Fetch current GitHub state before relying on its CI snapshot.
 - Every coding agent (Claude, ChatGPT, Codex or another) must update the relevant progress file and shared handoff whenever it changes the cross-agent state. Record implementation paths, test evidence, unverified behaviour and PR/commit references. Keep release and merge status factual.
 - The owner inserted a theme track (9, 10, 10.1, 11) ahead of the original integration and production milestones; those original goals remain pending. See ROADMAP for the distinction.

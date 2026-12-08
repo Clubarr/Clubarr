@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Integrations\IntegrationProvider;
 use App\Models\Setting;
 use App\Services\Health\IntegrationHealth;
 use Illuminate\Support\Facades\Cache;
@@ -215,7 +216,7 @@ class SiteSettings
     public function set(array $values): void
     {
         $before = [];
-        foreach (['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'] as $provider) {
+        foreach (array_keys(IntegrationProvider::globalApiOptions()) as $provider) {
             if (array_key_exists($provider.'_url', $values) || array_key_exists($provider.'_api_key', $values)) {
                 $before[$provider.'_url'] = $this->get($provider.'_url');
             }

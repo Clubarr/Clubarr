@@ -4,7 +4,6 @@ namespace App\Integrations;
 
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
-use App\Services\SiteSettings;
 
 /**
  * Overseerr / Jellyseerr. The API key acts as Seerr's owner; requests are
@@ -22,11 +21,9 @@ class Seerr
 
     public static function fromSettings(): ?self
     {
-        $settings = app(SiteSettings::class);
-        $url = (string) $settings->get('seerr_url');
-        $key = (string) $settings->get('seerr_api_key');
+        $credentials = IntegrationEngine::credentials(IntegrationProvider::Seerr);
 
-        return $url !== '' && $key !== '' ? new self($url, $key) : null;
+        return $credentials === null ? null : new self($credentials['url'], $credentials['key']);
     }
 
     /** Seerr's version; checks the address and key. */
