@@ -95,10 +95,12 @@ class AccessManager
         foreach (array_reverse($made) as $row) {
             if ($row['linked'] ?? false) {
                 $this->rollbackIssue($invitation, $row['server'], 'linked_account_review');
+
                 continue;
             }
             if ($row['remote_id'] === null) {
                 $this->rollbackIssue($invitation, $row['server'], $row['claim'] !== null ? 'claim_review' : 'remote_identity_unknown');
+
                 continue;
             }
             try {
