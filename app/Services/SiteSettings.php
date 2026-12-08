@@ -123,6 +123,7 @@ class SiteSettings
         // Alerts to the admins' Discord channel: the webhook (secret) and the events, comma separated.
         'alerts_webhook_url' => '',
         'alerts_events' => null,
+        'alerts_event_channels' => null,
         // Remove old data after these days (0: keep); see Retention.
         'retention_log_days' => '365',
         // Phase 5 automation and Phase 6 statistics.
