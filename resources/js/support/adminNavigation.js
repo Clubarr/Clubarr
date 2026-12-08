@@ -1,0 +1,34 @@
+function pathOf(url) {
+    try {
+        return new URL(url, 'http://clubarr.invalid').pathname.replace(/\/$/, '') || '/';
+    } catch {
+        return '';
+    }
+}
+
+export function activeAdminPage(pages, current, url) {
+    const path = pathOf(url);
+    const match = pages.map(page => ({ page, path: pathOf(page.url) })).filter(p =>
+        p.path && (path === p.path || (p.page.key !== 'overview' && path.startsWith(p.path + '/'))))
+        .sort((a, b) => b.path.length - a.path.length)[0];
+    if (match) return match.page.key;
+    if (pages.some(page => page.key === current)) return current;
+    const aliases = { 'admin-extensions': 'admin-tickets', 'admin-wishes': 'admin-tickets', 'club-moderation': 'admin-tickets',
+        'admin-waitlist': 'admin-applications', 'member-groups': 'members', 'analytics-members': 'analytics',
+        'analytics-requests': 'analytics', 'analytics-automation': 'analytics', checks: 'system' };
+    return pages.some(page => page.key === aliases[current]) ? aliases[current] : 'management';
+}
+
+export function favoritePages(pages, ids) {
+    const allowed = new Map(pages.filter(p => !p.key.startsWith('plugin:')).map(p => [p.key, p]));
+    return [...new Set(ids)].filter(id => allowed.has(id)).map(id => allowed.get(id));
+}
+
+export function searchAdminPages(pages, query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return pages;
+    const terms = q.split(/\s+/);
+    return pages.filter(page => terms.every(term => (page.label + ' ' + (page.group ?? '') + ' ' + page.key).toLowerCase().includes(term)))
+        .sort((a, b) => Number(b.label.toLowerCase() === q) - Number(a.label.toLowerCase() === q)
+            || Number(b.label.toLowerCase().startsWith(q)) - Number(a.label.toLowerCase().startsWith(q)));
+}
