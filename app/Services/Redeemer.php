@@ -98,7 +98,7 @@ class Redeemer
                 return $enable;
             });
         } catch (Throwable $e) {
-            $this->access->undo($made);
+            $this->access->undo($made, $invitation);
             $this->release($invitation);
 
             throw $e;

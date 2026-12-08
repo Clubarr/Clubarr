@@ -25,6 +25,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use RuntimeException;
 use Tests\TestCase;
 
 class FrontPageAndRolesTest extends TestCase
@@ -219,6 +220,52 @@ class FrontPageAndRolesTest extends TestCase
         app(Applications::class)->approve($request, $all);
         $made = Invitation::where('is_template', false)->sole();
         $this->assertSame([[$second->id], 30], [$made->mediaServers->pluck('id')->all(), $made->access_days]);
+    }
+
+    public function test_stale_application_decisions_cannot_make_another_link_or_overwrite_approval(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->admin);
+        [$template] = app(InvitationMaker::class)->create(['label' => 'Friends'], [$this->server->id => ['library_ids' => null]], $this->admin, template: true);
+        $application = AccessRequest::create(['name' => 'Sam', 'email' => 'sam@example.com']);
+        $staleApproval = $application->fresh();
+        $staleDecline = $application->fresh();
+        $service = app(Applications::class);
+        $service->approve($application, $template);
+        try {
+            $service->approve($staleApproval, $template);
+            $this->fail('Stale approval should be refused.');
+        } catch (RuntimeException) {
+            $this->assertSame(1, Invitation::query()->where('is_template', false)->count());
+        }
+        try {
+            $service->decline($staleDecline, null);
+            $this->fail('Stale decline should be refused.');
+        } catch (RuntimeException) {
+            $this->assertSame('approved', $application->fresh()->status);
+            $this->assertNotNull($application->fresh()->invitation_id);
+        }
+    }
+
+    public function test_failed_approval_transaction_does_not_leave_an_extra_invitation(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->admin);
+        [$template] = app(InvitationMaker::class)->create(['label' => 'Friends'], [$this->server->id => ['library_ids' => null]], $this->admin, template: true);
+        $application = AccessRequest::create(['name' => 'Sam', 'email' => 'sam@example.com']);
+        AccessRequest::updating(function (AccessRequest $request): void {
+            if ($request->status === 'approved') {
+                throw new RuntimeException('Simulated database write failure');
+            }
+        });
+        try {
+            app(Applications::class)->approve($application, $template);
+            $this->fail('Approval should fail.');
+        } catch (RuntimeException) {
+            $this->assertSame('pending', $application->fresh()->status);
+            $this->assertSame(0, Invitation::query()->where('is_template', false)->count());
+            Notification::assertNothingSent();
+        }
     }
 
     public function test_public_applicants_choose_servers_without_an_application_package(): void

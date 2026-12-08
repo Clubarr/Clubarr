@@ -144,16 +144,24 @@ class InvitationProgress
     {
         $failed = [];
         foreach (ServerAccount::with('mediaServer')->where('invitation_id', $invitation->id)->where('status', AccountStatus::Pending)->get() as $account) {
-            app(AccessManager::class)->refreshPending($account);
+            try {
+                app(AccessManager::class)->refreshPending($account, throwOnFailure: true);
+            } catch (Throwable) {
+                $failed[] = $account->mediaServer->name;
+            }
         }
         foreach ($invitation->mediaServers as $server) {
             /** @var MediaServer $server */
+            if (! $server->is_enabled) {
+                continue;
+            }
             try {
                 app(ServerSync::class)->syncUsers($server);
             } catch (Throwable) {
                 $failed[] = $server->name;
             }
         }
+        $failed = array_values(array_unique($failed));
         Audit::log('invitation.checked', $invitation, ['failed' => $failed]);
 
         return $failed;

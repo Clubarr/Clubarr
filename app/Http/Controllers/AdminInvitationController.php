@@ -44,6 +44,9 @@ final class AdminInvitationController
         $followup = $invitation->is_template ? null : AuditLog::query()
             ->whereMorphedTo('subject', $invitation)->where('action', 'invitation.followup_failed')->latest('id')->first();
 
+        $rollback = $invitation->is_template ? collect() : AuditLog::query()
+            ->whereMorphedTo('subject', $invitation)->where('action', 'invitation.rollback_incomplete')->latest('id')->limit(10)->get();
+
         return Inertia::render('AdminInvitation', StudioLayout::for($admin, 'invitations') + [
             'invitation' => [
                 ...$invitation->only(['label', 'greeting', 'max_uses', 'access_days', 'max_streams', 'seerr_access', 'request_limit', 'member_group_id', 'wizard_bundle_id']),
@@ -94,6 +97,17 @@ final class AdminInvitationController
                     default => __('The media server refused the request to set up access.'),
                 },
             ],
+            'rollbackIssues' => $rollback->map(fn (AuditLog $issue) => [
+                'when' => $issue->created_at->translatedFormat('j M Y, H:i'),
+                'serverId' => (int) ($issue->meta['server_id'] ?? 0),
+                'reason' => match ($issue->meta['reason'] ?? null) {
+                    'linked_account_review' => 'Existing account may have changed',
+                    'claim_review' => 'Untracked setup link may remain',
+                    'remote_identity_unknown' => 'Remote identity not confirmed',
+                    'delete_failed' => 'Could not remove newly created account',
+                    default => 'Manual review required',
+                },
+            ])->values(),
             'followupFailure' => $followup === null ? null : [
                 'when' => $followup->created_at->translatedFormat('j M Y, H:i'),
                 'step' => match ($followup->meta['step'] ?? null) {

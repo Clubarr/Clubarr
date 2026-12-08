@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\PlainNote;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -135,49 +136,71 @@ class Applications
     /** A new link for the same servers, libraries and limits as the old invitation; mailed to them. */
     public function approveRenewal(AccessRequest $request): void
     {
-        $old = $request->renewing;
-        if ($request->status !== 'pending' || $old === null) {
-            throw new RuntimeException(__('This application is already decided.'));
-        }
-        if ($old->revoked_at !== null) {
-            throw new RuntimeException(__('This invitation was withdrawn.'));
-        }
-        if (! InvitationTemplateCatalog::ready($old)) {
-            throw ValidationException::withMessages(['template' => __('Repair the template servers and libraries before creating invitations.')]);
-        }
-        $maker = app(InvitationMaker::class);
-        [$settings, $pivot] = $maker->setupOf($old);
-        $by = Auth::user() instanceof User ? Auth::user() : null;
-        [$invitation, $code] = $maker->create(['label' => $old->label ?: $request->name, 'max_uses' => 1, 'expires_at' => now()->addDays(14)] + $settings, $pivot, $by);
-        $request->forceFill(['status' => 'approved', 'invitation_id' => $invitation->id, 'decided_by' => $by?->id, 'decided_at' => now()])->save();
-        Audit::log('access.approved', $request, ['name' => $request->name, 'renewal' => true]);
-        $maker->send($invitation, $code, $request->email, null, $by);
+        [$invitation, $code, $by] = DB::transaction(function () use ($request): array {
+            $this->lockPending($request);
+            $old = $request->renewing;
+            if ($request->status !== 'pending' || $old === null) {
+                throw new RuntimeException(__('This application is already decided.'));
+            }
+            if ($old->revoked_at !== null) {
+                throw new RuntimeException(__('This invitation was withdrawn.'));
+            }
+            if (! InvitationTemplateCatalog::ready($old)) {
+                throw ValidationException::withMessages(['template' => __('Repair the template servers and libraries before creating invitations.')]);
+            }
+            $maker = app(InvitationMaker::class);
+            [$settings, $pivot] = $maker->setupOf($old);
+            $by = Auth::user() instanceof User ? Auth::user() : null;
+            [$invitation, $code] = $maker->create(['label' => $old->label ?: $request->name, 'max_uses' => 1, 'expires_at' => now()->addDays(14)] + $settings, $pivot, $by);
+            $request->forceFill(['status' => 'approved', 'invitation_id' => $invitation->id, 'decided_by' => $by?->id, 'decided_at' => now()])->save();
+            Audit::log('access.approved', $request, ['name' => $request->name, 'renewal' => true]);
+
+            return [$invitation, $code, $by];
+        });
+        app(InvitationMaker::class)->send($invitation, $code, $request->email, null, $by);
     }
 
     public function approve(AccessRequest $request, Invitation $template): void
     {
-        if ($request->status !== 'pending' || ! $template->is_template) {
+        [$invitation, $code] = DB::transaction(function () use ($request, $template): array {
+            $this->lockPending($request);
+            $template->refresh();
+            if ($request->status !== 'pending' || ! $template->is_template) {
+                throw new RuntimeException(__('This application is already decided.'));
+            }
+            if (! InvitationTemplateCatalog::ready($template, $request->server_ids)) {
+                throw ValidationException::withMessages(['template' => __('Repair the template servers and libraries before creating invitations.')]);
+            }
+            $maker = app(InvitationMaker::class);
+            [$settings, $pivot] = $maker->setupOf($template);
+            if ($request->server_ids !== null) {
+                $offered = self::servers($template)->pluck('id')->all();
+                if (array_diff($request->server_ids, $offered) !== []) {
+                    throw ValidationException::withMessages([
+                        'template' => __('Choose a template that includes every server requested. A requested server may have been disabled.'),
+                    ]);
+                }
+                $pivot = array_intersect_key($pivot, array_flip($request->server_ids));
+            }
+            $by = Auth::user() instanceof User ? Auth::user() : null;
+            [$invitation, $code] = $maker->create(['label' => $request->name, 'max_uses' => 1, 'expires_at' => now()->addDays(14)] + $settings, $pivot, $by);
+            $request->forceFill(['status' => 'approved', 'invitation_id' => $invitation->id, 'decided_by' => $by?->id, 'decided_at' => now()])->save();
+            Audit::log('access.approved', $request, ['name' => $request->name]);
+
+            return [$invitation, $code];
+        });
+        $this->sendApproval($request, $invitation, $code);
+    }
+
+    /** Read current status under the same lock as the decision and invitation insert. */
+    private function lockPending(AccessRequest $request): void
+    {
+        $locked = AccessRequest::query()->lockForUpdate()->findOrFail($request->id);
+        if ($locked->status !== 'pending') {
             throw new RuntimeException(__('This application is already decided.'));
         }
-        if (! InvitationTemplateCatalog::ready($template, $request->server_ids)) {
-            throw ValidationException::withMessages(['template' => __('Repair the template servers and libraries before creating invitations.')]);
-        }
-        $maker = app(InvitationMaker::class);
-        [$settings, $pivot] = $maker->setupOf($template);
-        if ($request->server_ids !== null) {
-            $offered = self::servers($template)->pluck('id')->all();
-            if (array_diff($request->server_ids, $offered) !== []) {
-                throw ValidationException::withMessages([
-                    'template' => __('Choose a template that includes every server requested. A requested server may have been disabled.'),
-                ]);
-            }
-            $pivot = array_intersect_key($pivot, array_flip($request->server_ids));
-        }
-        $by = Auth::user() instanceof User ? Auth::user() : null;
-        [$invitation, $code] = $maker->create(['label' => $request->name, 'max_uses' => 1, 'expires_at' => now()->addDays(14)] + $settings, $pivot, $by);
-        $request->forceFill(['status' => 'approved', 'invitation_id' => $invitation->id, 'decided_by' => $by?->id, 'decided_at' => now()])->save();
-        Audit::log('access.approved', $request, ['name' => $request->name]);
-        $this->sendApproval($request, $invitation, $code);
+        $request->setRawAttributes($locked->getAttributes(), true);
+        $request->unsetRelations();
     }
 
     public function sendApproval(AccessRequest $request, Invitation $invitation, string $code): bool
@@ -195,8 +218,11 @@ class Applications
 
     public function decline(AccessRequest $request, ?string $reason): void
     {
-        $request->forceFill(['status' => 'declined', 'decided_by' => Auth::id(), 'decided_at' => now()])->save();
-        Audit::log('access.declined', $request, ['name' => $request->name]);
+        DB::transaction(function () use ($request): void {
+            $this->lockPending($request);
+            $request->forceFill(['status' => 'declined', 'decided_by' => Auth::id(), 'decided_at' => now()])->save();
+            Audit::log('access.declined', $request, ['name' => $request->name]);
+        });
         $told = $this->closeConversation($request, filled($reason) ? (string) $reason : __('Sorry, not this time.'));
         if (! $told && filled($reason) && app(SiteSettings::class)->get('mail_enabled') === '1') {
             try {
