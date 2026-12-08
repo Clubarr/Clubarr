@@ -29,6 +29,7 @@ use App\Http\Controllers\AdminRequestQueueController;
 use App\Http\Controllers\AdminRolesController;
 use App\Http\Controllers\AdminSecurityController;
 use App\Http\Controllers\AdminServerToolsController;
+use App\Http\Controllers\AdminServerUsersController;
 use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\AdminStatisticsController;
 use App\Http\Controllers\AdminSystemController;
@@ -253,6 +254,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/media-servers/new', [StudioConnectionsController::class, 'editServer'])->name('studio.servers.new');
             Route::post('/media-servers/new', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.save');
             Route::get('/media-servers/{server}/dashboard', [StudioConnectionsController::class, 'serverDashboard'])->name('studio.servers.dashboard');
+            Route::get('/media-servers/{server}/users', [AdminServerUsersController::class, 'show'])->name('studio.servers.accounts');
             Route::get('/media-servers/{server}/connection', [StudioConnectionsController::class, 'editServer'])->name('studio.servers.edit');
             Route::post('/media-servers/{server}/connection', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.update');
             Route::get('/integrations', [StudioConnectionsController::class, 'integrations'])->name('pages.integrations');

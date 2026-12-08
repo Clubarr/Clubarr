@@ -143,7 +143,10 @@ final class AdminServerToolsController
     {
         abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
         try {
-            $rows = array_map(fn (RemoteUser $user) => ['id' => $user->id, 'name' => $user->username, 'email' => $user->email], $users->unlinked($server));
+            $rows = array_map(fn (RemoteUser $user) => [
+                'id' => $user->id, 'name' => $user->username, 'email' => $user->email,
+                'disabled' => $user->isDisabled, 'method' => $user->email !== null && filter_var($user->email, FILTER_VALIDATE_EMAIL) ? 'email' : 'claim',
+            ], $users->unlinked($server, fresh: true, throwOnFailure: true));
 
             return response()->json(['users' => $rows])->header('Cache-Control', 'private, no-store');
         } catch (MediaServerException $error) {
@@ -154,7 +157,10 @@ final class AdminServerToolsController
     public function action(Request $request, MediaServer $server, ServerSync $sync, ExistingUsers $users, UserImport $import): RedirectResponse
     {
         abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
-        $data = $request->validate(['action' => ['required', Rule::in(['sync', 'import', 'clean'])]]);
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['sync', 'import', 'clean'])],
+            'return_to' => ['nullable', Rule::in(['users'])],
+        ]);
         try {
             if ($data['action'] === 'sync') {
                 $sync->check($server);
@@ -171,8 +177,8 @@ final class AdminServerToolsController
                 }
             } else {
                 $selection = $request->validate(['remote' => ['required', 'array', 'list', 'min:1', 'max:100'], 'remote.*' => ['required', 'string', 'distinct', 'max:200']]);
-                $unlinked = array_values(array_filter($users->unlinked($server, fresh: true), fn (RemoteUser $user) => in_array($user->id, $selection['remote'], true)));
-                if ($data['action'] === 'clean' && count($unlinked) !== count($selection['remote'])) {
+                $unlinked = array_values(array_filter($users->unlinked($server, fresh: true, throwOnFailure: true), fn (RemoteUser $user) => in_array($user->id, $selection['remote'], true)));
+                if (count($unlinked) !== count($selection['remote'])) {
                     throw ValidationException::withMessages(['remote' => __('Some selected users are no longer available. Reload the server users before trying again.')]);
                 }
                 if ($data['action'] === 'import') {
@@ -207,6 +213,6 @@ final class AdminServerToolsController
 
         Inertia::flash('notice', $notice);
 
-        return to_route('filament.admin.studio.servers.edit', $server);
+        return to_route(($data['return_to'] ?? null) === 'users' ? 'filament.admin.studio.servers.accounts' : 'filament.admin.studio.servers.edit', $server);
     }
 }

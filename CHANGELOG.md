@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add server-specific user management with linked account search, state filters, permission-aware account links and a review-first remote import flow. Surface scan failures, reject stale selections, and prevent automatic import into administrator accounts or duplicate same-server memberships.
+
 - Add a four-step Media Server Connection Wizard with provider-specific setup, existing Plex discovery and sign-in, draft-bound connection preview, member address and capacity review; retain independent save validation and direct existing-server editing.
 
 - Retry transient integration health index lock contention within a bounded three-attempt budget; retain best-effort observation recording and the strict concurrent load test.

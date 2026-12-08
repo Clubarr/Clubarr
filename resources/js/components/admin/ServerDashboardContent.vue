@@ -60,8 +60,8 @@ const marks = computed(() => Object.fromEntries((props.health?.latency ?? []).fl
                 <div><span>Disabled</span><strong>{{ number(server.disabled) }}</strong></div>
                 <div><span>Reserved seats</span><strong>{{ number(server.held) }}</strong></div>
             </div>
-            <p class="cx-hint">These are server accounts, not unique club members. Use existing server tools to manage or import remote users.</p>
-            <Link :href="links.settings + '#server-tools'" class="cx-btn">Server tools</Link>
+            <p class="cx-hint">These are server accounts, not unique club members. Search linked users, review pending access and import existing remote users.</p>
+            <div class="cx-actions"><Link v-if="links.users" :href="links.users" class="cx-btn is-primary">Manage server users</Link><Link :href="links.settings + '#server-tools'" class="cx-btn">Server tools</Link></div>
         </Panel>
 
         <Panel v-else-if="tab === 'libraries'" title="Stored libraries" :description="number(server.libraries) + ' libraries from the last sync'">

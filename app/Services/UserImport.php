@@ -9,6 +9,7 @@ use App\Models\ServerAccount;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -44,6 +45,7 @@ class UserImport
     /** @return array{username: string, result: string, link: ?string} */
     private function one(MediaServer $server, RemoteUser $remote): array
     {
+        app(ExistingUsers::class)->checkFree($server, $remote);
         $email = $remote->email !== null && filter_var($remote->email, FILTER_VALIDATE_EMAIL) ? mb_strtolower($remote->email) : null;
         if ($email === null) {
             $claim = new Claim(['media_server_id' => $server->id, 'remote_id' => $remote->id, 'remote_username' => $remote->username]);
@@ -56,6 +58,9 @@ class UserImport
         }
 
         $existing = User::where('email', $email)->first();
+        if ($existing !== null && ($existing->is_admin || $existing->serverAccounts()->where('media_server_id', $server->id)->exists())) {
+            throw new RuntimeException('Automatic import cannot link an administrator or a second account on the same server.');
+        }
         DB::transaction(function () use ($server, $remote, $email, $existing) {
             $user = $existing ?? $this->members->create($remote->username, $email);
             ServerAccount::create(['user_id' => $user->id, 'media_server_id' => $server->id, 'remote_id' => $remote->id,
