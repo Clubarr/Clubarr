@@ -2524,5 +2524,15 @@
     "Clear selection": "Ryd valg",
     ":count remaining after this request": ":count tilbage efter denne anmodning",
     "Availability, access and quota are checked again when you send.": "Tilgængelighed, adgang og kvote kontrolleres igen, når du sender.",
-    "This submission reference belongs to a different request.": "Denne anmodningsreference tilhører en anden anmodning."
+    "This submission reference belongs to a different request.": "Denne anmodningsreference tilhører en anden anmodning.",
+    "Automation Control Center": "Automatiseringsoverblik",
+    "Operational overview": "Driftsoverblik",
+    "Recorded activity · real runs only": "Registreret aktivitet · kun faktiske kørsler",
+    "View runs": "Se kørsler",
+    "Search workflows": "Søg workflows",
+    "Filter workflows": "Filtrér workflows",
+    "Workflows with failures": "Workflows med fejl",
+    ":shown of :total workflows": ":shown af :total workflows",
+    "No matching workflows": "Ingen matchende workflows",
+    "Change the search or filter.": "Skift søgning eller filter."
 }
