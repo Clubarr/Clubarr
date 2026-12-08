@@ -2523,5 +2523,6 @@
     "Select all missing episodes": "Vælg alle manglende episoder",
     "Clear selection": "Ryd valg",
     ":count remaining after this request": ":count tilbage efter denne anmodning",
-    "Availability, access and quota are checked again when you send.": "Tilgængelighed, adgang og kvote kontrolleres igen, når du sender."
+    "Availability, access and quota are checked again when you send.": "Tilgængelighed, adgang og kvote kontrolleres igen, når du sender.",
+    "This submission reference belongs to a different request.": "Denne anmodningsreference tilhører en anden anmodning."
 }
