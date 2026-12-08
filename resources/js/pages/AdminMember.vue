@@ -7,8 +7,20 @@ import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, roles: { type: Array, default: () => [] }, canEdit: { type: Boolean, default: true }, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
-    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array, profileOverview: Object });
+    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array, profileOverview: Object, groupPolicy: Object });
 const page = usePage();
+const policyRows = computed(() => props.groupPolicy ? [
+    { key: 'noEnd', label: 'No access end date', ...props.groupPolicy.noEnd },
+    { key: 'streams', label: 'Concurrent streams', ...props.groupPolicy.streams },
+    { key: 'quota', label: 'Weekly request quota', ...props.groupPolicy.quota },
+    { key: 'requests', label: 'Request permission', ...props.groupPolicy.requests },
+] : []);
+const policySources = { member: 'Member setting', group: 'Group default', override: 'Individual override' };
+function policyValue(row, value, isDefault = false) {
+    if (value === null) return isDefault ? 'Not set by groups' : 'Unlimited';
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    return String(value);
+}
 const membershipLabels = { enabled: 'Enabled', expired: 'Expired', disabled: 'Suspended' };
 const quotaLabels = { not_allowed: 'Not allowed', inactive: 'Membership inactive', no_access: 'No linked active access', no_destination: 'No request destination', quota_exhausted: 'Quota exhausted', enabled: 'Enabled' };
 const quotaLabel = computed(() => {
@@ -141,6 +153,7 @@ function removeAccess(url, message) {
                 <a class="text-link" href="#server-access-heading">Server access</a>
                 <a v-if="requestAccess" class="text-link" href="#request-access">Requests</a>
                 <a class="text-link" href="#membership-heading">Membership</a>
+                <a v-if="groupPolicy" class="text-link" href="#group-policy-heading">Groups &amp; policies</a>
                 <a class="text-link" href="#account-details-heading">Account details</a>
                 <a class="text-link" href="#recent-member-activity">Recent activity</a>
             </nav>
@@ -225,6 +238,22 @@ function removeAccess(url, message) {
                 <li v-if="source"><span>Invitation</span><Link class="text-link" :href="source.url">{{ source.name }}{{ source.creator ? ' · ' + source.creator : '' }}</Link></li>
                 <li v-if="member.groupNames.length"><span>Groups</span><strong>{{ member.groupNames.join(', ') }}</strong></li>
             </ul>
+        </section>
+        <section v-if="groupPolicy" class="surface section" aria-labelledby="group-policy-heading">
+            <div class="section-heading"><h2 id="group-policy-heading">Groups &amp; policies</h2></div>
+            <p class="muted">Saved rules are shown separately from the defaults supplied by the current groups. Request overrides take precedence; other group rules can replace individual values when applied.</p>
+            <div class="policy-grid">
+                <article v-for="row in policyRows" :key="row.key" class="policy-card">
+                    <div class="section-heading"><h3>{{ row.label }}</h3><span class="pill">{{ policySources[row.source] }}</span></div>
+                    <dl class="server-facts">
+                        <div><dt>Saved value</dt><dd><strong>{{ policyValue(row, row.value) }}</strong></dd></div>
+                        <div><dt>Group default</dt><dd>{{ policyValue(row, row.default, true) }}</dd></div>
+                        <div v-if="row.groups.length"><dt>Setting groups</dt><dd>{{ row.groups.join(', ') }}</dd></div>
+                    </dl>
+                    <p v-if="row.mismatch" class="difference">Saved value differs from the current group default. Review before applying changes.</p>
+                </article>
+            </div>
+            <p class="muted">Removing a group rule does not automatically undo values previously saved to a member. These rules do not prove remote enforcement.</p>
         </section>
         <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings" :show-servers="false">
             <form v-if="canEdit" class="settings-form" @submit.prevent="saveRequests">
@@ -321,6 +350,9 @@ function removeAccess(url, message) {
 </template>
 
 <style scoped>
+.policy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
+.policy-card { border: 1px solid var(--line); border-radius: .75rem; padding: .85rem; overflow-wrap: anywhere; }
+.policy-card h3 { margin: 0; font-size: .95rem; }
 .profile-overview { display: grid; gap: .85rem; }
 .profile-overview h2 { margin: 0; }
 .profile-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }

@@ -53,11 +53,12 @@ function edit(record = null) {
 }
 
 function save() {
+    if (isGroup.value && selected.value && !window.confirm(`Save rules for ${groupForm.name}? Group rules will be reapplied to its members; existing request overrides remain.`)) return;
     form.value.post(selected.value?.url ?? props.saveUrl, { preserveScroll: true, onSuccess: () => editor.value.close() });
 }
 
 function remove(record) {
-    const prompt = !isGroup.value && !isStep.value ? 'Delete this bundle and all its guide steps?' : 'Delete this '+noun.value+'?';
+    const prompt = isGroup.value ? 'Delete this group? Previously saved member settings are not automatically reverted.' : !isStep.value ? 'Delete this bundle and all its guide steps?' : 'Delete this '+noun.value+'?';
     if (window.confirm(prompt)) tools.delete(record.url, { preserveScroll: true });
 }
 
@@ -109,6 +110,7 @@ function choosePreset() {
                             <template v-if="record.max_streams !== null && record.request_limit !== null"> · </template>
                             <template v-if="record.request_limit !== null">{{ record.request_limit }} requests per week</template>
                         </p>
+                        <p class="muted">Request permission: {{ record.seerr_access === null ? 'Member setting' : record.seerr_access ? 'Allowed' : 'Not allowed' }}</p>
                         <Link :href="record.membersUrl" class="text-link">View group members</Link>
                     </template>
                     <p v-else-if="isStep" class="muted">{{ record.phase === 'before' ? 'Before joining' : 'After joining' }} · {{ record.server ?? 'All servers' }} · {{ record.bundle ?? 'Standard steps' }}</p>
@@ -161,7 +163,15 @@ function choosePreset() {
                             <label>Requests per week<input v-model.number="groupForm.request_limit" type="number" min="0" max="1000"></label>
                         </div>
                         <label>Allow requests<select v-model="groupForm.seerr_access" aria-label="Allow requests"><option value="">Use the member’s setting</option><option :value="true">Yes</option><option :value="false">No</option></select></label>
-                        <p class="muted">Leave a rule empty to use the member’s current setting. When several groups set a rule, the most generous one applies.</p>
+                        <p class="muted">Leave a rule empty to retain the member’s current setting. For several groups, the highest numeric limit and any positive permission win. Individual request overrides take precedence.</p>
+                        <section class="group-review" aria-label="Proposed group rules">
+                            <strong>Review group rules</strong>
+                            <span>Access end: {{ groupForm.no_end ? 'Remove expiry' : 'Keep member setting' }}</span>
+                            <span>Streams: {{ groupForm.max_streams === null || groupForm.max_streams === '' ? 'Keep member setting' : groupForm.max_streams }}</span>
+                            <span>Weekly quota: {{ groupForm.request_limit === null || groupForm.request_limit === '' ? 'Keep member setting' : groupForm.request_limit }}</span>
+                            <span>Requests: {{ groupForm.seerr_access === true ? 'Allow' : groupForm.seerr_access === false ? 'Deny' : 'Keep member setting' }}</span>
+                            <small v-if="selected" class="muted">{{ selected.users_count }} linked members at the last page load. Saving reapplies group rules; removing a rule does not restore prior values. Other groups may supply a more generous default.</small>
+                        </section>
                     </template>
                 </template>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
@@ -181,6 +191,7 @@ function choosePreset() {
 </template>
 
 <style scoped>
+.group-review { display: grid; gap: .4rem; border: 1px solid var(--line); border-radius: .65rem; padding: .8rem; overflow-wrap: anywhere; }
 .onboarding-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
 .entry { min-width: 0; overflow-wrap: anywhere; }
 .entry h2 { font-size: 1rem; margin-bottom: .35rem; }
