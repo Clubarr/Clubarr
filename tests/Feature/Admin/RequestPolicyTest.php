@@ -32,7 +32,11 @@ class RequestPolicyTest extends TestCase
         $member->groups()->attach([$low->id, $high->id]);
         app(GroupRules::class)->applyLocal($member);
         $entry = $member->mediaRequests()->create(['title' => 'Film', 'type' => 'movie', 'tmdb_id' => 42, 'arr_title_id' => 42, 'cost' => 1]);
-        $this->actingAs($admin)->studio('/admin/request-queue/'.$entry->id, 'AdminRequestDetail')
+        $this->actingAs($admin)->studio('/admin/request-queue', 'AdminRequestQueue')
+            ->assertJsonPath('props.center.policy.provider', 'arr')
+            ->assertJsonPath('props.center.policy.windowDays', 7)
+            ->assertJsonPath('props.center.policy.configured', false);
+        $this->studio('/admin/request-queue/'.$entry->id, 'AdminRequestDetail')
             ->assertJsonPath('props.detail.policy.access.value', true)
             ->assertJsonPath('props.detail.policy.access.source', 'group')
             ->assertJsonPath('props.detail.policy.access.groupDefault', true)
