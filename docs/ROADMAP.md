@@ -157,6 +157,10 @@ One consistent way to talk to the outside world.
 
 [Plan and progress](plans/request-engine-v2.md). Eight owner-approved slices. Request Control Center merged (#60, PR CI #500 6/6); main CI #501 subsequently cancelled. Provider/browser/scale checks remain outstanding. Individual Request Manager merged (#61, PR CI #521 6/6). Discover V2 merged (#62, PR CI #533 6/6); Request Builder V2 merged (#63, PR CI #549 6/6); Download & Import V2 merged (#64, PR CI #569 6/6); CI #562 test setup corrected (8194290); Request Policies V2 merged (#65, PR CI #585 6/6); Engine Hardening merged (#66, PR CI #608 6/6); CI #601 Pint issue corrected (c233406); final verification merged (#67, PR CI #631 6/6); CI #624 Pint issue corrected (e548ffe); all eight slices merged; main CI #636 passed 6/6; v0.43.0-beta published from 663908b, Docker release workflow 48066111079 successful; [release checklist](plans/request-v2-smoke-test.md). Reuse existing request and provider contracts.
 
+## Member Management V2 — in progress
+
+[Plan and progress](plans/member-management-v2.md). Eight owner-approved phases. Member Control Center implemented on feature/member-control-center-v2; CI pending. Reuse existing member access, account, group and lifecycle services, preserve all four media provider contracts. Next Member Dashboard.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.
