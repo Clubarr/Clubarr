@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dashboardLiveSummary } from '../../resources/js/support/dashboardLive.js';
+import { dashboardLiveSummary, compactLivePicture } from '../../resources/js/support/dashboardLive.js';
 
 const now = Date.parse('2026-01-01T10:00:00Z');
 const picture = {
@@ -28,4 +28,15 @@ test('measured zero is distinct from no data or unsupported servers', () => {
     assert.equal(dashboardLiveSummary(null, now, 60).totals.streams, null);
     assert.equal(dashboardLiveSummary({ ...picture, servers: [picture.servers[1]], sessions: [] }, now, 60).totals.streams, null);
     assert.equal(dashboardLiveSummary({ ...picture, servers: [{ id: 1, state: 'ok', streams: 0 }], sessions: [] }, now, 60).totals.streams, 0);
+});
+
+test('compact summary retains full totals but expires all counts on failure or age', () => {
+    const original = { at: picture.at, ...dashboardLiveSummary(picture, now, 60), currentRecords: 10 };
+    assert.equal(compactLivePicture(original, now, 60).totals.streams, 10);
+    assert.equal(compactLivePicture(original, now, 60).totals.transcode, 1);
+    const stale = compactLivePicture(original, now, 60, true);
+    assert.equal(stale.totals.streams, null);
+    assert.equal(stale.preview.length, 0);
+    assert.equal(stale.historical, 10);
+    assert.equal(compactLivePicture(original, now + 200000, 60).totals.streams, null);
 });
