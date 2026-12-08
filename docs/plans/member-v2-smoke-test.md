@@ -1,6 +1,6 @@
 # Member Management V2 — release verification
 
-This is a release checklist, not a record of completed live tests. The first seven slices have passed their six-job PR gates and are merged. Phase 8 and the exact main release commit must pass CI before tagging. Use disposable accounts and authorized test servers; do not perform destructive tests on production.
+This is a release checklist, not a record of completed live tests. All eight slices have passed their six-job PR gates and are merged. The exact main release commit must pass CI before tagging. Use disposable accounts and authorized test servers; do not perform destructive tests on production.
 
 ## Automated coverage
 
@@ -38,9 +38,10 @@ Required CI: PHP 8.3 and 8.4, Pint/JS/Vue checks as configured, Larastan, Postgr
 ## Release gate
 
 - [x] Phases 1–7 merged after passing all six CI jobs (PRs #69–75, CI #649, #668, #679, #691, #702, #713, #725).
-- [ ] Phase 8 PR CI passes all six jobs; owner approves merge.
+- [x] Phase 8 PR #76 merged 949cdd0; CI #735 passed all six jobs.
 - [ ] Exact main release commit passes all six jobs; remaining checks explicitly recorded.
-- [ ] Owner approves publishing v0.44.0-beta. Confirm tag does not already exist. Never move a published tag.
+- [x] Owner approves publishing v0.44.0-beta.
+- [ ] Confirm tag does not already exist before publication. Never move a published tag.
 - [ ] Verify release workflow build/push and image manifest for linux/amd64 and linux/arm64; verify deployed version on disposable test host.
 - [ ] Upgrade test with preserved /config and rollback backup. Record actual test evidence.
 - [ ] Address outstanding practical integration and concurrency checks before stable promotion.
