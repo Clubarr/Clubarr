@@ -2648,5 +2648,7 @@
     "Unread": "Ulæst",
     "Mark as read": "Markér som læst",
     "Configured": "Konfigureret",
-    "Not configured": "Ikke konfigureret"
+    "Not configured": "Ikke konfigureret",
+    "Identical alert cooldown (minutes)": "Ventetid for identiske advarsler (minutter)",
+    "0 keeps existing behavior. Only identical audit alerts for the same subject and channel are suppressed.": "0 bevarer eksisterende adfærd. Kun identiske logbaserede advarsler om samme emne og kanal undertrykkes."
 }
