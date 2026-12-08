@@ -21,11 +21,12 @@ final class Catalogue
             EventTrigger::class, ScheduleTrigger::class, MembershipWindowTrigger::class, ManualTrigger::class,
             Conditions\MemberAccess::class, Conditions\MemberGroup::class, Conditions\MemberAccount::class, Conditions\ServerState::class,
             Conditions\EventField::class, Conditions\TimeWindow::class,
+            Conditions\RequestQuota::class, Conditions\RequestState::class,
             Actions\ExtendAccess::class, Actions\EndAccess::class, Actions\DisableMember::class, Actions\EnableMember::class, Actions\SetInactivityGrace::class,
             Actions\DisableAccount::class, Actions\EnableAccount::class, Actions\RemoveAccount::class, Actions\SetLibraries::class, Actions\CheckAccount::class,
             Actions\SyncServer::class, Actions\InviteFromTemplate::class,
             Actions\NotifyMember::class, Actions\AlertAdmins::class, Actions\SendWebhook::class,
-            Actions\DecideSeerrRequest::class,
+            Actions\DecideSeerrRequest::class, Actions\SetRequestQuota::class,
             Delay::class, Stop::class,
         ];
     }
