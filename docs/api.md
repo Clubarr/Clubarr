@@ -63,7 +63,8 @@ POST /api/v1/invitations
 
 Only `template_id` is needed: servers, libraries, how long and limits come
 from the template. Defaults: 1 use, ends in 7 days. With `email`, Clubarr
-mails the link too. The answer has the link, once:
+mails the link too. Templates with missing selected libraries, disabled or
+no assigned servers return 422 before creating a link. The answer has the link, once:
 
 ```
 201 {"id": 12, "link": "https://clubarr.example.com/join/…", "expires_at": "…", "sent": [...]}

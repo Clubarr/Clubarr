@@ -82,15 +82,46 @@ Base 1614dbf, branch feature/join-onboarding-v2. Owner requested next phase.
   present expired membership or disabled servers as ready. Suppress unavailable
   setup/watch links in onboarding and legacy account props.
 - [x] Danish lines for new member text; four JS render and two PHP feature
-  regression cases authored first. CI/browser verification pending; local full
-  RED/GREEN unavailable.
+  regression cases authored first. PR #49 CI #427 passed 6/6; merged 6f62b1e.
+  Browser verification pending; local full RED/GREEN unavailable.
 - No new storage or dependencies. Existing five post-join checklist steps and
   device guidance retained. No actual provider integration test yet; recovery,
   concurrency and template path audit remain phase 5.
 
+## 5. Invitation Engine hardening
+
+Base 6f62b1e, branch feature/invitation-engine-hardening. Owner requested next phase.
+
+- [x] Stored server/library readiness enforced on API, automation, member
+  invitations, waitlist, application approval and renewal. For selected
+  waitlist/application subsets check only selected servers; empty/unknown
+  subsets rejected. Legacy waitlist source links remain supported. Existing
+  links are not retroactively revoked.
+- [x] Member approval saved on initial insert; row-locked approve/decline
+  ignores stale repeated decisions. Notify creator of mailed delivery only
+  if reported successful. Existing expiry rules unchanged.
+- [x] Reservation rejects stale invitation access rules and server/library
+  scope before remote provisioning. Original code/seat/use checks retained.
+- [x] Membership group rules, onboarding and clearing matching-code reminder
+  saved in local transaction. Remote group enablement and other optional
+  post-join tasks isolated from committed redemption; safe audit step/user
+  IDs for failures and latest post-join issue on detail view.
+- [x] Seven additional regression cases cover API, waitlist, subset,
+  automation, stale access settings/library scope and post-commit failure.
+  Extend the existing approval test and add stored libraries to restricted
+  template fixtures.
+- [ ] CI, live provider and practical concurrency tests; full local RED/GREEN
+  unavailable.
+- Remaining limitations: no durable outbox/idempotency key for all remote
+  writes, ambiguous provider timeouts/failed cleanup and existing-linked
+  account rollback are not solved. Do not blindly retry provisioning or
+  delivery; post-join audit is diagnostic, not a durable retry queue.
+  Configuration can still change after reservation, and application decision
+  races and lock lease expiry require further review. No new dependencies
+  or schema changes.
+
 ## Next slices
 
-5. Invitation Engine: recovery, safe automation, idempotency, failure review.
 6. Verification: browser and actual providers, security audit, release.
 
 Separate full activity/audit timeline and invitation settings UI are not
