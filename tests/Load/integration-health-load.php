@@ -86,7 +86,8 @@ if (($argv[1] ?? '') === '--worker') {
 $workers = (int) ($argv[1] ?? 6);
 $rounds = (int) ($argv[2] ?? 20);
 if ($workers < 2 || $workers > 12 || $rounds < 1 || $rounds > 50) {
-    exit("Use 2–12 workers and 1–50 observations per worker.\n");
+    fwrite(STDERR, "Use 2–12 workers and 1–50 observations per worker.\n");
+    exit(2);
 }
 
 $dir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).'/clubarr-health-load-'.bin2hex(random_bytes(8));
@@ -102,6 +103,7 @@ try {
     $pdo->exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 15000');
     $pdo->exec('CREATE TABLE cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expiration INTEGER NOT NULL)');
     $pdo->exec('CREATE TABLE cache_locks (key TEXT PRIMARY KEY, owner TEXT NOT NULL, expiration INTEGER NOT NULL)');
+    $pdo->exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
     $pdo = null;
 
     for ($worker = 0; $worker < $workers; $worker++) {
