@@ -73,9 +73,16 @@ Base main e59e343; branch feature/integration-sdk. Owner approved implementation
 - [x] PluginIntegrations resolves current enabled extension registrations and encrypted configuration, hides all in recovery mode; PluginIntegrationConnection uses ServerHttp with bearer or X-Api-Key, shared retries/health/circuit state. Probe is transport-level GET only, not a proof of remote features.
 - [x] Plugin cards in the existing Control Center, no live requests during render; settings link and explicit throttled POST connection probe require both INTEGRATIONS and PLUGINS. No raw error or credential in new responses, plugin IDs visible only to authorized staff. Keep original media type enum and account/access rules.
 - [x] Seven regression tests authored first covering real plugin installation, shared transport, health, configuration, permissions, duplicates/path validation, disable/recovery and admin probe error redaction. Docs and manifest schema updated.
-- [ ] CI, browser/live-service checks and local RED/GREEN (Composer/vendor unavailable here). Initial CI #399: database and Docker jobs passed; Pint and Larastan failed. Follow-up simplifies overview formatting and moves runtime capability validation into a mixed-input helper; no intended behavior change. Fresh CI required.
+- [x] PR #43 CI [401](https://github.com/Lolles1911/Clubarr-next/actions/runs/47970323247) passed 6/6 after fixing Pint and Larastan; owner-approved merge ad60811.
+- [ ] Browser/live-service checks and local RED/GREEN (Composer/vendor unavailable here).
 
 Scope: third-party external API connections, not replacement media-server drivers or plugin-defined account provisioning. Trusted PHP runs with full application rights; registration permission is not a sandbox. Plugin authors choose the fixed read-only endpoint and are responsible for API-specific response semantics and for never retrying state-changing GETs. No new DB migration, dependency or mandatory service. No generic third-party webhook receiver. Plugin capabilities are declared metadata, not verified permissions.
+
+## Release correction
+
+- v0.40.0-beta was published from feature/member-navigation-settings at b02c71b, not main ad60811; Docker image workflow #44 succeeded but this tag does not contain the new SDK. Do not rewrite the tag.
+- The previous Docker build only labeled VERSION; Laravel config always returned 0.35.0-beta. On fix/docker-release-version the build stamps the normalized release tag outside /config and the shared container smoke test asserts the running cached app version matches the image label and survives restart. CI version is a deliberately distinct semantic tag. Non-release/source fallback is preserved. No new schema or dependency.
+- Owner approved correction and a new patch beta. CI pending. After merge publish v0.40.1-beta from verified main, wait for Docker publishing to succeed, then update Unraid without deleting /config. Live deployment has not been verified.
 
 ## Remaining work
 

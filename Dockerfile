@@ -65,6 +65,9 @@ WORKDIR /app
 # The code stays root's; Clubarr (php-fpm, queue, scheduler) may only write its storage.
 COPY --from=vendor /app /app
 COPY --from=frontend /app/public/build /app/public/build
+# Keep the release version in the image itself, outside the persistent /config.
+# Non-release builds (dev, main) keep the source version for plugin compatibility.
+RUN php -r '$version = ltrim($argv[1], "vV"); if (preg_match("/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/D", $version)) { if (file_put_contents("/app/.build-version", $version.PHP_EOL) === false) exit(1); }' "$VERSION"
 RUN chown -R clubarr:clubarr /app/storage /app/bootstrap/cache
 
 ENV APP_ENV=production \

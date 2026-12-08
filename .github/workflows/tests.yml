@@ -175,7 +175,7 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: clubarr-next:ci
-          build-args: VERSION=ci
+          build-args: VERSION=v9.8.7-beta
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

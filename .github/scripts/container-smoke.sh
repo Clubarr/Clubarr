@@ -52,6 +52,14 @@ docker stop -t 30 clubarr-old >/dev/null && docker rm clubarr-old >/dev/null
 
 docker run -d --name clubarr-new -p 8080:8080 -e APP_URL=http://localhost:8080 -v "$OLD_CONFIG:/config" "$IMAGE" >/dev/null
 wait_healthy clubarr-new
+# A release must expose its actual tag in Laravel, not just its OCI label.
+# CI uses a deliberately distinct semantic version to catch stale source defaults.
+image_version="$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$IMAGE")"
+if [[ "$image_version" =~ ^[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+    expected_version="$(printf '%s' "$image_version" | sed 's/^[vV]//')"
+    actual_version="$(artisan clubarr-new tinker --execute="echo config('clubarr.version');")"
+    [ "$actual_version" = "$expected_version" ] || fail "application version $actual_version does not match image version $expected_version"
+fi
 kept="$(artisan clubarr-new tinker --execute="echo App\Models\User::where('email', 'kept@example.com')->count();" | tr -dc '0-9')"
 [ "$kept" = "1" ] || fail "the member made with the released image is gone after the update ($kept)"
 backup_count() { inside "$1" 'n=0; for file in /config/backups/clubarr-before-update-*.sqlite; do if [ -f "$file" ]; then n=$((n + 1)); fi; done; echo "$n"'; }
@@ -93,6 +101,9 @@ echo "stopped in ${took}s with exit code $exit_code"
 echo "== 4. Start again"
 docker start clubarr-new >/dev/null
 wait_healthy clubarr-new
+if [[ "$image_version" =~ ^[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+    [ "$(artisan clubarr-new tinker --execute="echo config('clubarr.version');")" = "$expected_version" ] || fail "application version changed after restart"
+fi
 [ "$(backup_count clubarr-new)" = "$expected_backups" ] || fail "a restart without an update changed the backup count"
 
 echo "== 5. Fresh install with PUID 99 / PGID 100 (Unraid)"

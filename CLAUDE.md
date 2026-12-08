@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Release version fix: owner reported UI still showing 0.35.0-beta. Docker previously set only the OCI version label, not Laravel config. Release images now stamp /app/.build-version (not /config); CI compares booted config to a distinct build tag and checks it after restart. The published v0.40.0-beta tag targets feature/member-navigation-settings at b02c71b, not current main, so it lacks Integration Engine. Do not move the published tag; publish v0.40.1-beta from the verified main commit after green CI and verify the image build. No data reset needed.
+
 - Integration Engine slice 6: SDK 1 now permits namespaced external API adapters via Extensions::integration; both integrations/http manifest permissions required. Keep plugin config encrypted, probe fixed GET path and Control Center behind existing INTEGRATIONS + PLUGINS. Do not add arbitrary plugin media-server types to closed ServerType or grant access from plugin metadata. Read docs/plugins/integration-sdk.md and progress; full milestone verification remains outstanding.
 
 - Integration Engine slice 5: inbound webhooks for Seerr/Sonarr/Radarr are disabled until dedicated environment secrets are configured. Never trust an external event as a Clubarr state transition; Arr import signals only bring existing read checks forward. Keep polling, auth, payload bounds and replay limitations. Read docs/inbound-webhooks.md and integration-engine-progress.

@@ -4,7 +4,9 @@ return [
     // The club's local time zone (Docker/Unraid TZ), for times admins set such as a policy's allowed hours.
     'timezone' => env('TZ', 'UTC'),
 
-    'version' => '0.35.0-beta',
+    // Official release images stamp the normalized tag at build time.
+    // Source and non-release builds retain a semantic fallback for plugin compatibility.
+    'version' => is_file(__DIR__.'/../.build-version') ? trim((string) file_get_contents(__DIR__.'/../.build-version')) : '0.35.0-beta',
 
     // The GitHub repository releases come from (the update check reads its public releases list).
     'repository' => 'Lolles1911/Clubarr-next',
