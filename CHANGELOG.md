@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an Integration Control Center on the existing connections page with provider and per-server connection cards, sampled call duration, latest success/failure, stale observations, read-circuit state, capability lists and searchable status filters. Preserve existing settings and permissions; refresh does not contact remote services.
+
 - Standardize connection test results and adapter capability metadata across Plex, Jellyfin, Emby, Silo, Seerr, Sonarr, Radarr, Tracearr, Tautulli and Discord. Reuse existing authenticated probes, leave unknown versions unavailable, and preserve the existing admin forms and permissions.
 
 - Add an opt-in shared-cache circuit breaker for integration reads, with a single recovery probe, bounded exponential cooldown and HTTP Retry-After handling for rate limits. Local cooldowns are distinguishable from remote failures; writes and state-changing GET requests are never blocked by the read circuit.

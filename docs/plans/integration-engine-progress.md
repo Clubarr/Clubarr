@@ -32,15 +32,29 @@ Base main 9324c3b, branch feature/integration-contracts. Owner requested impleme
 - [x] Existing media server admin test and Discord bot test use the engine; preserve permissions, response fields, driver instances and existing settings save behavior. Global tests continue to use existing endpoint/authentication behavior. Missing or unknown global version is null. Tracearr and Silo do not invent versions. Discord bot test does not verify OAuth or role permissions.
 - [x] IntegrationProvider exposes stable adapter feature identifiers. Media features derive from existing driver interfaces, and other features reflect current adapters. This is capability metadata, not a grant of rights or evidence of remote support.
 - [x] Contract fixtures authored before implementation: successful read-only probe and credential rejection for every built-in provider (20 parameterized cases), optional media library count, capability differences, and missing version (3 additional cases). Existing feature tests remain the mutation and access-safety gate.
-- [ ] CI, live provider verification, local RED/GREEN (Composer/vendor unavailable here), and broader malformed response, redaction and concurrency contracts.
+- [x] PR #40 CI [387](https://github.com/Lolles1911/Clubarr-next/actions/runs/47966347565) passed 6/6; owner-approved merge f5e7b47.
+- [ ] Live provider verification, local RED/GREEN (Composer/vendor unavailable here), and broader malformed response, redaction and concurrency contracts.
 
 No changes to schema, dependencies, permissions, remote mutation APIs or resilience defaults. Provider-specific authentication formats retained (Tautulli requires query key). No production traffic sent. Existing adapters do not uniformly validate malformed success payloads, and this slice does not change those semantics.
+
+## Control Center (fourth slice)
+
+Base main f5e7b47; branch feature/integration-control-center. Owner approved implementation, not merge/release.
+
+- [x] Existing /admin/connections and /admin/integrations show one read-only inventory for all ten provider types (media rows require SERVERS as well as INTEGRATIONS). Configured media and per-server Arr connections have stable row IDs, separate ports and explicit disabled/unconfigured/unknown/healthy/stale/failing states.
+- [x] Use existing IntegrationHealth observations, normalized origin, last success/failure, last failure HTTP code and sampled logical HTTP duration measured by ServerHttp (including retries). No raw remote error text, keys, query strings or URL paths in the new diagnostic payload.
+- [x] Read-only circuit diagnostics expose disabled/closed/cooldown-or-recovery-lease/recovery-due/unknown, failure count and remaining seconds. No forced reset or bypass. Global Arr displays separate probe and API circuit snapshots.
+- [x] Existing admin PageHeader, Panel, StatusBadge and Notice; searchable and filterable cards, count filters, capability disclosures, refresh of cached status only, and links to existing settings/probe forms. Existing routes, permissions and form payloads retained.
+- [x] Six feature cases authored first: empty inventory/no network, port and stale/disabled distinction, per-server Arr, actual duration/cooldown, limited staff and member denial.
+- [ ] CI and real-browser checks; no local Laravel/Vue dependencies available here.
+
+Scope: this is cached diagnostic status, not uptime monitoring; healthy observations older than 15 minutes are marked stale. Health uses existing name+origin grouping, so separate paths or duplicate credentials can share health; circuits use the existing base-path identity. Plex cloud health is still in System Health; Discord bot/OAuth permissions are not inferred. Durations are sampled logical call times, not an RTT distribution. Latest failure time/code only, not a full historical timeline. Existing tests/links are the recovery workflow, not an automatic mutation or force-probe. No new schedule, dependency, DB migration or route.
 
 ## Remaining work
 
 - [ ] Consolidate Discord OAuth and remaining connection construction; existing Discord OAuth form POST and per-server Arr configuration remain separate. Existing media drivers are retained, not rewritten.
-- [ ] Provider-specific quotas, comprehensive failure classification, malformed response and mutation contract coverage; initial read circuit and all ten connection/auth fixtures implemented. Contracts CI pending.
+- [ ] Provider-specific quotas, comprehensive failure classification, malformed response and mutation contract coverage; initial read circuit and all ten connection/auth fixtures implemented. Contracts CI passed; broader coverage pending.
 - [ ] Inbound webhook contracts and polling fallback.
-- [ ] Admin diagnostics, plugin extensibility, real-service checks, audit and release.
+- [ ] Browser/production diagnostics verification, historical metrics if needed, plugin extensibility, real-service checks, audit and release.
 
 No schema/dependency change or new permissions. No live integrations contacted. No claim of production readiness or completed milestone.
