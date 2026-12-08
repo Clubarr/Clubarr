@@ -273,7 +273,7 @@ class AdminWorkflowsTest extends TestCase
         $workflow = $this->workflow($this->valid(), false);
         $operator = $this->staff(AdminRole::OPERATOR, 'quota-operator@example.com');
         $graph = $this->chain('trigger.manual', [], [['action.set_request_quota', ['limit' => 2, 'require_approval' => true]]]);
-        $this->as($operator)->put('/admin/workflows/'.$workflow->id, ['name' => $workflow->name, 'graph' => $graph])->assertForbidden();
+        $this->as($operator)->put('/admin/workflows/'.$workflow->id, ['name' => $workflow->name, 'graph' => $graph])->assertSessionHasErrors('graph');
         $this->assertSame(1, $workflow->fresh()->activeVersion->number);
     }
 }
