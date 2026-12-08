@@ -33,9 +33,9 @@ Phase 8 adds mixed provider coverage (measured zero vs failed, disabled and unsu
 
 - [x] Phases 1–7 merged: PRs #78–84; mobile fix #77 included. Phase 7 CI #838 passed all six jobs.
 - [x] Phase 8 PR #85 passed all six jobs in [CI #848](https://github.com/Lolles1911/Clubarr-next/actions/runs/48104436132) and merged with owner approval (3cf7a3b2daaf7c18c0e3e488d356d0904fa3d31e).
-- [ ] Exact main release commit passes all six CI jobs.
-- [ ] Owner approves v0.45.0-beta publication; confirm tag does not already exist. Never move a published tag.
-- [ ] Verify actual GitHub release, exact tag commit and successful Docker workflow with linux/amd64 and linux/arm64; verify versioned and beta image tags.
+- [x] Exact release commit 1fe16e351b8b926b936db5a06c140dc2a9a5c5d0 passed [main CI #850](https://github.com/Lolles1911/Clubarr-next/actions/runs/48108926618), 6/6.
+- [x] Owner approved publication; [v0.45.0-beta](https://github.com/Lolles1911/Clubarr-next/releases/tag/v0.45.0-beta) published 2026-12-08T16:46:26Z.
+- [ ] Release/tag commit and [release workflow #52](https://github.com/Lolles1911/Clubarr-next/actions/runs/48110095579) confirmed successful; architecture/image tags not independently inspected.
 - [ ] Record real-device, provider, workload and upgrade verification results separately; disclose pending practical tests if owner chooses an early beta.
 
 Known limitations: six registered section widgets, no drag-and-drop or separate device layouts; last successful preference save wins across tabs; hidden deferred data remains fetched; live collection work and server list scale with configured servers and sessions. Full analytics endpoint remains unchanged. No real provider, browser, workload or upgrade test has been performed in phase 8.
