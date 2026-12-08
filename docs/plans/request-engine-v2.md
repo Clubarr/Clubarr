@@ -1,0 +1,20 @@
+# Request Engine V2
+
+Eight owner-approved slices. Preserve the existing Requests, DirectRequests, MediaRequest, Seerr/Arr integration, webhook and playback verification systems; no parallel request engine. Preserve Plex, Jellyfin, Emby and Silo capabilities and distinctions between external request acceptance, import and authorized playback. Do not infer download or approval states that are not observed. Keep member Danish and English translation requirements.
+
+1. Request Control Center — all local requests, filters, counts and attention.
+2. Request Manager — request detail, known lifecycle events, retry eligibility, safe actions and audit.
+3. Discover V2 — improved catalogue and artwork, popular/upcoming only where source supports them.
+4. Request Builder — film/season/episode review, quota quote and duplicate/access checks.
+5. Download and import — provider-observed progress and verified playback, clear unavailable states.
+6. Policies — existing quota/access/group overrides and approval capabilities, avoid inventing provider approval.
+7. Engine hardening — idempotency, concurrency, retries, webhook validation and recovery.
+8. Verification and beta — role/compatibility/regression matrix and staged release.
+
+## Phase 1 — Request Control Center
+
+Base eb73987 (Media Server Engine V2 phase 8 merged, main CI #497 green). Branch feature/request-control-center-v2.
+
+- Extend existing /admin/request-queue and its permission, keep existing Arr issues/recheck/retry routes and navigation key. Local Clubarr media_requests, including wish submissions, all-time aggregate counts and bounded 25-row history with independent request_page pagination. Grouped status counts and SQL quota aggregates; no remote reads or write on page load. Existing Arr queue fetched on explicit load/destination choice.
+- Direct state from stored status only, Seerr rows (no arr_title_id) labelled sent, not approved/available; unknown direct state explicit. Available means Arr imported, ready_at means historical playback confirmation, not necessarily whole request or current access. Needs attention overlaps status counts and matches existing issue list (direct errors/expired/cancelled). Units/refunds are all-time member request costs excluding wishes, not remaining weekly quota. No raw errors, tokens, external account IDs, submission keys or emails in new projection. Member names require members.view; non-full staff do not see administrator identities. Settings/analytics links permission gated.
+- Search title, status/source/type/origin filters; global KPIs unaffected by filters; responsive cards/pipeline and existing issue tools retained. No new mutation endpoints, dependencies or migrations. Three feature cases and two SSR cases authored first; full local RED/GREEN unavailable, CI pending. Actual provider/browser and scale tests outstanding. Phase 2 request details.

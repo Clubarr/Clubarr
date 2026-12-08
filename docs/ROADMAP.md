@@ -151,7 +151,11 @@ One consistent way to talk to the outside world.
 
 ## Media Server Engine V2 — in progress
 
-[Plan and progress](plans/media-server-engine-v2.md). Eight owner-approved slices. Control Center V2 merged (#52, CI #452 6/6); individual dashboard merged (#53, CI #462 6/6); connection wizard merged (#54, CI #468 6/6); user management merged (#55, CI #474 6/6); library manager merged (#56, CI #478 6/6); live activity merged (#57, CI #482 6/6); server engine hardening merged (#58, CI #488 6/6); verification and release preparation in progress. Reuse existing health/activity/seat data and preserve Plex, Jellyfin, Emby and Silo contracts.
+[Plan and progress](plans/media-server-engine-v2.md). Eight owner-approved slices. Control Center V2 merged (#52, CI #452 6/6); individual dashboard merged (#53, CI #462 6/6); connection wizard merged (#54, CI #468 6/6); user management merged (#55, CI #474 6/6); library manager merged (#56, CI #478 6/6); live activity merged (#57, CI #482 6/6); server engine hardening merged (#58, CI #488 6/6); verification implementation merged (#59, CI #496 6/6; main CI #497 green). Reuse existing health/activity/seat data and preserve Plex, Jellyfin, Emby and Silo contracts.
+
+## Request Engine V2 — in progress
+
+[Plan and progress](plans/request-engine-v2.md). Eight owner-approved slices, starting with Request Control Center, then individual manager, Discover, builder, download/import, policies, engine hardening and verification. Reuse existing request and provider contracts.
 
 ## 10. Production Release
 
