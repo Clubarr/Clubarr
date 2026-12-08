@@ -184,6 +184,31 @@ class JoinTest extends TestCase
         $this->assertSame(0, User::members()->count());
     }
 
+    public function test_failed_cleanup_is_recorded_without_exposing_provider_response(): void
+    {
+        $other = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Other', 'url' => 'http://other.local', 'api_key' => 'other-key']);
+        [$invitation, $code] = $this->invitation();
+        $invitation->mediaServers()->attach($other->id);
+        Http::fake([
+            'jf.local/Users' => Http::response([]),
+            'jf.local/Users/New' => Http::response(['Id' => 'new1', 'Name' => 'anna']),
+            'jf.local/Users/new1/Policy' => Http::response(null, 204),
+            'jf.local/Users/new1' => fn (Request $request) => $request->method() === 'DELETE'
+                ? Http::response('private failure details', 500)
+                : Http::response(['Id' => 'new1', 'Policy' => []]),
+            'other.local/*' => Http::response('down', 500),
+        ]);
+
+        $this->join($code)->assertSessionHasErrors('invitation');
+        $this->assertSame(0, $invitation->fresh()->uses);
+        $this->assertSame(0, ServerAccount::count());
+        $this->assertSame(0, User::members()->count());
+        $failure = AuditLog::query()->where('action', 'invitation.rollback_incomplete')->sole();
+        $this->assertSame($this->jellyfin->id, $failure->meta['server_id']);
+        $this->assertSame('delete_failed', $failure->meta['reason']);
+        $this->assertStringNotContainsString('private failure details', json_encode($failure->meta));
+    }
+
     public function test_a_taken_user_name_is_a_form_error(): void
     {
         Http::fake(['jf.local/Users/New' => Http::response('User with name anna already exists', 400)]);

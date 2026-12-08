@@ -166,6 +166,22 @@ class ProgressTest extends TestCase
         $this->studio('/admin/invitations/'.$invite->id.'/details', 'AdminInvitation')->assertJsonPath('props.rows.0.state', 'Access inactive');
     }
 
+    public function test_pending_check_failure_is_reported_even_if_server_user_sync_succeeds(): void
+    {
+        $silo = MediaServer::create(['type' => ServerType::Silo, 'name' => 'Silo', 'url' => 'http://silo.local', 'api_key' => 'k']);
+        [$invitation] = $this->invitation($silo);
+        $bo = User::create(['name' => 'Bo', 'email' => 'bo@example.com', 'password' => 'Bo-pass-12345']);
+        ServerAccount::create(['user_id' => $bo->id, 'media_server_id' => $silo->id, 'invitation_id' => $invitation->id, 'status' => AccountStatus::Pending, 'claim_id' => 'c1', 'claim_url' => 'https://silo.local/claim/c1']);
+        Http::fake([
+            'silo.local/api/v2/admin/invitations*' => Http::response('private response', 500),
+            'silo.local/api/v2/admin/users*' => Http::response(['items' => []]),
+            'silo.local/*' => Http::response([]),
+        ]);
+
+        $this->assertSame(['Silo'], app(InvitationProgress::class)->check($invitation));
+        $this->assertSame(AccountStatus::Pending, ServerAccount::sole()->status);
+    }
+
     public function test_stuck_people_show_under_needs_you_and_can_be_reminded_and_checked(): void
     {
         Notification::fake();

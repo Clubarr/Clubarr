@@ -37,8 +37,17 @@ See [SECURITY.md](../SECURITY.md).
   alone gives no working links; with the key too, the open ones work, so keep
   backups and `/config` safe. "New link" replaces a code.
 - Using an invitation takes a use under a database lock, so two people can't
-  take the last one. If making a user on a server fails, everything made so
-  far is removed again and the use is given back.
+  take the last one. On failure, Clubarr attempts to remove newly created
+  remote users and returns the reserved use. Remote operations are not a
+  distributed database transaction: a timeout, failed deletion, a changed
+  existing linked account or an outstanding setup link can require manual
+  review. Known incomplete cleanup is recorded with server ID and a safe
+  reason category in the invitation audit/detail page. Do not retry blindly
+  or delete an existing account to compensate; withdraw the affected link if
+  needed until review is complete. A warning is historical, not a live check.
+- Application approval, renewal and decline lock the pending application
+  row; the approval and link insert commit together. Delivery occurs after
+  the decision; retry delivery of the existing valid link, not approval.
 
 ## Personal links (Import users)
 

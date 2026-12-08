@@ -57,7 +57,14 @@ jobs:
           npm audit --omit=dev --audit-level=high
 
       - name: Code style (Pint)
-        run: vendor/bin/pint --test
+        run: |
+          if vendor/bin/pint --test; then
+            exit 0
+          fi
+          # Show the exact formatter changes without weakening the CI gate.
+          vendor/bin/pint
+          git diff --no-ext-diff -- '*.php'
+          exit 1
 
       - name: Tests
         run: |

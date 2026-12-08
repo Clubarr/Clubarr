@@ -50,11 +50,12 @@ class AccessManager
                     // A user they already have: checked again, then given the invitation's libraries. Never deleted on undo.
                     $remote = $linked[$server->id];
                     app(ExistingUsers::class)->checkFree($server, $remote);
+                    // Record before any mutation so even a partial change is visible on rollback.
+                    $made[] = ['server' => $server, 'remote_id' => $remote->id, 'username' => $remote->username, 'status' => AccountStatus::Active, 'libraries' => $libraries, 'claim' => null, 'linked' => true];
                     $driver->enable($remote->id, $remote->username, $libraries);
                     if ($driver instanceof ChangesLibraries) {
                         $driver->setLibraries($remote->id, $libraries);
                     }
-                    $made[] = ['server' => $server, 'remote_id' => $remote->id, 'username' => $remote->username, 'status' => AccountStatus::Active, 'libraries' => $libraries, 'claim' => null, 'linked' => true];
                 } elseif ($driver instanceof CreatesUsers) {
                     if ($password === null) {
                         throw new MediaServerException(__('A password is needed for :server.', ['server' => $server->name]));
@@ -80,7 +81,7 @@ class AccessManager
                 }
             }
         } catch (Throwable $e) {
-            $this->undo($made);
+            $this->undo($made, $invitation);
 
             throw $e;
         }
@@ -89,18 +90,32 @@ class AccessManager
     }
 
     /** Removes users made by provision() when the rest failed. */
-    public function undo(array $made): void
+    public function undo(array $made, ?Invitation $invitation = null): void
     {
         foreach (array_reverse($made) as $row) {
-            if ($row['remote_id'] === null || ! empty($row['linked'])) {
-                continue; // a Silo link (nothing made yet), or a user they already had
+            if ($row['linked'] ?? false) {
+                $this->rollbackIssue($invitation, $row['server'], 'linked_account_review');
+
+                continue;
+            }
+            if ($row['remote_id'] === null) {
+                $this->rollbackIssue($invitation, $row['server'], $row['claim'] !== null ? 'claim_review' : 'remote_identity_unknown');
+
+                continue;
             }
             try {
                 $row['server']->driver()->delete($row['remote_id'], (string) $row['username']);
             } catch (Throwable $e) {
-                Log::warning('Clubarr: could not remove '.$row['server']->name.' user '.$row['remote_id'].' after a failed sign-up: '.$e->getMessage());
+                $this->rollbackIssue($invitation, $row['server'], 'delete_failed');
             }
         }
+    }
+
+    private function rollbackIssue(?Invitation $invitation, MediaServer $server, string $reason): void
+    {
+        $meta = ['server_id' => $server->id, 'reason' => $reason];
+        Audit::log('invitation.rollback_incomplete', $invitation, $meta);
+        Log::warning('Clubarr: invitation rollback requires manual review.', $meta + ['invitation' => $invitation?->id]);
     }
 
     /** Saves what provision() made as the member's server accounts. */
