@@ -93,10 +93,11 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 
 ## Integration health cleanup — IMP-022
 
-- Review branch `fix/integration-health-cleanup`. See [integration-health-progress.md](integration-health-progress.md) for policy, implementation, tests and limitations. CI and merge are pending.
+- Review branch `fix/integration-health-cleanup`. See [integration-health-progress.md](integration-health-progress.md) for policy, implementation, tests and limitations. Initial PR #35 CI run 47949700681 passed 3/6; one redundant list operation and unnecessary settings cache write identified and corrected. Fresh CI and merge are pending.
 - IntegrationHealth index TTL is refreshed on observation writes, including existing keys. Shared index lock serializes record, cleanup and manual forgetting; hourly `clubarr:prune-cache` removes expired index entries and obsolete recognized providers. Existing media-server lifecycle cleanup now handles unused per-server Arr connections and retains still-configured shared endpoints.
 - Global Seerr, Tracearr, Tautulli, Sonarr, Radarr and Discord changes clean old unused observations after settings are saved. Unrecognized temporary observations and Plex cloud probes expire normally; audit logs and server check history are untouched.
-- Admin System Health distinguishes last failure from last success; schema, permissions and existing manual forget action remain. Existing name/hostname key format is retained; distinct ports on a shared hostname are not separately identified.
+- Admin System Health distinguishes last failure from last success; permissions and schema 1 remain, with an additive endpoint field. Identity now includes scheme, hostname and effective port; default ports normalize, IPv6 works and host-only forget is permitted only for an unambiguous match. Old portless observations are hidden and pruned, not guessed; audit history remains. Different paths on the same origin remain grouped.
+- Owner requested practical load coverage: PHP 8.4 CI now gates on a real six-process, 120-endpoint shared SQLite database-cache test with concurrent prune/forget, exact status/index checks, throughput, p95 and integrity reporting. Execution results not yet verified; real Unraid workload and browser checks remain outstanding.
 - Next: IMP-023 account-level theme preference, then remaining member/admin consistency and original integration/production milestones.
 
 ## Resuming with any coding agent
