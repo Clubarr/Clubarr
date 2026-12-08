@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a two-step member Request Builder with missing-episode selection, exact review of quoted request units and projected remaining quota, explicit confirmation, and automatic review invalidation when the selection or context changes. Existing server-side checks and safe retry semantics remain authoritative.
+
 - Refresh member discovery with a featured title from the existing popular catalogue, responsive poster grid or row, film/series filters, explicit empty states and more accessible catalogue search. Preserve selected request destination and distinct catalogue identities.
 
 - Add an individual Request Manager page with recorded lifecycle evidence, requested/imported/playable episodes, quota and refunds, permission-gated recent request audit actions and existing safe retry scheduling. No live provider status is inferred.
