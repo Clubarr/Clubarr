@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expand the automation template library to twelve built-in templates with search, category filters, step previews, setup and approval hints, and permission-aware selection. Install as disabled drafts.
+
 - Add automation nodes for approved member request quota overrides, saved quota conditions and local request status conditions, with existing permission and dry-run safeguards.
 
 - Add eight existing audit-event triggers for invitations, membership extensions, requests and media server synchronization, grouped event selection and safer malformed-trigger validation.
