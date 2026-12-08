@@ -14,6 +14,7 @@ use App\Services\ExistingUsers;
 use App\Services\SiteSettings;
 use App\Services\UserImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -93,6 +94,9 @@ class ImportTest extends TestCase
 
     public function test_duplicate_remote_ids_are_rejected_before_import_or_cleanup(): void
     {
+        // Replace the default stub rather than append a second matching response.
+        Http::swap(new HttpFactory);
+        Http::preventStrayRequests();
         Http::fake(['jf.local/Users' => Http::response([
             ['Id' => 'u1', 'Name' => 'grandma', 'Policy' => []],
             ['Id' => 'u1', 'Name' => 'owner', 'Policy' => ['IsAdministrator' => true]],
