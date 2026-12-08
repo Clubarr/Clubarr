@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improve member Access Manager with explicit saved library scope, missing catalogue selections, provider-aware edit modes, review and confirmation of library changes, and disabled-server mutation protection.
+
 - Add an individual Member Dashboard V2 with membership and expiry summary, saved server account states, request quota and stream limit, section shortcuts and a read-only interface for staff without member management permission.
 
 - Add a responsive Member Control Center with saved membership lifecycle counts, seven-day expiration and missing active server filters. Preserve existing member directory actions and hide bulk management controls from read-only staff.

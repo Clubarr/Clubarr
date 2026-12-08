@@ -29,6 +29,13 @@ final class MemberServerSupport
         $accessDifference = $this->accessDifference($account, $check['state'] ?? null, $member);
         $canComplete = $pending && in_array($server->type, [ServerType::Silo, ServerType::Plex], true) && $server->is_enabled && $member->disabled_at === null && ! $member->hasAccessExpired();
         $parameters = [$member, $account];
+        $libraryEditMode = match (true) {
+            ! $server->is_enabled, $account->remote_id === null => 'unavailable',
+            $account->status !== AccountStatus::Active => 'saved',
+            $server->type->can(ChangesLibraries::class) => 'remote',
+            default => 'unavailable',
+        };
+        $catalogueIds = $server->libraries->pluck('external_id')->all();
 
         return [
             'id' => $account->id, 'name' => $server->name, 'type' => $server->type->label(), 'user' => $account->remote_username,
@@ -39,6 +46,10 @@ final class MemberServerSupport
             'remoteLibraries' => isset($check['all']) ? $this->libraryNames($account, $check['all'] ? null : $check['libraries']) : null,
             'savedLibraries' => ! $account->knowsLibraryAccess()
                 ? null : $this->libraryNames($account, $account->library_ids),
+            'libraryScope' => ! $account->knowsLibraryAccess() ? 'unknown' : ($account->library_ids === null ? 'all' : 'restricted'),
+            'catalogueCount' => count($catalogueIds),
+            'missingLibraryCount' => count(array_diff($account->library_ids ?? [], $catalogueIds)),
+            'libraryEditMode' => $libraryEditMode,
             'libraryDifference' => $libraryDifference,
             'accessDifference' => $accessDifference,
             'applyLibrariesUrl' => $server->is_enabled && $libraryDifference && $this->shouldEnable($account, $member)
@@ -58,7 +69,7 @@ final class MemberServerSupport
                 && in_array($state, ['silo_link_missing', 'silo_link_expired'], true)
                 ? route('filament.admin.studio.members.server-action', [...$parameters, 'replace-link']) : null,
             'inviteUrl' => $account->invitation_id === null ? null : route('filament.admin.studio.invitations.detail', $account->invitation_id).'#invitation-progress',
-            'saveUrl' => $account->remote_id !== null && ($account->status !== AccountStatus::Active || $server->type->can(ChangesLibraries::class))
+            'saveUrl' => $libraryEditMode !== 'unavailable'
                 ? route('filament.admin.studio.members.libraries', $parameters) : null,
             'removeUrl' => route('filament.admin.studio.members.unlink', $parameters),
             'all' => $account->library_ids === null, 'selected' => $account->library_ids ?? [],
