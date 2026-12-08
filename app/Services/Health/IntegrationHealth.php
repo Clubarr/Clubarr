@@ -21,14 +21,33 @@ final class IntegrationHealth
 
     private const PROVIDERS = ['tracearr', 'tautulli', 'seerr', 'sonarr', 'radarr'];
 
-    private static function host(string $base): string
+    /** @return array{host: string, endpoint: string}|null */
+    private static function address(string $base): ?array
     {
-        return (string) (parse_url($base, PHP_URL_HOST) ?: $base);
+        $parts = parse_url(trim($base));
+        if (! is_array($parts) || empty($parts['host'])) {
+            return null;
+        }
+        $scheme = strtolower($parts['scheme'] ?? '');
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+        $host = strtolower($parts['host']);
+        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+
+        return ['host' => $host, 'endpoint' => $scheme.'://'.$host.':'.$port];
     }
 
-    private static function key(string $name, string $host): string
+    private static function key(string $name, string $endpoint): string
     {
-        return 'clubarr:integration:'.substr(sha1(mb_strtolower($name).'|'.$host), 0, 16);
+        return 'clubarr:integration:v2:'.hash('sha256', mb_strtolower($name).'|'.$endpoint);
+    }
+
+    private static function keyForBase(string $name, string $base): ?string
+    {
+        $address = self::address($base);
+
+        return $address === null ? null : self::key($name, $address['endpoint']);
     }
 
     /** @return list<string> */
@@ -45,19 +64,22 @@ final class IntegrationHealth
         if ($keys === []) {
             Cache::forget(self::INDEX);
         } else {
-            Cache::put(self::INDEX, array_values($keys), now()->addDays(self::KEEP_DAYS));
+            Cache::put(self::INDEX, $keys, now()->addDays(self::KEEP_DAYS));
         }
     }
 
     public static function record(string $name, string $base, bool $ok, ?int $status = null, ?string $error = null): void
     {
         try {
-            $host = self::host($base);
-            $key = self::key($name, $host);
-            Cache::lock(self::INDEX.':lock', 30)->block(1, function () use ($name, $host, $key, $ok, $status, $error): void {
+            $address = self::address($base);
+            if ($address === null) {
+                return;
+            }
+            $key = self::key($name, $address['endpoint']);
+            Cache::lock(self::INDEX.':lock', 30)->block(1, function () use ($name, $address, $key, $ok, $status, $error): void {
                 $now = now()->getTimestamp();
                 $entry = Cache::get($key);
-                $entry = is_array($entry) ? $entry : ['name' => $name, 'host' => $host, 'last_success_at' => null, 'last_failure_at' => null, 'last_error' => null, 'last_status' => null, 'failing' => false];
+                $entry = is_array($entry) ? $entry : ['name' => $name] + $address + ['last_success_at' => null, 'last_failure_at' => null, 'last_error' => null, 'last_status' => null, 'failing' => false];
                 $index = self::index();
                 if ($ok) {
                     if (! ($entry['failing'] ?? false) && ($entry['last_success_at'] ?? 0) > $now - 60) {
@@ -89,7 +111,10 @@ final class IntegrationHealth
     public static function forget(string $name, string $base): void
     {
         try {
-            $key = self::key($name, self::host($base));
+            $key = self::keyForBase($name, $base);
+            if ($key === null) {
+                return;
+            }
             Cache::lock(self::INDEX.':lock', 30)->block(1, function () use ($key): void {
                 if (isset(self::configuredKeys()[$key])) {
                     return;
@@ -127,16 +152,22 @@ final class IntegrationHealth
     }
 
     /** Remove only a selected, observed service. A new call records its actual status again. */
-    public static function forgetObserved(string $name, string $host): bool
+    public static function forgetObserved(string $name, string $host, ?string $endpoint = null): bool
     {
-        return Cache::lock(self::INDEX.':lock', 30)->block(1, function () use ($name, $host): bool {
-            $key = self::key($name, $host);
-            $entry = Cache::get($key);
-            if (! is_array($entry) || ($entry['name'] ?? null) !== $name || ($entry['host'] ?? null) !== $host) {
-                return false;
+        return Cache::lock(self::INDEX.':lock', 30)->block(1, function () use ($name, $host, $endpoint): bool {
+            $matches = [];
+            foreach (self::index() as $key) {
+                $entry = Cache::get($key);
+                if (! is_array($entry) || ($entry['name'] ?? null) !== $name || ($entry['host'] ?? null) !== $host || ! isset($entry['endpoint'])) {
+                    continue;
+                }
+                if ($endpoint === null || $entry['endpoint'] === $endpoint) {
+                    $matches[] = $key;
+                }
             }
 
-            return self::remove($key);
+            // Old clients may omit the endpoint only when the host is unambiguous.
+            return count($matches) === 1 && self::remove($matches[0]);
         });
     }
 
@@ -153,22 +184,28 @@ final class IntegrationHealth
     {
         $settings = app(SiteSettings::class);
         $keys = [];
+        $add = static function (string $name, string $base) use (&$keys): void {
+            $key = self::keyForBase($name, $base);
+            if ($key !== null) {
+                $keys[$key] = true;
+            }
+        };
         foreach (self::PROVIDERS as $provider) {
             $url = (string) $settings->get($provider.'_url');
             if ($url !== '' && (string) $settings->get($provider.'_api_key') !== '') {
-                $keys[self::key($provider, self::host($url))] = true;
+                $add($provider, $url);
             }
         }
         if (filled($settings->get('discord_client_id')) && filled($settings->get('discord_client_secret')) && filled($settings->get('discord_bot_token'))) {
-            $keys[self::key('Discord', 'discord.com')] = true;
+            $add('Discord', 'https://discord.com');
         }
         foreach (MediaServer::query()->where('is_enabled', true)->get(['name', 'url', 'request_settings']) as $server) {
-            $keys[self::key($server->name, self::host($server->url))] = true;
+            $add($server->name, $server->url);
             foreach (['movie' => 'Radarr', 'tv' => 'Sonarr'] as $type => $name) {
                 $connection = $server->request_settings[$type] ?? [];
                 $url = (string) ($connection['url'] ?? '');
                 if ($url !== '' && ! empty($connection['key']) && ! empty($connection['profile']) && ! empty($connection['root'])) {
-                    $keys[self::key($name, self::host($url))] = true;
+                    $add($name, $url);
                 }
             }
         }
@@ -185,19 +222,32 @@ final class IntegrationHealth
     {
         try {
             return Cache::lock(self::INDEX.':lock', 30)->block(1, function (): int {
-                $configured = self::configuredKeys();
                 $index = self::index();
+                if ($index === []) {
+                    return 0;
+                }
+                $configured = null;
                 $kept = [];
                 foreach ($index as $key) {
                     $entry = Cache::get($key);
                     if (! is_array($entry)) {
                         continue;
                     }
-                    $name = mb_strtolower((string) ($entry['name'] ?? ''));
-                    if (in_array($name, [...self::PROVIDERS, 'discord'], true) && ! isset($configured[$key])) {
+                    // Old observations did not retain the port. Never guess which
+                    // endpoint they belonged to; fresh calls repopulate v2 entries.
+                    if (! isset($entry['endpoint'])) {
                         Cache::forget($key);
 
                         continue;
+                    }
+                    $name = mb_strtolower((string) ($entry['name'] ?? ''));
+                    if (in_array($name, [...self::PROVIDERS, 'discord'], true)) {
+                        $configured ??= self::configuredKeys();
+                        if (! isset($configured[$key])) {
+                            Cache::forget($key);
+
+                            continue;
+                        }
                     }
                     $kept[] = $key;
                 }
@@ -211,20 +261,20 @@ final class IntegrationHealth
         }
     }
 
-    /** @return list<array{name: string, host: string, status: string, last_success_at: ?int, last_failure_at: ?int, last_status: ?int, last_error: ?string}> */
+    /** @return list<array{name: string, host: string, endpoint: string, status: string, last_success_at: ?int, last_failure_at: ?int, last_status: ?int, last_error: ?string}> */
     public static function all(): array
     {
         $rows = [];
         foreach (self::index() as $key) {
             $entry = Cache::get($key);
-            if (! is_array($entry)) {
+            if (! is_array($entry) || ! isset($entry['endpoint'])) {
                 continue;
             }
             $failing = (bool) ($entry['failing'] ?? false);
             unset($entry['failing']);
             $rows[] = ['status' => $failing ? 'fail' : 'ok'] + $entry;
         }
-        usort($rows, fn ($a, $b) => [$a['status'] === 'ok', $a['name']] <=> [$b['status'] === 'ok', $b['name']]);
+        usort($rows, fn ($a, $b) => [$a['status'] === 'ok', $a['name'], $a['endpoint']] <=> [$b['status'] === 'ok', $b['name'], $b['endpoint']]);
 
         return $rows;
     }
