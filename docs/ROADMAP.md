@@ -167,7 +167,7 @@ One consistent way to talk to the outside world.
 
 ## Automation Engine V2 — in progress
 
-[Plan and progress](plans/automation-engine-v2.md). Eight phases; phase 1 Automation Control Center merged (#86, CI #865 6/6); phase 2 Visual Workflow Builder V2 merged (#87, CI #877 6/6); phase 3 Triggers & Events V2 merged (#88, CI #889 6/6); phase 4 Actions & Conditions V2 merged (#89, CI #905 6/6); phase 5 Automation Templates merged (#90, CI #916 6/6); phase 6 Execution & Monitoring V2 PR #91 CI #930 6/6, merge pending; phase 7 Engine Hardening implemented on stacked feature/automation-hardening-v2, CI pending. Target v0.46.0-beta. Reuse existing workflow engine, versioned graphs, permissions and Plex/Jellyfin/Emby/Silo capabilities. Next owner-approved sequential merges, then Verification & Beta.
+[Plan and progress](plans/automation-engine-v2.md). Eight phases; phase 1 Automation Control Center merged (#86, CI #865 6/6); phase 2 Visual Workflow Builder V2 merged (#87, CI #877 6/6); phase 3 Triggers & Events V2 merged (#88, CI #889 6/6); phase 4 Actions & Conditions V2 merged (#89, CI #905 6/6); phase 5 Automation Templates merged (#90, CI #916 6/6); phase 6 Execution & Monitoring V2 merged (#91, CI #930 6/6); phase 7 Engine Hardening PR #92 retargeted to main, CI #943 pending; phase 8 Verification & Beta regression tests and [staging/release checklist](plans/automation-v2-smoke-test.md) added on stacked feature/automation-verification-v2, CI pending. Target v0.46.0-beta. Reuse existing workflow engine, versioned graphs, permissions and Plex/Jellyfin/Emby/Silo capabilities. Next owner-approved sequential merges, exact main CI and separately approved beta 46 release; practical checks remain pending.
 
 ## 10. Production Release
 
