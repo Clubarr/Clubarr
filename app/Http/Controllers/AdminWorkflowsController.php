@@ -322,9 +322,12 @@ final class AdminWorkflowsController
         if (isset($run->context['sweep']) && $run->approved_at === null) {
             throw ValidationException::withMessages(['run' => __('This run was held for approval and never approved. Start the workflow again instead.')]);
         }
-        DB::transaction(function () use ($run) {
+        DB::transaction(function () use ($run): void {
+            if (WorkflowRun::query()->whereKey($run->id)->where('status', $run->status)
+                ->update(['status' => WorkflowRun::QUEUED, 'error' => null, 'finished_at' => null, 'resume_at' => null]) !== 1) {
+                throw ValidationException::withMessages(['run' => __('Only a failed or stopped run can be tried again.')]);
+            }
             $run->steps()->whereIn('status', [WorkflowRunStep::FAILED, WorkflowRunStep::RETRYING, 'running'])->update(['status' => WorkflowRunStep::RETRYING, 'attempt' => 0, 'next_attempt_at' => null, 'error' => null]);
-            $run->forceFill(['status' => WorkflowRun::QUEUED, 'error' => null, 'finished_at' => null, 'resume_at' => null])->save();
         });
         Audit::log('workflow.run_retried', $run->workflow, ['run' => $run->id]);
         RunWorkflow::dispatch($run->id)->afterCommit();
