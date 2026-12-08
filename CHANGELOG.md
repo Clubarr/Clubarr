@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Media Server Control Center V2 with responsive provider cards, health freshness, seat capacity including reserved waitlist seats, global summary and server-side filters. Reuse stored latency, sync heartbeat and permission-gated cached playback counts; never show missing activity as zero.
+
 - Serialize application approvals, renewals and declines with database transactions. Record incomplete invitation cleanup safely in admin details and report pending activation failures even if server user sync succeeds. Add invitation beta verification checklist.
 
 - Harden invitation creation and redemption: validate template readiness across API, automation, members, waiting list and applications; save approval state atomically and ignore stale decisions; refuse changed access scope before reserving. Keep local onboarding and group rules in the redemption transaction and record post-join failures separately instead of repeating account creation.

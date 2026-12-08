@@ -144,7 +144,8 @@ Base 4257e49, branch feature/invitation-v2-verification. Owner requested next ph
   decision write failure, failed remote cleanup and failed activation check.
 - [x] Document staged smoke test and release gates in
   [invitation-v2-smoke-test.md](invitation-v2-smoke-test.md).
-- [ ] PR CI 6/6 and merged main CI.
+- [x] PR #51 CI #446 passed 6/6 after exact Pint formatting corrections; merged fcb640f.
+- [ ] Verify merged main CI and published beta.
 - [ ] Browser/mobile and isolated live provider test; actual simultaneous
   submissions and forced provider failures. No credentials or live test
   environment available here. Local full RED/GREEN unavailable.
