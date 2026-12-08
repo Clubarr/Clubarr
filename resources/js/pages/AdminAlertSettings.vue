@@ -4,10 +4,10 @@ import AdminSettingFields from '../components/AdminSettingFields.vue';
 import AppShell from '../components/AppShell.vue';
 import { t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, events: Object, selected: Array, eventChannels: Object, channels: Array, saveUrl: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, events: Object, selected: Array, eventChannels: Object, repeatMinutes: Number, channels: Array, saveUrl: String });
 const page = usePage();
 const fields = props.channels.flatMap(channel => channel.fields);
-const form = useForm({ events: [...props.selected], eventChannels: Object.fromEntries(Object.keys(props.events).map(event => [event, [...(props.eventChannels?.[event] ?? props.channels.map(channel => channel.id))]])), test: false, ...Object.fromEntries(fields.map(field => [field.id, field.value])) });
+const form = useForm({ events: [...props.selected], eventChannels: Object.fromEntries(Object.keys(props.events).map(event => [event, [...(props.eventChannels?.[event] ?? props.channels.map(channel => channel.id))]])), repeatMinutes: props.repeatMinutes ?? 0, test: false, ...Object.fromEntries(fields.map(field => [field.id, field.value])) });
 
 function save(test) {
     form.test = test;
@@ -46,6 +46,11 @@ function remove(channel) {
                     </div>
                 </fieldset>
                 <p v-for="(error,key) in form.errors" v-show="key.startsWith('eventChannels')" :key="key" class="errors" role="alert">{{ error }}</p>
+                <label class="cx-field">{{ t('Identical alert cooldown (minutes)') }}
+                    <input v-model.number="form.repeatMinutes" type="number" min="0" max="60" required :disabled="form.processing">
+                    <small class="muted">{{ t('0 keeps existing behavior. Only identical audit alerts for the same subject and channel are suppressed.') }}</small>
+                    <small v-if="form.errors.repeatMinutes" class="errors">{{ form.errors.repeatMinutes }}</small>
+                </label>
                 <p v-if="form.errors.events" class="errors" role="alert">{{ form.errors.events }}</p>
             </section>
             <section v-for="channel in channels" :key="channel.id" class="surface section settings-form">
