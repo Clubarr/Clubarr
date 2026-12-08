@@ -15,6 +15,46 @@ final class Templates
         return array_map(fn (array $t) => ['name' => $t['name'], 'description' => $t['description']], self::definitions());
     }
 
+    /** Display-only catalogue metadata, never raw config or credentials.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function previews(Registry $registry): array
+    {
+        $rows = [];
+        foreach (self::definitions() as $key => $template) {
+            $graph = Graph::from($template['graph']);
+            $steps = [];
+            $approval = false;
+            $setup = [];
+            foreach ($graph->nodes as $node) {
+                $type = $registry->get($node['type']);
+                $steps[] = ['label' => $type->label(), 'kind' => $type->kind()];
+                $approval = $approval || ($type->destructive() && ($node['config']['require_approval'] ?? false));
+                foreach ($type->fields() as $field) {
+                    if (in_array($field['type'], ['server', 'group', 'template'], true) && ! filled($node['config'][$field['name']] ?? null)) {
+                        $setup[] = $field['label'];
+                    }
+                }
+            }
+            $rows[$key] = [
+                'name' => $template['name'],
+                'description' => $template['description'],
+                'category' => match ($key) {
+                    'server_down', 'nightly_sync', 'server_recovered', 'library_sync_review' => 'Media servers',
+                    'approve_group_requests', 'request_retry_alert', 'review_quota_after_refund' => 'Requests',
+                    'workflow_failed' => 'Automation',
+                    default => 'Membership',
+                },
+                'steps' => $steps,
+                'approval' => $approval,
+                'setup' => array_values(array_unique($setup)),
+            ];
+        }
+
+        return $rows;
+    }
+
     /** @return array{name: string, description: string, graph: array<string, mixed>}|null */
     public static function get(string $key): ?array
     {
@@ -69,6 +109,42 @@ final class Templates
                 'description' => 'Every night, sync a server and compare its users with Clubarr\'s.',
                 'graph' => self::chain(['trigger.schedule', ['every' => 'daily', 'time' => '03:30']], [
                     ['action.sync_server', ['server' => null]],
+                ]),
+            ],
+            'server_recovered' => [
+                'name' => 'Notify when a server recovers',
+                'description' => 'Alert administrators when a media server answers again.',
+                'graph' => self::chain(['trigger.event', ['event' => 'server.up']], [
+                    ['action.alert_admins', ['text' => '{server} is responding again.']],
+                ]),
+            ],
+            'library_sync_review' => [
+                'name' => 'Review a held library sync',
+                'description' => 'Alert administrators when a media server library sync is held for safety.',
+                'graph' => self::chain(['trigger.event', ['event' => 'server.library_sync_held']], [
+                    ['action.alert_admins', ['text' => 'Library sync held on {server}. Review the server before retrying.']],
+                ]),
+            ],
+            'request_retry_alert' => [
+                'name' => 'Review scheduled request retries',
+                'description' => 'Alert administrators when a direct request retry is scheduled.',
+                'graph' => self::chain(['trigger.event', ['event' => 'request.retry_scheduled']], [
+                    ['action.alert_admins', ['text' => 'A request retry was scheduled for {name}. Review the request queue.']],
+                ]),
+            ],
+            'review_quota_after_refund' => [
+                'name' => 'Review exhausted quota after refund',
+                'description' => 'If quota remains exhausted after a refund, request approval to set a fixed quota of 5. Adjust the value before enabling.',
+                'graph' => self::chain(['trigger.event', ['event' => 'request.quota_returned']], [
+                    ['condition.request_quota', ['check' => 'exhausted']],
+                    ['action.set_request_quota', ['limit' => 5, 'require_approval' => true]],
+                ]),
+            ],
+            'extension_declined_notice' => [
+                'name' => 'Review declined membership extension',
+                'description' => 'Alert administrators when a membership extension is declined.',
+                'graph' => self::chain(['trigger.event', ['event' => 'extension.declined']], [
+                    ['action.alert_admins', ['text' => 'A membership extension for {name} was declined.']],
                 ]),
             ],
             'approve_group_requests' => [
