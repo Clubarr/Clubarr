@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Download, FlaskConical, History, ListChecks, Mouse, PanelLeft, PanelRight, Power, RotateCcw, Save, Trash2, TriangleAlert, Upload, Workflow } from 'lucide-vue-next';
+import { ArrowLeft, Download, FlaskConical, History, ListChecks, Mouse, PanelLeft, PanelRight, Power, Redo2, RotateCcw, Save, Undo2, Trash2, TriangleAlert, Upload, Workflow } from 'lucide-vue-next';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -14,6 +14,7 @@ import TestDialog from '../components/automation/TestDialog.vue';
 import { dateTime, relative } from '../support/format.js';
 import { triggerLabel } from '../support/automation.js';
 import { t, tc } from '../support/i18n.js';
+import { editorHistory, tidyGraph } from '../support/workflowEditor.js';
 import { addBelow, addNode, connect, entryOf, hasDestructive, hasTrigger, MAX_NODES, moveNode, removeEdge, removeNode, setConfig } from '../support/workflowGraph.js';
 
 // Vue Flow is heavy and only this page needs it, so it loads as its own chunk.
@@ -33,10 +34,45 @@ const selectedEdge = ref(null);
 const snapshot = () => JSON.stringify({ name: name.value, description: description.value, graph: graph.value });
 const saved = ref(snapshot());
 const dirty = computed(() => snapshot() !== saved.value);
+const history = editorHistory(30);
+const canUndo = ref(false);
+const canRedo = ref(false);
+const arrangeRevision = ref(0);
+let applyingHistory = false;
+function updateHistoryButtons() {
+    canUndo.value = history.canUndo;
+    canRedo.value = history.canRedo;
+}
+watch(graph, (next, previous) => {
+    if (!applyingHistory && JSON.stringify(next) !== JSON.stringify(previous)) {
+        history.record(previous);
+        updateHistoryButtons();
+    }
+}, { flush: 'sync' });
+function replaceGraph(next) {
+    applyingHistory = true;
+    try { graph.value = next; } finally { applyingHistory = false; }
+    if (!graph.value.nodes.some(n => n.id === selected.value)) selected.value = null;
+    if (!graph.value.edges.some(e => e.id === selectedEdge.value)) selectedEdge.value = null;
+    updateHistoryButtons();
+}
+function undo() {
+    const next = history.undo(graph.value);
+    if (next) replaceGraph(next);
+}
+function redo() {
+    const next = history.redo(graph.value);
+    if (next) replaceGraph(next);
+}
+function arrange() {
+    graph.value = tidyGraph(graph.value, props.catalogue);
+    arrangeRevision.value++;
+}
 
 // The server's graph replaces ours when it changes (a restore, a save), not when only the on/off state does.
 watch(() => props.workflow.version + JSON.stringify(props.workflow.graph), () => {
-    graph.value = clone(props.workflow.graph);
+    history.clear();
+    replaceGraph(clone(props.workflow.graph));
     name.value = props.workflow.name;
     description.value = props.workflow.description ?? '';
     errors.value = clone(props.workflow.errors ?? {});
@@ -51,27 +87,41 @@ const titleOf = n => { const e = entryOf(props.catalogue, n.type); return `${gra
 
 // Validation on the server, a moment after the last change.
 const checking = ref(false);
+const validationUnavailable = ref(false);
 let timer;
 let pending;
+let validationRevision = 0;
 watch(graph, () => {
     clearTimeout(timer);
+    pending?.abort();
+    pending = null;
+    const revision = ++validationRevision;
+    checking.value = true;
+    validationUnavailable.value = false;
     timer = setTimeout(async () => {
-        pending?.abort();
         const request = pending = new AbortController();
-        checking.value = true;
+        const timeout = setTimeout(() => request.abort(), 15000);
         try {
             const response = await fetch(props.urls.validate, {
-                method: 'POST', signal: request.signal,
+                method: 'POST', signal: request.signal, credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': page.props.csrfToken },
                 body: JSON.stringify({ graph: graph.value }),
             });
-            if (response.ok) errors.value = (await response.json()).errors ?? {};
-        } catch { /* keep the last answer; a newer check replaced this one, or offline */ } finally {
-            if (pending === request) checking.value = false;
+            if (!response.ok || response.redirected) throw new Error('Validation unavailable');
+            const result = await response.json();
+            if (!result.errors || typeof result.errors !== 'object') throw new Error('Invalid validation response');
+            if (revision !== validationRevision) return;
+            if (request.signal.aborted) throw new Error('Validation timed out');
+            errors.value = result.errors;
+        } catch {
+            if (revision === validationRevision) validationUnavailable.value = true;
+        } finally {
+            clearTimeout(timeout);
+            if (revision === validationRevision) checking.value = false;
         }
     }, 500);
-}, { deep: true });
-onBeforeUnmount(() => { clearTimeout(timer); pending?.abort(); });
+}, { deep: true, flush: 'sync' });
+onBeforeUnmount(() => { validationRevision++; clearTimeout(timer); pending?.abort(); });
 
 const problems = computed(() => Object.entries(errors.value).flatMap(([id, list]) => (list ?? []).map(message => ({ id, message }))));
 const nodeErrors = id => errors.value[id] ?? [];
@@ -205,12 +255,19 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
                 <div class="wb-middle">
                     <div class="wb-tools">
                         <button type="button" class="cx-btn wb-narrow-only" :aria-expanded="drawer === 'palette'" aria-controls="wb-palette" @click="drawer = drawer === 'palette' ? null : 'palette'"><PanelLeft :size="15" />{{ t('Steps') }}</button>
-                        <span class="cx-hint wb-count">{{ tc(':count step|:count steps', graph.nodes.length) }}<template v-if="checking"> · {{ t('Checking…') }}</template><template v-else-if="problems.length"> · {{ tc(':count problem|:count problems', problems.length) }}</template></span>
+                        <span class="cx-hint wb-count" role="status">{{ tc(':count step|:count steps', graph.nodes.length) }}<template v-if="checking"> · {{ t('Checking…') }}</template><template v-else-if="validationUnavailable"> · {{ t('Validation unavailable') }}</template><template v-else-if="problems.length"> · {{ tc(':count problem|:count problems', problems.length) }}</template></span>
+                        <button type="button" class="cx-btn" :disabled="!canUndo || saving" @click="undo"><Undo2 :size="15" aria-hidden="true" />{{ t('Undo') }}</button>
+                        <button type="button" class="cx-btn" :disabled="!canRedo || saving" @click="redo"><Redo2 :size="15" aria-hidden="true" />{{ t('Redo') }}</button>
+                        <button type="button" class="cx-btn" :disabled="!graph.nodes.length || saving" @click="arrange">{{ t('Arrange steps') }}</button>
+                        <select class="wb-step-picker" :value="selected ?? ''" :aria-label="t('Select step')" @change="pick($event.target.value || null)">
+                            <option value="">{{ t('Select step') }}</option>
+                            <option v-for="step in graph.nodes" :key="step.id" :value="step.id">{{ titleOf(step) }}</option>
+                        </select>
                         <button type="button" class="cx-btn" :disabled="!selected && !selectedEdge" @click="removeSelected"><Trash2 :size="15" />{{ selectedEdge ? t('Delete connection') : t('Delete step') }}</button>
                         <button type="button" class="cx-btn wb-narrow-only" :disabled="!node" :aria-expanded="drawer === 'config'" aria-controls="wb-config" @click="drawer = drawer === 'config' ? null : 'config'"><PanelRight :size="15" />{{ t('Settings') }}</button>
                     </div>
                     <div class="wb-stage">
-                        <WorkflowCanvas :graph="graph" :catalogue="catalogue" :options="options" :errors="errors" :selected="selected" :selected-edge="selectedEdge"
+                        <WorkflowCanvas :arrange-revision="arrangeRevision" :graph="graph" :catalogue="catalogue" :options="options" :errors="errors" :selected="selected" :selected-edge="selectedEdge"
                             @select="pick" @select-edge="id => { selectedEdge = id; selected = null; }" @move="(id, p) => graph = moveNode(graph, id, p)" @connect="wire" @drop="dropped"
                             @remove-nodes="dropNodes" @remove-edges="dropEdges" />
                         <div v-if="!graph.nodes.length" class="wb-empty"><EmptyState :icon="Mouse" :title="t('Start with a trigger')" :text="t('Drag a trigger from the left onto the canvas, or press its Add button.')" /></div>
@@ -232,7 +289,9 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
                     </button>
                 </div>
                 <div v-show="tab === 'problems'" id="wb-panel-problems" role="tabpanel" aria-labelledby="wb-tab-problems" class="wb-pane">
-                    <ul v-if="problems.length" class="wb-list">
+                    <p v-if="checking" class="cx-hint" role="status">{{ t('Checking…') }}</p>
+                    <p v-else-if="validationUnavailable" class="cx-hint" role="status">{{ t('Validation unavailable. Save checks the graph on the server.') }}</p>
+                    <ul v-else-if="problems.length" class="wb-list">
                         <li v-for="(p, i) in problems" :key="i">
                             <TriangleAlert :size="15" class="wb-fail" aria-hidden="true" />
                             <span>{{ p.message }}</span>
@@ -302,6 +361,9 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
 .wb-middle { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
 .wb-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem .75rem; border-bottom: 1px solid var(--cx-line); }
 .wb-count { margin-right: auto; }
+.wb-step-picker { min-height: 2.75rem; min-width: 0; max-width: min(100%, 16rem); }
+.wb-tools { background: var(--cx-surface); }
+.wb-stage { background: var(--cx-surface-2); }
 .wb-stage { position: relative; min-height: 0; }
 .wb-stage > .wb-canvas { height: 100%; }
 .wb-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
