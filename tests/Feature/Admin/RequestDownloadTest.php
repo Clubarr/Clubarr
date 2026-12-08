@@ -77,6 +77,7 @@ class RequestDownloadTest extends TestCase
         $server->update(['is_enabled' => false]);
         $this->getJson($url)->assertNotFound();
     }
+
     public function test_invalid_configured_arr_address_is_a_safe_unavailable_response(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
