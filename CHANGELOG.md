@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Upgrade existing Live Activity with server-scoped dashboard links and KPIs, shared snapshot freshness, explicit unavailable/historical states, client/state/search filters, identified viewers and bandwidth coverage. Hide raw collection errors and stop treating old or unreported observations as current.
+
 - Add a dedicated Library Manager with searchable stored library catalogue, account and invitation scope references, missing-selection warnings and a confirmed library-only sync with its own heartbeat. Preserve existing permission editors and provider capabilities.
 
 - Add server-specific user management with linked account search, state filters, permission-aware account links and a review-first remote import flow. Surface scan failures, reject stale selections, and prevent automatic import into administrator accounts or duplicate same-server memberships.

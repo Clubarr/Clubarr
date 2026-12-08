@@ -261,6 +261,36 @@ class InsightsTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'member.history_forgotten', 'subject_id' => $bob->id]);
     }
 
+    public function test_live_snapshot_distinguishes_unavailable_servers_and_does_not_expose_raw_errors(): void
+    {
+        $silo = MediaServer::create(['name' => 'Silo', 'type' => ServerType::Silo, 'url' => 'http://silo.local', 'api_key' => 'private-token', 'is_enabled' => true]);
+        $disabled = MediaServer::create(['name' => 'Disabled', 'type' => ServerType::Plex, 'url' => 'http://plex.local', 'api_key' => 'private-token', 'is_enabled' => false]);
+        Cache::put(ActivityCollector::LIVE, [
+            'at' => now()->toIso8601String(),
+            'servers' => [
+                $this->server->id => ['state' => 'ok', 'streams' => 0, 'error' => 'secret-diagnostic'],
+                $disabled->id => ['state' => 'ok', 'streams' => 4],
+            ],
+            'sessions' => [],
+        ]);
+        $this->as($this->admin);
+        $response = $this->getJson('/admin/analytics/live/data')->assertOk()->assertHeader('Cache-Control')->assertDontSee('secret-diagnostic')->assertDontSee('private-token');
+        $servers = collect($response->json('servers'))->keyBy('id');
+        $this->assertSame('ok', $servers[$this->server->id]['state']);
+        $this->assertSame(0, $servers[$this->server->id]['streams']);
+        $this->assertSame('unsupported', $servers[$silo->id]['state']);
+        $this->assertNull($servers[$silo->id]['streams']);
+        $this->assertSame('disabled', $servers[$disabled->id]['state']);
+        $this->assertNull($servers[$disabled->id]['streams']);
+        $this->studio('/admin/analytics/live?server='.$silo->id, 'AdminLiveActivity')->assertJsonPath('props.initialServer', (string) $silo->id);
+
+        $this->travel(15)->minutes();
+        $servers = collect($this->getJson('/admin/analytics/live/data')->assertOk()->json('servers'))->keyBy('id');
+        $this->assertSame('stale', $servers[$this->server->id]['state']);
+        $this->assertNull($servers[$this->server->id]['streams']);
+        Http::assertNothingSent();
+    }
+
     public function test_the_live_page_reads_only_the_collected_picture_and_posters_are_raster_only(): void
     {
         Cache::put(ActivityCollector::LIVE, ['at' => now()->toIso8601String(), 'servers' => [], 'sessions' => [[
