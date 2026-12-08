@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh the recipient invitation and member onboarding experience with mobile server cards, actual guide progress, clearer account setup, and current server readiness counts. Do not mark disabled servers or expired memberships ready or show unavailable onboarding setup/watch links.
+
 - Add Invitation Templates V2 with dedicated template library, readiness warnings, access summary, quick reuse, duplicate draft and bulk actions. Prevent admin direct/bulk creation from templates with missing libraries, disabled or absent servers.
 
 - Add Invitation Builder V2: quick creation from saved templates, four-step guided setup, link and member access presets, restricted-library validation, explicit recipient draft and complete access review. Preserve existing create endpoint, link sharing and redemption.

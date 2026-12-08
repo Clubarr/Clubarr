@@ -1,14 +1,16 @@
 <script setup>
 import { useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, ArrowRight } from 'lucide-vue-next';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { ArrowLeft, ArrowRight, Server, Ticket, ShieldCheck } from 'lucide-vue-next';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import MxNotice from '../components/member/MxNotice.vue';
+import MxJoinProgress from '../components/member/MxJoinProgress.vue';
 import PublicShell from '../components/PublicShell.vue';
 import { t, tc } from '../support/i18n.js';
 
 const props = defineProps({ invitation: Object, posters: Array, problem: String, waitlistUrl: String, renewUrl: String, codeUrl: String, loginUrl: String });
 const page = usePage();
-const cover = ref(0);
+const cover = ref(props.invitation && !props.invitation.confirmOwn && (props.invitation.plex?.pending || props.invitation.plex?.name) ? props.invitation.guides.length + 1 : 0);
+const stageHeading = ref(null);
 const enter = useForm({ code: '' });
 const renew = useForm({ name: '', email: '', message: '' });
 const adminChoice = useForm({});
@@ -24,8 +26,22 @@ const guide = computed(() => props.invitation?.guides[cover.value - 1]);
 const needsUsername = computed(() => props.invitation.needsUsername > (form.existing ? props.invitation.linkable.length : 0));
 const needsPassword = computed(() => !props.invitation.member || needsUsername.value);
 
+async function goTo(index) {
+    if (form.processing) return;
+    cover.value = Math.max(0, Math.min(index, final.value));
+    await nextTick();
+    stageHeading.value?.focus();
+}
+
 function send() {
-    form.post(props.invitation.storeUrl, { onError: () => form.reset('password', 'password_confirmation', 'existing_password') });
+    if (form.processing) return;
+    form.post(props.invitation.storeUrl, {
+        onError: async () => {
+            form.reset('password', 'password_confirmation', 'existing_password');
+            await nextTick();
+            stageHeading.value?.focus();
+        },
+    });
 }
 
 function requestNew() {
@@ -149,30 +165,40 @@ onUnmounted(stopPlex);
                 <p>{{ t('Access will be added to :name (:email).', { name: invitation.member.name, email: invitation.member.email }) }}</p>
                 <button class="mx-btn mx-btn-small" :disabled="adminChoice.processing" @click="adminChoice.post(invitation.signOutUrl)">{{ t('Sign out and join as someone new') }}</button>
             </div>
+            <MxJoinProgress :current="cover" :guide-count="invitation.guides.length" />
             <template v-if="cover === 0">
-                <h2>{{ t('Server access') }}</h2>
-                <ul class="mx-list">
-                    <li v-for="(server, index) in invitation.servers" :key="index"><span class="mx-list-main"><strong>{{ server.name }}</strong></span><span class="mx-status is-off">{{ server.type }}</span></li>
+                <div class="join-intro">
+                    <Ticket :size="30" aria-hidden="true" />
+                    <div><h2 ref="stageHeading" tabindex="-1">{{ t('Server access') }}</h2><p class="mx-muted">{{ t('Review the servers included in your invitation.') }}</p></div>
+                </div>
+                <ul class="join-server-grid">
+                    <li v-for="(server, index) in invitation.servers" :key="index"><Server :size="21" aria-hidden="true" /><div><strong>{{ server.name }}</strong><p class="mx-muted mx-small">{{ server.type }}</p></div></li>
                 </ul>
+                <div class="join-access-facts">
                 <p v-if="invitation.days">{{ tc('{1} Access for one day.|[2,*] Access for :count days.', invitation.days) }}</p>
                 <p v-if="invitation.expires">{{ t('Use the invitation by :date.', { date: invitation.expires }) }}</p>
+                <p v-if="!invitation.days">{{ t('No fixed membership end date.') }}</p>
+                </div>
                 <p v-if="invitation.from" class="mx-muted">{{ t('Invited by :name', { name: invitation.from }) }}</p>
                 <p v-if="invitation.greeting" class="join-text">{{ invitation.greeting }}</p>
                 <p v-if="invitation.welcome" class="join-text">{{ invitation.welcome }}</p>
+                <div class="join-next"><ShieldCheck :size="20" aria-hidden="true" /><p>{{ t('Next, set up your account. Some servers need an additional activation step after joining.') }}</p></div>
                 <ul v-if="posters?.length" class="join-posters" :aria-label="t('Recently added')">
                     <li v-for="poster in posters" :key="poster.key"><img :src="`/join-posters/${poster.key}`" :alt="poster.title" loading="lazy"></li>
                 </ul>
             </template>
             <template v-else-if="guide">
-                <h2>{{ guide.title }}</h2>
+                <h2 ref="stageHeading" tabindex="-1">{{ guide.title }}</h2>
                 <p v-if="guide.server" class="mx-muted">{{ guide.server }}</p>
                 <div v-html="guide.html"></div>
                 <a v-if="guide.buttonUrl && guide.buttonLabel" :href="guide.buttonUrl" class="mx-btn" target="_blank" rel="noopener noreferrer">{{ guide.buttonLabel }}</a>
             </template>
             <form v-else class="mx-form" @submit.prevent="send">
-                <h2>{{ t('Your account') }}</h2>
+                <h2 ref="stageHeading" tabindex="-1">{{ t('Your account') }}</h2>
+                <p class="mx-muted">{{ t('Your account details are used to set up access to the selected servers.') }}</p>
                 <fieldset v-if="invitation.plex" class="join-group">
                     <legend>{{ t('Plex') }}</legend>
+                    <p class="mx-muted mx-small">{{ t('Use your own Plex account to accept server access.') }}</p>
                     <div aria-live="polite">
                         <MxNotice v-if="plexName" tone="ok">{{ t('Signed in with Plex as :name.', { name: plexName }) }}</MxNotice>
                         <p v-else-if="plexWaiting">{{ t('Approve Clubarr in the Plex window.') }}</p>
@@ -205,21 +231,22 @@ onUnmounted(stopPlex);
                 <template v-if="form.existing">
                     <div class="mx-field">
                         <label for="join-existing-user">{{ t('Existing username') }}</label>
-                        <input id="join-existing-user" v-model.trim="form.existing_username" class="mx-input" maxlength="100" required>
+                        <input id="join-existing-user" v-model.trim="form.existing_username" class="mx-input" maxlength="100" autocomplete="username" required>
                     </div>
                     <div class="mx-field">
                         <label for="join-existing-password">{{ t('Existing password') }}</label>
-                        <input id="join-existing-password" v-model="form.existing_password" class="mx-input" maxlength="200" type="password" required>
+                        <input id="join-existing-password" v-model="form.existing_password" class="mx-input" maxlength="200" type="password" autocomplete="current-password" required>
                     </div>
                 </template>
                 <div v-if="needsUsername" class="mx-field">
                     <label for="join-username">{{ t('Username for watching') }}</label>
-                    <input id="join-username" v-model.trim="form.username" class="mx-input" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._\-]+">
+                    <input id="join-username" v-model.trim="form.username" class="mx-input" required minlength="3" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9._\-]+">
                 </div>
                 <template v-if="needsPassword">
                     <div class="mx-field">
                         <label for="join-password">{{ t('Password') }}</label>
-                        <input id="join-password" v-model="form.password" class="mx-input" type="password" minlength="10" autocomplete="new-password" required>
+                        <input id="join-password" v-model="form.password" class="mx-input" type="password" minlength="10" autocomplete="new-password" aria-describedby="join-password-hint" required>
+                        <p id="join-password-hint" class="mx-hint">{{ t('Use at least 10 characters, including letters and numbers.') }}</p>
                     </div>
                     <div class="mx-field">
                         <label for="join-password-confirmation">{{ t('Confirm password') }}</label>
@@ -231,14 +258,14 @@ onUnmounted(stopPlex);
                     <label class="mx-check"><input v-model="form.newsletter" type="checkbox"> <span>{{ t('Send me the newsletter') }}</span></label>
                 </fieldset>
                 <ul v-if="form.hasErrors" class="mx-error join-errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
-                <div class="mx-actions">
-                    <button type="button" class="mx-btn" @click="cover--"><ArrowLeft :size="18" aria-hidden="true" /> {{ t('Back') }}</button>
-                    <button class="mx-btn mx-btn-primary" :disabled="form.processing">{{ invitation.member ? t('Add to my account') : t('Create my account') }}</button>
+                <div class="mx-actions join-navigation">
+                    <button type="button" class="mx-btn" :disabled="form.processing" @click="goTo(cover - 1)"><ArrowLeft :size="18" aria-hidden="true" /> {{ t('Back') }}</button>
+                    <button class="mx-btn mx-btn-primary" :disabled="form.processing" :aria-busy="form.processing">{{ form.processing ? t('Setting up your account…') : invitation.member ? t('Add to my account') : t('Create my account') }}</button>
                 </div>
             </form>
-            <div v-if="cover < final" class="mx-actions">
-                <button v-if="cover > 0" class="mx-btn" @click="cover--"><ArrowLeft :size="18" aria-hidden="true" /> {{ t('Back') }}</button>
-                <button class="mx-btn mx-btn-primary" @click="cover++">{{ t('Continue') }} <ArrowRight :size="18" aria-hidden="true" /></button>
+            <div v-if="cover < final" class="mx-actions join-navigation">
+                <button v-if="cover > 0" class="mx-btn" @click="goTo(cover - 1)"><ArrowLeft :size="18" aria-hidden="true" /> {{ t('Back') }}</button>
+                <button class="mx-btn mx-btn-primary" @click="goTo(cover + 1)">{{ t('Continue') }} <ArrowRight :size="18" aria-hidden="true" /></button>
             </div>
             <p v-if="!invitation.member" class="mx-muted">{{ t('Already a member?') }} <a class="mx-link" :href="loginUrl">{{ t('Sign in') }}</a>{{ t(', then reopen this invitation.') }}</p>
         </template>
@@ -252,4 +279,20 @@ onUnmounted(stopPlex);
 .join-posters img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mx-radius-sm); }
 .join-group { display: grid; gap: .6rem; }
 .join-errors { margin: 0; padding-left: 1.1rem; }
+.join-intro { display: flex; gap: .85rem; align-items: center; min-width: 0; padding: .9rem; background: var(--mx-raised); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
+.join-intro svg, .join-next svg, .join-server-grid svg { flex-shrink: 0; color: var(--mx-accent-text); }
+.join-intro > div { min-width: 0; }
+.join-server-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .55rem; list-style: none; padding: 0; margin: 0; }
+.join-server-grid li { display: flex; gap: .6rem; align-items: center; padding: .75rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); min-width: 0; overflow-wrap: anywhere; }
+.join-server-grid li > div { min-width: 0; }
+.join-access-facts { display: grid; gap: .3rem; padding: .7rem; border-left: 3px solid var(--mx-accent); overflow-wrap: anywhere; }
+.join-next { display: flex; align-items: flex-start; gap: .6rem; padding: .8rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
+.join-navigation { flex-wrap: wrap; }
+.join-navigation button { min-height: 2.75rem; white-space: normal; }
+.mx-form input { min-width: 0; max-width: 100%; }
+@media (max-width: 520px) {
+    .join-navigation { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .join-navigation .mx-btn { width: 100%; }
+    .join-posters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 </style>

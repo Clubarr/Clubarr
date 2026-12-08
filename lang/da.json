@@ -2468,5 +2468,21 @@
     "Search catalogue": "Søg i kataloget",
     "The request catalogue has changed. Reload the page and search for this title again.": "Anmodningskataloget er ændret. Genindlæs siden, og søg efter titlen igen.",
     "Could not save your theme preference. Try again.": "Temaindstillingen kunne ikke gemmes. Prøv igen.",
-    "Repair the template servers and libraries before creating invitations.": "Ret skabelonens servere og biblioteker, før du opretter invitationer."
+    "Repair the template servers and libraries before creating invitations.": "Ret skabelonens servere og biblioteker, før du opretter invitationer.",
+    "Step :current of :total": "Trin :current af :total",
+    "Guide :current of :total": "Vejledning :current af :total",
+    "Server setup": "Serveropsætning",
+    ":ready of :total servers ready": ":ready af :total servere klar",
+    ":count ready": ":count klar",
+    ":count awaiting activation": ":count afventer aktivering",
+    ":count unavailable": ":count utilgængelige",
+    "Finish the remaining server setup in My access, then check access again.": "Afslut den resterende serveropsætning under Min adgang, og kontrollér derefter adgangen igen.",
+    "Some server access is unavailable. Check My access or ask your club for help.": "Noget serveradgang er utilgængelig. Kontrollér Min adgang, eller bed din klub om hjælp.",
+    "Review the servers included in your invitation.": "Se de servere, der er inkluderet i din invitation.",
+    "No fixed membership end date.": "Ingen fast slutdato for medlemsadgangen.",
+    "Next, set up your account. Some servers need an additional activation step after joining.": "Opret derefter din konto. Nogle servere kræver et ekstra aktiveringstrin efter tilmelding.",
+    "Your account details are used to set up access to the selected servers.": "Dine kontooplysninger bruges til at konfigurere adgang til de valgte servere.",
+    "Use your own Plex account to accept server access.": "Brug din egen Plex-konto til at acceptere serveradgang.",
+    "Use at least 10 characters, including letters and numbers.": "Brug mindst 10 tegn, inklusive bogstaver og tal.",
+    "Setting up your account…": "Konfigurerer din konto…"
 }
