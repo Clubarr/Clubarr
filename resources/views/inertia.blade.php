@@ -7,6 +7,10 @@
         use App\Services\Backdrop;
         use App\Services\Theme;
         $look = Theme::pageColors();
+        $account = auth()->user();
+        $accountTheme = $account instanceof \App\Models\User && $account->disabled_at === null
+            ? ['admin' => $account->themePreference('admin'), 'member' => $account->themePreference('member')]
+            : null;
         $public = request()->routeIs('filament.*.auth.login', 'filament.*.auth.password-reset.*', 'filament.app.setup', 'filament.app.apply', 'filament.app.waitlist', 'filament.app.waitlist.restore', 'filament.app.claim', 'filament.app.ticket.guest', 'filament.app.join');
         $font = Theme::font();
         $fontFamily = strtolower(str_replace(' ', '-', $font));
@@ -53,7 +57,20 @@
     </style>
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/qrcode.js') }}" defer></script>
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/clubarr-share.js') }}" defer></script>
-    <script nonce="{{ Vite::cspNonce() }}">try { var t = localStorage.getItem('cx-theme'); document.documentElement.dataset.cxTheme = t === 'dark' || t === 'light' ? t : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); var m = localStorage.getItem('mx-theme'); document.documentElement.dataset.mxTheme = m === 'dark' || m === 'light' ? m : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') } catch (e) {}</script>
+    <script nonce="{{ Vite::cspNonce() }}">
+        (function () {
+            var account = @json($accountTheme);
+            var system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            function mode(scope, key) {
+                var saved = account && account[scope];
+                if (saved === 'dark' || saved === 'light') return saved;
+                try { saved = localStorage.getItem(key); } catch (e) {}
+                return saved === 'dark' || saved === 'light' ? saved : system;
+            }
+            document.documentElement.dataset.cxTheme = mode('admin', 'cx-theme');
+            document.documentElement.dataset.mxTheme = mode('member', 'mx-theme');
+        })();
+    </script>
     @vite('resources/js/clubarr.js')
     <link rel="stylesheet" href="{{ asset('css/motion-atmosphere.css') }}?v={{ config('clubarr.version') }}">
     {{ Theme::pluginCss() }}

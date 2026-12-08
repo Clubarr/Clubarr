@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Save personal light/dark display choices on the account independently for the member portal and admin area. Existing browser/system defaults remain until the user chooses a mode. Account preferences take priority on signed-in Inertia pages, without changing global themes or guest browser choices.
+
 - Retain the integration health index while services are actively observed. Automatically compact expired entries hourly and remove obsolete configured-provider observations after settings or server changes, while preserving shared connections and audit history. Show the real last failure time and last success in System Health. Distinguish same-host services on different ports and protocols; allow exact endpoint status removal. Discard ambiguous pre-upgrade cached observations rather than attributing them to the wrong port.
 
 - Reduce duplicate request-artwork lookups with shared non-blocking locks, source-specific cache identities, a short outage cooldown and bounded stale poster retention. Reuse already fetched catalogue metadata and keep previously cached posters visible in offline Seerr request history.

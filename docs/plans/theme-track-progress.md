@@ -93,12 +93,19 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 
 ## Integration health cleanup — IMP-022
 
-- Review branch `fix/integration-health-cleanup`. See [integration-health-progress.md](integration-health-progress.md) for policy, implementation, tests and limitations. Initial PR #35 CI run 47949700681 passed 3/6; one redundant list operation and unnecessary settings cache write identified and corrected. Fresh CI and merge are pending.
+- PR #35 merged at `50346c21360145dab50ccc26c5f9a691bcd9a057`. Final PR CI run 47951021531 and main CI run 47951562100 succeeded. Released in v0.38.0-beta (published 2026-12-08 00:18:50 UTC). See [integration-health-progress.md](integration-health-progress.md).
 - IntegrationHealth index TTL is refreshed on observation writes, including existing keys. Shared index lock serializes record, cleanup and manual forgetting; hourly `clubarr:prune-cache` removes expired index entries and obsolete recognized providers. Existing media-server lifecycle cleanup now handles unused per-server Arr connections and retains still-configured shared endpoints.
 - Global Seerr, Tracearr, Tautulli, Sonarr, Radarr and Discord changes clean old unused observations after settings are saved. Unrecognized temporary observations and Plex cloud probes expire normally; audit logs and server check history are untouched.
 - Admin System Health distinguishes last failure from last success; permissions and schema 1 remain, with an additive endpoint field. Identity now includes scheme, hostname and effective port; default ports normalize, IPv6 works and host-only forget is permitted only for an unambiguous match. Old portless observations are hidden and pruned, not guessed; audit history remains. Different paths on the same origin remain grouped.
-- Owner requested practical load coverage: PHP 8.4 CI now gates on a real six-process, 120-endpoint shared SQLite database-cache test with concurrent prune/forget, exact status/index checks, throughput, p95 and integrity reporting. Execution results not yet verified; real Unraid workload and browser checks remain outstanding.
-- Next: IMP-023 account-level theme preference, then remaining member/admin consistency and original integration/production milestones.
+- Owner requested practical load coverage: PHP 8.4 CI now gates on a real six-process, 120-endpoint shared SQLite database-cache test with concurrent prune/forget, exact status/index checks, throughput, p95 and integrity reporting. Verified in run 349: 120/120 endpoints, 62.5 observations/s, p95 251.5 ms, zero missing/wrong statuses or failed workers, 120 index keys, SQLite integrity OK. 639 PHP tests / 7701 assertions passed. Real Unraid workload and browser checks remain outstanding.
+- Next: IMP-023 account-level theme preference.
+
+## Account display preferences — IMP-023
+
+- Review branch `feature/account-theme-preferences`. See [account-theme-progress.md](account-theme-progress.md).
+- Add nullable, independent member/admin modes to the user account. Existing browser/system fallback stays until explicit selection; the stored account mode then wins before first paint and on Inertia visits. Guest choices remain browser-local; signed-in choices do not overwrite guest storage.
+- Authenticated, rate-limited profile route saves only the current account, validates light/dark and scope, and rejects member writes to admin scope. Existing global theme plugins, effects, and admin design remain unchanged. No new dependency. CI and real-browser/device verification pending.
+- Next: IMP-024 older settings/mail/site design consistency; original Integration Engine and Production Release remain pending.
 
 ## Resuming with any coding agent
 

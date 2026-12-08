@@ -44,6 +44,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             ->whereIn('action', ['update', 'sessions', 'preferences', 'delete', 'family', 'remove-family', 'pause', 'resume', 'move'])
             ->middleware('throttle:10,1,member-profile')->name('profile.action');
         Route::post('/profile/notifications', [MemberProfileController::class, 'notifications'])->middleware('throttle:20,1,member-notifications')->name('profile.notifications');
+        Route::post('/profile/theme', [MemberProfileController::class, 'theme'])->middleware('throttle:30,1,member-theme')->name('profile.theme');
         Route::post('/profile/locale', [MemberProfileController::class, 'locale'])->middleware('throttle:10,1,member-locale')->name('profile.locale');
         Route::post('/profile/history/forget', [MemberProfileController::class, 'forgetHistory'])->middleware('throttle:5,1,member-forget')->name('profile.history.forget');
         Route::prefix('profile/two-factor')->name('profile.two-factor.')->middleware('throttle:10,1,member-two-factor')->group(function () {

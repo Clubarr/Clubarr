@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use App\Plugins\Plugins;
 use App\Services\Branding;
 use App\Services\SiteSettings;
@@ -36,6 +37,15 @@ class HandleInertiaRequests extends Middleware
             'successMessage' => fn () => $request->session()->get('success'),
             'csrfToken' => $request->session()->token(),
             'locale' => $locale,
+            'themePreferences' => Inertia::always(function () use ($request): ?array {
+                $user = $request->user();
+                if (! $user instanceof User || $user->disabled_at !== null) {
+                    return null;
+                }
+
+                return ['member' => $user->themePreference('member'), 'admin' => $user->themePreference('admin'),
+                    'saveUrl' => route('filament.app.profile.theme', [], false)];
+            }),
             'themeEngine' => fn () => ['member' => Theme::engine('member'), 'public' => Theme::engine('public')],
             'themeAtmosphere' => fn () => ['member' => Theme::atmosphere('member'), 'public' => Theme::atmosphere('public')],
             'themeMotionEnabled' => fn () => Theme::motionAllowed(),
