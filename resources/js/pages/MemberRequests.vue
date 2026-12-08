@@ -16,7 +16,7 @@ import { catalogueAction, catalogueIdKind, requestable, watchLinks } from '../su
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
     catalog: Object, history: Array, playback: [Object, Array], remaining: Number, quotaLimit: Number, canSubmit: Boolean, submitUrl: String, submissionUrl: String,
-    target: Number, type: String, contentTypes: Array, canVerifyPlayback: Boolean, quoteUrl: String, titleUrl: String, requestTitleId: Number, requestTitleType: String,
+    target: Number, targets: [Array, Object], type: String, contentTypes: Array, canVerifyPlayback: Boolean, quoteUrl: String, titleUrl: String, requestTitleId: Number, requestTitleType: String,
     catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String, discover: Object,
 });
 // A title that cannot be opened by number searches for it instead, where availability, earlier requests and the quota are checked.
@@ -38,6 +38,7 @@ const catalogError = ref('');
 const historyError = ref('');
 const playbackError = ref('');
 const direct = computed(() => props.target > 0);
+const destinationName = computed(() => Object.values(props.targets ?? {}).find(item => item.id === props.target)?.name ?? '');
 const catalogueContext = computed(() => ({ enabled: props.catalogEnabled, direct: direct.value, types: props.contentTypes ?? [], type: props.type }));
 const checkedTitles = ref({});
 // The title open in the dialog, and whether it opens on its details or on the request.
@@ -231,7 +232,7 @@ function showSavedRequest(anchor) {
             @retry="reloadSection('history')" @server="filterHistory($event)" @more="filterHistory(historyServer, historyLimit + 20)"
             @read="router.post($event.readUrl, {}, { preserveScroll: true, onSuccess: loadSections })" @details="openEntry" />
 
-        <TitleDetail :title="selected" :mode="mode" :direct="direct" :target="target" :search="search"
+        <TitleDetail :title="selected" :mode="mode" :direct="direct" :target="target" :destination-name="destinationName" :search="search"
             :title-url="titleUrl" :quote-url="quoteUrl" :submit-url="submitUrl" :submission-url="submissionUrl"
             :remaining="remaining" :can-submit="canSubmit" :can-verify-playback="canVerifyPlayback" :mail-enabled="mailEnabled" :watch-links="selectedLinks"
             @close="selected = null" @checked="checked" @submitted="loadSections" @saved="showSavedRequest" />
