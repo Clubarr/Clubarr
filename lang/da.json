@@ -2507,5 +2507,14 @@
     "Includes historical observations": "Inkluderer historiske observationer",
     "Historical observation; current playback is not confirmed.": "Historisk observation; aktuel afspilning er ikke bekræftet.",
     "No streams reported by measured servers": "Ingen streams rapporteret af målte servere",
-    "No current session details": "Ingen aktuelle sessionsoplysninger"
+    "No current session details": "Ingen aktuelle sessionsoplysninger",
+    "All titles": "Alle titler",
+    "Catalogue layout": "Katalogvisning",
+    "Grid view": "Gittervisning",
+    "Row view": "Rækkevisning",
+    "Featured from popular titles": "Udvalgt blandt populære titler",
+    "{1} :count title|[0,*] :count titles": "{1} :count titel|[0,*] :count titler",
+    "Choose another content type.": "Vælg en anden indholdstype.",
+    "No popular titles to show": "Ingen populære titler at vise",
+    "You can still search the catalogue.": "Du kan stadig søge i kataloget."
 }
