@@ -181,6 +181,10 @@ One consistent way to talk to the outside world.
 
 [Plan and progress](plans/security-center-v2.md). Eight initial slices: Control Center, case handling, risk, devices, sessions, policies/privacy settings, hardening and verification. Existing security policies, capabilities and approval semantics unchanged. Practical security/provider/browser tests and exact CI pending. Analytics PR #95 merged with CI #1021 6/6; final main/release verification pending.
 
+## Plugin & Marketplace V2 — initial implementation, CI pending
+
+[Plan and progress](plans/plugin-marketplace-v2.md). Initial Control Center, catalogue, installer, settings, theme, SDK documentation, trust/recovery safeguards and verification slices. SDK 1 retained; no new hooks or manual rollback UI. Security PR #96 merged with CI #1025 6/6; main and release verification pending.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.

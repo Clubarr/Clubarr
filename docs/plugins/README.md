@@ -269,3 +269,7 @@ Cinema is now bundled as `clubarr/theme-cinema` (Phase 10). Install and enable i
 ### Motion & Atmosphere (Phase 10.1)
 
 Cinema 1.1.0 opts in using `"motion": "atmospheric"`. Other themes can choose the same validated preset. Select Subtle, Balanced or Immersive in Plugins → Theme. Ambient light and membership highlights are short passes, not endless loops; cards enter with staggered motion, statistics animate to their actual values, and mobile taps get a small response. The member navigation keeps its structure. The global animation switch, theme motion switch, reduced-motion and forced-colors preferences suppress the new animations; disabling glow suppresses the moving light and shine. No effect runs in the admin shell. Existing Cinema 1.0 installations must use Update in the installed plugin list; selection and enabled status are retained.
+
+## Marketplace V2 compatibility
+
+The catalogue and installer continue to use SDK 1 and the existing registry format. Declare the Clubarr version range accurately. An incompatible registry version is rejected before downloading; the downloaded manifest, checksum, signature and dependency checks remain authoritative. The marketplace's selected-version trust confirmation is not a sandbox or permission expansion. See [the V2 verification plan](../plans/plugin-marketplace-v2.md) and [integration SDK](integration-sdk.md).

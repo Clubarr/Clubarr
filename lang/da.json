@@ -2686,5 +2686,16 @@
     "No matching devices": "Ingen matchende enheder",
     "Confirm device change": "Bekræft ændring af enhed",
     "Check the selected device or session before confirming.": "Kontrollér den valgte enhed eller session før bekræftelse.",
-    "Reset unsaved changes": "Nulstil ikke-gemte ændringer"
+    "Reset unsaved changes": "Nulstil ikke-gemte ændringer",
+    "This version is not compatible with your Clubarr.": "Denne version er ikke kompatibel med din Clubarr.",
+    "Updates available": "Opdateringer tilgængelige",
+    "Search installed plugins": "Søg installerede plugins",
+    "No matching plugins": "Ingen matchende plugins",
+    "Availability": "Tilgængelighed",
+    "Compatible versions available": "Kompatible versioner tilgængelige",
+    "Not installed": "Ikke installeret",
+    "Showing :shown of :total plugins": "Viser :shown af :total plugins",
+    "Review plugin installation": "Gennemgå plugininstallationen",
+    "Package contents and dependencies are checked by Clubarr during installation. Verification does not sandbox plugin code.": "Clubarr kontrollerer pakkens indhold og afhængigheder under installationen. Verificering isolerer ikke pluginnets kode.",
+    "Blank secret fields keep their saved values.": "Tomme hemmelige felter beholder deres gemte værdier."
 }
