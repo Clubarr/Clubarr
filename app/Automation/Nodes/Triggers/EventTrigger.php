@@ -13,6 +13,8 @@ final class EventTrigger extends Trigger
 {
     /** action => [label, what the run is about: user, account, server, request, invitation, other] */
     public const EVENTS = [
+        'invitation.created' => ['An invitation was created', 'invitation'],
+        'invitation.revoked' => ['An invitation was revoked', 'invitation'],
         'invitation.redeemed' => ['A member joined with an invitation', 'user'],
         'member.access_changed' => ['A member\'s access end date changed', 'user'],
         'member.access_ended' => ['A member\'s access ended', 'user'],
@@ -24,6 +26,7 @@ final class EventTrigger extends Trigger
         'member.onboarding_completed' => ['A member finished getting started', 'user'],
         'member.cleaned_up' => ['A member\'s server users were removed after expiry', 'user'],
         'extension.requested' => ['A member asked for more time', 'user'],
+        'extension.declined' => ['A membership extension was declined', 'user'],
         'extension.approved' => ['More time was given to a member', 'user'],
         'auth.locked' => ['A member\'s sign-in was locked', 'user'],
         'auth.new_device' => ['A member signed in from a new device', 'user'],
@@ -33,10 +36,15 @@ final class EventTrigger extends Trigger
         'account.claimed' => ['A member finished setting up a server account', 'account'],
         'account.libraries_changed' => ['A server account\'s libraries changed', 'account'],
         'request.made' => ['A member made a request in Seerr', 'user'],
+        'request.retry_scheduled' => ['A request retry was scheduled', 'request'],
+        'request.quota_returned' => ['Request quota was returned', 'request'],
         'request.queued' => ['A member made a direct request', 'request'],
         'stream.limit' => ['A member went over their stream limit', 'user'],
         'server.down' => ['A media server stopped answering', 'server'],
         'server.up' => ['A media server answers again', 'server'],
+        'account.imported_many' => ['Server accounts were imported', 'server'],
+        'server.library_sync_held' => ['A library sync was held for safety', 'server'],
+        'server.pending_sync_incomplete' => ['A pending account sync was incomplete', 'server'],
         'server.sync_held' => ['A server sync was held (many users missing)', 'server'],
         'waitlist.joined' => ['Someone joined the waiting list', 'other'],
         'integration.webhook_received' => ['An integration sent a notification', 'other'],
@@ -75,8 +83,20 @@ final class EventTrigger extends Trigger
 
     public function fields(): array
     {
+        $groups = [];
+        foreach (array_keys(self::EVENTS) as $event) {
+            $groups[$event] = match (explode('.', $event, 2)[0]) {
+                'invitation', 'waitlist' => 'Invitations and admissions',
+                'member', 'extension' => 'Membership',
+                'account', 'server' => 'Media servers',
+                'request' => 'Requests',
+                'auth', 'security', 'stream' => 'Security and access',
+                default => 'Integrations and automation',
+            };
+        }
+
         return [['name' => 'event', 'label' => 'Event', 'type' => 'event', 'required' => true,
-            'options' => array_map(fn (array $event) => $event[0], self::EVENTS)]];
+            'options' => array_map(fn (array $event) => $event[0], self::EVENTS), 'groups' => $groups]];
     }
 
     public function triggerKey(array $config): ?string
@@ -87,7 +107,9 @@ final class EventTrigger extends Trigger
     /** @param array<string, mixed> $config */
     public function subjectFor(array $config): string
     {
-        return match (self::EVENTS[$config['event'] ?? '']['1'] ?? 'other') {
+        $event = $this->triggerKey($config);
+
+        return match (self::EVENTS[$event ?? ''][1] ?? 'other') {
             'user', 'account', 'request' => 'user',
             'server' => 'server',
             default => 'none',
