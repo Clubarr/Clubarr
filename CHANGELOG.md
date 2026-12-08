@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh member discovery with a featured title from the existing popular catalogue, responsive poster grid or row, film/series filters, explicit empty states and more accessible catalogue search. Preserve selected request destination and distinct catalogue identities.
+
 - Add an individual Request Manager page with recorded lifecycle evidence, requested/imported/playable episodes, quota and refunds, permission-gated recent request audit actions and existing safe retry scheduling. No live provider status is inferred.
 
 - Upgrade the existing request queue to Request Control Center with stored request totals, pipeline, quota accounting, searchable/filterable history, source and origin labels, and explicit import versus playback confirmation. Existing Arr troubleshooting remains available on demand.
