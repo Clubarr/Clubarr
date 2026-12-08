@@ -2,9 +2,14 @@
 
 namespace Tests\Feature\Automation;
 
+use App\Automation\Nodes\Actions\SetRequestQuota;
+use App\Automation\Nodes\Conditions\RequestQuota;
+use App\Automation\Nodes\Conditions\RequestState;
+use App\Automation\RunContext;
 use App\Automation\Runs;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
+use App\Jobs\RunWorkflow;
 use App\Jobs\SendAdminAlert;
 use App\Models\Invitation;
 use App\Models\MediaRequest;
@@ -275,5 +280,47 @@ class ActionsTest extends TestCase
         $this->assertSame('no', $ask('condition.event_field', ['field' => 'server', 'operator' => 'contains', 'value' => 'plex'], $event));
         $this->travelTo(now()->next('Saturday')->setTime(12, 0));
         $this->assertSame('no', $ask('condition.time_window', ['weekdays' => [1, 2, 3, 4, 5], 'from' => '09:00', 'to' => '17:00']));
+    }
+
+    public function test_request_quota_action_previews_and_requires_approval_before_setting_an_override(): void
+    {
+        $this->anna->forceFill(['request_limit' => 5, 'seerr_access' => true, 'request_overrides' => ['seerr_access']])->save();
+        $steps = [['action.set_request_quota', ['limit' => 2, 'require_approval' => true]]];
+        $this->assertSame(WorkflowRun::SUCCEEDED, $this->go($steps, dry: true)->status);
+        $this->assertSame(5, $this->anna->fresh()->request_limit);
+        $run = $this->go($steps);
+        $this->assertSame(WorkflowRun::AWAITING_APPROVAL, $run->status);
+        $this->assertSame(5, $this->anna->fresh()->request_limit);
+        $run->forceFill(['approved_at' => now(), 'status' => WorkflowRun::QUEUED])->save();
+        RunWorkflow::dispatch($run->id);
+        $this->assertSame(WorkflowRun::SUCCEEDED, $run->fresh()->status, (string) $run->fresh()->error);
+        $member = $this->anna->fresh();
+        $this->assertSame(2, $member->request_limit);
+        $this->assertTrue($member->seerr_access);
+        $this->assertEqualsCanonicalizing(['seerr_access', 'request_limit'], $member->request_overrides);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'member.updated', 'subject_id' => $member->id]);
+        $this->assertNotEmpty((new SetRequestQuota)->validate(['limit' => 1, 'require_approval' => false]));
+        Http::assertNothingSent();
+    }
+
+    public function test_request_conditions_use_saved_quota_and_request_state_without_provider_calls(): void
+    {
+        $this->anna->forceFill(['request_limit' => 3, 'seerr_access' => true])->save();
+        $request = MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'movie', 'tmdb_id' => 42, 'title' => 'Film', 'cost' => 3, 'status' => 'processing']);
+        $context = new RunContext(new WorkflowRun, $request);
+        $quota = new RequestQuota;
+        $state = new RequestState;
+        $this->assertTrue($quota->test($context, ['check' => 'exhausted']));
+        $this->assertFalse($quota->test($context, ['check' => 'remaining_at_least', 'units' => 1]));
+        $this->assertTrue($state->test($context, ['state' => 'processing']));
+        $request->update(['status' => 'available', 'refunded_units' => 1]);
+        $this->assertTrue($quota->test($context, ['check' => 'remaining_at_least', 'units' => 1]));
+        $this->assertTrue($state->test($context, ['state' => 'available']));
+        $this->anna->forceFill(['request_limit' => null])->save();
+        $this->assertTrue($quota->test($context, ['check' => 'unlimited']));
+        $this->anna->forceFill(['seerr_access' => false])->save();
+        $this->assertFalse($quota->test($context, ['check' => 'unlimited']));
+        $this->assertFalse($state->test(new RunContext(new WorkflowRun, $this->anna), ['state' => 'available']));
+        Http::assertNothingSent();
     }
 }
