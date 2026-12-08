@@ -63,6 +63,40 @@ final class MemberControlCenter
         ];
     }
 
+    /** Saved lifecycle evidence and renewal suggestions; never contacts a provider. */
+    public function lifecycle(User $member): array
+    {
+        $at = now();
+        $end = $member->access_expires_at;
+        $groups = $member->loadMissing('groups')->groups;
+        $groupNoEnd = $groups->contains('no_end', true);
+        $exemptGroups = $groups->where('inactivity_exempt', true)->pluck('name')->sort()->values()->all();
+        $renewalAllowed = ! $member->is_admin && $end !== null && ! $groupNoEnd;
+        $base = $end !== null && $end->gt($at) ? $end : $at;
+        $presets = [];
+        if ($renewalAllowed) {
+            foreach ([7, 30, 90, 365] as $days) {
+                $presets[] = ['days' => $days, 'ends' => $base->copy()->addDays($days)->format('Y-m-d\TH:i')];
+            }
+        }
+
+        return [
+            'suspended' => $member->disabled_at !== null,
+            'expired' => $end !== null && $end->lte($at),
+            'suspendedAt' => $member->disabled_at?->toIso8601String(),
+            'expiryWarnedAt' => $member->expiry_warned_at?->toIso8601String(),
+            'inactivityWarnedAt' => $member->inactive_warned_at?->toIso8601String(),
+            'inactivityPaused' => $member->inactive_paused_at !== null,
+            'selfPausedUntil' => $member->self_pause_until?->toIso8601String(),
+            'graceUntil' => $member->inactivity_grace_until?->toIso8601String(),
+            'inactivityProtected' => $member->inactivity_exempt || $exemptGroups !== [] || $member->inactivity_grace_until?->gt($at) === true,
+            'exemptGroups' => $exemptGroups,
+            'groupNoEnd' => $groupNoEnd,
+            'renewalAllowed' => $renewalAllowed,
+            'renewalPresets' => $presets,
+        ];
+    }
+
     /** @return array<string, int> */
     public function totals(Carbon $at): array
     {
