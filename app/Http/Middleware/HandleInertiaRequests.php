@@ -7,6 +7,7 @@ use App\Plugins\Plugins;
 use App\Services\Branding;
 use App\Services\SiteSettings;
 use App\Services\Theme;
+use App\Support\AdminNavigation;
 use App\Support\Languages;
 use Closure;
 use Illuminate\Http\Request;
@@ -37,6 +38,15 @@ class HandleInertiaRequests extends Middleware
             'successMessage' => fn () => $request->session()->get('success'),
             'csrfToken' => $request->session()->token(),
             'locale' => $locale,
+            'adminNavigation' => Inertia::always(function () use ($request): ?array {
+                $user = $request->user();
+                if (! $request->routeIs('filament.admin.studio.*') || ! $user instanceof User || ! $user->is_admin || $user->disabled_at !== null) {
+                    return null;
+                }
+
+                return AdminNavigation::preferences($user) + ['links' => AdminNavigation::links($user),
+                    'saveUrl' => route('filament.admin.studio.navigation.preferences', [], false)];
+            }),
             'themePreferences' => Inertia::always(function () use ($request): ?array {
                 $user = $request->user();
                 if (! $user instanceof User || $user->disabled_at !== null) {

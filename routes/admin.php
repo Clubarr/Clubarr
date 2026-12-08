@@ -15,6 +15,7 @@ use App\Http\Controllers\AdminInvitationController;
 use App\Http\Controllers\AdminJobsController;
 use App\Http\Controllers\AdminLanguagesController;
 use App\Http\Controllers\AdminMailController;
+use App\Http\Controllers\AdminNavigationController;
 use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\AdminMemberBatchController;
 use App\Http\Controllers\AdminMemberController;
@@ -103,6 +104,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::delete('/roles/{role}', [AdminRolesController::class, 'remove'])->middleware('throttle:20,1,admin-roles')->name('studio.roles.remove');
             Route::get('/audit-logs/export', [AdminAuditController::class, 'export'])->middleware('throttle:5,1,admin-audit-export')->name('studio.audit.export');
             Route::get('/system/health', AdminHealthController::class)->middleware('throttle:30,1,admin-health')->name('studio.health');
+            Route::post('/navigation/preferences', AdminNavigationController::class)->middleware('throttle:60,1,admin-navigation-preferences')->name('studio.navigation.preferences');
             Route::get('/navigation/updates', [StudioController::class, 'navigation'])->middleware('throttle:30,1,admin-navigation')->name('studio.navigation');
             Route::redirect('/overview', '/admin');
             Route::redirect('/overview/members', '/admin/users');

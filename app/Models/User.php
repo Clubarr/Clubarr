@@ -52,6 +52,7 @@ use SensitiveParameter;
  * @property string|null $oidc_sub
  * @property bool $seerr_access
  * @property string|null $admin_note
+ * @property array{favorites: list<string>, closed: list<string>}|null $admin_navigation
  * @property string|null $member_theme
  * @property string|null $admin_theme
  * @property string|null $locale the member's own language (one that is on, see Languages); null: the site's
@@ -90,6 +91,7 @@ class User extends Authenticatable implements HasLocalePreference
             'max_streams' => 'integer',
             'request_limit' => 'integer',
             'request_overrides' => 'array',
+            'admin_navigation' => 'array',
             'notification_preferences' => 'array',
             'onboarding' => 'array',
             'seerr_user_id' => 'integer',

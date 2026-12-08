@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Support;
+
+use App\Http\Middleware\AuthorizeAdminRoute;
+use App\Models\User;
+
+/** Built-in navigation identifiers, using the same permission map as the routes. */
+final class AdminNavigation
+{
+    public const GROUPS = ['people', 'media', 'insights', 'community', 'mail', 'website', 'system', 'from-plugins'];
+
+    private const DEFAULT_CLOSED = ['community', 'insights'];
+
+    private const ROUTES = [
+        'overview' => 'overview',
+        'members' => 'members',
+        'member-groups' => 'groups',
+        'invitations' => 'invitations',
+        'admin-applications' => 'applications',
+        'admin-waitlist' => 'waitlist',
+        'admin-tickets' => 'tickets',
+        'admin-extensions' => 'extensions',
+        'admin-wishes' => 'wishes',
+        'wizard' => 'wizard',
+        'wizard-bundles' => 'bundles',
+        'roles' => 'roles',
+        'servers' => 'servers',
+        'integrations' => 'integrations',
+        'discord' => 'discord',
+        'request-settings' => 'requests.settings',
+        'request-queue' => 'requests.queue',
+        'admin-statistics' => 'statistics',
+        'maintenance' => 'maintenance',
+        'analytics' => 'analytics',
+        'analytics-live' => 'analytics.live',
+        'analytics-servers' => 'analytics.servers',
+        'analytics-members' => 'analytics.members',
+        'analytics-requests' => 'analytics.requests',
+        'analytics-automation' => 'analytics.automation',
+        'alert-center' => 'alert-center',
+        'reports' => 'reports',
+        'club-moderation' => 'club-posts',
+        'movie-nights' => 'movie-nights',
+        'challenges' => 'challenges',
+        'announcements' => 'announcements',
+        'mail' => 'mail',
+        'mail-texts' => 'mail-texts',
+        'newsletters' => 'newsletters',
+        'mail-log' => 'mail-log',
+        'look' => 'look',
+        'front-page' => 'front-page',
+        'site-pages' => 'site-pages',
+        'pictures' => 'pictures',
+        'system' => 'system',
+        'checks' => 'checks',
+        'plugins' => 'plugins',
+        'marketplace' => 'plugins.marketplace',
+        'security' => 'security',
+        'policies' => 'security.policies',
+        'languages' => 'settings.languages',
+        'webhooks' => 'webhooks',
+        'api-keys' => 'api-keys',
+        'jobs' => 'jobs',
+        'workflows' => 'workflows',
+        'access-automation' => 'automation',
+        'alerts' => 'alerts',
+        'backups' => 'backups',
+        'audit' => 'audit',
+        'settings' => 'settings',
+        'management' => 'management',
+    ];
+
+    /** @return array<string, string> */
+    public static function links(User $user): array
+    {
+        if (! $user->is_admin || $user->disabled_at !== null) {
+            return [];
+        }
+
+        $links = [];
+        foreach (self::ROUTES as $key => $short) {
+            $name = 'filament.admin.studio.'.$short;
+            $permission = AuthorizeAdminRoute::permissionFor($name);
+            $allowed = match ($permission) {
+                AuthorizeAdminRoute::ANY => true,
+                AuthorizeAdminRoute::FULL, null => AdminRole::full($user),
+                default => AdminRole::can($user, $permission),
+            };
+            if ($allowed) {
+                $links[$key] = route($name, [], false);
+            }
+        }
+
+        return $links;
+    }
+
+    /** @return array{favorites: list<string>, closed: list<string>} */
+    public static function preferences(User $user): array
+    {
+        $stored = $user->admin_navigation ?? [];
+
+        return [
+            'favorites' => array_values(array_unique(array_intersect($stored['favorites'] ?? [], array_keys(self::links($user))))),
+            'closed' => array_values(array_unique(array_intersect($stored['closed'] ?? self::DEFAULT_CLOSED, self::GROUPS))),
+        ];
+    }
+}
