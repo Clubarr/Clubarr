@@ -46,11 +46,42 @@ function saveMember() {
 
 const access = useForm({ enabled: false });
 const selections = ref({});
+const selectionRevisions = new Map();
+const libraryScopes = { unknown: 'Unknown selection', all: 'All libraries', restricted: 'Restricted libraries' };
+const libraryModes = { remote: 'Changes the server and saved selection', saved: 'Changes the saved selection only', unavailable: 'Editing unavailable' };
 watch(() => props.accounts, accounts => {
-    selections.value = Object.fromEntries(accounts.map(account => [
-        account.id, selections.value[account.id] ?? useForm({ all: account.all, libraries: account.selected }),
-    ]));
+    const next = Object.fromEntries(accounts.map(account => {
+        const revision = JSON.stringify([account.all, account.selected, account.libraryScope, account.libraryEditMode, account.libraries.map(library => library.external_id)]);
+        const selection = selections.value[account.id];
+        const same = selectionRevisions.get(account.id) === revision;
+        selectionRevisions.set(account.id, revision);
+        return [account.id, same && selection ? selection : useForm({ all: account.selectionUnknown ? false : account.all, libraries: [...account.selected] })];
+    }));
+    for (const id of selectionRevisions.keys()) {
+        if (!Object.hasOwn(next, id)) selectionRevisions.delete(id);
+    }
+    selections.value = next;
 }, { immediate: true });
+
+function selectedLibraryNames(account) {
+    const ids = selections.value[account.id].libraries;
+    return account.libraries.filter(library => ids.includes(library.external_id)).map(library => library.name);
+}
+
+function validLibrarySelection(account) {
+    const selection = selections.value[account.id];
+    return selection.all || (selection.libraries.length > 0 && selectedLibraryNames(account).length === selection.libraries.length);
+}
+
+function saveLibraries(account) {
+    if (!props.canEdit || !account.saveUrl || !validLibrarySelection(account)) return;
+    const selection = selections.value[account.id];
+    const scope = selection.all ? 'All libraries' : selectedLibraryNames(account).join(', ');
+    if (window.confirm(`Apply library selection for ${account.name}: ${scope}? ${libraryModes[account.libraryEditMode]}.`)) {
+        selection.post(account.saveUrl, { preserveScroll: true });
+    }
+}
+
 
 const serverAction = useForm({});
 const selectedAccount = ref(null);
@@ -117,7 +148,7 @@ function removeAccess(url, message) {
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section v-if="member" class="surface section" aria-labelledby="server-access-heading">
             <div class="section-heading access-heading">
-                <h2 id="server-access-heading"><Server :size="18" aria-hidden="true" /> Media server access</h2>
+                <h2 id="server-access-heading"><Server :size="18" aria-hidden="true" /> Access Manager</h2>
                 <a v-if="requestAccess" href="#request-access" class="text-link">Request permission and quota <ArrowUpRight :size="15" aria-hidden="true" /></a>
             </div>
             <p v-if="!accounts.length" class="muted">No server accounts.</p>
@@ -132,11 +163,14 @@ function removeAccess(url, message) {
                         <span class="pill" :class="{ good: ['active', 'confirmed'].includes(account.state), caution: !['active', 'confirmed'].includes(account.state) }">{{ account.status }}</span>
                     </header>
                     <dl class="server-facts">
-                        <div v-if="account.remoteState"><dt>Access in Clubarr</dt><dd>{{ account.savedAccess }}</dd></div>
-                        <div><dt>Libraries in Clubarr</dt><dd>{{ account.savedLibraries ?? 'Selection unknown' }}</dd></div>
+                        <div><dt>Access in Clubarr</dt><dd>{{ account.savedAccess }}</dd></div>
+                        <div><dt>Libraries in Clubarr</dt><dd>{{ libraryScopes[account.libraryScope] }} · {{ account.savedLibraries ?? 'Not recorded' }}</dd></div>
+                        <div><dt>Stored catalogue</dt><dd>{{ account.catalogueCount }} libraries</dd></div>
+                        <div><dt>Library changes</dt><dd>{{ libraryModes[account.libraryEditMode] }}</dd></div>
                         <div v-if="account.remoteLibraries !== null"><dt>Libraries on the server</dt><dd>{{ account.remoteLibraries }}</dd></div>
                         <div v-if="account.lastCheck"><dt>Last checked</dt><dd>{{ account.lastCheck }} · {{ account.remoteState }}</dd></div>
                     </dl>
+                    <p v-if="account.missingLibraryCount" class="difference">{{ account.missingLibraryCount }} saved library selections are missing from the stored catalogue. Review the selection before changing access.</p>
                     <p v-if="account.libraryDifference" class="difference">The server’s library permissions differ from the saved selection.</p>
                     <p v-if="account.accessDifference" class="difference">The account’s enabled status differs between Clubarr and the server.</p>
                     <p v-if="page.flash.serverNotice?.account === account.id" class="server-notice" role="status">{{ page.flash.serverNotice.text }}</p>
@@ -151,14 +185,20 @@ function removeAccess(url, message) {
                     </div>
                     <details v-if="canEdit" class="server-management">
                         <summary>Manage access</summary>
-                        <form v-if="account.saveUrl" class="settings-form" @submit.prevent="selections[account.id].post(account.saveUrl, { preserveScroll: true })">
+                        <form v-if="account.saveUrl" class="settings-form" @submit.prevent="saveLibraries(account)">
                             <label class="checkbox-label"><input v-model="selections[account.id].all" type="checkbox"> Allow all libraries</label>
-                            <p v-if="account.selectionUnknown" class="muted">Clubarr has no stored library selection for this account. Save only if you want to apply new permissions on the server.</p>
+                            <p v-if="account.selectionUnknown" class="muted">Clubarr has no stored library selection for this account. Explicitly choose all libraries or select the libraries to allow.</p>
                             <div v-if="!selections[account.id].all" class="library-list">
                                 <label v-for="library in account.libraries" :key="library.external_id"><input v-model="selections[account.id].libraries" type="checkbox" :value="library.external_id"> {{ library.name }}</label>
                             </div>
                             <p v-if="selections[account.id].errors.libraries" class="errors" role="alert">{{ selections[account.id].errors.libraries }}</p>
-                            <button class="button secondary" :disabled="selections[account.id].processing">Save libraries</button>
+                            <div class="library-review" aria-label="Proposed library selection">
+                                <strong>Proposed selection</strong>
+                                <span>{{ selections[account.id].all ? 'All libraries (including future libraries)' : selectedLibraryNames(account).join(', ') || 'No libraries selected' }}</span>
+                                <small class="muted">{{ libraryModes[account.libraryEditMode] }}</small>
+                                <button v-if="!selections[account.id].all && account.missingLibraryCount" type="button" class="text-link" @click="selections[account.id].libraries = selections[account.id].libraries.filter(id => account.libraries.some(library => library.external_id === id))">Remove unavailable selections from draft</button>
+                            </div>
+                            <button class="button secondary" :disabled="selections[account.id].processing || !validLibrarySelection(account)">Review and save libraries</button>
                         </form>
                         <button class="button secondary danger" type="button" :disabled="tools.processing" @click="removeAccess(account.removeUrl, `Remove this member’s access to ${account.name}?`)">Remove server access</button>
                     </details>
@@ -302,6 +342,7 @@ function removeAccess(url, message) {
 .server-facts dd { margin: 0; font-size: .86rem; }
 .server-actions { align-items: center; margin: .75rem 0; }
 .difference, .server-notice { margin-top: .6rem; padding: .6rem .75rem; border-inline-start: 2px solid var(--accent); background: var(--panel); font-size: .86rem; }
+.library-review { display: grid; gap: .35rem; padding: .75rem; border: 1px solid var(--line); border-radius: .6rem; overflow-wrap: anywhere; }
 .server-management { padding-top: .7rem; border-top: 1px solid var(--line); }
 .server-management summary { cursor: pointer; color: var(--quiet); font-size: .86rem; }
 .server-management .settings-form, .server-management > button { margin-top: .75rem; }
