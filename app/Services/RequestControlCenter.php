@@ -110,6 +110,8 @@ final class RequestControlCenter
 
         return [
             'summary' => $this->row($admin, $entry, $canViewMembers),
+            'policy' => $canViewMembers && (! $entry->user->is_admin || AdminRole::full($admin))
+                ? $this->policy($entry->user) : null,
             'downloadUrl' => $direct && in_array($entry->type, ['movie', 'tv'], true) && $entry->media_server_id !== null
                 ? route('filament.admin.studio.requests.queue.download', $entry) : null,
             'requestedEpisodes' => $direct ? $entry->episode_numbers : null,
@@ -127,6 +129,32 @@ final class RequestControlCenter
             'retryUrl' => self::canRetry($entry) ? route('filament.admin.studio.requests.queue.retry', $entry) : null,
             'audit' => $audit,
             'backUrl' => route('filament.admin.studio.requests.queue'),
+        ];
+    }
+
+    /** Current saved rules, not a reconstruction of the policy when the request was submitted. */
+    private function policy(User $member): array
+    {
+        $groups = $member->groups()->get();
+        $defaults = app(GroupRules::class)->requestDefaults($groups);
+        $overrides = $member->request_overrides ?? [];
+        $requests = app(Requests::class);
+        $access = $requests->accessSummary($member);
+        $field = fn (string $key, bool|int|null $value): array => [
+            'value' => $value,
+            'source' => in_array($key, $overrides, true) ? 'override' : (array_key_exists($key, $defaults) ? 'group' : 'member'),
+            'groupDefault' => $defaults[$key] ?? null,
+            'groups' => $groups->filter(fn ($group) => $group->{$key} !== null)->pluck('name')->sort()->values()->all(),
+        ];
+
+        return [
+            'access' => $field('seerr_access', $member->seerr_access),
+            'quota' => $field('request_limit', $member->request_limit),
+            'remaining' => $requests->remaining($member),
+            'state' => $access['state'],
+            'provider' => $requests->usesSeerr() ? 'seerr' : 'arr',
+            'configured' => $requests->configured(),
+            'memberUrl' => route('filament.admin.studio.members.detail', $member).'#request-access',
         ];
     }
 
