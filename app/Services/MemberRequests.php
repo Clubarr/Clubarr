@@ -74,6 +74,7 @@ class MemberRequests
     public static function tell(User $user, string|Closure $subject, string|Closure $text, string $event = MemberNotifications::SYSTEM): void
     {
         [$subject, $text] = InLocale::run($user->preferredLocale(), fn () => [(string) value($subject), (string) value($text)]);
+        MemberInbox::record($user, $event, $subject, $text);
         // Also as a Discord message, for members who linked Discord.
         if (MemberNotifications::wants($user, $event, 'discord')) {
             app(DiscordSync::class)->tell($user, '**'.$subject."**\n".$text);
