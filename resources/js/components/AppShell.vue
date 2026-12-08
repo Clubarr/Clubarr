@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import AdminLayout from './admin/AdminLayout.vue';
 import MemberLayout from './member/MemberLayout.vue';
+import { shouldRefreshBadges } from '../support/polling.js';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
 const admin = computed(() => !['home', 'access', 'find', 'requests', 'stats', 'wishes', 'club', 'help', 'devices', 'invite', 'account', 'my-security'].includes(props.current));
@@ -11,14 +12,18 @@ const badges = ref(page.props.navigationBadges ?? {});
 provide('navigationBadges', badges);
 let polling;
 let pending;
+let lastStarted = -Infinity;
 watch(() => page.props.navigationBadges, value => {
     pending?.abort();
     badges.value = value ?? {};
 });
 async function refreshBadges() {
-    if (pending || document.hidden || !props.urls.navigationUpdates) return;
+    const now = performance.now();
+    if (!shouldRefreshBadges({ now, lastStarted, hidden: document.hidden, pending: !!pending, hasUrl: !!props.urls.navigationUpdates })) return;
     const request = new AbortController();
     pending = request;
+    lastStarted = now;
+    const timeout = setTimeout(() => request.abort(), 15000);
     try {
         const response = await fetch(props.urls.navigationUpdates, { headers: { Accept: 'application/json' }, signal: request.signal });
         if (!response.ok || response.redirected) return;
@@ -27,6 +32,7 @@ async function refreshBadges() {
     } catch {
         // Keep the last counts while temporarily offline.
     } finally {
+        clearTimeout(timeout);
         if (pending === request) pending = null;
     }
 }

@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Jobs\JobErrors;
 use App\Services\Jobs\JobHistory;
+use App\Services\Jobs\JobManager;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
 use Illuminate\Bus\Queueable;
@@ -86,6 +87,29 @@ class JobsTest extends TestCase
         // History is kept 14 days.
         DB::table('job_runs')->update(['started_at' => now()->subDays(15)]);
         $this->assertSame(2, JobHistory::prune());
+    }
+
+    public function test_queue_overview_aggregates_ready_delayed_and_reserved_jobs_in_one_query(): void
+    {
+        $now = now()->getTimestamp();
+        DB::table('jobs')->insert([
+            ['queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => $now - 60, 'created_at' => $now - 60],
+            ['queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => $now + 60, 'created_at' => $now],
+            ['queue' => 'default', 'payload' => '{}', 'attempts' => 1, 'reserved_at' => $now, 'available_at' => $now, 'created_at' => $now],
+        ]);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $rows = collect(app(JobManager::class)->queues())->keyBy('name');
+            $queries = collect(DB::getQueryLog())->filter(fn ($row) => preg_match('/from\s+["`]?jobs["`]?\b/i', $row['query']));
+            $this->assertCount(1, $queries);
+            $this->assertSame([1, 1, 1, 60], [$rows['default']['waiting'], $rows['default']['delayed'], $rows['default']['running'], $rows['default']['oldest_wait_seconds']]);
+            $this->assertSame(0, $rows['bulk']['waiting']);
+        } finally {
+            DB::disableQueryLog();
+        }
+        config(['queue.default' => 'sync']);
+        $this->assertNull(app(JobManager::class)->queues()[0]['waiting']);
     }
 
     public function test_failed_jobs_show_a_clean_error_and_are_retried_once(): void

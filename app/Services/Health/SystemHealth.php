@@ -3,6 +3,7 @@
 namespace App\Services\Health;
 
 use App\Jobs\QueueNames;
+use App\Services\Jobs\QueueCounts;
 use App\Models\MediaServer;
 use App\Services\Backups;
 use App\Services\SiteSettings;
@@ -88,13 +89,10 @@ final class SystemHealth
         if (config('queue.default') !== 'database') {
             return ['status' => 'off', 'connection' => (string) config('queue.default')];
         }
-        $pending = [];
-        $delayed = [];
-        foreach (QueueNames::all() as $queue) {
-            $jobs = DB::table('jobs')->where('queue', $queue)->whereNull('reserved_at');
-            $pending[$queue] = (clone $jobs)->where('available_at', '<=', $now)->count();
-            $delayed[$queue] = (clone $jobs)->where('available_at', '>', $now)->count();
-        }
+        $counts = QueueCounts::current($now);
+        $pending = array_map(fn (array $row) => $row['waiting'], $counts);
+        $delayed = array_map(fn (array $row) => $row['delayed'], $counts);
+        // Preserve the existing oldest-wait check for any custom/plugin queue as well.
         $oldest = DB::table('jobs')->whereNull('reserved_at')->where('available_at', '<=', $now)->min('available_at');
         $workers = [];
         $stopped = 0;

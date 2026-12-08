@@ -17,6 +17,9 @@
 
 ## Shared development handoff
 
+- Performance & Optimization first implementation on feature/performance-optimization: consolidated media/member aggregates and coverage, combined peak SQL, grouped queue/job counts and daily chart aggregation, coalesced navigation polling with timeout. Two PHP query-budget regressions and one JS test authored first; CI and practical benchmarks pending. No new migrations, dependencies, permissions, cache TTL or retention changes. See docs/plans/performance-optimization.md. Member Portal PR #99 merged 72644be0f06762f1b58fed82f43595da72322961 after CI #1037 6/6; System & Maintenance PR #98 merged after #1033 6/6; main/release verification pending. Beta 46 was published; proposed combined beta 47 not assumed published. No merge or release without exact green CI and owner approval.
+
+
 - Member Portal V3 initial integrated slices on feature/member-portal-v3 targeting combined beta 47: responsive hero/actual account counts, linked-account filters, request history/library shortcuts, membership access prominence, returned statistics title search, member session confirmations and missing-session validation, admin portal display toggles default-on with optional home deferred data suppressed. Four JS regressions and one PHP test authored first; CI and browser/admin save/provider checks pending. Existing permissions, provider capabilities and theme engine preserved; no migrations, dependencies or routes. Visibility settings are not authorization. See docs/plans/member-portal-v3.md. System & Maintenance PR #98 merged 62d5ab0b2962c37b807570ccdbf138eb5eee554b after CI #1033 6/6; main/release verification pending. Beta 46 was published and Docker workflow #53 successful. No merge or release without owner approval and exact green CI.
 
 

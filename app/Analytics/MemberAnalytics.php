@@ -90,12 +90,13 @@ final class MemberAnalytics
     {
         $plays = PlaySession::query()->where('user_id', $member->id);
         $inPeriod = (clone $plays)->where('started_at', '>=', $period->from)->where('started_at', '<', $period->to);
+        $totals = (clone $inPeriod)->selectRaw('count(*) as plays, sum(watched_ms) as ms')->toBase()->first();
 
         return [
             'period' => $period->toArray(),
             'totals' => [
-                'plays' => (clone $inPeriod)->count(),
-                'hours' => (clone $inPeriod)->whereNotNull('watched_ms')->exists() ? round((int) (clone $inPeriod)->sum('watched_ms') / 3_600_000, 1) : null,
+                'plays' => (int) ($totals->plays ?? 0),
+                'hours' => isset($totals->ms) ? round((int) $totals->ms / 3_600_000, 1) : null,
                 'requests' => MediaRequest::query()->where('user_id', $member->id)->whereBetween('created_at', [$period->from, $period->to])->count(),
                 'allPlays' => (clone $plays)->count(),
             ],

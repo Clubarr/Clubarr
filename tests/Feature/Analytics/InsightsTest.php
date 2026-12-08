@@ -135,6 +135,24 @@ class InsightsTest extends TestCase
         $this->assertSame(['watchTimeKnown' => 1, 'plays' => 2], $summary['coverage']);
     }
 
+    public function test_media_totals_use_one_play_aggregate_and_preserve_known_zero(): void
+    {
+        $this->play(['watched_ms' => 0, 'user_id' => $this->anna->id]);
+        $this->play(['watched_ms' => null, 'user_id' => $this->anna->id]);
+        $this->play(['watched_ms' => null, 'remote_user' => 'guest']);
+        $this->play(['watched_ms' => null, 'remote_user' => 'guest']);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $totals = app(MediaAnalytics::class)->totals(Period::of('7d'), $this->server->id);
+            $queries = collect(DB::getQueryLog())->filter(fn ($row) => str_contains(strtolower($row['query']), 'play_sessions'));
+            $this->assertCount(1, $queries);
+            $this->assertSame([4, 0.0, 2], [$totals['plays'], $totals['hours'], $totals['users']]);
+        } finally {
+            DB::disableQueryLog();
+        }
+    }
+
     public function test_custom_period_rejects_impossible_calendar_dates(): void
     {
         $request = Request::create('/admin/analytics', 'GET', ['range' => 'custom', 'from' => '2026-02-30', 'to' => '2026-03-10']);

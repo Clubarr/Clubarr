@@ -20,29 +20,34 @@ final class MediaAnalytics
     /** @return array<string, mixed> */
     public function summary(Period $period, ?int $server = null): array
     {
-        return Cache::remember('clubarr:analytics:media:v2:'.$period->key().':'.($server ?? 'all'), 600, fn () => [
-            'period' => $period->toArray(),
-            'totals' => $this->totals($period, $server),
-            'coverage' => $this->coverage($period, $server),
-            'previous' => $this->totals($period->previous(), $server),
-            'trend' => $this->trend($period, $server),
-            'heatmap' => $this->heatmap($period, $server),
-            'titles' => $this->top($period, $server, 'title', 10, true),
-            'libraries' => $this->top($period, $server, 'library', 8),
-            'devices' => $this->top($period, $server, 'client', 8),
-            'platforms' => $this->top($period, $server, 'platform', 8),
-            'decisions' => $this->decisions($period, $server),
-            'servers' => $this->servers($period),
-            'sources' => $this->plays($period, $server)->selectRaw('source, count(*) as plays')->groupBy('source')->pluck('plays', 'source')->map(fn ($n) => (int) $n)->all(),
-        ]);
+        return Cache::remember('clubarr:analytics:media:v2:'.$period->key().':'.($server ?? 'all'), 600, function () use ($period, $server) {
+            $facts = $this->playFacts($period, $server);
+
+            return [
+                'period' => $period->toArray(),
+                'totals' => $this->totalsWithFacts($period, $server, $facts),
+                'coverage' => ['watchTimeKnown' => $facts['known'], 'plays' => $facts['plays']],
+                'previous' => $this->totals($period->previous(), $server),
+                'trend' => $this->trend($period, $server),
+                'heatmap' => $this->heatmap($period, $server),
+                'titles' => $this->top($period, $server, 'title', 10, true),
+                'libraries' => $this->top($period, $server, 'library', 8),
+                'devices' => $this->top($period, $server, 'client', 8),
+                'platforms' => $this->top($period, $server, 'platform', 8),
+                'decisions' => $this->decisions($period, $server),
+                'servers' => $this->servers($period),
+                'sources' => $this->plays($period, $server)->selectRaw('source, count(*) as plays')->groupBy('source')->pluck('plays', 'source')->map(fn ($n) => (int) $n)->all(),
+            ];
+        });
     }
 
-    /** @return array{watchTimeKnown: int, plays: int} */
-    private function coverage(Period $period, ?int $server): array
+    /** @return array{plays: int, known: int, hours: ?float, users: int} */
+    private function playFacts(Period $period, ?int $server): array
     {
-        $plays = $this->plays($period, $server);
+        $row = $this->plays($period, $server)->selectRaw('count(*) as plays, count(watched_ms) as known, sum(watched_ms) as ms, count(distinct user_id) as members, count(distinct case when user_id is null then remote_user end) as guests')->toBase()->first();
 
-        return ['watchTimeKnown' => (clone $plays)->whereNotNull('watched_ms')->count(), 'plays' => $plays->count()];
+        return ['plays' => (int) ($row->plays ?? 0), 'known' => (int) ($row->known ?? 0), 'hours' => isset($row->ms) ? round((int) $row->ms / 3_600_000, 1) : null,
+            'users' => (int) ($row->members ?? 0) + (int) ($row->guests ?? 0)];
     }
 
     /** @return Builder<PlaySession> */
@@ -55,19 +60,27 @@ final class MediaAnalytics
     /** @return array<string, int|float|null> */
     public function totals(Period $period, ?int $server = null): array
     {
-        $plays = $this->plays($period, $server);
-        $count = (clone $plays)->count();
-        $known = (clone $plays)->whereNotNull('watched_ms');
+        return $this->totalsWithFacts($period, $server, $this->playFacts($period, $server));
+    }
+
+    /**
+     * @param  array{plays: int, known: int, hours: ?float, users: int} $facts
+     * @return array<string, int|float|null>
+     */
+    private function totalsWithFacts(Period $period, ?int $server, array $facts): array
+    {
         $samples = ActivitySample::query()->where('sampled_at', '>=', $period->from)->where('sampled_at', '<', $period->to)->when($server, fn ($q) => $q->where('media_server_id', $server));
-        $hasSamples = (clone $samples)->exists();
+        $peaks = DB::query()->fromSub((clone $samples)->selectRaw('sampled_at, sum(streams) as streams, sum(bandwidth_kbps) as bandwidth')->groupBy('sampled_at'), 'ticks')
+            ->selectRaw('max(streams) as streams, max(bandwidth) as bandwidth')->first();
+        $hasSamples = isset($peaks->streams);
 
         return [
-            'plays' => $count,
-            'hours' => (clone $known)->exists() ? round((int) (clone $known)->sum('watched_ms') / 3_600_000, 1) : null,
-            'users' => $count === 0 ? 0 : (clone $plays)->whereNotNull('user_id')->distinct()->count('user_id') + (clone $plays)->whereNull('user_id')->whereNotNull('remote_user')->distinct()->count('remote_user'),
+            'plays' => $facts['plays'],
+            'hours' => $facts['hours'],
+            'users' => $facts['users'],
             // Concurrency is per tick across servers: the busiest tick.
-            'peakStreams' => $hasSamples ? (int) DB::query()->fromSub((clone $samples)->selectRaw('sampled_at, sum(streams) as n')->groupBy('sampled_at'), 'ticks')->max('n') : null,
-            'peakBandwidthKbps' => $hasSamples ? (int) DB::query()->fromSub((clone $samples)->selectRaw('sampled_at, sum(bandwidth_kbps) as n')->groupBy('sampled_at'), 'ticks')->max('n') : null,
+            'peakStreams' => isset($peaks->streams) ? (int) $peaks->streams : null,
+            'peakBandwidthKbps' => isset($peaks->bandwidth) ? (int) $peaks->bandwidth : null,
             'avgBandwidthKbps' => $hasSamples ? (int) round((float) (clone $samples)->where('streams', '>', 0)->avg('bandwidth_kbps')) : null,
         ];
     }
@@ -97,7 +110,7 @@ final class MediaAnalytics
     private function top(Period $period, ?int $server, string $column, int $limit, bool $posters = false): array
     {
         $rows = $this->plays($period, $server)->whereNotNull($column)->where($column, '!=', '')
-            ->selectRaw("{$column} as name, count(*) as plays, sum(watched_ms) as ms, count(distinct coalesce(user_id, 0)) as viewers, max(media_type) as type, max(media_server_id) as server, max(poster_ref) as poster")
+            ->selectRaw("{$column} as name, count(*) as plays, sum(watched_ms) as ms, max(media_type) as type, max(poster_ref) as poster")
             ->groupBy($column)->orderByDesc('plays')->limit($limit)->toBase()->get();
 
         return $rows->map(function ($r) use ($posters, $period, $server, $column) {

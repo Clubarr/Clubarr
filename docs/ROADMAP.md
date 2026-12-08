@@ -193,6 +193,10 @@ One consistent way to talk to the outside world.
 
 [Plan and progress](plans/member-portal-v3.md). Target combined beta 47 with System & Maintenance V2. Responsive dashboard, media access filters, request shortcuts, membership visibility, stats search, security confirmations, admin display controls and verification. Browser/staging checks outstanding.
 
+## Performance & Optimization — first implementation, CI pending
+
+[Plan and verification](plans/performance-optimization.md). Consolidated analytics SQL, grouped queue/job statistics, reduced duplicate browser polling. No schema or retention changes; measured benchmarks and profiling outstanding.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.
