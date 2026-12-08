@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Plugins\Widgets;
 use App\Services\Admin\Dashboard;
 use App\Services\Health\SystemHealth;
+use App\Support\AdminDashboardLayout;
 use App\Support\AdminRole;
 use App\Support\Permission;
 use App\Support\StudioLayout;
@@ -30,6 +31,8 @@ final class AdminDashboardController
         $system = AdminRole::can($admin, Permission::SYSTEM);
 
         return Inertia::render('AdminHome', StudioLayout::for($admin, 'overview') + [
+            'dashboardLayout' => AdminDashboardLayout::normalize($admin->admin_dashboard_layout),
+            'dashboardPreferencesUrl' => route('filament.admin.studio.dashboard.preferences'),
             'quickActions' => $dashboard->quickActions(),
             'memberships' => Inertia::defer(fn () => $dashboard->memberships(), 'numbers'),
             'admissions' => Inertia::defer(fn () => $dashboard->admissions(), 'numbers'),
