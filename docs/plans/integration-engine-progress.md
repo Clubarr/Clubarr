@@ -82,7 +82,16 @@ Scope: third-party external API connections, not replacement media-server driver
 
 - v0.40.0-beta was published from feature/member-navigation-settings at b02c71b, not main ad60811; Docker image workflow #44 succeeded but this tag does not contain the new SDK. Do not rewrite the tag.
 - The previous Docker build only labeled VERSION; Laravel config always returned 0.35.0-beta. On fix/docker-release-version the build stamps the normalized release tag outside /config and the shared container smoke test asserts the running cached app version matches the image label and survives restart. CI version is a deliberately distinct semantic tag. Non-release/source fallback is preserved. No new schema or dependency.
-- Owner approved correction and a new patch beta. CI pending. After merge publish v0.40.1-beta from verified main, wait for Docker publishing to succeed, then update Unraid without deleting /config. Live deployment has not been verified.
+- Owner approved correction and a new patch beta. PR #44 CI #403 passed 6/6 and merged 4ab7439. After merge publish v0.40.1-beta from verified main, wait for Docker publishing to succeed, then update Unraid without deleting /config. Live deployment has not been verified.
+
+## Control Center V2 (mobile follow-up)
+
+Owner reported horizontal overflow in the deployed integration cards and requested V2. Branch feature/integration-control-center-v2 from 4ab7439.
+
+- Responsive two-column stat grid, bounded cards and wrapping long endpoint/status text; compact summaries with expandable diagnostics; explanatory disclosure. Separate failed calls from stale/unobserved status. No global layout overrides.
+- Full-admin-only inbound webhook tab: environment compatibility (default), encrypted managed secret/rotation, explicit disable even with environment token. No secret in Inertia props or audit metadata; existing token field is excluded from session flash. Existing auth, allowlist, queue and polling remain unchanged. Configuration is per provider, not per instance.
+- Recent 30 processed inbound events from existing audit log. No raw payload or delivery/rejection/test log, no time series. UI status refresh remains cached, not a remote ping.
+- Five backend feature tests and two JS cases authored before code. CI and real mobile/browser verification pending. No new dependency or migration.
 
 ## Remaining work
 

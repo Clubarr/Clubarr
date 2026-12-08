@@ -8,6 +8,10 @@ The sender needs access to Clubarr's POST endpoint.
 
 ## Setup
 
+Full administrators can manage incoming webhooks under Admin → Integrations → Inbound webhooks. Choose environment (default), managed (new encrypted secret), or disabled (even when an environment variable is set). Switching away from managed clears its stored secret. Generate/copy a new secret before saving; the saved token is never returned. Rotation takes effect immediately for new deliveries. Latest 30 processed notifications come from the audit log; tests, duplicate/rejected/queued-but-unprocessed notifications are not a delivery history. Existing environment-only deployments are unchanged.
+
+### Environment alternative
+
 Generate a distinct random secret for each provider, for example
 `openssl rand -hex 32`. Set the following environment variable in the Clubarr
 container (Unraid Docker template) and restart the container so configuration is

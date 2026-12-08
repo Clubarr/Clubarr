@@ -2,6 +2,8 @@
 
 namespace App\Integrations;
 
+use App\Services\SiteSettings;
+
 /** Native notification allowlists; external data is a hint, never a trusted Clubarr action. */
 final class InboundWebhook
 {
@@ -16,7 +18,12 @@ final class InboundWebhook
         if (! in_array($provider, self::PROVIDERS, true)) {
             return null;
         }
-        $secret = config('clubarr.inbound_webhooks.'.$provider);
+        $settings = app(SiteSettings::class);
+        $secret = match ($settings->get('inbound_'.$provider.'_mode')) {
+            'environment' => config('clubarr.inbound_webhooks.'.$provider),
+            'managed' => $settings->get('inbound_'.$provider.'_secret'),
+            default => null,
+        };
 
         return is_string($secret) && preg_match('/^[A-Za-z0-9_-]{32,128}$/D', $secret) === 1 ? $secret : null;
     }

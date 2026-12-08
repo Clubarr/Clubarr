@@ -17,7 +17,8 @@ use Throwable;
 class SiteSettings
 {
     public const SECRET = ['mail_password', 'imap_password', 'push_private_key', 'tracearr_api_key', 'seerr_api_key', 'discord_client_secret', 'discord_bot_token', 'alerts_webhook_url', 'oidc_client_secret', 'tautulli_api_key', 'sonarr_api_key', 'radarr_api_key',
-        'alerts_ntfy_url', 'alerts_ntfy_token', 'alerts_telegram_token', 'alerts_gotify_token', 'alerts_hook_url', 'alerts_hook_secret'];
+        'alerts_ntfy_url', 'alerts_ntfy_token', 'alerts_telegram_token', 'alerts_gotify_token', 'alerts_hook_url', 'alerts_hook_secret',
+        'inbound_seerr_secret', 'inbound_sonarr_secret', 'inbound_radarr_secret'];
 
     public const DEFAULTS = [
         'site_name' => 'Clubarr Next',
@@ -106,6 +107,10 @@ class SiteSettings
         // Overseerr/Jellyseerr: requests.
         'seerr_url' => '',
         'seerr_api_key' => '',
+        // Inbound integration webhooks: environment | managed | disabled.
+        'inbound_seerr_mode' => 'environment', 'inbound_seerr_secret' => '',
+        'inbound_sonarr_mode' => 'environment', 'inbound_sonarr_secret' => '',
+        'inbound_radarr_mode' => 'environment', 'inbound_radarr_secret' => '',
         // Discord: members link their account and get a role.
         'discord_client_id' => '',
         'discord_client_secret' => '',
