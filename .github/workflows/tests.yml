@@ -191,8 +191,15 @@ jobs:
         with:
           context: .
           platforms: linux/arm64
-          outputs: type=cacheonly
+          load: true
+          tags: clubarr-next:ci-arm64
+          build-args: VERSION=v9.8.7-beta
           cache-from: type=gha
+
+      - name: Run ARM64 PHP runtime under QEMU
+        run: |
+          test "$(docker image inspect -f '{{.Architecture}}' clubarr-next:ci-arm64)" = arm64
+          docker run --rm --platform linux/arm64 --entrypoint php clubarr-next:ci-arm64 -r 'foreach (["pdo_sqlite", "pdo_mysql", "pdo_pgsql", "openssl", "sodium", "intl"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing extension: ".$ext.PHP_EOL); exit(1); } } if (trim(file_get_contents("/app/.build-version")) !== "9.8.7-beta") exit(1); echo "ARM64 runtime checks passed", PHP_EOL;'
 
       - name: Image size (this build and the release, measured the same way)
         run: |

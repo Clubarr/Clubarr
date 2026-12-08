@@ -39,6 +39,9 @@ docker pull -q "$RELEASED"
 docker run -d --name clubarr-old -e APP_URL=http://localhost:8080 -v "$OLD_CONFIG:/config" "$RELEASED" >/dev/null
 wait_healthy clubarr-old
 artisan clubarr-old tinker --execute="App\Models\User::create(['name' => 'Kept', 'email' => 'kept@example.com', 'password' => 'Member-pass-1234']);"
+# Compare key fingerprints internally, never print the key or fingerprint.
+old_key="$(inside clubarr-old 'sha256sum /config/app.key | cut -d " " -f 1')"
+[ -n "$old_key" ] || fail "the released image has no key fingerprint"
 # Compare the actual migrated schema with the candidate's migration files.
 # A code-only update must not create a database backup.
 docker exec -u clubarr clubarr-old php -r 'foreach ((new PDO("sqlite:/config/clubarr.sqlite"))->query("SELECT migration FROM migrations")->fetchAll(PDO::FETCH_COLUMN) as $name) echo $name, PHP_EOL;' | LC_ALL=C sort -u > "$WORK/ran"
@@ -70,6 +73,7 @@ if [ "$expected_backups" = "1" ]; then
     cmp -s "$WORK/ran" "$WORK/backup-ran" || fail "backup does not contain the pre-update schema"
 fi
 inside clubarr-new 'test -s /config/app.key' || fail "the encryption key is gone"
+[ "$(inside clubarr-new 'sha256sum /config/app.key | cut -d " " -f 1')" = "$old_key" ] || fail "the encryption key changed during update"
 
 echo "== 2. Health, programs and database"
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/up)" = "200" ] || fail "/up is not 200"
@@ -105,6 +109,7 @@ if [[ "$image_version" =~ ^[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; the
     [ "$(artisan clubarr-new tinker --execute="echo config('clubarr.version');")" = "$expected_version" ] || fail "application version changed after restart"
 fi
 [ "$(backup_count clubarr-new)" = "$expected_backups" ] || fail "a restart without an update changed the backup count"
+[ "$(inside clubarr-new 'sha256sum /config/app.key | cut -d " " -f 1')" = "$old_key" ] || fail "the encryption key changed during restart"
 
 echo "== 5. Fresh install with PUID 99 / PGID 100 (Unraid)"
 docker run -d --name clubarr-fresh -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" >/dev/null
@@ -114,5 +119,17 @@ docker logs clubarr-fresh 2>&1 | grep -i "setup token" >/dev/null || fail "no se
 [ "$(inside clubarr-fresh "stat -c '%u:%g' /config/clubarr.sqlite")" = "99:100" ] || fail "the database is not owned by 99:100"
 [ "$(inside clubarr-fresh "stat -c '%a' /config/app.key")" = "600" ] || fail "app.key is readable by others"
 [ -z "$(inside clubarr-fresh 'ls /config/backups 2>/dev/null')" ] || fail "a new installation made a backup"
+
+echo "== 6. Existing SQLite database without its encryption key must not start"
+# Only the disposable fresh installation above is used.
+docker stop -t 30 clubarr-fresh >/dev/null
+docker run --rm --entrypoint sh -v "$NEW_CONFIG:/config" "$IMAGE" -c 'test -s /config/clubarr.sqlite && mv /config/app.key /config/app.key.saved'
+if docker run --rm -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" true > "$WORK/missing-key.log" 2>&1; then
+    fail "an existing database without its key was allowed to start"
+fi
+grep -F 'Existing SQLite database has no encryption key' "$WORK/missing-key.log" >/dev/null || fail "startup did not report the missing key"
+docker run --rm --entrypoint sh -v "$NEW_CONFIG:/config" "$IMAGE" -c 'test ! -e /config/app.key && test -s /config/app.key.saved && mv /config/app.key.saved /config/app.key' || fail "startup replaced the missing key"
+docker start clubarr-fresh >/dev/null
+wait_healthy clubarr-fresh
 
 echo "All container checks passed."

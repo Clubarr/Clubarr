@@ -197,6 +197,10 @@ One consistent way to talk to the outside world.
 
 [Plan and verification](plans/performance-optimization.md). Consolidated analytics SQL, grouped queue/job statistics, reduced duplicate browser polling. No schema or retention changes; measured benchmarks and profiling outstanding.
 
+## Production Readiness — initial implementation, CI pending
+
+[Release and recovery checklist](plans/production-readiness.md). Missing-key startup guard, upgrade/restart key preservation and recovery smoke, ARM64 runtime checks and published manifest verification, safe rollback. Native ARM64, Unraid, restore, live provider, browser and load verification remain RC1 gates.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.

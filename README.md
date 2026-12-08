@@ -200,7 +200,7 @@ SQLite installations receive a pre-migration backup by default. Back up external
 
 The `:beta` tag tracks the current beta. To pin a particular release, use its versioned image tag (for example, `:0.43.0-beta`) instead.
 
-See the [configuration guide](docs/configuration.md) for all environment variables, backup and restore, and rollback instructions. Find available image versions in [GitHub Releases](https://github.com/Lolles1911/Clubarr-next/releases) and [GitHub Container Registry](https://github.com/Lolles1911/Clubarr-next/pkgs/container/clubarr-next).
+See the [configuration guide](docs/configuration.md) for environment variables, backup and restore, and safe rollback instructions. Before a production upgrade, use the [production readiness checklist](docs/plans/production-readiness.md). Find available image versions in [GitHub Releases](https://github.com/Lolles1911/Clubarr-next/releases) and [GitHub Container Registry](https://github.com/Lolles1911/Clubarr-next/pkgs/container/clubarr-next).
 
 ## Plugins & themes
 

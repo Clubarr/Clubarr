@@ -17,6 +17,9 @@
 
 ## Shared development handoff
 
+- Production Readiness initial slice on feature/production-readiness: fail closed on missing key for existing nonempty SQLite without APP_KEY; disposable Docker smoke verifies key preservation and missing-key recovery; ARM64 CLI probe under QEMU in CI and before release, post-push manifest verification, safe rollback guide and RC checklist. Existing tests retained; exact CI and practical Unraid/native ARM64, restore, provider, browser and load checks pending. No new dependencies, migrations, automatic release or rollback or channel policy changes. See docs/plans/production-readiness.md. Performance PR #100 merged 5218b78b3030d6f44c56817f6d4d5f2bd89026ff after CI #1046 6/6; previous MariaDB/Pint failures fixed. PRs #98 and #99 merged. Beta 47 not assumed published. Merge/release only with exact green CI and owner approval.
+
+
 - Performance PR #100 CI #1044: MariaDB, PostgreSQL, Larastan and Docker passed after the reserved-alias fix. PHP 8.3/8.4 now fail only Pint phpdoc_align in MediaAnalytics. Match the repository's existing two-space PHPDoc parameter alignment; no runtime changes. Exact new CI pending.
 
 - Performance PR #100 CI #1042 failed Pint on MediaAnalytics and MariaDB 11 on reserved SQL alias `delayed`; PostgreSQL, Larastan and Docker passed. Fix changes alias to `delayed_count` internally while keeping the public `delayed` field and one grouped query, and removes unary negation in the decision filter to resolve the reported style issue. Existing regression tests retained; exact fix CI pending.
