@@ -30,7 +30,7 @@ Add individual request detail, observed lifecycle events, retry eligibility, per
 
 - PR #61 CI correction: CI #516 reported Larastan's redundant nullsafe access on the non-null audit created_at timestamp. Fixed in c383254 by using normal property access; existing test gate retained. Original PHP 8.3/8.4 and PostgreSQL jobs passed; replacement [CI #521](https://github.com/Lolles1911/Clubarr-next/actions/runs/48055570240) passed all six jobs; [PR #61](https://github.com/Lolles1911/Clubarr-next/pull/61) merged into main, commit `d1ad9246f906263d43d9aa62509c4ceb02195934`.
 
-## Phase 3 — Discover V2 (implemented on feature branch; CI pending)
+## Phase 3 — Discover V2 (merged)
 
 - Branch `feature/request-discover-v2`. Featured title uses an existing popular poster and permitted details/search action only. Filter locally by film/series and choose grid/rail; preserve provider order, distinct TVDB/TMDB series identity and existing access checks. Search moves above discovery, fallback retains destination and history filters. Upcoming remains a separate provider-supported rail. Added Danish controls and explicit empty states. No new provider reads, routes, migrations or dependencies.
-- Two JS tests authored before implementation for filtering, deduplication and absent data. Full CI, browser/mobile and live integration checks pending. Next Phase 4 Request Builder after owner merge.
+- Two JS tests authored before implementation for filtering, deduplication and absent data. [PR #62](https://github.com/Lolles1911/Clubarr-next/pull/62) merged into main, commit `94f4ed0e4bf226b5ee11db9ac4e81679385c69e5`; [CI #533](https://github.com/Lolles1911/Clubarr-next/actions/runs/48056513903) passed all six jobs. Browser/mobile and live integration checks pending. Next Phase 4 Request Builder.
