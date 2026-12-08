@@ -68,7 +68,7 @@ const marks = computed(() => Object.fromEntries((props.health?.latency ?? []).fl
             <EmptyState v-if="!libraries.length" title="No stored libraries" text="Sync the server to load its libraries." :icon="Database" />
             <ul v-else class="ms-library-list"><li v-for="(library, index) in libraries" :key="index"><Database :size="16" aria-hidden="true" /><strong>{{ library.name }}</strong><span>{{ library.kind || 'Unknown type' }}</span></li></ul>
             <p v-if="server.libraries > libraries.length" class="cx-hint">Showing the first {{ libraries.length }} stored libraries.</p>
-            <template #footer><Link :href="links.settings + '#server-tools'" class="cx-btn">Sync tools</Link></template>
+            <template #footer><div class="cx-actions"><Link v-if="links.libraries" :href="links.libraries" class="cx-btn is-primary">Manage libraries</Link><Link :href="links.settings + '#server-tools'" class="cx-btn">Sync tools</Link></div></template>
         </Panel>
 
         <Panel v-else-if="tab === 'activity'" title="Playback activity" description="Latest cached observations; no direct connection tests.">
