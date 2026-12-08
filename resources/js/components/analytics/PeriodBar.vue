@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { t } from '../../support/i18n.js';
+import { periodQuery } from '../../support/insightsV2.js';
 
 /** Range buttons (24 h to custom dates) and an optional server filter; each change reloads the page's address. */
 const props = defineProps({ period: Object, ranges: Array, url: String, servers: Array, server: Number, extra: { type: Object, default: () => ({}) } });
@@ -13,12 +14,12 @@ const custom = ref(props.period.range === 'custom');
 const valid = computed(() => from.value && to.value && from.value <= to.value);
 
 function go(extra = {}) {
-    router.get(props.url, { ...props.extra, server: props.server || undefined, ...extra }, { preserveState: true, preserveScroll: true });
+    router.get(props.url, { ...props.extra, ...periodQuery(props.period), server: props.server || undefined, ...extra }, { preserveState: true, preserveScroll: true });
 }
 function pick(range) {
     if (range === 'custom') { custom.value = true; return; }
     custom.value = false;
-    go({ range });
+    go({ range, from: undefined, to: undefined });
 }
 const apply = () => valid.value && go({ range: 'custom', from: from.value, to: to.value });
 </script>

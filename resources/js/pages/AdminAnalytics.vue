@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred } from '@inertiajs/vue3';
 import { Activity, AudioLines, Clock3, Film, Gauge, Info, Library, MonitorSmartphone, Play, Plug, Server, TrendingUp, Users } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
@@ -17,6 +17,7 @@ import RankBars from '../components/analytics/RankBars.vue';
 import SeriesChart from '../components/analytics/SeriesChart.vue';
 import { DECISION_KEYS, bandwidth, decisionLabel, decisionTone, sourceLabel } from '../support/analytics.js';
 import { number } from '../support/format.js';
+import { coveragePercent, rankObserved } from '../support/insightsV2.js';
 import { locale, t, tc } from '../support/i18n.js';
 
 const props = defineProps({
@@ -24,8 +25,17 @@ const props = defineProps({
 });
 const hours = v => (v === null || v === undefined ? null : t(':hours h', { hours: new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v) }));
 const plays = n => tc('{1} :count play|[2,*] :count plays', n);
-const bars = rows => rows.map(r => ({ label: r.name, value: r.plays, text: plays(r.plays), sub: hours(r.hours) }));
+const bars = (rows, key = 'plays') => rows.filter(r => key === 'plays' || r.hours !== null && r.hours !== undefined).map(r => ({ label: r.name, value: r[key], text: key === 'hours' ? hours(r.hours) : plays(r.plays), sub: key === 'hours' ? plays(r.plays) : hours(r.hours) }));
 const trend = computed(() => props.summary?.trend ?? []);
+const metric = ref('both');
+const ranking = ref('plays');
+const rankedTitles = computed(() => rankObserved(props.summary?.titles, ranking.value));
+const rankedLibraries = computed(() => rankObserved(props.summary?.libraries, ranking.value));
+const watchCoverage = computed(() => coveragePercent(props.summary?.coverage?.watchTimeKnown, props.summary?.coverage?.plays));
+const trendSeries = computed(() => [
+    ...(metric.value !== 'hours' ? [{ name: t('Plays'), data: trend.value.map(r => r.plays), area: true }] : []),
+    ...(metric.value !== 'plays' ? [{ name: t('Hours watched'), data: trend.value.map(r => r.hours), tone: 'info', axis: metric.value === 'both' ? 1 : 0 }] : []),
+]);
 const decisions = computed(() => DECISION_KEYS.map(k => ({ name: t(decisionLabel(k)), value: props.summary?.decisions?.[k] ?? 0, tone: decisionTone(k) === 'off' ? 'off' : decisionTone(k) })));
 const sources = computed(() => Object.entries(props.summary?.sources ?? {}).map(([k, v]) => ({ label: t(sourceLabel(k)), value: v, text: plays(v) })).sort((a, b) => b.value - a.value));
 const serversBars = computed(() => (props.summary?.servers ?? []).map(s => ({ label: s.name, value: s.plays, text: plays(s.plays), sub: [s.type, hours(s.hours)].filter(Boolean).join(' · ') })));
@@ -53,9 +63,11 @@ const hint = { hours: t('Only plays where the source reported the watch time are
                         <Kpi :label="t('Average bandwidth')" :value="summary.totals.avgBandwidthKbps === null ? null : bandwidth(summary.totals.avgBandwidthKbps, locale())" :icon="AudioLines" :current="summary.totals.avgBandwidthKbps" :previous="summary.previous.avgBandwidthKbps" :hint="hint.peak" />
                     </div>
 
+                    <p v-if="watchCoverage !== null" class="cx-hint" role="status">{{ t('Watch time reported for :known of :total plays (:percent%).', { known: summary.coverage.watchTimeKnown, total: summary.coverage.plays, percent: watchCoverage }) }}</p>
                     <Panel :title="t('Plays and hours over time')" :icon="TrendingUp">
+                        <template #actions><label class="cx-field">{{ t('Chart metric') }}<select v-model="metric"><option value="both">{{ t('Plays and hours') }}</option><option value="plays">{{ t('Plays') }}</option><option value="hours">{{ t('Hours watched') }}</option></select></label></template>
                         <SeriesChart v-if="trend.length" :label="t('Plays and hours over time')" :labels="trend.map(r => r.label)"
-                            :series="[{ name: t('Plays'), data: trend.map(r => r.plays), area: true }, { name: t('Hours watched'), data: trend.map(r => r.hours), tone: 'info', axis: 1 }]" />
+                            :series="trendSeries" />
                         <EmptyState v-else :icon="TrendingUp" :title="t('No plays in this period')" :text="t('Choose a longer period, or wait for the first plays to be collected.')" />
                     </Panel>
 
@@ -71,9 +83,10 @@ const hint = { hours: t('Only plays where the source reported the watch time are
                     </div>
 
                     <div class="cx-grid cx-grid-2">
-                        <Panel :title="t('Most played titles')" :icon="Film" flush>
+                        <Panel :title="t('Most played titles')" :description="t('Ranking within the returned top titles and libraries.')" :icon="Film" flush>
+                            <template #actions><label class="cx-field">{{ t('Sort by') }}<select v-model="ranking"><option value="plays">{{ t('Plays') }}</option><option value="hours">{{ t('Hours watched') }}</option></select></label></template>
                             <ol v-if="summary.titles.length" class="cx-list">
-                                <li v-for="(title, i) in summary.titles" :key="title.name">
+                                <li v-for="(title, i) in rankedTitles" :key="title.name">
                                     <span class="ca-rank" aria-hidden="true">{{ i + 1 }}</span>
                                     <Poster :src="title.poster" :name="title.name" />
                                     <div class="cx-list-main"><strong>{{ title.name }}</strong><span>{{ [title.type, hours(title.hours)].filter(Boolean).join(' · ') }}</span></div>
@@ -83,7 +96,7 @@ const hint = { hours: t('Only plays where the source reported the watch time are
                             <EmptyState v-else :icon="Film" :title="t('No titles yet')" />
                         </Panel>
                         <Panel :title="t('Libraries')" :icon="Library" flush>
-                            <RankBars v-if="summary.libraries.length" :items="bars(summary.libraries)" />
+                            <RankBars v-if="bars(rankedLibraries, ranking).length" :items="bars(rankedLibraries, ranking)" />
                             <EmptyState v-else :icon="Library" :title="t('No library data')" :text="t('Not every source reports the library.')" />
                         </Panel>
                     </div>
@@ -103,7 +116,7 @@ const hint = { hours: t('Only plays where the source reported the watch time are
                         </Panel>
                     </div>
 
-                    <Panel :title="t('Per server')" :icon="Server" flush>
+                    <Panel :title="t('Per server')" :description="t('All servers in the selected period, regardless of the overview server filter.')" :icon="Server" flush>
                         <RankBars v-if="serversBars.length" :items="serversBars" />
                         <EmptyState v-else :icon="Server" :title="t('No media servers')" />
                     </Panel>

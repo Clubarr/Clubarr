@@ -20,6 +20,7 @@ const props = defineProps({ site: Object, viewer: Object, urls: Object, current:
 const data = ref(props.activity);
 const failed = ref(false);
 const loading = ref(false);
+const paused = ref(false);
 const now = ref(Date.now());
 const seconds = Math.max(15, Number(props.interval) || 30);
 let timer;
@@ -34,8 +35,12 @@ async function refresh() {
     const request = new AbortController();
     controller = request;
     loading.value = true;
+    let timedOut = false;
+    const deadline = setTimeout(() => { timedOut = true; request.abort(); }, 15000);
     try {
         const response = await fetch(props.urls.liveData, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: request.signal });
+        if (disposed || request.signal.aborted || controller !== request) return;
+        if ([401, 403, 419].includes(response.status)) data.value = { at: null, servers: [], sessions: [] };
         if (!response.ok) throw new Error(String(response.status));
         const result = await response.json();
         if (!Array.isArray(result.servers) || !Array.isArray(result.sessions)) throw new Error('Invalid snapshot');
@@ -44,17 +49,22 @@ async function refresh() {
         now.value = Date.now();
         failed.value = false;
     } catch (error) {
-        if (!disposed && !request.signal.aborted && controller === request) failed.value = true;
+        if (!disposed && (!request.signal.aborted || timedOut) && controller === request) failed.value = true;
     } finally {
+        clearTimeout(deadline);
         if (!disposed && controller === request) {
             loading.value = false;
-            if (!document.hidden && !request.signal.aborted) timer = setTimeout(refresh, seconds * 1000);
+            if (!document.hidden && !paused.value && (!request.signal.aborted || timedOut)) timer = setTimeout(refresh, seconds * 1000);
         }
     }
 }
 function visibility() {
     now.value = Date.now();
-    if (document.hidden) { clearTimeout(timer); controller?.abort(); } else refresh();
+    if (document.hidden) { clearTimeout(timer); controller?.abort(); } else if (!paused.value) refresh();
+}
+function togglePause() {
+    paused.value = !paused.value;
+    if (paused.value) { clearTimeout(timer); controller?.abort(); } else refresh();
 }
 onMounted(() => {
     if (props.urls?.liveData && !document.hidden) timer = setTimeout(refresh, seconds * 1000);
@@ -101,10 +111,11 @@ watch(scope, () => { filters.value = emptyFilters(); }, { deep: true });
                     <span class="cx-dot" :class="failed || outdated || !servers.some(s => s.state === 'ok') ? 'is-fail' : 'is-ok'" aria-hidden="true" />
                     {{ failed ? t('Could not refresh') : outdated ? t('Outdated observation') : data.at ? t('Updated :time', { time: relative(data.at, now) }) : t('Awaiting observation') }}
                 </span>
+                <button type="button" class="cx-btn ca-tall" :aria-pressed="paused" @click="togglePause">{{ paused ? t('Resume automatic refresh') : t('Pause automatic refresh') }}</button>
                 <button type="button" class="cx-btn ca-tall" :disabled="loading" @click="refresh"><RefreshCw :size="15" aria-hidden="true" /> {{ t('Refresh') }}</button>
             </PageHeader>
             <AnalyticsNav :urls="urls" :current="current" />
-            <p class="cx-hint">{{ t('Refreshes every :seconds seconds while this tab is open.', { seconds }) }}</p>
+            <p class="cx-hint" role="status">{{ paused ? t('Automatic refresh paused; observations still expire.') : t('Refreshes every :seconds seconds while this tab is open.', { seconds }) }}</p>
 
             <p v-if="failed" class="cx-notice is-fail" role="alert"><CircleAlert :size="17" aria-hidden="true" />{{ t('Live activity could not be loaded. The last picture is still shown; Clubarr tries again by itself.') }}</p>
 

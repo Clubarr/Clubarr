@@ -27,6 +27,7 @@ use App\Notifications\AnalyticsReportMail;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -123,6 +124,30 @@ class InsightsTest extends TestCase
 
         $empty = app(MediaAnalytics::class)->summary(Period::of('24h'), 999);
         $this->assertSame([0, null, null], [$empty['totals']['plays'], $empty['totals']['hours'], $empty['totals']['peakStreams']], 'no data reads "not available", not 0');
+    }
+
+    public function test_watch_time_coverage_is_counted_within_server_scope(): void
+    {
+        $this->play();
+        $this->play(['watched_ms' => null]);
+        $this->play(['started_at' => now()->subDays(10)]);
+        $summary = app(MediaAnalytics::class)->summary(Period::of('7d'), $this->server->id);
+        $this->assertSame(['watchTimeKnown' => 1, 'plays' => 2], $summary['coverage']);
+    }
+
+    public function test_custom_period_rejects_impossible_calendar_dates(): void
+    {
+        $request = Request::create('/admin/analytics', 'GET', ['range' => 'custom', 'from' => '2026-02-30', 'to' => '2026-03-10']);
+        $this->assertSame('7d', Period::fromRequest($request)->range);
+    }
+
+    public function test_report_export_selects_only_an_authorized_section(): void
+    {
+        $this->as($this->staff(AdminRole::MODERATOR, 'report-mod@example.com'));
+        $report = json_decode($this->get('/admin/reports/export?range=7d&format=json&section=members')->assertOk()->streamedContent(), true);
+        $this->assertSame(['members'], array_keys($report['sections']));
+        $restricted = json_decode($this->get('/admin/reports/export?range=7d&format=json&section=servers')->assertOk()->streamedContent(), true);
+        $this->assertEmpty($restricted['sections']);
     }
 
     public function test_large_histories_are_summed_in_the_database_with_few_queries(): void
