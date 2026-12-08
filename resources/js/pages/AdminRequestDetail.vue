@@ -41,6 +41,10 @@ async function loadDownload() {
 }
 watch(() => props.detail.downloadUrl, clearDownload);
 onBeforeUnmount(clearDownload);
+const policySources = { group: 'Group rules', override: 'Individual override', member: 'Saved member setting' };
+const policyStates = { enabled: 'Enabled', not_allowed: 'Request permission off', inactive: 'Membership inactive', no_access: 'No active media access', no_destination: 'No request destination', quota_exhausted: 'Quota exhausted' };
+const quotaValue = value => value === null ? 'Unlimited' : number(value);
+const accessValue = value => value ? 'Allowed' : 'Not allowed';
 const auditLabels = { 'request.queued': 'Request queued', 'request.quota_returned': 'Quota returned', 'request.retry_scheduled': 'Retry scheduled' };
 const episodes = values => values === null ? 'Not recorded' : values.length ? values.join(', ') : 'None recorded';
 function scheduleRetry() {
@@ -115,6 +119,20 @@ function scheduleRetry() {
                     <p v-else class="cx-hint">Retry is not available for this request.</p>
                 </Panel>
             </div>
+            <Panel v-if="detail.policy" title="Current member request policy" description="Current saved member settings, not the historical rules used at submission.">
+                <dl class="rm-facts">
+                    <div><dt>Request eligibility</dt><dd>{{ policyStates[detail.policy.state] || 'Unknown' }}</dd></div>
+                    <div><dt>Current provider</dt><dd>{{ detail.policy.provider === 'seerr' ? 'Seerr' : 'Radarr / Sonarr' }} · {{ detail.policy.configured ? 'Configured' : 'Not configured' }}</dd></div>
+                    <div><dt>Request permission</dt><dd>{{ accessValue(detail.policy.access.value) }} · {{ policySources[detail.policy.access.source] }}</dd></div>
+                    <div v-if="detail.policy.access.groups.length"><dt>Group permission default</dt><dd>{{ accessValue(detail.policy.access.groupDefault) }} · {{ detail.policy.access.groups.join(', ') }}</dd></div>
+                    <div><dt>Weekly quota</dt><dd>{{ quotaValue(detail.policy.quota.value) }} · {{ policySources[detail.policy.quota.source] }}</dd></div>
+                    <div v-if="detail.policy.quota.groups.length"><dt>Group quota default</dt><dd>{{ quotaValue(detail.policy.quota.groupDefault) }} · {{ detail.policy.quota.groups.join(', ') }}</dd></div>
+                    <div><dt>Remaining quota (rolling 7 days)</dt><dd>{{ quotaValue(detail.policy.remaining) }}</dd></div>
+                </dl>
+                <p v-if="detail.policy.provider === 'seerr'" class="cx-hint">Seerr controls external approval. Its approval rules and live status are not verified here.</p>
+                <p v-if="detail.policy.access.source === 'group' && detail.policy.access.value !== detail.policy.access.groupDefault || detail.policy.quota.source === 'group' && detail.policy.quota.value !== detail.policy.quota.groupDefault" class="cx-hint">Saved settings differ from current group defaults. Review the member settings before changing access.</p>
+                <template #footer><Link :href="detail.policy.memberUrl" class="cx-btn">View member request settings</Link></template>
+            </Panel>
             <Panel v-if="detail.audit !== null" title="Recent recorded actions" description="Up to 30 matching audit events; not a complete status history.">
                 <ol v-if="detail.audit.length" class="rm-events">
                     <li v-for="(event, index) in detail.audit" :key="index"><strong>{{ auditLabels[event.action] }}</strong><span>{{ dateTime(event.at) }}</span></li>
