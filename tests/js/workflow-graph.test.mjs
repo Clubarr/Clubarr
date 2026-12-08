@@ -80,3 +80,45 @@ test('summary is one short line from the main fields', () => {
     assert.equal(summary(action, { server: 2 }, options, text => text.toUpperCase()), 'SERVER: Home Plex');
     assert.ok(summary({ fields: [{ name: 'x', label: 'X', type: 'text' }] }, { x: 'a'.repeat(200) }).length <= 90);
 });
+
+test('tidy layout keeps configuration and connections intact, separates branches and is deterministic', async () => {
+    const { tidyGraph } = await import('../../resources/js/support/workflowEditor.js');
+    let g = addNode(empty, trigger, { x: 10, y: 20 }, catalogue).graph;
+    g = addBelow(g, condition, 'n1', catalogue).graph;
+    g = addBelow(g, action, 'n2', catalogue).graph;
+    g = addBelow(g, action, 'n2', catalogue).graph;
+    const before = JSON.stringify(g);
+    const tidy = tidyGraph(g, catalogue);
+    assert.deepEqual(tidy.edges, g.edges);
+    assert.deepEqual(tidy.nodes.map(n => [n.id, n.config]), g.nodes.map(n => [n.id, n.config]));
+    assert.equal(tidy.nodes[2].position.y, tidy.nodes[3].position.y);
+    assert.notEqual(tidy.nodes[2].position.x, tidy.nodes[3].position.x);
+    assert.ok(tidy.nodes[1].position.y > tidy.nodes[0].position.y);
+    assert.deepEqual(tidyGraph(tidy, catalogue), tidy);
+    assert.equal(JSON.stringify(g), before);
+});
+test('tidy layout handles cycles and disconnected nodes without changing the graph topology', async () => {
+    const { tidyGraph } = await import('../../resources/js/support/workflowEditor.js');
+    const g = { nodes: ['a','b','c'].map(id => ({ id, type: action.type, config: {}, position: { x: 0, y: 0 } })), edges: [{ id: 'ab', source: 'a', target: 'b' }, { id: 'ba', source: 'b', target: 'a' }] };
+    const tidy = tidyGraph(g, catalogue);
+    assert.equal(new Set(tidy.nodes.map(n => JSON.stringify(n.position))).size, 3);
+    assert.deepEqual(tidy.edges, g.edges);
+});
+test('undo history is bounded, supports redo and drops redo after a new edit', async () => {
+    const { editorHistory } = await import('../../resources/js/support/workflowEditor.js');
+    const h = editorHistory(2);
+    h.record(empty);
+    const first = addNode(empty, trigger, { x: 0, y: 0 }, catalogue).graph;
+    h.record(first);
+    const second = addBelow(first, action, 'n1', catalogue).graph;
+    h.record(second);
+    const third = addBelow(second, action, 'n2', catalogue).graph;
+    assert.deepEqual(h.undo(third), second);
+    assert.deepEqual(h.undo(second), first);
+    assert.equal(h.undo(first), null);
+    assert.deepEqual(h.redo(first), second);
+    h.record(second);
+    assert.equal(h.redo(third), null);
+    h.clear();
+    assert.equal(h.undo(third), null);
+});

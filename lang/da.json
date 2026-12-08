@@ -2534,5 +2534,13 @@
     "Workflows with failures": "Workflows med fejl",
     ":shown of :total workflows": ":shown af :total workflows",
     "No matching workflows": "Ingen matchende workflows",
-    "Change the search or filter.": "Skift søgning eller filter."
+    "Change the search or filter.": "Skift søgning eller filter.",
+    "Undo": "Fortryd",
+    "Redo": "Gentag",
+    "Arrange steps": "Arrangér trin",
+    "Select step": "Vælg trin",
+    "Validation unavailable": "Validering utilgængelig",
+    "Validation unavailable. Save checks the graph on the server.": "Validering utilgængelig. Når du gemmer, kontrolleres grafen på serveren.",
+    "Step type": "Trintype",
+    "All step types": "Alle trintyper"
 }

@@ -3,7 +3,7 @@ import { VueFlow, useVueFlow } from '@vue-flow/core';
 import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 import { Maximize, Minus, Plus } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, nextTick, watch } from 'vue';
 import { t } from '../../support/i18n.js';
 import { entryOf, summary } from '../../support/workflowGraph.js';
 import { iconFor } from './nodeKinds.js';
@@ -11,9 +11,10 @@ import WorkflowNode from './WorkflowNode.vue';
 
 // The Vue Flow canvas, loaded on its own so the editor library stays out of the main bundle.
 // The page owns the graph; this turns it into Vue Flow nodes and reports what the person does.
-const props = defineProps({ graph: Object, catalogue: Array, options: Object, errors: Object, selected: String, selectedEdge: String });
+const props = defineProps({ graph: Object, catalogue: Array, options: Object, errors: Object, selected: String, selectedEdge: String, arrangeRevision: Number });
 const emit = defineEmits(['select', 'select-edge', 'move', 'connect', 'remove-nodes', 'remove-edges', 'drop']);
 const { screenToFlowCoordinate, zoomIn, zoomOut, fitView } = useVueFlow();
+watch(() => props.arrangeRevision, async () => { await nextTick(); fitView({ padding: 0.2, maxZoom: 1 }); });
 
 const nodes = computed(() => props.graph.nodes.map(node => {
     const entry = entryOf(props.catalogue, node.type);
@@ -21,7 +22,7 @@ const nodes = computed(() => props.graph.nodes.map(node => {
     const title = entry ? t(entry.label) : node.type;
     const line = entry ? summary(entry, node.config ?? {}, props.options, t) : '';
     return {
-        id: node.id, type: 'wf', position: node.position, selected: node.id === props.selected,
+        id: node.id, type: 'wf', position: { ...node.position }, selected: node.id === props.selected,
         ariaLabel: [title, line, entry?.destructive ? t('Destructive') : '', errors ? t('Has problems') : ''].filter(Boolean).join('. '),
         data: { kind: entry?.kind ?? 'action', title, summary: line, destructive: !!entry?.destructive, errors, icon: iconFor(node.type, entry?.kind), terminal: node.type === 'flow.stop' },
     };
@@ -82,7 +83,7 @@ function changed(list) {
 .wb-zoom-btn + .wb-zoom-btn { border-top: 1px solid var(--cx-line); }
 .wb-zoom-btn:hover { background: var(--cx-surface-2); }
 
-.wb-node { position: relative; width: 14rem; padding: .6rem .75rem .65rem; border: 1px solid var(--cx-line-strong); border-left: 4px solid var(--wb-kind, var(--cx-off)); border-radius: var(--cx-radius); background: var(--cx-surface); color: var(--cx-text); box-shadow: var(--cx-shadow); font-family: var(--cx-font); }
+.wb-node { position: relative; width: 14rem; min-height: 3.5rem; padding: .6rem .75rem .65rem; border: 1px solid var(--cx-line-strong); border-left: 4px solid var(--wb-kind, var(--cx-off)); border-radius: var(--cx-radius); background: var(--cx-surface); color: var(--cx-text); box-shadow: var(--cx-shadow); font-family: var(--cx-font); }
 .wb-node.is-trigger { --wb-kind: var(--cx-accent); }
 .wb-node.is-condition { --wb-kind: var(--cx-info); }
 .wb-node.is-action { --wb-kind: var(--cx-ok); }
@@ -90,7 +91,7 @@ function changed(list) {
 .vue-flow__node.selected .wb-node { border-color: var(--cx-accent); outline: 2px solid var(--cx-accent); outline-offset: 1px; }
 .wb-node.has-errors { border-color: var(--cx-fail); }
 .wb-node-head { display: flex; align-items: center; gap: .4rem; color: var(--wb-kind); }
-.wb-node-head strong { color: var(--cx-text); font-size: .85rem; line-height: 1.25; flex: 1; min-width: 0; }
+.wb-node-head strong { overflow-wrap: anywhere; color: var(--cx-text); font-size: .85rem; line-height: 1.25; flex: 1; min-width: 0; }
 .wb-node-summary { margin: .3rem 0 0; color: var(--cx-muted); font-size: .76rem; line-height: 1.35; overflow-wrap: anywhere; }
 .wb-badge, .wb-destructive { display: inline-flex; align-items: center; gap: .2rem; border-radius: 99px; font-size: .68rem; font-weight: 700; padding: .05rem .4rem; background: var(--cx-fail-soft); color: var(--cx-fail); border: 1px solid color-mix(in srgb, var(--cx-fail) 40%, transparent); }
 .wb-destructive { margin-top: .4rem; }

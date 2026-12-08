@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improve the visual workflow editor with graph undo/redo, automatic arrangement, step navigation, palette type filters and race-safe server validation feedback.
+
 - Redesign the automation control center with responsive workflow cards, independent search/state filters, pending-run shortcuts and production-only activity counts.
 
 - Reduce dashboard live playback payloads to eight detail records while preserving full measured totals, expire failed observations and scope legacy dashboard diagnostic links to authorized destinations.
