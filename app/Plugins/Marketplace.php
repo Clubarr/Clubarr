@@ -244,6 +244,10 @@ final class Marketplace
         if ($release === null) {
             throw new InvalidPlugin([__('That version is not in the registry.')]);
         }
+        $clubarr = preg_replace('/-.*$/', '', (string) config('clubarr.version')) ?: '0.0.0';
+        if (! Semver::satisfies($clubarr, $release['clubarr'])) {
+            throw new InvalidPlugin([__('This version is not compatible with your Clubarr.')]);
+        }
         if (! self::allowedUrl($release['url'])) {
             throw new InvalidPlugin([__('The download address is not a public https address.')]);
         }

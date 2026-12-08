@@ -11,12 +11,22 @@ import PluginBadges from '../components/admin/PluginBadges.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
 import { t } from '../support/i18n.js';
+import { filterInstalled, installedCounts } from '../support/pluginMarketplaceV2.js';
 
 const props = defineProps({ uploadLimitMb: Number,
     site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
     permissions: Object, themes: Array, activeTheme: String, themeSelections: Object, themeEffects: Object, themeIntensity: String, widgets: Array, widgetLayout: Object,
 });
-const act = (url, data = {}) => router.post(url, data, { preserveScroll: true });
+const busy = ref(false);
+const act = (url, data = {}) => {
+    if (busy.value) return;
+    router.post(url, data, { preserveScroll: true, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; } });
+};
+const pluginQuery = ref('');
+const pluginState = ref('');
+const pluginType = ref('');
+const counts = computed(() => installedCounts(props.installed));
+const visiblePlugins = computed(() => filterInstalled(props.installed, pluginQuery.value, pluginState.value, pluginType.value));
 const page = usePage();
 const errors = computed(() => page.props.errors ?? {});
 
@@ -81,9 +91,17 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
             <p v-if="safeMode" class="cx-notice is-warn" role="status"><ShieldAlert :size="17" aria-hidden="true" />{{ t('Recovery mode is on. No plugin code runs.') }}</p>
             <TrustedCodeNotice />
 
+            <div class="cx-stats">
+                <div v-for="[key, label] in [['total', t('Installed')], ['enabled', t('Enabled')], ['failed', t('Failed')], ['updates', t('Updates available')], ['incompatible', t('Not compatible')]]" :key="key" class="cx-stat"><span class="cx-stat-label">{{ label }}</span><strong class="cx-stat-value">{{ counts[key] }}</strong></div>
+            </div>
             <Panel :title="t('Installed')" :icon="Package" flush>
-                <ul v-if="installed.length" class="cx-list">
-                    <li v-for="p in installed" :key="p.id" style="flex-wrap: wrap; align-items: flex-start">
+                <template #actions><form class="cx-filters" role="search" @submit.prevent>
+                    <input v-model="pluginQuery" type="search" maxlength="100" :aria-label="t('Search installed plugins')" :placeholder="t('Search installed plugins')">
+                    <select v-model="pluginState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="enabled">{{ t('Enabled') }}</option><option value="disabled">{{ t('Disabled') }}</option><option value="failed">{{ t('Failed') }}</option></select>
+                    <select v-model="pluginType" :aria-label="t('Type')"><option value="">{{ t('All types') }}</option><option value="extension">{{ t('Extensions') }}</option><option value="theme">{{ t('Themes') }}</option><option value="language">{{ t('Language packs') }}</option></select>
+                </form></template>
+                <ul v-if="visiblePlugins.length" class="cx-list">
+                    <li v-for="p in visiblePlugins" :key="p.id" style="flex-wrap: wrap; align-items: flex-start">
                         <div class="cx-list-main">
                             <Link class="cx-link" :href="p.url">{{ p.name }}</Link>
                             <span>{{ p.id }} · {{ t('version :version', { version: p.version }) }}</span>
@@ -93,11 +111,12 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                             <small v-if="p.error" class="cx-error">{{ p.error }}</small>
                         </div>
                         <div class="cx-actions">
-                            <button v-if="p.update" type="button" class="cx-btn is-sm" @click="act(p.update.url, { id: p.id })"><Download :size="14" aria-hidden="true" /> {{ t('Update') }}<span class="sr-only"> {{ p.name }}</span></button>
+                            <button v-if="p.update" type="button" class="cx-btn is-sm" :disabled="busy" @click="act(p.update.url, { id: p.id })"><Download :size="14" aria-hidden="true" /> {{ t('Update') }}<span class="sr-only"> {{ p.name }}</span></button>
                             <Link class="cx-btn is-sm" :href="p.url">{{ t('Details') }}<span class="sr-only"> {{ p.name }}</span></Link>
                         </div>
                     </li>
                 </ul>
+                <EmptyState v-else-if="installed.length" :icon="Package" :title="t('No matching plugins')" />
                 <EmptyState v-else :icon="Package" :title="t('No plugins installed')" :text="t('Install one that ships with Clubarr, from the marketplace, or upload a .zip.')" />
             </Panel>
 
@@ -111,7 +130,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                             <span v-if="m.permissions?.length">{{ t('Asks for:') }} {{ m.permissions.map(k => permissions[k] ?? k).join(', ') }}</span>
                             <PluginBadges :verified="true" :type="m.type" />
                         </div>
-                        <button type="button" class="cx-btn is-sm" :disabled="!m.compatible" @click="act(m.install, { id: m.id })"><Download :size="14" aria-hidden="true" /> {{ t('Install') }}<span class="sr-only"> {{ m.name }}</span></button>
+                        <button type="button" class="cx-btn is-sm" :disabled="busy || !m.compatible" @click="act(m.install, { id: m.id })"><Download :size="14" aria-hidden="true" /> {{ t('Install') }}<span class="sr-only"> {{ m.name }}</span></button>
                     </li>
                 </ul>
                 <EmptyState v-else :icon="Package" :title="t('Everything that ships with Clubarr is installed')" />
@@ -192,7 +211,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                     </li>
                 </ul>
                 <EmptyState v-else :icon="LayoutDashboard" :title="t('No plugin widgets')" :text="t('Widgets appear here when an enabled plugin adds one.')" />
-                <template v-if="widgetOrder.length" #footer><button type="button" class="cx-btn is-primary" @click="saveWidgets">{{ t('Save widgets') }}</button></template>
+                <template v-if="widgetOrder.length" #footer><button type="button" class="cx-btn is-primary" :disabled="busy" @click="saveWidgets">{{ t('Save widgets') }}</button></template>
             </Panel>
 
             <Panel :title="t('Recovery mode')" :icon="ShieldAlert">
@@ -200,7 +219,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 <p v-if="safeModeByEnv" class="cx-hint">{{ t('It is also forced on by the server settings, so it cannot be turned off here.') }}</p>
                 <div class="cx-actions" style="margin-top: .6rem">
                     <StatusBadge :status="safeMode ? 'warn' : 'ok'" :label="safeMode ? t('Recovery mode is on') : t('Recovery mode is off')" />
-                    <button type="button" class="cx-btn" :disabled="safeModeByEnv && safeMode" @click="confirmSafe">{{ safeMode ? t('Turn off recovery mode') : t('Turn on recovery mode') }}</button>
+                    <button type="button" class="cx-btn" :disabled="busy || (safeModeByEnv && safeMode)" @click="confirmSafe">{{ safeMode ? t('Turn off recovery mode') : t('Turn on recovery mode') }}</button>
                 </div>
             </Panel>
         </div>

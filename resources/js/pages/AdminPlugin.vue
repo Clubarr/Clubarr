@@ -14,24 +14,25 @@ import ThemePreview from '../components/admin/ThemePreview.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
 import { dateTime } from '../support/format.js';
 import { t } from '../support/i18n.js';
+import { settingsPayload } from '../support/pluginMarketplaceV2.js';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, plugin: Object, fields: Array, errorLog: Array, themePreview: Object, themePreviewSettings: Object });
 const page = usePage();
 const failure = computed(() => page.props.errors?.plugin);
 const hasCode = computed(() => props.plugin.type === 'extension');
 const busy = ref(false);
-const post = url => router.post(url, {}, { preserveScroll: true, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; } });
+const post = url => { if (!busy.value) router.post(url, {}, { preserveScroll: true, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; } }); };
 
 const form = useForm({ values: Object.fromEntries(props.fields.map(f => [f.name, f.type === 'secret' ? '' : (f.value ?? (f.type === 'boolean' ? false : ''))])) });
 const save = () => {
     // A secret left blank keeps what is stored.
-    form.transform(data => ({ values: Object.fromEntries(Object.entries(data.values).filter(([name, v]) => props.fields.find(f => f.name === name)?.type !== 'secret' || v !== '')) }))
+    form.transform(data => ({ values: settingsPayload(props.fields, data.values) }))
         .post(props.urls.configure, { preserveScroll: true, onSuccess: () => props.fields.filter(f => f.type === 'secret').forEach(f => { form.values[f.name] = ''; }) });
 };
 
 const removing = ref(false);
 const removeData = ref(false);
-const remove = () => router.delete(props.urls.uninstall, { data: { remove_data: removeData.value }, onFinish: () => { removing.value = false; } });
+const remove = () => { if (!busy.value) router.delete(props.urls.uninstall, { data: { remove_data: removeData.value }, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; }, onSuccess: () => { removing.value = false; removeData.value = false; } }); };
 const links = computed(() => [['homepage', t('Website')], ['repository', t('Source code')]].filter(([k]) => /^https:\/\//.test(props.plugin[k] ?? '')));
 </script>
 
@@ -40,9 +41,9 @@ const links = computed(() => [['homepage', t('Website')], ['repository', t('Sour
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Plugin')" :title="plugin.name" :description="plugin.description">
                 <Link class="cx-btn" :href="urls.plugins"><ArrowLeft :size="15" aria-hidden="true" /> {{ t('All plugins') }}</Link>
-                <button v-if="plugin.state !== 'enabled'" type="button" class="cx-btn is-primary" :disabled="busy" @click="post(urls.enable)"><Power :size="15" aria-hidden="true" /> {{ t('Turn on') }}</button>
+                <button v-if="plugin.state !== 'enabled'" type="button" class="cx-btn is-primary" :disabled="busy || !plugin.compatible || plugin.requires.some(r => !r.ok)" @click="post(urls.enable)"><Power :size="15" aria-hidden="true" /> {{ t('Turn on') }}</button>
                 <button v-else type="button" class="cx-btn" :disabled="busy" @click="post(urls.disable)"><PowerOff :size="15" aria-hidden="true" /> {{ t('Turn off') }}</button>
-                <button type="button" class="cx-btn is-danger" @click="removing = true"><Trash2 :size="15" aria-hidden="true" /> {{ t('Uninstall') }}</button>
+                <button type="button" class="cx-btn is-danger" :disabled="busy" @click="removing = true; removeData = false"><Trash2 :size="15" aria-hidden="true" /> {{ t('Uninstall') }}</button>
             </PageHeader>
             <Notice />
             <p v-if="failure" class="cx-notice is-fail" role="alert"><ShieldAlert :size="17" aria-hidden="true" />{{ failure }}</p>
@@ -88,6 +89,7 @@ const links = computed(() => [['homepage', t('Website')], ['repository', t('Sour
             </div>
 
             <Panel v-if="fields.length" :title="t('Settings')" :icon="Settings2">
+                <p class="cx-hint">{{ t('Blank secret fields keep their saved values.') }}</p>
                 <form class="cx-form-grid" @submit.prevent="save">
                     <template v-for="f in fields" :key="f.name">
                         <label v-if="f.type === 'boolean'" class="cx-check"><input v-model="form.values[f.name]" type="checkbox"> {{ f.label ?? f.name }}</label>
@@ -101,7 +103,7 @@ const links = computed(() => [['homepage', t('Website')], ['repository', t('Sour
                             <small v-if="form.errors['values.' + f.name]" class="cx-error" role="alert">{{ form.errors['values.' + f.name] }}</small>
                         </label>
                     </template>
-                    <div><button class="cx-btn is-primary" :disabled="form.processing">{{ t('Save settings') }}</button></div>
+                    <div class="cx-actions"><button class="cx-btn is-primary" :disabled="form.processing || !form.isDirty">{{ t('Save settings') }}</button><button type="button" class="cx-btn" :disabled="form.processing || !form.isDirty" @click="form.reset(); form.clearErrors()">{{ t('Reset unsaved changes') }}</button></div>
                 </form>
             </Panel>
 
@@ -112,7 +114,7 @@ const links = computed(() => [['homepage', t('Website')], ['repository', t('Sour
                 <EmptyState v-else :icon="ScrollText" :title="t('No errors')" />
             </Panel>
         </div>
-        <ConfirmDialog :open="removing" :title="t('Uninstall :name?', { name: plugin.name })" :confirm-label="t('Uninstall')" :cancel-label="t('Cancel')" danger @close="removing = false" @confirm="remove">
+        <ConfirmDialog :open="removing" :title="t('Uninstall :name?', { name: plugin.name })" :confirm-label="t('Uninstall')" :cancel-label="t('Cancel')" danger :busy="busy" @close="!busy && (removing = false)" @confirm="remove">
             <p>{{ t('The plugin stops working and its files are removed.') }}</p>
             <label class="cx-check"><input v-model="removeData" type="checkbox"> {{ t('Also remove its settings and data') }}</label>
         </ConfirmDialog>

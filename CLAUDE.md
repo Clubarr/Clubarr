@@ -17,6 +17,9 @@
 
 ## Shared development handoff
 
+- Plugin & Marketplace V2 initial integrated slices on feature/plugin-marketplace-v2: installed count/filter, marketplace availability and version-specific badge, trust scoped to source/id/version/checksum and reset on selection, installer confirmation and incompatible registry preflight, settings payload/reset, existing theme preview/SDK 1/recovery preserved. Five JS and one PHP regressions authored first; exact CI and practical verification pending. No new dependencies, migrations, routes or SDK version bump; no new manual rollback UI. See docs/plans/plugin-marketplace-v2.md. Security PR #96 merged adfc77520f2c197f92a95effaa4edfd46e8b07cf after CI #1025 6/6; main CI #1026 was in progress when checked, release notes #150 successful. Latest published beta checked was v0.45.0-beta. Combined release sequencing requires owner decision and exact green CI.
+
+
 - Security Center V2 initial integrated phases on feature/security-center-v2: distinct recorded suspension count; event filter reset, review note and confirmation, risk observation time/search, bounded device filters, device/session confirmations, accurate failed session termination, privacy settings draft reset and threshold UI. Existing policy/scoring/provider/permission behavior preserved. Four JS and two PHP regressions authored first; CI and practical checks pending. No new dependencies, migrations or routes. Limits: UI busy guard is not cross-worker locking, no security audit or policy engine rewrite. See docs/plans/security-center-v2.md. Analytics PR #95 merged 38d238524aef020fb3579051f0d4a6c5715dfbc8 after CI #1021 6/6; main CI #1022 was in progress when checked. Notification PR #94 main CI #1018 succeeded; beta 46 publication not verified, exact release sequencing pending. No merge or release for this slice.
 
 

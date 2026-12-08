@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improve plugin management and marketplace filters, selected-version trust and install review, compatible-release preflight, configuration reset and guarded plugin actions. Preserve SDK 1 and existing recovery behavior.
+
 - Improve Security Center with distinct suspension counts, review-note confirmations, risk observation timestamps, device filters, confirmations for device/session changes, truthful missing-session errors and unsaved settings reset.
 
 - Improve Insights with chart metric selection, preserved server-filter date ranges, observed watch-time coverage, local ranking/search, live refresh controls and deadlines, server health filters and permission-scoped report section downloads. Reject impossible custom calendar dates.

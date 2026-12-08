@@ -87,6 +87,14 @@ class MarketplaceTest extends TestCase
         $this->assertDatabaseHas('plugins', ['id' => 'acme/hello', 'verified' => false, 'source' => 'registry:'.self::REGISTRY]);
     }
 
+    public function test_incompatible_registry_version_is_refused_before_download(): void
+    {
+        $this->registry(file_get_contents($this->helloPackage()));
+        $this->actingAs($this->admin)->post('/admin/plugins/marketplace/install', ['source' => self::REGISTRY, 'id' => 'acme/hello', 'version' => '9.0.0', 'trust' => true])->assertSessionHasErrors('plugin');
+        Http::assertNotSent(fn ($request) => $request->url() === 'https://93.184.216.34/hello-9.zip');
+        $this->assertDatabaseMissing('plugins', ['id' => 'acme/hello']);
+    }
+
     public function test_a_download_that_does_not_match_the_checksum_is_refused(): void
     {
         $this->registry(file_get_contents($this->helloPackage()), sha: str_repeat('a', 64));
