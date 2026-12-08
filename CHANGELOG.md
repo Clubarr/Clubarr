@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a responsive Member Control Center with saved membership lifecycle counts, seven-day expiration and missing active server filters. Preserve existing member directory actions and hide bulk management controls from read-only staff.
+
 - Return safe unavailable responses for invalid Arr connection configuration in request download, queue and refresh tools; add request recovery regressions and a release verification checklist.
 
 - Harden request submission replay validation, restrict scheduled processing to valid direct requests, and recheck webhook destination linkage under the existing request lock. Preserve same-request retries and prevent mismatched submission references from being accepted as successful.
