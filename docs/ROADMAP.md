@@ -163,7 +163,7 @@ One consistent way to talk to the outside world.
 
 ## Admin Dashboard V2 — in progress
 
-[Plan and progress](plans/admin-dashboard-v2.md). Eight phases; phase 1 visual redesign merged (#78, CI #747 6/6); phase 2 Widget Engine merged (#79, CI #759 6/6); phase 3 Live Activity merged (#80, CI #775 6/6); phase 4 Interactive Analytics implemented on feature/admin-dashboard-analytics-v2, CI pending. Includes mobile directory fix #77 for v0.45.0-beta. Reuse existing dashboard data and permissions, provider capabilities and plugins. Next Attention & Action Center.
+[Plan and progress](plans/admin-dashboard-v2.md). Eight phases; phase 1 visual redesign merged (#78, CI #747 6/6); phase 2 Widget Engine merged (#79, CI #759 6/6); phase 3 Live Activity merged (#80, CI #775 6/6); phase 4 Interactive Analytics merged (#81, CI #786 6/6); phase 5 Attention & Action Center implemented on feature/admin-dashboard-attention-v2, CI pending. Includes mobile directory fix #77 for v0.45.0-beta. Reuse existing dashboard data and permissions, provider capabilities and plugins. Next Dashboard Customization.
 
 ## 10. Production Release
 
