@@ -93,7 +93,7 @@ class AccessManager
     public function undo(array $made, ?Invitation $invitation = null): void
     {
         foreach (array_reverse($made) as $row) {
-            if (! empty($row['linked'])) {
+            if ($row['linked'] ?? false) {
                 $this->rollbackIssue($invitation, $row['server'], 'linked_account_review');
                 continue;
             }
