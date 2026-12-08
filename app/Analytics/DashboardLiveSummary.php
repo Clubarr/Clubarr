@@ -86,7 +86,7 @@ final class DashboardLiveSummary
         }
         $names = User::query()->whereIn('id', array_filter(array_column($preview, 'memberId')))->pluck('name', 'id');
         foreach ($preview as &$row) {
-            $row['member'] = $names[$row['memberId']] ?? null;
+            $row['member'] = isset($row['memberId']) ? ($names[$row['memberId']] ?? null) : null;
             unset($row['memberId']);
         }
         unset($row);
