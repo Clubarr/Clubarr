@@ -2,6 +2,7 @@
 
 namespace App\MediaServers;
 
+use App\Integrations\ReadResilience;
 use App\Services\Health\IntegrationHealth;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -59,9 +60,12 @@ final class ServerHttp
     public function send(string $method, string $path, array $query = [], ?array $json = null, array $headers = [], bool $retryRead = true): Response
     {
         $url = $this->base.'/'.ltrim($path, '/');
+        $safeRead = $retryRead && in_array(strtoupper($method), ['GET', 'HEAD'], true);
+        $resilient = $safeRead && (bool) config('clubarr.integration_resilience', false);
+        $permit = $resilient ? ReadResilience::begin($this->name, $this->base) : null;
         $pending = $this->pending($headers);
-        if ($retryRead && in_array(strtoupper($method), ['GET', 'HEAD'], true)) {
-            $pending->retry(self::RETRY_WAITS, when: fn (Throwable $e) => self::passing($e), throw: false);
+        if ($safeRead && ! ($permit['probe'] ?? false)) {
+            $pending->retry(self::RETRY_WAITS, when: fn (Throwable $e) => self::passing($e, $resilient), throw: false);
         }
         try {
             $response = $pending->send(strtoupper($method), $url, array_filter([
@@ -69,11 +73,13 @@ final class ServerHttp
                 'json' => $json,
             ], fn ($v) => $v !== null));
         } catch (ConnectionException) {
+            ReadResilience::finish($permit, null);
             $error = __('Could not reach :name at :url.', ['name' => $this->name, 'url' => $this->base]);
             IntegrationHealth::record($this->name, $this->base, false, null, $error);
 
             throw new MediaServerException($error);
         }
+        ReadResilience::finish($permit, $response->status(), $response->header('Retry-After'));
         // 404 is an answer about one thing (a user, an item), not about the service being unwell.
         IntegrationHealth::record($this->name, $this->base, $response->status() < 300 || $response->status() === 404, $response->status(),
             $response->status() < 300 ? null : 'HTTP '.$response->status().' for '.strtoupper($method).' /'.ltrim($path, '/'));
@@ -99,13 +105,20 @@ final class ServerHttp
     }
 
     /** Is this failure worth another try (see the class)? */
-    private static function passing(Throwable $e): bool
+    private static function passing(Throwable $e, bool $resilient): bool
     {
         if ($e instanceof ConnectionException) {
             return ! str_contains($e->getMessage(), 'cURL error 28'); // 28: timed out
         }
 
-        return $e instanceof RequestException && in_array($e->response->status(), self::PASSING, true);
+        if (! $e instanceof RequestException) {
+            return false;
+        }
+        if ($resilient && ($e->response->status() === 429 || ($e->response->status() === 503 && ReadResilience::retryDelay($e->response->header('Retry-After')) !== null))) {
+            return false;
+        }
+
+        return in_array($e->response->status(), self::PASSING, true);
     }
 
     /** @param array<string, string> $headers */

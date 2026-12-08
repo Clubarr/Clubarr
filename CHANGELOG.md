@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an opt-in shared-cache circuit breaker for integration reads, with a single recovery probe, bounded exponential cooldown and HTTP Retry-After handling for rate limits. Local cooldowns are distinguishable from remote failures; writes and state-changing GET requests are never blocked by the read circuit.
+
 - Begin Integration Engine: centralize the ten built-in provider identifiers, global connection settings and connection tests while preserving the existing provider adapters. Do not retry Tautulli session termination, which uses GET despite changing remote state.
 
 - Add direct Mail, Website and Community navigation, plus links to existing administration tools. Save collapsible categories and up to 20 ordered favorites on the admin account, respect route permissions, highlight nested pages correctly and search all authorized built-in navigation pages even when their categories are closed.

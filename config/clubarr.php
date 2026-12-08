@@ -15,6 +15,9 @@ return [
     // Seconds Clubarr waits for a media server.
     'http_timeout' => (int) env('CLUBARR_HTTP_TIMEOUT', 15),
 
+    // Opt-in safe-read circuit breaker and shared provider cooldowns.
+    'integration_resilience' => (bool) env('CLUBARR_INTEGRATION_RESILIENCE', false),
+
     // Where the one-time setup token is kept until the first admin exists.
     'setup_token_path' => env('CLUBARR_SETUP_TOKEN_PATH', storage_path('app/setup-token')),
 
