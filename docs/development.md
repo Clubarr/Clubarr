@@ -35,7 +35,7 @@ login, admin roles and two-factor setup.
 - `/` is the member home and server list.
 - `/requests` lets eligible members choose a media server, see their weekly quota and follow requests through Sonarr, Radarr or Seerr.
 - `/my-stats` shows the member’s viewing history for the last 30 days or 12 months.
-- Member pages (`/`, `/my-access`, `/get-started`, `/requests`, `/profile`, `/my-stats`, `/club`, `/wishes`, `/help`, `/my-devices`, `/invite`, `/find`) and the public pages render in `components/member/MemberLayout.vue` or `PublicShell.vue`, styled by `resources/css/member.css` (scoped to `.mx`, light and dark, `--mx-*` tokens; element rules in `:where()`). Build member screens from `components/member/*`. Every member text goes through `t()`/`tc()` from `support/i18n.js` (English is the key) and needs a Danish line in `lang/da.json`: `tests/js/translations.test.mjs` and `tests/Unit/MemberTranslationsTest.php` fail otherwise. Admin texts keep the older rule.
+- Member pages (`/`, `/my-access`, `/get-started`, `/requests`, `/profile`, `/my-stats`, `/club`, `/wishes`, `/help`, `/my-devices`, `/invite`, `/find`) and the public pages render in `components/member/MemberLayout.vue` or `PublicShell.vue`, styled by `resources/css/member.css` (scoped to `.mx`, light and dark, `--mx-*` tokens; element rules in `:where()`). Build member screens from `components/member/*`. Every member text goes through `t()`/`tc()` from `support/i18n.js` (English is the key) and needs a Danish line in `lang/da.json`: `tests/js/translations.test.mjs` and `tests/Unit/MemberTranslationsTest.php` fail otherwise. Admin texts outside the translation test's scanned scope keep the older rule. Automation, insights (including AdminAlertCenter.vue), plugins and security pages in the JS scan also require Danish entries. Inspect the current scan lists in both translation tests; preserve placeholders and run the JS/PHP translation checks before committing.
 - `/admin` is the Admin Control Center dashboard; `/admin/system`, `/admin/jobs`, `/admin/backups`, `/admin/roles` and `/admin/audit-logs` are the system pages. Every admin page renders in `components/admin/AdminLayout.vue` (via `AppShell`), styled by `resources/css/admin.css` (scoped to `.cx`, light and dark).
 - `/admin/media-servers` and `/admin/connections` configure servers and API integrations. Direct requests are configured under `/admin/request-settings`.
 - `/admin/invitations` supports multi-server invitations, library selection, templates, bulk invitations, and copying, rotating or withdrawing links.
@@ -59,7 +59,7 @@ The admin navigation links to these pages. Sign-in, setup, account security and 
 | `app/Console/Commands/` | `clubarr:check-access` (hourly), `clubarr:check-servers` (every 5 minutes; also fetches "New on the server"), `clubarr:stream-limits`, `clubarr:waitlist`, `clubarr:backup` (`--scheduled` every 10 minutes: backs up when the schedule under Backups says one is due), `clubarr:check-update` (daily), `clubarr:setup-token`. |
 | `app/Jobs/` | Queued work: admin alerts (one job per channel) and messages to members. |
 | `docker/` | The container: entrypoint, nginx, PHP-FPM, supervisord. |
-| `lang/da.json` | Danish, for older texts; new texts are English only. A test checks the placeholders of the lines there. |
+| `lang/da.json` | Danish for all member texts and admin pages covered by the translation tests; English keys are the source. Tests check missing entries and placeholders. |
 
 ## Adding a server type
 
