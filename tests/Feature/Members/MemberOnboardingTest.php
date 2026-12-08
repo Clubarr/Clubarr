@@ -111,6 +111,35 @@ class MemberOnboardingTest extends TestCase
         $this->assertTrue(app(MemberOnboarding::class)->pending($member->fresh()));
     }
 
+    public function test_historical_completion_does_not_make_disabled_servers_ready(): void
+    {
+        $member = $this->member([[$this->jellyfin, AccountStatus::Active]],
+            ['device' => 'browser', 'done' => ['signin', 'watch'], 'completed_at' => now()->toIso8601String()]);
+        $this->jellyfin->update(['is_enabled' => false]);
+        $this->actingAs($member);
+
+        $this->studio('/get-started', 'MemberStart')
+            ->assertJsonPath('props.onboarding.complete', false)
+            ->assertJsonPath('props.onboarding.accounts.0.ready', false)
+            ->assertJsonPath('props.onboarding.accounts.0.setup', 'unavailable')
+            ->assertJsonPath('props.onboarding.accounts.0.watchUrl', null);
+    }
+
+    public function test_expired_member_cannot_see_setup_or_watch_links_in_onboarding(): void
+    {
+        $member = $this->member([[$this->jellyfin, AccountStatus::Active], [$this->plex, AccountStatus::Pending]],
+            ['device' => 'browser', 'done' => ['signin', 'watch'], 'completed_at' => now()->toIso8601String()]);
+        $member->forceFill(['access_expires_at' => now()->subDay()])->save();
+        $this->actingAs($member);
+
+        $this->studio('/get-started', 'MemberStart')
+            ->assertJsonPath('props.onboarding.complete', false)
+            ->assertJsonPath('props.onboarding.accounts.0.watchUrl', null)
+            ->assertJsonPath('props.onboarding.accounts.1.claimUrl', null)
+            ->assertJsonPath('props.onboarding.accounts.1.setup', 'unavailable');
+        $this->assertFalse(app(MemberOnboarding::class)->pending($member));
+    }
+
     public function test_unknown_devices_and_steps_are_refused_or_ignored(): void
     {
         $member = $this->member([[$this->jellyfin, AccountStatus::Active]]);

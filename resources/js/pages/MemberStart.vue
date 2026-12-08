@@ -6,6 +6,7 @@ import AppShell from '../components/AppShell.vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import MxStatus from '../components/member/MxStatus.vue';
 import MxTicket from '../components/member/MxTicket.vue';
+import MxOnboardingAccounts from '../components/member/MxOnboardingAccounts.vue';
 import { mark, t } from '../support/i18n.js';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, guides: Array, accounts: Array, helpText: String, onboarding: Object });
@@ -47,6 +48,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
             <div class="mx-head-actions"><Link class="mx-btn" :href="urls.home">{{ o.complete ? t('Go to Home') : t('Finish later') }}</Link></div>
         </header>
 
+        <MxOnboardingAccounts :accounts="o.accounts" :access-url="urls.access" />
         <div class="mx-meter" role="group" :aria-label="t('Progress')">
             <div class="mx-meter-track" role="progressbar" :aria-valuenow="o.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="t(':percent% done', { percent: o.percent })">
                 <span :style="{ width: `${o.percent}%` }" />
@@ -83,7 +85,9 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
                             </div>
                             <MxStatus v-if="account.ready" status="active" :label="t('Ready')" />
                             <a v-else-if="account.claimUrl" class="mx-btn mx-btn-primary mx-btn-small" :href="account.claimUrl" target="_blank" rel="noopener noreferrer">{{ t('Choose your username and password') }}<ArrowUpRight :size="16" aria-hidden="true" /></a>
-                            <a v-else-if="account.kind === 'plex'" class="mx-btn mx-btn-primary mx-btn-small" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">{{ t('Accept the invitation in Plex') }}<ArrowUpRight :size="16" aria-hidden="true" /></a>
+                            <a v-else-if="account.setup === 'pending' && account.kind === 'plex'" class="mx-btn mx-btn-primary mx-btn-small" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">{{ t('Accept the invitation in Plex') }}<ArrowUpRight :size="16" aria-hidden="true" /></a>
+                            <Link v-else-if="account.setup === 'pending' && account.kind === 'silo'" class="mx-btn mx-btn-small" :href="urls.access">{{ t('Finish setup') }}</Link>
+                            <MxStatus v-else-if="account.setup === 'unavailable'" status="inactive" :label="t('Unavailable')" />
                             <MxStatus v-else status="waiting" :label="t('The club is setting it up')" />
                         </li>
                         <li v-if="!o.accounts.length"><span class="mx-muted">{{ t('No server accounts yet. Open your invitation link to get one.') }}</span></li>
@@ -100,7 +104,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
                     <template v-else-if="s.key === 'app'">
                         <p v-if="!o.device" class="mx-small">{{ t('Choose a device first.') }}</p>
                         <template v-else>
-                            <div v-for="account in o.accounts" :key="account.id" class="start-guide">
+                            <div v-for="account in o.accounts.filter(a => a.setup !== 'unavailable')" :key="account.id" class="start-guide">
                                 <h3>{{ t(':type on :device', { type: account.type, device: deviceName }) }}</h3>
                                 <p v-if="['tv', 'console'].includes(o.device) && account.kind !== 'silo'" class="mx-small">{{ t('Search for “:app” in the app store on your :device.', { app: account.type, device: deviceName.toLowerCase() }) }}</p>
                                 <p v-if="account.kind === 'silo' || o.device === 'browser'" class="mx-small">{{ t('Nothing to install: :server works in the browser.', { server: account.name }) }}</p>
@@ -116,7 +120,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
 
                     <!-- 4. Sign in -->
                     <template v-else-if="s.key === 'signin'">
-                        <dl v-for="account in o.accounts" :key="account.id" class="mx-facts start-signin">
+                        <dl v-for="account in o.accounts.filter(a => a.setup !== 'unavailable')" :key="account.id" class="mx-facts start-signin">
                             <div><dt>{{ t('Server') }}</dt><dd>{{ account.name }}</dd></div>
                             <div v-if="account.kind === 'plex'" style="grid-column: span 2"><dt>{{ t('Sign in with') }}</dt><dd>{{ t('Your Plex account') }}</dd></div>
                             <template v-else>
@@ -171,4 +175,8 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
 .start-club { display: grid; gap: .6rem; }
 .start-html :deep(a) { color: var(--mx-accent-text); text-decoration: underline; }
 .start-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.start-step .mx-list li { flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
+.start-step .mx-list .mx-btn { max-width: 100%; white-space: normal; }
+.start-address { overflow-wrap: anywhere; }
+@media (max-width: 520px) { .mx-step { grid-template-columns: 1.8rem minmax(0, 1fr); gap: .55rem; } .mx-step::before { width: 1.8rem; height: 1.8rem; } .mx-step::after { left: calc(.9rem - 1px); top: 1.8rem; } }
 </style>

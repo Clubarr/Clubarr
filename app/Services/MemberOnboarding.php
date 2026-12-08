@@ -40,12 +40,12 @@ class MemberOnboarding
 
     public function pending(User $member): bool
     {
+        if ($member->disabled_at !== null || $member->hasAccessExpired()) {
+            return false;
+        }
         $state = $member->onboarding;
         if ($state === null) {
             return $member->serverAccounts()->where('status', AccountStatus::Pending)->exists();
-        }
-        if (($state['completed_at'] ?? null) !== null) {
-            return false;
         }
         // No server accounts (access ended, paused or removed): nothing to set up; the home page says why.
         if ($this->accounts($member, null)->isEmpty()) {
@@ -94,7 +94,8 @@ class MemberOnboarding
         $state = $member->onboarding ?? ['device' => null, 'done' => []];
         $device = $state['device'] ?? null;
         $done = $this->done($state);
-        $ready = $accounts->isNotEmpty() && $accounts->every(fn (ServerAccount $a) => $a->status === AccountStatus::Active);
+        $eligible = $member->disabled_at === null && ! $member->hasAccessExpired();
+        $ready = $eligible && $accounts->isNotEmpty() && $accounts->every(fn (ServerAccount $a) => $a->mediaServer->is_enabled && $a->status === AccountStatus::Active);
 
         $flags = ['account' => $ready, 'device' => $device !== null, 'app' => in_array('app', $done, true),
             'signin' => in_array('signin', $done, true), 'watch' => in_array('watch', $done, true)];
@@ -104,35 +105,39 @@ class MemberOnboarding
             $steps[] = ['key' => $key, 'state' => $isDone ? 'done' : ($current ? 'todo' : 'current')];
             $current = $current || ! $isDone;
         }
-        $complete = ($state['completed_at'] ?? null) !== null || ! in_array(false, $flags, true);
+        $complete = ! in_array(false, $flags, true);
 
         return [
             'device' => $device,
             'devices' => self::DEVICES,
             'steps' => $steps,
-            'accounts' => $accounts->map(fn (ServerAccount $account) => $this->account($account, $device))->values()->all(),
+            'accounts' => $accounts->map(fn (ServerAccount $account) => $this->account($account, $device, $eligible))->values()->all(),
             'complete' => $complete,
             'percent' => (int) round(100 * count(array_filter($flags)) / count($flags)),
         ];
     }
 
     /** @return array<string, mixed> */
-    private function account(ServerAccount $account, ?string $device): array
+    private function account(ServerAccount $account, ?string $device, bool $eligible): array
     {
         $server = $account->mediaServer;
+        $available = $eligible && $server->is_enabled;
+        $ready = $available && $account->status === AccountStatus::Active;
+        $pending = $available && $account->status === AccountStatus::Pending;
 
         return [
             'id' => $account->id,
             'name' => $server->name,
             'type' => $server->type->label(),
             'kind' => $server->type->value,
-            'ready' => $account->status === AccountStatus::Active,
+            'ready' => $ready,
+            'setup' => $ready ? 'ready' : ($pending ? 'pending' : 'unavailable'),
             // The claim link comes from the server's answer (Silo): only an http(s) address is ever a link.
-            'claimUrl' => $account->status === AccountStatus::Pending && preg_match('#^https?://#i', (string) $account->claim_url) === 1 ? $account->claim_url : null,
+            'claimUrl' => $pending && preg_match('#^https?://#i', (string) $account->claim_url) === 1 ? $account->claim_url : null,
             'username' => $account->remote_username,
-            'address' => $server->type === ServerType::Plex ? null : $server->openUrl(),
-            'watchUrl' => $account->status === AccountStatus::Active ? $server->watchUrl() : null,
-            'guide' => $device === null ? null : ['device' => $device, 'links' => $this->links($server->type, $device, $server->watchUrl())],
+            'address' => ! $available || $server->type === ServerType::Plex ? null : $server->openUrl(),
+            'watchUrl' => $ready ? $server->watchUrl() : null,
+            'guide' => $device === null || ! $available ? null : ['device' => $device, 'links' => $this->links($server->type, $device, $server->watchUrl())],
         ];
     }
 
@@ -179,7 +184,8 @@ class MemberOnboarding
         $accounts = $this->accounts($member, null);
         $done = $this->done($state);
 
-        return $accounts->isNotEmpty() && $accounts->every(fn (ServerAccount $a) => $a->status === AccountStatus::Active)
+        return $member->disabled_at === null && ! $member->hasAccessExpired()
+            && $accounts->isNotEmpty() && $accounts->every(fn (ServerAccount $a) => $a->mediaServer->is_enabled && $a->status === AccountStatus::Active)
             && ($state['device'] ?? null) !== null && array_diff(self::TICKED, $done) === [];
     }
 }

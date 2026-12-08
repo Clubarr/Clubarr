@@ -60,16 +60,36 @@ Base 99160e2, branch feature/invitation-templates-v2. Owner requested next phase
 - [x] Create invitation, duplicate as editable draft (no source mutation),
   or bulk create from ready cards. No saved changes until explicit submission.
 - [x] Three PHP feature cases and three JS cases (including card render) authored
-  first. CI and mobile/browser verification pending; local full RED/GREEN unavailable.
+  first. PR #48 CI #423 passed 6/6 after adding the Danish validation line;
+  merged 1614dbf. Mobile/browser verification pending; local full RED/GREEN unavailable.
 - No migration, dependency or new permissions. Member, public API, automation,
   waitlist and applications template paths are unchanged and must be reviewed in
   phase 5. Existing redeemed members and generated invitations are not modified.
   No template inheritance or retrospective updates.
 
+## 4. Join & Onboarding V2
+
+Base 1614dbf, branch feature/join-onboarding-v2. Owner requested next phase.
+
+- [x] Responsive public invitation overview, server cards, real screen count
+  (including configured guide pages), keyboard focus on step changes, account
+  form hints and submission state. Existing Plex popup/redirect resumes at
+  account screen if pending/signed in. No new redemption/provisioning calls.
+- [x] Member onboarding summary distinguishes real active, pending and
+  unavailable server accounts from self-reported checklist progress. Existing
+  Silo claim and Plex acceptance remain; My access handles renewal/checks.
+- [x] Re-evaluate current readiness rather than historical completion, do not
+  present expired membership or disabled servers as ready. Suppress unavailable
+  setup/watch links in onboarding and legacy account props.
+- [x] Danish lines for new member text; four JS render and two PHP feature
+  regression cases authored first. CI/browser verification pending; local full
+  RED/GREEN unavailable.
+- No new storage or dependencies. Existing five post-join checklist steps and
+  device guidance retained. No actual provider integration test yet; recovery,
+  concurrency and template path audit remain phase 5.
+
 ## Next slices
 
-4. Join & Onboarding V2: recipient UX, mobile, translations, provider-specific
-   next steps. Never expose invitation or provider secrets.
 5. Invitation Engine: recovery, safe automation, idempotency, failure review.
 6. Verification: browser and actual providers, security audit, release.
 

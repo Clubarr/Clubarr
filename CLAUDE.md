@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Join & Onboarding V2 (phase 4): member public step progress, responsive access overview, account hints/focus and resume Plex on account step. MemberStart summary separates current readiness/pending/unavailable from checklist ticks. Disabled/expired access must not show ready or setup/watch URLs; historical completion alone is not current readiness. Danish lines included; no new redemption/provisioning behavior. Phase 3 merged (#48 CI #423 6/6). See docs/plans/invitation-engine-v2.md; CI/mobile verification pending.
+
 - Invitation Templates V2 (phase 3): dedicated template cards, readiness and missing library diagnostics; shared catalog used by admin direct/bulk reuse and builder. Duplicate creates only a draft; no source mutation. Do not equate stored readiness with live health. Member/API/automation/waitlist/application reuse paths remain unchanged for phase 5. Phase 2 merged (#47 CI #416 6/6). See docs/plans/invitation-engine-v2.md; CI/mobile verification pending.
 
 - Invitation Builder V2 (phase 2): four-step admin draft flow, quick create from usable templates, explicit library guardrails, normalized existing POST payload, escaped recipient/access review. Never convert empty restricted libraries to all libraries, preserve zero requests, keep backend validation and actual join unchanged. Phase 1 merged (#46 CI #412 6/6). See docs/plans/invitation-engine-v2.md; CI/mobile verification pending.
