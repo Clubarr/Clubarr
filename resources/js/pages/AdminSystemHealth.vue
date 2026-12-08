@@ -11,9 +11,23 @@ import Panel from '../components/admin/Panel.vue';
 import Skeleton from '../components/admin/Skeleton.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import { bytes, dateTime, number, relative, seconds, statusLabel } from '../support/format.js';
+import { t } from '../support/i18n.js';
+import { diagnosticSummary, filterHealth, healthCounts } from '../support/systemMaintenanceV2.js';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, snapshot: Object, jsonUrl: String, forgetIntegrationUrl: String, releasesUrl: String, php: String, environment: Object });
 const c = computed(() => props.snapshot?.components ?? {});
+const counts = computed(() => healthCounts(c.value));
+const search = ref('');
+const healthStatus = ref('');
+const servers = computed(() => filterHealth(c.value.media_servers?.servers, search.value, healthStatus.value));
+const integrations = computed(() => filterHealth(c.value.integrations?.services, search.value, healthStatus.value));
+function downloadSummary() {
+    if (!props.snapshot) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(diagnosticSummary(props.snapshot), null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'clubarr-health-summary.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 const refreshing = ref(false);
 const selected = ref(null);
 const removing = ref(false);
@@ -28,6 +42,7 @@ const overall = { ok: 'Everything is running.', warn: 'Clubarr runs, but somethi
 const scheduleLabels = { off: 'Off', '6h': 'Every 6 hours', '12h': 'Every 12 hours', daily: 'Daily', weekly: 'Weekly' };
 
 function refresh() {
+    if (refreshing.value) return;
     router.reload({ only: ['snapshot'], onStart: () => { refreshing.value = true; }, onFinish: () => { refreshing.value = false; } });
 }
 </script>
@@ -49,18 +64,22 @@ function refresh() {
                     <div class="cx-hint">Checked {{ dateTime(snapshot.checked_at) }} · health schema {{ snapshot.schema }}</div></div>
             </div>
 
+            <div class="cx-stats">
+                <div v-for="[key, label] in [['ok', t('Healthy')], ['warn', t('Warning')], ['fail', t('Failed')], ['off', t('Off')], ['unknown', t('Unknown')]]" :key="key" class="cx-stat"><span class="cx-stat-label">{{ label }}</span><strong class="cx-stat-value">{{ counts[key] }}</strong></div>
+            </div>
+            <div class="cx-actions"><button type="button" class="cx-btn" @click="downloadSummary"><FileJson :size="16" /> {{ t('Download limited health summary') }}</button><span class="cx-hint">{{ t('Summary excludes service addresses, file paths and error messages.') }}</span></div>
             <div class="cx-grid cx-grid-3">
                 <Panel title="Version" :icon="Tag">
                     <dl class="cx-dl">
                         <dt>Installed</dt><dd>{{ snapshot.update.current }}</dd>
                         <dt>Newest</dt>
                         <dd>
-                            <template v-if="snapshot.update.latest">{{ snapshot.update.latest }}</template>
-                            <template v-else-if="snapshot.update.checking">Not checked yet</template>
-                            <template v-else>Update check is off</template>
+                            <template v-if="!snapshot.update.checking">Update check is off</template>
+                            <template v-else-if="snapshot.update.latest">{{ snapshot.update.latest }}</template>
+                            <template v-else>Not checked yet</template>
                         </dd>
                         <dt>Status</dt>
-                        <dd><StatusBadge v-if="snapshot.update.available" status="info" label="Update available" /><StatusBadge v-else-if="snapshot.update.latest" status="ok" label="Up to date" /><span v-else>—</span></dd>
+                        <dd><StatusBadge v-if="snapshot.update.checking && snapshot.update.available" status="info" label="Update available" /><StatusBadge v-else-if="snapshot.update.checking && snapshot.update.latest" status="ok" :label="t('No newer cached version')" /><span v-else>—</span></dd>
                         <dt>PHP</dt><dd>{{ php }}</dd>
                     </dl>
                     <template #footer><a class="cx-link" :href="snapshot.update.url ?? releasesUrl" target="_blank" rel="noopener">Release notes</a></template>
@@ -108,6 +127,7 @@ function refresh() {
                         </ul>
                         <dl class="cx-dl cx-panel-body" style="border-top: 1px solid var(--cx-line)">
                             <dt>Waiting</dt><dd>{{ Object.entries(c.queue.pending).map(([q, n]) => `${q} ${number(n)}`).join(' · ') }}</dd>
+                            <dt>{{ t('Delayed jobs') }}</dt><dd>{{ Object.entries(c.queue.delayed ?? {}).map(([q, n]) => `${q} ${number(n)}`).join(' · ') || '—' }}</dd>
                             <dt>Oldest wait</dt><dd>{{ seconds(c.queue.oldest_waiting_seconds) }}</dd>
                             <dt>Failed</dt><dd>{{ number(c.queue.failed_last_24h) }} in 24 h · {{ number(c.queue.failed_total) }} kept</dd>
                         </dl>
@@ -139,11 +159,16 @@ function refresh() {
                 </Panel>
             </div>
 
+            <form class="cx-filters" role="search" @submit.prevent>
+                <input v-model="search" type="search" maxlength="100" :aria-label="t('Search health services')" :placeholder="t('Search health services')">
+                <select v-model="healthStatus" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="ok">{{ t('Healthy') }}</option><option value="warn">{{ t('Warning') }}</option><option value="fail">{{ t('Failed') }}</option><option value="off">{{ t('Off') }}</option></select>
+                <button type="button" class="cx-btn" @click="search = ''; healthStatus = ''">{{ t('Clear filters') }}</button>
+            </form>
             <div class="cx-grid cx-grid-2">
                 <Panel title="Media servers" :icon="Server" flush>
                     <template #actions><StatusBadge :status="c.media_servers?.status" /></template>
-                    <ul v-if="c.media_servers?.servers?.length" class="cx-list">
-                        <li v-for="server in c.media_servers.servers" :key="server.id">
+                    <ul v-if="servers.length" class="cx-list">
+                        <li v-for="server in servers" :key="server.id">
                             <div class="cx-list-main">
                                 <strong>{{ server.name }}</strong>
                                 <span>Checked {{ relative(server.last_checked_at) }} · synced {{ relative(server.last_synced_at) }}</span>
@@ -152,12 +177,12 @@ function refresh() {
                             <StatusBadge :status="server.status" />
                         </li>
                     </ul>
-                    <EmptyState v-else :icon="Server" title="No media servers" />
+                    <EmptyState v-else :icon="Server" :title="c.media_servers?.servers?.length ? t('No matching servers') : t('No media servers')" />
                 </Panel>
                 <Panel title="Outside services" :icon="Plug" description="Seen through Clubarr's own calls" flush>
                     <template #actions><StatusBadge :status="c.integrations?.status" /></template>
-                    <ul v-if="c.integrations?.services?.length" class="cx-list">
-                        <li v-for="service in c.integrations.services" :key="`${service.name}-${service.endpoint ?? service.host}`">
+                    <ul v-if="integrations.length" class="cx-list">
+                        <li v-for="service in integrations" :key="`${service.name}-${service.endpoint ?? service.host}`">
                             <div class="cx-list-main">
                                 <strong>{{ service.name }}</strong>
                                 <span>{{ service.endpoint ?? service.host }} · {{ service.status === 'fail' ? 'Last failure' : 'Last success' }} {{ relative(service.status === 'fail' ? service.last_failure_at : service.last_success_at) }}</span>
@@ -168,7 +193,7 @@ function refresh() {
                             <button v-if="forgetIntegrationUrl" type="button" class="cx-btn" :disabled="removing" @click="selected = service">Forget status</button>
                         </li>
                     </ul>
-                    <EmptyState v-else :icon="Plug" title="No calls yet" text="Services appear here once Clubarr has talked to them." />
+                    <EmptyState v-else :icon="Plug" :title="c.integrations?.services?.length ? t('No matching services') : t('No calls yet')" />
                 </Panel>
             </div>
 

@@ -7,6 +7,7 @@ import EmptyState from '../components/admin/EmptyState.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import { number } from '../support/format.js';
+import { t } from '../support/i18n.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, entries: Object, actions: Array, areas: Array, actors: Array,
@@ -19,7 +20,9 @@ watch(() => [props.search, props.action, props.area, props.actor, props.from, pr
 
 const params = computed(() => Object.fromEntries(Object.entries({ ...filters, oldest: filters.oldest ? 1 : '' }).filter(([, v]) => v !== '' && v !== null && v !== false)));
 const active = computed(() => Object.keys(params.value).filter(k => k !== 'oldest').length > 0);
-const exportUrl = computed(() => (props.urls.auditExport ? `${props.urls.auditExport}?${new URLSearchParams(params.value)}` : null));
+const appliedParams = computed(() => Object.fromEntries(Object.entries({ ...fields(), oldest: props.oldest ? 1 : '' }).filter(([, v]) => v !== '' && v !== null && v !== false)));
+const dirty = computed(() => new URLSearchParams(params.value).toString() !== new URLSearchParams(appliedParams.value).toString());
+const exportUrl = computed(() => (props.urls.auditExport ? `${props.urls.auditExport}?${new URLSearchParams(appliedParams.value)}` : null));
 const areaActions = computed(() => (filters.area ? props.actions.filter(a => a.startsWith(`${filters.area}.`)) : props.actions));
 
 function apply() {
@@ -38,6 +41,7 @@ const tone = action => (/(failed|denied|removed|deleted|revoked|disabled|restore
             <a v-if="exportUrl" class="cx-btn" :href="exportUrl"><Download :size="16" /> Export CSV</a>
         </PageHeader>
 
+        <p v-if="dirty" class="cx-hint" role="status">{{ t('Apply filters to change the displayed results and CSV export.') }}</p>
         <Panel title="Filters" :icon="Search">
             <form class="cx-form-grid" aria-label="Filter the audit log" @submit.prevent="apply">
                 <label class="cx-field">Search <input v-model.trim="filters.q" type="search" maxlength="120" placeholder="Action, email, IP or detail"></label>

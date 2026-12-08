@@ -12,6 +12,8 @@ import Panel from '../components/admin/Panel.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import Tabs from '../components/admin/Tabs.vue';
 import { date, dateTime, duration, number, relative, seconds } from '../support/format.js';
+import { t } from '../support/i18n.js';
+import { filterJobs } from '../support/systemMaintenanceV2.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, tab: String, queue: String, status: String, search: String, page: Number,
@@ -27,6 +29,9 @@ const url = (extra = {}) => {
     const params = new URLSearchParams(Object.entries(query(extra)).filter(([, v]) => v !== undefined && v !== null && v !== ''));
     return `${props.urls.jobs}?${params}`;
 };
+const liveQuery = ref('');
+const liveState = ref('');
+const visibleLive = computed(() => filterJobs(props.live, liveQuery.value, liveState.value));
 const totalFailed = computed(() => props.queues.reduce((sum, q) => sum + q.failed, 0));
 const tabs = computed(() => [
     { key: 'current', label: 'Running & waiting', icon: Play, url: url({ tab: 'current', page: undefined, status: undefined, q: undefined }) },
@@ -44,9 +49,11 @@ const pages = computed(() => (props.failed ? Math.max(1, Math.ceil(props.failed.
 const action = useForm({ uuid: '', queue: null, confirm: false });
 const dialog = ref(null); // { kind: 'retry-all' | 'forget', job? }
 function retry(job) {
+    if (action.processing || !job.retryable) return;
     action.transform(() => ({ uuid: job.uuid })).post(props.urls.retry, { preserveScroll: true });
 }
 function confirmDialog() {
+    if (action.processing || !dialog.value) return;
     const done = { preserveScroll: true, onSuccess: () => { dialog.value = null; } };
     if (dialog.value.kind === 'forget') action.transform(() => ({ uuid: dialog.value.job.uuid })).post(props.urls.forget, done);
     else action.transform(() => ({ queue: props.queue, confirm: true })).post(props.urls.retryAll, done);
@@ -77,7 +84,7 @@ function confirmDialog() {
             </Link>
         </div>
 
-        <Panel title="Jobs per day" :icon="ListTodo" description="Last 14 days, from the job history">
+        <Panel title="Jobs per day" :icon="ListTodo" description="Last 14 days, from the job history (all queues)">
             <BarChart v-if="chart.some(d => d.values.done + d.values.failed)" :data="chart" title="Jobs per day, last 14 days" :height="140"
                 :series="[{ key: 'done', label: 'Finished' }, { key: 'failed', label: 'Failed', tone: 'fail' }]" />
             <EmptyState v-else title="No jobs recorded yet" text="Each job is recorded when a worker runs it, and kept for 14 days." />
@@ -87,11 +94,12 @@ function confirmDialog() {
         <p v-if="queue" class="cx-hint">Showing the {{ queueLabels[queue] ?? queue }} queue only. <Link class="cx-link" :href="url({ queue: undefined, page: undefined })">Show all queues</Link></p>
 
         <Panel v-if="tab === 'current'" flush>
-            <div v-if="live?.length" class="cx-table-wrap">
+            <template #actions><form class="cx-filters" role="search" @submit.prevent><input v-model="liveQuery" type="search" maxlength="80" :aria-label="t('Search returned jobs')" :placeholder="t('Search returned jobs')"><select v-model="liveState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="running">{{ t('Running') }}</option><option value="waiting">{{ t('Waiting') }}</option><option value="delayed">{{ t('Delayed jobs') }}</option></select></form></template>
+            <div v-if="visibleLive.length" class="cx-table-wrap">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col">State</th><th scope="col" class="is-num">Attempts</th><th scope="col">Since</th></tr></thead>
                     <tbody>
-                        <tr v-for="job in live" :key="job.id">
+                        <tr v-for="job in visibleLive" :key="job.id">
                             <td>{{ job.name }}</td>
                             <td>{{ queueLabels[job.queue] ?? job.queue }}</td>
                             <td><StatusBadge :status="job.state === 'running' ? 'info' : 'off'" :label="job.state === 'running' ? 'Running' : job.state === 'delayed' ? 'Later' : 'Waiting'" /></td>
@@ -101,7 +109,7 @@ function confirmDialog() {
                     </tbody>
                 </table>
             </div>
-            <EmptyState v-else :icon="Play" title="The queues are empty" text="Nothing is running or waiting right now." />
+            <EmptyState v-else :icon="Play" :title="live?.length ? t('No matching jobs') : database ? t('The queues are empty') : t('Live queue details unavailable')" />
         </Panel>
 
         <Panel v-else-if="tab === 'failed'" flush>
@@ -110,7 +118,7 @@ function confirmDialog() {
                     <input v-model.trim="term" type="search" maxlength="80" placeholder="Job name" aria-label="Search failed jobs by name">
                     <button class="cx-btn"><Search :size="15" /> Search</button>
                 </form>
-                <button v-if="canRetry && failed?.rows.length" type="button" class="cx-btn is-primary" @click="dialog = { kind: 'retry-all' }"><RotateCcw :size="15" /> Retry all</button>
+                <button v-if="canRetry && failed?.rows.length" type="button" class="cx-btn is-primary"  :disabled="action.processing" @click="dialog = { kind: 'retry-all' }"><RotateCcw :size="15" /> Retry all</button>
             </template>
             <div v-if="failed?.rows.length" class="cx-table-wrap">
                 <table>
@@ -176,7 +184,7 @@ function confirmDialog() {
                     <tbody>
                         <tr v-for="row in timings" :key="row.name">
                             <td>{{ row.name }}</td>
-                            <td>{{ queueLabels[row.queue] ?? row.queue }}</td>
+                            <td>{{ row.queue === null ? t('Multiple queues') : queueLabels[row.queue] ?? row.queue }}</td>
                             <td class="is-num">{{ number(row.runs) }}</td>
                             <td class="is-num"><span :class="{ 'cx-error': row.failed }">{{ number(row.errors) }}</span></td>
                             <td class="is-num">{{ duration(row.avg_ms) }}</td>
@@ -191,7 +199,7 @@ function confirmDialog() {
 
         <ConfirmDialog :open="!!dialog" :busy="action.processing" :danger="dialog?.kind === 'forget'"
             :title="dialog?.kind === 'forget' ? 'Remove this failed job?' : 'Retry failed jobs?'"
-            :confirm-label="dialog?.kind === 'forget' ? 'Remove' : 'Retry'" @close="dialog = null" @confirm="confirmDialog">
+            :confirm-label="dialog?.kind === 'forget' ? 'Remove' : 'Retry'" @close="!action.processing && (dialog = null)" @confirm="confirmDialog">
             <p v-if="dialog?.kind === 'forget'">{{ dialog.job.name }} will not run again, and its error is gone. This can not be undone.</p>
             <p v-else>Up to 100 failed jobs{{ queue ? ` on the ${queueLabels[queue] ?? queue} queue` : '' }} go back on their queues and run again. Jobs that no longer exist in this version are skipped.</p>
         </ConfirmDialog>

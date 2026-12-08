@@ -1,7 +1,7 @@
 <script setup>
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import { CalendarClock, CircleCheck, DatabaseBackup, Download, Eye, History, RotateCcw, ShieldCheck, Upload } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -10,6 +10,8 @@ import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import { bytes, dateTime, number, relative } from '../support/format.js';
+import { t } from '../support/i18n.js';
+import { backupMatches, previewGuard } from '../support/systemMaintenanceV2.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, supported: Boolean, canManage: Boolean, directory: String,
@@ -22,6 +24,7 @@ const frequencies = [['off', 'Off'], ['6h', 'Every 6 hours'], ['12h', 'Every 12 
 const form = useForm({ ...props.schedule });
 const busy = ref(false);
 function backUpNow() {
+    if (busy.value) return;
     router.post(props.urls.create, {}, { preserveScroll: true, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; } });
 }
 
@@ -38,6 +41,7 @@ async function postJson(url, body) {
 // Verify: opens the copy read-only and checks it, nothing changes.
 const checks = ref({});
 async function verify(name) {
+    if (checks.value[name]?.loading) return;
     checks.value[name] = { loading: true };
     try {
         checks.value[name] = { result: await postJson(props.urls.verify, JSON.stringify({ backup: name })) };
@@ -52,12 +56,21 @@ const preview = ref(null);
 const previewError = ref('');
 const previewing = ref(false);
 const confirming = ref(false);
+const guard = previewGuard();
+const backupQuery = ref('');
+const backupKind = ref('');
+const shownBackups = computed(() => backupMatches(props.backups, backupQuery.value, backupKind.value));
+watch(() => [restore.source, restore.backup, restore.file, restore.password], () => {
+    guard.invalidate(); preview.value = null; previewError.value = ''; previewing.value = false; confirming.value = false;
+}, { flush: 'sync' });
 function choose(name) {
     restore.source = 'automatic';
     restore.backup = name;
     showPreview();
 }
 async function showPreview() {
+    if (!canPreview.value || restore.processing) return;
+    const token = guard.begin();
     preview.value = null;
     previewError.value = '';
     previewing.value = true;
@@ -66,14 +79,16 @@ async function showPreview() {
         body.append('source', restore.source);
         if (restore.source === 'automatic') body.append('backup', restore.backup);
         else { body.append('file', restore.file); body.append('password', restore.password); }
-        preview.value = await postJson(props.urls.preview, body);
+        const result = await postJson(props.urls.preview, body);
+        if (guard.current(token)) preview.value = result;
     } catch (error) {
-        previewError.value = error.message;
+        if (guard.current(token)) previewError.value = error.message;
     } finally {
-        previewing.value = false;
+        if (guard.current(token)) previewing.value = false;
     }
 }
 function doRestore() {
+    if (!confirming.value || !preview.value?.ok || previewing.value || restore.processing || !canPreview.value) return;
     restore.understood = true;
     restore.post(props.urls.restore, { forceFormData: true, preserveScroll: true, onFinish: () => { confirming.value = false; } });
 }
@@ -83,6 +98,7 @@ const canPreview = computed(() => (restore.source === 'automatic' ? !!restore.ba
 const download = ref({ password: '', confirmation: '', error: '', busy: false });
 async function downloadBackup() {
     const d = download.value;
+    if (d.busy) return;
     d.busy = true;
     d.error = '';
     try {
@@ -152,11 +168,12 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
 
             <div class="cx-grid cx-grid-main">
                 <Panel title="History" :icon="History" flush>
-                    <div v-if="backups.length" class="cx-table-wrap">
+                    <template #actions><form class="cx-filters" role="search" @submit.prevent><input v-model="backupQuery" type="search" maxlength="100" :aria-label="t('Search backups')" :placeholder="t('Search backups')"><select v-model="backupKind" :aria-label="t('Type')"><option value="">{{ t('All types') }}</option><option v-for="(label, kind) in kinds" :key="kind" :value="kind">{{ label }}</option></select></form></template>
+                    <div v-if="shownBackups.length" class="cx-table-wrap">
                         <table>
                             <thead><tr><th scope="col">Backup</th><th scope="col">Kind</th><th scope="col" class="is-num">Size</th><th scope="col">Check</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                             <tbody>
-                                <tr v-for="backup in backups" :key="backup.name">
+                                <tr v-for="backup in shownBackups" :key="backup.name">
                                     <td><span class="cx-mono">{{ backup.name }}</span><div class="cx-hint" :title="dateTime(backup.created_at)">{{ relative(backup.created_at) }}</div></td>
                                     <td>{{ kinds[backup.kind] ?? backup.kind }}</td>
                                     <td class="is-num">{{ bytes(backup.size) }}</td>
@@ -176,13 +193,14 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                                     <td>
                                         <div class="cx-actions" style="flex-wrap: nowrap; justify-content: flex-end">
                                             <button type="button" class="cx-btn is-sm" :disabled="checks[backup.name]?.loading" @click="verify(backup.name)"><ShieldCheck :size="14" /> Verify</button>
-                                            <button v-if="canManage" type="button" class="cx-btn is-sm" @click="choose(backup.name)"><Eye :size="14" /> Restore…</button>
+                                            <button v-if="canManage" type="button" class="cx-btn is-sm" :disabled="restore.processing" @click="choose(backup.name)"><Eye :size="14" /> Restore…</button>
                                         </div>
                                     </td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
+                    <EmptyState v-else-if="backups.length" :icon="DatabaseBackup" :title="t('No matching backups')" />
                     <EmptyState v-else :icon="DatabaseBackup" title="No backups yet" text="Make one now, or wait for the schedule." />
                     <template #footer>Verify opens a copy read-only and checks its integrity, tables and migrations. Nothing is restored or changed.</template>
                 </Panel>
@@ -276,7 +294,7 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
         </template>
 
         <ConfirmDialog :open="confirming" danger :busy="restore.processing" title="Restore this backup?" confirm-label="Restore and sign everyone out"
-            acknowledge="I understand that this replaces the database and signs everyone out." @close="confirming = false" @confirm="doRestore">
+            acknowledge="I understand that this replaces the database and signs everyone out." @close="!restore.processing && (confirming = false)" @confirm="doRestore">
             <p>The database is replaced by {{ restore.source === 'automatic' ? restore.backup : 'the uploaded backup' }}. Clubarr saves a copy of the current data first, so this can be undone from the history.</p>
             <p v-if="changes.length">What changes: {{ changes.map(row => `${row.label} ${number(row.now)} → ${number(row.backup)}`).join(', ') }}.</p>
         </ConfirmDialog>

@@ -17,6 +17,9 @@
 
 ## Shared development handoff
 
+- System & Maintenance V2 initial integrated slices on feature/system-maintenance-v2 targeting beta 47: health counts/filter and limited diagnostics, ready/delayed queue split, queue-scoped timings and job filters/busy guards, backup search and stale preview guard, cached update-status wording, applied audit export filters, maintenance submission guards. Six JS regressions and two PHP coverage additions authored first; exact CI and browser/Unraid checks pending. No new dependencies, migrations or routes; no automatic updates or new destructive maintenance tasks. Existing backups support SQLite; external DB backups remain independent. See docs/plans/system-maintenance-v2.md. Beta 46 was published 2026-12-08 21:44:44 UTC with all five prior tracks (PRs #86–97), main CI #1030 and Docker image #53 successful; workflow built/pushed AMD64/ARM64, independent manifest/staging checks pending. PR #97 merged 0c242b2519808674936a7518ef6bc0b238ecb2bc. No merge or release for beta 47 without owner approval and exact green CI.
+
+
 - Plugin & Marketplace V2 initial integrated slices on feature/plugin-marketplace-v2: installed count/filter, marketplace availability and version-specific badge, trust scoped to source/id/version/checksum and reset on selection, installer confirmation and incompatible registry preflight, settings payload/reset, existing theme preview/SDK 1/recovery preserved. Five JS and one PHP regressions authored first; exact CI and practical verification pending. No new dependencies, migrations, routes or SDK version bump; no new manual rollback UI. See docs/plans/plugin-marketplace-v2.md. Security PR #96 merged adfc77520f2c197f92a95effaa4edfd46e8b07cf after CI #1025 6/6; main CI #1026 was in progress when checked, release notes #150 successful. Latest published beta checked was v0.45.0-beta. Combined release sequencing requires owner decision and exact green CI.
 
 

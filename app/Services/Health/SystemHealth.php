@@ -89,8 +89,11 @@ final class SystemHealth
             return ['status' => 'off', 'connection' => (string) config('queue.default')];
         }
         $pending = [];
+        $delayed = [];
         foreach (QueueNames::all() as $queue) {
-            $pending[$queue] = DB::table('jobs')->where('queue', $queue)->whereNull('reserved_at')->count();
+            $jobs = DB::table('jobs')->where('queue', $queue)->whereNull('reserved_at');
+            $pending[$queue] = (clone $jobs)->where('available_at', '<=', $now)->count();
+            $delayed[$queue] = (clone $jobs)->where('available_at', '>', $now)->count();
         }
         $oldest = DB::table('jobs')->whereNull('reserved_at')->where('available_at', '<=', $now)->min('available_at');
         $workers = [];
@@ -105,7 +108,7 @@ final class SystemHealth
         $waiting = $oldest === null ? 0 : $now - (int) $oldest;
         $status = $stopped > 0 ? 'fail' : ($failed > 0 || $waiting > 600 ? 'warn' : 'ok');
 
-        return ['status' => $status, 'workers' => $workers, 'pending' => $pending, 'oldest_waiting_seconds' => $waiting,
+        return ['status' => $status, 'workers' => $workers, 'pending' => $pending, 'delayed' => $delayed, 'oldest_waiting_seconds' => $waiting,
             'failed_last_24h' => $failed, 'failed_total' => DB::table('failed_jobs')->count()];
     }
 

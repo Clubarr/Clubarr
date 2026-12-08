@@ -2697,5 +2697,20 @@
     "Showing :shown of :total plugins": "Viser :shown af :total plugins",
     "Review plugin installation": "Gennemgå plugininstallationen",
     "Package contents and dependencies are checked by Clubarr during installation. Verification does not sandbox plugin code.": "Clubarr kontrollerer pakkens indhold og afhængigheder under installationen. Verificering isolerer ikke pluginnets kode.",
-    "Blank secret fields keep their saved values.": "Tomme hemmelige felter beholder deres gemte værdier."
+    "Blank secret fields keep their saved values.": "Tomme hemmelige felter beholder deres gemte værdier.",
+    "Download limited health summary": "Hent begrænset systemstatus",
+    "Summary excludes service addresses, file paths and error messages.": "Oversigten udelader tjenesteadresser, filstier og fejlmeddelelser.",
+    "No newer cached version": "Ingen nyere version i cachen",
+    "Delayed jobs": "Forsinkede jobs",
+    "Search health services": "Søg i systemtjenester",
+    "No matching services": "Ingen matchende tjenester",
+    "No calls yet": "Ingen kald endnu",
+    "Search returned jobs": "Søg blandt viste jobs",
+    "No matching jobs": "Ingen matchende jobs",
+    "The queues are empty": "Køerne er tomme",
+    "Live queue details unavailable": "Liveoplysninger om køer er ikke tilgængelige",
+    "Multiple queues": "Flere køer",
+    "Search backups": "Søg efter sikkerhedskopier",
+    "No matching backups": "Ingen matchende sikkerhedskopier",
+    "Apply filters to change the displayed results and CSV export.": "Anvend filtrene for at ændre de viste resultater og CSV-eksporten."
 }
