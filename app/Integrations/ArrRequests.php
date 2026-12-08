@@ -98,6 +98,45 @@ final class ArrRequests
         return ['items' => $issues, 'more' => (int) ($queue['totalRecords'] ?? 0) > $size];
     }
 
+    /**
+     * Read-only title-level evidence. A Sonarr release may cover multiple seasons;
+     * never treat a queue item or its byte progress as proof of episode import.
+     *
+     * @return array{state: string, scope: string, items: list<array{status: string, percent: int|null}>, more: bool}
+     */
+    public function downloadObservation(int $titleId): array
+    {
+        $scope = $this->type === 'movie' ? 'movie' : 'series';
+        $record = $this->record($titleId);
+        if ($record === null) {
+            return ['state' => 'not_observed', 'scope' => $scope, 'items' => [], 'more' => false];
+        }
+        $size = 100;
+        $queue = $this->http->json('GET', '/queue', [
+            'page' => 1, 'pageSize' => $size, 'sortKey' => 'timeleft', 'sortDirection' => 'ascending',
+        ]);
+        if (! is_array($queue['records'] ?? null)) {
+            throw new MediaServerException(__('The download queue is unavailable.'));
+        }
+        $items = [];
+        $idKey = $this->type === 'movie' ? 'movieId' : 'seriesId';
+        foreach (array_slice($queue['records'], 0, $size) as $row) {
+            if (! is_array($row) || (int) ($row[$idKey] ?? 0) !== (int) $record['id']) {
+                continue;
+            }
+            $raw = strtolower((string) ($row['trackedDownloadState'] ?? $row['status'] ?? ''));
+            $status = in_array($raw, ['queued', 'downloading', 'paused', 'completed', 'failed', 'stalled', 'importpending', 'importfailed', 'importing', 'warning', 'error'], true) ? $raw : 'unknown';
+            $total = $row['size'] ?? null;
+            $left = $row['sizeleft'] ?? null;
+            $percent = is_numeric($total) && is_numeric($left) && (float) $total > 0 && (float) $left >= 0 && (float) $left <= (float) $total
+                ? (int) floor((1 - (float) $left / (float) $total) * 100) : null;
+            $items[] = compact('status', 'percent');
+        }
+
+        return ['state' => $items === [] ? 'not_observed' : 'observed', 'scope' => $scope, 'items' => $items,
+            'more' => ! is_numeric($queue['totalRecords'] ?? null) || (int) $queue['totalRecords'] > $size];
+    }
+
     public function refreshDownloads(): void
     {
         $this->http->send('POST', '/command', json: ['name' => 'RefreshMonitoredDownloads']);
