@@ -342,21 +342,21 @@ final class AdminMemberController
         $this->authorize($request->user(), $member);
         abort_if($member->serverAccounts()->where('media_server_id', $server->id)->exists(), 409);
 
-        return $this->serverUsers($server, $users);
+        return $this->serverUsers($server, $users, $request->boolean('refresh'));
     }
 
     public function newRemoteUsers(Request $request, MediaServer $server, ExistingUsers $users): JsonResponse
     {
         $this->authorize($request->user(), null);
 
-        return $this->serverUsers($server, $users);
+        return $this->serverUsers($server, $users, $request->boolean('refresh'));
     }
 
-    private function serverUsers(MediaServer $server, ExistingUsers $users): JsonResponse
+    private function serverUsers(MediaServer $server, ExistingUsers $users, bool $fresh): JsonResponse
     {
         abort_unless($server->is_enabled, 404);
         try {
-            $candidates = $users->unlinked($server, throwOnFailure: true);
+            $candidates = $users->unlinked($server, fresh: $fresh, throwOnFailure: true);
         } catch (MediaServerException) {
             return response()->json(['message' => __('Could not load users from this server.')], 502)->header('Cache-Control', 'private, no-store');
         }
@@ -373,6 +373,9 @@ final class AdminMemberController
         $server = MediaServer::where('is_enabled', true)->find($data['server']);
         if ($server === null) {
             throw ValidationException::withMessages(['server' => __('Choose an enabled media server.')]);
+        }
+        if ($member->serverAccounts()->where('media_server_id', $server->id)->exists()) {
+            throw ValidationException::withMessages(['server' => __('This member already has an account on this server.')]);
         }
         $remote = $this->resolveRemote($users, $server, $data['remote']);
         try {

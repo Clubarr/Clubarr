@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improve existing-account import and staged migration with searchable candidates, fresh refresh, account review, duplicate-destination protection and explicit confirmation without automatic source removal.
+
 - Add a membership lifecycle overview with saved suspension, expiry and inactivity evidence, protected renewal-date suggestions, and confirmation before changing a member's end date.
 
 - Explain saved membership policies, current group defaults and individual request overrides, highlight mismatches and add rule review and confirmation to the group editor.
