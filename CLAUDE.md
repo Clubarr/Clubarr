@@ -8,11 +8,16 @@
   member texts do (Phase 4, decision D7), and
   tests/js/translations.test.mjs and tests/Unit/MemberTranslationsTest.php
   fail without them. Pages added since Phase 5 (automation, insights,
-  plugins) are translated too and are in that test.
+  plugins, security) are translated too and are in that test. Check the actual
+  scanned file lists before adding any UI/PHP translation key; in particular,
+  AdminAlertCenter.vue requires Danish strings. Preserve placeholders.
+  Run `npm test` and the PHP translation tests before committing.
 - Secrets never go in logs, the audit log, exceptions, Livewire public
   properties or the browser.
 
 ## Shared development handoff
+
+- Notification Center V2 PR #94 CI #1004 (48157414854) failed four jobs: PHP 8.3/8.4 JS translation coverage (missing `Mail log` in AdminAlertCenter.vue), PostgreSQL/MariaDB PHP translation coverage (missing `Your requested media is ready to watch.` in DirectRequests.php). Larastan and Docker passed. Fix commit `0e23830a122045fb53bfc5d34d2b8999b51dd82e` adds only the two Danish keys in lang/da.json; JSON and preservation of existing keys verified, no test changes. CI #1006 (48158328329) was in progress when checked; verify exact final PR head after this documentation update. No merge or release; practical checks remain pending. See docs/plans/notification-center-v2.md. Owner-approved merge, exact final main CI and separate release approval plus AMD64/ARM64 verification required.
 
 - Notification Center V2: owner requested all eight phases in one PR before beta 46; feature/notification-center-v2. Existing alert center now has observed admin-channel delivery states, configuration cards, MAIL-gated sent-mail log summary and filtered recent history. Per-audit-event channel routing with default compatibility and optional 0–60 minute identical repeat cooldown (default off). Existing mail texts gain sample preview and requested-media-ready template; queued ready mail rechecks preferences. Private encrypted member inbox for common member notes, expiry notices and locally verified ready requests, in-app preference/read state scoped to actor. New additive migration 2027_05_01_000600_create_notification_history.php, 30-day retention; no new dependencies. Admin delivery job UUID and shared-cache lock prevent repeating recorded accepted jobs; no exactly-once provider guarantee or receipt tracking. Seven PHP/JS regression cases added; CI and practical checks pending, no local runtime execution. Scope and limitations plus staging/release checklist in docs/plans/notification-center-v2.md. Automation V2 all eight merged, main CI #955 (48154660375) success, #956 cancelled; latest confirmed release still v0.45.0-beta. Do not publish beta 46 until this PR and exact final main CI pass and owner approves release. No claim of merge/publication.
 
