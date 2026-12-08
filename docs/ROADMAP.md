@@ -147,7 +147,11 @@ One consistent way to talk to the outside world.
 
 ## Invitation Engine V2 — in progress
 
-[Plan and progress](plans/invitation-engine-v2.md). Six owner-approved direction slices, Control Center merged (#46, CI #412 6/6); Invitation Builder V2 merged (#47, CI #416 6/6); Invitation Templates V2 merged (#48, CI #423 6/6); Join & Onboarding V2 merged (#49, CI #427 6/6); Invitation Engine hardening merged (#50, CI #435 6/6); verification and beta preparation in progress. Preserve invitation redemption, server provisioning and existing permissions.
+[Plan and progress](plans/invitation-engine-v2.md). Six owner-approved direction slices, Control Center merged (#46, CI #412 6/6); Invitation Builder V2 merged (#47, CI #416 6/6); Invitation Templates V2 merged (#48, CI #423 6/6); Join & Onboarding V2 merged (#49, CI #427 6/6); Invitation Engine hardening merged (#50, CI #435 6/6); verification implementation merged (#51, CI #446 6/6); practical provider verification remains. Preserve invitation redemption, server provisioning and existing permissions.
+
+## Media Server Engine V2 — in progress
+
+[Plan and progress](plans/media-server-engine-v2.md). Eight owner-approved slices. Start with a read-only Control Center V2, then detail dashboard, connection wizard, users, libraries, live activity, server engine and verification. Reuse existing health/activity/seat data and preserve Plex, Jellyfin, Emby and Silo contracts.
 
 ## 10. Production Release
 

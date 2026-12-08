@@ -21,6 +21,7 @@ use App\Services\InvitationMaker;
 use App\Services\InvitationProgress;
 use App\Services\InvitationTemplateCatalog;
 use App\Services\LibrarySearch;
+use App\Services\MediaServerOverview;
 use App\Services\MemberDashboard;
 use App\Services\MemberHistory;
 use App\Services\MemberOnboarding;
@@ -229,29 +230,16 @@ class StudioController
         ]);
     }
 
-    public function servers(Request $request): Response
+    public function servers(Request $request, MediaServerOverview $overview): Response
     {
         /** @var User $admin */
         $admin = $request->user();
         abort_unless(AdminRole::can($admin, Permission::SERVERS), 403);
         $search = mb_substr($request->string('search')->trim()->value(), 0, 100);
-        $servers = MediaServer::query()->orderBy('name')->orderBy('id');
-        if ($search !== '') {
-            $servers->where('name', 'like', '%'.$search.'%');
-        }
 
-        return Inertia::render('Directory', StudioLayout::for($admin, 'servers') + [
-            'title' => 'Media servers', 'search' => $search, 'placeholder' => 'Server name', 'stateLabel' => 'Health',
-            'createUrl' => route('filament.admin.studio.servers.new'),
-            'createLabel' => 'New server',
-            'manageUrl' => null,
-            'records' => $servers->paginate(20)->withQueryString()->through(fn (MediaServer $server) => [
-                'id' => $server->id, 'name' => $server->name, 'detail' => $server->type->label(),
-                'state' => $this->serverState($server),
-                'good' => $server->is_enabled && $server->last_checked_at !== null && $server->last_error === null,
-                'manage' => route('filament.admin.studio.servers.edit', $server),
-            ]),
-        ]);
+        return Inertia::render('MediaServers', StudioLayout::for($admin, 'servers') + $overview->for(
+            $admin, $search, $request->string('status')->value(), $request->string('type')->value(),
+        ));
     }
 
     public function invitations(Request $request): Response
@@ -530,15 +518,5 @@ class StudioController
         $status = $request->input('status');
 
         return in_array($status, ['open', 'awaiting', 'withdrawn', 'templates', 'stuck', 'expired', 'used', 'activation', 'redeemed'], true) ? $status : '';
-    }
-
-    private function serverState(MediaServer $server): string
-    {
-        return match (true) {
-            ! $server->is_enabled => 'Disabled',
-            $server->last_checked_at === null => 'Awaiting check',
-            $server->last_error !== null => 'Needs attention',
-            default => 'Online',
-        };
     }
 }
