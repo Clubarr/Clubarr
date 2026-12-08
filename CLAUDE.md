@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Request Manager V2 PR #61 fix: CI #516 reported Larastan's redundant nullsafe access on the non-null audit created_at timestamp. Fixed in c383254 by using normal property access; existing test gate retained. Original PHP 8.3/8.4 and PostgreSQL jobs passed; full replacement CI required.
+
 - Request Engine V2 phase 2: individual /admin/request-queue/{mediaRequest} page with shared status/source projection, recorded timestamps, per-episode import/playback evidence, quota and safe error text. Existing locked retry action and audit reused; request audit entries are allowlisted and only visible with audit permission, member identities remain permission-gated. No remote calls, new mutation routes, migrations or dependencies. Three feature tests authored first; local RED/GREEN and browser checks not available, PR CI pending. Phase 1 merged (#60, CI #500 6/6). See docs/plans/request-engine-v2.md. Next Discover V2 after verification and owner merge.
 
 - After every phase implementation, fix, merge or release, update this handoff and the corresponding plan/progress and roadmap with verified PR/commit and CI evidence, remaining limitations, and the next step. Keep CHANGELOG Unreleased for user-facing changes; do not mark a release published until confirmed. This is required for Claude, ChatGPT and Codex.
