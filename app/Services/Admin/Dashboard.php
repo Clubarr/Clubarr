@@ -19,6 +19,7 @@ use App\Services\Backups;
 use App\Services\Checks;
 use App\Services\Health\SystemHealth;
 use App\Services\Jobs\JobManager;
+use App\Services\MemberControlCenter;
 use App\Support\AdminRole;
 use App\Support\Permission;
 use Illuminate\Support\Carbon;
@@ -215,6 +216,14 @@ final class Dashboard
                 } elseif ($check['level'] === 'todo' && ! str_contains($check['title'], 'scheduler')) {
                     $add('task', $check['title'], $check['detail'], $check['url'], __('Open'));
                 }
+            }
+        }
+        if ($this->can(Permission::MEMBERS_VIEW)) {
+            $expiring = User::query();
+            app(MemberControlCenter::class)->filter($expiring, 'expiring', now());
+            if (($n = $expiring->count()) > 0) {
+                $add('warning', trans_choice(':count member expires within 7 days|:count members expire within 7 days', $n),
+                    __('Review upcoming membership end dates.'), route('filament.admin.studio.members', ['lifecycle' => 'expiring']), __('Review members'));
             }
         }
         if ($this->can(Permission::ADMISSIONS)) {

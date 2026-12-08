@@ -1,8 +1,8 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
 import {
-    Activity, ArrowUpRight, Plug, BellRing, CalendarClock, CircleAlert, ClipboardList, Database, DatabaseBackup, Info, ListTodo, Megaphone,
-    OctagonAlert, Server, ShieldCheck, Sparkles, Ticket, TrendingUp, UserPlus, Users, UserX,
+    Activity, ArrowUpRight, Plug, CalendarClock, ClipboardList, Database, DatabaseBackup, ListTodo, Megaphone,
+    Server, Sparkles, Ticket, TrendingUp, UserPlus, Users, UserX,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -11,6 +11,7 @@ import EmptyState from '../components/admin/EmptyState.vue';
 import DashboardOverview from '../components/admin/DashboardOverview.vue';
 import DashboardWidgetGrid from '../components/admin/DashboardWidgetGrid.vue';
 import DashboardLiveActivity from '../components/admin/DashboardLiveActivity.vue';
+import DashboardAttention from '../components/admin/DashboardAttention.vue';
 import Panel from '../components/admin/Panel.vue';
 import Skeleton from '../components/admin/Skeleton.vue';
 import Stat from '../components/admin/Stat.vue';
@@ -24,14 +25,11 @@ const props = defineProps({
 });
 
 const actionIcons = { ticket: Ticket, 'user-plus': UserPlus, megaphone: Megaphone, database: DatabaseBackup, server: Server, activity: Activity };
-const levelIcons = { critical: OctagonAlert, warning: CircleAlert, task: ClipboardList, info: Info };
-const levelLabels = { critical: 'Critical', warning: 'Warning', task: 'To do', info: 'Info' };
 const componentLabels = { database: 'Database', queue: 'Queue workers', scheduler: 'Scheduler', media_servers: 'Media servers', integrations: 'Integrations', backups: 'Backups', disk: 'Disk space' };
 
 const growthData = computed(() => (props.growth?.weeks ?? []).map(w => ({ label: w.label, values: { value: w.value } })));
 const requestData = computed(() => (props.requests?.weeks ?? []).map(w => ({ label: w.label, values: { value: w.value } })));
 const jobData = computed(() => Object.entries(props.jobs?.daily ?? {}).map(([day, v]) => ({ label: date(day).replace(/,? \d{4}$/, ''), values: v })));
-const attentionCounts = computed(() => (props.attention ?? []).reduce((c, row) => ({ ...c, [row.level]: (c[row.level] ?? 0) + 1 }), {}));
 const external = url => typeof window !== 'undefined' && new URL(url, window.location.href).origin !== window.location.origin;
 const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c.toUpperCase());
 </script>
@@ -82,28 +80,12 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
         <section class="dashboard-section" aria-labelledby="dashboard-operations">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Operations</span><h2 id="dashboard-operations">Attention &amp; system</h2></div><span>Prioritized by the existing health engine</span></div>
         <div class="dashboard-operations">
-            <Panel id="dashboard-attention" title="Needs attention" :icon="BellRing" flush>
-                <template #actions>
-                    <span v-for="(count, level) in attentionCounts" :key="level" class="cx-status" :class="{ 'is-fail': level === 'critical', 'is-warn': level === 'warning', 'is-info': level === 'info' }">
-                        {{ count }} {{ levelLabels[level].toLowerCase() }}
-                    </span>
-                </template>
+            <div id="dashboard-attention">
                 <Deferred data="attention">
-                    <template #fallback><Skeleton :lines="4" label="Loading what needs attention" /></template>
-                    <ul v-if="attention?.length" class="cx-list">
-                        <li v-for="row in attention" :key="row.title">
-                            <span class="cx-attention-icon" :class="`is-${row.level}`" :title="levelLabels[row.level]">
-                                <component :is="levelIcons[row.level]" :size="16" aria-hidden="true" />
-                                <span class="sr-only">{{ levelLabels[row.level] }}:</span>
-                            </span>
-                            <div class="cx-list-main"><strong>{{ row.title }}</strong><span>{{ row.detail }}</span></div>
-                            <component :is="external(row.url) ? 'a' : Link" v-if="row.url" class="cx-btn is-sm" :href="row.url"
-                                v-bind="external(row.url) ? { target: '_blank', rel: 'noopener' } : {}">{{ row.action ?? 'Open' }}</component>
-                        </li>
-                    </ul>
-                    <EmptyState v-else :icon="ShieldCheck" title="All clear" text="Nothing is waiting for you right now." />
+                    <template #fallback><Panel title="Attention &amp; actions"><Skeleton :lines="4" label="Loading what needs attention" /></Panel></template>
+                    <DashboardAttention :rows="attention" />
                 </Deferred>
-            </Panel>
+            </div>
 
             <Panel v-if="health !== null" id="dashboard-system" title="System" :icon="Activity" flush>
                 <template #actions><Link v-if="urls.system" class="cx-link" :href="urls.system">Details</Link></template>
