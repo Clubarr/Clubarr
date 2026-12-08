@@ -173,6 +173,8 @@ docker compose up -d
 
 SQLite installations receive a pre-migration backup by default. Back up external databases using their own tools. Use a separate config directory when installing Clubarr Next alongside the original Clubarr; do not assume that the old database can be reused.
 
+The `:beta` tag tracks the current beta. To pin a particular release, use its versioned image tag (for example, `:0.43.0-beta`) instead.
+
 See the [configuration guide](docs/configuration.md) for all environment variables, backup and restore, and rollback instructions. Find available image versions in [GitHub Releases](https://github.com/Lolles1911/Clubarr-next/releases) and [GitHub Container Registry](https://github.com/Lolles1911/Clubarr-next/pkgs/container/clubarr-next).
 
 ## Plugins & themes
