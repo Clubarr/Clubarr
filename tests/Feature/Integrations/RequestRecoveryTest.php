@@ -54,6 +54,7 @@ class RequestRecoveryTest extends TestCase
         $this->assertSame('declined', MediaRequest::findOrFail($entry->id)->status);
         Http::assertNothingSent();
     }
+
     public function test_scheduler_skips_busy_request_and_recovers_after_lock_release(): void
     {
         $member = User::factory()->create();
