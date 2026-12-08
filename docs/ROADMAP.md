@@ -159,11 +159,11 @@ One consistent way to talk to the outside world.
 
 ## Member Management V2 — in progress
 
-[Plan and progress](plans/member-management-v2.md). Eight owner-approved phases. Member Control Center merged (#69, CI #649 6/6); Member Dashboard V2 merged (#70, CI #668 6/6; CI #660 Pint and guarded fixture corrected); Access Manager V2 merged (#71, CI #679 6/6); Groups & Policies V2 merged (#72, CI #691 6/6); Membership Lifecycle V2 merged (#73, CI #702 6/6); Import & Migration V2 merged (#74, CI #713 6/6); Engine Hardening V2 merged (#75, CI #725 6/6); Verification & Beta merged (#76, CI #735 6/6). Reuse existing member access, account, group and lifecycle services, preserve all four media provider contracts. All eight phases merged; v0.44.0-beta published 2026-12-08. Mobile member-directory layout regression reported; card fix PR #77 CI #738 6/6; device retest pending, included in dashboard phase 1 branch for beta 45. [Verification checklist](plans/member-v2-smoke-test.md); live/provider, browser, multi-worker and upgrade checks pending.
+[Plan and progress](plans/member-management-v2.md). Eight owner-approved phases. Member Control Center merged (#69, CI #649 6/6); Member Dashboard V2 merged (#70, CI #668 6/6; CI #660 Pint and guarded fixture corrected); Access Manager V2 merged (#71, CI #679 6/6); Groups & Policies V2 merged (#72, CI #691 6/6); Membership Lifecycle V2 merged (#73, CI #702 6/6); Import & Migration V2 merged (#74, CI #713 6/6); Engine Hardening V2 merged (#75, CI #725 6/6); Verification & Beta merged (#76, CI #735 6/6). Reuse existing member access, account, group and lifecycle services, preserve all four media provider contracts. All eight phases merged; v0.44.0-beta published 2026-12-08. Mobile member-directory layout regression reported; card fix PR #77 merged with #78; CI #738 and #747 6/6; device retest pending, included for beta 45. [Verification checklist](plans/member-v2-smoke-test.md); live/provider, browser, multi-worker and upgrade checks pending.
 
 ## Admin Dashboard V2 — in progress
 
-[Plan and progress](plans/admin-dashboard-v2.md). Eight phases; phase 1 visual redesign implemented on feature/admin-dashboard-v2-phase1, CI pending. Includes mobile directory fix #77 for v0.45.0-beta. Reuse existing dashboard data and permissions, provider capabilities and plugins. Next Widget Engine.
+[Plan and progress](plans/admin-dashboard-v2.md). Eight phases; phase 1 visual redesign merged (#78, CI #747 6/6); phase 2 Widget Engine implemented on feature/admin-dashboard-widget-engine-v2, CI pending. Includes mobile directory fix #77 for v0.45.0-beta. Reuse existing dashboard data and permissions, provider capabilities and plugins. Next Live Activity.
 
 ## 10. Production Release
 
