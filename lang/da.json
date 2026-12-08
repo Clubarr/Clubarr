@@ -2650,5 +2650,7 @@
     "Configured": "Konfigureret",
     "Not configured": "Ikke konfigureret",
     "Identical alert cooldown (minutes)": "Ventetid for identiske advarsler (minutter)",
-    "0 keeps existing behavior. Only identical audit alerts for the same subject and channel are suppressed.": "0 bevarer eksisterende adfærd. Kun identiske logbaserede advarsler om samme emne og kanal undertrykkes."
+    "0 keeps existing behavior. Only identical audit alerts for the same subject and channel are suppressed.": "0 bevarer eksisterende adfærd. Kun identiske logbaserede advarsler om samme emne og kanal undertrykkes.",
+    "Mail log": "Maillog",
+    "Your requested media is ready to watch.": "Dit ønskede medie er klar til at se."
 }
