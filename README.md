@@ -20,6 +20,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#integrations">Integrations</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="https://github.com/Lolles1911/Clubarr-next/releases">Releases</a>
@@ -69,6 +70,30 @@ The complete eight-phase request overhaul brings the member and admin workflows 
 Direct Radarr/Sonarr requests charge one unit per film or selected missing episode; Seerr requests charge one unit per title. Seerr retains control of its external approval workflow. Missing download evidence does not mean a download has finished, and Sonarr queue evidence is series-wide rather than episode-specific.
 
 [Request Engine V2 development plan](docs/plans/request-engine-v2.md) · [Verification checklist](docs/plans/request-v2-smoke-test.md)
+
+## Screenshots
+
+A selection of real interface screenshots from the project's development audits. These illustrate existing features; the current beta may look slightly different.
+
+### Analytics and live activity
+
+<p align="center">
+  <img src="docs/audit/screenshots/analytics-overview.png" width="48%" alt="Clubarr analytics overview">
+  <img src="docs/audit/screenshots/live-activity.png" width="48%" alt="Clubarr live playback activity">
+</p>
+
+### Security and extensions
+
+<p align="center">
+  <img src="docs/audit/screenshots/security-center.png" width="48%" alt="Clubarr Security Center">
+  <img src="docs/audit/screenshots/marketplace.png" width="48%" alt="Clubarr Plugin Marketplace in dark mode">
+</p>
+
+### Member experience on mobile
+
+<p align="center">
+  <img src="docs/audit/screenshots/member-devices-mobile.png" width="280" alt="Member device and session management on a phone">
+</p>
 
 ## Integrations
 
