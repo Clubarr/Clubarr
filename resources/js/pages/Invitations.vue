@@ -5,6 +5,8 @@ import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import InvitationShare from '../components/InvitationShare.vue';
 import InvitationJourney from '../components/admin/InvitationJourney.vue';
+import InvitationPreview from '../components/admin/InvitationPreview.vue';
+import { accessError, rulesError, builderPayload, templateKind, errorStep } from '../support/invitationBuilder.js';
 import PageHeader from '../components/admin/PageHeader.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 
@@ -31,7 +33,7 @@ const unlimited = ref(false);
 const stageError = ref('');
 const stepHeading = ref(null);
 const sharePanel = ref(null);
-const steps = ['Access', 'Rules', 'Review and share'];
+const steps = ['Access', 'Rules', 'Personalize', 'Review'];
 const kinds = [
     { id: 'single', icon: Ticket, title: 'Single-use link', description: 'One person can redeem this link.' },
     { id: 'shared', icon: Users, title: 'Shareable link', description: 'Use one link for several people. Set a limit or allow unlimited uses.' },
@@ -47,7 +49,6 @@ const stateTones = { Available: 'ok', Template: 'info', 'Awaiting approval': 'wa
 const form = useForm({ label: '', servers: [], expires_at: props.defaultExpiry, member_group_id: '', wizard_bundle_id: '', send_to: '', send_discord: '', max_uses: 1, access_days: null, seerr_access: false, request_limit: null, template: false, greeting: '', max_streams: null });
 const bulk = useForm({ template_id: null, emails: '', expires: 14, greeting: '' });
 const selectedServers = computed(() => new Map(form.servers.map(server => [server.id, server])));
-const selectedMedia = computed(() => props.mediaServers.filter(server => selectedServers.value.has(server.id)));
 const usableTemplates = computed(() => props.templates.filter(template => template.defaults));
 
 function selectServer(id, checked) {
@@ -101,23 +102,31 @@ async function confirm(invite, type) {
 }
 
 function create() {
-    if (step.value === 0 && (!form.servers.length || form.servers.some(server => restricted.value[server.id] && !server.libraries.length))) {
-        stageError.value = 'Select at least one server and one library on each server with limited access.';
+    if (form.processing) return;
+    const access = accessError(form, restricted.value, props.mediaServers);
+    const rules = rulesError(form, kind.value, props.requestsEnabled);
+    if (access) {
+        goTo(0, access);
         return;
     }
-    if (step.value < 2) {
+    if (step.value >= 1 && (rules || (!form.template && expiry.value === 'custom' && !form.expires_at) || (kind.value !== 'single' && !unlimited.value && (form.max_uses === '' || form.max_uses === null)))) {
+        goTo(1, rules || 'Enter the selected expiry and redemption limit.');
+        return;
+    }
+    if (step.value < steps.length - 1) {
         goTo(step.value + 1);
         return;
     }
 
-    form.post(props.createUrl, {
+    form.transform(data => {
+        const payload = builderPayload(data, kind.value, props.requestsEnabled);
+        if (!props.mailEnabled) payload.send_to = null;
+        if (!props.discordEnabled) payload.send_discord = null;
+        return payload;
+    }).post(props.createUrl, {
         preserveScroll: true,
         onSuccess: () => { form.reset(); editor.value?.close(); },
-        onError: errors => {
-            const fields = Object.keys(errors);
-            if (fields.some(field => field.startsWith('servers') || field === 'label')) goTo(0);
-            else if (fields.some(field => !['send_to', 'send_discord'].includes(field))) goTo(1);
-        },
+        onError: errors => goTo(errorStep(errors)),
     });
 }
 
@@ -125,20 +134,25 @@ function submitBulk() {
     bulk.post(props.bulkUrl, { onSuccess: () => { bulk.reset(); bulkEditor.value.close(); } });
 }
 
-function openEditor() {
+function openEditor(templateId = null) {
     form.resetAndClearErrors();
     sourceTemplate.value = '';
     restricted.value = {};
     expiry.value = '7';
     step.value = 0;
     stageError.value = '';
-    chooseKind(status.value === 'templates' ? 'template' : 'single');
+    chooseKind(status.value === 'templates' && templateId === null ? 'template' : 'single');
+    if (templateId !== null) {
+        sourceTemplate.value = templateId;
+        loadTemplate();
+    }
     editor.value.showModal();
 }
 
 function chooseKind(value) {
     kind.value = value;
     form.template = value === 'template';
+    if (form.template) { form.send_to = ''; form.send_discord = ''; sourceTemplate.value = ''; }
     unlimited.value = false;
     form.max_uses = value === 'shared' ? 10 : 1;
 }
@@ -146,6 +160,7 @@ function chooseKind(value) {
 function setExpiry(value) {
     expiry.value = value;
     if (value !== 'custom') form.expires_at = value === 'never' ? null : props.expiryPresets[value];
+    else if (!form.expires_at) form.expires_at = props.defaultExpiry;
 }
 
 function setUnlimited(value) {
@@ -153,26 +168,25 @@ function setUnlimited(value) {
     form.max_uses = value ? null : 10;
 }
 
-async function goTo(index) {
+async function goTo(index, error = '') {
     step.value = index;
-    stageError.value = '';
+    stageError.value = error;
     await nextTick();
-    stepHeading.value?.focus();
+    stepHeading.value?.focus({ preventScroll: true });
+    if (editor.value) editor.value.scrollTop = 0;
 }
 
 function loadTemplate() {
-    const defaults = props.templates.find(template => template.id === sourceTemplate.value)?.defaults;
+    const defaults = props.templates.find(template => String(template.id) === String(sourceTemplate.value))?.defaults;
     if (!defaults) return;
-    Object.assign(form, JSON.parse(JSON.stringify(defaults)));
+    const copied = JSON.parse(JSON.stringify(defaults));
+    chooseKind(templateKind(copied));
+    Object.assign(form, copied);
     restricted.value = Object.fromEntries(form.servers.map(server => [server.id, server.libraries.length > 0]));
-    if (kind.value === 'single') form.max_uses = 1;
+    if (!props.requestsEnabled) { form.seerr_access = false; form.request_limit = null; }
     unlimited.value = form.max_uses === null;
 }
 
-function librarySummary(server) {
-    const libraries = selectedServers.value.get(server.id)?.libraries ?? [];
-    return libraries.length ? server.libraries.filter(library => libraries.includes(library.id)).map(library => library.name).join(', ') : 'All libraries';
-}
 </script>
 
 <template>
@@ -180,13 +194,17 @@ function librarySummary(server) {
         <div class="cx-invitation-center">
         <PageHeader eyebrow="Admissions" title="Invitation Control Center" description="Manage invitations, access and joining progress.">
                 <button v-if="bulkUrl && usableTemplates.length" class="button secondary" type="button" @click="bulkEditor.showModal()">Bulk invitations</button>
-                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="openEditor"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
+                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="openEditor()"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
         </PageHeader>
         <nav class="cx-invite-tabs cx-actions" aria-label="Invitation sections">
             <button type="button" class="cx-btn" :aria-pressed="status !== 'templates' && status !== 'redeemed'" @click="showView('')">Overview</button>
             <button type="button" class="cx-btn" :aria-pressed="status === 'templates'" @click="showView('templates')">Templates · {{ totals.templates }}</button>
             <button type="button" class="cx-btn" :aria-pressed="status === 'redeemed'" @click="showView('redeemed')">Redeemed · {{ totals.redeemed }}</button>
         </nav>
+        <section v-if="status !== 'templates' && usableTemplates.length && createUrl" class="cx-quick-templates" aria-label="Quick create from template">
+            <div><strong>Quick create</strong><p class="cx-hint">Start with a saved template and review its access rules.</p></div>
+            <div class="cx-actions"><button v-for="item in usableTemplates.slice(0, 4)" :key="item.id" type="button" class="cx-btn" @click="openEditor(item.id)"><Plus :size="14" aria-hidden="true" />{{ item.name }}</button></div>
+        </section>
         <nav class="invitation-views cx-stats" aria-label="Invitation summaries">
             <button v-for="view in views" :key="view.id" class="cx-stat invitation-view" :class="['is-' + view.tone, { 'active-view': status === view.id }]"
                 type="button" :aria-pressed="status === view.id" @click="showView(status === view.id ? '' : view.id)">
@@ -281,12 +299,13 @@ function librarySummary(server) {
             </form>
         </dialog>
         <dialog ref="editor" class="surface editor invitation-editor" aria-labelledby="create-heading">
-            <form @submit.prevent="create">
-                <h2 id="create-heading">{{ form.template ? 'New template' : 'New invitation' }}</h2>
+            <form @submit.prevent="create" class="cx-invite-builder">
+                <div class="cx-builder-heading"><span class="cx-eyebrow">Invitation Builder V2</span><h2 id="create-heading">{{ form.template ? 'New template' : 'New invitation' }}</h2><p class="cx-hint">Step {{ step + 1 }} of {{ steps.length }} · {{ steps[step] }}</p></div>
                 <ol class="editor-steps" aria-label="Invitation setup">
-                    <li v-for="(label, index) in steps" :key="label" :aria-current="step === index ? 'step' : undefined">{{ label }}</li>
+                    <li v-for="(label, index) in steps" :key="label" :aria-current="step === index ? 'step' : undefined" :class="{ 'is-done': index < step }"><button type="button" :disabled="index > step || form.processing" @click="goTo(index)"><span>{{ index + 1 }}</span>{{ label }}</button></li>
                 </ol>
                 <h3 ref="stepHeading" tabindex="-1">{{ steps[step] }}</h3>
+                <p class="cx-hint">{{ ['Choose the invitation type and media access.', 'Set separate link and membership limits.', 'Write a greeting and choose how to send the link.', 'Check every setting before creating anything.'][step] }}</p>
                 <template v-if="step === 0">
                     <fieldset class="invite-kinds">
                         <legend class="sr-only">Invitation type</legend>
@@ -298,7 +317,7 @@ function librarySummary(server) {
                     </fieldset>
                     <label v-if="!form.template && usableTemplates.length">Start from a template
                         <select v-model="sourceTemplate" @change="loadTemplate">
-                            <option value="">Choose a template</option>
+                            <option value="" disabled>Choose a template</option>
                             <option v-for="item in usableTemplates" :key="item.id" :value="item.id">{{ item.name }}</option>
                         </select>
                     </label>
@@ -310,7 +329,7 @@ function librarySummary(server) {
                         <div v-for="server in mediaServers" :key="server.id" class="server-option">
                             <label class="checkbox-label">
                                 <input type="checkbox" :checked="selectedServers.has(server.id)" @change="selectServer(server.id, $event.target.checked)">
-                                <span>{{ server.name }} <small class="muted">{{ server.type }}</small></span>
+                                <span>{{ server.name }} <small class="muted">{{ server.type }} · {{ server.libraries.length }} known libraries</small></span>
                             </label>
                             <template v-if="selectedServers.has(server.id) && server.libraries.length">
                                 <label :for="'library-mode-' + server.id" class="library-mode">Library access on {{ server.name }}
@@ -321,6 +340,7 @@ function librarySummary(server) {
                                 </label>
                                 <fieldset v-if="restricted[server.id]" class="library-list">
                                     <legend class="sr-only">Libraries on {{ server.name }}</legend>
+                                    <p class="cx-hint">{{ selectedServers.get(server.id).libraries.length }} selected · choose at least one</p>
                                     <label v-for="library in server.libraries" :key="library.id">
                                         <input v-model="selectedServers.get(server.id).libraries" type="checkbox" :value="library.id"> {{ library.name }}
                                     </label>
@@ -331,17 +351,15 @@ function librarySummary(server) {
                     </fieldset>
                 </template>
                 <template v-else-if="step === 1">
+                    <div class="cx-rule-presets" v-if="!form.template">
+                        <span class="cx-hint">Link validity</span><div class="cx-actions"><button v-for="option in [{id:'1',label:'1 day'},{id:'7',label:'7 days'},{id:'30',label:'30 days'},{id:'never',label:'No expiry'},{id:'custom',label:'Custom'}]" :key="option.id" type="button" class="cx-btn" :aria-pressed="expiry === option.id" @click="setExpiry(option.id)">{{ option.label }}</button></div>
+                    </div>
                     <div class="form-grid">
-                        <label v-if="!form.template">Link expires
-                            <select :value="expiry" @change="setExpiry($event.target.value)">
-                                <option value="1">In 1 day</option><option value="7">In 7 days</option><option value="30">In 30 days</option>
-                                <option value="custom">Choose date and time</option><option value="never">Never</option>
-                            </select>
-                        </label>
                         <label v-if="!form.template && expiry === 'custom'">Expiry date and time ({{ timeZone }})<input v-model="form.expires_at" type="datetime-local" required></label>
                         <label>Member access duration (days)<input v-model.number="form.access_days" type="number" min="1" max="36500" placeholder="No end date"></label>
                     </div>
-                    <p class="muted">Member access duration starts at redemption.</p>
+                    <div class="cx-rule-presets"><span class="cx-hint">Member access presets</span><div class="cx-actions"><button v-for="days in [30, 90, 365, null]" :key="days ?? 'unlimited'" type="button" class="cx-btn" :aria-pressed="form.access_days === days" @click="form.access_days = days">{{ days === null ? 'No end date' : days + ' days' }}</button></div></div>
+                    <p class="muted">Member access duration starts at redemption, independently of link expiry.</p>
                     <template v-if="kind !== 'single'">
                         <label class="checkbox-label"><input type="checkbox" :checked="unlimited" @change="setUnlimited($event.target.checked)"> Allow unlimited redemptions</label>
                         <label v-if="!unlimited">Maximum redemptions<input v-model.number="form.max_uses" type="number" min="1" max="10000" required></label>
@@ -355,33 +373,24 @@ function librarySummary(server) {
                         <label v-if="wizards.length">Onboarding guide<select v-model="form.wizard_bundle_id"><option value="">Standard steps</option><option v-for="bundle in wizards" :key="bundle.id" :value="bundle.id">{{ bundle.name }}</option></select></label>
                     </details>
                 </template>
-                <template v-else>
-                    <div class="review">
-                        <strong>{{ form.label || kinds.find(item => item.id === kind).title }}</strong>
-                        <ul>
-                            <li v-for="server in selectedMedia" :key="server.id">{{ server.name }} · {{ librarySummary(server) }}</li>
-                        </ul>
-                        <dl class="invite-facts">
-                            <div v-if="!form.template"><dt>Redeem by</dt><dd>{{ form.expires_at ? form.expires_at.replace('T', ' ') + ' ' + timeZone : 'No expiry' }}</dd></div>
-                            <div><dt>Redemptions</dt><dd>{{ form.max_uses ?? 'Unlimited' }}</dd></div>
-                            <div><dt>Member access</dt><dd>{{ form.access_days ? form.access_days + ' days' : 'No end date' }}</dd></div>
-                            <div><dt>Requests</dt><dd>{{ form.seerr_access ? (form.request_limit ?? 'Unlimited') + ' per week' : 'Not included' }}</dd></div>
-                        </dl>
-                    </div>
+                <template v-else-if="step === 2">
                     <label>Welcome message<textarea v-model.trim="form.greeting" rows="2" maxlength="1000" placeholder="Optional"></textarea></label>
                     <div v-if="!form.template && (mailEnabled || discordEnabled)" class="form-grid">
                         <label v-if="mailEnabled">Email the invitation to<input v-model.trim="form.send_to" type="email" maxlength="190" placeholder="Optional"></label>
                         <label v-if="discordEnabled">Discord user ID<input v-model.trim="form.send_discord" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" placeholder="Optional"></label>
                     </div>
-                    <p v-if="!form.template" class="muted">Copy or share the link after you create it.</p>
+                    <p v-if="!form.template" class="muted">Copy, share or show a QR code after creation. Delivery addresses are optional and do not restrict who may redeem the link.</p>
+                </template>
+                <template v-else>
+                    <InvitationPreview :draft="form" :media="mediaServers" :restricted="restricted" :site-name="site.name" :time-zone="timeZone" :groups="groups" :wizards="wizards" :requests-enabled="requestsEnabled" :kind="kind" />
                 </template>
                 <p v-if="stageError" class="request-error" role="alert">{{ stageError }}</p>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <div class="dialog-actions">
                     <button v-if="step === 0" class="button secondary" type="button" @click="editor.close()">Cancel</button>
                     <button v-else class="button secondary" type="button" :disabled="form.processing" @click="goTo(step - 1)">Back</button>
-                    <button class="button primary" :disabled="form.processing">{{ step < 2 ? 'Continue' : form.template ? 'Save template' : 'Create link' }}
-                        <ArrowRight v-if="step < 2" :size="16" />
+                    <button class="button primary" :disabled="form.processing">{{ form.processing ? 'Saving…' : step < steps.length - 1 ? 'Continue' : form.template ? 'Save template' : 'Create link' }}
+                        <ArrowRight v-if="step < steps.length - 1" :size="16" />
                     </button>
                 </div>
             </form>
@@ -472,4 +481,24 @@ function librarySummary(server) {
 .invite-advanced label { margin-top: .7rem; }
 .review { border: 1px solid var(--line); border-radius: .65rem; padding: .85rem; }
 .review ul { margin: 0; padding-left: 1.2rem; }
+.cx-quick-templates { border: 1px solid var(--cx-line); border-radius: var(--cx-radius); padding: .75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; }
+.cx-quick-templates > * { min-width: 0; }
+.cx-quick-templates .cx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cx-invite-builder { min-width: 0; }
+.cx-builder-heading { display: grid; gap: .25rem; }
+.cx-invite-builder .editor-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+.cx-invite-builder .editor-steps li { min-width: 0; padding: .2rem; }
+.cx-invite-builder .editor-steps button { border: 0; color: inherit; background: transparent; padding: .35rem; width: 100%; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .35rem; overflow-wrap: anywhere; font-size: .8rem; }
+.cx-invite-builder .editor-steps button span { display: grid; place-items: center; background: var(--cx-surface-2); border-radius: 50%; width: 1.45rem; height: 1.45rem; }
+.cx-invite-builder .editor-steps .is-done button span { background: var(--cx-ok-soft); color: var(--cx-ok); }
+.cx-rule-presets { display: grid; gap: .4rem; }
+.cx-rule-presets .cx-btn[aria-pressed=true] { border-color: var(--cx-accent); background: var(--cx-surface-2); }
+.invitation-editor .server-option { min-width: 0; overflow-wrap: anywhere; }
+.invitation-editor input:not([type=radio], [type=checkbox]), .invitation-editor select, .invitation-editor textarea { min-width: 0; max-width: 100%; }
+@media (max-width: 720px) {
+    .invitation-editor { width: calc(100% - 1rem); max-height: 92dvh; padding: .85rem; }
+    .cx-invite-builder .editor-steps button { flex-direction: column; font-size: .72rem; }
+    .cx-invite-builder .dialog-actions .button { min-height: 2.75rem; }
+    .cx-invite-builder .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
