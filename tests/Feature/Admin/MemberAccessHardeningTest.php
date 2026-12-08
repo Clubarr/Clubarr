@@ -32,6 +32,7 @@ class MemberAccessHardeningTest extends TestCase
         $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'https://jf.test', 'api_key' => 'secret']);
         Library::create(['media_server_id' => $server->id, 'external_id' => 'films', 'name' => 'Films']);
         $this->account = $this->member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '42', 'status' => AccountStatus::Disabled, 'library_ids' => ['films']]);
+        $this->account->refresh();
         Http::fake();
     }
 
