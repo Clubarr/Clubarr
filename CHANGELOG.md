@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add independent interactive dashboard chart ranges, recorded totals, completed-period comparisons and accessible inspection of individual member, request and background-job periods.
+
 - Replace the admin dashboard stream preview with a permission-scoped, automatically refreshed collector-based playback widget, measured server coverage, playback details and stale-observation protection.
 
 - Add an editable dashboard widget grid with accessible reordering, responsive half/full widths and reset, preserving existing sections and permission boundaries.
