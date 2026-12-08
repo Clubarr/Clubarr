@@ -9,6 +9,7 @@ use App\MediaServers\MediaServerException;
 use App\Models\WorkflowRun;
 use App\Models\WorkflowRunStep;
 use App\Services\Audit;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -63,11 +64,15 @@ final class Executor
             $cursor = $graph->next($trigger['id']);
         }
         // Claim only the state we actually inspected; a concurrent stop wins.
-        if (WorkflowRun::query()->whereKey($run->id)->where('status', $run->status)
-            ->update(['status' => WorkflowRun::RUNNING, 'started_at' => $run->started_at ?? now(), 'resume_at' => null, 'cursor' => json_encode($cursor, JSON_THROW_ON_ERROR)]) !== 1) {
+        $previousStatus = $run->status;
+        $claimed = WorkflowRun::query()->whereKey($run->id)->where('status', $previousStatus)
+            ->update(['status' => WorkflowRun::RUNNING, 'started_at' => $run->started_at ?? now(), 'resume_at' => null, 'cursor' => json_encode($cursor, JSON_THROW_ON_ERROR)]);
+        $run->refresh();
+        // MariaDB may report zero changed rows for an already-running recovered snapshot.
+        // The per-run worker lock still serializes execution.
+        if ($run->status !== WorkflowRun::RUNNING || ($claimed !== 1 && $previousStatus !== WorkflowRun::RUNNING)) {
             return;
         }
-        $run->refresh();
 
         while ($cursor !== []) {
             // Turned off or stopped while this run was going: do nothing more.
@@ -231,7 +236,7 @@ final class Executor
     }
 
     /** A late worker must not replace an administrator's terminal state. */
-    private function pause(WorkflowRun $run, string $status, ?\Illuminate\Support\Carbon $resumeAt = null): bool
+    private function pause(WorkflowRun $run, string $status, ?Carbon $resumeAt = null): bool
     {
         $changed = WorkflowRun::query()->whereKey($run->id)->where('status', WorkflowRun::RUNNING)
             ->update(['status' => $status, 'resume_at' => $resumeAt]) === 1;
