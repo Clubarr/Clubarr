@@ -65,6 +65,7 @@ final class AdminMemberController
                 'requests' => $member->mediaRequests()->latest('id')->limit(8)->get(['id', 'title', 'status']),
             ],
             'profileOverview' => $member === null ? null : app(MemberControlCenter::class)->profile($member),
+            'groupPolicy' => $member === null ? null : app(GroupRules::class)->policy($member),
             'requestAccess' => $member === null ? null : app(MediaRequests::class)->accessSummary($member),
             'requestServers' => $member === null ? [] : app(MediaRequests::class)->serverAccess($member),
             'requestOverrides' => $member->request_overrides ?? [],
