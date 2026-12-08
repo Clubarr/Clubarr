@@ -110,6 +110,8 @@ final class RequestControlCenter
 
         return [
             'summary' => $this->row($admin, $entry, $canViewMembers),
+            'downloadUrl' => $direct && in_array($entry->type, ['movie', 'tv'], true) && $entry->media_server_id !== null
+                ? route('filament.admin.studio.requests.queue.download', $entry) : null,
             'requestedEpisodes' => $direct ? $entry->episode_numbers : null,
             'importedEpisodes' => $direct ? $entry->imported_episodes : null,
             'playableEpisodes' => $direct ? $entry->playable_episodes : null,
