@@ -23,7 +23,7 @@ final class Upcoming
                 $items[] = ['kind' => 'schedule', 'workflow' => $workflow->name, 'at' => $next->toIso8601String(), 'url' => route('filament.admin.studio.workflows.edit', $workflow)];
             }
         }
-        foreach (WorkflowRun::query()->with('workflow:id,name')->where('status', WorkflowRun::WAITING)->orderBy('resume_at')->limit($limit)->get() as $run) {
+        foreach (WorkflowRun::query()->with('workflow:id,name')->where('dry_run', false)->where('status', WorkflowRun::WAITING)->whereNotNull('resume_at')->orderBy('resume_at')->limit($limit)->get() as $run) {
             $items[] = ['kind' => 'resume', 'workflow' => $run->workflow->name, 'at' => $run->resume_at?->toIso8601String(), 'url' => route('filament.admin.studio.workflows.runs.show', $run)];
         }
         usort($items, fn ($a, $b) => strcmp((string) $a['at'], (string) $b['at']));
