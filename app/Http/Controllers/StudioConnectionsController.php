@@ -310,7 +310,7 @@ class StudioConnectionsController
             'testUrl' => route('filament.admin.studio.servers.test', $server === null ? [] : ['server' => $server->id]),
             'removeUrl' => $server !== null ? route('filament.admin.studio.servers.remove', $server) : null,
             'usersUrl' => $server !== null ? route('filament.admin.studio.servers.users', $server) : null,
-            'requestSetupUrl' => $server !== null ? route('filament.admin.studio.requests.settings', ['server' => $server->id]) : null,
+            'requestSetupUrl' => $server !== null && AdminRole::can($admin, Permission::INTEGRATIONS) ? route('filament.admin.studio.requests.settings', ['server' => $server->id]) : null,
         ]);
     }
 

@@ -122,7 +122,7 @@ final class AdminServerToolsController
                 'url' => ServerHttp::checkedBase($data['url']), 'api_key' => $key, 'settings' => $server?->settings]);
             $info = IntegrationEngine::testMedia($candidate, includeLibraries: true);
 
-            return response()->json(['name' => $info->name, 'version' => $info->version, 'libraries' => $info->libraryCount]);
+            return response()->json(['name' => $info->name, 'version' => $info->version, 'libraries' => $info->libraryCount])->header('Cache-Control', 'private, no-store');
         } catch (MediaServerException $error) {
             return response()->json(['message' => $error->getMessage()], 422);
         }
