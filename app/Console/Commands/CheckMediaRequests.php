@@ -15,8 +15,8 @@ class CheckMediaRequests extends Command
 
     public function handle(DirectRequests $requests): int
     {
-        $due = MediaRequest::query()->where('next_check_at', '<=', now())->whereIn('status', [...MediaRequest::ACTIVE, ...MediaRequest::AWAITING_PLAYBACK])
-            ->orderBy('next_check_at')->limit(25)->pluck('id');
+        $due = MediaRequest::query()->where('arr_title_id', '>', 0)->whereIn('type', ['movie', 'tv'])->where('next_check_at', '<=', now())->whereIn('status', [...MediaRequest::ACTIVE, ...MediaRequest::AWAITING_PLAYBACK])
+            ->orderBy('next_check_at')->orderBy('id')->limit(25)->pluck('id');
 
         foreach ($due as $id) {
             Cache::lock('clubarr:media-request:'.$id, 180)->get(function () use ($id, $requests): void {
