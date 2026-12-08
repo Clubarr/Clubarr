@@ -6,6 +6,8 @@ use App\Enums\ServerType;
 use App\Models\MediaServer;
 use App\Services\Health\IntegrationHealth;
 use App\Services\SiteSettings;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -28,6 +30,22 @@ class IntegrationHealthTest extends TestCase
     private function arr(string $url): array
     {
         return ['movie' => ['url' => $url, 'key' => 'arr-key', 'profile' => 1, 'root' => '/movies']];
+    }
+
+    public function test_record_retries_a_transient_lock_timeout_without_losing_the_observation(): void
+    {
+        $repository = Cache::store();
+        $realLock = $repository->lock('clubarr:integrations:lock', 30);
+        $timeoutLock = \Mockery::mock(Lock::class);
+        $timeoutLock->shouldReceive('block')->once()->with(1, \Mockery::type('callable'))->andThrow(new LockTimeoutException);
+        Cache::partialMock()->shouldReceive('lock')->twice()->with('clubarr:integrations:lock', 30)->andReturn($timeoutLock, $realLock);
+        Cache::shouldReceive('get')->andReturnUsing(fn (...$args) => $repository->get(...$args));
+        Cache::shouldReceive('put')->andReturnUsing(fn (...$args) => $repository->put(...$args));
+
+        IntegrationHealth::record('Retry probe', 'http://retry.test:8096', false, 503);
+
+        $this->assertSame('fail', IntegrationHealth::observation('Retry probe', 'http://retry.test:8096')['status']);
+        $this->assertCount(1, IntegrationHealth::all());
     }
 
     public function test_active_health_remains_indexed_when_observations_keep_arriving(): void

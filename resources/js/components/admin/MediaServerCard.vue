@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import StatusBadge from './StatusBadge.vue';
 import { dateTime, duration, number } from '../../support/format.js';
 
-const props = defineProps({ server: { type: Object, required: true } });
+const props = defineProps({ server: { type: Object, required: true }, showManage: { type: Boolean, default: true } });
 const statuses = {
     online: ['ok', 'Online'], attention: ['fail', 'Needs attention'], stale: ['warn', 'Stale observation'],
     unchecked: ['info', 'Awaiting check'], disabled: ['off', 'Disabled'],
@@ -46,7 +46,7 @@ const percent = computed(() => props.server.capacity > 0 ? Math.min(100, Math.ma
         </div>
         <footer class="ms-card-footer">
             <div class="ms-times"><span><Clock :size="13" aria-hidden="true" /> Check: {{ server.checkedAt ? dateTime(server.checkedAt) : 'Never' }}</span><span>Sync: {{ server.syncedAt ? dateTime(server.syncedAt) : 'Never' }}</span></div>
-            <Link :href="server.manage" class="cx-btn">Manage <ArrowRight :size="15" aria-hidden="true" /></Link>
+            <Link v-if="showManage" :href="server.manage" class="cx-btn">Manage <ArrowRight :size="15" aria-hidden="true" /></Link>
         </footer>
     </article>
 </template>

@@ -6,7 +6,7 @@ import AppShell from '../components/AppShell.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, server: Object, types: Object,
-    saveUrl: String, serverId: Number, plexUrl: String, plexName: String, plexPending: Boolean, requestSetupUrl: String, toolsUrl: String, usersUrl: String, testUrl: String, removeUrl: String,
+    saveUrl: String, serverId: Number, dashboardUrl: String, plexUrl: String, plexName: String, plexPending: Boolean, requestSetupUrl: String, toolsUrl: String, usersUrl: String, testUrl: String, removeUrl: String,
 });
 const form = useForm({
     type: props.server?.type ?? 'jellyfin', name: props.server?.name ?? '', url: props.server?.url ?? '',
@@ -148,7 +148,7 @@ function save() {
     <AppShell :title="server ? 'Server connection' : 'Add server'" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <div>
-                <Link class="text-link" :href="urls.servers"><ArrowLeft :size="16" /> Media servers</Link>
+                <Link class="text-link" :href="dashboardUrl ?? urls.servers"><ArrowLeft :size="16" /> {{ dashboardUrl ? 'Server dashboard' : 'Media servers' }}</Link>
                 <h1>{{ server ? server.name : 'Add server' }}</h1>
             </div>
             <Link v-if="requestSetupUrl" class="button secondary" :href="requestSetupUrl">Request settings <ArrowUpRight :size="16" /></Link>
@@ -196,7 +196,7 @@ function save() {
                 <button class="button primary" :disabled="form.processing">{{ form.processing ? 'Saving…' : (server ? 'Save server' : 'Connect and add server') }}</button>
             </form>
         </section>
-        <section v-if="toolsUrl" class="surface section">
+        <section v-if="toolsUrl" id="server-tools" class="surface section">
             <h2>Server tools</h2>
             <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
             <div class="row-actions">

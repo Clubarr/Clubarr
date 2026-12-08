@@ -6,6 +6,7 @@ use App\Integrations\IntegrationProvider;
 use App\Logging\RedactSecrets;
 use App\Models\MediaServer;
 use App\Services\SiteSettings;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -19,6 +20,8 @@ final class IntegrationHealth
     private const INDEX = 'clubarr:integrations';
 
     private const KEEP_DAYS = 7;
+
+    private const RECORD_ATTEMPTS = 3;
 
     /** @return array{host: string, endpoint: string}|null */
     private static function address(string $base): ?array
@@ -75,7 +78,7 @@ final class IntegrationHealth
                 return;
             }
             $key = self::key($name, $address['endpoint']);
-            Cache::lock(self::INDEX.':lock', 30)->block(1, function () use ($name, $address, $key, $ok, $status, $error, $latencyMs): void {
+            $write = function () use ($name, $address, $key, $ok, $status, $error, $latencyMs): void {
                 $now = now()->getTimestamp();
                 $entry = Cache::get($key);
                 $entry = is_array($entry) ? $entry : ['name' => $name] + $address + ['last_success_at' => null, 'last_failure_at' => null, 'last_error' => null, 'last_status' => null, 'failing' => false];
@@ -101,7 +104,20 @@ final class IntegrationHealth
                 // Refresh even when the key was already indexed, so the index
                 // cannot expire before an actively observed service.
                 self::saveIndex(in_array($key, $index, true) ? $index : [...$index, $key]);
-            });
+            };
+            // A busy shared index is not evidence that the remote call failed.
+            // Retry acquisition only; do not retry an uncertain cache write or remote request.
+            for ($attempt = 0; $attempt < self::RECORD_ATTEMPTS; $attempt++) {
+                try {
+                    Cache::lock(self::INDEX.':lock', 30)->block(1, $write);
+
+                    return;
+                } catch (LockTimeoutException) {
+                    if ($attempt + 1 < self::RECORD_ATTEMPTS) {
+                        usleep(random_int(10000, 50000));
+                    }
+                }
+            }
         } catch (Throwable) {
             // Health is a side note: never let it break the call.
         }
