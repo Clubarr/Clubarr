@@ -22,7 +22,7 @@ final class IntegrationOverview
         foreach (IntegrationProvider::cases() as $provider) {
             $type = $provider->mediaType();
             if ($type !== null) {
-                if (! $canSeeServers) {
+                if ($canSeeServers === false) {
                     continue;
                 }
                 $matching = $servers->filter(fn (MediaServer $server) => $server->type === $type);
@@ -80,8 +80,9 @@ final class IntegrationOverview
         return $rows;
     }
 
-    /** @param list<string> $bases
-     * @param list<string> $capabilities
+    /**
+     * @param  list<string>  $bases
+     * @param  list<string>  $capabilities
      * @return array<string, mixed>
      */
     private static function row(IntegrationProvider|string $provider, string $id, string $name, string $url, string $healthName, string $configuration, ?string $settingsUrl, array $bases, array $capabilities = []): array

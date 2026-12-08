@@ -32,9 +32,15 @@ final readonly class IntegrationAdapter
             throw new RuntimeException('Too many integration capabilities.');
         }
         foreach ($capabilities as $capability) {
-            if (! is_string($capability) || ! preg_match('/^[a-z][a-z0-9_]{0,40}$/D', $capability)) {
+            if (! self::validCapability($capability)) {
                 throw new RuntimeException('Invalid integration capability identifier.');
             }
         }
+    }
+
+    /** Keep runtime validation for arrays supplied by external PHP plugins. */
+    private static function validCapability(mixed $capability): bool
+    {
+        return is_string($capability) && preg_match('/^[a-z][a-z0-9_]{0,40}$/D', $capability) === 1;
     }
 }
