@@ -9,6 +9,7 @@ import AppShell from '../components/AppShell.vue';
 import BarChart from '../components/admin/BarChart.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import DashboardOverview from '../components/admin/DashboardOverview.vue';
+import DashboardWidgetGrid from '../components/admin/DashboardWidgetGrid.vue';
 import Panel from '../components/admin/Panel.vue';
 import Skeleton from '../components/admin/Skeleton.vue';
 import Stat from '../components/admin/Stat.vue';
@@ -49,6 +50,8 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
             </nav>
         </DashboardOverview>
 
+        <DashboardWidgetGrid :data="{ memberships, admissions, requests, backups, growth, jobs, pluginWidgets, activity }">
+            <template #metrics>
         <section class="dashboard-section" aria-labelledby="dashboard-metrics">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Club performance</span><h2 id="dashboard-metrics">Key figures</h2></div><span>Saved membership and request data</span></div>
         <Deferred :data="['memberships', 'admissions', 'requests', 'backups']">
@@ -76,7 +79,8 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
         </Deferred>
 
         </section>
-
+            </template>
+            <template #operations>
         <section class="dashboard-section" aria-labelledby="dashboard-operations">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Operations</span><h2 id="dashboard-operations">Attention &amp; system</h2></div><span>Prioritized by the existing health engine</span></div>
         <div class="dashboard-operations">
@@ -131,7 +135,8 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
         </div>
 
         </section>
-
+            </template>
+            <template #trends>
         <section v-if="growth !== null || requests !== null || jobs !== null" class="dashboard-section" aria-labelledby="dashboard-trends">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Analytics</span><h2 id="dashboard-trends">Growth &amp; trends</h2></div><span>Recorded history</span></div>
         <div class="cx-grid cx-grid-3">
@@ -160,7 +165,8 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
             </Panel>
         </div>
         </section>
-
+            </template>
+            <template #plugins>
         <Deferred v-if="pluginWidgets !== null" data="pluginWidgets">
             <template #fallback><span class="sr-only" role="status">Loading plugin cards</span></template>
             <section v-if="pluginWidgets?.length" aria-label="From plugins">
@@ -181,7 +187,8 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
                 </div>
             </section>
         </Deferred>
-
+            </template>
+            <template #media>
         <section class="dashboard-section" aria-labelledby="dashboard-media">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Media</span><h2 id="dashboard-media">Servers &amp; streaming</h2></div><span>Latest available observations</span></div>
             <div class="dashboard-operations">
@@ -218,6 +225,8 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
             </Panel>
             </div>
         </section>
+            </template>
+            <template #members>
         <section v-if="memberships !== null || activity !== null" class="dashboard-section" aria-labelledby="dashboard-members">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Membership</span><h2 id="dashboard-members">Upcoming &amp; recent activity</h2></div></div>
             <div class="cx-grid cx-grid-2">
@@ -250,6 +259,8 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
             </Panel>
             </div>
         </section>
+            </template>
+        </DashboardWidgetGrid>
         </div>
     </AppShell>
 </template>
