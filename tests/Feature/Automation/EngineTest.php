@@ -409,4 +409,74 @@ class EngineTest extends TestCase
         $this->assertSame($server->id, $run->subject_id);
         $this->assertSame(4, $run->context['event']['meta']['missing']);
     }
+
+    public function test_stale_executor_snapshot_cannot_restart_a_cancelled_run(): void
+    {
+        $workflow = $this->onEnded([['test.record', ['label' => 'never']]]);
+        $run = WorkflowRun::create(['workflow_id' => $workflow->id, 'workflow_version_id' => $workflow->active_version_id, 'status' => WorkflowRun::QUEUED,
+            'trigger' => 'manual', 'idempotency_key' => 'stale-cancelled']);
+        WorkflowRun::query()->whereKey($run->id)->update(['status' => WorkflowRun::CANCELLED, 'finished_at' => now()]);
+        app(Executor::class)->advance($run);
+        $this->assertSame(WorkflowRun::CANCELLED, $run->fresh()->status);
+        $this->assertSame([], RecordAction::$calls);
+        $this->assertSame(0, $run->steps()->count());
+    }
+
+    public function test_duplicate_worker_does_not_evaluate_a_condition_before_retry_is_due(): void
+    {
+        $graph = $this->chain('trigger.event', ['event' => 'member.access_ended'], [['test.answer', ['answer' => true, 'throw' => true, 'attempts' => 2]]]);
+        $graph['nodes'][] = ['id' => 'no', 'type' => 'test.record', 'config' => ['label' => 'never']];
+        $graph['edges'][] = ['id' => 'f', 'source' => 'n0', 'target' => 'no', 'branch' => 'false'];
+        $this->workflow($graph);
+        Audit::log('member.access_ended', $this->anna);
+        $run = WorkflowRun::sole();
+        $due = $run->resume_at;
+        (new RunWorkflow($run->id))->handle(app(Executor::class));
+        $this->assertSame(WorkflowRun::WAITING, $run->fresh()->status);
+        $this->assertEquals($due, $run->fresh()->resume_at);
+        $this->assertSame(1, $run->steps()->where('node_id', 'n0')->value('attempt'));
+    }
+
+    public function test_a_condition_error_cannot_continue_down_both_branches(): void
+    {
+        $graph = $this->chain('trigger.event', ['event' => 'member.access_ended'], [['test.answer', ['answer' => true, 'throw' => true, 'attempts' => 1, 'continue_on_error' => true]]]);
+        foreach (['true', 'false'] as $branch) {
+            $graph['nodes'][] = ['id' => $branch, 'type' => 'test.record', 'config' => ['label' => $branch]];
+            $graph['edges'][] = ['id' => 'edge-'.$branch, 'source' => 'n0', 'target' => $branch, 'branch' => $branch];
+        }
+        $this->workflow($graph);
+        Audit::log('member.access_ended', $this->anna);
+        $this->assertSame(WorkflowRun::FAILED, WorkflowRun::sole()->status);
+        $this->assertSame([], RecordAction::$calls);
+    }
+
+    public function test_request_subject_shares_the_members_execution_lock(): void
+    {
+        $request = MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'movie', 'tmdb_id' => 42, 'title' => 'Film', 'cost' => 1, 'status' => 'queued']);
+        $this->workflow($this->chain('trigger.event', ['event' => 'request.retry_scheduled'], [['test.record', ['label' => 'request']]]));
+        $lock = Cache::lock('clubarr:workflow-subject:'.$this->anna->getMorphClass().':'.$this->anna->id, 60);
+        $this->assertTrue($lock->get());
+        try {
+            Audit::log('request.retry_scheduled', $request);
+            $this->assertSame(WorkflowRun::WAITING, WorkflowRun::sole()->status);
+            $this->assertSame([], RecordAction::$calls);
+        } finally {
+            $lock->release();
+        }
+        $this->travel(61)->seconds();
+        $this->tick();
+        $this->assertSame(WorkflowRun::SUCCEEDED, WorkflowRun::sole()->status);
+        $this->assertSame(['request'], array_column(RecordAction::$calls, 'node'));
+    }
+
+    public function test_late_worker_failure_cannot_resume_a_run_waiting_for_approval(): void
+    {
+        $this->onEnded([['test.destructive', ['label' => 'remove', 'require_approval' => true]]]);
+        Audit::log('member.access_ended', $this->anna);
+        $run = WorkflowRun::sole();
+        (new RunWorkflow($run->id))->failed(null);
+        $this->assertSame(WorkflowRun::AWAITING_APPROVAL, $run->fresh()->status);
+        $this->assertNull($run->fresh()->resume_at);
+        $this->assertSame([], RecordAction::$calls);
+    }
 }

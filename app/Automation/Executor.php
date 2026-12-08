@@ -9,6 +9,7 @@ use App\MediaServers\MediaServerException;
 use App\Models\WorkflowRun;
 use App\Models\WorkflowRunStep;
 use App\Services\Audit;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -23,12 +24,16 @@ final class Executor
 
     public function advance(WorkflowRun $run): void
     {
+        $run->refresh();
         if (! in_array($run->status, [WorkflowRun::QUEUED, WorkflowRun::RUNNING, WorkflowRun::WAITING], true)) {
+            return;
+        }
+        if ($run->status === WorkflowRun::WAITING && $run->resume_at !== null && $run->resume_at->isFuture()) {
             return;
         }
         // A workflow turned off acts no more, even with runs already under way (a dry-run only reads).
         if (! $run->dry_run && ! $run->workflow->enabled) {
-            $run->forceFill(['status' => WorkflowRun::CANCELLED, 'error' => __('The workflow was turned off.'), 'finished_at' => now(), 'resume_at' => null])->save();
+            $this->close($run, WorkflowRun::CANCELLED, __('The workflow was turned off.'));
 
             return;
         }
@@ -58,7 +63,16 @@ final class Executor
             $this->step($run, $trigger['id'], $trigger['type'], WorkflowRunStep::SUCCEEDED, ['summary' => __('Started')]);
             $cursor = $graph->next($trigger['id']);
         }
-        $run->forceFill(['status' => WorkflowRun::RUNNING, 'started_at' => $run->started_at ?? now(), 'resume_at' => null, 'cursor' => $cursor])->save();
+        // Claim only the state we actually inspected; a concurrent stop wins.
+        $previousStatus = $run->status;
+        $claimed = WorkflowRun::query()->whereKey($run->id)->where('status', $previousStatus)
+            ->update(['status' => WorkflowRun::RUNNING, 'started_at' => $run->started_at ?? now(), 'resume_at' => null, 'cursor' => json_encode($cursor, JSON_THROW_ON_ERROR)]);
+        $run->refresh();
+        // MariaDB may report zero changed rows for an already-running recovered snapshot.
+        // The per-run worker lock still serializes execution.
+        if ($run->status !== WorkflowRun::RUNNING || ($claimed !== 1 && $previousStatus !== WorkflowRun::RUNNING)) {
+            return;
+        }
 
         while ($cursor !== []) {
             // Turned off or stopped while this run was going: do nothing more.
@@ -151,7 +165,7 @@ final class Executor
         if ($step->status !== WorkflowRunStep::WAITING) {
             $step->forceFill(['status' => WorkflowRunStep::WAITING, 'started_at' => now(), 'next_attempt_at' => now()->addSeconds($type->seconds($node['config']))])->save();
         }
-        $run->forceFill(['status' => WorkflowRun::WAITING, 'resume_at' => $step->next_attempt_at])->save();
+        $this->pause($run, WorkflowRun::WAITING, $step->next_attempt_at);
 
         return 'pause';
     }
@@ -173,14 +187,15 @@ final class Executor
             return $this->finish($step, ['summary' => $summary], null, WorkflowRunStep::PREVIEW);
         }
         if ($step->status === WorkflowRunStep::RETRYING && $step->next_attempt_at !== null && $step->next_attempt_at->isFuture()) {
-            $run->forceFill(['status' => WorkflowRun::WAITING, 'resume_at' => $step->next_attempt_at])->save();
+            $this->pause($run, WorkflowRun::WAITING, $step->next_attempt_at);
 
             return 'pause';
         }
         if ($type->destructive() && ($config['require_approval'] ?? false) && $run->approved_at === null) {
             $step->forceFill(['status' => WorkflowRunStep::WAITING, 'started_at' => $step->started_at ?? now(), 'output' => ['summary' => __('Waiting for approval')]])->save();
-            $run->forceFill(['status' => WorkflowRun::AWAITING_APPROVAL])->save();
-            EventBus::within($run, fn () => Audit::log('workflow.awaiting_approval', $run->workflow, ['run' => $run->id, 'step' => $type->label()]));
+            if ($this->pause($run, WorkflowRun::AWAITING_APPROVAL)) {
+                EventBus::within($run, fn () => Audit::log('workflow.awaiting_approval', $run->workflow, ['run' => $run->id, 'step' => $type->label()]));
+            }
 
             return 'pause';
         }
@@ -207,17 +222,27 @@ final class Executor
         if ($retry && $attempt < $limit) {
             $at = now()->addSeconds(Limits::backoff($attempt));
             $step->forceFill(['status' => WorkflowRunStep::RETRYING, 'attempt' => $attempt, 'error' => $message, 'next_attempt_at' => $at])->save();
-            $run->forceFill(['status' => WorkflowRun::WAITING, 'resume_at' => $at])->save();
+            $this->pause($run, WorkflowRun::WAITING, $at);
 
             return 'pause';
         }
         $step->forceFill(['status' => WorkflowRunStep::FAILED, 'error' => $message, 'finished_at' => now(), 'next_attempt_at' => null])->save();
-        if ($config['continue_on_error'] ?? false) {
+        if ($type instanceof Action && ($config['continue_on_error'] ?? false)) {
             return 'next';
         }
         $this->fail($run, __(':step failed: :reason', ['step' => __($type->label()), 'reason' => $message]));
 
         return 'failed';
+    }
+
+    /** A late worker must not replace an administrator's terminal state. */
+    private function pause(WorkflowRun $run, string $status, ?Carbon $resumeAt = null): bool
+    {
+        $changed = WorkflowRun::query()->whereKey($run->id)->where('status', WorkflowRun::RUNNING)
+            ->update(['status' => $status, 'resume_at' => $resumeAt]) === 1;
+        $run->refresh();
+
+        return $changed;
     }
 
     /**
@@ -230,10 +255,12 @@ final class Executor
      */
     private function exclusively(RunContext $context, callable $work): mixed
     {
-        if ($context->subject === null) {
+        // Requests and accounts refer to the same member as member-triggered runs.
+        $subject = $context->member() ?? $context->subject;
+        if ($subject === null) {
             return $work();
         }
-        $lock = Cache::lock('clubarr:workflow-subject:'.$context->subject->getMorphClass().':'.$context->subject->getKey(), 300);
+        $lock = Cache::lock('clubarr:workflow-subject:'.$subject->getMorphClass().':'.$subject->getKey(), 330);
         if (! $lock->get()) {
             throw new ActionFailed(__('Another workflow is acting on the same member right now.'));
         }

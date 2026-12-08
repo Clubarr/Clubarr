@@ -47,16 +47,18 @@ final class Scheduler
 
         // Queued once: a run handed on is QUEUED (the recovery below picks it up if that job is lost), not dispatched every minute.
         foreach (WorkflowRun::query()->where('status', WorkflowRun::WAITING)->where('resume_at', '<=', $now)->pluck('id') as $id) {
-            if (WorkflowRun::query()->whereKey($id)->where('status', WorkflowRun::WAITING)->update(['status' => WorkflowRun::QUEUED, 'updated_at' => $now]) === 1) {
+            if (WorkflowRun::query()->whereKey($id)->where('status', WorkflowRun::WAITING)->where('resume_at', '<=', $now)->update(['status' => WorkflowRun::QUEUED, 'updated_at' => $now]) === 1) {
                 RunWorkflow::dispatch($id);
                 $counts['resumed']++;
             }
         }
         $stale = WorkflowRun::query()->whereIn('status', [WorkflowRun::RUNNING, WorkflowRun::QUEUED])->where('updated_at', '<', $now->copy()->subMinutes(self::STALE_MINUTES))->get();
         foreach ($stale as $run) {
-            $run->touch();
-            RunWorkflow::dispatch($run->id);
-            $counts['recovered']++;
+            if (WorkflowRun::query()->whereKey($run->id)->whereIn('status', [WorkflowRun::RUNNING, WorkflowRun::QUEUED])
+                ->where('updated_at', '<', $now->copy()->subMinutes(self::STALE_MINUTES))->update(['updated_at' => $now]) === 1) {
+                RunWorkflow::dispatch($run->id);
+                $counts['recovered']++;
+            }
         }
 
         return $counts;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Harden automation execution against stale cancellation and approval updates, premature retries, failed-condition branch traversal, duplicate recovery claims and overlapping member/request/account workflows.
+
 - Improve automation run monitoring with recorded step counts, elapsed time, step filters, pausable refresh, explicit stopped state and permission-aware approval/retry controls.
 
 - Expand the automation template library to twelve built-in templates with search, category filters, step previews, setup and approval hints, and permission-aware selection. Install as disabled drafts.

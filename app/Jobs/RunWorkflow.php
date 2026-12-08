@@ -10,6 +10,7 @@ use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -76,13 +77,18 @@ class RunWorkflow implements ShouldQueue
     /** The worker gave up (timeout, crash): the step that was running is tried again later. */
     public function failed(?Throwable $error): void
     {
-        $run = WorkflowRun::query()->find($this->runId);
-        if ($run === null || ! $run->isOpen()) {
-            return;
-        }
-        $step = $run->steps()->where('status', 'running')->first();
-        $at = now()->addSeconds(Limits::backoff(max(1, $step->attempt ?? 1)));
-        $step?->forceFill(['status' => WorkflowRunStep::RETRYING, 'error' => __('The step took too long or the worker stopped.'), 'next_attempt_at' => $at])->save();
-        $run->forceFill(['status' => WorkflowRun::WAITING, 'resume_at' => $at])->save();
+        DB::transaction(function (): void {
+            $run = WorkflowRun::query()->lockForUpdate()->find($this->runId);
+            if ($run === null || $run->status !== WorkflowRun::RUNNING) {
+                return;
+            }
+            $step = $run->steps()->where('status', 'running')->first();
+            $at = now()->addSeconds(Limits::backoff(max(1, $step->attempt ?? 1)));
+            if (WorkflowRun::query()->whereKey($run->id)->where('status', WorkflowRun::RUNNING)
+                ->update(['status' => WorkflowRun::WAITING, 'resume_at' => $at]) !== 1) {
+                return;
+            }
+            $step?->forceFill(['status' => WorkflowRunStep::RETRYING, 'error' => __('The step took too long or the worker stopped.'), 'next_attempt_at' => $at])->save();
+        });
     }
 }

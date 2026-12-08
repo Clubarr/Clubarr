@@ -8,9 +8,9 @@ Target v0.46.0-beta, owner approved direction. Extend existing Laravel workflow 
 | 2 | Visual Workflow Builder V2 | Merged (#87, CI #877 6/6) |
 | 3 | Triggers & Events V2 | Merged (#88, CI #889 6/6) |
 | 4 | Actions & Conditions V2 | Merged (#89, CI #905 6/6) |
-| 5 | Automation Templates | PR #90 CI #916 6/6; merge pending |
-| 6 | Execution & Monitoring V2 | Implemented on stacked branch; CI pending |
-| 7 | Engine Hardening | Planned |
+| 5 | Automation Templates | Merged (#90, CI #916 6/6) |
+| 6 | Execution & Monitoring V2 | PR #91 CI #930 6/6; merge pending |
+| 7 | Engine Hardening | Implemented on stacked branch; CI pending |
 | 8 | Verification & Beta | Planned |
 
 ## Phase 1 — Automation Control Center
@@ -46,6 +46,14 @@ Branch `feature/automation-templates-v2` stacked on `feature/automation-actions-
 Phase 4 merged PR #89 at 40f53e33094a0fc3ba2ef2b6f05db8c59586b3ae, CI #905 6/6. Phase 5 PR #90 retargeted to main, [CI #916](https://github.com/Lolles1911/Clubarr-next/actions/runs/48151063939) 6/6; merge pending. Branch `feature/automation-monitoring-v2` is based on `feature/automation-templates-v2`.
 
 Run details show recorded completed/previewed, failed, waiting/running/retrying, skipped and not-reached step counts (unknown states separate). No estimated percentage or invented start time. Show actual created/start/finish times, elapsed wall time, server snapshot time and recorded step duration. Independent all/reached/attention step filters, attempts, branch outcomes and existing summaries/errors. Pause/resume automatic five-second partial reload, stop polling while hidden, ended, mutating or unmounted; manual refresh remains available. Distinguish stopped from failed runs. Backend projects existing graph permission and retry eligibility; approval/retry controls hidden when unavailable, existing server-side validation authoritative and cancellation semantics unchanged. Display validation errors. Four regression cases (three JS including SSR, one PHP) added; Danish strings checked. No new dependencies, routes, migrations or executor changes. Local RED/GREEN and practical browser/provider/load tests unavailable; CI pending. Existing step rows retain only the latest attempt, not a full immutable attempt history; elapsed time includes waiting and does not measure CPU time. Snapshot time indicates age, not a guarantee of network connectivity. Existing partial reload errors are handled by Inertia; no dedicated network failure banner or full execution graph replay. Next phase 7 Engine Hardening after approved sequential merges.
+
+## Phase 7 — Engine Hardening
+
+Phase 5 merged PR #90 11847b1edce3ff73af0bc3818fe09e6fc3db7c2f, CI #916 (48151063939) 6/6. Phase 6 PR #91 retargeted to main, [CI #930](https://github.com/Lolles1911/Clubarr-next/actions/runs/48151960162) 6/6; merge pending. Branch `feature/automation-hardening-v2` based on `feature/automation-monitoring-v2`.
+
+Refresh executor run state and reject future waiting resumes before executing. Compare-and-set initial execution and pause transitions against the expected state; a stopped run cannot be revived by these late updates. Preserve already-running restart recovery on MariaDB when an unchanged update reports zero affected rows. Condition exceptions never choose or traverse either branch after retries are exhausted, even if a draft contains continue_on_error. Serialize actions with the canonical member lock for request/account/member subjects; TTL aligned with run/slot locks. Late failed-job callback ignores non-running states, including approval; conditional state transition under transaction/row lock. Scheduler claims only still-due waiting and still-stale queued/running runs. Manual retry claims the expected terminal state before resetting failed steps in the same transaction. Existing per-run lock, idempotency keys, graph limits, sweep limits and depth limits remain.
+
+Five PHP regressions authored first for stale cancellation, premature condition retry, fail-closed branching, canonical member lock, late worker failure during approval. No new dependencies, migrations, routes or provider contracts. Local RED/GREEN and practical multi-worker/load testing unavailable; CI pending. These safeguards do not guarantee exactly-once remote effects: a process or network failure between an external mutation and durable step completion can repeat that effect. In-flight external calls cannot be undone by cancellation; cache locks must share a backend across workers. Batch approval race and provider-specific idempotency need further review. No promise of serialized access across manual edits or unrelated server-scoped workflows. Next phase 8 Verification & Beta after approved sequential merges.
 
 ## Previous beta
 
