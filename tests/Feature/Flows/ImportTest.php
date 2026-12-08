@@ -79,6 +79,33 @@ class ImportTest extends TestCase
         $this->actingAs($this->admin)->getJson('/admin/media-servers/'.$this->server->id.'/unlinked')->assertStatus(503)->assertJsonPath('message', 'Unavailable');
     }
 
+    public function test_disabled_server_tools_never_contact_the_provider(): void
+    {
+        $this->server->update(['is_enabled' => false]);
+        $url = '/admin/media-servers/'.$this->server->id;
+        $this->actingAs($this->admin)->getJson($url.'/unlinked')->assertStatus(409);
+        foreach (['sync', 'sync-libraries', 'import', 'clean'] as $action) {
+            $this->from($url.'/connection')->post($url.'/tools', ['action' => $action, 'remote' => ['u1']])->assertSessionHasErrors('server');
+        }
+        $this->assertSame(0, Claim::count());
+        Http::assertNothingSent();
+    }
+
+    public function test_duplicate_remote_ids_are_rejected_before_import_or_cleanup(): void
+    {
+        Http::fake(['jf.local/Users' => Http::response([
+            ['Id' => 'u1', 'Name' => 'grandma', 'Policy' => []],
+            ['Id' => 'u1', 'Name' => 'owner', 'Policy' => ['IsAdministrator' => true]],
+        ])]);
+        $url = '/admin/media-servers/'.$this->server->id;
+        $this->actingAs($this->admin)->getJson($url.'/unlinked')->assertStatus(503);
+        foreach (['import', 'clean'] as $action) {
+            $this->from($url.'/users')->post($url.'/tools', ['action' => $action, 'remote' => ['u1']])->assertSessionHasErrors('server');
+        }
+        $this->assertSame(0, Claim::count());
+        Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+    }
+
     public function test_automatic_email_import_never_links_to_an_admin_account(): void
     {
         $this->actingAs($this->admin);

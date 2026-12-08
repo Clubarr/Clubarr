@@ -81,7 +81,7 @@ final class AdminServerToolsController
 
             return response()->json(['name' => $who->username]);
         } catch (MediaServerException $error) {
-            return response()->json(['message' => $error->getMessage()], 503);
+            return response()->json(['message' => $error->getMessage()], 503)->header('Cache-Control', 'private, no-store');
         }
     }
 
@@ -142,6 +142,9 @@ final class AdminServerToolsController
     public function users(MediaServer $server, ExistingUsers $users): JsonResponse
     {
         abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
+        if (! $server->is_enabled) {
+            return response()->json(['message' => 'Enable this server before scanning users.'], 409)->header('Cache-Control', 'private, no-store');
+        }
         try {
             $rows = array_map(fn (RemoteUser $user) => [
                 'id' => $user->id, 'name' => $user->username, 'email' => $user->email,
@@ -161,11 +164,11 @@ final class AdminServerToolsController
             'action' => ['required', Rule::in(['sync', 'sync-libraries', 'import', 'clean'])],
             'return_to' => ['nullable', Rule::in(['users', 'libraries'])],
         ]);
+        if (! $server->is_enabled) {
+            throw ValidationException::withMessages(['server' => 'Enable this server before running server tools.']);
+        }
         try {
             if ($data['action'] === 'sync-libraries') {
-                if (! $server->is_enabled) {
-                    throw ValidationException::withMessages(['server' => 'Enable this server before synchronizing its libraries.']);
-                }
                 $count = $sync->syncLibraries($server);
                 $notice = 'Library catalogue synchronized: '.$count.' libraries.';
                 Audit::log('server.libraries_synced', $server, ['count' => $count]);

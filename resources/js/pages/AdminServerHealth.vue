@@ -20,8 +20,8 @@ function clearChanges() {
     if (!props.clearChangesUrl || clearing.value) return;
     router.post(props.clearChangesUrl, { confirm: true }, { preserveScroll: true, onStart: () => { clearing.value = true; }, onSuccess: () => { confirmClear.value = false; }, onFinish: () => { clearing.value = false; } });
 }
-const STATUS = { ok: [mark('Answering'), 'ok'], fail: [mark('Not answering'), 'fail'], off: [mark('Off'), 'off'], unknown: [mark('Not checked yet'), 'off'] };
-const COLLECTION = { ok: mark('Collecting'), failed: mark('Failing'), unsupported: mark('Not available') };
+const STATUS = { ok: [mark('Answering'), 'ok'], fail: [mark('Not answering'), 'fail'], off: [mark('Off'), 'off'], unknown: [mark('Not checked yet'), 'off'], stale: [mark('Outdated observation'), 'warn'] };
+const COLLECTION = { ok: mark('Collecting'), failed: mark('Failing'), unsupported: mark('Not available'), stale: mark('Outdated observation'), unknown: mark('Awaiting observation'), disabled: mark('Disabled') };
 const names = computed(() => Object.fromEntries(props.health.servers.map(s => [s.id, s.name])));
 const pct = v => (v === null || v === undefined ? '—' : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(v)}%`);
 const ms = v => (v === null || v === undefined ? '—' : duration(v));

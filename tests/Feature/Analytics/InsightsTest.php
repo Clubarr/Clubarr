@@ -196,7 +196,7 @@ class InsightsTest extends TestCase
             ServerCheck::create(['media_server_id' => $this->server->id, 'up' => $up, 'checked_at' => now()->subMinutes(5 * $i), 'response_ms' => 100 + $i * 10, 'error' => $up ? null : 'refused']);
         }
         $this->server->forceFill(['last_checked_at' => now()])->save();
-        Cache::put(ActivityCollector::LIVE, ['at' => now()->toIso8601String(), 'servers' => [], 'sessions' => [['serverId' => $this->server->id], ['serverId' => $this->server->id, 'stale' => true]]]);
+        Cache::put(ActivityCollector::LIVE, ['at' => now()->toIso8601String(), 'servers' => [$this->server->id => ['state' => 'ok', 'streams' => 1]], 'sessions' => [['serverId' => $this->server->id], ['serverId' => $this->server->id, 'stale' => true]]]);
 
         $s = app(ServerHealth::class)->overview()['servers'][0];
 
@@ -204,6 +204,38 @@ class InsightsTest extends TestCase
         foreach (['cpu', 'memory', 'gpu', 'disk'] as $absent) {
             $this->assertArrayNotHasKey($absent, $s);
         }
+    }
+
+    public function test_server_health_distinguishes_stale_failed_and_measured_zero_activity(): void
+    {
+        app(SiteSettings::class)->set(['analytics_interval' => '60']);
+        $this->server->forceFill(['last_checked_at' => now()->subMinutes(20)])->save();
+        $snapshot = ['at' => now()->toIso8601String(), 'servers' => [$this->server->id => ['state' => 'ok', 'streams' => 0]], 'sessions' => []];
+        Cache::put(ActivityCollector::LIVE, $snapshot);
+        $s = app(ServerHealth::class)->overview()['servers'][0];
+        $this->assertSame('stale', $s['status']);
+        $this->assertSame('ok', $s['collection']);
+        $this->assertSame(0, $s['sessions']);
+
+        $snapshot['servers'][$this->server->id] = ['state' => 'failed'];
+        Cache::put(ActivityCollector::LIVE, $snapshot);
+        $s = app(ServerHealth::class)->overview()['servers'][0];
+        $this->assertSame('failed', $s['collection']);
+        $this->assertNull($s['sessions']);
+
+        $snapshot['servers'][$this->server->id] = ['state' => 'ok', 'streams' => 2];
+        $snapshot['at'] = now()->subMinutes(4)->toIso8601String();
+        Cache::put(ActivityCollector::LIVE, $snapshot);
+        $s = app(ServerHealth::class)->overview()['servers'][0];
+        $this->assertSame('stale', $s['collection']);
+        $this->assertNull($s['sessions']);
+        $this->assertNull(app(ServerHealth::class)->overview()['collectedAt']);
+
+        $this->server->update(['is_enabled' => false]);
+        $s = app(ServerHealth::class)->overview()['servers'][0];
+        $this->assertSame('disabled', $s['collection']);
+        $this->assertNull($s['sessions']);
+        Http::assertNothingSent();
     }
 
     public function test_reports_export_safely_and_go_only_to_staff_who_asked_and_may_see_statistics(): void
