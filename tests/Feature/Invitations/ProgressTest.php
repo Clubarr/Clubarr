@@ -7,6 +7,7 @@ use App\Enums\ServerType;
 use App\Models\ApiKey;
 use App\Models\Invitation;
 use App\Models\InvitationProgress as Progress;
+use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
@@ -112,6 +113,8 @@ class ProgressTest extends TestCase
         $silo = MediaServer::create(['type' => ServerType::Silo, 'name' => 'Silo', 'url' => 'http://silo.local', 'api_key' => 'owner']);
         [$template] = $this->invitation($plex);
         $template->forceFill(['is_template' => true])->save();
+        Library::create(['media_server_id' => $plex->id, 'external_id' => '11', 'name' => 'Films', 'kind' => 'movie']);
+        Library::create(['media_server_id' => $silo->id, 'external_id' => '22', 'name' => 'Series', 'kind' => 'show']);
         $template->mediaServers()->sync([$plex->id => ['library_ids' => '["11"]'], $silo->id => ['library_ids' => '["22"]']]);
         [, $key] = ApiKey::issue('Billing fixture', true, $this->admin);
         Notification::fake();

@@ -5,6 +5,7 @@ namespace Tests\Feature\Integrations;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Models\Invitation;
+use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
@@ -40,6 +41,7 @@ class WaitlistTest extends TestCase
         $this->template = new Invitation(['label' => 'template', 'access_days' => 30, 'max_streams' => 2]);
         $this->template->assignCode();
         $this->template->save();
+        Library::create(['media_server_id' => $this->server->id, 'external_id' => 'lib1', 'name' => 'Films', 'kind' => 'movie']);
         $this->template->mediaServers()->attach($this->server->id, ['library_ids' => json_encode(['lib1'])]);
         app(SiteSettings::class)->set(['waitlist_template_id' => (string) $this->template->id, 'mail_enabled' => '1']);
     }

@@ -7,6 +7,7 @@ use App\Automation\ActionFailed;
 use App\Automation\RunContext;
 use App\Models\Invitation;
 use App\Services\InvitationMaker;
+use App\Services\InvitationTemplateCatalog;
 use App\Support\Permission;
 
 /**
@@ -67,10 +68,11 @@ final class InviteFromTemplate extends Action
     {
         $member = $context->memberOrFail();
         $maker = app(InvitationMaker::class);
-        [$settings, $pivot] = $maker->setupOf($this->template($config));
-        if ($pivot === []) {
-            throw ActionFailed::permanent(__('The template has no servers.'));
+        $template = $this->template($config);
+        if (! InvitationTemplateCatalog::ready($template)) {
+            throw ActionFailed::permanent(__('Repair the template servers and libraries before creating invitations.'));
         }
+        [$settings, $pivot] = $maker->setupOf($template);
         [$invitation, $code] = $maker->create(['label' => mb_substr($member->name, 0, 60), 'max_uses' => 1, 'expires_at' => now()->addDays((int) $config['days'])] + $settings, $pivot, null);
         $sent = collect($maker->send($invitation, $code, $member->email, $member->discord_id, null));
         if (! $sent->contains('ok', true)) {

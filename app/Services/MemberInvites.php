@@ -6,6 +6,7 @@ use App\Models\Invitation;
 use App\Models\User;
 use App\Support\MemberNotifications;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
@@ -58,12 +59,13 @@ class MemberInvites
     public function invite(User $member, ?string $email, ?string $greeting): array
     {
         $template = self::template();
-        if ($template === null || ! self::allowed($member)) {
+        if ($template === null || ! self::allowed($member) || ! InvitationTemplateCatalog::ready($template)) {
             throw new RuntimeException(__('Inviting friends is not open right now.'));
         }
         $maker = app(InvitationMaker::class);
         [$settings, $pivot] = $maker->setupOf($template);
-        [$invitation, $code] = DB::transaction(function () use ($member, $email, $greeting, $settings, $pivot, $maker) {
+        $approval = self::needsApproval();
+        [$invitation, $code] = DB::transaction(function () use ($member, $email, $greeting, $settings, $pivot, $maker, $approval) {
             User::whereKey($member->id)->lockForUpdate()->first(); // one at a time per member: the count stays right
             if (self::remaining($member) < 1) {
                 throw new RuntimeException(__('You have used your invitations for this month.'));
@@ -74,12 +76,11 @@ class MemberInvites
                 'max_uses' => 1,
                 'expires_at' => now()->addDays(self::VALID_DAYS),
                 'greeting' => filled($greeting) ? mb_substr(trim((string) $greeting), 0, 1000) : null,
-            ] + $settings, $pivot, $member, byMember: true);
+            ] + $settings, $pivot, $member, byMember: true, awaitingApproval: $approval, approvalEmail: $email);
         });
 
-        if (self::needsApproval()) {
-            // Kept encrypted until an admin decides; the link works, and is mailed, only once approved.
-            $invitation->forceFill(['awaiting_approval' => true, 'pending_code' => $code, 'pending_email' => filled($email) ? mb_substr((string) $email, 0, 190) : null])->save();
+        if ($approval) {
+            // The pending state and encrypted delivery fields were saved atomically with the link.
             Audit::log('invitation.awaiting_approval', $invitation, ['by' => $member->name], $member->id);
 
             return [$invitation, $code, []];
@@ -96,19 +97,33 @@ class MemberInvites
     /** An admin approves a member's invitation: it works from now, and the friend gets the mail if one was given. */
     public function approve(Invitation $invitation): void
     {
-        if (! $invitation->awaiting_approval) {
+        $decision = DB::transaction(function () use ($invitation) {
+            $locked = Invitation::query()->lockForUpdate()->findOrFail($invitation->id);
+            if (! $locked->awaiting_approval || $locked->revoked_at !== null) {
+                return null;
+            }
+            if (! InvitationTemplateCatalog::ready($locked)) {
+                throw ValidationException::withMessages(['template_id' => __('Repair the template servers and libraries before creating invitations.')]);
+            }
+            $code = (string) $locked->pending_code;
+            $email = $locked->pending_email;
+            $locked->forceFill(['awaiting_approval' => false, 'pending_code' => null, 'pending_email' => null])->save();
+
+            return [$locked, $code, $email];
+        });
+        if ($decision === null) {
             return;
         }
-        $code = (string) $invitation->pending_code;
-        $email = $invitation->pending_email;
-        $invitation->forceFill(['awaiting_approval' => false, 'pending_code' => null, 'pending_email' => null])->save();
+        [$invitation, $code, $email] = $decision;
         Audit::log('invitation.approved', $invitation);
         $member = $invitation->creator;
+        $sent = false;
         if (filled($email) && $code !== '') {
-            app(InvitationMaker::class)->send($invitation, $code, $email, null, $member);
+            $delivery = app(InvitationMaker::class)->send($invitation, $code, $email, null, $member);
+            $sent = $delivery[0]['ok'] ?? false;
         }
         if ($member !== null) {
-            MemberRequests::tell($member, __('Your invitation is approved'), filled($email)
+            MemberRequests::tell($member, __('Your invitation is approved'), $sent
                 ? __('Your invitation for :email is approved and mailed to them.', ['email' => $email])
                 : __('Your invitation is approved. The link you got works now.'), MemberNotifications::ACCESS);
         }
@@ -116,7 +131,19 @@ class MemberInvites
 
     public function decline(Invitation $invitation): void
     {
-        $invitation->forceFill(['awaiting_approval' => false, 'pending_code' => null, 'pending_email' => null, 'revoked_at' => now()])->save();
+        $decision = DB::transaction(function () use ($invitation) {
+            $locked = Invitation::query()->lockForUpdate()->findOrFail($invitation->id);
+            if (! $locked->awaiting_approval || $locked->revoked_at !== null) {
+                return null;
+            }
+            $locked->forceFill(['awaiting_approval' => false, 'pending_code' => null, 'pending_email' => null, 'revoked_at' => now()])->save();
+
+            return $locked;
+        });
+        if ($decision === null) {
+            return;
+        }
+        $invitation = $decision;
         Audit::log('invitation.declined', $invitation);
         if ($invitation->creator !== null) {
             MemberRequests::tell($invitation->creator, __('About your invitation'), __('Your invitation was not approved this time.'), MemberNotifications::ACCESS);

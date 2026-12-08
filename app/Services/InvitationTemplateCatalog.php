@@ -7,16 +7,26 @@ use App\Models\Invitation;
 /** The admin catalogue and reuse actions must agree about current stored library selections. */
 final class InvitationTemplateCatalog
 {
-    public static function inspect(Invitation $template): array
+    /** @param list<int>|null $serverIds */
+    public static function ready(Invitation $template, ?array $serverIds = null): bool
+    {
+        $template->load('mediaServers.libraries');
+
+        return self::inspect($template, $serverIds)['ready'];
+    }
+
+    /** @param list<int>|null $serverIds */
+    public static function inspect(Invitation $template, ?array $serverIds = null): array
     {
         $template->loadMissing('mediaServers.libraries');
         $servers = [];
         $choices = [];
         $issues = [];
-        if ($template->mediaServers->isEmpty()) {
+        $selected = $serverIds === null ? $template->mediaServers : $template->mediaServers->whereIn('id', $serverIds);
+        if ($selected->isEmpty() || ($serverIds !== null && $selected->count() !== count(array_unique($serverIds)))) {
             $issues[] = __('No media servers assigned.');
         }
-        foreach ($template->mediaServers as $server) {
+        foreach ($selected as $server) {
             $restricted = $template->libraryIdsFor($server);
             $libraries = $restricted === null ? collect() : $server->libraries->whereIn('external_id', $restricted);
             $missing = $restricted === null ? 0 : count($restricted) - $libraries->count();

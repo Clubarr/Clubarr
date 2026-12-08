@@ -3,11 +3,14 @@
 namespace Tests\Feature\Invitations;
 
 use App\Enums\ServerType;
+use App\Models\ApiKey;
 use App\Models\Invitation;
 use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\User;
+use App\Services\InvitationTemplateCatalog;
 use App\Services\SiteSettings;
+use App\Services\Waitlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -80,6 +83,42 @@ class InvitationTemplateCatalogTest extends TestCase
         $all = $this->template('Disabled');
         $this->post('/admin/invitations/'.$all->id.'/actions', ['action' => 'use-template'])->assertSessionHasErrors('template_id');
         $this->assertSame(0, Invitation::query()->where('is_template', false)->count());
+    }
+
+    public function test_api_refuses_unavailable_templates_without_making_or_mailing_links(): void
+    {
+        $template = $this->template('Broken', ['removed']);
+        /** @var User $admin */
+        $admin = auth()->user();
+        [, $key] = ApiKey::issue('Billing', true, $admin);
+        $this->postJson('/api/v1/invitations', ['template_id' => $template->id, 'email' => 'a@example.com'], ['Authorization' => 'Bearer '.$key])
+            ->assertUnprocessable();
+        $this->assertSame(0, Invitation::query()->where('is_template', false)->count());
+        Notification::assertNothingSent();
+        Http::assertNothingSent();
+    }
+
+    public function test_waitlist_keeps_entries_waiting_when_selected_libraries_are_missing(): void
+    {
+        $template = $this->template('Broken', ['removed']);
+        $waitlist = app(Waitlist::class);
+        $entry = $waitlist->join('Sam', 'sam@example.com');
+
+        $this->assertFalse($waitlist->invite($entry, $template));
+        $this->assertSame('waiting', $entry->fresh()->status);
+        $this->assertSame(0, Invitation::query()->where('is_template', false)->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_subset_readiness_checks_only_the_selected_servers_and_never_accepts_an_empty_subset(): void
+    {
+        $template = $this->template('Broken', ['removed']);
+        $other = MediaServer::create(['type' => ServerType::Emby, 'name' => 'Other', 'url' => 'http://emby.test', 'api_key' => 'k']);
+        $template->mediaServers()->attach($other->id);
+        $this->assertFalse(InvitationTemplateCatalog::ready($template));
+        $this->assertTrue(InvitationTemplateCatalog::ready($template, [$other->id]));
+        $this->assertFalse(InvitationTemplateCatalog::ready($template, []));
+        $this->assertFalse(InvitationTemplateCatalog::ready($template, [$other->id, 999999]));
     }
 
     public function test_reuse_preserves_restricted_scope_and_bulk_remains_single_use(): void
