@@ -221,4 +221,18 @@ class AlertsAndUpdatesTest extends TestCase
             ->assertJsonPath('props.delivery.counts.skipped', 1)
             ->assertJsonPath('props.delivery.counts.accepted', 0);
     }
+
+    public function test_request_ready_template_can_be_saved_and_discord_redirect_is_not_success(): void
+    {
+        $this->post('/admin/mail-texts', ['mail_text_request_ready_subject' => 'Ready: {title}', 'mail_text_request_ready_body' => 'Watch on {server}'])
+            ->assertSessionHasNoErrors();
+        $mail = \App\Services\MailTexts::apply(new \Illuminate\Notifications\Messages\MailMessage, 'request_ready',
+            ['title' => 'Example movie', 'server' => 'Example server'], 'Default', ['Default body']);
+        $this->assertSame('Ready: Example movie', $mail->subject);
+        $this->assertSame(['Watch on Example server'], $mail->introLines);
+        app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK]);
+        Http::fake(['discord.com/*' => Http::response('', 302, ['Location' => 'https://other.example'])]);
+        $this->expectException(\RuntimeException::class);
+        AlertChannels::send('discord', 'Test');
+    }
 }
