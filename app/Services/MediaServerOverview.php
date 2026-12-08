@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Analytics\ActivityCollector;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
-use App\MediaServers\Contracts\ReadsSessions;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\ServerCheck;
@@ -29,7 +28,7 @@ final class MediaServerOverview
         $cutoff = now()->subMinutes(15);
         $canViewLive = AdminRole::can($admin, Permission::STATISTICS_LIVE);
         $snapshot = $canViewLive ? ActivityCollector::live() : ['at' => null, 'servers' => [], 'sessions' => []];
-        $fresh = self::fresh($snapshot);
+        $fresh = ActivityCollector::fresh($snapshot);
 
         // Only configuration metadata for global counts; no member or session payload.
         $all = MediaServer::query()->get(['id', 'type', 'is_enabled', 'last_checked_at', 'last_error']);
@@ -86,34 +85,18 @@ final class MediaServerOverview
         ]);
     }
 
-    /** @param array{at: string|null, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>} $snapshot */
-    private static function fresh(array $snapshot): bool
-    {
-        $timestamp = is_string($snapshot['at']) ? strtotime($snapshot['at']) : false;
-
-        return $timestamp !== false && $timestamp <= now()->getTimestamp()
-            && $timestamp >= now()->getTimestamp() - (ActivityCollector::interval() * 2 + 30);
-    }
-
     /**
      * @param  array{at: string|null, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>}  $snapshot
      * @return array{activityState: string, streams: int|null}
      */
     private static function observation(MediaServer $server, array $snapshot, bool $canViewLive, bool $fresh): array
     {
-        $sample = $snapshot['servers'][$server->id] ?? [];
-        $state = match (true) {
-            ! $canViewLive => 'restricted',
-            ! $server->is_enabled => 'disabled',
-            ! $server->type->can(ReadsSessions::class) => 'unsupported',
-            $snapshot['at'] === null => 'unknown',
-            ! $fresh => 'stale',
-            ($sample['state'] ?? null) === 'failed' => 'failed',
-            ($sample['state'] ?? null) === 'ok' && is_int($sample['streams'] ?? null) && $sample['streams'] >= 0 => 'ok',
-            default => 'unknown',
-        };
+        if (! $canViewLive) {
+            return ['activityState' => 'restricted', 'streams' => null];
+        }
+        $observation = ActivityCollector::observation($server, $snapshot, $fresh);
 
-        return ['activityState' => $state, 'streams' => $state === 'ok' ? (int) $sample['streams'] : null];
+        return ['activityState' => $observation['state'], 'streams' => $observation['streams']];
     }
 
     /**
@@ -124,7 +107,7 @@ final class MediaServerOverview
     {
         $current = self::query()->findOrFail($server->id);
 
-        return self::row($current, now()->subMinutes(15), self::observation($current, $snapshot, $canViewLive, self::fresh($snapshot)));
+        return self::row($current, now()->subMinutes(15), self::observation($current, $snapshot, $canViewLive, ActivityCollector::fresh($snapshot)));
     }
 
     /**

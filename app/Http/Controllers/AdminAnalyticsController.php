@@ -88,7 +88,13 @@ final class AdminAnalyticsController
 
     public function live(Request $request): Response
     {
-        return Inertia::render('AdminLiveActivity', $this->layout($request, 'analytics-live', Period::of('24h')) + ['activity' => $this->liveActivity(), 'interval' => ActivityCollector::interval()]);
+        $activity = $this->liveActivity();
+        $selected = $request->integer('server');
+
+        return Inertia::render('AdminLiveActivity', $this->layout($request, 'analytics-live', Period::of('24h')) + [
+            'activity' => $activity, 'interval' => ActivityCollector::interval(),
+            'initialServer' => in_array($selected, array_column($activity['servers'], 'id'), true) ? (string) $selected : '',
+        ]);
     }
 
     /** The collector's picture only: the page never makes the servers answer. */
@@ -101,17 +107,24 @@ final class AdminAnalyticsController
     private function liveActivity(): array
     {
         $live = ActivityCollector::live();
-        $names = User::query()->whereIn('id', array_filter(array_column($live['sessions'], 'memberId')))->pluck('name', 'id');
+        $fresh = ActivityCollector::fresh($live);
+        $servers = MediaServer::query()->orderBy('name')->get(['id', 'name', 'type', 'is_enabled'])->mapWithKeys(fn (MediaServer $server) => [
+            $server->id => ['id' => $server->id, 'name' => $server->name, 'type' => $server->type->value]
+                + ActivityCollector::observation($server, $live, $fresh),
+        ]);
+        $sessions = array_values(array_filter($live['sessions'], fn (array $session) => isset($servers[$session['serverId']])
+            && ! in_array($servers[$session['serverId']]['state'], ['disabled', 'unsupported'], true)));
+        $names = User::query()->whereIn('id', array_filter(array_column($sessions, 'memberId')))->pluck('name', 'id');
 
-        return ['at' => $live['at'], 'servers' => array_values($live['servers']), 'sessions' => array_map(fn (array $s) => [
-            'id' => $s['serverId'].':'.$s['key'], 'serverId' => $s['serverId'], 'server' => $s['server'], 'serverType' => $s['serverType'],
+        return ['at' => $live['at'], 'servers' => $servers->values()->all(), 'sessions' => array_map(fn (array $s) => [
+            'id' => $s['serverId'].':'.$s['key'], 'serverId' => $s['serverId'], 'server' => $servers[$s['serverId']]['name'], 'serverType' => $servers[$s['serverId']]['type'],
             'member' => isset($s['memberId']) ? ($names[$s['memberId']] ?? null) : null, 'memberId' => $s['memberId'] ?? null, 'username' => $s['username'],
-            'title' => $s['title'], 'episode' => $s['episode'], 'type' => $s['type'], 'state' => $s['state'], 'stale' => $s['stale'] ?? false,
+            'title' => $s['title'], 'episode' => $s['episode'], 'type' => $s['type'], 'state' => $s['state'], 'stale' => ! empty($s['stale']) || $servers[$s['serverId']]['state'] !== 'ok',
             'positionMs' => $s['positionMs'], 'durationMs' => $s['durationMs'], 'client' => $s['client'], 'device' => $s['device'], 'platform' => $s['platform'],
             'videoCodec' => $s['videoCodec'], 'audioCodec' => $s['audioCodec'], 'height' => $s['height'], 'bitrateKbps' => $s['bitrateKbps'], 'bandwidthKbps' => $s['bandwidthKbps'],
             'decision' => $s['decision'], 'transcodeReason' => $s['transcodeReason'], 'hardware' => $s['hardware'], 'library' => $s['library'],
             'poster' => $s['posterRef'] ? route('filament.admin.studio.analytics.poster', ['server' => $s['serverId'], 'ref' => $s['posterRef']]) : null,
-        ], $live['sessions'])];
+        ], $sessions)];
     }
 
     public function members(Request $request, MemberAnalytics $members): Response

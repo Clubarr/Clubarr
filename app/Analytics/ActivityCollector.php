@@ -47,6 +47,35 @@ final class ActivityCollector
         return is_array($live) ? $live : ['at' => null, 'servers' => [], 'sessions' => []];
     }
 
+    /** @param array{at: string|null, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>} $snapshot */
+    public static function fresh(array $snapshot): bool
+    {
+        $timestamp = is_string($snapshot['at']) ? strtotime($snapshot['at']) : false;
+
+        return $timestamp !== false && $timestamp <= now()->getTimestamp()
+            && $timestamp >= now()->getTimestamp() - (self::interval() * 2 + 30);
+    }
+
+    /**
+     * @param  array{at: string|null, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>}  $snapshot
+     * @return array{state: string, streams: int|null}
+     */
+    public static function observation(MediaServer $server, array $snapshot, bool $fresh): array
+    {
+        $sample = $snapshot['servers'][$server->id] ?? [];
+        $state = match (true) {
+            ! $server->is_enabled => 'disabled',
+            ! $server->type->can(ReadsSessions::class) => 'unsupported',
+            $snapshot['at'] === null => 'unknown',
+            ! $fresh => 'stale',
+            ($sample['state'] ?? null) === 'failed' => 'failed',
+            ($sample['state'] ?? null) === 'ok' && is_int($sample['streams'] ?? null) && $sample['streams'] >= 0 => 'ok',
+            default => 'unknown',
+        };
+
+        return ['state' => $state, 'streams' => $state === 'ok' ? (int) $sample['streams'] : null];
+    }
+
     /** @return array{at: string, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>} */
     public function collect(Carbon $now): array
     {

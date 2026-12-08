@@ -55,7 +55,7 @@ final class MediaServerDashboard
                 'requests' => AdminRole::can($admin, Permission::INTEGRATIONS)
                     ? route('filament.admin.studio.requests.settings', ['server' => $server->id]) : null,
                 'health' => AdminRole::can($admin, Permission::SYSTEM) ? route('filament.admin.studio.analytics.servers') : null,
-                'live' => $canViewLive ? route('filament.admin.studio.analytics.live') : null,
+                'live' => $canViewLive ? route('filament.admin.studio.analytics.live', ['server' => $server->id]) : null,
             ],
         ];
     }
