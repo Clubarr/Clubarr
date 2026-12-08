@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Audit;
 use App\Services\Health\SystemHealth;
 use App\Services\InvitationMaker;
+use App\Services\InvitationTemplateCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -102,6 +103,9 @@ class V1Controller
         $template = Invitation::where('is_template', true)->find($data['template_id']);
         if ($template === null) {
             return response()->json(['message' => 'No template with that ID.'], 422);
+        }
+        if (! InvitationTemplateCatalog::ready($template)) {
+            return response()->json(['message' => 'Repair the template servers and libraries before creating invitations.'], 422);
         }
         $maker = app(InvitationMaker::class);
         [$settings, $pivot] = $maker->setupOf($template);

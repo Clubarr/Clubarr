@@ -218,6 +218,18 @@ class ActionsTest extends TestCase
         $this->assertSame(now()->addDays(7)->toDateString(), $made->expires_at->toDateString());
     }
 
+    public function test_invitation_automation_refuses_a_broken_template_before_delivery(): void
+    {
+        Notification::fake();
+        $server = $this->server(ServerType::Jellyfin, 'jf.local');
+        [$template] = app(InvitationMaker::class)->create(['label' => 'Broken'], [$server->id => ['library_ids' => '["removed"]']], null, template: true);
+        $run = $this->go([['action.invite', ['template' => $template->id, 'days' => 7]]]);
+
+        $this->assertSame(WorkflowRun::FAILED, $run->status);
+        $this->assertSame(0, Invitation::query()->where('is_template', false)->count());
+        Notification::assertNothingSent();
+    }
+
     public function test_a_seerr_request_made_through_clubarr_is_approved_or_declined(): void
     {
         app(SiteSettings::class)->set(['seerr_url' => 'http://seerr.local', 'seerr_api_key' => 'sk']);

@@ -16,7 +16,15 @@ class GroupRules
 {
     public function apply(User $user): void
     {
-        $enable = DB::transaction(function () use ($user): bool {
+        if ($this->applyLocal($user)) {
+            app(AccessManager::class)->enableAll($user);
+        }
+    }
+
+    /** Apply only database rules, returning whether disabled accounts need remote enablement. */
+    public function applyLocal(User $user): bool
+    {
+        return DB::transaction(function () use ($user): bool {
             $locked = User::query()->lockForUpdate()->find($user->id);
             if ($locked === null) {
                 return false;
@@ -25,9 +33,6 @@ class GroupRules
 
             return $this->applyRules($user);
         });
-        if ($enable) {
-            app(AccessManager::class)->enableAll($user);
-        }
     }
 
     private function applyRules(User $user): bool

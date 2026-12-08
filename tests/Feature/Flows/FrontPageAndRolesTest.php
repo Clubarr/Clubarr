@@ -158,14 +158,25 @@ class FrontPageAndRolesTest extends TestCase
         app(SiteSettings::class)->set(['member_invites_per_month' => '2', 'member_invite_template_id' => (string) $template->id, 'member_invites_approval' => '1', 'mail_enabled' => '1']);
         $anna = $this->member();
 
+        $pendingAtCreation = false;
+        Invitation::created(function (Invitation $created) use (&$pendingAtCreation): void {
+            if ($created->by_member) {
+                $pendingAtCreation = $created->awaiting_approval;
+            }
+        });
         [$invitation, $code] = app(MemberInvites::class)->invite($anna, 'friend@example.com', null);
+        $this->assertTrue($pendingAtCreation);
         $this->assertNotNull($invitation->fresh()->problem());
         $this->assertNull(Invitation::findByCode($code)?->usable()->first());
         Notification::assertNothingSentTo(Notification::route('mail', 'friend@example.com'));
         $this->assertStringNotContainsString('friend@example.com', (string) DB::table('invitations')->where('id', $invitation->id)->value('pending_email'));
 
+        $stale = $invitation->fresh();
         app(MemberInvites::class)->approve($invitation->fresh());
+        app(MemberInvites::class)->approve($stale);
+        app(MemberInvites::class)->decline($stale);
         $this->assertNull($invitation->fresh()->problem());
+        Notification::assertSentOnDemandTimes(InvitationLink::class, 1);
         Notification::assertSentOnDemand(InvitationLink::class, fn ($n, $channels, $notifiable) => $notifiable->routes['mail'] === 'friend@example.com');
         $this->assertNull($invitation->fresh()->pending_code);
 

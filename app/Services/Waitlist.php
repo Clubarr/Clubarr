@@ -163,12 +163,16 @@ class Waitlist
     {
         $held = Cache::lock(self::SEAT_LOCK, 30)->get(fn () => DB::transaction(function () use ($entry, $template, $automatic) {
             $entry->refresh();
+            $template->load('mediaServers.libraries');
             $servers = $this->destinations($entry, $template);
             $requireSpace = $automatic || $entry->returning_user_id !== null;
             if (! in_array($entry->status, $automatic ? ['waiting'] : ['waiting', 'review', 'expired'], true)
                 || $servers->isEmpty()
                 || $servers->contains(fn (MediaServer $server) => ! $server->is_enabled
                     || ($requireSpace && ($server->last_error !== null || self::isFull($server))))) {
+                return null;
+            }
+            if (! InvitationTemplateCatalog::ready($template, $servers->pluck('id')->all())) {
                 return null;
             }
             [$settings, $pivot] = app(InvitationMaker::class)->setupOf($template);

@@ -31,14 +31,17 @@ class InvitationMaker
      * @param  array<int, array{library_ids: ?string}>  $pivot  server ID => libraries
      * @return array{0: Invitation, 1: string} the invitation and its code
      */
-    public function create(array $settings, array $pivot, ?User $by, bool $byMember = false, bool $template = false): array
+    public function create(array $settings, array $pivot, ?User $by, bool $byMember = false, bool $template = false, bool $awaitingApproval = false, ?string $approvalEmail = null): array
     {
-        return DB::transaction(function () use ($settings, $pivot, $by, $byMember, $template) {
+        return DB::transaction(function () use ($settings, $pivot, $by, $byMember, $template, $awaitingApproval, $approvalEmail) {
             $invitation = new Invitation(collect($settings)->only(self::SETTINGS)->all());
             $invitation->created_by = $by?->id;
             $invitation->by_member = $byMember;
             $invitation->is_template = $template;
             $code = $invitation->assignCode();
+            if ($byMember && $awaitingApproval && ! $template) {
+                $invitation->forceFill(['awaiting_approval' => true, 'pending_code' => $code, 'pending_email' => filled($approvalEmail) ? mb_substr((string) $approvalEmail, 0, 190) : null]);
+            }
             $invitation->save();
             $invitation->mediaServers()->sync($pivot);
             Audit::log($template ? 'invitation.template_saved' : 'invitation.created', $invitation, [

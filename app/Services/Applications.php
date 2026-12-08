@@ -142,6 +142,9 @@ class Applications
         if ($old->revoked_at !== null) {
             throw new RuntimeException(__('This invitation was withdrawn.'));
         }
+        if (! InvitationTemplateCatalog::ready($old)) {
+            throw ValidationException::withMessages(['template' => __('Repair the template servers and libraries before creating invitations.')]);
+        }
         $maker = app(InvitationMaker::class);
         [$settings, $pivot] = $maker->setupOf($old);
         $by = Auth::user() instanceof User ? Auth::user() : null;
@@ -155,6 +158,9 @@ class Applications
     {
         if ($request->status !== 'pending' || ! $template->is_template) {
             throw new RuntimeException(__('This application is already decided.'));
+        }
+        if (! InvitationTemplateCatalog::ready($template, $request->server_ids)) {
+            throw ValidationException::withMessages(['template' => __('Repair the template servers and libraries before creating invitations.')]);
         }
         $maker = app(InvitationMaker::class);
         [$settings, $pivot] = $maker->setupOf($template);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Harden invitation creation and redemption: validate template readiness across API, automation, members, waiting list and applications; save approval state atomically and ignore stale decisions; refuse changed access scope before reserving. Keep local onboarding and group rules in the redemption transaction and record post-join failures separately instead of repeating account creation.
+
 - Refresh the recipient invitation and member onboarding experience with mobile server cards, actual guide progress, clearer account setup, and current server readiness counts. Do not mark disabled servers or expired memberships ready or show unavailable onboarding setup/watch links.
 
 - Add Invitation Templates V2 with dedicated template library, readiness warnings, access summary, quick reuse, duplicate draft and bulk actions. Prevent admin direct/bulk creation from templates with missing libraries, disabled or absent servers.

@@ -171,11 +171,13 @@ final class JoinController
             $this->failRedemption($invitation, $error);
         }
 
-        if (($data['newsletter'] ?? false) && ! $user->newsletter && app(SiteSettings::class)->get('mail_enabled') === '1') {
-            $user->forceFill(['newsletter' => true])->save();
-            Audit::log('newsletter.subscribed', $user, [], $user->id);
-        }
-        app(InvitationProgress::class)->joined($invitation, $user, $member !== null);
+        Redeemer::followUp($invitation, $user, 'newsletter', function () use ($data, $user): void {
+            if (($data['newsletter'] ?? false) && ! $user->newsletter && app(SiteSettings::class)->get('mail_enabled') === '1') {
+                $user->forceFill(['newsletter' => true])->save();
+                Audit::log('newsletter.subscribed', $user, [], $user->id);
+            }
+        });
+        Redeemer::followUp($invitation, $user, 'progress', fn () => app(InvitationProgress::class)->joined($invitation, $user, $member !== null));
         $request->session()->forget(['join.plex.done', 'join.plex.pin', 'join.own.'.$invitation->id]);
         if ($member === null) {
             Auth::login($user);

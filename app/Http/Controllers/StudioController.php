@@ -297,7 +297,7 @@ class StudioController
         }
 
         $templates = Invitation::query()->where('is_template', true)->with('mediaServers.libraries')->orderBy('label')->get()
-            ->map(InvitationTemplateCatalog::inspect(...));
+            ->map(fn (Invitation $template) => InvitationTemplateCatalog::inspect($template));
 
         return Inertia::render('Invitations', StudioLayout::for($admin, 'invitations') + [
             'search' => $search,
