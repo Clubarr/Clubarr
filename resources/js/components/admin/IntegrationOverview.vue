@@ -95,9 +95,6 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
     .cx-integration-card :deep(.cx-panel-head), .cx-integration-card :deep(.cx-panel-body) { padding: .7rem .8rem; }
     .cx-integration-card :deep(.cx-panel-foot) { padding: .55rem .8rem; }
 }
-@media (max-width: 390px) {
-    .cx-integration-filters .cx-field { flex-basis: 100%; max-width: none; }
-}
 .cx-integration-overview .cx-stat { text-align: start; cursor: pointer; }
 .cx-integration-overview .cx-stat.is-selected { outline: 2px solid var(--cx-accent); outline-offset: -2px; }
 .cx-integration-filters { align-items: end; }
@@ -106,4 +103,7 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
 .cx-integration-capabilities { margin-top: .9rem; font-size: .82rem; }
 .cx-integration-capabilities summary { cursor: pointer; padding: .35rem 0; }
 .cx-integration-capabilities ul { margin: .4rem 0; padding-inline-start: 1.3rem; overflow-wrap: anywhere; }
+@media (max-width: 390px) {
+    .cx-integration-filters .cx-field { flex-basis: 100%; max-width: none; }
+}
 </style>
