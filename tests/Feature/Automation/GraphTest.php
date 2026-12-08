@@ -3,6 +3,7 @@
 namespace Tests\Feature\Automation;
 
 use App\Automation\Graph;
+use App\Automation\Nodes\Triggers\EventTrigger;
 use App\Automation\Registry;
 use App\Enums\ServerType;
 use App\Models\MediaServer;
@@ -106,5 +107,18 @@ class GraphTest extends TestCase
         $graph = $this->chain('trigger.manual', [], [['test.record', ['label' => 'a']]]);
         $graph['edges'] = array_fill(0, 250, ['source' => 't', 'target' => 'n0', 'branch' => null]);
         $this->assertStringContainsString('at most 200 connections', $this->flat($this->errors($graph)));
+    }
+
+    public function test_event_catalogue_is_grouped_and_malformed_event_is_a_validation_error(): void
+    {
+        $trigger = new EventTrigger;
+        $field = $trigger->fields()[0];
+        $this->assertSame('Requests', $field['groups']['request.retry_scheduled']);
+        $this->assertSame('Media servers', $field['groups']['server.library_sync_held']);
+        $this->assertSame('user', $trigger->subjectFor(['event' => 'extension.declined']));
+        $this->assertSame('server', $trigger->subjectFor(['event' => 'account.imported_many']));
+        $this->assertSame('none', $trigger->subjectFor(['event' => 'invitation.revoked']));
+        $this->assertSame(array_keys($field['options']), array_keys($field['groups']));
+        $this->assertNotEmpty($this->errors($this->chain('trigger.event', ['event' => ['bad']], [['test.record', ['label' => 'x']]]))['t']);
     }
 }
