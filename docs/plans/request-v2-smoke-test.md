@@ -36,9 +36,10 @@ Required CI: PHP 8.3 and 8.4 (including Pint, Vue and JS checks as configured), 
 ## Release gate
 
 - [x] Phase 8 PR CI passes all six jobs and owner approves merge (PR #67, CI #631).
-- [ ] Latest intended main commit passes CI; review Unreleased changelog and outstanding live checks.
-- [ ] Owner approves new beta tag. Never move an existing published tag.
-- [ ] Release workflow completes; verify amd64/arm64 manifest, release tag and build version.
+- [x] Release commit 663908b passes main CI #636 (6/6); outstanding live checks documented.
+- [x] Owner-approved v0.43.0-beta published; tag resolves to 663908b. Never move an existing published tag.
+- [x] Release workflow 48066111079 succeeded (configured amd64/arm64 build and push with smoke checks); tag verified.
+- [ ] Independently inspect registry manifest and verify installed build version on a test host.
 - [ ] Test upgrade on a disposable installation, preserving /config; verify queue and scheduler restart.
 - [ ] Record real results, any deferred checks and limitations in CLAUDE.md and roadmap. Do not promote to stable until outstanding real integration and concurrency checks have been addressed.
 
