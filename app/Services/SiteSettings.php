@@ -147,6 +147,8 @@ class SiteSettings
         'mail_text_ending_soon_body' => '',
         'mail_text_ended_subject' => '',
         'mail_text_ended_body' => '',
+        'mail_text_request_ready_subject' => '',
+        'mail_text_request_ready_body' => '',
         // More places for admin alerts (see AlertChannels).
         'alerts_ntfy_url' => '',
         'alerts_ntfy_token' => '',
