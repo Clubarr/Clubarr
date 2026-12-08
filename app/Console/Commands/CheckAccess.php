@@ -11,6 +11,7 @@ use App\Notifications\AccessEndingSoon;
 use App\Services\AccessManager;
 use App\Services\Audit;
 use App\Services\DiscordSync;
+use App\Services\MemberInbox;
 use App\Services\MemberRequests;
 use App\Services\SelfService;
 use App\Services\SiteSettings;
@@ -97,6 +98,7 @@ class CheckAccess extends Command
     private function tellElsewhere(User $user, DiscordSync $discord, Closure $subject, Closure $text): void
     {
         [$subject, $text] = InLocale::run($user->preferredLocale(), fn () => [$subject(), $text()]);
+        MemberInbox::record($user, MemberNotifications::MEMBERSHIP, $subject, $text);
         if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'discord')) {
             $discord->tell($user, $text);
         }
