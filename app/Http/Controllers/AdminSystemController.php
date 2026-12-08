@@ -62,6 +62,7 @@ final class AdminSystemController
         return Inertia::render('AdminAlertSettings', StudioLayout::for($admin, 'alerts') + [
             'events' => $events,
             'eventChannels' => AdminAlerts::eventChannels(),
+            'repeatMinutes' => (int) $settings->get('alerts_repeat_minutes'),
             'selected' => $selected === null ? array_keys($events) : array_values(array_intersect(explode(',', $selected), array_keys($events))),
             'channels' => collect(AlertChannels::labels())->map(fn (string $name, string $channel) => [
                 'id' => $channel, 'name' => $name, 'help' => $help[$channel], 'configured' => in_array($channel, $configured, true),
@@ -83,8 +84,12 @@ final class AdminSystemController
             'eventChannels' => ['sometimes', 'array:'.implode(',', array_keys(AdminAlerts::EVENTS))],
             'eventChannels.*' => ['array', 'max:'.count(AlertChannels::NAMES)],
             'eventChannels.*.*' => ['string', Rule::in(AlertChannels::NAMES)],
+            'repeatMinutes' => ['sometimes', 'integer', 'min:0', 'max:60'],
         ]);
         $routing = isset($data['eventChannels']) ? ['alerts_event_channels' => json_encode($data['eventChannels'], JSON_THROW_ON_ERROR)] : [];
+        if (isset($data['repeatMinutes'])) {
+            $routing['alerts_repeat_minutes'] = (string) $data['repeatMinutes'];
+        }
         $this->store($settings, array_intersect_key($data, $fields) + ['alerts_events' => implode(',', $data['events']) ?: '-'] + $routing);
         $channels = AlertChannels::configured();
         Audit::log('settings.alerts_saved', null, ['channels' => $channels]);
