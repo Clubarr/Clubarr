@@ -48,3 +48,9 @@ Branch `feature/member-hardening-v2`. Direct member-library edits and individual
 Branch `feature/member-verification-v2`. Enforce linked remote identity for library edits under the existing account lock, matching the Access Manager UI. Three regression tests authored first cover unlinked edits, foreign member account ownership and stale revisions after suspension. No new routes, dependencies or migrations. Local RED/GREEN unavailable. [Release verification checklist](member-v2-smoke-test.md) covers all four providers, roles, membership lifecycle, policies, migration, concurrency, responsive UI and disposable Unraid upgrade. Practical checks remain pending. Require green PR CI, owner merge approval and green exact main commit before owner-approved beta 44. No release or tag created in this phase.
 
 PR #76 merged 949cdd064e66bc497a5e0451f652be9913fbde53; [CI #735](https://github.com/Lolles1911/Clubarr-next/actions/runs/48080190923) passed all six jobs. Owner approved beta 44 publication; exact main release CI pending. No release published yet.
+
+## Post-beta mobile directory fix (CI pending)
+
+v0.44.0-beta published 2026-12-08 from d2278b73c45be0c3146bc2f5205463490ed15b10. Main CI #737 and release run 48084341603 succeeded.
+
+Mobile directory regression reported on v0.44.0-beta (iPhone screenshot: identity column wrapped into fragments because fixed table columns consume narrow viewport). Branch fix/mobile-member-directory adds responsive DirectoryCard below 56rem, keeps desktop table and shared selection/filter/pagination; readable identity, status, quota, server/group and expiry facts, explicit manage action. Two SSR component tests authored first; local RED/GREEN and actual iPhone/browser verification unavailable. CI pending. No new dependencies/routes/migrations. Test at 390/430/820/1440 px, dark/light, admin/non-admin and bulk select before releasing a patch beta.

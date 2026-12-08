@@ -3,6 +3,7 @@ import { useForm, usePage, Link, router } from '@inertiajs/vue3';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import DirectoryCard from '../components/admin/DirectoryCard.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, title: String, search: String,
     placeholder: String, stateLabel: String, records: Object, createUrl: String, createLabel: String, role: String,
@@ -71,6 +72,11 @@ function chooseLifecycle(key) {
 function changeRole() {
     if (role.value === 'admins') lifecycle.value = '';
     search();
+}
+
+function toggleMember(id, checked) {
+    if (!selectable.value.includes(id)) return;
+    selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter(value => value !== id);
 }
 
 function openBatch() {
@@ -153,7 +159,7 @@ function updateMembers() {
                 <button class="button secondary" type="button" @click="openBatch">Actions for {{ selected.length }} selected</button>
                 <button class="text-link" type="button" @click="selected = []">Clear selection</button>
             </div>
-            <div v-if="records.data.length" class="table-wrap">
+            <div v-if="records.data.length" class="table-wrap directory-table">
                 <table>
                     <thead><tr>
                         <th v-if="bulkUrl"><input v-if="selectable.length" type="checkbox" aria-label="Select all members on this page" :checked="selected.length === selectable.length" :indeterminate="selected.length > 0 && selected.length < selectable.length" @change="selected = $event.target.checked ? [...selectable] : []"></th>
@@ -174,7 +180,16 @@ function updateMembers() {
                     </tr></tbody>
                 </table>
             </div>
-            <p v-else class="muted">No matching records.</p>
+            <div v-if="records.data.length" class="directory-cards">
+                <label v-if="bulkUrl && selectable.length" class="directory-select-all">
+                    <input type="checkbox" :checked="selected.length === selectable.length" :indeterminate="selected.length > 0 && selected.length < selectable.length" @change="selected = $event.target.checked ? [...selectable] : []">
+                    Select all members on this page
+                </label>
+                <DirectoryCard v-for="record in records.data" :key="record.id" :record="record" :state-label="stateLabel"
+                    :show-requests="showRequests" :show-expiry="Boolean(memberGroups)" :bulk="Boolean(bulkUrl)"
+                    :selected="selected.includes(record.id)" @toggle="toggleMember" />
+            </div>
+            <p v-if="!records.data.length" class="muted">No matching records.</p>
             <nav v-if="records.last_page > 1" class="pagination" aria-label="Directory pages">
                 <Link v-if="records.prev_page_url" class="icon-button" :href="records.prev_page_url" aria-label="Previous page"><ChevronLeft :size="20" /></Link>
                 <span>Page {{ records.current_page }} of {{ records.last_page }}</span>
@@ -233,7 +248,15 @@ function updateMembers() {
 .batch-preview { overflow-wrap: anywhere; }
 .request-state { display: grid; justify-items: start; gap: .2rem; }
 .record-name { overflow-wrap: anywhere; }
+.directory-cards { display: none; }
+.directory-table table { min-width: 42rem; }
+.directory-select-all { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; }
+.directory-select-all input { flex: none; width: 1.15rem; height: 1.15rem; }
 .mobile-expiry { display: none; }
+@media (max-width: 56rem) {
+    .directory-table { display: none; }
+    .directory-cards { display: grid; gap: .75rem; min-width: 0; }
+}
 @media (max-width: 40rem) {
     .desktop-expiry { display: none; }
     .mobile-expiry { display: block; }
