@@ -58,6 +58,7 @@ class RequestDownloadTest extends TestCase
 
     public function test_no_matching_queue_entry_is_not_completion_and_members_cannot_read_it(): void
     {
+        $admin = User::factory()->create(['is_admin' => true]);
         $server = $this->server();
         $member = User::factory()->create();
         $entry = $member->mediaRequests()->create([
@@ -71,7 +72,7 @@ class RequestDownloadTest extends TestCase
         $url = '/admin/request-queue/'.$entry->id.'/download';
         $this->actingAs($member)->getJson($url)->assertForbidden();
         Http::assertNothingSent();
-        $this->actingAs(User::factory()->create(['is_admin' => true]))->getJson($url)->assertOk()
+        $this->actingAs($admin)->getJson($url)->assertOk()
             ->assertJsonPath('state', 'not_observed')->assertJsonPath('more', true)->assertJsonCount(0, 'items');
         $server->update(['is_enabled' => false]);
         $this->getJson($url)->assertNotFound();
