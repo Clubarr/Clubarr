@@ -6,7 +6,7 @@ import {
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
-import BarChart from '../components/admin/BarChart.vue';
+import DashboardTrend from '../components/admin/DashboardTrend.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import DashboardOverview from '../components/admin/DashboardOverview.vue';
 import DashboardWidgetGrid from '../components/admin/DashboardWidgetGrid.vue';
@@ -31,9 +31,6 @@ const componentLabels = { database: 'Database', queue: 'Queue workers', schedule
 const growthData = computed(() => (props.growth?.weeks ?? []).map(w => ({ label: w.label, values: { value: w.value } })));
 const requestData = computed(() => (props.requests?.weeks ?? []).map(w => ({ label: w.label, values: { value: w.value } })));
 const jobData = computed(() => Object.entries(props.jobs?.daily ?? {}).map(([day, v]) => ({ label: date(day).replace(/,? \d{4}$/, ''), values: v })));
-const jobTotals = computed(() => jobData.value.reduce((t, d) => ({ done: t.done + d.values.done, failed: t.failed + d.values.failed }), { done: 0, failed: 0 }));
-const growthTotal = computed(() => (props.growth?.weeks ?? []).reduce((sum, w) => sum + w.value, 0));
-const requestTotal = computed(() => (props.requests?.weeks ?? []).reduce((sum, w) => sum + w.value, 0));
 const attentionCounts = computed(() => (props.attention ?? []).reduce((c, row) => ({ ...c, [row.level]: (c[row.level] ?? 0) + 1 }), {}));
 const external = url => typeof window !== 'undefined' && new URL(url, window.location.href).origin !== window.location.origin;
 const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c.toUpperCase());
@@ -141,27 +138,24 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
         <section v-if="growth !== null || requests !== null || jobs !== null" class="dashboard-section" aria-labelledby="dashboard-trends">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Analytics</span><h2 id="dashboard-trends">Growth &amp; trends</h2></div><span>Recorded history</span></div>
         <div class="cx-grid cx-grid-3">
-            <Panel v-if="growth !== null" title="New members" :icon="TrendingUp" description="Per week, last 12 weeks">
+            <Panel v-if="growth !== null" title="New members" :icon="TrendingUp" description="Calendar weeks · up to 12">
                 <Deferred data="growth">
                     <template #fallback><Skeleton :lines="5" label="Loading chart" /></template>
-                    <BarChart v-if="growthTotal" :data="growthData" :series="[{ key: 'value', label: 'New members' }]" title="New members per week, last 12 weeks" />
-                    <EmptyState v-else title="No new members yet" text="New sign-ups in the last 12 weeks appear here." />
+                    <DashboardTrend :rows="growthData" :series="[{ key: 'value', label: 'New members' }]" title="New members" unit="weeks" :ranges="[4, 8, 12]" />
                 </Deferred>
             </Panel>
-            <Panel v-if="requests !== null" title="Requests" :icon="Sparkles" description="Per week, last 12 weeks">
+            <Panel v-if="requests !== null" title="Requests" :icon="Sparkles" description="Calendar weeks · up to 12">
                 <Deferred data="requests">
                     <template #fallback><Skeleton :lines="5" label="Loading chart" /></template>
-                    <BarChart v-if="requestTotal" :data="requestData" :series="[{ key: 'value', label: 'Requests' }]" title="Requests per week, last 12 weeks" />
-                    <EmptyState v-else title="No requests yet" text="Requests from members in the last 12 weeks appear here." />
+                    <DashboardTrend :rows="requestData" :series="[{ key: 'value', label: 'Requests' }]" title="Requests" unit="weeks" :ranges="[4, 8, 12]" />
                 </Deferred>
             </Panel>
-            <Panel v-if="jobs !== null" title="Background jobs" :icon="ListTodo" description="Per day, last 14 days">
+            <Panel v-if="jobs !== null" title="Background jobs" :icon="ListTodo" description="Calendar days · up to 14">
                 <template #actions><Link v-if="urls.jobs" class="cx-link" :href="urls.jobs">Open</Link></template>
                 <Deferred data="jobs">
                     <template #fallback><Skeleton :lines="5" label="Loading chart" /></template>
-                    <BarChart v-if="jobTotals.done + jobTotals.failed" :data="jobData" title="Background jobs per day, last 14 days"
+                    <DashboardTrend :rows="jobData" title="Background jobs" unit="days" :ranges="[3, 7, 14]"
                         :series="[{ key: 'done', label: 'Finished' }, { key: 'failed', label: 'Failed', tone: 'fail' }]" />
-                    <EmptyState v-else title="No jobs recorded yet" text="Jobs are recorded as the queue workers run them." />
                 </Deferred>
             </Panel>
         </div>
