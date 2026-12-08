@@ -15,6 +15,7 @@ use App\Services\Audit;
 use App\Services\ExistingUsers;
 use App\Services\GroupRules;
 use App\Services\MemberAccounts;
+use App\Services\MemberControlCenter;
 use App\Services\MemberAdmin;
 use App\Services\MemberHistory;
 use App\Services\MemberServerSupport;
@@ -63,6 +64,7 @@ final class AdminMemberController
                 'lastWatched' => $member->last_seen_at?->diffForHumans(),
                 'requests' => $member->mediaRequests()->latest('id')->limit(8)->get(['id', 'title', 'status']),
             ],
+            'profileOverview' => $member === null ? null : app(MemberControlCenter::class)->profile($member),
             'requestAccess' => $member === null ? null : app(MediaRequests::class)->accessSummary($member),
             'requestServers' => $member === null ? [] : app(MediaRequests::class)->serverAccess($member),
             'requestOverrides' => $member->request_overrides ?? [],
@@ -82,7 +84,7 @@ final class AdminMemberController
             'canChangeRole' => ($member === null || ! $member->is($admin)) && (AdminRole::full($admin) || AdminRole::can($admin, Permission::ADMINS)),
             'roles' => collect(AdminRole::options())->filter(fn (string $label, string $key) => AdminRole::mayGive($admin, $key))
                 ->map(fn (string $label, string $key) => ['value' => $key, 'label' => $label])->values(),
-            'canEdit' => $member === null || AdminRole::mayHandle($admin, $member),
+            'canEdit' => $member === null || (AdminRole::can($admin, Permission::MEMBERS_MANAGE) && AdminRole::mayHandle($admin, $member)),
             'saveUrl' => $member === null ? route('filament.admin.studio.members.store') : route('filament.admin.studio.members.update', $member),
             'accessUrl' => $member !== null && ! $member->is($admin) ? route('filament.admin.studio.members.access', $member) : null,
             'passwordUrl' => $member !== null ? route('filament.admin.studio.members.password', $member) : null,
