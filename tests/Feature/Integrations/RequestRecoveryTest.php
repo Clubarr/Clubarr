@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Integrations;
 
+use App\MediaServers\MediaServerException;
 use App\Models\MediaRequest;
 use App\Models\User;
 use App\Services\DirectRequests;
@@ -22,7 +23,7 @@ class RequestRecoveryTest extends TestCase
         Http::fake();
         $requests = app(Requests::class);
         $requests->request($member, 'movie', 42, $key);
-        $this->expectException(\App\MediaServers\MediaServerException::class);
+        $this->expectException(MediaServerException::class);
         try {
             $requests->request($member, 'tv', 42, $key);
         } finally {
