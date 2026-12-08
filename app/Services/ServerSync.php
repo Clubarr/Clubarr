@@ -54,6 +54,7 @@ class ServerSync
             $seen[] = $library->id;
         }
         $server->libraries()->whereNotIn('external_id', $seen)->delete();
+        Heartbeats::mark('libraries:'.$server->id);
 
         return count($seen);
     }

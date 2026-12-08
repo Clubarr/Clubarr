@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a dedicated Library Manager with searchable stored library catalogue, account and invitation scope references, missing-selection warnings and a confirmed library-only sync with its own heartbeat. Preserve existing permission editors and provider capabilities.
+
 - Add server-specific user management with linked account search, state filters, permission-aware account links and a review-first remote import flow. Surface scan failures, reject stale selections, and prevent automatic import into administrator accounts or duplicate same-server memberships.
 
 - Add a four-step Media Server Connection Wizard with provider-specific setup, existing Plex discovery and sign-in, draft-bound connection preview, member address and capacity review; retain independent save validation and direct existing-server editing.

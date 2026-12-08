@@ -51,6 +51,7 @@ final class MediaServerDashboard
             'links' => [
                 'settings' => route('filament.admin.studio.servers.edit', $server),
                 'users' => route('filament.admin.studio.servers.accounts', $server),
+                'libraries' => route('filament.admin.studio.servers.libraries', $server),
                 'requests' => AdminRole::can($admin, Permission::INTEGRATIONS)
                     ? route('filament.admin.studio.requests.settings', ['server' => $server->id]) : null,
                 'health' => AdminRole::can($admin, Permission::SYSTEM) ? route('filament.admin.studio.analytics.servers') : null,

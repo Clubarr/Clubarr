@@ -158,11 +158,18 @@ final class AdminServerToolsController
     {
         abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
         $data = $request->validate([
-            'action' => ['required', Rule::in(['sync', 'import', 'clean'])],
-            'return_to' => ['nullable', Rule::in(['users'])],
+            'action' => ['required', Rule::in(['sync', 'sync-libraries', 'import', 'clean'])],
+            'return_to' => ['nullable', Rule::in(['users', 'libraries'])],
         ]);
         try {
-            if ($data['action'] === 'sync') {
+            if ($data['action'] === 'sync-libraries') {
+                if (! $server->is_enabled) {
+                    throw ValidationException::withMessages(['server' => 'Enable this server before synchronizing its libraries.']);
+                }
+                $count = $sync->syncLibraries($server);
+                $notice = 'Library catalogue synchronized: '.$count.' libraries.';
+                Audit::log('server.libraries_synced', $server, ['count' => $count]);
+            } elseif ($data['action'] === 'sync') {
                 $sync->check($server);
                 $libraries = $sync->syncLibraries($server);
                 $result = $sync->syncUsers($server);
@@ -213,6 +220,10 @@ final class AdminServerToolsController
 
         Inertia::flash('notice', $notice);
 
-        return to_route(($data['return_to'] ?? null) === 'users' ? 'filament.admin.studio.servers.accounts' : 'filament.admin.studio.servers.edit', $server);
+        return to_route(match ($data['return_to'] ?? null) {
+            'users' => 'filament.admin.studio.servers.accounts',
+            'libraries' => 'filament.admin.studio.servers.libraries',
+            default => 'filament.admin.studio.servers.edit',
+        }, $server);
     }
 }
