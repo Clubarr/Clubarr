@@ -40,3 +40,17 @@ test('compact summary retains full totals but expires all counts on failure or a
     assert.equal(stale.historical, 10);
     assert.equal(compactLivePicture(original, now + 200000, 60).totals.streams, null);
 });
+
+test('compact mixed coverage keeps measured zero and unavailable states distinct', () => {
+    const original = {
+        at: picture.at,
+        servers: [{ id: 1, state: 'ok', streams: 0 }, { id: 2, state: 'failed', streams: null }, { id: 3, state: 'disabled', streams: null }, { id: 4, state: 'unsupported', streams: null }],
+        totals: { streams: 0, measured: 1, servers: 4, directPlay: 0, directStream: 0, transcode: 0, unknown: 0, bandwidthKbps: 0, bandwidthKnown: 0, estimated: 0 },
+        preview: [], remaining: 0, historical: 1, currentRecords: 0,
+    };
+    assert.equal(compactLivePicture(original, now, 60).totals.streams, 0);
+    const expired = compactLivePicture(original, now + 200000, 60);
+    assert.equal(expired.totals.streams, null);
+    assert.deepEqual(expired.servers.map(server => server.state), ['stale', 'failed', 'disabled', 'unsupported']);
+    assert.equal(expired.historical, 1);
+});

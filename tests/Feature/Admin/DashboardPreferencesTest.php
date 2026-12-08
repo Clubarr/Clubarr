@@ -55,4 +55,25 @@ class DashboardPreferencesTest extends TestCase
         $this->actingAs($member)->postJson('/admin/dashboard/preferences', ['layout' => []])->assertForbidden();
         $this->assertNull($member->fresh()->admin_dashboard_layout);
     }
+
+    public function test_legacy_saved_layout_recovers_defaults_without_exposing_other_preferences(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $admin->forceFill(['admin_dashboard_layout' => [
+            ['id' => 'media', 'size' => 'half', 'hidden' => true],
+            ['id' => 'media', 'size' => 'wide'],
+            ['id' => 'removed-widget', 'size' => 'wide'],
+            ['id' => 'operations', 'size' => 'invalid', 'hidden' => true],
+        ]])->save();
+        $this->actingAs($admin)->studio('/admin', 'AdminHome')
+            ->assertJsonCount(6, 'props.dashboardLayout')
+            ->assertJsonPath('props.dashboardLayout.0', ['id' => 'media', 'size' => 'half', 'hidden' => true])
+            ->assertJsonPath('props.dashboardLayout.1', ['id' => 'operations', 'size' => 'wide', 'hidden' => false]);
+        $this->assertArrayNotHasKey('admin_dashboard_layout', $admin->toArray());
+
+        $this->postJson('/admin/dashboard/preferences', ['layout' => [
+            ['id' => 'unknown', 'size' => 'wide', 'hidden' => false],
+        ]])->assertUnprocessable();
+        $this->assertSame('media', $admin->fresh()->admin_dashboard_layout[0]['id']);
+    }
 }

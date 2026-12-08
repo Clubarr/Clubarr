@@ -61,4 +61,39 @@ class DashboardLiveActivityTest extends TestCase
             ->assertJsonPath('totals.streams', null)->assertJsonPath('historical', 10);
         Http::assertNothingSent();
     }
+
+    public function test_mixed_provider_observations_keep_unavailable_counts_separate(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        Http::fake();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $plex = MediaServer::create(['name' => 'Plex', 'type' => 'plex', 'url' => 'http://plex.test', 'api_key' => 'secret', 'is_enabled' => true]);
+        $jellyfin = MediaServer::create(['name' => 'Jellyfin', 'type' => 'jellyfin', 'url' => 'http://jf.test', 'api_key' => 'secret', 'is_enabled' => true]);
+        $emby = MediaServer::create(['name' => 'Emby', 'type' => 'emby', 'url' => 'http://emby.test', 'api_key' => 'secret', 'is_enabled' => false]);
+        $silo = MediaServer::create(['name' => 'Silo', 'type' => 'silo', 'url' => 'http://silo.test', 'api_key' => 'secret', 'is_enabled' => true]);
+        Cache::put(ActivityCollector::LIVE, ['at' => now()->toIso8601String(), 'servers' => [
+            $plex->id => ['state' => 'ok', 'streams' => 0],
+            $jellyfin->id => ['state' => 'failed', 'error' => 'private diagnostic'],
+            $emby->id => ['state' => 'ok', 'streams' => 1],
+            $silo->id => ['state' => 'ok', 'streams' => 1],
+        ], 'sessions' => [
+            ['serverId' => $jellyfin->id, 'key' => 'old', 'title' => 'Old session', 'stale' => true],
+            ['serverId' => $emby->id, 'key' => 'disabled', 'title' => 'Disabled session'],
+            ['serverId' => $silo->id, 'key' => 'unsupported', 'title' => 'Unsupported session'],
+        ]]);
+        $response = $this->actingAs($admin)->getJson('/admin/analytics/live/summary')->assertOk()
+            ->assertJsonPath('totals.streams', 0)->assertJsonPath('totals.measured', 1)
+            ->assertJsonPath('totals.servers', 4)->assertJsonPath('historical', 1)
+            ->assertJsonCount(0, 'preview')->assertDontSee('private diagnostic')
+            ->assertDontSee('Old session')->assertDontSee('Disabled session')->assertDontSee('Unsupported session');
+        $servers = collect($response->json('servers'))->keyBy('id');
+        $this->assertSame('ok', $servers[$plex->id]['state']);
+        $this->assertSame('failed', $servers[$jellyfin->id]['state']);
+        $this->assertSame('disabled', $servers[$emby->id]['state']);
+        $this->assertSame('unsupported', $servers[$silo->id]['state']);
+        foreach ([$jellyfin, $emby, $silo] as $server) {
+            $this->assertNull($servers[$server->id]['streams']);
+        }
+        Http::assertNothingSent();
+    }
 }
