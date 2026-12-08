@@ -15,6 +15,7 @@ use App\Models\AuditLog;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Audit;
+use App\Services\MediaServerDashboard;
 use App\Services\ServerSync;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
@@ -281,6 +282,15 @@ class StudioConnectionsController
         return [$url, $key];
     }
 
+    public function serverDashboard(Request $request, MediaServer $server, MediaServerDashboard $dashboard): Response
+    {
+        /** @var User $admin */
+        $admin = $request->user();
+        abort_unless(AdminRole::can($admin, Permission::SERVERS), 403);
+
+        return Inertia::render('MediaServerDashboard', StudioLayout::for($admin, 'servers') + $dashboard->for($admin, $server));
+    }
+
     public function editServer(Request $request, ?MediaServer $server = null): Response
     {
         /** @var User $admin */
@@ -292,6 +302,7 @@ class StudioConnectionsController
             'server' => $server?->only(['name', 'url', 'public_url', 'type', 'is_enabled', 'capacity']),
             'saveUrl' => $server === null ? route('filament.admin.studio.servers.save') : route('filament.admin.studio.servers.update', $server),
             'serverId' => $server?->id,
+            'dashboardUrl' => $server === null ? null : route('filament.admin.studio.servers.dashboard', $server),
             'plexUrl' => route('filament.admin.studio.servers.plex'),
             'plexName' => AdminServerToolsController::signIn($request, $server)['name'] ?? null,
             'plexPending' => isset(AdminServerToolsController::signIn($request, $server)['pin']),

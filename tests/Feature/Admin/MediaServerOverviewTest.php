@@ -100,6 +100,65 @@ class MediaServerOverviewTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_dashboard_is_scoped_to_one_server_and_uses_stored_history(): void
+    {
+        $server = $this->server('Cinema', ServerType::Jellyfin, ['capacity' => 3, 'last_checked_at' => now()]);
+        $other = $this->server('Private second server', ServerType::Plex, ['last_checked_at' => now()]);
+        $server->libraries()->create(['name' => 'Films', 'external_id' => 'films', 'kind' => 'movie']);
+        $other->libraries()->create(['name' => 'Private library', 'external_id' => 'secret-library', 'kind' => 'movie']);
+        User::factory()->create()->serverAccounts()->create(['media_server_id' => $server->id, 'status' => AccountStatus::Active]);
+        User::factory()->create()->serverAccounts()->create(['media_server_id' => $other->id, 'status' => AccountStatus::Pending]);
+        ServerCheck::create(['media_server_id' => $server->id, 'up' => true, 'checked_at' => now()->subMinutes(2), 'response_ms' => 15]);
+        ServerCheck::create(['media_server_id' => $server->id, 'up' => false, 'checked_at' => now()->subMinutes(3), 'error' => 'private failure']);
+        ServerCheck::create(['media_server_id' => $other->id, 'up' => true, 'checked_at' => now(), 'response_ms' => 999]);
+        Cache::put(ActivityCollector::LIVE, ['at' => now()->toIso8601String(), 'servers' => [
+            $server->id => ['state' => 'ok', 'streams' => 2],
+            $other->id => ['state' => 'ok', 'streams' => 1],
+        ], 'sessions' => [
+            ['serverId' => $server->id, 'decision' => 'direct_play', 'title' => 'Private title'],
+            ['serverId' => $server->id, 'decision' => null],
+            ['serverId' => $other->id, 'decision' => 'transcode'],
+            ['serverId' => $server->id, 'decision' => 'transcode', 'stale' => true],
+        ]], 600);
+
+        $this->studio('/admin/media-servers/'.$server->id.'/dashboard', 'MediaServerDashboard')
+            ->assertJsonPath('props.server.id', $server->id)
+            ->assertJsonPath('props.server.active', 1)
+            ->assertJsonPath('props.server.pending', 0)
+            ->assertJsonPath('props.server.streams', 2)
+            ->assertJsonPath('props.activity.directPlay', 1)
+            ->assertJsonPath('props.activity.transcode', 0)
+            ->assertJsonPath('props.activity.unknown', 1)
+            ->assertJsonPath('props.health.uptime.24h', 50)
+            ->assertJsonCount(24, 'props.health.latency')
+            ->assertJsonCount(1, 'props.health.failures')
+            ->assertJsonPath('props.libraries.0.name', 'Films')
+            ->assertJsonCount(1, 'props.libraries')
+            ->assertDontSee('Private library')->assertDontSee('Private second server')->assertDontSee('Private title')
+            ->assertDontSee('private failure')->assertDontSee('secret-test-key')->assertDontSee('private.example.test');
+        Http::assertNothingSent();
+    }
+
+    public function test_dashboard_preserves_permissions_and_unknown_health(): void
+    {
+        $server = $this->server('Silo', ServerType::Silo);
+        $url = '/admin/media-servers/'.$server->id.'/dashboard';
+        $this->studio($url, 'MediaServerDashboard')
+            ->assertJsonPath('props.server.activityState', 'unsupported')
+            ->assertJsonPath('props.activity', null)
+            ->assertJsonPath('props.health.uptime.24h', null)
+            ->assertJsonPath('props.health.samples', 0);
+        $role = StaffRole::create(['name' => 'Server only', 'permissions' => [Permission::SERVERS]]);
+        $this->actingAs(User::factory()->create(['is_admin' => true, 'admin_role' => $role->key]))->flushSession();
+        $this->studio($url, 'MediaServerDashboard')
+            ->assertJsonPath('props.health', null)
+            ->assertJsonPath('props.activity', null)
+            ->assertJsonPath('props.server.activityState', 'restricted')
+            ->assertJsonPath('props.links.requests', null);
+        $this->actingAs(User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']))->flushSession();
+        $this->get($url)->assertForbidden();
+    }
+
     public function test_server_only_staff_cannot_read_live_activity_or_system_health_link(): void
     {
         $server = $this->server('Cinema', ServerType::Plex, ['last_checked_at' => now()]);

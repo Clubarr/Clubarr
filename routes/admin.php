@@ -252,6 +252,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/media-servers/{server}/tools', [AdminServerToolsController::class, 'action'])->middleware('throttle:10,1,admin-server-tools')->name('studio.servers.tools');
             Route::get('/media-servers/new', [StudioConnectionsController::class, 'editServer'])->name('studio.servers.new');
             Route::post('/media-servers/new', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.save');
+            Route::get('/media-servers/{server}/dashboard', [StudioConnectionsController::class, 'serverDashboard'])->name('studio.servers.dashboard');
             Route::get('/media-servers/{server}/connection', [StudioConnectionsController::class, 'editServer'])->name('studio.servers.edit');
             Route::post('/media-servers/{server}/connection', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.update');
             Route::get('/integrations', [StudioConnectionsController::class, 'integrations'])->name('pages.integrations');
