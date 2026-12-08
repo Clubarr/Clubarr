@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add eight existing audit-event triggers for invitations, membership extensions, requests and media server synchronization, grouped event selection and safer malformed-trigger validation.
+
 - Improve the visual workflow editor with graph undo/redo, automatic arrangement, step navigation, palette type filters and race-safe server validation feedback.
 
 - Redesign the automation control center with responsive workflow cards, independent search/state filters, pending-run shortcuts and production-only activity counts.

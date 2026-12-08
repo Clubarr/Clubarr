@@ -2542,5 +2542,16 @@
     "Validation unavailable": "Validering utilgængelig",
     "Validation unavailable. Save checks the graph on the server.": "Validering utilgængelig. Når du gemmer, kontrolleres grafen på serveren.",
     "Step type": "Trintype",
-    "All step types": "Alle trintyper"
+    "All step types": "Alle trintyper",
+    "An invitation was created": "En invitation blev oprettet",
+    "An invitation was revoked": "En invitation blev tilbagekaldt",
+    "A membership extension was declined": "En medlemskabsforlængelse blev afvist",
+    "A request retry was scheduled": "Et nyt forsøg på en anmodning blev planlagt",
+    "Request quota was returned": "Anmodningskvote blev tilbageført",
+    "Server accounts were imported": "Serverkonti blev importeret",
+    "A library sync was held for safety": "En bibliotekssynkronisering blev tilbageholdt af sikkerhedshensyn",
+    "A pending account sync was incomplete": "En ventende kontosynkronisering blev ikke fuldført",
+    "Invitations and admissions": "Invitationer og optagelse",
+    "Security and access": "Sikkerhed og adgang",
+    "Integrations and automation": "Integrationer og automatisering"
 }

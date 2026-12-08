@@ -10,6 +10,8 @@ use App\Automation\Scheduler;
 use App\Automation\Workflows;
 use App\Jobs\RunWorkflow;
 use App\Models\AuditLog;
+use App\Models\MediaRequest;
+use App\Models\MediaServer;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowRun;
@@ -390,5 +392,21 @@ class EngineTest extends TestCase
 
         $this->assertSame(WorkflowRun::CANCELLED, $run->fresh()->status);
         $this->assertSame([], RecordAction::$calls);
+    }
+
+    public function test_new_request_and_server_events_use_their_real_subjects_and_remain_idempotent(): void
+    {
+        $request = MediaRequest::create(['user_id' => $this->anna->id, 'type' => 'movie', 'tmdb_id' => 42, 'title' => 'Film', 'cost' => 1, 'status' => 'queued']);
+        $server = MediaServer::create(['name' => 'Silo', 'type' => 'silo', 'url' => 'http://silo.test', 'api_key' => 'secret']);
+        $this->workflow($this->chain('trigger.event', ['event' => 'request.retry_scheduled'], [['test.record', ['label' => 'retry']]]), name: 'Retry');
+        $this->workflow($this->chain('trigger.event', ['event' => 'server.library_sync_held'], [['test.record', ['label' => 'library']]]), name: 'Library');
+        Audit::log('request.retry_scheduled', $request);
+        Audit::log('server.library_sync_held', $server, ['missing' => 4]);
+        app(EventBus::class)->record(AuditLog::query()->where('action', 'request.retry_scheduled')->sole());
+        $this->assertSame(2, WorkflowRun::count());
+        $this->assertSame([['node' => 'retry', 'member' => $this->anna->id], ['node' => 'library', 'member' => null]], RecordAction::$calls);
+        $run = WorkflowRun::query()->where('subject_type', $server->getMorphClass())->sole();
+        $this->assertSame($server->id, $run->subject_id);
+        $this->assertSame(4, $run->context['event']['meta']['missing']);
     }
 }
