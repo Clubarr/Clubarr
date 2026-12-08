@@ -26,7 +26,7 @@ const hint = computed(() => ({
         <p class="mx-muted mx-small">{{ hint }}</p>
         <div class="mx-server-actions">
             <a v-if="account.watch" class="mx-btn mx-btn-primary mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
-                <Play :size="16" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
+                <Play :size="16" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span>
             </a>
             <a v-else-if="account.status === 'pending' && account.kind === 'plex'" class="mx-btn mx-btn-primary mx-btn-small"
                 href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">
@@ -39,7 +39,9 @@ const hint = computed(() => ({
 </template>
 
 <style scoped>
-.mx-server { display: grid; gap: .6rem; align-content: start; }
+.mx-server { display: grid; gap: .7rem; align-content: start; border-top: 3px solid var(--mx-line); }
+.mx-server.is-active { border-top-color: var(--mx-accent-text); }
+.mx-server-actions .mx-btn { min-height: 2.75rem; white-space: normal; }
 .mx-server-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
 .mx-server-name { display: grid; min-width: 0; }
 .mx-server-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .2rem; }

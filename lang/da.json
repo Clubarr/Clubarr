@@ -2712,5 +2712,20 @@
     "Multiple queues": "Flere køer",
     "Search backups": "Søg efter sikkerhedskopier",
     "No matching backups": "Ingen matchende sikkerhedskopier",
-    "Apply filters to change the displayed results and CSV export.": "Anvend filtrene for at ændre de viste resultater og CSV-eksporten."
+    "Apply filters to change the displayed results and CSV export.": "Anvend filtrene for at ændre de viste resultater og CSV-eksporten.",
+    "Pending": "Afventer",
+    "Member portal": "Medlemsportal",
+    "Member portal display": "Visning af medlemsportalen",
+    "Show new and upcoming titles on member home": "Vis nye og kommende titler på medlemmets forside",
+    "Show statistics in member navigation and home": "Vis statistik i medlemsmenuen og på forsiden",
+    "Show library search in member navigation and home": "Vis bibliotekssøgning i medlemsmenuen og på forsiden",
+    "These options change visibility only. They do not grant or revoke access to features.": "Disse valg ændrer kun synligheden. De giver eller fjerner ikke adgang til funktioner.",
+    "Your media, requests and membership in one place.": "Dine medier, ønsker og medlemskab samlet ét sted.",
+    "Your access at a glance": "Din adgang på et øjeblik",
+    "Linked accounts": "Tilknyttede konti",
+    "Setup pending": "Afventer opsætning",
+    "Search your servers": "Søg på dine servere",
+    "Search returned viewing titles": "Søg blandt viste afspilningstitler",
+    "No matching titles": "Ingen matchende titler",
+    "This signs out other Clubarr browsers, not media server apps.": "Dette logger andre Clubarr-browsere ud, ikke medieservernes apps."
 }

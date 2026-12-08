@@ -18,7 +18,8 @@ final class StudioLayout
         $staff = $user->is_admin && request()->routeIs('filament.admin.*');
 
         return [
-            'site' => ['name' => (string) app(SiteSettings::class)->get('site_name'), 'logo' => Branding::logoUrl(), 'version' => config('clubarr.version')],
+            'site' => ['name' => (string) app(SiteSettings::class)->get('site_name'), 'logo' => Branding::logoUrl(), 'version' => config('clubarr.version'),
+                'portal' => ['discovery' => app(SiteSettings::class)->get('portal_home_discovery') !== '0', 'statistics' => app(SiteSettings::class)->get('portal_statistics') !== '0', 'library' => app(SiteSettings::class)->get('portal_library_link') !== '0']],
             'viewer' => ['name' => $user->name, 'admin' => (bool) $user->is_admin, 'role' => $staff ? AdminRole::label($user) : null,
                 'permissions' => $staff ? AdminRole::permissions($user) : [], 'full' => $staff && AdminRole::full($user)],
             'current' => $page,

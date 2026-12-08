@@ -4,6 +4,7 @@ import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, Moni
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
+import { portalVisible } from '../../support/memberPortalV3.js';
 
 const props = defineProps({ title: { type: String, required: true }, site: Object, viewer: Object, urls: Object, current: String, badges: Object });
 const page = usePage();
@@ -21,9 +22,9 @@ const primaryNav = computed(() => [
 ].filter(item => item.url));
 
 const secondaryNav = computed(() => [
-    { key: 'library', label: t('Library'), icon: Search, url: props.urls.find },
+    { key: 'library', label: t('Library'), icon: Search, url: portalVisible(props.site?.portal, 'library') ? props.urls.find : null },
     { key: 'wishes', label: t('Wishes'), icon: Star, url: props.urls.wishes },
-    { key: 'stats', label: t('Statistics'), icon: BarChart3, url: props.urls.stats },
+    { key: 'stats', label: t('Statistics'), icon: BarChart3, url: portalVisible(props.site?.portal, 'statistics') ? props.urls.stats : null },
 ].filter(item => item.url));
 const nav = computed(() => [
     ...primaryNav.value.filter(item => ['home', 'discover'].includes(item.key)),

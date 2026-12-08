@@ -189,6 +189,10 @@ One consistent way to talk to the outside world.
 
 [Plan and progress](plans/system-maintenance-v2.md). Target beta 47. Initial system overview, queue monitoring, backup preview safeguards, cached update status, limited diagnostic export, existing storage figures and recovery safeguards. Practical restore, browser, provider and scale testing pending. Beta 46 was published with PRs #86–97; main CI #1030 and Docker image #53 succeeded.
 
+## Member Portal V3 — initial implementation, CI pending
+
+[Plan and progress](plans/member-portal-v3.md). Target combined beta 47 with System & Maintenance V2. Responsive dashboard, media access filters, request shortcuts, membership visibility, stats search, security confirmations, admin display controls and verification. Browser/staging checks outstanding.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.

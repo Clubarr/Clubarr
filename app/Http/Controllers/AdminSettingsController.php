@@ -29,7 +29,7 @@ final class AdminSettingsController
 {
     private const TABS = [
         'general' => 'General', 'security' => 'Security', 'invites' => 'Invitations', 'members' => 'Members',
-        'automation' => 'Automation', 'backup' => 'Backup', 'waitlist' => 'Waiting list',
+        'automation' => 'Automation', 'backup' => 'Backup', 'waitlist' => 'Waiting list', 'portal' => 'Member portal',
     ];
 
     public function show(Request $request, SiteSettings $settings): Response
@@ -231,6 +231,11 @@ final class AdminSettingsController
                     $toggle('status_page', 'Show a public service status page at /status'),
                 ]),
             ],
+            'portal' => [$group('Member portal display', [
+                $toggle('portal_home_discovery', 'Show new and upcoming titles on member home'),
+                $toggle('portal_statistics', 'Show statistics in member navigation and home'),
+                $toggle('portal_library_link', 'Show library search in member navigation and home'),
+            ], 'These options change visibility only. They do not grant or revoke access to features.')],
             'automation' => [$group('Access and data retention', [
                 $number('inactive_days', 'Pause inactive members after (days)', 3650, 'Streaming, recent media account activity and visits to Clubarr keep access active. Members get up to seven days’ notice. Plex needs a matching online server in Tracearr. Set to 0 to turn off automatic pauses.'),
                 $number('cleanup_days', 'Remove server access after expiry (days)', 3650, 'The Clubarr account remains. Set to 0 to disable.'),

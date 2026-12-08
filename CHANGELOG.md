@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh member home with a responsive hero and linked-account overview, server filters, request shortcuts, viewing-title search, session confirmation and admin portal display settings (visibility only).
+
 - Improve system maintenance with health state counts, limited diagnostic summary, ready/delayed job counts, queue-scoped timings, backup history filters and stale restore preview protection, cached update-status wording and applied audit export filters.
 
 - Improve plugin management and marketplace filters, selected-version trust and install review, compatible-release preflight, configuration reset and guarded plugin actions. Preserve SDK 1 and existing recovery behavior.

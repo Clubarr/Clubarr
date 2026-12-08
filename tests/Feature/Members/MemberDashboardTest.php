@@ -60,6 +60,21 @@ class MemberDashboardTest extends TestCase
             ->assertJsonPath('props.accounts.0.status', 'active');
     }
 
+    public function test_portal_display_settings_hide_optional_home_data_without_removing_routes(): void
+    {
+        app(SiteSettings::class)->set(['portal_home_discovery' => '0', 'portal_statistics' => '0', 'portal_library_link' => '0']);
+        $this->actingAs($this->member());
+        $this->studio('/', 'MemberHome')
+            ->assertJsonPath('props.site.portal.discovery', false)
+            ->assertJsonPath('props.site.portal.statistics', false)
+            ->assertJsonPath('props.site.portal.library', false)
+            ->assertJsonPath('props.stats', null)
+            ->assertJsonPath('props.fresh', [])
+            ->assertJsonPath('props.upcoming', [])
+            ->assertJsonPath('props.urls.stats', route('filament.app.studio.stats'))
+            ->assertJsonPath('props.urls.find', route('filament.app.studio.find'));
+    }
+
     public function test_a_membership_without_an_end_has_no_days(): void
     {
         $this->actingAs($this->member(null));
