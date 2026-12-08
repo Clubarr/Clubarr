@@ -310,4 +310,27 @@ class AdminWorkflowsTest extends TestCase
         $this->assertSame(count($keys), Workflow::query()->where('enabled', false)->count());
         $this->assertSame(0, WorkflowRun::count());
     }
+
+    public function test_run_monitoring_distinguishes_queued_and_started_runs_and_restricted_actions(): void
+    {
+        $workflow = $this->workflow($this->chain('trigger.manual', [], [['action.set_request_quota', ['limit' => 5, 'require_approval' => true]]]));
+        $run = WorkflowRun::create([
+            'workflow_id' => $workflow->id, 'workflow_version_id' => $workflow->active_version_id,
+            'status' => WorkflowRun::QUEUED, 'trigger' => 'manual', 'idempotency_key' => 'monitor',
+        ]);
+        $path = '/admin/workflows/runs/'.$run->id;
+        $this->as($this->admin)->studio($path, 'AdminWorkflowRun')
+            ->assertJsonPath('props.run.startedAt', null)
+            ->assertJsonPath('props.run.canManage', true)
+            ->assertJsonPath('props.run.workflowEnabled', true);
+        $started = now()->subMinute();
+        $run->forceFill(['status' => WorkflowRun::AWAITING_APPROVAL, 'started_at' => $started])->save();
+        $this->as($this->staff(AdminRole::OPERATOR, 'monitor-op@example.com'))->studio($path, 'AdminWorkflowRun')
+            ->assertJsonPath('props.run.startedAt', $run->fresh()->started_at->toIso8601String())
+            ->assertJsonPath('props.run.canManage', false)
+            ->assertJsonPath('props.run.status', WorkflowRun::AWAITING_APPROVAL);
+        $workflow->forceFill(['enabled' => false])->save();
+        $this->as($this->admin)->studio($path, 'AdminWorkflowRun')
+            ->assertJsonPath('props.run.workflowEnabled', false);
+    }
 }
