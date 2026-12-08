@@ -11,10 +11,16 @@ Eight owner-approved slices. Preserve the existing Requests, DirectRequests, Med
 7. Engine hardening — idempotency, concurrency, retries, webhook validation and recovery.
 8. Verification and beta — role/compatibility/regression matrix and staged release.
 
-## Phase 1 — Request Control Center
+## Phase 1 — Request Control Center (merged)
 
 Base eb73987 (Media Server Engine V2 phase 8 merged, main CI #497 green). Branch feature/request-control-center-v2.
 
 - Extend existing /admin/request-queue and its permission, keep existing Arr issues/recheck/retry routes and navigation key. Local Clubarr media_requests, including wish submissions, all-time aggregate counts and bounded 25-row history with independent request_page pagination. Grouped status counts and SQL quota aggregates; no remote reads or write on page load. Existing Arr queue fetched on explicit load/destination choice.
 - Direct state from stored status only, Seerr rows (no arr_title_id) labelled sent, not approved/available; unknown direct state explicit. Available means Arr imported, ready_at means historical playback confirmation, not necessarily whole request or current access. Needs attention overlaps status counts and matches existing issue list (direct errors/expired/cancelled). Units/refunds are all-time member request costs excluding wishes, not remaining weekly quota. No raw errors, tokens, external account IDs, submission keys or emails in new projection. Member names require members.view; non-full staff do not see administrator identities. Settings/analytics links permission gated.
-- Search title, status/source/type/origin filters; global KPIs unaffected by filters; responsive cards/pipeline and existing issue tools retained. No new mutation endpoints, dependencies or migrations. Three feature cases and two SSR cases authored first; full local RED/GREEN unavailable, CI pending. Actual provider/browser and scale tests outstanding. Phase 2 request details.
+- Search title, status/source/type/origin filters; global KPIs unaffected by filters; responsive cards/pipeline and existing issue tools retained. No new mutation endpoints, dependencies or migrations. Three feature cases and two SSR cases authored first; full local RED/GREEN unavailable. Actual provider/browser and scale tests outstanding.
+
+- Verification: [PR #60](https://github.com/Lolles1911/Clubarr-next/pull/60) merged into main on 2026-12-08, merge commit `bb92c7b690f4e736bc7a68768704883e4f4a509a`. [PR CI #500](https://github.com/Lolles1911/Clubarr-next/actions/runs/48053669066) passed all six jobs (PHP 8.3/8.4, PostgreSQL 17, MariaDB 11, Larastan, Docker build/update/restart). Main CI #501 was in progress at handoff. No new release published.
+
+## Next: Phase 2 — Request Manager
+
+Add individual request detail, observed lifecycle events, retry eligibility, permission-gated safe actions and audit. Preserve existing request semantics; do not invent lifecycle events or provider states.
