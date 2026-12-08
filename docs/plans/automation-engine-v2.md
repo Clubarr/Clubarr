@@ -10,8 +10,8 @@ Target v0.46.0-beta, owner approved direction. Extend existing Laravel workflow 
 | 4 | Actions & Conditions V2 | Merged (#89, CI #905 6/6) |
 | 5 | Automation Templates | Merged (#90, CI #916 6/6) |
 | 6 | Execution & Monitoring V2 | Merged (#91, CI #930 6/6) |
-| 7 | Engine Hardening | PR #92 retargeted to main; CI #943 pending |
-| 8 | Verification & Beta | Regression tests and checklist added; CI pending |
+| 7 | Engine Hardening | Merged (#92, CI #943 6/6) |
+| 8 | Verification & Beta | Merged (#93, CI #952 6/6); release pending |
 
 ## Phase 1 — Automation Control Center
 
@@ -60,6 +60,10 @@ Five PHP regressions authored first for stale cancellation, premature condition 
 Phase 6 merged PR #91 at 4bc23e980ab42c318f3b9a591df2f7409a14d047, [CI #930](https://github.com/Lolles1911/Clubarr-next/actions/runs/48151960162) 6/6. Phase 7 PR #92 retargeted to main, [CI #943](https://github.com/Lolles1911/Clubarr-next/actions/runs/48152746539) last checked 3/6 successful, three pending. Branch `feature/automation-verification-v2` stacked on `feature/automation-hardening-v2`.
 
 Additional cross-phase regressions cover immutable version pinning during delayed runs even after workflow edits and repeated dispatch, and quota template installation/dry-run/monitoring with no changes to member quota or overrides and no production run count. No runtime changes, dependencies, migrations or routes in this slice. See [staging and release checklist](automation-v2-smoke-test.md) for all twelve templates, responsive UI, existing graph editor, permissions, real Plex/Jellyfin/Emby/Silo and Seerr/direct Arr integrations, multi-worker failure and cancellation scenarios, backup/upgrade/rollback and release manifest verification. Tests authored, local execution unavailable, CI pending. No practical verification claimed. Merge phase 7 first after green CI and owner approval; retarget phase 8 and verify its exact CI. Release only with green exact main CI and separate owner approval. Target v0.46.0-beta; no release published.
+
+## Final merge and release status
+
+All eight phases merged. Phase 7 #92 b2e93ee7ad810976900a003e173a03031a4193ee, [CI #943](https://github.com/Lolles1911/Clubarr-next/actions/runs/48152746539) 6/6. Phase 8 #93 3131721a31870485d2a11cc76e8519c0806bdf8b, [CI #952](https://github.com/Lolles1911/Clubarr-next/actions/runs/48153354742) 6/6. Owner approved beta 46 publication. Final exact main CI, release/tag and multiarchitecture build verification remain pending. Practical smoke tests remain unchecked.
 
 ## Previous beta
 

@@ -9,7 +9,7 @@ Target v0.46.0-beta. This is a checklist, not evidence that manual tests have ru
 - `tests/Feature/Automation/GraphTest.php`: validation, event catalogue, invalid configurations.
 - `tests/Feature/Automation/AdminWorkflowsTest.php`: roles, creation/import/export/versioning, production-only statistics, restricted templates, disabled installation, run detail and end-to-end template preview.
 - `tests/js/automation-overview.test.mjs`, `tests/js/workflow-graph.test.mjs`, `tests/js/automation.test.mjs`: search, graph history/layout, monitoring counters, rendering, duration and state.
-- [ ] Exact phase 8 head passes all six CI jobs: PHP 8.3, PHP 8.4, Larastan, MariaDB 11, PostgreSQL 17 and Docker build/update/stop/restart.
+- [x] Exact phase 8 head 1d29f17932f0c2807016c51b219eb50e173cac62 passed [CI #952](https://github.com/Lolles1911/Clubarr-next/actions/runs/48153354742), all six jobs: PHP 8.3, PHP 8.4, Larastan, MariaDB 11, PostgreSQL 17 and Docker build/update/stop/restart.
 
 ## Staging UI / accessibility
 
@@ -33,8 +33,10 @@ Target v0.46.0-beta. This is a checklist, not evidence that manual tests have ru
 - [ ] Back up persistent /config and external database if used; verify restoration to separate staging instance.
 - [ ] Upgrade from beta 45 preserving workflows, versions, runs, settings, roles and integrations. Verify existing enabled workflows retain configuration, no automatic new-template activation. Test queue/scheduler and pending runs before/after restart.
 - [ ] Verify rollback using backup and pinned beta 45 image; do not test rollback on sole production copy.
-- [ ] Owner approves phase 7 and 8 sequential merges. Exact final main commit passes all six jobs.
-- [ ] Separate owner approval for release. Confirm tag v0.46.0-beta absent; publish from verified main commit, never move an existing release tag.
+- [x] Owner approved publication and phases 7 and 8 merged after green CI.
+- [ ] Exact final main commit passes all six jobs.
+- [x] Owner explicitly approved beta 46 release.
+- [ ] Confirm tag v0.46.0-beta absent; publish from verified main commit, never move an existing release tag.
 - [ ] Verify release workflow, image tags 0.46.0-beta and beta, actual manifest platforms linux/amd64 and linux/arm64; test pull/update in Unraid and confirm displayed version 46.
 - [ ] Record release URL, tag commit, CI and build evidence in CLAUDE.md, ROADMAP, CHANGELOG and automation plan. Mark only actually verified items complete.
 
