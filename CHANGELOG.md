@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an individual Request Manager page with recorded lifecycle evidence, requested/imported/playable episodes, quota and refunds, permission-gated recent request audit actions and existing safe retry scheduling. No live provider status is inferred.
+
 - Upgrade the existing request queue to Request Control Center with stored request totals, pipeline, quota accounting, searchable/filterable history, source and origin labels, and explicit import versus playback confirmation. Existing Arr troubleshooting remains available on demand.
 
 - Complete Media Server Engine V2 release preparation: align legacy server health with fresh observations, prevent disabled server maintenance and ambiguous remote user imports, and document provider-specific verification and release gates.
