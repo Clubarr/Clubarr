@@ -133,7 +133,7 @@ The following original roadmap milestones now resume with Integration Engine; th
 
 ## 9. Integration Engine — in progress
 
-[Plan](plans/integration-engine.md) · [Progress](plans/integration-engine-progress.md). Foundation implementation is on `feature/integration-engine-foundation`; CI pending.
+[Plan](plans/integration-engine.md) · [Progress](plans/integration-engine-progress.md). Foundation merged (#38), PR CI #379 6/6. Resilience slice on `feature/integration-resilience`; CI pending.
 
 One consistent way to talk to the outside world.
 

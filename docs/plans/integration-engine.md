@@ -9,7 +9,7 @@ Reuse the existing ServerHttp, media driver contracts, SiteSettings, Integration
 ## Delivery slices
 
 1. Foundation: one built-in provider catalogue, shared global credentials and connection tests; preserve existing media and Discord authentication, encrypted settings and health identity. Explicitly prohibit retrying GET operations that mutate remote state.
-2. Resilience: provider-specific rate-limit and Retry-After handling, bounded backoff, per-connection circuit breaker, recovery and health reporting. Distinguish auth failures, missing resources, invalid responses and transport errors. Never retry writes without verified idempotency; protect security actions from silent failure.
+2. Resilience: initial opt-in safe-read circuit and reactive Retry-After cooldown, followed by provider-specific rate-limit budgets, bounded backoff, per-connection recovery and health reporting. Distinguish auth failures, missing resources, invalid responses and transport errors. Never retry writes without verified idempotency; protect security actions from silent failure.
 3. Contract tests: all ten providers, real existing capabilities, authentication and payload fixtures, redaction, errors, duplicate instances, concurrent work and outage recovery. Do not claim support for APIs without evidence.
 4. Integration management: status, capabilities and diagnostics on existing admin pages, explicit connection identity; retain routes and permissions, no secrets in UI, logs or audit.
 5. Inbound webhooks: only supported provider events, authentication, replay/deduplication, bounded payloads, queueing and polling fallback. No unauthenticated remote mutations.

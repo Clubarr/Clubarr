@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Integration Engine slice 2: read resilience is opt-in via CLUBARR_INTEGRATION_RESILIENCE=true. Never use the read circuit to skip mutations, and never retry non-idempotent operations. See integration-engine-progress for scope and CI evidence.
+
 - Current owner-approved work: original roadmap Integration Engine (not theme phase 9). Read [plan](docs/plans/integration-engine.md) and [progress](docs/plans/integration-engine-progress.md) first. Preserve existing settings, driver contracts, permission checks and the shared HTTP client. Do not mark the entire engine complete until all acceptance gates pass.
 
 - Read [docs/plans/theme-track-progress.md](docs/plans/theme-track-progress.md) before resuming the stability/theme work. It records the owner's design decisions, merged changes, open pull requests, known limitations and the next step. Fetch current GitHub state before relying on its CI snapshot.
