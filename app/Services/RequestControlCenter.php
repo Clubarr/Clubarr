@@ -104,7 +104,7 @@ final class RequestControlCenter
             $audit = AuditLog::query()->where('subject_type', $entry->getMorphClass())->where('subject_id', $entry->id)
                 ->whereIn('action', ['request.queued', 'request.quota_returned', 'request.retry_scheduled'])
                 ->latest('id')->limit(30)->get()->map(fn (AuditLog $log) => [
-                    'action' => $log->action, 'at' => $log->created_at?->toIso8601String(),
+                    'action' => $log->action, 'at' => $log->created_at->toIso8601String(),
                 ])->all();
         }
 
