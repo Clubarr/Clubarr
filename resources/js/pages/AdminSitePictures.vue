@@ -64,10 +64,12 @@ async function copy(entry, event) {
         <EmptyState v-if="!records.data.length" title="No matching pictures" text="Upload a picture or change the search." />
         <div v-else class="pictures">
             <Panel v-for="entry in records.data" :key="entry.id" tag="article" :title="entry.name">
+                <div class="cx-settings-fields">
                 <img :src="entry.publicUrl" :alt="entry.name" loading="lazy">
                 <p class="cx-hint">{{ entry.width }} × {{ entry.height }}</p>
                 <div class="picture-address"><input :value="'/site-images/' + entry.key" :aria-label="'Address for ' + entry.name" readonly @focus="$event.target.select()"><button type="button" class="cx-btn" @click="copy(entry, $event)">{{ copied === entry.id ? 'Copied' : 'Copy address' }}</button></div>
                 <div class="cx-actions"><button type="button" class="cx-btn" @click="edit(entry)">Rename</button><button type="button" class="cx-btn" :disabled="removal.processing" @click="remove(entry)">Delete</button></div>
+                </div>
             </Panel>
         </div>
         <PortalPagination :records="records" label="Picture pages" />
@@ -95,7 +97,7 @@ async function copy(entry, event) {
 <style scoped>
 .pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
 .pictures article { min-width: 0; overflow-wrap: anywhere; }
-.pictures img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .65rem; }
+.pictures img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: var(--cx-surface-2); border-radius: .65rem; }
 .pictures h2, .pictures p { margin: 0; }
 .picture-address { display: grid; gap: .25rem; }
 </style>

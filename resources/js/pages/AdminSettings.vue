@@ -46,34 +46,34 @@ function move(index, offset) {
         <form v-else class="cx-settings-layout" @submit.prevent="save">
             <Panel v-for="group in groups" :key="group.title" :title="group.title" :description="group.help">
                 <div class="cx-settings-fields">
-                <AdminSettingFields :fields="group.fields" :form="form" :disabled="form.processing" />
-                <div v-if="tab === 'general'" class="cx-actions">
-                    <Link class="cx-link" :href="appearanceUrl">Appearance</Link>
-                    <Link class="cx-link" :href="frontPageUrl">Front page</Link>
+                    <AdminSettingFields :fields="group.fields" :form="form" :disabled="form.processing" />
+                    <div v-if="tab === 'general'" class="cx-actions">
+                        <Link class="cx-link" :href="appearanceUrl">Appearance</Link>
+                        <Link class="cx-link" :href="frontPageUrl">Front page</Link>
+                    </div>
                 </div>
-            </div>
             </Panel>
             <Panel v-if="tab === 'invites'" title="Choices for applicants" description="By default, applicants choose from all active servers. Add choices to offer access packages with specific servers, libraries and limits.">
                 <div class="cx-settings-fields">
-                <fieldset v-for="(row, index) in form.apply_packages" :key="index" class="cx-settings-fields">
-                    <legend>{{ row.label || 'Application choice' }}</legend>
-                    <label class="cx-field">Name <input v-model="row.label" required maxlength="80"></label>
-                    <label class="cx-field">Template
-                        <select v-model="row.template_id" required>
-                            <option value="">Choose a template</option>
-                            <option v-for="(name, id) in templates" :key="id" :value="String(id)">{{ name }}</option>
-                        </select>
-                    </label>
-                    <label class="cx-field">Description <input v-model="row.description" maxlength="300"></label>
-                    <div class="cx-actions">
-                        <button class="cx-btn" type="button" :disabled="index === 0" @click="move(index, -1)">Move up</button>
-                        <button class="cx-btn" type="button" :disabled="index === form.apply_packages.length - 1" @click="move(index, 1)">Move down</button>
-                        <button class="cx-btn" type="button" @click="form.apply_packages.splice(index, 1)">Remove</button>
-                    </div>
-                </fieldset>
-                <button class="cx-btn" type="button" :disabled="form.apply_packages.length >= 10 || !Object.keys(templates).length"
-                    @click="form.apply_packages.push({ label: '', template_id: '', description: '' })">Add a choice</button>
-            </div>
+                    <fieldset v-for="(row, index) in form.apply_packages" :key="index" class="cx-settings-fields">
+                        <legend>{{ row.label || 'Application choice' }}</legend>
+                        <label class="cx-field">Name <input v-model="row.label" required maxlength="80"></label>
+                        <label class="cx-field">Template
+                            <select v-model="row.template_id" required>
+                                <option value="">Choose a template</option>
+                                <option v-for="(name, id) in templates" :key="id" :value="String(id)">{{ name }}</option>
+                            </select>
+                        </label>
+                        <label class="cx-field">Description <input v-model="row.description" maxlength="300"></label>
+                        <div class="cx-actions">
+                            <button class="cx-btn" type="button" :disabled="index === 0" @click="move(index, -1)">Move up</button>
+                            <button class="cx-btn" type="button" :disabled="index === form.apply_packages.length - 1" @click="move(index, 1)">Move down</button>
+                            <button class="cx-btn" type="button" @click="form.apply_packages.splice(index, 1)">Remove</button>
+                        </div>
+                    </fieldset>
+                    <button class="cx-btn" type="button" :disabled="form.apply_packages.length >= 10 || !Object.keys(templates).length"
+                        @click="form.apply_packages.push({ label: '', template_id: '', description: '' })">Add a choice</button>
+                </div>
             </Panel>
             <SettingsActions :processing="form.processing" :errors="form.errors" />
         </form>

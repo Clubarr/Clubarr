@@ -468,7 +468,10 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx-settings-fields input:not([type=checkbox], [type=radio]), .cx-settings-fields select, .cx-settings-fields textarea { min-width: 0; max-width: 100%; }
 .cx-settings-fields :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--cx-fail); }
 .cx-settings-fields .cx-check { min-height: 2rem; align-items: center; }
-.cx-settings-fields .cx-check input { flex: none; }
+.cx-settings-fields .cx-check input, .cx-setting-field .cx-check input { flex: none; }
+.cx-settings-layout .cx-panel-head, .cx-panel:has(.cx-settings-fields) .cx-panel-head { overflow-wrap: anywhere; }
+.cx-settings-fields .cx-panel-body { min-width: 0; }
+.cx-settings-dialog .cx-dialog-body { color: var(--cx-text); }
 .cx-settings-fields .cx-btn, .cx-settings-actions .cx-btn { min-height: 2.75rem; white-space: normal; }
 .cx-settings-fields .cx-hint { overflow-wrap: anywhere; }
 .cx-settings-dialog { max-height: 90dvh; overflow-y: auto; margin: auto; }

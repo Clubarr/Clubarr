@@ -45,35 +45,35 @@ function remove(asset) {
         <form class="cx-settings-layout" @submit.prevent="save">
             <Panel title="Theme">
                 <div class="cx-settings-fields">
-                <div class="cx-form-grid">
-                    <label class="cx-field">Theme<select v-model="form.theme" aria-label="Theme" required><option v-for="(label, value) in themes" :key="value" :value="value">{{ label }}</option></select></label>
-                    <label class="cx-field">Font<select v-model="form.font" aria-label="Font"><option value="">Theme default</option><option v-for="font in fonts" :key="font">{{ font }}</option></select></label>
-                    <div class="accent-setting">
-                        <label class="cx-field" for="accent-code">Accent colour</label>
-                        <div class="accent-input">
-                            <input type="color" :value="accent" aria-label="Pick accent colour" @input="form.brand_color = $event.target.value">
-                            <input id="accent-code" v-model.trim="form.brand_color" :placeholder="themeAccents[form.theme]" maxlength="7" pattern="#[0-9a-fA-F]{6}">
+                    <div class="cx-form-grid">
+                        <label class="cx-field">Theme<select v-model="form.theme" aria-label="Theme" required><option v-for="(label, value) in themes" :key="value" :value="value">{{ label }}</option></select></label>
+                        <label class="cx-field">Font<select v-model="form.font" aria-label="Font"><option value="">Theme default</option><option v-for="font in fonts" :key="font">{{ font }}</option></select></label>
+                        <div class="accent-setting">
+                            <label class="cx-field" for="accent-code">Accent colour</label>
+                            <div class="accent-input">
+                                <input type="color" :value="accent" aria-label="Pick accent colour" @input="form.brand_color = $event.target.value">
+                                <input id="accent-code" v-model.trim="form.brand_color" :placeholder="themeAccents[form.theme]" maxlength="7" pattern="#[0-9a-fA-F]{6}">
+                            </div>
+                            <button v-if="form.brand_color" class="cx-btn" type="button" @click="form.brand_color = ''">Use theme colour</button>
                         </div>
-                        <button v-if="form.brand_color" class="cx-btn" type="button" @click="form.brand_color = ''">Use theme colour</button>
                     </div>
-                </div>
-                <label class="cx-check"><input v-model="form.animations" type="checkbox"> Enable animations</label>
+                    <label class="cx-check"><input v-model="form.animations" type="checkbox"> Enable animations</label>
                 </div>
             </Panel>
             <Panel title="Public page background">
                 <div class="cx-settings-fields">
-                <label class="cx-field">Background<select v-model="form.bg_mode" aria-label="Background"><option value="theme">Theme default</option><option value="image">Picture</option><option value="posters">Server posters</option><option value="gradient">Two colours</option></select></label>
-                <label class="cx-field" v-if="form.bg_mode === 'image'">Picture<select v-model="form.bg_image" aria-label="Picture" required><option value="">Choose a picture</option><option v-for="image in pictures" :key="image.key" :value="image.key">{{ image.name }}</option></select></label>
-                <div v-if="form.bg_mode === 'gradient'" class="cx-form-grid">
-                    <label class="cx-field">From colour<input v-model.trim="form.bg_from" maxlength="7" pattern="#[0-9a-fA-F]{6}" required></label>
-                    <label class="cx-field">To colour<input v-model.trim="form.bg_to" maxlength="7" pattern="#[0-9a-fA-F]{6}" required></label>
-                </div>
-                <label class="cx-check"><input v-model="form.bg_everywhere" type="checkbox"> Also use this background on invitations, applications and the waiting list</label>
+                    <label class="cx-field">Background<select v-model="form.bg_mode" aria-label="Background"><option value="theme">Theme default</option><option value="image">Picture</option><option value="posters">Server posters</option><option value="gradient">Two colours</option></select></label>
+                    <label class="cx-field" v-if="form.bg_mode === 'image'">Picture<select v-model="form.bg_image" aria-label="Picture" required><option value="">Choose a picture</option><option v-for="image in pictures" :key="image.key" :value="image.key">{{ image.name }}</option></select></label>
+                    <div v-if="form.bg_mode === 'gradient'" class="cx-form-grid">
+                        <label class="cx-field">From colour<input v-model.trim="form.bg_from" maxlength="7" pattern="#[0-9a-fA-F]{6}" required></label>
+                        <label class="cx-field">To colour<input v-model.trim="form.bg_to" maxlength="7" pattern="#[0-9a-fA-F]{6}" required></label>
+                    </div>
+                    <label class="cx-check"><input v-model="form.bg_everywhere" type="checkbox"> Also use this background on invitations, applications and the waiting list</label>
                 </div>
             </Panel>
             <Panel title="Custom CSS" class="cx-settings-wide">
                 <div class="cx-settings-fields">
-                <label class="cx-field">Stylesheet<textarea v-model="form.custom_css" rows="8" maxlength="20000"></textarea></label>
+                    <label class="cx-field">Stylesheet<textarea v-model="form.custom_css" rows="8" maxlength="20000"></textarea></label>
                 </div>
             </Panel>
             <SettingsActions label="Save appearance" :processing="form.processing" :errors="form.errors" />

@@ -125,8 +125,8 @@ The owner chose to preserve the admin design and improve the member/public exper
 - FIX-020 — request catalogue identity: merged (#33), MariaDB compatibility verified.
 - IMP-021 — artwork cache optimization: merged (#34), 6/6 CI; [progress](plans/poster-cache-progress.md).
 - IMP-022 — integration status retention and cleanup: merged (#35), released in v0.38.0-beta; port-aware identity and parallel load test verified; [progress](plans/integration-health-progress.md).
-- IMP-023 — account-level theme preference: review branch; [progress](plans/account-theme-progress.md).
-- IMP-024 — consistency of older settings, mail and website pages: planned.
+- IMP-023 — account-level theme preference: merged (#36), 12/12 CI jobs; [progress](plans/account-theme-progress.md).
+- IMP-024 — consistency of older settings, mail and website pages: review branch; [progress](plans/admin-ui-consistency-progress.md).
 
 The following original roadmap milestones remain pending; their numbers predate the inserted theme track. Do not confuse them with the theme phases.
 

@@ -102,10 +102,16 @@ Latest release observed: [v0.37.1-beta](https://github.com/Lolles1911/Clubarr-ne
 
 ## Account display preferences — IMP-023
 
-- Review branch `feature/account-theme-preferences`. See [account-theme-progress.md](account-theme-progress.md).
+- PR #36 merged as a93b44f78ab67fa07dd738a5936c2328f777f5f6 after CI runs 355 and 356 passed all 12 jobs. See [account-theme-progress.md](account-theme-progress.md).
 - Add nullable, independent member/admin modes to the user account. Existing browser/system fallback stays until explicit selection; the stored account mode then wins before first paint and on Inertia visits. Guest choices remain browser-local; signed-in choices do not overwrite guest storage.
-- Authenticated, rate-limited profile route saves only the current account, validates light/dark and scope, and rejects member writes to admin scope. Existing global theme plugins, effects, and admin design remain unchanged. No new dependency. CI and real-browser/device verification pending.
-- Next: IMP-024 older settings/mail/site design consistency; original Integration Engine and Production Release remain pending.
+- Authenticated, rate-limited profile route saves only the current account, validates light/dark and scope, and rejects member writes to admin scope. Existing global theme plugins, effects, and admin design remain unchanged. No new dependency. CI verified; real-browser/device verification pending.
+- Next: IMP-024 older settings/mail/site design consistency.
+
+## Admin UI consistency — IMP-024
+
+- Branch `feature/admin-ui-consistency`; see [admin-ui-consistency-progress.md](admin-ui-consistency-progress.md). Eight older page components use the existing PageHeader, Panel, Notice, cx-tabs, field styles and shared save controls. The legacy backup component also uses the existing panels. Existing requests, payloads, permissions, theme plugins and admin shell stay intact.
+- Shared dynamic settings fields now associate every input type with its help/errors, preserve password placeholders and disable controls during saves. Mail test buttons remain separate actions; save error summary and pending state are consistent. Native dialogs and sandboxed mail preview remain. Existing newsletter pages are not redesigned; shared section tabs apply where used.
+- CI and browser checks pending; next original milestone: Integration Engine, followed by Production Release.
 
 ## Resuming with any coding agent
 

@@ -64,8 +64,8 @@ function create() {
             <p v-else class="cx-hint">No backups yet.</p>
             <button type="button" class="cx-btn" :disabled="busy || restore.processing" @click="create">Make a backup now</button>
         </Panel>
-        <Panel title="Restore a backup"><p class="cx-notice is-warn">Restoring replaces the database and signs everyone out. Clubarr makes a copy of the current data first.</p>
-            <form class="cx-settings-fields" @submit.prevent="restore.post(backup.restoreUrl, { forceFormData: true, preserveScroll: true })">
+        <Panel title="Restore a backup"><form class="cx-settings-fields" @submit.prevent="restore.post(backup.restoreUrl, { forceFormData: true, preserveScroll: true })">
+                <p class="cx-notice is-warn">Restoring replaces the database and signs everyone out. Clubarr makes a copy of the current data first.</p>
                 <label class="cx-field">Source
                     <select v-model="restore.source" @change="restore.reset('file', 'backup', 'password', 'understood'); restore.clearErrors()">
                         <option value="automatic">Automatic backup</option><option value="file">Upload a backup file</option>

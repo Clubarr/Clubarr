@@ -34,11 +34,11 @@ function save(action) {
         <form class="cx-settings-layout" @submit.prevent="save('save')">
             <Panel v-for="group in groups" :key="group.title" :title="group.title" :description="group.help">
                 <div class="cx-settings-fields">
-                <AdminSettingFields :fields="group.fields" :form="form" :disabled="form.processing" />
-                <button v-if="group.action" class="cx-btn" type="button" :disabled="form.processing" @click="save(group.action)">
-                    {{ group.action === 'smtp' ? 'Save and send me a test mail' : 'Save and test mailbox' }}
-                </button>
-            </div>
+                    <AdminSettingFields :fields="group.fields" :form="form" :disabled="form.processing" />
+                    <button v-if="group.action" class="cx-btn" type="button" :disabled="form.processing" @click="save(group.action)">
+                        {{ group.action === 'smtp' ? 'Save and send me a test mail' : 'Save and test mailbox' }}
+                    </button>
+                </div>
             </Panel>
             <SettingsActions :label="current === 'mail' ? 'Save mail settings' : 'Save mail texts'" :processing="form.processing" :errors="form.errors" />
         </form>

@@ -26,9 +26,9 @@ watch(() => props.search, value => { term.value = value; });
                 <button class="cx-btn">Search</button>
             </form>
             <EmptyState v-if="!records.data.length" title="No matching pages" text="Create a page or change the search." />
-            <ul v-else class="lines">
+            <ul v-else class="cx-list">
                 <li v-for="entry in records.data" :key="entry.id">
-                    <div><strong>{{ entry.title }}</strong><p class="cx-hint">/p/{{ entry.slug }} · {{ entry.published ? 'Published' : 'Draft' }}<template v-if="entry.in_menu"> · In menu</template></p></div>
+                    <div class="cx-list-main"><strong>{{ entry.title }}</strong><span>/p/{{ entry.slug }} · {{ entry.published ? 'Published' : 'Draft' }}<template v-if="entry.in_menu"> · In menu</template></span></div>
                     <div class="cx-actions">
                         <a v-if="entry.publicUrl" class="cx-link" :href="entry.publicUrl" target="_blank" rel="noopener">Open page</a>
                         <Link class="cx-btn" :href="entry.url">Edit</Link>
@@ -41,5 +41,5 @@ watch(() => props.search, value => { term.value = value; });
 </template>
 
 <style scoped>
-.lines li { flex-wrap: wrap; overflow-wrap: anywhere; }
+.cx-list li { flex-wrap: wrap; overflow-wrap: anywhere; }
 </style>
