@@ -4,9 +4,9 @@ Target v0.46.0-beta, owner approved direction. Extend existing Laravel workflow 
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1 | Automation Control Center | PR #86, CI #865 6/6; merge pending |
-| 2 | Visual Workflow Builder V2 | Implemented on stacked branch; CI pending |
-| 3 | Triggers & Events V2 | Planned |
+| 1 | Automation Control Center | Merged (#86, CI #865 6/6) |
+| 2 | Visual Workflow Builder V2 | PR #87 retargeted to main; CI pending |
+| 3 | Triggers & Events V2 | Implemented on stacked branch; CI pending |
 | 4 | Actions & Conditions V2 | Planned |
 | 5 | Automation Templates | Planned |
 | 6 | Execution & Monitoring V2 | Planned |
@@ -20,6 +20,12 @@ Branch `feature/automation-control-center-v2`. Responsive operational overview w
 ## Phase 2 — Visual Workflow Builder V2
 
 Stacked branch `feature/automation-builder-v2` based on `feature/automation-control-center-v2`, keeping PR #86 separate until owner-approved merge. Phase 1 CI #865 (48119552570) passed all six jobs. Retain the existing lazy-loaded Vue Flow canvas, drag/drop, zoom, branch labels and server catalogue. Add a 30-edit graph undo/redo history (not workflow name/description; reset on saved version/restore), deterministic automatic positioning in topological levels with disconnected/cyclic drafts placed without changing graph topology, fit-to-view, step picker for keyboard/touch, and category filter in the palette. Abort obsolete checks immediately, reject out-of-order results, time out after 15 seconds and show unavailable rather than a false valid status. Server validation and permissions remain authoritative. Three JS regressions authored first (branch layout preservation, cyclic/disconnected drafts, bounded history). New Danish strings added and keys checked. No new dependencies, routes or migrations. Local RED/GREEN and real browser/touch testing unavailable; CI pending. Arrangement is a simple layered layout, not a collision-aware routing engine. No new execution semantics. Next Phase 3 Triggers & Events after approved merges.
+
+## Phase 3 — Triggers & Events V2
+
+Phase 1 merged PR #86 at 32e9a5aafaf54770c26d7b425cb81f7f3724d313; [CI #865](https://github.com/Lolles1911/Clubarr-next/actions/runs/48119552570) passed all six jobs. PR #87 retargeted to main; phase 2 remains unmerged. Branch `feature/automation-triggers-v2` based on `feature/automation-builder-v2`.
+
+Expose eight existing audit events, verified against producers in InvitationMaker, MemberRequests, AdminRequestQueueController, DirectRequests, UserImport and ServerSync: invitation.created, invitation.revoked, extension.declined, request.retry_scheduled, request.quota_returned, account.imported_many, server.library_sync_held and server.pending_sync_incomplete. Invitation events have no member context; extension events have a member; request events resolve the request's member; import/sync events have a media server. The server catalogue groups all supported events into six categories; field input uses native optgroups with fallback for existing ungrouped fields. Danish labels included. Malformed event config is handled safely by subject resolution. Two PHP regression cases authored first (event delivery, subject/context and idempotency; catalogue grouping and invalid configuration). No new dependencies, migrations, audit producers or external event feeds. Existing trigger keys, permissions, event dispatch, safety checks and schedules unchanged. Existing workflows are not automatically modified. Local RED/GREEN and browser/provider verification unavailable, CI pending. No new multi-event or timezone-aware schedules in this slice. Next Phase 4 Actions & Conditions V2 after sequential approved merges.
 
 ## Previous beta
 
