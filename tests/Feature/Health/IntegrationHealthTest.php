@@ -6,6 +6,7 @@ use App\Enums\ServerType;
 use App\Models\MediaServer;
 use App\Services\Health\IntegrationHealth;
 use App\Services\SiteSettings;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -35,7 +36,7 @@ class IntegrationHealthTest extends TestCase
     {
         $repository = Cache::store();
         $realLock = $repository->lock('clubarr:integrations:lock', 30);
-        $timeoutLock = \Mockery::mock(\Illuminate\Contracts\Cache\Lock::class);
+        $timeoutLock = \Mockery::mock(Lock::class);
         $timeoutLock->shouldReceive('block')->once()->with(1, \Mockery::type('callable'))->andThrow(new LockTimeoutException);
         Cache::partialMock()->shouldReceive('lock')->twice()->with('clubarr:integrations:lock', 30)->andReturn($timeoutLock, $realLock);
         Cache::shouldReceive('get')->andReturnUsing(fn (...$args) => $repository->get(...$args));
