@@ -1,6 +1,8 @@
 <script setup>
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import Panel from './admin/Panel.vue';
+import EmptyState from './admin/EmptyState.vue';
 
 const props = defineProps({ backup: Object });
 const page = usePage();
@@ -45,49 +47,43 @@ function create() {
 </script>
 
 <template>
-    <p v-if="!backup" class="surface section">Backups here are available for the built-in SQLite database.</p>
+    <Panel v-if="!backup" title="Backups"><EmptyState title="SQLite backups only" text="Backups here are available for the built-in SQLite database." /></Panel>
     <template v-else>
-        <section class="surface section">
-            <h2>Download an encrypted backup</h2>
-            <p class="muted">The file contains the database and encryption key, protected by your password. Store the file and password separately.</p>
-            <form class="settings-form" @submit.prevent="download">
-                <label>Backup password <input v-model="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></label>
-                <label>Repeat password <input v-model="confirmation" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></label>
+        <Panel title="Download an encrypted backup" description="The file contains the database and encryption key, protected by your password. Store the file and password separately.">
+            <form class="cx-settings-fields" @submit.prevent="download">
+                <label class="cx-field">Backup password <input v-model="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></label>
+                <label class="cx-field">Repeat password <input v-model="confirmation" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></label>
                 <p v-if="report" class="errors" role="alert">{{ report }}</p>
-                <button class="button primary" :disabled="busy || restore.processing">Download backup</button>
+                <button class="cx-btn is-primary" :disabled="busy || restore.processing">Download backup</button>
             </form>
-        </section>
-        <section class="surface section">
-            <h2>Automatic backups</h2>
-            <p class="muted">Clubarr makes a backup each night and keeps the {{ backup.keep }} newest copies.</p>
+        </Panel>
+        <Panel title="Automatic backups" :description="`Clubarr makes a backup each night and keeps the ${backup.keep} newest copies.`">
             <ul v-if="backup.files.length" class="lines">
-                <li v-for="file in backup.files" :key="file.name"><span>{{ file.name }}</span><span class="muted">{{ file.date }} · {{ file.size }}</span></li>
+                <li v-for="file in backup.files" :key="file.name"><span>{{ file.name }}</span><span class="cx-hint">{{ file.date }} · {{ file.size }}</span></li>
             </ul>
-            <p v-else class="muted">No backups yet.</p>
-            <button type="button" class="button secondary" :disabled="busy || restore.processing" @click="create">Make a backup now</button>
-        </section>
-        <section class="surface section">
-            <h2>Restore a backup</h2>
-            <p class="muted">Restoring replaces the database and signs everyone out. Clubarr makes a copy of the current data first.</p>
-            <form class="settings-form" @submit.prevent="restore.post(backup.restoreUrl, { forceFormData: true, preserveScroll: true })">
-                <label>Source
+            <p v-else class="cx-hint">No backups yet.</p>
+            <button type="button" class="cx-btn" :disabled="busy || restore.processing" @click="create">Make a backup now</button>
+        </Panel>
+        <Panel title="Restore a backup"><p class="cx-notice is-warn">Restoring replaces the database and signs everyone out. Clubarr makes a copy of the current data first.</p>
+            <form class="cx-settings-fields" @submit.prevent="restore.post(backup.restoreUrl, { forceFormData: true, preserveScroll: true })">
+                <label class="cx-field">Source
                     <select v-model="restore.source" @change="restore.reset('file', 'backup', 'password', 'understood'); restore.clearErrors()">
                         <option value="automatic">Automatic backup</option><option value="file">Upload a backup file</option>
                     </select>
                 </label>
-                <label v-if="restore.source === 'automatic'">Backup
+                <label class="cx-field" v-if="restore.source === 'automatic'">Backup
                     <select v-model="restore.backup" required>
                         <option value="">Choose a backup</option><option v-for="file in backup.files" :key="file.name">{{ file.name }}</option>
                     </select>
                 </label>
                 <template v-else>
-                    <label>Backup file <input type="file" accept=".clubarr" required @change="restore.file = $event.target.files[0] ?? null"></label>
-                    <label>Backup password <input v-model="restore.password" type="password" autocomplete="off" required maxlength="200"></label>
+                    <label class="cx-field">Backup file <input type="file" accept=".clubarr" required @change="restore.file = $event.target.files[0] ?? null"></label>
+                    <label class="cx-field">Backup password <input v-model="restore.password" type="password" autocomplete="off" required maxlength="200"></label>
                 </template>
-                <label class="checkbox-label"><input v-model="restore.understood" type="checkbox" required> I understand that this replaces the database and signs everyone out.</label>
+                <label class="cx-check"><input v-model="restore.understood" type="checkbox" required> I understand that this replaces the database and signs everyone out.</label>
                 <ul v-if="restore.hasErrors" class="errors" role="alert"><li v-for="(error, key) in restore.errors" :key="key">{{ error }}</li></ul>
-                <button class="button secondary" :disabled="!restore.understood || busy || restore.processing">Restore backup</button>
+                <button class="cx-btn" :disabled="!restore.understood || busy || restore.processing">Restore backup</button>
             </form>
-        </section>
+        </Panel>
     </template>
 </template>
