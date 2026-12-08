@@ -50,6 +50,7 @@ final class MemberServerSupport
             'catalogueCount' => count($catalogueIds),
             'missingLibraryCount' => count(array_diff($account->library_ids ?? [], $catalogueIds)),
             'libraryEditMode' => $libraryEditMode,
+            'libraryRevision' => $this->libraryRevision($member, $account),
             'libraryDifference' => $libraryDifference,
             'accessDifference' => $accessDifference,
             'applyLibrariesUrl' => $server->is_enabled && $libraryDifference && $this->shouldEnable($account, $member)
@@ -76,6 +77,18 @@ final class MemberServerSupport
             'selectionUnknown' => ! $account->knowsLibraryAccess(),
             'libraries' => $server->libraries->map->only(['name', 'external_id']),
         ];
+    }
+
+    /** Detect stale edit drafts without exposing remote account identifiers or credentials. */
+    public function libraryRevision(User $member, ServerAccount $account): string
+    {
+        $server = $account->mediaServer;
+        $catalogue = $server->libraries->pluck('external_id')->sort()->values()->all();
+
+        return hash('sha256', json_encode([
+            $this->cacheKey($account), $server->id, $server->type, $server->is_enabled, $catalogue,
+            $member->disabled_at, $member->access_expires_at,
+        ]));
     }
 
     private function shouldEnable(ServerAccount $account, ?User $member = null): bool
