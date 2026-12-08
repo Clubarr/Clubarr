@@ -114,6 +114,16 @@ function runServerAction(account, url) {
 
 const tools = useForm({});
 const link = useForm({ server: '', remote: '' });
+const linkCandidate = ref(null);
+
+function linkExisting() {
+    const candidate = linkCandidate.value;
+    const server = props.availableServers.find(item => item.id === link.server);
+    if (!props.canEdit || !candidate || candidate.id !== link.remote || !server || link.processing) return;
+    if (!window.confirm(`Link ${candidate.name} on ${server.name} to ${props.member.name}? Existing server accounts will remain linked.`)) return;
+    link.post(props.linkUrl, { preserveScroll: true, onSuccess: () => { link.reset(); linkCandidate.value = null; } });
+}
+
 function fillFromServer(user) {
     if (!user || props.member) return;
     if (!form.name) form.name = user.name;
@@ -228,12 +238,23 @@ function removeAccess(url, message) {
                     </details>
                 </li>
             </ul>
-            <form v-if="canEdit && availableServers.length" class="settings-form" @submit.prevent="link.post(linkUrl, { preserveScroll: true, onSuccess: () => link.reset() })">
-                <h3>Link an existing server user</h3>
-                <p class="muted">Add access this member already has on another server.</p>
-                <AdminExistingServerUser :servers="availableServers" :form="link" />
+            <form v-if="canEdit && availableServers.length" class="settings-form" @submit.prevent="linkExisting">
+                <h3>Import &amp; migration</h3>
+                <p class="muted">Link an existing account on a destination server. Only servers without an existing account for this member are offered.</p>
+                <div class="migration-guide">
+                    <strong>Move access in stages</strong>
+                    <ol>
+                        <li>Create or arrange the destination account on its media server.</li>
+                        <li>Link that existing account below and check its access and library permissions.</li>
+                        <li>Verify playback with the member before deciding whether to remove the original account.</li>
+                    </ol>
+                    <p class="muted">Linking does not migrate media, passwords, watch history or library assignments. Original accounts are retained. Removing server access is a separate, potentially destructive action.</p>
+                    <p v-if="lifecycle?.suspended || lifecycle?.expired" class="muted">This membership is suspended or expired. Linking an existing account does not guarantee its remote access is disabled; review and reconcile access explicitly.</p>
+                    <Link v-if="urls.servers" :href="urls.servers" class="text-link">Media servers and bulk import</Link>
+                </div>
+                <AdminExistingServerUser :servers="availableServers" :form="link" @select="linkCandidate = $event" />
                 <ul v-if="link.hasErrors" class="errors" role="alert"><li v-for="(error, name) in link.errors" :key="name">{{ error }}</li></ul>
-                <button type="submit" class="button secondary" :disabled="link.processing || !link.remote">Link user</button>
+                <button type="submit" class="button secondary" :disabled="link.processing || !link.remote || !linkCandidate">Review and link user</button>
             </form>
         </section>
         <section v-if="member" class="surface section">
@@ -399,6 +420,8 @@ function removeAccess(url, message) {
 </template>
 
 <style scoped>
+.migration-guide { display: grid; gap: .55rem; padding: .8rem; border: 1px solid var(--line); border-radius: .65rem; overflow-wrap: anywhere; }
+.migration-guide ol { padding-inline-start: 1.25rem; margin: 0; }
 .lifecycle-grid, .policy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
 .policy-card { border: 1px solid var(--line); border-radius: .75rem; padding: .85rem; overflow-wrap: anywhere; }
 .policy-card h3 { margin: 0; font-size: .95rem; }
