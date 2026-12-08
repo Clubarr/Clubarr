@@ -80,6 +80,34 @@ class GroupRules
         return $defaults;
     }
 
+    /** Read saved member rules and the defaults that a future group application would use. */
+    public function policy(User $user): array
+    {
+        $groups = $user->loadMissing('groups')->groups;
+        $defaults = $this->requestDefaults($groups);
+        $streams = $groups->pluck('max_streams')->whereNotNull();
+        $overrides = $user->request_overrides ?? [];
+        $field = static function (bool|int|null $value, bool|int|null $default, bool $override, array $names): array {
+            return [
+                'value' => $value,
+                'default' => $default,
+                'source' => $override ? 'override' : ($default !== null ? 'group' : 'member'),
+                'mismatch' => ! $override && $default !== null && $value !== $default,
+                'groups' => $names,
+            ];
+        };
+        $names = fn (string $key): array => $groups->filter(fn (MemberGroup $group) => $group->{$key} !== null)
+            ->pluck('name')->sort()->values()->all();
+
+        return [
+            'noEnd' => $field($user->access_expires_at === null, $groups->contains('no_end', true) ? true : null, false,
+                $groups->where('no_end', true)->pluck('name')->sort()->values()->all()),
+            'streams' => $field($user->max_streams, $streams->max(), false, $names('max_streams')),
+            'quota' => $field($user->request_limit, $defaults['request_limit'] ?? null, in_array('request_limit', $overrides, true), $names('request_limit')),
+            'requests' => $field($user->seerr_access, $defaults['seerr_access'] ?? null, in_array('seerr_access', $overrides, true), $names('seerr_access')),
+        ];
+    }
+
     public function applyToGroup(MemberGroup $group): void
     {
         foreach ($group->users as $user) {
