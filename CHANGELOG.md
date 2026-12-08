@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Redesign the admin dashboard with a responsive recorded-status command overview, larger key figures, grouped operations and analytics, server cards and clearer stream snapshot evidence.
+
 - Fix cramped mobile directory tables with responsive member cards, readable identities and retained status, quota, selection and management actions.
 
 - Reject library changes for unlinked server accounts and add final member access regressions and beta verification checklist.
