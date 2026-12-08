@@ -14,7 +14,7 @@ import TitleFacts from './TitleFacts.vue';
 // and the request itself (availability check, season and episodes, cost, sending, checking it was saved).
 // title: { type, tmdb, title }; null keeps the dialog closed. mode: 'details' or 'request'.
 const props = defineProps({
-    title: Object, mode: { type: String, default: 'details' }, direct: Boolean, target: Number, search: String,
+    title: Object, mode: { type: String, default: 'details' }, direct: Boolean, target: Number, destinationName: String, search: String,
     titleUrl: String, quoteUrl: String, submitUrl: String, submissionUrl: String,
     remaining: { type: Number, default: null }, canSubmit: Boolean, canVerifyPlayback: Boolean, mailEnabled: Boolean,
     watchLinks: { type: Array, default: () => [] },
@@ -268,7 +268,7 @@ const sendable = computed(() => submitError.value ? props.direct && verification
                     <span :aria-current="!reviewed ? 'step' : undefined">1. {{ t('Choose content') }}</span>
                     <span :aria-current="reviewed ? 'step' : undefined">2. {{ t('Review request') }}</span>
                 </div>
-                <p class="mx-hint">{{ direct ? t('Shared media library') : 'Seerr' }}</p>
+                <p class="mx-hint">{{ direct ? destinationName || t('Shared media library') : 'Seerr' }}</p>
                 <p v-if="!direct">
                     <strong>{{ t('Uses 1 request') }}</strong><template v-if="remaining !== null"> · {{ t(':count remaining this week', { count: remaining }) }}</template>
                     <template v-if="title.type === 'tv'">. {{ t('Sends the whole series to Seerr.') }}</template>
