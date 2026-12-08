@@ -237,4 +237,34 @@ class AdminWorkflowsTest extends TestCase
         $this->assertTrue($allowed['action.sync_server']);
         $this->assertFalse($theirs->fresh()->enabled);
     }
+
+    public function test_control_center_counts_real_runs_and_separates_older_open_runs(): void
+    {
+        $workflow = $this->workflow($this->valid());
+        $make = fn (string $key, string $status, bool $dry = false) => WorkflowRun::create([
+            'workflow_id' => $workflow->id, 'workflow_version_id' => $workflow->active_version_id,
+            'status' => $status, 'trigger' => 'manual', 'idempotency_key' => $key, 'dry_run' => $dry,
+            'resume_at' => $status === WorkflowRun::WAITING ? now()->addHour() : null,
+        ]);
+        $failed = $make('real-failed', WorkflowRun::FAILED);
+        $make('test-failed', WorkflowRun::FAILED, true);
+        $make('test-approval', WorkflowRun::AWAITING_APPROVAL, true);
+        $make('test-waiting', WorkflowRun::WAITING, true);
+        $approval = $make('real-approval', WorkflowRun::AWAITING_APPROVAL);
+        $approval->forceFill(['created_at' => now()->subMinute()])->save();
+        $old = $make('real-waiting', WorkflowRun::WAITING);
+        $old->forceFill(['created_at' => now()->subDays(10)])->save();
+        $page = $this->as($this->admin)->studio('/admin/workflows?status=failed', 'AdminAutomation')
+            ->assertJsonPath('props.stats.runs', 2)
+            ->assertJsonPath('props.stats.failed', 1)
+            ->assertJsonPath('props.stats.approvals', 1)
+            ->assertJsonPath('props.stats.waiting', 1)
+            ->assertJsonPath('props.stats.open.waiting', 1)
+            ->assertJsonPath('props.stats.open.awaiting_approval', 1)
+            ->assertJsonPath('props.workflows.0.failed', 1)
+            ->assertJsonPath('props.workflows.0.lastRunAt', $failed->created_at->toIso8601String())
+            ->assertJsonCount(1, 'props.runs.data')
+            ->assertJsonCount(1, 'props.upcoming');
+        $this->assertSame(WorkflowRun::WAITING, $old->fresh()->status);
+    }
 }
