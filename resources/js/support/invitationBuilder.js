@@ -63,3 +63,17 @@ export function errorStep(errors) {
     if (fields.some(field => ['greeting', 'send_to', 'send_discord'].includes(field))) return 2;
     return 3;
 }
+
+
+// A duplicate is only an editable draft; the source is never changed.
+export function copyTemplateDraft(template) {
+    if (!template.ready || !template.defaults) return null;
+    return {
+        ...JSON.parse(JSON.stringify(template.defaults)),
+        label: String(template.name).slice(0, 115) + ' copy',
+        template: true,
+        expires_at: null,
+        send_to: '',
+        send_discord: '',
+    };
+}

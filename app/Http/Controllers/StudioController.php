@@ -19,6 +19,7 @@ use App\Services\AccessManager;
 use App\Services\Audit;
 use App\Services\InvitationMaker;
 use App\Services\InvitationProgress;
+use App\Services\InvitationTemplateCatalog;
 use App\Services\LibrarySearch;
 use App\Services\MemberDashboard;
 use App\Services\MemberHistory;
@@ -295,6 +296,9 @@ class StudioController
                 ->orWhereHas('accounts.user', fn ($users) => $users->where('name', 'like', '%'.$search.'%')));
         }
 
+        $templates = Invitation::query()->where('is_template', true)->with('mediaServers.libraries')->orderBy('label')->get()
+            ->map(InvitationTemplateCatalog::inspect(...));
+
         return Inertia::render('Invitations', StudioLayout::for($admin, 'invitations') + [
             'search' => $search,
             'status' => $status,
@@ -309,8 +313,8 @@ class StudioController
             'invitations' => $invitations->paginate(15)->withQueryString()->through($this->invitationRow(...)),
             'requestsEnabled' => app(MediaRequests::class)->configured(),
             'bulkUrl' => route('filament.admin.studio.invitations.bulk'),
-            'templates' => Invitation::query()->where('is_template', true)->whereHas('mediaServers')->with('mediaServers.libraries')->orderBy('label')->get()
-                ->map($this->invitationTemplate(...)),
+            'templates' => $templates,
+            'templateTotals' => ['ready' => $templates->where('ready', true)->count(), 'attention' => $templates->where('ready', false)->count()],
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'createUrl' => route('filament.admin.studio.invitations.store'),
             'groups' => MemberGroup::orderBy('name')->get(['id', 'name']),
@@ -324,26 +328,6 @@ class StudioController
                 'libraries' => $server->libraries->map(fn ($library) => ['id' => $library->id, 'name' => $library->name]),
             ]),
         ]);
-    }
-
-    private function invitationTemplate(Invitation $template): array
-    {
-        $servers = [];
-        $available = true;
-        foreach ($template->mediaServers as $server) {
-            $restricted = $template->libraryIdsFor($server);
-            $libraries = $restricted === null ? [] : $server->libraries->whereIn('external_id', $restricted)->pluck('id')->all();
-            if (! $server->is_enabled || ($restricted !== null && count($libraries) !== count($restricted))) {
-                $available = false;
-            }
-            $servers[] = ['id' => $server->id, 'libraries' => $libraries];
-        }
-
-        return [
-            'id' => $template->id, 'name' => $template->label ?: __('Template #:id', ['id' => $template->id]),
-            'defaults' => $available ? $template->only(['max_uses', 'access_days', 'max_streams', 'seerr_access', 'request_limit',
-                'greeting', 'member_group_id', 'wizard_bundle_id']) + ['servers' => $servers] : null,
-        ];
     }
 
     private function invitationRow(Invitation $invite): array
@@ -471,6 +455,9 @@ class StudioController
         $emails = array_values(array_unique(preg_split('/[\s,;]+/', mb_strtolower(trim($data['emails'])), -1, PREG_SPLIT_NO_EMPTY) ?: []));
         validator(['email' => $emails], ['email' => ['required', 'array', 'min:1', 'max:25'], 'email.*' => ['required', 'email:rfc', 'max:190']])->validate();
         $template = Invitation::query()->where('is_template', true)->findOrFail($data['template_id']);
+        if (! InvitationTemplateCatalog::inspect($template)['ready']) {
+            throw ValidationException::withMessages(['template_id' => __('Repair the template servers and libraries before creating invitations.')]);
+        }
         [$settings, $pivot] = $maker->setupOf($template);
         if (filled($data['greeting'] ?? null)) {
             $settings['greeting'] = $data['greeting'];

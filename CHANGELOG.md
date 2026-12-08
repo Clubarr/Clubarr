@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Invitation Templates V2 with dedicated template library, readiness warnings, access summary, quick reuse, duplicate draft and bulk actions. Prevent admin direct/bulk creation from templates with missing libraries, disabled or absent servers.
+
 - Add Invitation Builder V2: quick creation from saved templates, four-step guided setup, link and member access presets, restricted-library validation, explicit recipient draft and complete access review. Preserve existing create endpoint, link sharing and redemption.
 
 - Refresh admin Invitations with a responsive Control Center, separate approval/activation/stalled filters, dedicated template/redeemed views, and compact recorded delivery, visit, redemption and server-account activity. Retain the existing builder, link actions and access rules.

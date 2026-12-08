@@ -2467,5 +2467,6 @@
     "Search catalogue for :title": "Søg i kataloget efter :title",
     "Search catalogue": "Søg i kataloget",
     "The request catalogue has changed. Reload the page and search for this title again.": "Anmodningskataloget er ændret. Genindlæs siden, og søg efter titlen igen.",
-    "Could not save your theme preference. Try again.": "Temaindstillingen kunne ikke gemmes. Prøv igen."
+    "Could not save your theme preference. Try again.": "Temaindstillingen kunne ikke gemmes. Prøv igen.",
+    "Repair the template servers and libraries before creating invitations.": "Ret skabelonens servere og biblioteker, før du opretter invitationer."
 }

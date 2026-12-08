@@ -40,14 +40,34 @@ Base ebcc936, branch feature/invitation-builder-v2. Owner requested next phase.
 - [x] Strip hidden template delivery, expiry and unavailable request values from
   submission. Preserve zero quota. Existing post-create copy/share/QR remains.
 - [x] Five JS regression cases authored first (including SSR preview).
-- [ ] CI and actual mobile/browser verification. Local full RED/GREEN unavailable.
+- [x] PR #47 CI #416 passed 6/6; merged 99160e2.
+- [ ] Actual mobile/browser verification. Local full RED/GREEN unavailable.
 - No changes to provisioning, redemption, API, database or dependencies.
   Template design customization, actual member UI and template management
   remain subsequent phases.
 
+## 3. Invitation Templates V2
+
+Base 99160e2, branch feature/invitation-templates-v2. Owner requested next phase.
+
+- [x] Dedicated paginated template library cards, server/library scope, limits,
+  group/onboarding, ready/attention totals. Include templates without servers.
+- [x] Shared InvitationTemplateCatalog readiness based on stored configuration.
+  Missing assigned libraries, disabled servers or no servers prevent admin
+  direct reuse and bulk creation; existing builder also uses ready defaults.
+  No live provider probe. Existing direct reuse and bulk single-use semantics
+  unchanged when ready. Repair uses existing detail editor.
+- [x] Create invitation, duplicate as editable draft (no source mutation),
+  or bulk create from ready cards. No saved changes until explicit submission.
+- [x] Three PHP feature cases and three JS cases (including card render) authored
+  first. CI and mobile/browser verification pending; local full RED/GREEN unavailable.
+- No migration, dependency or new permissions. Member, public API, automation,
+  waitlist and applications template paths are unchanged and must be reviewed in
+  phase 5. Existing redeemed members and generated invitations are not modified.
+  No template inheritance or retrospective updates.
+
 ## Next slices
 
-3. Invitation Templates V2: discoverability, reuse and configuration.
 4. Join & Onboarding V2: recipient UX, mobile, translations, provider-specific
    next steps. Never expose invitation or provider secrets.
 5. Invitation Engine: recovery, safe automation, idempotency, failure review.

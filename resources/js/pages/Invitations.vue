@@ -6,13 +6,14 @@ import AppShell from '../components/AppShell.vue';
 import InvitationShare from '../components/InvitationShare.vue';
 import InvitationJourney from '../components/admin/InvitationJourney.vue';
 import InvitationPreview from '../components/admin/InvitationPreview.vue';
-import { accessError, rulesError, builderPayload, templateKind, errorStep } from '../support/invitationBuilder.js';
+import InvitationTemplateCard from '../components/admin/InvitationTemplateCard.vue';
+import { accessError, rulesError, builderPayload, templateKind, errorStep, copyTemplateDraft } from '../support/invitationBuilder.js';
 import PageHeader from '../components/admin/PageHeader.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, search: String, status: String,
     invitations: Object, createUrl: String, mediaServers: Array, requestsEnabled: Boolean, bulkUrl: String, templates: Array,
-    mailEnabled: Boolean, groups: Array, wizards: Array, discordEnabled: Boolean, defaultExpiry: String, expiryPresets: Object, timeZone: String, totals: Object });
+    mailEnabled: Boolean, groups: Array, wizards: Array, discordEnabled: Boolean, defaultExpiry: String, expiryPresets: Object, timeZone: String, totals: Object, templateTotals: Object });
 const page = usePage();
 const createdLink = computed(() => page.flash.createdLink);
 const notice = computed(() => page.flash.notice);
@@ -49,7 +50,9 @@ const stateTones = { Available: 'ok', Template: 'info', 'Awaiting approval': 'wa
 const form = useForm({ label: '', servers: [], expires_at: props.defaultExpiry, member_group_id: '', wizard_bundle_id: '', send_to: '', send_discord: '', max_uses: 1, access_days: null, seerr_access: false, request_limit: null, template: false, greeting: '', max_streams: null });
 const bulk = useForm({ template_id: null, emails: '', expires: 14, greeting: '' });
 const selectedServers = computed(() => new Map(form.servers.map(server => [server.id, server])));
-const usableTemplates = computed(() => props.templates.filter(template => template.defaults));
+const usableTemplates = computed(() => props.templates.filter(template => template.ready && template.defaults));
+const templatesById = computed(() => new Map(props.templates.map(template => [template.id, template])));
+const visibleTemplates = computed(() => props.invitations.data.map(row => templatesById.value.get(row.id)).filter(Boolean));
 
 function selectServer(id, checked) {
     if (checked) {
@@ -134,7 +137,13 @@ function submitBulk() {
     bulk.post(props.bulkUrl, { onSuccess: () => { bulk.reset(); bulkEditor.value.close(); } });
 }
 
-function openEditor(templateId = null) {
+function openBulk(templateId = null) {
+    bulk.resetAndClearErrors();
+    bulk.template_id = templateId;
+    bulkEditor.value.showModal();
+}
+
+function openEditor(templateId = null, duplicate = false) {
     form.resetAndClearErrors();
     sourceTemplate.value = '';
     restricted.value = {};
@@ -145,13 +154,24 @@ function openEditor(templateId = null) {
     if (templateId !== null) {
         sourceTemplate.value = templateId;
         loadTemplate();
+        if (duplicate) {
+            const template = templatesById.value.get(templateId);
+            const draft = template ? copyTemplateDraft(template) : null;
+            if (!draft) return;
+            chooseKind('template');
+            Object.assign(form, draft);
+            restricted.value = Object.fromEntries(form.servers.map(server => [server.id, server.libraries.length > 0]));
+            unlimited.value = form.max_uses === null;
+        }
     }
     editor.value.showModal();
 }
 
 function chooseKind(value) {
+    const wasTemplate = form.template;
     kind.value = value;
     form.template = value === 'template';
+    if (wasTemplate && !form.template) { expiry.value = '7'; form.expires_at = props.defaultExpiry; }
     if (form.template) { form.send_to = ''; form.send_discord = ''; sourceTemplate.value = ''; }
     unlimited.value = false;
     form.max_uses = value === 'shared' ? 10 : 1;
@@ -193,7 +213,7 @@ function loadTemplate() {
     <AppShell title="Invitations" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-invitation-center">
         <PageHeader eyebrow="Admissions" title="Invitation Control Center" description="Manage invitations, access and joining progress.">
-                <button v-if="bulkUrl && usableTemplates.length" class="button secondary" type="button" @click="bulkEditor.showModal()">Bulk invitations</button>
+                <button v-if="bulkUrl && usableTemplates.length" class="button secondary" type="button" @click="openBulk()">Bulk invitations</button>
                 <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="openEditor()"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
         </PageHeader>
         <nav class="cx-invite-tabs cx-actions" aria-label="Invitation sections">
@@ -205,13 +225,19 @@ function loadTemplate() {
             <div><strong>Quick create</strong><p class="cx-hint">Start with a saved template and review its access rules.</p></div>
             <div class="cx-actions"><button v-for="item in usableTemplates.slice(0, 4)" :key="item.id" type="button" class="cx-btn" @click="openEditor(item.id)"><Plus :size="14" aria-hidden="true" />{{ item.name }}</button></div>
         </section>
-        <nav class="invitation-views cx-stats" aria-label="Invitation summaries">
+        <nav v-if="status !== 'templates'" class="invitation-views cx-stats" aria-label="Invitation summaries">
             <button v-for="view in views" :key="view.id" class="cx-stat invitation-view" :class="['is-' + view.tone, { 'active-view': status === view.id }]"
                 type="button" :aria-pressed="status === view.id" @click="showView(status === view.id ? '' : view.id)">
                 <span class="cx-stat-label">{{ view.label }}</span><strong class="cx-stat-value">{{ totals[view.id] }}</strong>
             </button>
         </nav>
-        <details class="cx-invite-explainer"><summary>About invitation status</summary><p class="cx-hint">Totals count invitations, not people. A shared link can be available while members are still joining. Visits and account joins are recorded observations; older invitations may have no history. Active and pending accounts count current server accounts, not unique members.</p></details>
+        <details v-if="status !== 'templates'" class="cx-invite-explainer"><summary>About invitation status</summary><p class="cx-hint">Totals count invitations, not people. A shared link can be available while members are still joining. Visits and account joins are recorded observations; older invitations may have no history. Active and pending accounts count current server accounts, not unique members.</p></details>
+        <section v-if="status === 'templates'" class="cx-template-summary" aria-label="Template library summary">
+            <div><span class="cx-hint">Template library</span><strong>{{ totals.templates }} saved</strong></div>
+            <div><span class="cx-hint">Ready to use</span><strong>{{ templateTotals.ready }}</strong></div>
+            <div><span class="cx-hint">Needs attention</span><strong>{{ templateTotals.attention }}</strong></div>
+            <p class="cx-hint">Readiness reflects stored server and library configuration, not a live connection test. Changes affect future invitations only; bulk invitations always create single-use links.</p>
+        </section>
         <section v-if="createdLink" ref="sharePanel" class="surface section" tabindex="-1" aria-label="Share invitation">
             <InvitationShare :link="createdLink" />
         </section>
@@ -229,7 +255,7 @@ function loadTemplate() {
         <section class="surface section">
             <form class="search inline" @submit.prevent="search">
                 <label class="sr-only" for="search">Search invitations</label>
-                <input id="search" v-model="searchTerm" type="search" maxlength="100" placeholder="Invitation, recipient or server">
+                <input id="search" v-model="searchTerm" type="search" maxlength="100" :placeholder="status === 'templates' ? 'Template name or server' : 'Invitation, recipient or server'">
                 <label class="sr-only" for="status">Invitation status</label>
                 <select id="status" v-model="status" class="status-filter" @change="search">
                     <option value="">All invitations</option><option value="open">Available</option>
@@ -239,8 +265,11 @@ function loadTemplate() {
                 </select>
                 <button class="button secondary"><Search :size="16" /> Search</button>
             </form>
-            <div class="cx-invite-results"><p class="cx-hint" role="status">{{ invitations.total }} {{ status === 'templates' ? 'templates' : 'invitations' }} found</p><button v-if="status || searchTerm" class="cx-btn is-ghost" type="button" @click="searchTerm = ''; showView('')">Clear filters</button></div>
-            <div v-if="invitations.data.length" class="invitation-grid">
+            <div class="cx-invite-results"><p class="cx-hint" role="status">{{ invitations.total }} {{ status === 'templates' ? 'templates' : 'invitations' }} found</p><button v-if="status || searchTerm" class="cx-btn is-ghost" type="button" @click="searchTerm = ''; showView(status === 'templates' ? 'templates' : '')">Clear filters</button></div>
+            <div v-if="status === 'templates' && visibleTemplates.length" class="invitation-grid">
+                <InvitationTemplateCard v-for="item in visibleTemplates" :key="item.id" :template="item" :can-create="Boolean(createUrl)" :can-bulk="Boolean(bulkUrl)" :requests-enabled="requestsEnabled" :groups="groups" :wizards="wizards" @use="openEditor" @duplicate="id => openEditor(id, true)" @bulk="openBulk" />
+            </div>
+            <div v-else-if="status !== 'templates' && invitations.data.length" class="invitation-grid">
                 <article v-for="invite in invitations.data" :key="invite.id" class="invitation-card">
                     <div class="card-heading">
                         <Link class="text-link invitation-name" :href="invite.edit">{{ invite.name }}</Link>
@@ -277,7 +306,7 @@ function loadTemplate() {
                     </div>
                 </article>
             </div>
-            <p v-else class="muted">No invitations found.</p>
+            <p v-else class="muted">{{ status === 'templates' ? 'No templates found.' : 'No invitations found.' }}</p>
             <nav v-if="invitations.last_page > 1" class="pagination" aria-label="Invitation pages">
                 <Link v-if="invitations.prev_page_url" class="icon-button" :href="invitations.prev_page_url" aria-label="Previous page"><ChevronLeft :size="20" /></Link>
                 <span>Page {{ invitations.current_page }} of {{ invitations.last_page }}</span>
@@ -501,4 +530,8 @@ function loadTemplate() {
     .cx-invite-builder .dialog-actions .button { min-height: 2.75rem; }
     .cx-invite-builder .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.cx-template-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.cx-template-summary > div { min-width: 0; display: grid; gap: .3rem; padding: .75rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); background: var(--cx-surface); overflow-wrap: anywhere; }
+.cx-template-summary strong { font-size: 1.15rem; }
+.cx-template-summary > p { grid-column: 1 / -1; }
 </style>

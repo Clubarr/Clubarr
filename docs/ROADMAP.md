@@ -147,7 +147,7 @@ One consistent way to talk to the outside world.
 
 ## Invitation Engine V2 — in progress
 
-[Plan and progress](plans/invitation-engine-v2.md). Six owner-approved direction slices, Control Center merged (#46, CI #412 6/6); Invitation Builder V2 in progress. Preserve invitation redemption, server provisioning and existing permissions.
+[Plan and progress](plans/invitation-engine-v2.md). Six owner-approved direction slices, Control Center merged (#46, CI #412 6/6); Invitation Builder V2 merged (#47, CI #416 6/6); Invitation Templates V2 in progress. Preserve invitation redemption, server provisioning and existing permissions.
 
 ## 10. Production Release
 
