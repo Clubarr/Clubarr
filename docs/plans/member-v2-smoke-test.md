@@ -47,3 +47,7 @@ Required CI: PHP 8.3 and 8.4, Pint/JS/Vue checks as configured, Larastan, Postgr
 - [ ] Address outstanding practical integration and concurrency checks before stable promotion.
 
 Known limitations: direct library edits and individual removal share the account reconciliation lock, not a universal lock across all mutations; optional revision is backwards compatible and older clients without one are not protected against stale edits. Concurrent linking and remote partial-success recovery remain unverified. Linking existing accounts does not copy media, passwords, library assignments or watch history. No beta is published by this checklist.
+
+## Reported mobile regression
+
+- iPhone screenshot on beta 44 confirms the member directory's narrow table layout is unusable. Responsive card fix implemented; actual device retest pending. Check long identity strings, request state and quota, select-all, admin exclusion, pagination and manage links on phone/tablet and desktop.
