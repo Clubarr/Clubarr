@@ -32,7 +32,17 @@ Base 41aa028, branch feature/media-server-dashboard-v2. Owner requested merge an
 - Reuse Control Center row and cached observation policy. Overview, users (counts only), libraries (first 100 stored), activity (aggregate only), health and settings link. Full user/library actions deferred to phases 4/5.
 - Provider capabilities describe the driver contract, not remote privileges. Playback decisions from matching fresh cached sessions only; unknown stays unknown, mismatched totals suppress breakdown. Requires statistics.live; health history requires system.view; request settings link requires integrations.manage. No raw session data, keys, URLs or provider errors in dashboard.
 - Existing ServerCheck uptime and hourly SQL helper, 24 UTC buckets with gaps, latest ten failed-check times. No new collector, remote probe, dependency or migration.
-- Two feature and three SSR tests authored first; CI and live/mobile verification pending; full local RED/GREEN unavailable.
+- Two feature and three SSR tests authored first; PR #53 CI #462 6/6, merged da16a76. Live/mobile verification pending; full local RED/GREEN unavailable.
 - Next: phase 3 Connection Wizard. Existing server tools/connection form remain the working actions; no hardware telemetry, no new destructive operations.
 
-- CI #458: 733 PHP tests passed, but Larastan flagged redundant array_values and existing integration health load harness retained 118/120 observations. Correct redundant call; bounded retry of shared health index lock acquisition (three one-second attempts with jitter), regression coverage; original logs do not establish the exact drop cause. Strict load gate unchanged; new CI pending.
+- CI #458: 733 PHP tests passed, but Larastan flagged redundant array_values and existing integration health load harness retained 118/120 observations. Correct redundant call; bounded retry of shared health index lock acquisition (three one-second attempts with jitter), regression coverage; original logs do not establish the exact drop cause. Strict load gate unchanged; CI #462 passed.
+
+## Phase 3 — Connection Wizard V2
+
+Base da16a76; branch feature/media-server-connection-wizard-v2.
+
+- New connections use four steps: Provider, Connection, Test connection, Review & access. All four provider cards with credential guidance, stable internal address, existing Plex sign-in/discovery and manual token flow. Plex return with pending/completed sign-in resumes Connection.
+- Test uses existing probe endpoint (includes library count, version); success belongs to a draft revision. Changes to provider/name/address/key/Plex identity invalidate the result, including late asynchronous responses. Test before review/save; server still independently validates and checks on save. No test receipt or token persisted in the browser or a new backend store. Test success is not a permission grant or public reachability check.
+- Review member address (non-Plex), capacity and invitation enablement; no credential value displayed. Existing edit remains direct and existing tools/removal routes unchanged. Clear credentials/address when switching provider; new Plex public URL omitted. Existing public URL backend validation unchanged; wizard performs additional client-side URL safety guidance only.
+- Connection-test success response private/no-store; request-settings link permission gated. No new endpoints, migrations or dependencies. Existing Plex sign-in remains time-limited and server-side; stale sessions can still fail save and require reauthentication.
+- Five JS tests authored first. CI and real provider/mobile/keyboard validation outstanding; full local suite unavailable. Next: User Management V2.

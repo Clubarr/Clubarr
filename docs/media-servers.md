@@ -1,7 +1,11 @@
 # Media servers
 
 Add servers under Admin → Media servers. Clubarr checks the address and key
-before saving, and reads the libraries. **Clubarr never changes a server's
+before saving, and reads the libraries. For new servers, choose a provider,
+enter its connection details, run the connection test, then review member
+address, capacity and invitation settings. A changed connection must be
+retested; saving still validates the connection independently. Existing
+servers retain direct editing and server tools. **Clubarr never changes a server's
 administrators.**
 
 | | Key | How a member gets access | Pause | New password |

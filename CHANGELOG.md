@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a four-step Media Server Connection Wizard with provider-specific setup, existing Plex discovery and sign-in, draft-bound connection preview, member address and capacity review; retain independent save validation and direct existing-server editing.
+
 - Retry transient integration health index lock contention within a bounded three-attempt budget; retain best-effort observation recording and the strict concurrent load test.
 
 - Add an individual Media Server Dashboard V2 with overview, account counts, stored libraries, permission-gated playback breakdown and health history, capability descriptions and direct links to existing settings and sync tools.

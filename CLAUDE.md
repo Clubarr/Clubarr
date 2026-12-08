@@ -14,6 +14,8 @@
 
 ## Shared development handoff
 
+- Media Server Engine V2 phase 3: new-server four-step wizard, provider cards and credential guidance for Plex/Jellyfin/Emby/Silo, Plex resume/discovery, revision-bound connection preview invalidated on draft/auth change, review with masked credential/capacity/member URL; final save still independently validated. Existing edit/tools preserved; private no-store probe success and permission-gated requests link. Five JS tests; CI/live/mobile verification pending. Phase 2 merged (#53 CI #462 6/6 incl load). See docs/plans/media-server-engine-v2.md. Next users.
+
 - Phase 2 CI #458: 733 PHP tests passed, Larastan flagged redundant array_values; concurrent integration health harness missed 2/120 observations. Remove redundant call and retry transient shared-index lock acquisition up to three one-second attempts with small jitter; best-effort behavior and strict 120/120 gate unchanged. Added focused lock-timeout regression case. Lock timeout is a plausible cause, not proven by original logs; fresh CI required. No remote request retry or cache write replay intended.
 
 - Media Server Engine V2 phase 2: per-server dashboard route and card Manage link, shared overview row/observation policy, user counts and first 100 stored libraries, driver capabilities, fresh playback decision aggregates (statistics.live), 24-hour latency and existing uptime (system.view), existing settings/tools links. No remote calls or credential/session disclosure. Phase 1 merged (#52 CI #452 6/6); two feature + three SSR cases, CI/mobile verification pending. See docs/plans/media-server-engine-v2.md. Next connection wizard.
