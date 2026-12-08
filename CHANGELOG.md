@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add automation nodes for approved member request quota overrides, saved quota conditions and local request status conditions, with existing permission and dry-run safeguards.
+
 - Add eight existing audit-event triggers for invitations, membership extensions, requests and media server synchronization, grouped event selection and safer malformed-trigger validation.
 
 - Improve the visual workflow editor with graph undo/redo, automatic arrangement, step navigation, palette type filters and race-safe server validation feedback.
