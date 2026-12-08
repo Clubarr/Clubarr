@@ -8,11 +8,12 @@ import { CATEGORY_LABELS, iconFor, KIND_LABELS } from './nodeKinds.js';
 const props = defineProps({ catalogue: Array, triggerTaken: Boolean, full: Boolean });
 const emit = defineEmits(['add']);
 const term = ref('');
+const kindFilter = ref('all');
 
 const groups = computed(() => {
     const needle = term.value.trim().toLowerCase();
     const match = entry => !needle || `${t(entry.label)} ${t(entry.description)}`.toLowerCase().includes(needle);
-    return KINDS.map(kind => {
+    return KINDS.filter(kind => kindFilter.value === 'all' || kind === kindFilter.value).map(kind => {
         const entries = props.catalogue.filter(entry => entry.kind === kind && match(entry));
         const categories = [...new Set(entries.map(entry => entry.category))];
         return { kind, sections: categories.map(category => ({ category, entries: entries.filter(entry => entry.category === category) })) };
@@ -35,6 +36,12 @@ function start(event, entry) {
     <div class="wb-palette">
         <label class="wb-search"><Search :size="15" aria-hidden="true" /><span class="sr-only">{{ t('Search steps') }}</span>
             <input v-model="term" type="search" :placeholder="t('Search steps')"></label>
+        <label class="wb-kind-filter"><span>{{ t('Step type') }}</span>
+            <select v-model="kindFilter">
+                <option value="all">{{ t('All step types') }}</option>
+                <option v-for="kind in KINDS" :key="kind" :value="kind">{{ t(KIND_LABELS[kind]) }}</option>
+            </select>
+        </label>
         <p class="cx-hint">{{ t('Drag a step onto the canvas, or press Add to put it below the selected step.') }}</p>
         <p v-if="!groups.length" class="cx-hint" role="status">{{ t('No step matches that search.') }}</p>
         <section v-for="group in groups" :key="group.kind" class="wb-group">
@@ -58,6 +65,8 @@ function start(event, entry) {
 </template>
 
 <style>
+.wb-kind-filter { display: grid; gap: .3rem; font-size: .8rem; color: var(--cx-muted); }
+.wb-kind-filter select { min-height: 44px; width: 100%; }
 .wb-palette { display: grid; gap: .6rem; align-content: start; }
 .wb-search { display: flex; align-items: center; gap: .5rem; padding: 0 .7rem; border: 1px solid var(--cx-line-strong); border-radius: var(--cx-radius-sm); background: var(--cx-surface); min-height: 2.75rem; }
 .wb-search input { border: 0; background: transparent; flex: 1; min-width: 0; outline-offset: 6px; color: var(--cx-text); font: inherit; }
