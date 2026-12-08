@@ -7,6 +7,10 @@
         use App\Services\Backdrop;
         use App\Services\Theme;
         $look = Theme::pageColors();
+        $account = auth()->user();
+        $accountTheme = $account instanceof \App\Models\User && $account->disabled_at === null
+            ? ['admin' => $account->themePreference('admin'), 'member' => $account->themePreference('member')]
+            : null;
         $public = request()->routeIs('filament.*.auth.login', 'filament.*.auth.password-reset.*', 'filament.app.setup', 'filament.app.apply', 'filament.app.waitlist', 'filament.app.waitlist.restore', 'filament.app.claim', 'filament.app.ticket.guest', 'filament.app.join');
         $font = Theme::font();
         $fontFamily = strtolower(str_replace(' ', '-', $font));
@@ -55,7 +59,7 @@
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/clubarr-share.js') }}" defer></script>
     <script nonce="{{ Vite::cspNonce() }}">
         (function () {
-            var account = @json(auth()->user() instanceof \App\Models\User && auth()->user()->disabled_at === null ? ['admin' => auth()->user()->themePreference('admin'), 'member' => auth()->user()->themePreference('member')] : null);
+            var account = @json($accountTheme);
             var system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
             function mode(scope, key) {
                 var saved = account && account[scope];

@@ -38,7 +38,10 @@ class ThemePreferencesTest extends TestCase
         $version = app(HandleInertiaRequests::class)->version(Request::create('/profile'));
         $this->get('/profile', ['X-Inertia' => 'true', 'X-Inertia-Version' => $version ?? ''])->assertOk()
             ->assertJsonPath('props.themePreferences.member', 'dark')
-            ->assertJsonPath('props.themePreferences.admin', null);
+            ->assertJsonPath('props.themePreferences.admin', null)
+            ->assertJsonPath('props.themePreferences.saveUrl', '/profile/theme');
+
+        $this->get('/profile')->assertOk()->assertSee('var account = {"admin":null,"member":"dark"}', false);
     }
 
     public function test_admin_preferences_are_independent_from_member_preferences(): void
@@ -59,6 +62,7 @@ class ThemePreferencesTest extends TestCase
         $this->actingAs($this->member)->postJson('/profile/theme', ['scope' => 'admin', 'mode' => 'dark'])->assertForbidden();
         $this->postJson('/profile/theme', ['scope' => 'member', 'mode' => 'purple'])->assertUnprocessable();
         $this->postJson('/profile/theme', ['scope' => 'public', 'mode' => 'dark'])->assertUnprocessable();
+        $this->postJson('/profile/theme', ['scope' => 'member', 'mode' => ['dark']])->assertUnprocessable();
         $this->assertNull($this->member->fresh()->themePreference('member'));
         $this->member->forceFill(['disabled_at' => now()])->save();
         $this->actingAs($this->member)->postJson('/profile/theme', ['scope' => 'member', 'mode' => 'dark'])->assertForbidden();

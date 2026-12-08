@@ -154,7 +154,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                     <Search :size="16" aria-hidden="true" /><span>Search members, pages…</span><kbd class="cx-kbd">{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
                 </button>
                 <div class="cx-topbar-end">
-                    <button type="button" class="cx-icon-btn" :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'"  :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
+                    <button type="button" class="cx-icon-btn" :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
                         <component :is="theme === 'dark' ? Sun : Moon" :size="18" />
                     </button>
                     <small v-if="themeFailed" role="alert">Could not save your theme preference. Try again.</small>

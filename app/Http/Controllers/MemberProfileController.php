@@ -148,14 +148,14 @@ final class MemberProfileController
         return back()->with('profileNotice', __('Notification settings saved.'));
     }
 
-    /** The member's own language, or back to the site's (empty). */
+    /** Save only the authenticated account's selected display mode. */
     public function theme(Request $request): RedirectResponse
     {
         /** @var User $member */
         $member = $request->user();
         $data = $request->validate([
-            'scope' => ['required', Rule::in(['member', 'admin'])],
-            'mode' => ['required', Rule::in(['light', 'dark'])],
+            'scope' => ['required', 'string', Rule::in(['member', 'admin'])],
+            'mode' => ['required', 'string', Rule::in(['light', 'dark'])],
         ]);
         abort_if($data['scope'] === 'admin' && ! $member->is_admin, 403);
         $field = $data['scope'] === 'admin' ? 'admin_theme' : 'member_theme';
@@ -164,6 +164,7 @@ final class MemberProfileController
         return back();
     }
 
+    /** The member's own language, or back to the site's (empty). */
     public function locale(Request $request): RedirectResponse
     {
         /** @var User $member */
