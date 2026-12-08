@@ -2,6 +2,7 @@
 
 namespace App\Services\Jobs;
 
+use App\Analytics\Sql;
 use App\Jobs\QueueNames;
 use App\Services\Audit;
 use App\Services\Health\Heartbeats;
@@ -33,16 +34,18 @@ final class JobManager
     {
         $now = now()->getTimestamp();
         $rows = [];
+        $counts = $this->database() ? QueueCounts::current($now) : [];
+        $failed = QueueCounts::failed();
         foreach (QueueNames::all() as $queue) {
-            $jobs = $this->database() ? DB::table('jobs')->where('queue', $queue) : null;
-            $oldest = $jobs ? (clone $jobs)->whereNull('reserved_at')->where('available_at', '<=', $now)->min('available_at') : null;
+            $jobs = $counts[$queue] ?? null;
+            $oldest = $jobs['oldest'] ?? null;
             $rows[] = [
                 'name' => $queue,
-                'waiting' => $jobs ? (clone $jobs)->whereNull('reserved_at')->where('available_at', '<=', $now)->count() : null,
-                'delayed' => $jobs ? (clone $jobs)->whereNull('reserved_at')->where('available_at', '>', $now)->count() : null,
-                'running' => $jobs ? (clone $jobs)->whereNotNull('reserved_at')->count() : null,
+                'waiting' => $jobs['waiting'] ?? null,
+                'delayed' => $jobs['delayed'] ?? null,
+                'running' => $jobs['running'] ?? null,
                 'oldest_wait_seconds' => $oldest === null ? 0 : $now - (int) $oldest,
-                'failed' => DB::table('failed_jobs')->where('queue', $queue)->count(),
+                'failed' => $failed[$queue] ?? 0,
                 'worker' => $this->worker($queue),
             ];
         }
@@ -157,15 +160,17 @@ final class JobManager
     public function daily(int $days = 14): array
     {
         $first = now()->startOfDay()->subDays($days - 1);
-        $runs = DB::table('job_runs')->where('started_at', '>=', $first)->get(['status', 'started_at']);
+        $bucket = Sql::day('started_at');
+        $runs = DB::table('job_runs')->where('started_at', '>=', $first)
+            ->selectRaw("{$bucket} as day, status, count(*) as n")->groupBy('day', 'status')->get();
         $out = [];
         for ($i = 0; $i < $days; $i++) {
             $out[$first->copy()->addDays($i)->toDateString()] = ['done' => 0, 'failed' => 0];
         }
         foreach ($runs as $run) {
-            $day = Carbon::parse($run->started_at)->toDateString();
+            $day = (string) $run->day;
             if (isset($out[$day])) {
-                $out[$day][$run->status === 'failed' ? 'failed' : 'done']++;
+                $out[$day][$run->status === 'failed' ? 'failed' : 'done'] += (int) $run->n;
             }
         }
 

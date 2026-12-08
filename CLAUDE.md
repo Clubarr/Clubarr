@@ -17,6 +17,13 @@
 
 ## Shared development handoff
 
+- Performance PR #100 CI #1044: MariaDB, PostgreSQL, Larastan and Docker passed after the reserved-alias fix. PHP 8.3/8.4 now fail only Pint phpdoc_align in MediaAnalytics. Match the repository's existing two-space PHPDoc parameter alignment; no runtime changes. Exact new CI pending.
+
+- Performance PR #100 CI #1042 failed Pint on MediaAnalytics and MariaDB 11 on reserved SQL alias `delayed`; PostgreSQL, Larastan and Docker passed. Fix changes alias to `delayed_count` internally while keeping the public `delayed` field and one grouped query, and removes unary negation in the decision filter to resolve the reported style issue. Existing regression tests retained; exact fix CI pending.
+
+- Performance & Optimization first implementation on feature/performance-optimization: consolidated media/member aggregates and coverage, combined peak SQL, grouped queue/job counts and daily chart aggregation, coalesced navigation polling with timeout. Two PHP query-budget regressions and one JS test authored first; CI and practical benchmarks pending. No new migrations, dependencies, permissions, cache TTL or retention changes. See docs/plans/performance-optimization.md. Member Portal PR #99 merged 72644be0f06762f1b58fed82f43595da72322961 after CI #1037 6/6; System & Maintenance PR #98 merged after #1033 6/6; main/release verification pending. Beta 46 was published; proposed combined beta 47 not assumed published. No merge or release without exact green CI and owner approval.
+
+
 - Member Portal V3 initial integrated slices on feature/member-portal-v3 targeting combined beta 47: responsive hero/actual account counts, linked-account filters, request history/library shortcuts, membership access prominence, returned statistics title search, member session confirmations and missing-session validation, admin portal display toggles default-on with optional home deferred data suppressed. Four JS regressions and one PHP test authored first; CI and browser/admin save/provider checks pending. Existing permissions, provider capabilities and theme engine preserved; no migrations, dependencies or routes. Visibility settings are not authorization. See docs/plans/member-portal-v3.md. System & Maintenance PR #98 merged 62d5ab0b2962c37b807570ccdbf138eb5eee554b after CI #1033 6/6; main/release verification pending. Beta 46 was published and Docker workflow #53 successful. No merge or release without owner approval and exact green CI.
 
 
