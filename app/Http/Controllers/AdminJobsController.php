@@ -44,7 +44,7 @@ final class AdminJobsController
             'live' => $tab === 'current' ? $jobs->current($queue) : null,
             'failed' => $tab === 'failed' ? $jobs->failed($queue, $search, $page) + ['perPage' => 25] : null,
             'history' => $tab === 'history' ? $jobs->history($status, $queue, 100) : null,
-            'timings' => $tab === 'timings' ? $jobs->timings(7) : null,
+            'timings' => $tab === 'timings' ? $jobs->timings(7, $queue) : null,
             'daily' => $jobs->daily(14),
             'canRetry' => AdminRole::can($admin, Permission::JOBS),
         ]);

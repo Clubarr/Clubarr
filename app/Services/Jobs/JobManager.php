@@ -130,9 +130,10 @@ final class JobManager
      *
      * @return list<array<string, mixed>>
      */
-    public function timings(int $days = 7): array
+    public function timings(int $days = 7, ?string $queue = null): array
     {
         $runs = DB::table('job_runs')->where('started_at', '>=', now()->subDays($days))
+            ->when($queue !== null, fn ($q) => $q->where('queue', $queue))
             ->get(['name', 'queue', 'status', 'duration_ms', 'wait_ms']);
 
         return $runs->groupBy('name')->map(function ($rows, string $name) {
@@ -141,7 +142,7 @@ final class JobManager
 
             return [
                 'name' => $name,
-                'queue' => (string) $rows->first()->queue,
+                'queue' => $rows->pluck('queue')->unique()->count() === 1 ? (string) $rows->first()->queue : null,
                 'runs' => $rows->count(),
                 'failed' => $rows->where('status', 'failed')->count(),
                 'errors' => $rows->whereIn('status', ['error', 'failed'])->count(),

@@ -78,6 +78,8 @@ class JobsTest extends TestCase
         $timings = $this->studio('/admin/jobs?tab=timings', 'AdminJobs')->json('props.timings');
         $this->assertSame(2, $timings[0]['runs']);
         $this->assertSame(1, $timings[0]['failed']);
+        $bulk = $this->studio('/admin/jobs?tab=timings&queue=bulk', 'AdminJobs')->json('props.timings');
+        $this->assertSame([1, 1, 'bulk'], [$bulk[0]['runs'], $bulk[0]['failed'], $bulk[0]['queue']]);
         $history = $this->studio('/admin/jobs?tab=history&status=failed', 'AdminJobs')->json('props.history');
         $this->assertCount(1, $history);
 

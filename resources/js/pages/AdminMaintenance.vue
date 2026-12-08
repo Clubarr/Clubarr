@@ -11,11 +11,12 @@ const form = useForm({ media_server_id: '', ...props.defaults, note: '', tell: t
 const removal = useForm({});
 
 function plan() {
+    if (form.processing) return;
     form.post(props.createUrl, { preserveScroll: true, onSuccess: () => { form.reset(); editor.value.close(); } });
 }
 
 function remove(entry) {
-    if (window.confirm('Remove this maintenance window?')) removal.delete(entry.removeUrl, { preserveScroll: true });
+    if (!removal.processing && window.confirm('Remove this maintenance window?')) removal.delete(entry.removeUrl, { preserveScroll: true });
 }
 </script>
 

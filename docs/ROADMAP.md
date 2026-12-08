@@ -185,6 +185,10 @@ One consistent way to talk to the outside world.
 
 [Plan and progress](plans/plugin-marketplace-v2.md). Initial Control Center, catalogue, installer, settings, theme, SDK documentation, trust/recovery safeguards and verification slices. SDK 1 retained; no new hooks or manual rollback UI. Security PR #96 merged with CI #1025 6/6; main and release verification pending.
 
+## System & Maintenance V2 — initial implementation, CI pending
+
+[Plan and progress](plans/system-maintenance-v2.md). Target beta 47. Initial system overview, queue monitoring, backup preview safeguards, cached update status, limited diagnostic export, existing storage figures and recovery safeguards. Practical restore, browser, provider and scale testing pending. Beta 46 was published with PRs #86–97; main CI #1030 and Docker image #53 succeeded.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.

@@ -64,6 +64,19 @@ class SystemHealthTest extends TestCase
         $this->assertNotSame('fail', $snapshot['status']);
     }
 
+    public function test_delayed_jobs_are_not_counted_as_waiting(): void
+    {
+        $this->everythingRuns();
+        $now = now()->getTimestamp();
+        DB::table('jobs')->insert([
+            ['queue' => QueueNames::DEFAULT, 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => $now - 30, 'created_at' => $now - 30],
+            ['queue' => QueueNames::DEFAULT, 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => $now + 3600, 'created_at' => $now],
+        ]);
+        $queue = app(SystemHealth::class)->snapshot()['components']['queue'];
+        $this->assertSame(1, $queue['pending'][QueueNames::DEFAULT]);
+        $this->assertSame(1, $queue['delayed'][QueueNames::DEFAULT]);
+    }
+
     public function test_a_stopped_worker_or_scheduler_fails_and_failed_jobs_warn(): void
     {
         event(new Looping('database', QueueNames::CRITICAL.','.QueueNames::DEFAULT)); // the bulk worker never beats
