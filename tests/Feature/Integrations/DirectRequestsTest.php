@@ -281,6 +281,7 @@ class DirectRequestsTest extends TestCase
         $this->actingAs($member)->getJson($receipt)->assertOk()->assertJsonPath('request', null);
         $this->post('/requests', $payload)->assertRedirect();
         $this->post('/requests', $payload)->assertRedirect();
+        $this->postJson('/requests', array_replace($payload, ['tmdb' => 602]))->assertUnprocessable()->assertJsonValidationErrors('request');
         $saved = MediaRequest::query()->sole();
         $this->getJson($receipt)->assertOk()->assertJsonPath('request.status', 'queued')
             ->assertJsonPath('request.anchor', 'request-'.$saved->id);
