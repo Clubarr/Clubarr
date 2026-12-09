@@ -30,5 +30,6 @@ const attrs = item => (item.select ? { type: 'button' } : item.href ? { href: it
 </template>
 
 <style scoped>
-.mx-rail { margin: 0; padding: 0 0 .5rem; list-style: none; }
+/* Leave room for the outer outline and optional theme lift/scale inside the scrollport. */
+.mx-rail { margin: 0; padding: 1rem .75rem .5rem; scroll-padding-inline: .75rem; list-style: none; }
 </style>
