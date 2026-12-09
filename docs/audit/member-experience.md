@@ -1,8 +1,8 @@
 # Member Experience (Phase 4)
 
 Branch `feature/member-experience`, December 2026, on `main` after
-v0.31.0-beta. Plan: [phase-4-member-experience.md](../plans/phase-4-member-experience.md);
-day-to-day status: [phase-4-progress.md](../plans/phase-4-progress.md).
+v0.31.0-beta. Plan and progress notes: maintainers' private
+workspace.
 
 Checks run on this branch: 419 PHPUnit tests and 51 interface tests
 (`npm test`) passing, Pint and Larastan (level 6) clean, the Vue build, and

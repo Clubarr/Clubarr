@@ -69,7 +69,6 @@ The complete eight-phase request overhaul brings the member and admin workflows 
 
 Direct Radarr/Sonarr requests charge one unit per film or selected missing episode; Seerr requests charge one unit per title. Seerr retains control of its external approval workflow. Missing download evidence does not mean a download has finished, and Sonarr queue evidence is series-wide rather than episode-specific.
 
-[Request Engine V2 development plan](docs/plans/request-engine-v2.md) · [Verification checklist](docs/plans/request-v2-smoke-test.md)
 
 ## Screenshots
 
