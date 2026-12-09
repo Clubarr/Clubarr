@@ -454,3 +454,7 @@ Sonarr on a schedule and returns the quota used for content still missing at
 the deadline. A return only affects the current quota if the original request
 is still within the weekly quota window. Changing the deadline applies to
 new direct requests.
+
+## Repository and container image migration
+
+See [the migration guide](repository-migration.md) before switching from the legacy image. Preserve the existing `/config` mount, encryption key, database and container settings.
