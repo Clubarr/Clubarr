@@ -4,7 +4,7 @@ import { computed, ref } from 'vue';
 import Panel from './Panel.vue';
 import StatusBadge from './StatusBadge.vue';
 import { dateTime, duration } from '../../support/format.js';
-import { configuredConnections, groupedConnections, groups, integrationGroups, matchingIntegrations } from '../../support/integrationStatus.js';
+import { configuredConnections, groups, integrationGroups, integrationSections, matchingIntegrations } from '../../support/integrationStatus.js';
 
 const props = defineProps({ rows: { type: Array, default: () => [] }, busy: Boolean });
 const emit = defineEmits(['select', 'test', 'probe', 'remove']);
@@ -19,7 +19,8 @@ const circuitLabels = { disabled: 'Disabled', closed: 'Closed', cooldown: 'Coold
 const visible = computed(() => configuredConnections(props.rows, showUnused.value));
 const counts = computed(() => integrationGroups(visible.value));
 const filtered = computed(() => matchingIntegrations(visible.value, filter.value, search.value));
-const cards = computed(() => groupedConnections(filtered.value));
+const sections = computed(() => integrationSections(filtered.value));
+const cardCount = computed(() => sections.value.reduce((sum, section) => sum + section.cards.length, 0));
 function observedAt(timestamp) { return timestamp === null || timestamp === undefined ? '—' : dateTime(new Date(timestamp * 1000).toISOString()); }
 function capabilityLabel(value) { return value.replaceAll('_', ' '); }
 </script>
@@ -35,11 +36,14 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
         <div class="cx-actions cx-integration-filters">
             <label class="cx-field">Search connections<input v-model="search" type="search" placeholder="Name, provider or host"></label>
             <label class="cx-field">Status<select v-model="filter"><option value="all">All connections</option><option v-for="group in groups" :key="group.id" :value="group.id">{{ group.label }}</option></select></label>
-            <label class="cx-check"><input v-model="showUnused" type="checkbox"> Show unused providers</label>
-            <span class="cx-hint" role="status">{{ filtered.length }} of {{ visible.length }} connections · {{ cards.length }} cards</span>
+            <label class="cx-check cx-integration-unused"><input v-model="showUnused" type="checkbox"><span>Show unused providers</span></label>
+            <span class="cx-hint cx-integration-count" role="status">{{ filtered.length }} of {{ visible.length }} connections · {{ cardCount }} cards</span>
         </div>
-        <div v-if="cards.length" class="cx-grid cx-grid-3 cx-integration-cards">
-            <template v-for="group in cards" :key="group.id">
+        <div v-if="cardCount" class="cx-integration-sections">
+            <section v-for="section in sections" :key="section.id" class="cx-integration-section-group" :aria-label="section.label">
+                <header class="cx-integration-section-head"><h2>{{ section.label }}</h2><span class="cx-hint">{{ section.cards.length }} cards</span></header>
+                <div class="cx-grid cx-grid-3 cx-integration-cards">
+            <template v-for="group in section.cards" :key="group.id">
             <Panel v-for="row in [group.row]" :key="row.id" :title="group.members.length > 1 ? row.name.split(' · ')[0] + ' · Shared' : row.name" class="cx-integration-card">
                 <template #actions><StatusBadge :status="statuses[row.status]?.[0] ?? 'info'" :label="statuses[row.status]?.[1] ?? 'Unknown'" /></template>
                 <p class="cx-integration-endpoint" :title="row.endpoint ?? undefined">{{ row.endpoint ?? 'No configured endpoint' }}</p>
@@ -101,6 +105,8 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
                 </template>
             </Panel>
             </template>
+                </div>
+            </section>
         </div>
         <Panel v-else title="No matching connections"><p class="cx-hint">Add an integration or change the search or status filter.</p><button class="cx-btn" type="button" @click="search = ''; filter = 'all'">Clear filters</button></Panel>
     </div>
@@ -132,15 +138,26 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
 }
 .cx-integration-overview .cx-stat { text-align: start; cursor: pointer; }
 .cx-integration-overview .cx-stat.is-selected { outline: 2px solid var(--cx-accent); outline-offset: -2px; }
-.cx-integration-filters { align-items: end; }
-.cx-integration-filters .cx-field { flex: 1 1 10rem; max-width: 22rem; min-width: 0; }
-.cx-integration-filters input, .cx-integration-filters select { width: 100%; min-width: 0; max-width: 100%; }
+.cx-integration-filters { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, auto); gap: .5rem .85rem; align-items: end; }
+.cx-integration-filters .cx-field { min-width: 0; }
+.cx-integration-filters input[type=search], .cx-integration-filters select { width: 100%; min-width: 0; max-width: 100%; }
+.cx-integration-filters .cx-integration-unused { display: flex; align-items: center; gap: .45rem; min-width: 0; min-height: 2.4rem; overflow-wrap: anywhere; }
+.cx-integration-unused input[type=checkbox] { flex: none; width: auto; min-width: 0; }
+.cx-integration-count { grid-column: 1 / -1; justify-self: end; overflow-wrap: anywhere; }
+.cx-integration-sections, .cx-integration-section-group { display: grid; gap: .75rem; min-width: 0; }
+.cx-integration-sections { gap: 1.4rem; }
+.cx-integration-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.cx-integration-section-head h2 { font-size: 1rem; margin: 0; }
+.cx-integration-cards { align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.cx-integration-card :deep(.cx-panel-body) { display: grid; gap: .45rem; }
 .cx-shared-connections { display: grid; gap: .45rem; margin-top: .6rem; }
 .cx-shared-connection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; border-top: 1px solid var(--cx-line); padding-top: .45rem; font-size: .82rem; overflow-wrap: anywhere; }
 .cx-integration-capabilities { margin-top: .9rem; font-size: .82rem; }
 .cx-integration-capabilities summary { cursor: pointer; padding: .35rem 0; }
 .cx-integration-capabilities ul { margin: .4rem 0; padding-inline-start: 1.3rem; overflow-wrap: anywhere; }
-@media (max-width: 390px) {
-    .cx-integration-filters .cx-field { flex-basis: 100%; max-width: none; }
+@media (max-width: 760px) {
+    .cx-integration-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .cx-integration-unused, .cx-integration-count { grid-column: 1 / -1; justify-self: start; }
 }
+@media (max-width: 420px) { .cx-integration-filters { grid-template-columns: minmax(0, 1fr); } }
 </style>

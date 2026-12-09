@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
 import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Ticket, Wrench } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import HomeRequest from '../components/member/HomeRequest.vue';
@@ -14,7 +14,7 @@ import MxTicket from '../components/member/MxTicket.vue';
 import ServerTile from '../components/member/ServerTile.vue';
 import TitleRail from '../components/member/TitleRail.vue';
 import { mark, t, tc } from '../support/i18n.js';
-import { accountOverview, filterAccounts, portalVisible } from '../support/memberPortalV3.js';
+import { accountOverview, portalVisible } from '../support/memberPortalV3.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
@@ -28,9 +28,6 @@ const watchable = computed(() => props.accounts.filter(account => account.watch)
 const hasActive = computed(() => props.accounts.some(account => account.status === 'active'));
 const m = computed(() => props.membership);
 const overview = computed(() => accountOverview(props.accounts));
-const serverQuery = ref('');
-const serverState = ref('');
-const shownServers = computed(() => filterAccounts(props.accounts, serverQuery.value, serverState.value));
 const showDiscovery = computed(() => portalVisible(props.site?.portal, 'discovery'));
 const showStatistics = computed(() => portalVisible(props.site?.portal, 'statistics'));
 
@@ -145,11 +142,9 @@ const quickActions = computed(() => [
             <div class="home-main">
                 <MxSection id="servers" :title="t('Your servers')">
                     <template #actions><Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
-                    <form v-if="accounts.length > 1" class="portal-filters" role="search" @submit.prevent><input v-model="serverQuery" class="mx-input" type="search" maxlength="100" :aria-label="t('Search your servers')" :placeholder="t('Search your servers')"><select v-model="serverState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="active">{{ t('Active') }}</option><option value="pending">{{ t('Pending') }}</option><option value="inactive">{{ t('Inactive') }}</option><option value="unavailable">{{ t('Unavailable') }}</option></select></form>
-                    <div v-if="shownServers.length" class="mx-grid" style="--mx-col: 15rem">
-                        <ServerTile v-for="account in shownServers" :key="account.id" :account="account" />
+                    <div v-if="accounts.length" class="mx-grid" style="--mx-col: 15rem">
+                        <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
                     </div>
-                    <MxEmpty v-else-if="accounts.length" :title="t('No matching servers')" />
                     <MxEmpty v-else :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
                         <Link class="mx-btn mx-btn-small" :href="urls.join">{{ t('Enter invitation code') }}</Link>
                     </MxEmpty>
@@ -225,13 +220,12 @@ const quickActions = computed(() => [
 .portal-eyebrow { font-size: .75rem; letter-spacing: .12em; font-weight: 700; text-transform: uppercase; color: var(--mx-accent-text); overflow-wrap: anywhere; }
 .portal-hero h1 { font-size: clamp(1.9rem, 4.5vw, 3.5rem); line-height: 1.1; letter-spacing: -.035em; margin: 0; overflow-wrap: anywhere; color: var(--mx-text); }
 .portal-hero p { color: var(--mx-text); margin: 0; max-width: 42ch; }
-.portal-hero-actions, .portal-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.portal-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .portal-hero-actions .mx-btn { min-height: 2.75rem; white-space: normal; }
 .portal-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .portal-overview > div { background: var(--mx-surface); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); padding: .8rem .65rem; display: grid; gap: .25rem; min-width: 0; }
 .portal-overview strong { font-size: clamp(1.4rem, 3vw, 2.15rem); font-variant-numeric: tabular-nums; color: var(--mx-text); }
 .portal-overview span { font-size: .78rem; color: var(--mx-text); overflow-wrap: anywhere; }
-.portal-filters .mx-input { min-width: 0; flex: 1 1 10rem; }
 @media (max-width: 860px) { .portal-hero { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) { .home-action { transition: transform 160ms ease, border-color 160ms ease; } .home-action:hover { transform: translateY(-2px); } }
 :global([data-theme-motion="off"]) .home-action { transition: none; transform: none; }

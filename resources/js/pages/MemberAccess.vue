@@ -12,6 +12,7 @@ import MxSkeleton from '../components/member/MxSkeleton.vue';
 import MxStatus from '../components/member/MxStatus.vue';
 import { focusFragment } from '../support/focusFragment.js';
 import { t } from '../support/i18n.js';
+import { filterAccounts } from '../support/memberPortalV3.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, summary: Object, expired: Boolean,
@@ -57,6 +58,9 @@ function changePassword(account) {
     }
 }
 const statusOf = account => ({ active: 'active', pending: 'pending' }[account.status] ?? 'inactive');
+const serverQuery = ref('');
+const serverState = ref('');
+const shownServers = computed(() => filterAccounts(props.accounts, serverQuery.value).filter(account => !serverState.value || statusOf(account) === serverState.value));
 function attendance(event) {
     router.post(event.url, { coming: !event.coming }, { preserveScroll: true });
 }
@@ -81,8 +85,12 @@ function attendance(event) {
         <MxNotice v-for="announcement in announcements" :key="announcement.id" tone="info" :title="announcement.title">{{ announcement.body }}</MxNotice>
 
         <MxSection :title="t('Your servers')">
-            <div v-if="accounts.length" class="mx-grid acc-grid">
-                <article v-for="account in accounts" :id="`server-${account.id}`" :key="account.id" class="mx-card acc-card" :class="`is-${account.status}`" tabindex="-1">
+            <form v-if="accounts.length > 1" class="acc-filters" role="search" @submit.prevent>
+                <input v-model="serverQuery" class="mx-input" type="search" maxlength="100" :aria-label="t('Search your servers')" :placeholder="t('Search your servers')">
+                <select v-model="serverState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="active">{{ t('Active') }}</option><option value="pending">{{ t('Pending') }}</option><option value="inactive">{{ t('Inactive') }}</option></select>
+            </form>
+            <div v-if="shownServers.length" class="mx-grid acc-grid">
+                <article v-for="account in shownServers" :id="`server-${account.id}`" :key="account.id" class="mx-card acc-card" :class="`is-${account.status}`" tabindex="-1">
                     <div class="acc-head">
                         <div class="acc-name">
                             <h3>{{ account.name }}</h3>
@@ -109,6 +117,7 @@ function attendance(event) {
                     </div>
                 </article>
             </div>
+            <MxEmpty v-else-if="accounts.length" :title="t('No matching servers')" />
             <MxEmpty v-else :icon="Server" :title="t('No media access yet')" :body="t('Open the invitation you received, or enter its code above.')" />
         </MxSection>
 
@@ -157,6 +166,9 @@ function attendance(event) {
 <style scoped>
 .acc-expiry { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .acc-grid { --mx-col: 22rem; }
+.acc-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 12rem); gap: .6rem; }
+.acc-filters > * { min-width: 0; width: 100%; }
+@media (max-width: 540px) { .acc-filters { grid-template-columns: minmax(0, 1fr); } }
 .acc-card { display: grid; gap: .8rem; align-content: start; scroll-margin-top: 1rem; }
 .acc-card:focus, .acc-card:target { outline: 2px solid var(--mx-accent); outline-offset: 3px; }
 .acc-card.is-disabled { background: var(--mx-raised); }

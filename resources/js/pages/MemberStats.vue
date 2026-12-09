@@ -101,8 +101,8 @@ function changeServer(event) {
                     </div>
                 </MxSection>
 
-                <label class="mx-field"><span>{{ t('Search returned viewing titles') }}</span><input v-model="titleQuery" class="mx-input" type="search" maxlength="100"></label>
-                <div class="mx-grid" style="--mx-col: 22rem">
+                <label class="mx-field stats-title-search"><span>{{ t('Search returned viewing titles') }}</span><input v-model="titleQuery" class="mx-input" type="search" maxlength="100"></label>
+                <div class="stats-source-grid">
                     <MxSection :title="t('Most watched')">
                         <ol v-if="visibleTop.length" class="mx-card mx-list stats-top">
                             <li v-for="item in visibleTop" :key="item.title">
@@ -142,7 +142,7 @@ function changeServer(event) {
             </template>
         </Deferred>
 
-        <MxSection :title="t('Seen by Clubarr')" :intro="t('What Clubarr itself saw you play in the last 30 days. Only you can see this.')">
+        <MxSection class="stats-stored" :title="t('Seen by Clubarr')" :intro="t('What Clubarr itself saw you play in the last 30 days. Only you can see this.')">
             <Deferred data="stored">
                 <template #fallback><MxSkeleton :lines="4" :label="t('Loading what Clubarr has seen…')" /></template>
                 <MxEmpty v-if="!stored?.totals?.allPlays" :icon="Eye" :title="t('Clubarr has not seen any plays yet')" :body="t('Plays show up here after you watch something on one of your servers.')" />
@@ -152,7 +152,7 @@ function changeServer(event) {
                         <article class="mx-card stats-metric"><Clock3 :size="20" aria-hidden="true" /><strong>{{ stored.totals.hours === null ? '—' : hours(stored.totals.hours) }}</strong><span>{{ t('Watch time') }}</span></article>
                         <article class="mx-card stats-metric"><Film :size="20" aria-hidden="true" /><strong>{{ number.format(stored.totals.requests) }}</strong><span>{{ t('Requests') }}</span></article>
                     </div>
-                    <div class="mx-grid" style="--mx-col: 22rem">
+                    <div class="stats-source-grid">
                         <MxSection :title="t('Recent plays')" :level="3">
                             <ul v-if="stored.recent.length" class="mx-card mx-list">
                                 <li v-for="(item, index) in stored.recent.slice(0, 8)" :key="index">
@@ -194,6 +194,15 @@ function changeServer(event) {
 
 <style scoped>
 .stats-forget { margin-top: 1rem; }
+.stats-source-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); align-items: start; gap: 1rem; min-width: 0; }
+.stats-source-grid > *, .stats-metrics > * { min-width: 0; }
+.stats-title-search { max-width: 28rem; }
+.stats-stored { border-top: 1px solid var(--mx-line); padding-top: 1.5rem; }
+.stats-source-grid :deep(.mx-list-main) { min-width: 0; }
+.stats-source-grid :deep(.mx-list li) { min-width: 0; }
+.stats-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.stats-filters { flex-wrap: wrap; }
+@media (max-width: 480px) { .stats-range { flex-wrap: wrap; } .stats-range button { padding-inline: .7rem; } .stats-server { min-width: 0; } }
 .stats-filters { align-items: flex-end; }
 .stats-server { min-width: 11rem; }
 .stats-range { display: inline-flex; padding: .2rem; border: 1px solid var(--mx-line); border-radius: 999px; background: var(--mx-surface); }

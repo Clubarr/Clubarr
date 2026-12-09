@@ -69,16 +69,19 @@ const hasDetails = computed(() => props.detailsAction === 'details');
 </template>
 
 <style scoped>
-.entry { display: grid; gap: .65rem; padding: .9rem 1rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .45rem .8rem; padding: .7rem .85rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); min-width: 0; }
 .entry.is-ready { border-inline-start: 4px solid var(--mx-accent); }
 .entry:target { border-color: var(--mx-accent); }
-.entry-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: start; justify-content: space-between; }
+.entry-head { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; min-width: 0; grid-column: 1; grid-row: 1; }
 .entry-art { width: 4rem; flex: 0 0 4rem; }
 .entry-title { flex: 1 1 10rem; min-width: 0; }
 .entry-title h3, .entry-title p { margin: 0; overflow-wrap: anywhere; }
 .entry-status { display: flex; gap: .4rem; flex-wrap: wrap; }
-.entry-progress { display: grid; gap: .3rem; }
+.entry-progress { display: grid; gap: .3rem; grid-column: 1 / -1; }
+.entry-progress:empty { display: none; }
+.entry-episodes { grid-column: 1 / -1; }
 .entry-progress .mx-meter-track { width: min(14rem, 100%); }
 .entry-episodes summary { cursor: pointer; min-height: 1.5rem; color: var(--mx-accent-text); font-size: .875rem; }
-.entry-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.entry-actions { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; grid-column: 2; grid-row: 1; max-width: 24rem; }
+@media (max-width: 680px) { .entry { grid-template-columns: minmax(0, 1fr); } .entry-actions { grid-column: 1; grid-row: auto; justify-content: flex-start; max-width: none; } }
 </style>

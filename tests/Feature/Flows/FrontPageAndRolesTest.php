@@ -71,6 +71,17 @@ class FrontPageAndRolesTest extends TestCase
         $this->get('/')->assertDontSee('Hi friends');
     }
 
+    public function test_empty_public_hero_has_a_safe_default_intro_but_custom_text_wins(): void
+    {
+        app(SiteSettings::class)->set(['landing_enabled' => '1', 'landing_status' => '0', 'apply_enabled' => '0']);
+        $this->get('/')->assertOk()->assertSee('Your account, access and club in one place.')
+            ->assertSee('hero-showcase', false)->assertDontSee('Apply to join');
+
+        app(SiteSettings::class)->set(['landing_text' => 'Our custom introduction']);
+        $this->get('/')->assertOk()->assertSee('Our custom introduction')
+            ->assertDontSee('Your account, access and club in one place.');
+    }
+
     public function test_the_status_says_maintenance_and_down_alerts_wait_meanwhile(): void
     {
         Queue::fake();
