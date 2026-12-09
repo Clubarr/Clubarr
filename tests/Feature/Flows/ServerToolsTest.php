@@ -214,7 +214,7 @@ class ServerToolsTest extends TestCase
 
     public function test_settings_has_tabs_and_one_test_button_per_integration(): void
     {
-        Http::fake(['tr.local/api/v2/public/servers' => Http::response(['data' => [['id' => 1]]])]);
+        Http::fake(['tr.local/api/v2/public/servers' => Http::response(['data' => [['server_id' => '7ba31a8d-c4d0-41ce-b5ef-fb902926325c', 'server_type' => 'plex']]])]);
         app(SiteSettings::class)->set(['tracearr_url' => 'http://tr.local', 'tracearr_api_key' => 'trr_pub_x']);
 
         $this->studio('/admin/settings', 'AdminSettings')->assertJsonPath('props.tab', 'general')->assertSee(['General', 'Security', 'Waiting list']);

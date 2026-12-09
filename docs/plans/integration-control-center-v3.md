@@ -13,3 +13,7 @@ The owner reported stale global/per-server Arr observations, unused Tautulli, du
 ## Verification (pending)
 
 PHP regression cases: wrong provider, shared credential probe dedup, credential isolation, failure/recovery events, scoped manual probe, removal preserves other assignment, dependency guard, shared grouping. JS regression cases: configured-only visibility and grouping preserving identities. Existing provider fixtures now include appName. Run PHP 8.3/8.4, Pint, Larastan, frontend tests/build, MariaDB/PostgreSQL and Docker CI. Practical mobile/desktop browser, actual provider keys, slow/outage/cooldown and notification delivery tests remain outstanding. Check add/remove cancel and permission denial; verify two Radarr assignments with identical credentials group without merging their configurations. Correct actual Sonarr/Radarr URLs manually only if provider check rejects them. Do not publish beta 50 until exact CI and release approval.
+
+## CI #1111 follow-up
+
+Larastan and Docker passed; four PHP/database jobs failed on two old fixtures (874 passed, 2 failed per reported suite). Update the Tracearr successful fixture to return a string server_id and the missing-version Radarr fixture to identify Radarr without inventing a version. Explicit rejection tests cover malformed Tracearr identity and missing Arr appName. Keep strict production checks unchanged. Exact-head CI pending.

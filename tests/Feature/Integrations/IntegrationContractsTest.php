@@ -171,9 +171,25 @@ class IntegrationContractsTest extends TestCase
         $this->assertNotContains('watch_history', IntegrationProvider::Discord->capabilities());
     }
 
+    public function test_tracearr_probe_rejects_malformed_server_identity(): void
+    {
+        Http::fake(['tracearr.test/api/v2/public/servers' => Http::response(['data' => [['id' => 1]]])]);
+
+        $this->expectException(MediaServerException::class);
+        $this->probe(IntegrationProvider::Tracearr);
+    }
+
+    public function test_arr_probe_rejects_missing_provider_identity(): void
+    {
+        Http::fake(['radarr.test/api/v3/system/status' => Http::response(['version' => '5.0'])]);
+
+        $this->expectException(MediaServerException::class);
+        $this->probe(IntegrationProvider::Radarr);
+    }
+
     public function test_missing_global_version_is_not_invented(): void
     {
-        Http::fake(['radarr.test/api/v3/system/status' => Http::response([])]);
+        Http::fake(['radarr.test/api/v3/system/status' => Http::response(['appName' => 'Radarr'])]);
 
         $this->assertNull($this->probe(IntegrationProvider::Radarr)->version);
     }
