@@ -41,6 +41,7 @@ use App\Http\Controllers\AdminUnmanagedUsersController;
 use App\Http\Controllers\AdminWebhooksController;
 use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
+use App\Http\Controllers\CommerceCapacityController;
 use App\Http\Controllers\CommerceCatalogueController;
 use App\Http\Controllers\CommerceGatewaysController;
 use App\Http\Controllers\CommerceLegalController;
@@ -372,6 +373,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/commerce/settings', [CommerceSettingsController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.save');
             Route::get('/commerce/products', [CommerceCatalogueController::class, 'index'])->name('studio.commerce.products');
             Route::get('/commerce/orders', [CommerceOrdersController::class, 'index'])->name('studio.commerce.orders');
+            Route::get('/commerce/capacity', [CommerceCapacityController::class, 'index'])->name('studio.commerce.capacity');
+            Route::post('/commerce/capacity/{product}', [CommerceCapacityController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.capacity.save');
             Route::post('/commerce/products', [CommerceCatalogueController::class, 'storeProduct'])->middleware('throttle:60,1')->name('studio.commerce.products.store');
             Route::put('/commerce/products/{product}', [CommerceCatalogueController::class, 'updateProduct'])->name('studio.commerce.products.update');
             Route::post('/commerce/products/{product}/archive', [CommerceCatalogueController::class, 'archiveProduct'])->name('studio.commerce.products.archive');
