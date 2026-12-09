@@ -337,12 +337,12 @@ class StudioConnectionsController
             throw ValidationException::withMessages(['url' => $error->getMessage()]);
         }
 
-        $mode = $data['monitoring_source'] ?? $server?->monitoring_source ?? 'auto';
+        $mode = $data['monitoring_source'] ?? $server->monitoring_source ?? 'auto';
         $mapping = array_key_exists('tracearr_server_id', $data) ? $data['tracearr_server_id'] : $server?->tracearr_server_id;
         if ($mode === 'tracearr' && $mapping === null) {
             throw ValidationException::withMessages(['tracearr_server_id' => 'Choose the Tracearr server ID.']);
         }
-        $monitoringChanged = $mode !== ($server?->monitoring_source ?? 'auto') || $mapping !== $server?->tracearr_server_id;
+        $monitoringChanged = $mode !== ($server->monitoring_source ?? 'auto') || $mapping !== $server?->tracearr_server_id;
         if ($monitoringChanged) {
             $data['monitoring_since'] = now();
         }

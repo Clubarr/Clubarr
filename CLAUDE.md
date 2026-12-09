@@ -17,6 +17,8 @@
 
 ## Shared development handoff
 
+- CI #1071: both PHP jobs, MariaDB, PostgreSQL and Docker passed. Larastan rejected two redundant nullsafe accesses before null coalescing in StudioConnectionsController. Removed only those two redundant operators; null defaults and behavior unchanged. Exact-head retest pending.
+
 - Integration Engine V3 first slice (feature/integration-engine-v3): per-server Auto/native/Tracearr-only with explicit unique Tracearr UUID, strict upstream v2 snapshot/type/up checks, native-first fallback and source label in cache-only overview. Tracearr live is display-only, finalized mapped history after cutover, no inferred member/control/device, native Silo history otherwise authoritative. Legacy Watching controls and complete cross-source reconciliation remain separate work. Migration adds three source columns; exact CI/live tests pending. See docs/plans/integration-engine-v3.md.
 
 - CI #1065: InsightsTest still expected unsupported for a Silo server without a capability observation. Updated the assertion to unknown; unsupported now requires explicit runtime evidence. Other old-server tests retain unsupported assertions. No production code change; fresh CI pending.
