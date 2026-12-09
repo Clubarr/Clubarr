@@ -10,7 +10,7 @@ import ReauthDialog from '../components/admin/ReauthDialog.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
-    mode: String, obligations: Array, values: Object, currencies: Array, reauthenticated: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
+    mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, reauthenticated: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
 });
 const page = usePage();
 const form = useForm({ ...props.values });
@@ -35,7 +35,7 @@ function confirmed() { asking.value = false; confirmedAt.value = Date.now(); sav
 
 <template>
     <AppShell title="Commerce settings" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <PageHeader eyebrow="Commerce" title="Commerce settings" description="Turn Commerce on, choose the shop currency and open or close the storefront." />
+        <PageHeader eyebrow="Commerce" title="Commerce settings" description="Turn Commerce on and choose the shop currency." />
         <Notice />
         <p v-if="page.flash.problem" class="cx-error" role="alert">{{ page.flash.problem }}</p>
 
@@ -56,17 +56,15 @@ function confirmed() { asking.value = false; confirmedAt.value = Date.now(); sav
 
                     <label class="cx-field">
                         <span>{{ t('Shop currency') }}</span>
-                        <select v-model="form.commerce_currency" :disabled="form.processing || !form.commerce_enabled" :required="form.commerce_enabled">
+                        <select v-model="form.commerce_currency" :disabled="form.processing || !form.commerce_enabled || currencyLocked" :required="form.commerce_enabled">
                             <option value="">{{ t('Choose…') }}</option>
                             <option v-for="code in currencies" :key="code" :value="code">{{ code }}</option>
                         </select>
-                        <small class="cx-hint">{{ t('One currency for the shop. It cannot be changed once something has been sold.') }}</small>
+                        <small class="cx-hint">{{ currencyLocked ? t('Locked: prices exist in this currency.') : t('One currency for the shop. It is locked once the first price exists.') }}</small>
                         <small v-if="form.errors.commerce_currency" class="cx-error">{{ form.errors.commerce_currency }}</small>
                     </label>
 
-                    <label class="cx-check">
-                        <input v-model="form.commerce_storefront_open" type="checkbox" :disabled="form.processing || !form.commerce_enabled"> {{ t('Storefront open for new purchases') }}
-                    </label>
+                    <p class="cx-hint">{{ t('Open or close the storefront under Commerce → Products.') }}</p>
                 </div>
             </Panel>
             <div class="cx-settings-actions">

@@ -20,6 +20,19 @@ final class Money
         return new self($minor, $currency);
     }
 
+    /** From a decimal string such as "125" or "125.50"; more decimals than the currency has are refused. */
+    public static function fromDecimal(string $amount, string $currency): self
+    {
+        $exponent = Currencies::exponent($currency);
+        $pattern = $exponent === 0 ? '/^\d{1,12}$/' : '/^\d{1,12}(\.\d{1,'.$exponent.'})?$/';
+        if (! preg_match($pattern, trim($amount))) {
+            throw new InvalidArgumentException("Not a valid {$currency} amount: {$amount}");
+        }
+        [$whole, $fraction] = array_pad(explode('.', trim($amount)), 2, '');
+
+        return self::of((int) $whole * 10 ** $exponent + (int) str_pad($fraction, $exponent, '0'), $currency);
+    }
+
     public function plus(self $other): self
     {
         return self::of($this->minor + $this->same($other)->minor, $this->currency);
