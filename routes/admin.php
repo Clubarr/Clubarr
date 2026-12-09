@@ -43,6 +43,7 @@ use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\CommerceCatalogueController;
 use App\Http\Controllers\CommerceSettingsController;
+use App\Http\Controllers\CommerceTaxController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ReauthenticateController;
@@ -376,6 +377,9 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::put('/commerce/product-lines/{line}', [CommerceCatalogueController::class, 'updateLine'])->name('studio.commerce.product-lines.update');
             Route::post('/commerce/product-lines/{line}/archive', [CommerceCatalogueController::class, 'archiveLine'])->name('studio.commerce.product-lines.archive');
             Route::post('/commerce/storefront', [CommerceCatalogueController::class, 'storefront'])->name('studio.commerce.storefront');
+            Route::get('/commerce/settings/tax', [CommerceTaxController::class, 'index'])->name('studio.commerce.settings.tax');
+            Route::post('/commerce/settings/tax', [CommerceTaxController::class, 'store'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.tax.store');
+            Route::post('/commerce/settings/tax/{taxRate}/end', [CommerceTaxController::class, 'end'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.tax.end');
             Route::get('/mail', [AdminMailController::class, 'show'])->name('studio.mail');
             Route::post('/mail', [AdminMailController::class, 'save'])->middleware('throttle:10,1,admin-mail')->name('studio.mail.save');
             Route::get('/mail-texts', [AdminMailController::class, 'texts'])->name('studio.mail-texts');
