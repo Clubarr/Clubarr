@@ -92,6 +92,7 @@ class SiteSettings
         // Tracearr: what plays, devices, stream limits, posters.
         'tracearr_url' => '',
         'tracearr_api_key' => '',
+        'tracearr_events_enabled' => '0',
         // Tautulli (Plex), used when Tracearr is not set up.
         'tautulli_url' => '',
         'tautulli_api_key' => '',

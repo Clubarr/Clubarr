@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Analytics\ActivityCollector;
 use App\Analytics\MonitoringSource;
+use App\Analytics\TracearrEventHints;
 use App\Analytics\TracearrServerMapping;
 use App\Enums\ServerType;
 use App\Integrations\ArrRequests;
@@ -62,6 +63,7 @@ class StudioConnectionsController
             'connections' => collect(IntegrationProvider::globalApiOptions())->map(fn ($name, $id) => [
                 'id' => $id, 'name' => $name, 'url' => (string) $settings->get($id.'_url'),
                 'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),
+                'eventsEnabled' => $id === 'tracearr' && $settings->get('tracearr_events_enabled') === '1',
                 'saveUrl' => route('filament.admin.studio.integrations.save', ['provider' => $id]),
             ])->values(),
             'discordUrl' => route('filament.admin.studio.discord'),
@@ -109,6 +111,7 @@ class StudioConnectionsController
         $data = $request->validate([
             'url' => ['nullable', 'url:http,https', 'max:255'], 'api_key' => ['nullable', 'string', 'max:500'],
             'test' => ['boolean'],
+            'events_enabled' => ['sometimes', 'boolean'],
         ]);
         $settings = app(SiteSettings::class);
         $url = (string) ($data['url'] ?? '');
@@ -136,6 +139,14 @@ class StudioConnectionsController
         }
 
         if (! $test) {
+            if ($provider === 'tracearr') {
+                if (array_key_exists('events_enabled', $data) || $url === '') {
+                    $settings->set(['tracearr_events_enabled' => $url !== '' && ! empty($data['events_enabled']) ? '1' : '0']);
+                }
+                foreach ([ActivityCollector::LIVE, TracearrEventHints::DIRTY, TracearrEventHints::STATUS, TracearrEventHints::LAST_SIGNAL, TracearrEventHints::RETRY, 'clubarr:tracearr:plays', 'clubarr:watch:year', 'clubarr:tracearr:now', 'clubarr:admin-live-playback', 'clubarr:admin-live-servers', 'clubarr:admin-live-last-success'] as $cacheKey) {
+                    Cache::forget($cacheKey);
+                }
+            }
             Audit::log('integration.updated', null, ['provider' => $provider, 'enabled' => $url !== '']);
         }
         Inertia::flash('notice', $test ? __('Connection works.') : __('Integration settings saved.'));

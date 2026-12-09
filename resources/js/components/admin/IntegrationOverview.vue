@@ -48,6 +48,10 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
                     <div v-if="row.monitoring.state !== 'restricted'"><span class="cx-hint">Active source</span><strong>{{ row.monitoring.source === 'tracearr' ? 'Tracearr' : row.monitoring.source === 'native' ? 'Native API' : 'Not measured' }}{{ row.monitoring.fallback ? ' · Fallback' : '' }}</strong></div>
                     <div v-if="row.monitoring.state !== 'restricted'"><span class="cx-hint">Active streams</span><strong>{{ row.monitoring.streams ?? '—' }} · {{ row.monitoring.state }}</strong></div>
                 </div>
+                <div v-if="row.events" class="cx-integration-metrics">
+                    <div><span class="cx-hint">Tracearr event listener</span><strong>{{ !row.events.enabled ? 'Disabled' : row.events.state === 'observed' ? 'Recently observed' : row.events.state === 'unavailable' ? 'Polling fallback' : 'Awaiting observation' }}</strong></div>
+                    <div><span class="cx-hint">Last event signal</span><strong>{{ observedAt(row.events.last_signal_at) }}</strong></div>
+                </div>
                 <details class="cx-integration-capabilities">
                     <summary>Diagnostics</summary>
                     <dl class="cx-dl">

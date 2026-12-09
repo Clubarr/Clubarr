@@ -3,12 +3,14 @@
 namespace App\Integrations;
 
 use App\Analytics\ActivityCollector;
+use App\Analytics\TracearrEventHints;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Health\IntegrationHealth;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
 use App\Support\Permission;
+use Illuminate\Support\Facades\Cache;
 
 /** Read-only snapshot of configured connections. Never makes network calls. */
 final class IntegrationOverview
@@ -56,7 +58,11 @@ final class IntegrationOverview
                 IntegrationProvider::Sonarr, IntegrationProvider::Radarr => [$base, rtrim($base, '/').'/api/v3'],
                 default => [$base],
             };
-            $rows[] = self::row($provider, 'global:'.$provider->value, $provider->label(), $base, $provider->label(), $credentials === null ? 'unconfigured' : 'configured', null, $bases);
+            $row = self::row($provider, 'global:'.$provider->value, $provider->label(), $base, $provider->label(), $credentials === null ? 'unconfigured' : 'configured', null, $bases);
+            if ($provider === IntegrationProvider::Tracearr) {
+                $row['events'] = ['enabled' => $settings->get('tracearr_events_enabled') === '1', 'state' => Cache::get(TracearrEventHints::STATUS, 'not_observed'), 'last_signal_at' => Cache::get(TracearrEventHints::LAST_SIGNAL)];
+            }
+            $rows[] = $row;
         }
         foreach ($servers as $server) {
             foreach (['movie' => IntegrationProvider::Radarr, 'tv' => IntegrationProvider::Sonarr] as $kind => $provider) {

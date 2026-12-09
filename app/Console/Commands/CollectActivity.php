@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Analytics\ActivityAggregator;
 use App\Analytics\ActivityCollector;
+use App\Analytics\TracearrEventHints;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 
@@ -22,13 +23,23 @@ class CollectActivity extends Command
     {
         $now = now();
         $last = (int) Cache::get('clubarr:activity:collected_at', 0);
-        if (! $this->option('force') && $now->getTimestamp() - $last < ActivityCollector::interval() - 5) {
+        $hint = Cache::has(TracearrEventHints::DIRTY) && $now->getTimestamp() - $last >= 25;
+        if (! $this->option('force') && ! $hint && $now->getTimestamp() - $last < ActivityCollector::interval() - 5) {
             return self::SUCCESS;
         }
-        $collector->collect($now);
-        if (Cache::add('clubarr:activity:hourly:'.$now->format('YmdH'), true, now()->addHours(2))) {
-            $aggregator->day($now->copy()->subDay());
-            $aggregator->day($now);
+        $lock = Cache::lock('clubarr:activity:collect-lock', 300);
+        if (! $lock->get()) {
+            return self::SUCCESS;
+        }
+        try {
+            Cache::forget(TracearrEventHints::DIRTY);
+            $collector->collect($now);
+            if (Cache::add('clubarr:activity:hourly:'.$now->format('YmdH'), true, now()->addHours(2))) {
+                $aggregator->day($now->copy()->subDay());
+                $aggregator->day($now);
+            }
+        } finally {
+            $lock->release();
         }
 
         return self::SUCCESS;
