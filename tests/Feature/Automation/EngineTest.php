@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Automation;
 
+use App\Analytics\ActivityCollector;
 use App\Automation\EventBus;
 use App\Automation\Executor;
 use App\Automation\Limits;
 use App\Automation\Runs;
 use App\Automation\Scheduler;
 use App\Automation\Workflows;
+use App\Enums\AccountStatus;
 use App\Jobs\RunWorkflow;
 use App\Models\AuditLog;
 use App\Models\MediaRequest;
@@ -19,6 +21,7 @@ use App\Models\WorkflowRunStep;
 use App\Services\Audit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Tests\Support\Automation\BuildsWorkflows;
 use Tests\Support\Automation\RecordAction;
 use Tests\TestCase;
@@ -57,6 +60,29 @@ class EngineTest extends TestCase
         $this->assertSame([['node' => 'first', 'member' => $this->anna->id], ['node' => 'second', 'member' => $this->anna->id]], RecordAction::$calls);
         $this->assertSame(['t' => 'succeeded', 'n0' => 'succeeded', 'n1' => 'succeeded'], $run->steps()->orderBy('id')->pluck('status', 'node_id')->all());
         $this->assertNotNull($run->event_id);
+    }
+
+    public function test_new_verified_native_play_starts_workflow_only_once(): void
+    {
+        $workflow = $this->workflow($this->chain('trigger.event', ['event' => 'monitoring.play_observed'], [['test.record', ['label' => 'play']]]));
+        $server = MediaServer::create(['name' => 'Silo', 'type' => 'silo', 'url' => 'http://silo.local', 'api_key' => 'k']);
+        $this->anna->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '5', 'remote_username' => 'anna', 'status' => AccountStatus::Active]);
+        Http::preventStrayRequests()->fake([
+            'silo.local/api/v2/admin/sessions/capabilities' => Http::response(['available' => true]),
+            'silo.local/api/v2/admin/sessions?*' => Http::response(['items' => [
+                ['session_id' => 'own', 'user_id' => '5', 'username' => 'anna', 'media_title' => 'Film', 'is_paused' => false],
+                ['session_id' => 'unknown', 'user_id' => '6', 'username' => 'anna', 'media_title' => 'Film', 'is_paused' => false],
+            ], 'page' => ['has_more' => false]]),
+        ]);
+        app(ActivityCollector::class)->collect(now());
+        $this->travel(30)->seconds();
+        app(ActivityCollector::class)->collect(now());
+
+        $run = WorkflowRun::sole();
+        $this->assertSame($workflow->id, $run->workflow_id);
+        $this->assertSame($this->anna->id, $run->subject_id);
+        $this->assertSame(1, AuditLog::where('action', 'monitoring.play_observed')->count());
+        $this->assertCount(1, RecordAction::$calls);
     }
 
     public function test_other_events_and_disabled_workflows_start_nothing(): void

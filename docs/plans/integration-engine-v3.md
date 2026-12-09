@@ -48,3 +48,7 @@ CI #1088 PHP 8.3/8.4 failed a stale static Silo terminate capability expectation
 ## CI #1092 follow-up
 
 Phase 2 PR #105 merged to main at e65ebc1 after CI #1077 passed all six jobs. PR #106 now targets main. Native Silo WebSocket event-assisted collection was added in 2005b4e: bounded opt-in per-server windows and REST revalidation; see CLAUDE.md for scope. CI #1092 failed Pint and Larastan; this follow-up applies the reported formatting and removes only redundant upper bounds already guaranteed by URL and frame parsing. Control-frame and aggregate size checks remain. No test gates changed. Exact CI and practical provider/TLS/proxy tests pending; no release.
+
+## Completion follow-up
+
+Insights offers an explicit seven-day cross-source overlap review, restricted to statistics and member-view permissions, with bounded candidate queries and a maximum of 100 displayed pairs. Same server, assigned member, exact media metadata and overlapping timestamps within a five-minute start tolerance are hints only. It never mutates plays or claims duplicate identity. The opt-in `monitoring.play_observed` workflow event is emitted only for newly recorded native plays assigned through a unique active account, and only when a matching enabled workflow exists. Payload contains local server/play IDs and source, not media titles or credentials. Poll repeats do not emit again; observation is not the provider's actual start time. No provider event directly executes controls or sanctions. CI and live provider verification remain required.
