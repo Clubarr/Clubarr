@@ -234,6 +234,8 @@ One consistent way to talk to the outside world.
 - A final external security review of sign-in, invitations, the API and
   backups.
 
-## 11. Future project — Clubarr Commerce Engine V1 (post-1.0)
+## 11. Future project — Clubarr 1.1 Commerce & Membership Update (post-1.0)
 
 [Proposed plan](plans/commerce-integration.md). Native optional Clubarr store, products/prices, orders, membership subscriptions, request credit packs and paid single-use invitations. Stripe and PayPal are the only planned initial payment gateways; no external billing-system dependency. Provider-neutral gateway contracts, hosted/embedded provider checkout, verified payment events, idempotent fulfillment, refunds and reconciliation, admin controls and member purchase history. Planned only; no implementation or verified provider compatibility. Not a blocker for 1.0; 1.1 is a proposed milestone, not a committed release date.
+
+Integrated workstreams: Commerce Engine V1, Payment Gateway Engine V1 (Stripe/PayPal), Member Management V3, Invitation Engine V3, Public Website V3, Member Portal V4, Onboarding Engine V3, Request Credit Engine V1 and Commerce Control Center. Reuse existing Automation, Notification, Security, Integration, Analytics and maintenance services. Unified verified account identity, separate purchaser/recipient for gift invitations, no duplicate registrations or entitlement grants, and preserve unrelated access on payment failure. Configurable public storefront and free/paid/invite-only modes. [Claude Code preparation brief](plans/commerce-preparation-handoff.md): documentation-only architecture and codebase review on planning/commerce-engine-v1, with no runtime changes or release until owner-approved after 1.0. All workstream names and phase order remain proposed.

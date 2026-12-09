@@ -1,4 +1,4 @@
-# Clubarr Commerce Engine V1 — future project
+# Clubarr 1.1 — Commerce & Membership Update
 
 Status: proposed, post-1.0; candidate milestone 1.1, no committed release date. Owner decision: build the commerce experience natively in Clubarr with Stripe and PayPal as the two initial payment gateways. The previous external billing-system/extension-first design is superseded. Keep the 1.0 release candidate and stabilization scope independent.
 
@@ -7,6 +7,31 @@ Status: proposed, post-1.0; candidate milestone 1.1, no committed release date. 
 Clubarr is the store and the only required member portal. Administrators define products, prices, currencies, availability, access templates and refund policies. Members can purchase or renew access, top up requests or buy an invitation from the relevant Clubarr page. No separate billing account or additional billing container is required by this design. Gateway-hosted payment, authentication or approval may open a provider page; return to Clubarr afterward. Free installations and existing manual workflows remain unchanged; commerce is disabled by default.
 
 Commercial offers are only for content/access the operator is entitled to distribute and must comply with provider terms and applicable tax, consumer and privacy rules.
+
+## Integrated workstreams
+
+The owner has expanded the post-1.0 direction into a coordinated Commerce & Membership Update. These names are proposed planning tracks, not separate products or implemented features. Reuse existing engines and UI; do not build a parallel identity or provisioning system. See [Claude Code preparation handoff](commerce-preparation-handoff.md) for the complete research brief and deliverables.
+
+| Track | Scope |
+| --- | --- |
+| Commerce Engine V1 | Native products, server-priced orders, subscriptions, refunds, purchase history, eligibility, discounts and promotional offers (scope and tax treatment to be assessed). |
+| Payment Gateway Engine V1 | Stripe and PayPal only, independently configurable, verified events, sandbox/live isolation and reconciliation. |
+| Member Management V3 | Unified member/customer profile, free/paid/manual entitlements, concurrent memberships, subscription and billing state, credits, purchased invites and audited admin adjustments. |
+| Invitation Engine V3 | Manual/member/paid/gift/trial/automation invitations, verified recipient binding, automatic activation, templates, seat validation and secure delivery/recovery. |
+| Public Website V3 | Configurable storefront, pricing and comparison, free/paid/invite-only entry modes, FAQ, terms, privacy, translations and theme compatibility. |
+| Member Portal V4 | Access, renewal/upgrade/cancellation, credit top-ups in Requests, invite purchases, orders, receipt/refund status and provider-managed payment methods. |
+| Onboarding Engine V3 | One identity and activation journey for new members, existing members and gift recipients; verification, abandoned checkout and safe provisioning recovery. |
+| Request Credit Engine V1 | Auditable separate wallet, expiry, atomic consumption, free quota first by default, refunds/reversals and direct Arr/Seerr integration. |
+| Commerce Control Center | Compact admin navigation, products, memberships, orders, gateway settings, transactions, refunds, revenue and reconciliation. |
+
+## Identity and invitation delivery decisions
+
+- New paid onboarding: select product, register or sign in to a Clubarr account, verify its email, pay, verify payment server-side, fulfill via the existing invitation/membership engine, provision eligible media access, enter the Member Portal.
+- Bind orders to internal immutable member/order identifiers. A different payment-provider email is not grounds to relink or merge accounts. A verified Clubarr email is the delivery address for the account holder's own invitation; verification alone is not payment confirmation.
+- For existing members, renew/upgrade/top up against the same account. Do not require another registration or create another invitation unless a product/provisioning step needs one.
+- Distinguish a gift purchaser from the intended recipient. Deliver receipts to the purchaser and recipient-bound, expiring, single-use invitations to the verified or securely claimed recipient. Decide whether an unassigned purchased invite can be held in inventory, assigned later or transferred; prevent double assignment/redemption.
+- Keep payment, order, entitlement, membership, invitation and media account states separate. A failed payment/refund may affect only the associated commercial grant; preserve all unrelated free/manual/paid entitlements. Avoid remote deletion, and make partial fulfillment and dispute handling explicit.
+- Preserve existing invitation-only and free workflows with commerce disabled. Public paid/free registration is explicitly configurable, not automatically enabled. Media provider-specific linking/activation steps remain supported for Plex, Jellyfin, Emby and Silo.
 
 ## Product types
 
@@ -25,7 +50,7 @@ Implement a small common gateway contract for checkout creation, payment/status 
 
 ## Proposed purchase flow
 
-1. Member opens My Access, Requests or Invitations in Clubarr and selects an enabled product or pack. A public membership purchase path, if offered, uses a signed expiring claim flow with verified recipient identity; guest purchasing is a separate policy decision.
+1. Member opens My Access, Requests or Invitations in Clubarr and selects an enabled product or pack. For public membership purchases, default to registration/sign-in and email verification before checkout; bind the paid order to that existing account. Guest purchasing is an unresolved policy choice, and if allowed requires a secure signed expiring claim flow.
 2. Clubarr calculates price/currency server-side and stores an immutable order snapshot and pending status. Member selects an enabled gateway.
 3. Clubarr creates the provider checkout/order through a server-side adapter; the buyer completes provider-hosted or supported embedded payment/approval. Browser return only displays pending status; it never grants an entitlement.
 4. Clubarr verifies authenticated provider webhook events, records them durably, and reconciles against authoritative provider payment/order data. Match merchant account, environment, order ID, amount/currency and final successful payment state; handle delayed, duplicate and out-of-order events. Use stable idempotency per provider/account/order/item/event.
@@ -54,10 +79,10 @@ Only add scoped external /api/v1/commerce endpoints if an actual later use case 
 1. Commerce Core — product catalogue, money/currency representation using integer minor units with currency-specific handling, immutable orders/items, payment and entitlement ledger, feature flags, permissions, gateway contract and test doubles.
 2. Stripe Gateway — secure configuration, sandbox, provider checkout, verified payment events, payment lookup and refunds; test signed, replayed, rejected and delayed events.
 3. PayPal Gateway — sandbox checkout, approval/capture and verification, event reconciliation and refunds; same central order/fulfillment invariants, independent adapter contract tests.
-4. Access & Subscriptions — existing membership/invite/account lifecycle, group/library templates, verified recurring payments, expiry/grace, cancellation, upgrade and partial remote failure handling.
+4. Member Management V3 & Access/Subscriptions — unified customer profiles, identity bindings, separate entitlement states, existing membership/invite/account lifecycle, group/library templates, verified recurring payments, expiry/grace, cancellation, upgrade, audited admin adjustments and partial remote failure handling.
 5. Request Credits — atomic ledger, free quota first, top-up packs, expiry, spending and refund/reversal; concurrency and replay coverage.
-6. Invitation Store — approved single-use templates, seat and eligibility checks, secure claim/delivery, expiry and unclaimed-order recovery.
-7. Commerce Control Center & Member Store — products, prices, order history, subscriptions, gateway/test settings, fulfillment retry/review, receipt/reference, permitted refunds, request top-up and invitation purchase within existing member pages.
+6. Invitation Engine V3 & Onboarding V3 — approved single-use templates, account/recipient binding, verified email and paid activation, gift purchaser/recipient split, seat and eligibility checks, secure claim/delivery, expiry, unclaimed-order recovery and existing-member upgrade paths.
+7. Public Website V3, Member Portal V4 & Commerce Control Center — configurable storefront/registration modes, theme-compatible pricing cards, products, order history, subscriptions, gateway/test settings, fulfillment retry/review, receipt/reference, permitted refunds, request top-up and invitation purchase within existing member pages; integrate Automation and Notification Center using durable domain events and permission-aware templates.
 8. Security, staging & release — independently test both gateways, refunds/chargebacks, recurring payment failures, reconciliation, concurrency, backup/restore, mobile accessibility, permission isolation and disabled-mode regressions. Confirm licensing/provider terms, tax and consumer obligations, privacy and operational support before enabling production purchases.
 
 ## Acceptance and open decisions
@@ -70,3 +95,7 @@ Only add scoped external /api/v1/commerce endpoints if an actual later use case 
 - Define pricing, taxes, supported currencies, credit units/expiry, guest purchases, invite eligibility, refund/chargeback policies and retention with owner before implementation.
 - Support Plex, Jellyfin, Emby and Silo through existing Clubarr media capabilities, not gateway-specific provisioning.
 - No changes to current beta/RC release gates. This is a plan, not implemented code or approval to deploy real payments.
+
+## Preparation gate
+
+Claude Code may prepare architecture on `planning/commerce-engine-v1` before 1.0, documentation only. Review actual existing implementation and official provider docs before proposing database or API contracts. Record findings, dependencies, open decisions, phased acceptance criteria and threat model in the shared handoff. Do not modify runtime code, add dependencies, execute migrations, configure live payment credentials, merge or publish. Implementation requires a separate owner decision after 1.0 stabilization. The eight phases above are a starting sequence; Claude may propose a better dependency order without silently expanding scope.
