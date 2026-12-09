@@ -31,8 +31,8 @@ final class TaxRates
     {
         $country = self::country($country);
         $date = self::date($date);
-        $rates = TaxRate::query()->where('country', $country)->where('active_from', '<=', $date)
-            ->where(fn ($query) => $query->whereNull('active_to')->orWhere('active_to', '>', $date))
+        $rates = TaxRate::query()->where('country', $country)->whereDate('active_from', '<=', $date)
+            ->where(fn ($query) => $query->whereNull('active_to')->orWhereDate('active_to', '>', $date))
             ->limit(2)->get();
 
         if ($rates->count() > 1) {
