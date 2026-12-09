@@ -103,11 +103,13 @@ class OrderFoundationTest extends TestCase
         $buyer = User::factory()->create(['name' => 'Private Buyer', 'email' => 'private-buyer@example.com']);
         $order = $this->order(['user_id' => $buyer->id]);
         $this->actingAs(User::factory()->create(['is_admin' => true]))->get('/admin/commerce/orders')
-            ->assertOk()->assertInertia(fn ($page) => $page->component('CommerceOrders')
-                ->where('orders.data.0.id', $order->public_id)
-                ->where('orders.data.0.buyer', 'P. B. · @example.com')
-                ->where('orders.data.0.total', '100.00')
-                ->missing('orders.data.0.billing_snapshot')->missing('orders.data.0.recipient_email'));
+            ->assertOk()->assertInertia(function ($page) use ($order) {
+                $page->component('CommerceOrders')
+                    ->where('orders.data.0.id', $order->public_id)
+                    ->where('orders.data.0.buyer', 'P. B. · @example.com')
+                    ->where('orders.data.0.total', '100.00')
+                    ->missing('orders.data.0.billing_snapshot')->missing('orders.data.0.recipient_email');
+            });
         $this->post('/admin/commerce/orders', [])->assertStatus(405);
     }
 
@@ -118,8 +120,9 @@ class OrderFoundationTest extends TestCase
         $memberOrder = $this->order();
         StaffRole::query()->forceCreate(['key' => 'order-reader', 'name' => 'Order reader', 'permissions' => [Permission::COMMERCE_VIEW]]);
         $this->actingAs(User::factory()->create(['is_admin' => true, 'admin_role' => 'order-reader']))
-            ->get('/admin/commerce/orders')->assertOk()->assertInertia(fn ($page) => $page
-                ->has('orders.data', 1)->where('orders.data.0.id', $memberOrder->public_id));
+            ->get('/admin/commerce/orders')->assertOk()->assertInertia(function ($page) use ($memberOrder) {
+                $page->has('orders.data', 1)->where('orders.data.0.id', $memberOrder->public_id);
+            });
         $this->actingAs(User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']))
             ->get('/admin/commerce/orders')->assertForbidden();
     }
