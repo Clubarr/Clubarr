@@ -55,9 +55,14 @@ class UpdateCheck
         }
         $releases = $response->json();
         $newest = null;
+        // A stable installation is offered stable releases only; a beta/RC one also sees newer prereleases.
+        $stable = ! str_contains((string) config('clubarr.version'), '-');
         foreach (is_array($releases) ? $releases : [] as $release) {
             $version = ltrim((string) ($release['tag_name'] ?? ''), 'vV');
             if (! is_array($release) || ! empty($release['draft']) || ! preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/', $version)) {
+                continue;
+            }
+            if ($stable && (str_contains($version, '-') || ! empty($release['prerelease']))) {
                 continue;
             }
             if ($newest === null || version_compare($version, $newest['version'], '>')) {
