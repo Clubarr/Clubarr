@@ -126,6 +126,7 @@ class Backups
     {
         $settings = app(SiteSettings::class);
         $schedule = (string) $settings->get('backup_schedule');
+
         return self::dueAt($schedule, self::anchor(), now());
     }
 

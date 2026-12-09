@@ -11,6 +11,7 @@ use App\Models\MediaServer;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Health\SystemHealth;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -84,7 +85,7 @@ class Checks
             } elseif ($backup['status'] === 'warn') {
                 $add('warn', $backup['newest_at'] === null ? __('No backup yet') : __('No backup in the last two days'), __('Check the configured backup schedule and backup folder.'), $url);
             } else {
-                $add('ok', __('Backups are made'), __('Newest :time.', ['time' => \Illuminate\Support\Carbon::parse((string) $backup['newest_at'])->diffForHumans()]));
+                $add('ok', __('Backups are made'), __('Newest :time.', ['time' => Carbon::parse((string) $backup['newest_at'])->diffForHumans()]));
             }
         }
         if (($update = UpdateCheck::available()) !== null) {
