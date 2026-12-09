@@ -120,6 +120,7 @@ class CheckoutOrdersTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->create($this->versions());
     }
+
     public function test_group_restricted_products_require_membership_in_an_allowed_group(): void
     {
         $group = MemberGroup::query()->create(['name' => 'Premium', 'color' => 'primary']);
