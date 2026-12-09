@@ -2739,5 +2739,6 @@
     "Show Wishes tab in Community": "Vis fanen Ønsker i fællesskabet",
     "Show Events tab in Community": "Vis fanen Begivenheder i fællesskabet",
     "Show News tab in Community": "Vis fanen Nyheder i fællesskabet",
-    "Some servers cannot verify your live streams.": "Nogle servere kan ikke verificere dine aktive afspilninger."
+    "Some servers cannot verify your live streams.": "Nogle servere kan ikke verificere dine aktive afspilninger.",
+    "Could not copy automatically. Copy the selected link manually.": "Kunne ikke kopiere automatisk. Kopiér det markerede link manuelt."
 }
