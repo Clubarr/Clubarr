@@ -2,6 +2,7 @@
 
 namespace App\MediaServers\Drivers;
 
+use App\MediaServers\Contracts\ControlsSessions;
 use App\MediaServers\Contracts\MediaServerDriver;
 use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Contracts\ReadsWatchHistory;
@@ -25,7 +26,7 @@ use Throwable;
  * Account changes use Silo's edit guard (ETag + If-Match), and Silo
  * administrators are never changed.
  */
-class SiloDriver implements MediaServerDriver, ReadsSessions, ReadsWatchHistory, ShowsPosters, UsesClaimLinks
+class SiloDriver implements ControlsSessions, MediaServerDriver, ReadsSessions, ReadsWatchHistory, ShowsPosters, UsesClaimLinks
 {
     private ServerHttp $http;
 
@@ -56,6 +57,7 @@ class SiloDriver implements MediaServerDriver, ReadsSessions, ReadsWatchHistory,
                 throw new MediaServerException('Silo did not return valid session capabilities.');
             }
             $rows = [];
+            $controlIds = [];
             $cursor = null;
             $seen = [];
             do {
@@ -72,6 +74,9 @@ class SiloDriver implements MediaServerDriver, ReadsSessions, ReadsWatchHistory,
                         throw new MediaServerException('Silo returned duplicate sessions.');
                     }
                     $rows[$session->key] = $session;
+                    if (preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $row['session_id']) === 1) {
+                        $controlIds[$session->key] = $row['session_id'];
+                    }
                 }
                 $cursor = $page['page']['has_more'] ? ($page['page']['next_cursor'] ?? null) : null;
                 if ($page['page']['has_more'] && (! is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 49 || count($rows) >= 10000)) {
@@ -82,6 +87,12 @@ class SiloDriver implements MediaServerDriver, ReadsSessions, ReadsWatchHistory,
                 }
             } while ($cursor !== null);
 
+            if ($controlIds !== [] && $this->canTerminate()) {
+                foreach ($rows as $session) {
+                    $session->controlId = $controlIds[$session->key] ?? null;
+                }
+            }
+
             return array_values($rows);
         } catch (MediaServerException $error) {
             if (in_array($error->status, [404, 501], true)) {
@@ -89,6 +100,32 @@ class SiloDriver implements MediaServerDriver, ReadsSessions, ReadsWatchHistory,
             }
 
             throw $error;
+        }
+    }
+
+    private function canTerminate(): bool
+    {
+        if ($this->server->setting('silo_session_control', false) !== true) {
+            return false;
+        }
+        try {
+            $capabilities = $this->http->json('GET', '/api/v2/admin/sessions/command-capabilities');
+
+            return ($capabilities['available'] ?? null) === true && ($capabilities['terminate_revokes_authority'] ?? null) === true
+                && is_array($capabilities['actions'] ?? null) && in_array('terminate', $capabilities['actions'], true);
+        } catch (MediaServerException) {
+            return false;
+        }
+    }
+
+    public function stopSession(string $controlId, string $reason): void
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $controlId) !== 1 || ! $this->canTerminate()) {
+            throw new MediaServerException('Silo session termination is not enabled or supported.');
+        }
+        $receipt = $this->http->json('POST', '/api/v2/admin/sessions/'.rawurlencode($controlId).'/terminate', json: ['reason' => mb_substr($reason, 0, 500)]);
+        if (($receipt['session_id'] ?? null) !== $controlId || ($receipt['authority_revoked'] ?? null) !== true || ($receipt['durable_state'] ?? null) !== 'stopped') {
+            throw new MediaServerException('Silo did not confirm durable playback revocation.');
         }
     }
 

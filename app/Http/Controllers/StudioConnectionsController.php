@@ -336,6 +336,7 @@ class StudioConnectionsController
             'server' => $server?->only(['name', 'url', 'public_url', 'type', 'is_enabled', 'capacity', 'monitoring_source', 'tracearr_server_id']),
             'saveUrl' => $server === null ? route('filament.admin.studio.servers.save') : route('filament.admin.studio.servers.update', $server),
             'serverId' => $server?->id,
+            'siloSessionControl' => $server?->setting('silo_session_control', false) === true,
             'tracearrOptionsUrl' => route('filament.admin.studio.servers.tracearr-options', $server === null ? [] : ['server' => $server->id]),
             'dashboardUrl' => $server === null ? null : route('filament.admin.studio.servers.dashboard', $server),
             'plexUrl' => route('filament.admin.studio.servers.plex'),
@@ -361,6 +362,7 @@ class StudioConnectionsController
             'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'is_enabled' => ['required', 'boolean'],
             'monitoring_source' => ['sometimes', 'required', Rule::in(MonitoringSource::MODES)],
+            'silo_session_control' => ['sometimes', 'boolean'],
             'tracearr_server_id' => ['nullable', 'uuid', Rule::unique('media_servers', 'tracearr_server_id')->ignore($server?->id)],
         ]);
         try {
@@ -407,6 +409,19 @@ class StudioConnectionsController
             unset($data['api_key']);
         }
 
+        $controlChanged = false;
+        if (array_key_exists('silo_session_control', $data)) {
+            if (($server->type ?? ServerType::tryFrom($data['type'] ?? '')) === ServerType::Silo) {
+                $control = (bool) $data['silo_session_control'];
+                $controlChanged = $control !== ($server?->setting('silo_session_control', false) === true);
+                if ($controlChanged) {
+                    $settings = $server->settings ?? [];
+                    $settings['silo_session_control'] = $control;
+                    $data['settings'] = $settings;
+                }
+            }
+            unset($data['silo_session_control']);
+        }
         $draft = $server !== null ? $server->replicate() : new MediaServer;
         $draft->fill($data);
         if ($changed || filled($key)) {
@@ -445,7 +460,7 @@ class StudioConnectionsController
             Inertia::flash('notice', __('Server saved.'));
         }
 
-        if ($monitoringChanged) {
+        if ($monitoringChanged || $controlChanged) {
             Cache::forget(ActivityCollector::LIVE);
             Cache::forget('clubarr:activity:backoff:'.($server ?? $draft)->id);
         }
