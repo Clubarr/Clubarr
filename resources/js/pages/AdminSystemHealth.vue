@@ -136,7 +136,7 @@ function refresh() {
                 </Panel>
 
                 <Panel title="Scheduler" :icon="CalendarClock">
-                    <template #actions><StatusBadge :status="c.scheduler?.status" /></template>
+                    <template #actions><StatusBadge :status="c.scheduler?.initializing ? 'info' : c.scheduler?.status" :label="c.scheduler?.initializing ? t('Initializing') : undefined" /></template>
                     <p v-if="c.scheduler?.error" class="cx-error">Could not be checked ({{ c.scheduler.error }}).</p>
                     <dl v-else class="cx-dl">
                         <dt>Last run</dt><dd>{{ c.scheduler.last_run_at ? relative(c.scheduler.last_run_at) : 'Never seen' }}</dd>
@@ -146,8 +146,9 @@ function refresh() {
                 </Panel>
 
                 <Panel title="Backups" :icon="DatabaseBackup">
-                    <template #actions><StatusBadge :status="c.backups?.status" /></template>
+                    <template #actions><StatusBadge :status="c.backups?.awaiting_first ? 'info' : c.backups?.status" :label="c.backups?.awaiting_first ? t('Awaiting first backup') : undefined" /></template>
                     <p v-if="c.backups?.error" class="cx-error">Could not be checked ({{ c.backups.error }}).</p>
+                    <p v-else-if="c.backups?.awaiting_first" class="cx-hint">{{ t('The first scheduled backup is not overdue.') }}</p>
                     <p v-else-if="c.backups?.status === 'off'" class="cx-hint">Not SQLite: back up the database with its own tools.</p>
                     <dl v-else class="cx-dl">
                         <dt>Newest</dt><dd>{{ c.backups.newest_at ? relative(c.backups.newest_at) : 'None yet' }}</dd>

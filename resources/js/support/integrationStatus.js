@@ -29,3 +29,17 @@ export function groupedConnections(rows) {
     }
     return [...groups.values()];
 }
+
+export function integrationSections(rows) {
+    const sections = [
+        { id: 'media', label: 'Media servers', providers: ['plex', 'jellyfin', 'emby', 'silo'], cards: [] },
+        { id: 'requests', label: 'Requests & library', providers: ['sonarr', 'radarr', 'seerr'], cards: [] },
+        { id: 'monitoring', label: 'Monitoring', providers: ['tracearr', 'tautulli'], cards: [] },
+        { id: 'other', label: 'Other integrations', providers: [], cards: [] },
+    ];
+    for (const card of groupedConnections(rows)) {
+        const section = sections.find(entry => entry.providers.includes(card.row.provider)) ?? sections.at(-1);
+        section.cards.push(card);
+    }
+    return sections.filter(section => section.cards.length);
+}

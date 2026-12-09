@@ -183,6 +183,29 @@
         }
         .site-public:where([data-theme-engine="2"]) .hero:not(:has(.cb-bg)) { background-image: linear-gradient(125deg, color-mix(in srgb, var(--accent) var(--mx-theme-hero, 0%), transparent), transparent 80%); }
         .site-public:where([data-theme-engine="2"]) main, .site-public:where([data-theme-engine="2"]) .top { max-width: var(--mx-max, 1100px); }
+        /* Public hero polish: abstract portal illustration, not actual member/media data. */
+        .hero-showcase { min-height: clamp(17rem, 27vw, 23rem); background: radial-gradient(ellipse at 75% 15%, color-mix(in srgb, var(--accent) 26%, var(--raised)), transparent 65%), var(--raised); padding: clamp(1.15rem, 3vw, 2.4rem); }
+        .hero-showcase::before { width: 86%; opacity: .6; }
+        .hero-showcase::after { width: 96%; opacity: .4; }
+        .hero-showcase-panel { position: relative; z-index: 1; width: 100%; max-width: 26rem; border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(.85rem, 2vw, 1.4rem); background: var(--card); box-shadow: 0 20px 50px -22px color-mix(in srgb, var(--text) 45%, transparent); display: grid; gap: .9rem; }
+        .hero-showcase-top { display: flex; align-items: center; gap: .8rem; }
+        .hero-showcase-top .hero-art-mark { width: 2.75rem; height: 2.75rem; flex: none; }
+        .hero-showcase-top .hero-art-mark svg { width: 1.4rem; height: 1.4rem; }
+        .hero-showcase-lines { flex: 1; display: grid; gap: .45rem; }
+        .hero-showcase-lines i, .hero-showcase-bottom span { display: block; height: .45rem; border-radius: 999px; background: color-mix(in srgb, var(--text) 22%, transparent); }
+        .hero-showcase-lines i:first-child { width: 65%; } .hero-showcase-lines i:last-child { width: 42%; }
+        .hero-showcase-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+        .hero-showcase-tiles span { aspect-ratio: 2 / 3; border-radius: calc(var(--radius) / 2); border: 1px solid var(--line); background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 35%, var(--raised)), var(--card) 70%); }
+        .hero-showcase-tiles span:nth-child(2) { background: linear-gradient(30deg, var(--raised), color-mix(in srgb, var(--accent) 48%, var(--card))); }
+        .hero-showcase-tiles span:nth-child(3) { background: linear-gradient(135deg, var(--card), color-mix(in srgb, var(--accent) 24%, var(--raised))); }
+        .hero-showcase-bottom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+        .hero-benefits { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: 1.5rem; color: var(--muted); font-size: .85rem; }
+        .hero-benefits span::before { content: ''; display: inline-block; width: .4rem; height: .4rem; margin-inline-end: .4rem; border-radius: 50%; background: var(--accent-text); vertical-align: middle; }
+        .hero:has(.cb-bg) .hero-benefits { color: #fff; }
+        .status-block h2 { font-size: 1.15rem; }
+        .status-grid .row { flex-direction: row; align-items: center; padding: .7rem .85rem; gap: .5rem; }
+        @media (max-width: 640px) { .hero-showcase { min-height: auto; order: 0; } .hero-benefits { margin-top: 1rem; } }
+        @media (forced-colors: active) { .hero-showcase-panel, .hero-showcase-tiles span { border: 1px solid CanvasText; } }
         @keyframes mx-theme-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
         @media (prefers-reduced-motion: no-preference) {
             .site-public:where([data-theme-engine="2"]) .hero { animation: var(--mx-theme-motion, none) var(--mx-theme-duration, 0ms) ease-out both; }

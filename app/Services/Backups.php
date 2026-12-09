@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -125,8 +126,41 @@ class Backups
     {
         $settings = app(SiteSettings::class);
         $schedule = (string) $settings->get('backup_schedule');
-        $last = self::anchor();
-        $now = now();
+
+        return self::dueAt($schedule, self::anchor(), now());
+    }
+
+    /** Read-only first-copy grace; never reset the schedule or hide missing previous copies. */
+    public static function awaitingFirst(): bool
+    {
+        $settings = app(SiteSettings::class);
+        $schedule = (string) $settings->get('backup_schedule');
+        $since = (int) $settings->get('internal_backup_since', $settings->get('internal_setup_completed_at', '0'));
+        if (! in_array($schedule, ['6h', '12h', 'daily', 'weekly'], true) || self::last()['at'] !== null || $since <= 0 || $since > now()->getTimestamp()) {
+            return false;
+        }
+
+        // Calculate the first slot from the original anchor, not today's slot:
+        // an overdue first backup must stay overdue even after midnight.
+        $first = now()->setTimestamp($since);
+        if (in_array($schedule, ['6h', '12h'], true)) {
+            $first->addHours((int) $schedule)->subMinutes(5);
+        } else {
+            [$hour, $minute] = array_map('intval', explode(':', preg_match('/^\d{2}:\d{2}$/', (string) $settings->get('backup_time')) ? (string) $settings->get('backup_time') : '03:41'));
+            $earliest = $schedule === 'weekly' ? $since + 6 * 86400 : $since + 1;
+            $first->setTimestamp($earliest)->setTime($hour, $minute);
+            if ($first->getTimestamp() < $earliest) {
+                $first->addDay();
+            }
+        }
+
+        // Scheduler checks every ten minutes; allow one polling interval.
+        return now()->lt($first->addMinutes(10));
+    }
+
+    private static function dueAt(string $schedule, int $last, Carbon $now): bool
+    {
+        $settings = app(SiteSettings::class);
         if (in_array($schedule, ['6h', '12h'], true)) {
             return $last <= $now->getTimestamp() - ((int) $schedule * 3600) + 300;
         }

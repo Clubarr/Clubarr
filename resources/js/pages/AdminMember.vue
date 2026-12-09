@@ -194,16 +194,22 @@ function removeAccess(url, message) {
                             <h3>{{ account.name }}</h3>
                             <p v-if="account.user" class="muted">{{ account.user }}</p>
                         </div>
-                        <span class="pill" :class="{ good: ['active', 'confirmed'].includes(account.state), caution: !['active', 'confirmed'].includes(account.state) }">{{ account.status }}</span>
+                        <span class="pill" :class="{ good: ['active', 'confirmed'].includes(account.state), caution: !['active', 'confirmed'].includes(account.state) }">{{ account.state === 'confirmed' ? 'Last check: access confirmed' : account.status }}</span>
                     </header>
                     <dl class="server-facts">
                         <div><dt>Access in Clubarr</dt><dd>{{ account.savedAccess }}</dd></div>
-                        <div><dt>Libraries in Clubarr</dt><dd>{{ libraryScopes[account.libraryScope] }} · {{ account.savedLibraries ?? 'Not recorded' }}</dd></div>
-                        <div><dt>Stored catalogue</dt><dd>{{ account.catalogueCount }} libraries</dd></div>
-                        <div><dt>Library changes</dt><dd>{{ libraryModes[account.libraryEditMode] }}</dd></div>
-                        <div v-if="account.remoteLibraries !== null"><dt>Libraries on the server</dt><dd>{{ account.remoteLibraries }}</dd></div>
-                        <div v-if="account.lastCheck"><dt>Last checked</dt><dd>{{ account.lastCheck }} · {{ account.remoteState }}</dd></div>
+                        <div><dt>Libraries in Clubarr</dt><dd>{{ account.savedLibraries === libraryScopes[account.libraryScope] ? account.savedLibraries : [libraryScopes[account.libraryScope], account.savedLibraries ?? 'Not recorded'].filter(Boolean).join(' · ') }}</dd></div>
+                        <div v-if="account.lastCheck"><dt>Last checked</dt><dd>{{ account.lastCheck }}</dd></div>
                     </dl>
+                    <details class="server-observation">
+                        <summary>Library &amp; observation details</summary>
+                        <dl class="server-facts">
+                            <div><dt>Stored catalogue</dt><dd>{{ account.catalogueCount }} libraries</dd></div>
+                            <div><dt>Library changes</dt><dd>{{ libraryModes[account.libraryEditMode] }}</dd></div>
+                            <div v-if="account.remoteLibraries !== null"><dt>Libraries on the server</dt><dd>{{ account.remoteLibraries }}</dd></div>
+                            <div v-if="account.lastCheck"><dt>Last observed state</dt><dd>{{ account.remoteState }}</dd></div>
+                        </dl>
+                    </details>
                     <p v-if="account.missingLibraryCount" class="difference">{{ account.missingLibraryCount }} saved library selections are missing from the stored catalogue. Review the selection before changing access.</p>
                     <p v-if="account.libraryDifference" class="difference">The server’s library permissions differ from the saved selection.</p>
                     <p v-if="account.accessDifference" class="difference">The account’s enabled status differs between Clubarr and the server.</p>
@@ -447,6 +453,8 @@ function removeAccess(url, message) {
 .server-actions { align-items: center; margin: .75rem 0; }
 .difference, .server-notice { margin-top: .6rem; padding: .6rem .75rem; border-inline-start: 2px solid var(--accent); background: var(--panel); font-size: .86rem; }
 .library-review { display: grid; gap: .35rem; padding: .75rem; border: 1px solid var(--line); border-radius: .6rem; overflow-wrap: anywhere; }
+.server-observation { margin: .55rem 0; font-size: .85rem; }
+.server-observation summary { cursor: pointer; color: var(--quiet); }
 .server-management { padding-top: .7rem; border-top: 1px solid var(--line); }
 .server-management summary { cursor: pointer; color: var(--quiet); font-size: .86rem; }
 .server-management .settings-form, .server-management > button { margin-top: .75rem; }

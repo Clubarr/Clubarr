@@ -50,7 +50,8 @@ final class SetupController
                 $user->is_admin = true;
                 $user->email_verified_at = now();
                 $user->save();
-                $settings->set(['site_name' => $data['site_name'], 'admin_2fa_required' => ($data['require_2fa'] ?? true) ? '1' : '0']);
+                $settings->set(['site_name' => $data['site_name'], 'admin_2fa_required' => ($data['require_2fa'] ?? true) ? '1' : '0',
+                    'internal_setup_completed_at' => (string) $user->created_at->getTimestamp()]);
 
                 return $user;
             });

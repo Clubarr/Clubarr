@@ -168,6 +168,8 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     name: Docker image (build, update, stop, restart)
+    env:
+      UPGRADE_IMAGE: ${{ vars.CLUBARR_UPGRADE_IMAGE || 'ghcr.io/lolles1911/clubarr-next:beta' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -196,6 +198,12 @@ jobs:
           build-args: VERSION=v9.8.7-beta
           cache-from: type=gha
 
+      - name: Verify release images exclude development notes
+        run: |
+          for image in clubarr-next:ci clubarr-next:ci-arm64; do
+            docker run --rm --entrypoint sh "$image" -ec 'test ! -e /app/CLAUDE.md && test ! -e /app/AGENTS.md && test ! -e /app/docs && test ! -e /app/.git'
+          done
+
       - name: Run ARM64 PHP runtime under QEMU
         run: |
           test "$(docker image inspect -f '{{.Architecture}}' clubarr-next:ci-arm64)" = arm64
@@ -203,10 +211,10 @@ jobs:
 
       - name: Image size (this build and the release, measured the same way)
         run: |
-          docker pull -q ghcr.io/lolles1911/clubarr-next:beta
-          for image in ghcr.io/lolles1911/clubarr-next:beta clubarr-next:ci; do
+          docker pull -q "$UPGRADE_IMAGE"
+          for image in "$UPGRADE_IMAGE" clubarr-next:ci; do
             docker image inspect "$image" --format '{{.Size}}' | awk -v i="$image" '{printf "%s: %.0f MB\n", i, $1/1000000}'
           done
 
       - name: Update from the release, health, stop, restart, fresh install
-        run: bash .github/scripts/container-smoke.sh clubarr-next:ci
+        run: bash .github/scripts/container-smoke.sh clubarr-next:ci "$UPGRADE_IMAGE"

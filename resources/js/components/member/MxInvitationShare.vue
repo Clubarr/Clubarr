@@ -1,12 +1,14 @@
 <script setup>
 import { Copy, QrCode, Share2 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import { copyInvitationLink } from '../../support/clipboard.js';
 import { t } from '../../support/i18n.js';
 
 // An invitation link to copy, share or scan. The member look of the shared InvitationShare.
 const props = defineProps({ link: String });
 const input = ref(null);
 const copied = ref(false);
+const manualCopy = ref(false);
 const showQr = ref(false);
 const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 const qr = computed(() => {
@@ -17,15 +19,16 @@ const qr = computed(() => {
         return '';
     }
 });
-watch(() => props.link, () => { copied.value = false; showQr.value = false; });
+watch(() => props.link, () => { copied.value = false; manualCopy.value = false; showQr.value = false; });
 
 async function copy() {
-    try {
-        await navigator.clipboard.writeText(props.link);
-        copied.value = true;
-    } catch {
-        input.value.select();
-    }
+    const link = props.link;
+    copied.value = false;
+    manualCopy.value = false;
+    const ok = await copyInvitationLink(link, input.value);
+    if (props.link !== link) return;
+    copied.value = ok;
+    manualCopy.value = !ok;
 }
 
 async function share() {
@@ -45,6 +48,7 @@ async function share() {
             <button v-if="canShare" type="button" class="mx-btn" @click="share"><Share2 :size="16" aria-hidden="true" />{{ t('Share') }}</button>
             <button type="button" class="mx-btn" :aria-expanded="showQr" @click="showQr = !showQr"><QrCode :size="16" aria-hidden="true" />{{ t('QR code') }}</button>
         </div>
+        <p v-if="manualCopy" role="status" class="mx-muted">{{ t('Could not copy automatically. Copy the selected link manually.') }}</p>
         <div v-if="qr" class="mx-share-qr" role="img" :aria-label="t('Invitation QR code')" v-html="qr"></div>
         <p v-else-if="showQr" class="mx-muted" role="status">{{ t('Could not create a QR code. You can still copy the link.') }}</p>
     </div>

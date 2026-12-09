@@ -221,6 +221,10 @@ One consistent way to talk to the outside world.
 
 [Plan and verification](plans/integration-control-center-v3.md): configured connections by default, unused provider catalogue, direct scoped test/remove, shared Arr cards, periodic service probes, strict Arr identity and status refresh. Integration Engine hardening PR #107 merged at c27fe69 after CI #1104 6/6. New follow-up CI and practical verification pending.
 
+## Pre-1.0 UI & UX Polish — screenshot feedback
+
+[Scope and verification](plans/pre-1-0-ui-polish.md): public homepage, member Home/My Access, Discover/request layout, statistics source presentation, integration filter/grouping and admin member access cards. No new product features or provider behavior. Exact CI and browser verification pending.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.
@@ -234,3 +238,6 @@ One consistent way to talk to the outside world.
 - A final external security review of sign-in, invitations, the API and
   backups.
 
+## 11. Future project — Clubarr Commerce Engine V1 (post-1.0)
+
+[Proposed plan](plans/commerce-integration.md). Native optional Clubarr store, products/prices, orders, membership subscriptions, request credit packs and paid single-use invitations. Stripe and PayPal are the only planned initial payment gateways; no external billing-system dependency. Provider-neutral gateway contracts, hosted/embedded provider checkout, verified payment events, idempotent fulfillment, refunds and reconciliation, admin controls and member purchase history. Planned only; no implementation or verified provider compatibility. Not a blocker for 1.0; 1.1 is a proposed milestone, not a committed release date.

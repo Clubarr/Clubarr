@@ -29,16 +29,15 @@ const typeLabel = title => (title.type === 'tv' ? t('Series') : t('Film'));
 
 <template>
     <MxSection id="catalog" :title="t('Search the catalogue')">
-        <div v-if="contentTypes.length > 1" class="mx-form-row search-types">
-            <label class="mx-field"><span>{{ t('Content type') }}</span>
+        <form class="search-form" role="search" :aria-label="t('Search the catalogue')" @submit.prevent="emit('search', { query, type })">
+            <label v-if="contentTypes.length > 1" class="mx-field search-types"><span>{{ t('Content type') }}</span>
                 <select :value="type" :disabled="searching" @change="emit('search', { query: query, type: $event.target.value })">
                     <option value="movie">{{ t('Films') }}</option><option value="tv">{{ t('Series') }}</option>
                 </select>
             </label>
-        </div>
-        <form class="search-form" role="search" :aria-label="t('Search the catalogue')" @submit.prevent="emit('search', { query, type })">
-            <label class="mx-sr" for="catalog-query">{{ t('Title') }}</label>
-            <input id="catalog-query" v-model="query" class="mx-input" type="search" maxlength="100" :placeholder="placeholder()">
+            <label class="mx-field search-query" for="catalog-query"><span>{{ t('Title') }}</span>
+                <input id="catalog-query" v-model="query" class="mx-input" type="search" maxlength="100" :placeholder="placeholder()">
+            </label>
             <button class="mx-btn mx-btn-primary" :disabled="searching"><Search :size="16" aria-hidden="true" />{{ t('Search') }}</button>
         </form>
         <p v-if="created" class="mx-hint" role="status">{{ created }}</p>
@@ -87,9 +86,11 @@ const typeLabel = title => (title.type === 'tv' ? t('Series') : t('Film'));
 </template>
 
 <style scoped>
-.search-form { display: flex; gap: .6rem; flex-wrap: wrap; }
-.search-form .mx-input { flex: 1 1 14rem; width: auto; }
-.search-types { max-width: 18rem; }
+.search-form { display: flex; align-items: end; gap: .6rem; flex-wrap: wrap; }
+.search-types { flex: 0 1 11rem; min-width: 0; }
+.search-query { flex: 1 1 14rem; min-width: 0; }
+.search-form .mx-input, .search-form select { width: 100%; min-width: 0; }
+@media (max-width: 480px) { .search-types, .search-query { flex: 1 1 100%; } .search-form > button { width: 100%; } }
 .result { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .9rem; align-items: start; }
 .result-body { display: grid; gap: .35rem; min-width: 0; }
 .result-body h3 { font-size: 1rem; overflow-wrap: anywhere; }

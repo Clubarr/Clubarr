@@ -4,7 +4,7 @@ import AppShell from '../components/AppShell.vue';
 
 defineProps({ site: Object, viewer: Object, urls: Object, current: String, rows: Array });
 const levels = { bad: { label: 'Problem', icon: CircleAlert }, warn: { label: 'Warning', icon: TriangleAlert },
-    todo: { label: 'Needs action', icon: Info }, ok: { label: 'OK', icon: CircleCheck } };
+    todo: { label: 'Needs action', icon: Info }, info: { label: 'Info', icon: Info }, ok: { label: 'OK', icon: CircleCheck } };
 </script>
 
 <template>

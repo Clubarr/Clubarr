@@ -20,3 +20,5 @@ tests
 docs
 unraid
 storage/framework/testing
+CLAUDE.md
+AGENTS.md

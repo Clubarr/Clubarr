@@ -17,7 +17,3 @@ PHP regression cases: wrong provider, shared credential probe dedup, credential 
 ## CI #1111 follow-up
 
 Larastan and Docker passed; four PHP/database jobs failed on two old fixtures (874 passed, 2 failed per reported suite). Update the Tracearr successful fixture to return a string server_id and the missing-version Radarr fixture to identify Radarr without inventing a version. Explicit rejection tests cover malformed Tracearr identity and missing Arr appName. Keep strict production checks unchanged. Exact-head CI pending.
-
-## Mobile editor follow-up
-
-PR #108 merged at cfd2dbf after CI #1113 6/6. Owner reported Edit appeared to do nothing on mobile: inline form inserted above viewport, attempted focus on disabled service select. Move Add/Edit to native showModal dialog, retain existing settings and test/save, cancel clears entered key, modal height is viewport bounded. Structural JS regression checks modal wiring; real iPhone focus/keyboard, scroll restoration and validation feedback still require manual verification. No backend changes or release.
