@@ -1,14 +1,14 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>Clubarr</Name>
-  <Repository>ghcr.io/clubarr/clubarr:beta</Repository>
+  <Repository>ghcr.io/clubarr/clubarr:latest</Repository>
   <Registry>https://github.com/Clubarr/Clubarr/pkgs/container/clubarr</Registry>
   <Network>bridge</Network>
   <Privileged>false</Privileged>
   <ExtraParams>--stop-timeout=30</ExtraParams>
   <Support>https://github.com/Clubarr/Clubarr/issues</Support>
   <Project>https://github.com/Clubarr/Clubarr</Project>
-  <Overview>Invitations, accounts and a member page for your Plex, Jellyfin, Emby and Silo servers. Beta. After the first start, find the setup token in the container's log.</Overview>
+  <Overview>Invitations, accounts and a member page for your Plex, Jellyfin, Emby and Silo servers. After the first start, find the setup token in the container's log.</Overview>
   <Category>MediaServer:Other Tools:</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <Icon>https://raw.githubusercontent.com/Clubarr/Clubarr/main/public/clubarr-icon.png</Icon>

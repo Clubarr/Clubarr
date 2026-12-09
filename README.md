@@ -27,7 +27,7 @@
 </p>
 
 > [!NOTE]
-> Clubarr Next is in active beta development. The V2 engines described below are implemented; live provider, browser and multi-worker verification remains ongoing. Back up your configuration before updating.
+> Clubarr 1.0 is the first stable release. New installations start fresh; back up your configuration before every update.
 
 ## What is Clubarr Next?
 
@@ -72,7 +72,7 @@ Direct Radarr/Sonarr requests charge one unit per film or selected missing episo
 
 ## Screenshots
 
-A selection of real interface screenshots from the project's development audits. These illustrate existing features; the current beta may look slightly different.
+A selection of real interface screenshots from the project's development audits. These illustrate existing features; the current release may look slightly different.
 
 ### Analytics and live activity
 
@@ -137,7 +137,7 @@ Create a `docker-compose.yml` file:
 ```yaml
 services:
   clubarr:
-    image: ghcr.io/clubarr/clubarr:beta
+    image: ghcr.io/clubarr/clubarr:latest
     container_name: clubarr-next
     restart: unless-stopped
     stop_grace_period: 30s
@@ -172,7 +172,7 @@ Use the [Unraid Docker template](unraid/clubarr.xml) or configure a container ma
 
 | Setting | Value |
 | --- | --- |
-| Repository | `ghcr.io/clubarr/clubarr:beta` |
+| Repository | `ghcr.io/clubarr/clubarr:latest` |
 | Network | Bridge |
 | Web UI container port | `8080/tcp` |
 | Host config path | `/mnt/user/appdata/clubarr-next` |
@@ -197,9 +197,9 @@ docker compose up -d
 
 SQLite installations receive a pre-migration backup by default. Back up external databases using their own tools. Use a separate config directory when installing Clubarr Next alongside the original Clubarr; do not assume that the old database can be reused.
 
-The `:beta` tag tracks the current beta. To pin a particular release, use its versioned image tag (for example, `:0.43.0-beta`) instead.
+The `:latest` tag tracks the newest stable release. To pin a release, use its version tag (for example `:1.0.0`, or `:1` for the newest 1.x). `:beta` carries betas and release candidates, and `:dev` the development branch; neither is meant for production.
 
-**Repository and image migration:** existing Clubarr Next installations should change only the image reference after the new public beta image is verified. Keep the existing host directory mounted at `/config`, container settings and encryption key. Do not initialize a new config directory. [Migration guide](docs/repository-migration.md).
+**Existing beta installations** (`ghcr.io/lolles1911/clubarr-next`): change only the image reference. Keep the host directory mounted at `/config`, the container settings and the encryption key; do not initialize a new config directory. [Migration guide](docs/repository-migration.md).
 
 See the [configuration guide](docs/configuration.md) for environment variables, backup and restore, and safe rollback instructions. Before a production upgrade, follow [Updates](docs/configuration.md#updates) and [Rollback](docs/configuration.md#rollback). Find available image versions in [GitHub Releases](https://github.com/Clubarr/Clubarr/releases) and [GitHub Container Registry](https://github.com/Clubarr/Clubarr/pkgs/container/clubarr).
 
