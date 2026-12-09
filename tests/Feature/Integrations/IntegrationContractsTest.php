@@ -69,10 +69,10 @@ class IntegrationContractsTest extends TestCase
                 'http://seerr.test/api/v1/status' => [['version' => '1.0'], 'X-Api-Key', $key],
             ], 'Seerr', '1.0'],
             'sonarr' => [IntegrationProvider::Sonarr, [
-                'http://sonarr.test/api/v3/system/status' => [['version' => '4.0'], 'X-Api-Key', $key],
+                'http://sonarr.test/api/v3/system/status' => [['appName' => 'Sonarr', 'version' => '4.0'], 'X-Api-Key', $key],
             ], 'Sonarr', '4.0'],
             'radarr' => [IntegrationProvider::Radarr, [
-                'http://radarr.test/api/v3/system/status' => [['version' => '5.0'], 'X-Api-Key', $key],
+                'http://radarr.test/api/v3/system/status' => [['appName' => 'Radarr', 'version' => '5.0'], 'X-Api-Key', $key],
             ], 'Radarr', '5.0'],
             'tracearr' => [IntegrationProvider::Tracearr, [
                 'http://tracearr.test/api/v2/public/servers' => [['data' => []], 'Authorization', 'Bearer '.$key],

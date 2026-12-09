@@ -61,7 +61,7 @@ class ServerToolsTest extends TestCase
     public function test_vue_integration_test_does_not_store_the_key_until_saved(): void
     {
         Http::fake([
-            'radarr.local/api/v3/system/status' => Http::response(['version' => '5.0']),
+            'radarr.local/api/v3/system/status' => Http::response(['appName' => 'Radarr', 'version' => '5.0']),
         ]);
         $path = '/admin/connections/radarr';
         $data = ['url' => 'http://radarr.local', 'api_key' => 'radarr-key'];
