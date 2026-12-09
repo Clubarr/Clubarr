@@ -33,11 +33,13 @@ class EnforcerTest extends TestCase
 
     private MediaServer $jf;
 
+    private array $remoteSessions = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->travelTo(now()->startOfMinute());
-        Http::fake(['jf.local/Users/*' => Http::response(['Policy' => ['IsAdministrator' => false]]), 'jf.local/*' => Http::response('', 204), '*' => Http::response('', 204)]);
+        Http::fake(['jf.local/Sessions?*' => fn () => Http::response(array_values($this->remoteSessions)), 'jf.local/Users/*' => Http::response(['Policy' => ['IsAdministrator' => false]]), 'jf.local/*' => Http::response('', 204), '*' => Http::response('', 204)]);
         $this->jf = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Jellyfin', 'url' => 'http://jf.local', 'api_key' => 'k']);
         $this->anna = $this->member('Anna');
     }
@@ -53,8 +55,13 @@ class EnforcerTest extends TestCase
     private function streams(User $user, int $count = 2, ?MediaServer $server = null): void
     {
         for ($i = 0; $i < $count; $i++) {
-            PlaySession::create(['media_server_id' => ($server ?? $this->jf)->id, 'user_id' => $user->id, 'source' => 'live', 'session_key' => $user->id.'-'.$i.'-'.uniqid(), 'title' => 'Film '.$i,
-                'control_id' => 'sess'.$user->id.$i, 'started_at' => now()->subMinutes(10 - $i), 'last_seen_at' => now()]);
+            $control = 'sess'.$user->id.$i;
+            $item = uniqid();
+            PlaySession::create(['media_server_id' => ($server ?? $this->jf)->id, 'user_id' => $user->id, 'source' => 'live', 'session_key' => $control.':'.$item, 'title' => 'Film '.$i,
+                'control_id' => $control, 'started_at' => now()->subMinutes(10 - $i), 'last_seen_at' => now()]);
+            if ($server === null || $server->id === $this->jf->id) {
+                $this->remoteSessions[$control] = ['Id' => $control, 'UserId' => 'jf-'.$user->name, 'NowPlayingItem' => ['Id' => $item, 'Type' => 'Movie', 'Name' => 'Film '.$i]];
+            }
         }
     }
 
@@ -86,6 +93,18 @@ class EnforcerTest extends TestCase
         $this->assertSame(1, $this->enforce()['events']);
         $this->anna->serverAccounts()->delete();
         $this->assertSame(0, $this->enforce()['events']);
+    }
+
+    public function test_automatic_stop_rechecks_current_provider_owner_and_playback(): void
+    {
+        $this->policy(['grace_minutes' => 0, 'ladder' => [['at' => 1, 'do' => ['stop_stream']]]], ['mode' => 'enforce']);
+        $this->streams($this->anna);
+        $bob = $this->member('Bob');
+        $this->remoteSessions['sess'.$this->anna->id.'1']['UserId'] = 'jf-'.$bob->name;
+        $this->enforce();
+        $this->assertSame('skipped', EnforcementAction::sole()->status);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/Playing/Stop'));
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/Sessions?'));
     }
 
     public function test_a_new_policy_only_watches_and_never_stops_anything(): void
