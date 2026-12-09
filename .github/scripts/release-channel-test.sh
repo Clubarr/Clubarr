@@ -54,7 +54,8 @@ expect "legacy beta name"             "img:0.52.0-beta"                         
 
 # A dev image still stamps the app with a SemVer version (X.Y.Z-dev.<sha>).
 git checkout -q -B dev-local origin/develop
-mkdir -p config && printf "<?php return ['version' => '1.2.0-beta'];\n" > config/clubarr.php
+mkdir -p config && # The real config line: a build-file lookup with the source version as fallback.
+printf "<?php return [\n    'version' => is_file(__DIR__.'/../.build-version') ? trim((string) file_get_contents(__DIR__.'/../.build-version')) : '1.2.0-beta',\n];\n" > config/clubarr.php
 git -c user.email=t@example.com -c user.name=t add config && git -c user.email=t@example.com -c user.name=t commit -q -m cfg
 git push -q origin HEAD:develop && git fetch -q origin 'refs/heads/*:refs/remotes/origin/*'
 D3=$(git rev-parse HEAD); out="$(mktemp)"
