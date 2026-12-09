@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Analytics\ActivityAggregator;
 use App\Analytics\ActivityImport;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 class ImportActivity extends Command
 {
@@ -13,6 +14,21 @@ class ImportActivity extends Command
     protected $description = 'Import play history from Tracearr or Tautulli and from servers\' own history (Silo), then sum the days';
 
     public function handle(ActivityImport $import, ActivityAggregator $aggregator): int
+    {
+        $lock = Cache::lock('clubarr:activity:import-lock', 3600);
+        if (! $lock->get()) {
+            $this->info('Another history import is running.');
+
+            return self::SUCCESS;
+        }
+        try {
+            return $this->runImport($import, $aggregator);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function runImport(ActivityImport $import, ActivityAggregator $aggregator): int
     {
         if ($this->option('history')) {
             $added = $import->fromServerHistory();

@@ -2,6 +2,7 @@
 
 namespace App\Integrations;
 
+use App\Analytics\ActivityCollector;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Health\IntegrationHealth;
@@ -19,6 +20,9 @@ final class IntegrationOverview
         $settings = app(SiteSettings::class);
         $canSeeServers = AdminRole::can($admin, Permission::SERVERS);
         $servers = $canSeeServers ? MediaServer::query()->orderBy('name')->orderBy('id')->get() : collect();
+        $canSeeLive = $canSeeServers && AdminRole::can($admin, Permission::STATISTICS_LIVE);
+        $snapshot = $canSeeLive ? ActivityCollector::live() : null;
+        $fresh = $snapshot !== null && ActivityCollector::fresh($snapshot);
         foreach (IntegrationProvider::cases() as $provider) {
             $type = $provider->mediaType();
             if ($type !== null) {
@@ -28,7 +32,8 @@ final class IntegrationOverview
                 $matching = $servers->filter(fn (MediaServer $server) => $server->type === $type);
                 foreach ($matching as $server) {
                     $rows[] = self::row($provider, 'media:'.$server->id, $server->name, $server->url, $server->name, $server->is_enabled ? 'configured' : 'disabled',
-                        route('filament.admin.studio.servers.edit', $server), [$server->url]);
+                        route('filament.admin.studio.servers.edit', $server), [$server->url]) + ['monitoring' => ['policy' => $server->monitoring_source, 'mapped' => $server->tracearr_server_id !== null]
+                            + ($snapshot === null ? ['state' => 'restricted', 'source' => null, 'streams' => null, 'fallback' => false] : ActivityCollector::observation($server, $snapshot, $fresh))];
                 }
                 if ($matching->isEmpty()) {
                     $rows[] = self::row($provider, 'missing:'.$provider->value, $provider->label(), '', $provider->label(), 'unconfigured',

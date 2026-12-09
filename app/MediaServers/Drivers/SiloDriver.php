@@ -323,6 +323,7 @@ class SiloDriver implements MediaServerDriver, ReadsSessions, ReadsWatchHistory,
             $plays[] = [
                 'started_at' => gmdate('Y-m-d\TH:i:s\Z', $started),
                 'session_id' => is_string($play['session_id'] ?? null) ? $play['session_id'] : null,
+                'measured_duration' => ($play['measured'] ?? null) === true && is_numeric($play['played_seconds'] ?? null),
                 'duration_ms' => (int) round(1000 * max(0, $seconds)),
                 'media_type' => $episode ? 'episode' : (($play['media_type'] ?? '') === 'movie' ? 'movie' : 'other'),
                 'media_title' => (string) ($play['media_title'] ?? ''),

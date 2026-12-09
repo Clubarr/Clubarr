@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Share native live observations with the member devices page, revalidate native stop ownership, show monitoring diagnostics, guard legacy controls and reconcile exact measured Silo history.
+
 - Discover and select Tracearr servers by provider, validate changed mappings, correlate finalized history using exact provider account IDs and avoid reimporting stable Tracearr chains with revised start times.
 
 - Add per-server native/Tracearr monitoring policy with explicit mapping, native-first fallback, source labels and finalized history source boundaries.

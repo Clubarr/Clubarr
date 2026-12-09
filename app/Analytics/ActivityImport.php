@@ -109,6 +109,15 @@ final class ActivityImport
                 $live = $keys === [] ? [] : PlaySession::query()->where('media_server_id', $server->id)->where('source', PlaySession::SOURCE_LIVE)->whereIn('session_key', $keys)->pluck('session_key')->all();
                 foreach ($plays as $play) {
                     if (is_string($play['session_id'] ?? null) && in_array(SiloDriver::sessionKey($play['session_id']), $live, true)) {
+                        if (($play['measured_duration'] ?? null) === true && is_int($play['duration_ms'] ?? null)) {
+                            $matches = PlaySession::query()->where('media_server_id', $server->id)->where('source', PlaySession::SOURCE_LIVE)
+                                ->where('session_key', SiloDriver::sessionKey($play['session_id']))->get();
+                            $observed = $matches->count() === 1 ? $matches->first() : null;
+                            if ($observed !== null && $observed->ended_at !== null && $observed->user_id === $account->user_id && $observed->watched_ms !== $play['duration_ms']) {
+                                $observed->forceFill(['watched_ms' => $play['duration_ms']])->save();
+                            }
+                        }
+
                         continue;
                     }
                     $started = strtotime((string) ($play['started_at'] ?? '')) ?: 0;

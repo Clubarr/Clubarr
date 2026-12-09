@@ -37,16 +37,31 @@ class Watching
         return strtolower((string) ($row['server_type'] ?? '')).'|'.strtolower((string) ($row['username'] ?? $row['user']['username'] ?? ''));
     }
 
+    /** @return array<string, true> legacy eligible types (one enabled, unmapped, default-auto server). */
+    private static function legacyTypes(): array
+    {
+        return MediaServer::query()->get()->groupBy(fn (MediaServer $server) => $server->type->value)->filter(function ($servers) {
+            $server = $servers->first();
+
+            return $servers->count() === 1 && $server->is_enabled && $server->monitoring_source === 'auto' && $server->tracearr_server_id === null && $server->monitoring_since === null;
+        })->map(fn () => true)->all();
+    }
+
     /** @return array<string, true> the member's users, as "type|username" */
     public static function keysOf(User $user): array
     {
         $keys = [];
+        $eligible = self::legacyTypes();
         foreach ($user->serverAccounts()->with('mediaServer')->whereNotNull('remote_username')->get() as $account) {
-            $keys[$account->mediaServer->type->value.'|'.strtolower((string) $account->remote_username)] = true;
+            if (isset($eligible[$account->mediaServer->type->value])) {
+                $keys[$account->mediaServer->type->value.'|'.strtolower((string) $account->remote_username)] = true;
+            }
         }
         // Their family's extra users count as theirs (streams at once, numbers).
         foreach ($user->extraUsers()->with('mediaServer')->get() as $extra) {
-            $keys[$extra->mediaServer->type->value.'|'.strtolower($extra->remote_username)] = true;
+            if (isset($eligible[$extra->mediaServer->type->value])) {
+                $keys[$extra->mediaServer->type->value.'|'.strtolower($extra->remote_username)] = true;
+            }
         }
 
         return $keys;
@@ -382,9 +397,12 @@ class Watching
             return 0;
         }
         $limited = [];
+        $eligible = self::legacyTypes();
         foreach (ServerAccount::with(['mediaServer', 'user'])->whereNotNull('remote_username')->where('status', AccountStatus::Active)
             ->whereHas('user', fn ($q) => $q->whereNotNull('max_streams'))->get() as $account) {
-            $limited[$account->mediaServer->type->value.'|'.strtolower((string) $account->remote_username)] = $account->user;
+            if (isset($eligible[$account->mediaServer->type->value])) {
+                $limited[$account->mediaServer->type->value.'|'.strtolower((string) $account->remote_username)] = $account->user;
+            }
         }
         if ($limited === []) {
             return 0;
