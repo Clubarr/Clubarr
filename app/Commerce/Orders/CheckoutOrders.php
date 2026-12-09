@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Commerce\Orders;
+
+use App\Commerce\Catalogue\Price;
+use App\Commerce\Catalogue\Product;
+use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Gateways\GatewayCurrencies;
+use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Support\Money;
+use App\Commerce\Tax\PriceQuote;
+use App\Commerce\Tax\TaxRates;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * Internal one-time sandbox order creation. No public routes or money movement.
+ * Subscriptions, gifts, promotions and real gateways remain unavailable in this slice.
+ */
+final class CheckoutOrders
+{
+    public function __construct(private readonly ConsentVersions $consents, private readonly TaxRates $taxRates, private readonly GatewayRegistry $gateways) {}
+
+    /** @param array<string, string> $accepted */
+    public function create(User $buyer, string $priceId, int $quantity, string $accountId, array $accepted, string $requestKey, ?string $ip = null): Order
+    {
+        if ($quantity < 1 || $quantity > 1000 || $requestKey === '' || strlen($requestKey) > 190) {
+            throw new InvalidArgumentException('Invalid quantity or request key.');
+        }
+
+        return DB::transaction(function () use ($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip): Order {
+            // Serialize purchase creation with tax settings, and re-read actual settings, not a stale cache.
+            $enabled = DB::table('settings')->where('key', 'commerce_enabled')->lockForUpdate()->value('value');
+            $open = DB::table('settings')->where('key', 'commerce_storefront_open')->lockForUpdate()->value('value');
+            $currency = DB::table('settings')->where('key', 'commerce_currency')->lockForUpdate()->value('value');
+            if ($enabled !== '1' || $open !== '1') {
+                throw new InvalidArgumentException('The storefront is closed.');
+            }
+            $member = User::query()->lockForUpdate()->findOrFail($buyer->id);
+            if ($member->is_admin || $member->disabled_at !== null || $member->email_verified_at === null) {
+                throw new InvalidArgumentException('A verified, enabled member is required.');
+            }
+            $account = GatewayAccount::query()->where('public_id', $accountId)->lockForUpdate()->first();
+            if ($account === null || ! $account->enabled || $account->gateway !== 'fake' || $account->environment !== 'sandbox'
+                || ! in_array($account->gateway, $this->gateways->available(), true)) {
+                throw new InvalidArgumentException('No supported sandbox gateway is available.');
+            }
+            $key = hash('sha256', $member->id.':'.$requestKey);
+            $existing = Order::query()->where('idempotency_key', $key)->first();
+            if ($existing !== null) {
+                $item = $existing->items()->firstOrFail();
+                if ($existing->user_id !== $member->id || $existing->gateway_account_id !== $account->id
+                    || $item->quantity !== $quantity || ($existing->snapshot['price']['public_id'] ?? null) !== $priceId
+                    || ! in_array($existing->status, ['pending', 'requires_action'], true)
+                    || $existing->expires_at === null || $existing->expires_at->isPast()) {
+                    throw new InvalidArgumentException('This request key cannot be reused.');
+                }
+
+                return $existing;
+            }
+
+            $price = Price::query()->where('public_id', $priceId)->lockForUpdate()->first();
+            if ($price === null || ! $price->active || $price->currency !== $currency) {
+                throw new InvalidArgumentException('Price is not available.');
+            }
+            $product = Product::query()->lockForUpdate()->findOrFail($price->product_id);
+            if (! $product->active || $product->archived_at !== null || $product->visible === 'hidden'
+                || ! in_array($product->kind, ['access', 'credits'], true)
+                || ($product->kind !== 'credits' && $quantity !== 1)) {
+                throw new InvalidArgumentException('Product is not available in this checkout.');
+            }
+            $price->setRelation('product', $product);
+            $this->checkEligibility($member, $product, $quantity);
+            $profile = BillingProfile::query()->where('user_id', $member->id)->lockForUpdate()->first();
+            if ($profile === null || trim($profile->name) === '') {
+                throw new InvalidArgumentException('A billing profile is required.');
+            }
+            $versions = $this->consents->current(lock: true);
+            $quote = PriceQuote::calculate($price, $quantity, Money::of(0, $price->currency), $profile->country, now()->toDateString(), $this->taxRates);
+            if (! GatewayCurrencies::supports($account, $quote->total, true)) {
+                throw new InvalidArgumentException('The gateway cannot accept this amount or currency.');
+            }
+
+            $order = Order::query()->create([
+                'user_id' => $member->id, 'status' => 'pending', 'payment_source' => 'gateway',
+                'billing_snapshot' => $profile->snapshot(), 'tax_snapshot' => $quote->taxSnapshot, 'snapshot' => $price->snapshot(),
+                'currency' => $quote->total->currency, 'subtotal_minor' => $quote->subtotal->minor,
+                'discount_minor' => $quote->discount->minor, 'tax_minor' => $quote->tax?->minor, 'total_minor' => $quote->total->minor,
+                'gateway_account_id' => $account->id, 'idempotency_key' => $key, 'expires_at' => now()->addHour(),
+            ]);
+            $order->items()->create(['product_id' => $product->id, 'price_id' => $price->id, 'quantity' => $quantity,
+                'unit_minor' => $price->amount_minor, 'kind' => $product->kind]);
+            $this->consents->record($order, $accepted, $versions, $ip);
+
+            return $order;
+        }, 3);
+    }
+
+    private function checkEligibility(User $member, Product $product, int $quantity): void
+    {
+        $rules = $product->eligibility ?? [];
+        // Restricted audience and group definitions must be integrated with Membership before exposure.
+        // Fail closed rather than treating an unverified membership or group as eligible.
+        if (($rules['audience'] ?? 'all') !== 'all' || ($rules['groups'] ?? []) !== []) {
+            throw new InvalidArgumentException('Restricted product eligibility is not supported by this sandbox checkout yet.');
+        }
+        $limit = $rules['max_per_member'] ?? null;
+        if ($limit !== null) {
+            $used = OrderItem::query()->where('product_id', $product->id)
+                ->whereHas('order', fn ($query) => $query->where('user_id', $member->id)->whereNotIn('status', ['expired', 'failed']))
+                ->sum('quantity');
+            if ($quantity > (int) $limit - (int) $used) {
+                throw new InvalidArgumentException('The purchase limit for this product has been reached.');
+            }
+        }
+    }
+}
