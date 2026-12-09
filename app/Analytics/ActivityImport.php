@@ -54,7 +54,7 @@ final class ActivityImport
                     continue;
                 }
                 $account = $correlations?->account($server, $play, $started);
-                $row = $this->row($server, 'tracearr', $play, $started, $account?->remote_username ?? '', $account?->user_id);
+                $row = $this->row($server, 'tracearr', $play, $started, $account->remote_username ?? '', $account?->user_id);
                 $row['session_key'] = 'tr:'.hash('sha256', $play['id']);
                 $row['last_seen_at'] = $row['ended_at'] = Carbon::createFromTimestamp($ended);
                 $tracearrRows[$server->id][$row['session_key']] ??= $row;

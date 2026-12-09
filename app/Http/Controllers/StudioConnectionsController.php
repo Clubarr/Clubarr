@@ -300,7 +300,7 @@ class StudioConnectionsController
     {
         abort_unless(AdminRole::can($request->user(), Permission::SERVERS), 403);
         $data = $request->validate(['type' => [$server === null ? 'required' : 'nullable', Rule::enum(ServerType::class)]]);
-        $type = $server?->type ?? ServerType::from($data['type']);
+        $type = $server->type ?? ServerType::from($data['type']);
         $client = Tracearr::fromSettings();
         if ($client === null) {
             return response()->json(['configured' => false, 'servers' => []])->header('Cache-Control', 'private, no-store');
@@ -365,7 +365,7 @@ class StudioConnectionsController
         }
         $monitoringChanged = $mode !== ($server->monitoring_source ?? 'auto') || $mapping !== $server?->tracearr_server_id;
         if ($mapping !== null && $monitoringChanged && ($mode !== 'native' || $mapping !== $server?->tracearr_server_id)) {
-            $type = $server?->type ?? ServerType::from($data['type']);
+            $type = $server->type ?? ServerType::from($data['type']);
             $client = Tracearr::fromSettings();
             try {
                 $options = $client === null ? [] : app(TracearrServerMapping::class)->options($client, $type, $server);
