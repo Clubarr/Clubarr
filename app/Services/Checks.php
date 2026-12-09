@@ -10,6 +10,8 @@ use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Health\SystemHealth;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -20,7 +22,7 @@ use Throwable;
  */
 class Checks
 {
-    /** @return list<array{level: string, title: string, detail: string, url: ?string}> level: bad, warn, todo, ok */
+    /** @return list<array{level: string, title: string, detail: string, url: ?string}> level: bad, warn, todo, info, ok */
     public function all(): array
     {
         $s = app(SiteSettings::class);
@@ -39,10 +41,14 @@ class Checks
                 __('Clubarr retries these requests until their deadline. Open the request queue for the reason and next retry.'),
                 route('filament.admin.studio.requests.queue'));
         }
-        $beat = (int) Cache::get('clubarr:heartbeat', 0);
-        $beat === 0 || $beat < now()->subHours(3)->getTimestamp()
-            ? $add('bad', __('The scheduler does not seem to run'), __('Ending access, reminders and sync run every hour. In Docker this starts by itself; check the container\'s log.'))
-            : $add('ok', __('The scheduler runs'), __('Last run :time.', ['time' => now()->setTimestamp($beat)->diffForHumans()]));
+        $scheduler = app(SystemHealth::class)->scheduler();
+        if ($scheduler['initializing']) {
+            $add('info', __('Scheduler initializing'), __('Waiting for the first scheduler heartbeat.'));
+        } elseif ($scheduler['status'] === 'fail') {
+            $add('bad', __('The scheduler does not seem to run'), __('Checks, syncs, reminders and backups only run with the scheduler.'), route('filament.admin.studio.system'));
+        } else {
+            $add('ok', __('The scheduler runs'), __('Last run :time.', ['time' => now()->subSeconds((int) $scheduler['age_seconds'])->diffForHumans()]));
+        }
         try {
             $stuck = DB::table('jobs')->where('created_at', '<', now()->subMinutes(15)->getTimestamp())->count();
             $stuck > 0
@@ -72,10 +78,15 @@ class Checks
             $add('warn', __('Admins without two-factor sign-in: :count', ['count' => $without]), __('They set it up on My page.'), route('filament.admin.studio.members', ['role' => 'admins']));
         }
         if (Backups::supported()) {
-            $newest = collect(Backups::list())->max('time');
-            $newest === null || $newest < now()->subDays(2)->getTimestamp()
-                ? $add('warn', __('No backup in the last two days'), __('Backups are made every night in /config/backups.'), route('filament.admin.studio.settings', ['tab' => 'backup']))
-                : $add('ok', __('Backups are made'), __('Newest :time.', ['time' => now()->setTimestamp((int) $newest)->diffForHumans()]));
+            $backup = app(SystemHealth::class)->backups();
+            $url = route('filament.admin.studio.settings', ['tab' => 'backup']);
+            if ($backup['awaiting_first']) {
+                $add('info', __('Awaiting first backup'), __('The first scheduled backup is not overdue.'), $url);
+            } elseif ($backup['status'] === 'warn') {
+                $add('warn', $backup['newest_at'] === null ? __('No backup yet') : __('No backup in the last two days'), __('Check the configured backup schedule and backup folder.'), $url);
+            } else {
+                $add('ok', __('Backups are made'), __('Newest :time.', ['time' => Carbon::parse((string) $backup['newest_at'])->diffForHumans()]));
+            }
         }
         if (($update = UpdateCheck::available()) !== null) {
             $add('warn', __('Clubarr :version is out', ['version' => $update['version']]), __('In Unraid: Docker → Check for updates → apply update.'), $update['url'] ?: null);
@@ -105,7 +116,7 @@ class Checks
             $add('todo', __('Users on the servers not in Clubarr: :count', ['count' => $unlinked]), __('Import them, or clean them up, under Media servers.'), route('filament.admin.studio.servers.unmanaged'));
         }
 
-        $order = ['bad' => 0, 'warn' => 1, 'todo' => 2, 'ok' => 3];
+        $order = ['bad' => 0, 'warn' => 1, 'todo' => 2, 'info' => 3, 'ok' => 4];
         usort($rows, fn ($a, $b) => $order[$a['level']] <=> $order[$b['level']]);
 
         return $rows;

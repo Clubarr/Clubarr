@@ -189,7 +189,9 @@ final class Dashboard
                         route('filament.admin.studio.jobs'), __('Open jobs'));
                 }
             }
-            if (($c['scheduler']['status'] ?? 'ok') === 'fail') {
+            if ($c['scheduler']['initializing'] ?? false) {
+                $add('info', __('Scheduler initializing'), __('Waiting for the first scheduler heartbeat.'), route('filament.admin.studio.system'), __('Open system health'));
+            } elseif (($c['scheduler']['status'] ?? 'ok') === 'fail') {
                 $add('critical', __('The scheduler does not seem to run'), __('Checks, syncs, reminders and backups only run with the scheduler.'), route('filament.admin.studio.system'), __('Open system health'));
             }
             if (($c['database']['status'] ?? 'ok') !== 'ok') {
@@ -205,7 +207,9 @@ final class Dashboard
                 $add('warning', trans_choice(':count job failed in the last 24 hours|:count jobs failed in the last 24 hours', $c['queue']['failed_last_24h']),
                     __('See what went wrong and retry them.'), route('filament.admin.studio.jobs', ['tab' => 'failed']), __('Review'));
             }
-            if (($c['backups']['status'] ?? 'ok') === 'warn') {
+            if ($c['backups']['awaiting_first'] ?? false) {
+                $add('info', __('Awaiting first backup'), __('The first scheduled backup is not overdue.'), $this->can(Permission::BACKUPS_VIEW) ? route('filament.admin.studio.backups') : null, __('Open backups'));
+            } elseif (($c['backups']['status'] ?? 'ok') === 'warn') {
                 $add('warning', __('No recent backup'), ($c['backups']['newest_at'] ?? null) === null ? __('There is no backup yet.') : __('The newest backup is :hours hours old.', ['hours' => $c['backups']['age_hours']]),
                     $this->can(Permission::BACKUPS_VIEW) ? route('filament.admin.studio.backups') : null, __('Open backups'));
             }
@@ -220,6 +224,8 @@ final class Dashboard
                 }
                 if ($check['level'] === 'bad') {
                     $add('critical', $check['title'], $check['detail'], $check['url'], __('Open'));
+                } elseif ($check['level'] === 'info') {
+                    $add('info', $check['title'], $check['detail'], $check['url'], __('Open'));
                 } elseif ($check['level'] === 'todo' && ! str_contains($check['title'], 'scheduler')) {
                     $add('task', $check['title'], $check['detail'], $check['url'], __('Open'));
                 }

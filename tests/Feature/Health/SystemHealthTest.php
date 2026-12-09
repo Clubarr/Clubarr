@@ -10,6 +10,7 @@ use App\Models\ApiKey;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Audit;
+use App\Services\Checks;
 use App\Services\Health\Heartbeats;
 use App\Services\Health\IntegrationHealth;
 use App\Services\Health\SystemHealth;
@@ -62,6 +63,24 @@ class SystemHealthTest extends TestCase
         $this->assertSame('ok', $snapshot['components']['scheduler']['status']);
         $this->assertSame([QueueNames::CRITICAL => 0, QueueNames::DEFAULT => 0, QueueNames::BULK => 0], $snapshot['components']['queue']['pending']);
         $this->assertNotSame('fail', $snapshot['status']);
+    }
+
+    public function test_scheduler_initializes_only_during_the_first_two_minutes_and_checks_agree(): void
+    {
+        app(SiteSettings::class)->set(['internal_setup_completed_at' => (string) now()->getTimestamp()]);
+        $health = app(SystemHealth::class);
+        $this->assertSame('off', $health->snapshot()['components']['scheduler']['status']);
+        $this->assertTrue($health->snapshot()['components']['scheduler']['initializing']);
+        $this->assertNotContains('The scheduler does not seem to run', array_column(app(Checks::class)->all(), 'title'));
+
+        $this->travel(120)->seconds();
+        $this->assertSame('fail', $health->snapshot()['components']['scheduler']['status']);
+        $this->assertContains('The scheduler does not seem to run', array_column(app(Checks::class)->all(), 'title'));
+
+        Heartbeats::mark('scheduler');
+        $this->assertSame('ok', $health->snapshot()['components']['scheduler']['status']);
+        $this->assertContains('The scheduler runs', array_column(app(Checks::class)->all(), 'title'));
+        $this->assertNotContains('The scheduler does not seem to run', array_column(app(Checks::class)->all(), 'title'));
     }
 
     public function test_delayed_jobs_are_not_counted_as_waiting(): void
