@@ -260,6 +260,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/media-servers/plex', [AdminServerToolsController::class, 'plex'])->middleware('throttle:30,1,admin-plex')->name('studio.servers.plex');
             Route::get('/media-servers/{server}/unlinked', [AdminServerToolsController::class, 'users'])->middleware('throttle:10,1,admin-server-users')->name('studio.servers.users');
             Route::post('/media-servers/{server}/tools', [AdminServerToolsController::class, 'action'])->middleware('throttle:10,1,admin-server-tools')->name('studio.servers.tools');
+            Route::get('/media-servers/tracearr-options/{server?}', [StudioConnectionsController::class, 'tracearrOptions'])->middleware('throttle:10,1,admin-tracearr-options')->name('studio.servers.tracearr-options');
             Route::get('/media-servers/new', [StudioConnectionsController::class, 'editServer'])->name('studio.servers.new');
             Route::post('/media-servers/new', [StudioConnectionsController::class, 'saveServer'])->middleware('throttle:20,1')->name('studio.servers.save');
             Route::get('/media-servers/{server}/dashboard', [StudioConnectionsController::class, 'serverDashboard'])->name('studio.servers.dashboard');

@@ -31,6 +31,8 @@ final class ActivityImport
             return 0;
         }
         $name = $source instanceof Tracearr ? 'tracearr' : 'tautulli';
+        $correlations = $source instanceof Tracearr ? new TracearrHistoryIdentity($source) : null;
+        $tracearrRows = [];
         $servers = MediaServer::query()->where('is_enabled', true)->get();
         $since = now()->subDays($days);
         // Plays Clubarr already saw live are not imported again: same server and user, started within ten minutes.
@@ -51,10 +53,11 @@ final class ActivityImport
                     || $ended < $started || $ended > now()->getTimestamp() || ! is_string($play['id'] ?? null) || $play['id'] === '') {
                     continue;
                 }
-                $row = $this->row($server, 'tracearr', $play, $started, '', null);
+                $account = $correlations?->account($server, $play, $started);
+                $row = $this->row($server, 'tracearr', $play, $started, $account->remote_username ?? '', $account?->user_id);
                 $row['session_key'] = 'tr:'.hash('sha256', $play['id']);
                 $row['last_seen_at'] = $row['ended_at'] = Carbon::createFromTimestamp($ended);
-                $rows[] = $row;
+                $tracearrRows[$server->id][$row['session_key']] ??= $row;
 
                 continue;
             }
@@ -68,6 +71,16 @@ final class ActivityImport
                 continue;
             }
             $rows[] = $this->row($server, $name, $play, $started, (string) ($play['username'] ?? ''), $this->userIds($server)[$user] ?? null);
+        }
+
+        // Tracearr's play ID is stable even if a resume chain's start is
+        // revised. Keep existing rows (including unassigned ones) intact.
+        foreach ($tracearrRows as $serverId => $byKey) {
+            foreach (array_chunk($byKey, 500, true) as $chunk) {
+                $existing = PlaySession::query()->where('media_server_id', $serverId)->where('source', 'tracearr')
+                    ->whereIn('session_key', array_keys($chunk))->pluck('session_key')->all();
+                $rows = [...$rows, ...array_values(array_diff_key($chunk, array_fill_keys($existing, true)))];
+            }
         }
 
         return $this->insert($rows);

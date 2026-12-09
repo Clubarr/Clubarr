@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Analytics\ActivityCollector;
 use App\Analytics\MonitoringSource;
+use App\Analytics\TracearrServerMapping;
 use App\Enums\ServerType;
 use App\Integrations\ArrRequests;
 use App\Integrations\InboundWebhook;
@@ -11,6 +12,7 @@ use App\Integrations\IntegrationEngine;
 use App\Integrations\IntegrationOverview;
 use App\Integrations\IntegrationProvider;
 use App\Integrations\PluginIntegrations;
+use App\Integrations\Tracearr;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
 use App\Models\AuditLog;
@@ -294,6 +296,24 @@ class StudioConnectionsController
         return Inertia::render('MediaServerDashboard', StudioLayout::for($admin, 'servers') + $dashboard->for($admin, $server));
     }
 
+    public function tracearrOptions(Request $request, TracearrServerMapping $mapping, ?MediaServer $server = null): JsonResponse
+    {
+        abort_unless(AdminRole::can($request->user(), Permission::SERVERS), 403);
+        $data = $request->validate(['type' => [$server === null ? 'required' : 'nullable', Rule::enum(ServerType::class)]]);
+        $type = $server->type ?? ServerType::from($data['type']);
+        $client = Tracearr::fromSettings();
+        if ($client === null) {
+            return response()->json(['configured' => false, 'servers' => []])->header('Cache-Control', 'private, no-store');
+        }
+        try {
+            $options = $mapping->options($client, $type, $server);
+        } catch (MediaServerException) {
+            return response()->json(['message' => __('Tracearr server discovery is unavailable.')], 503)->header('Cache-Control', 'private, no-store');
+        }
+
+        return response()->json(['configured' => true, 'servers' => $options])->header('Cache-Control', 'private, no-store');
+    }
+
     public function editServer(Request $request, ?MediaServer $server = null): Response
     {
         /** @var User $admin */
@@ -305,6 +325,7 @@ class StudioConnectionsController
             'server' => $server?->only(['name', 'url', 'public_url', 'type', 'is_enabled', 'capacity', 'monitoring_source', 'tracearr_server_id']),
             'saveUrl' => $server === null ? route('filament.admin.studio.servers.save') : route('filament.admin.studio.servers.update', $server),
             'serverId' => $server?->id,
+            'tracearrOptionsUrl' => route('filament.admin.studio.servers.tracearr-options', $server === null ? [] : ['server' => $server->id]),
             'dashboardUrl' => $server === null ? null : route('filament.admin.studio.servers.dashboard', $server),
             'plexUrl' => route('filament.admin.studio.servers.plex'),
             'plexName' => AdminServerToolsController::signIn($request, $server)['name'] ?? null,
@@ -343,6 +364,18 @@ class StudioConnectionsController
             throw ValidationException::withMessages(['tracearr_server_id' => 'Choose the Tracearr server ID.']);
         }
         $monitoringChanged = $mode !== ($server->monitoring_source ?? 'auto') || $mapping !== $server?->tracearr_server_id;
+        if ($mapping !== null && $monitoringChanged && ($mode !== 'native' || $mapping !== $server?->tracearr_server_id)) {
+            $type = $server->type ?? ServerType::from($data['type']);
+            $client = Tracearr::fromSettings();
+            try {
+                $options = $client === null ? [] : app(TracearrServerMapping::class)->options($client, $type, $server);
+            } catch (MediaServerException) {
+                throw ValidationException::withMessages(['tracearr_server_id' => __('Tracearr server discovery is unavailable.')]);
+            }
+            if (! collect($options)->contains(fn (array $option) => $option['id'] === $mapping && ! $option['assigned'])) {
+                throw ValidationException::withMessages(['tracearr_server_id' => __('Choose an available Tracearr server of the same provider.')]);
+            }
+        }
         if ($monitoringChanged) {
             $data['monitoring_since'] = now();
         }

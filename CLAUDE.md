@@ -17,6 +17,8 @@
 
 ## Shared development handoff
 
+- Integration Engine V3 phase 2 (feature/integration-engine-v3-phase2): provider-scoped sanitized Tracearr inventory picker, explicit selection and server-side validation on changed mapping; existing mappings remain editable during outages. History correlation uses documented public v2 users.accounts external_user_id + identity/server_user_id + exact mapped server/provider + unambiguous active local account created before play. Missing/removed/ambiguous correlation stays unassigned; live stream payload lacks exact account ID, remains display-only. Stable Tracearr chain keys checked independently of changed start times. No retroactive reassignment, full cross-source reconciliation or auto controls. No migration. Phase 1 merged aaf8c06, CI #1073 all six passed. New tests and CI pending; see docs/plans/integration-engine-v3.md.
+
 - CI #1071: both PHP jobs, MariaDB, PostgreSQL and Docker passed. Larastan rejected two redundant nullsafe accesses before null coalescing in StudioConnectionsController. Removed only those two redundant operators; null defaults and behavior unchanged. Exact-head retest pending.
 
 - Integration Engine V3 first slice (feature/integration-engine-v3): per-server Auto/native/Tracearr-only with explicit unique Tracearr UUID, strict upstream v2 snapshot/type/up checks, native-first fallback and source label in cache-only overview. Tracearr live is display-only, finalized mapped history after cutover, no inferred member/control/device, native Silo history otherwise authoritative. Legacy Watching controls and complete cross-source reconciliation remain separate work. Migration adds three source columns; exact CI/live tests pending. See docs/plans/integration-engine-v3.md.

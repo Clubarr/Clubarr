@@ -47,9 +47,67 @@ class Tracearr implements WatchSource
     public function monitoringSnapshot(): array
     {
         return [
-            'servers' => $this->monitoringRows('/api/v2/public/servers', 'server_id'),
+            'servers' => $this->monitoringServers(),
             'streams' => $this->monitoringRows('/api/v2/public/streams', 'id'),
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function monitoringServers(): array
+    {
+        return $this->monitoringRows('/api/v2/public/servers', 'server_id');
+    }
+
+    /**
+     * Complete bounded correlation roster. Only documented account IDs are
+     * retained; identity names, email, avatars and removed accounts are not.
+     *
+     * @return array<string, array{identity: string, server: string, type: string, external: string}>
+     */
+    public function accountCorrelations(): array
+    {
+        $accounts = [];
+        $seen = [];
+        $identities = [];
+        $cursor = null;
+        do {
+            $page = $this->http->json('GET', '/api/v2/public/users', ['pageSize' => 100] + ($cursor === null ? [] : ['cursor' => $cursor]));
+            if (! is_array($page['data'] ?? null) || ! array_is_list($page['data']) || ! is_array($page['meta'] ?? null) || ! array_key_exists('nextCursor', $page['meta'])) {
+                throw new MediaServerException('Tracearr returned incomplete account correlations.');
+            }
+            foreach ($page['data'] as $identity) {
+                if (! is_array($identity) || ! is_string($identity['id'] ?? null) || $identity['id'] === ''
+                    || isset($identities[$identity['id']]) || ! is_array($identity['accounts'] ?? null) || ! array_is_list($identity['accounts'])) {
+                    throw new MediaServerException('Tracearr returned invalid account correlations.');
+                }
+                $identities[$identity['id']] = true;
+                foreach ($identity['accounts'] as $account) {
+                    if (! is_array($account) || ! is_string($account['server_user_id'] ?? null) || $account['server_user_id'] === ''
+                        || ! is_string($account['server_id'] ?? null) || ! is_string($account['server_type'] ?? null)
+                        || ! is_string($account['external_user_id'] ?? null) || $account['external_user_id'] === ''
+                        || ! array_key_exists('removed_at', $account)) {
+                        throw new MediaServerException('Tracearr returned invalid account correlations.');
+                    }
+                    if ($account['removed_at'] !== null) {
+                        continue;
+                    }
+                    $id = $account['server_user_id'];
+                    if (isset($accounts[$id]) || count($accounts) >= 50000) {
+                        throw new MediaServerException('Tracearr returned ambiguous or excessive account correlations.');
+                    }
+                    $accounts[$id] = ['identity' => $identity['id'], 'server' => $account['server_id'], 'type' => $account['server_type'], 'external' => $account['external_user_id']];
+                }
+            }
+            $cursor = $page['meta']['nextCursor'];
+            if (count($identities) > 10000 || ($cursor !== null && (! is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 100))) {
+                throw new MediaServerException('Tracearr did not return the complete account roster.');
+            }
+            if ($cursor !== null) {
+                $seen[$cursor] = true;
+            }
+        } while ($cursor !== null);
+
+        return $accounts;
     }
 
     /** @return list<array<string, mixed>> */
