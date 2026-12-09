@@ -113,6 +113,7 @@ class MonitoringSourceTest extends TestCase
         $server = $this->server();
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         $this->actingAs(User::factory()->create(['is_admin' => true]));
+        Http::preventStrayRequests()->fake(['tr.local/api/v2/public/servers' => Http::response($this->reported())]);
         $url = '/admin/media-servers/'.$server->id.'/connection';
         $data = ['name' => $server->name, 'url' => $server->url, 'is_enabled' => true, 'monitoring_source' => 'tracearr', 'tracearr_server_id' => self::SERVER];
         $this->post($url, $data)->assertRedirect('/admin/media-servers');

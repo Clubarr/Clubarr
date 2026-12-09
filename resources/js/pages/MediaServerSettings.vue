@@ -9,7 +9,7 @@ import { connectionError as validateConnection, initialProvider, policyError, pr
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, server: Object, types: Object,
-    saveUrl: String, serverId: Number, dashboardUrl: String, plexUrl: String, plexName: String, plexPending: Boolean, requestSetupUrl: String, toolsUrl: String, usersUrl: String, testUrl: String, removeUrl: String,
+    saveUrl: String, serverId: Number, tracearrOptionsUrl: String, dashboardUrl: String, plexUrl: String, plexName: String, plexPending: Boolean, requestSetupUrl: String, toolsUrl: String, usersUrl: String, testUrl: String, removeUrl: String,
 });
 const form = useForm({
     type: initialProvider(props.server, props.plexName, props.plexPending), name: props.server?.name ?? '', url: props.server?.url ?? '',
@@ -19,6 +19,14 @@ const form = useForm({
 });
 
 const page = usePage();
+const monitoringOptions = ref([]);
+const monitoringConfigured = ref(null);
+const monitoringLoading = ref(false);
+const monitoringError = ref('');
+const suggestedMapping = computed(() => {
+    const matches = monitoringOptions.value.filter(option => !option.assigned && option.name.toLowerCase() === form.name.trim().toLowerCase());
+    return matches.length === 1 ? matches[0].id : null;
+});
 const signedIn = ref(props.plexName);
 const waiting = ref(props.plexPending);
 const plexBusy = ref(false);
@@ -79,6 +87,7 @@ let popup;
 let timer;
 let plexGeneration = 0;
 let disposed = false;
+let monitoringGeneration = 0;
 
 async function requestJson(url, data) {
     const headers = { Accept: 'application/json' };
@@ -94,6 +103,39 @@ async function requestJson(url, data) {
     if (!response.ok) throw new Error(result.message || 'The server request failed.');
     return result;
 }
+
+async function loadMonitoringOptions() {
+    if (!props.tracearrOptionsUrl || monitoringLoading.value) return;
+    const generation = ++monitoringGeneration;
+    monitoringLoading.value = true;
+    monitoringError.value = '';
+    try {
+        const result = await requestJson(props.tracearrOptionsUrl + '?type=' + encodeURIComponent(form.type));
+        if (disposed || generation !== monitoringGeneration) return;
+        if (!Array.isArray(result.servers) || typeof result.configured !== 'boolean') throw new Error('Tracearr server discovery is unavailable.');
+        monitoringOptions.value = result.servers;
+        monitoringConfigured.value = result.configured;
+    } catch (error) {
+        if (!disposed && generation === monitoringGeneration) {
+            monitoringOptions.value = [];
+            monitoringConfigured.value = null;
+            monitoringError.value = error.message || 'Tracearr server discovery is unavailable.';
+        }
+    } finally {
+        if (!disposed && generation === monitoringGeneration) monitoringLoading.value = false;
+    }
+}
+
+watch(() => form.type, () => {
+    monitoringGeneration++;
+    monitoringLoading.value = false;
+    monitoringOptions.value = [];
+    monitoringConfigured.value = null;
+    monitoringError.value = '';
+    if (!props.server) form.tracearr_server_id = '';
+    if (props.server || step.value === 4) loadMonitoringOptions();
+});
+watch(step, value => { if (value === 4) loadMonitoringOptions(); });
 
 const plex = action => requestJson(props.plexUrl, {
     action,
@@ -182,8 +224,8 @@ function run(action) {
     tools.post(props.toolsUrl, { preserveScroll: true, onSuccess: () => { tools.reset('remote'); remote.value = null; } });
 }
 
-onMounted(() => { if (waiting.value) poll(); });
-onUnmounted(() => { disposed = true; plexGeneration++; revision.value++; waiting.value = false; clearTimeout(timer); popup?.close(); });
+onMounted(() => { if (waiting.value) poll(); if (props.server || step.value === 4) loadMonitoringOptions(); });
+onUnmounted(() => { disposed = true; plexGeneration++; monitoringGeneration++; revision.value++; waiting.value = false; clearTimeout(timer); popup?.close(); });
 
 async function testConnection() {
     if (testing.value || form.processing) return;
@@ -309,8 +351,21 @@ function save() {
                                 <option value="native">Native API</option>
                                 <option value="tracearr">Tracearr only</option>
                             </select></label>
-                            <label class="cx-field">Tracearr server ID<input v-model.trim="form.tracearr_server_id" maxlength="36" placeholder="Server UUID from Tracearr" autocomplete="off"><small>Use the server ID from Tracearr's public servers API, not its name. Configure the Tracearr integration first.</small></label>
-                            <p class="cx-hint">Tracearr observations are live-only. Tracearr-only mode imports finalized history after selection; member matching and automatic controls still require native account identities.</p>
+                            <div class="cx-actions">
+                                <button class="cx-btn" type="button" :disabled="monitoringLoading || busy" @click="loadMonitoringOptions">{{ monitoringLoading ? 'Discovering servers…' : 'Refresh Tracearr servers' }}</button>
+                            </div>
+                            <p v-if="monitoringError" class="errors" role="alert">{{ monitoringError }}</p>
+                            <p v-else-if="monitoringConfigured === false" class="cx-hint">Configure Tracearr under Integrations first.</p>
+                            <p v-else-if="monitoringConfigured && !monitoringOptions.length" class="cx-hint">No matching Tracearr servers found.</p>
+                            <label class="cx-field">Tracearr server
+                                <select v-model="form.tracearr_server_id" :disabled="busy || monitoringLoading">
+                                    <option value="">Not linked</option>
+                                    <option v-if="form.tracearr_server_id && !monitoringOptions.some(option => option.id === form.tracearr_server_id)" :value="form.tracearr_server_id">Saved server (not currently listed)</option>
+                                    <option v-for="option in monitoringOptions" :key="option.id" :value="option.id" :disabled="option.assigned">{{ option.name }} · {{ option.status }}{{ option.assigned ? ' · Already linked' : option.id === suggestedMapping ? ' · Name matches' : '' }}</option>
+                                </select>
+                                <small>Confirm the matching server. A matching name is a suggestion, not proof of identity.</small>
+                            </label>
+                            <p class="cx-hint">Tracearr live observations are display-only. Finalized history is linked only by verified provider account IDs. Automatic controls still require native identity.</p>
                         </fieldset>
                         <div v-if="!server" class="ms-review-box">
                             <h3>Connection review</h3>

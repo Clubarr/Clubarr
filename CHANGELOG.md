@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Discover and select Tracearr servers by provider, validate changed mappings, correlate finalized history using exact provider account IDs and avoid reimporting stable Tracearr chains with revised start times.
+
 - Add per-server native/Tracearr monitoring policy with explicit mapping, native-first fallback, source labels and finalized history source boundaries.
 
 - Add native Silo v2 live playback observations to the existing session collector, with capability detection, strict pagination and history overlap protection. Older Silo servers retain history and account management.
