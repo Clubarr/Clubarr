@@ -6,7 +6,7 @@ return [
 
     // Official release images stamp the normalized tag at build time.
     // Source and non-release builds retain a semantic fallback for plugin compatibility.
-    'version' => is_file(__DIR__.'/../.build-version') ? trim((string) file_get_contents(__DIR__.'/../.build-version')) : '1.0.0-rc.1',
+    'version' => is_file(__DIR__.'/../.build-version') ? trim((string) file_get_contents(__DIR__.'/../.build-version')) : '1.0.0',
 
     // The GitHub repository releases come from (the update check reads its public releases list).
     'repository' => 'Clubarr/Clubarr',
