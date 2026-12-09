@@ -21,13 +21,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
 
       # A release is only pushed when the image works: built for amd64, updated from the last
       # release with its data, stopped and restarted (the same checks as on every pull request).
       - name: Check the image before pushing it
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
@@ -38,7 +38,7 @@ jobs:
       - run: bash .github/scripts/container-smoke.sh clubarr-next:release-check "$UPGRADE_IMAGE"
 
       - name: Check ARM64 runtime before publishing
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
@@ -51,14 +51,14 @@ jobs:
           test "$(docker image inspect -f '{{.Architecture}}' clubarr-next:release-check-arm64)" = arm64
           docker run --rm --platform linux/arm64 --entrypoint php clubarr-next:release-check-arm64 -r 'foreach (["pdo_sqlite", "pdo_mysql", "pdo_pgsql", "openssl", "sodium", "intl"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing extension: ".$ext.PHP_EOL); exit(1); } } echo "ARM64 runtime checks passed", PHP_EOL;'
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/clubarr/clubarr
           tags: |
@@ -67,7 +67,7 @@ jobs:
             type=raw,value=beta,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=raw,value=dev,enable=${{ github.event_name == 'workflow_dispatch' }}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
