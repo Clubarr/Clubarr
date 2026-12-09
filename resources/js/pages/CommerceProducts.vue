@@ -121,6 +121,10 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                     <template v-if="p.credits"> · {{ p.credits }} {{ t('credits') }}</template>
                     · <strong>{{ p.archived ? t('Archived') : (p.active ? t('Active') : t('Inactive')) }}</strong>
                 </p>
+                <p v-if="!p.archived" class="cx-hint" role="status">
+                    <strong class="cx-badge">{{ p.readiness.length ? t('Not for sale') : t('Ready to sell') }}</strong>
+                    <template v-for="r in p.readiness" :key="r.code"> · {{ r.message }}</template>
+                </p>
                 <div v-if="p.prices.length" class="cx-table-wrap"><table class="cx-table">
                     <thead><tr><th>{{ t('Price') }}</th><th>{{ t('Term') }}</th><th>{{ t('Tax') }}</th><th>{{ t('Status') }}</th><th /></tr></thead>
                     <tbody>

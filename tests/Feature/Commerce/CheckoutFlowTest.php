@@ -70,11 +70,12 @@ class CheckoutFlowTest extends TestCase
         $this->actingAs($this->member)->get('/store')->assertOk()
             ->assertInertia(fn ($page) => $page->component('Store')->where('products.0.name', 'Access pass')->where('products.0.prices.0.amount', '125.00'));
 
+        // Closed or unconfigured: a friendly page without products, never a raw 404 (F1-UX-A).
         app(SiteSettings::class)->set(['commerce_storefront_open' => '0']);
-        $this->get('/store')->assertNotFound();
+        $this->get('/store')->assertOk()->assertInertia(fn ($page) => $page->where('state', 'closed')->where('products', []));
         app(SiteSettings::class)->set(['commerce_storefront_open' => '1']);
         $this->account->forceFill(['enabled' => false])->save();
-        $this->get('/store')->assertNotFound();
+        $this->get('/store')->assertOk()->assertInertia(fn ($page) => $page->where('state', 'unconfigured')->where('products', []));
     }
 
     public function test_checkout_page_shows_the_quote_consents_and_profile_need(): void

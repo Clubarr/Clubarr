@@ -10,13 +10,14 @@ const props = defineProps({ title: { type: String, required: true }, site: Objec
 const page = usePage();
 
 // Where each page belongs in the navigation.
-const SECTION = { home: 'home', requests: 'discover', find: 'library', access: 'access', devices: 'access', invite: 'access', club: 'club', wishes: 'club', help: 'help', stats: 'stats', account: 'account', 'my-security': 'account' };
+const SECTION = { home: 'home', requests: 'discover', find: 'library', access: 'access', devices: 'access', invite: 'access', club: 'club', wishes: 'club', help: 'help', stats: 'stats', account: 'account', 'my-security': 'account', store: 'store' };
 const active = computed(() => SECTION[props.current] ?? props.current);
 
 const primaryNav = computed(() => [
     { key: 'home', label: t('Home'), icon: House, url: props.urls.home },
     { key: 'discover', label: t('Discover'), icon: Compass, url: props.urls.requests, badge: 'requests' },
     { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access, badge: 'access' },
+    { key: 'store', label: t('Store'), icon: ShoppingBag, url: props.urls.store },
     { key: 'club', label: t('Community'), icon: Users, url: props.urls.club, badge: 'club' },
     { key: 'help', label: t('Help'), icon: CircleHelp, url: props.badges?.helpLink ?? props.urls.help, badge: 'help' },
 ].filter(item => item.url));
@@ -33,7 +34,6 @@ const nav = computed(() => [
 
 const more = computed(() => [
     { label: t('My account'), icon: UserRound, url: props.urls.account },
-    props.urls.store ? { label: t('Store'), icon: ShoppingBag, url: props.urls.store } : null,
     props.urls.devices ? { label: t('Devices'), icon: MonitorSmartphone, url: props.urls.devices } : null,
     props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: ShieldCheck, url: props.urls.mySecurity } : null,
     props.urls.inviteFriend ? { label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,

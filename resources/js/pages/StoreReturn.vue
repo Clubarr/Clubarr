@@ -7,7 +7,7 @@ import { t } from '../support/i18n.js';
 
 defineProps({ site: Object, viewer: Object, urls: Object, current: String, status: String, order: String, product: String, total: String, currency: String });
 const messages = {
-    paid: ['ok', 'Payment received. Your purchase is being set up.'],
+    paid: ['ok', 'Payment received. Delivery of the purchase has not happened yet.'],
     fulfilled: ['ok', 'Payment received and your purchase is ready.'],
     pending: ['info', 'Waiting for the payment to be confirmed. This page updates when you reload it.'],
     requires_action: ['info', 'The payment needs one more step at the payment provider.'],

@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
+use App\Commerce\Catalogue\ProductAvailability;
 use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Checkout\StartCheckout;
-use App\Commerce\CommerceMode;
+use App\Commerce\Checkout\StoreAvailability;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Orders\BillingProfile;
@@ -16,10 +17,10 @@ use App\Commerce\Security\CheckoutAbuse;
 use App\Commerce\Support\Money;
 use App\Commerce\Tax\PriceQuote;
 use App\Commerce\Tax\TaxRates;
-use App\Services\SiteSettings;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -31,27 +32,45 @@ use Throwable;
 /** The member storefront and checkout (revision 4 §9.3, §9.4): server-priced, single item, FakeGateway until F3/F4. */
 final class StoreController
 {
-    public function __construct(private readonly CommerceMode $mode, private readonly SiteSettings $settings, private readonly StartCheckout $checkout) {}
+    public function __construct(private readonly StoreAvailability $store, private readonly StartCheckout $checkout) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, ProductAvailability $availability): Response
     {
-        $currency = $this->open();
-        $products = Product::query()->where('active', true)->whereNull('archived_at')->whereIn('visible', ['public', 'members'])
-            ->whereIn('kind', ['access', 'credits'])->orderBy('sort')->orderBy('name')
-            ->with(['prices' => fn ($q) => $q->where('active', true)->where('currency', $currency)->orderBy('amount_minor')])->get()
-            ->filter(fn (Product $p) => $p->prices->isNotEmpty())
-            ->map(fn (Product $p) => ['id' => $p->public_id, 'kind' => $p->kind, 'name' => $p->name, 'description' => $p->description, 'credits' => $p->credits,
-                'prices' => $p->prices->map(fn (Price $price) => ['id' => $price->public_id, 'amount' => $price->money()->decimal(), 'currency' => $price->currency,
-                    'access_days' => $price->access_days])->values()])->values();
+        $store = $this->store->check();
+        abort_if($store['state'] === 'off', 404);
+        $admin = (bool) $request->user()->is_admin;
+        $products = [];
+        $notForSale = [];
+        if ($store['state'] === 'open') {
+            $query = Product::query()->with('line')->whereNull('archived_at')->where('active', true)->whereIn('visible', ['public', 'members'])
+                ->orderBy('product_line_id')->orderBy('rank')->orderBy('sort')->orderBy('name');
+            foreach ($query->get() as $product) {
+                $reasons = $availability->reasons($product, $store['currency'], $store['account']);
+                if ($reasons === []) {
+                    $prices = $availability->sellable($product->prices()->where('active', true)->where('currency', $store['currency'])->orderBy('amount_minor')->get(), $store['account']);
+                    $products[] = $this->card($product, $prices);
+                } elseif ($admin) {
+                    $notForSale[] = ['name' => $product->name, 'kind' => ProductAvailability::kindLabel($product->kind), 'reasons' => $reasons];
+                }
+            }
+        }
 
-        return Inertia::render('Store', StudioLayout::for($request->user(), 'store') + ['products' => $products]);
+        return Inertia::render('Store', StudioLayout::for($request->user(), 'store') + [
+            'state' => $store['state'],
+            // Configuration details are for staff; members see a plain "not open" message.
+            'reasons' => $admin ? $store['reasons'] : [],
+            'products' => $products, 'notForSale' => $notForSale,
+            'canBuy' => ! $admin, 'sandbox' => $store['account']?->environment === 'sandbox',
+        ]);
     }
 
-    public function show(Request $request, string $price, ConsentVersions $consents, TaxRates $taxRates): Response
+    public function show(Request $request, string $price, ConsentVersions $consents, TaxRates $taxRates, ProductAvailability $availability): Response|RedirectResponse
     {
-        $currency = $this->open();
-        $model = Price::query()->with('product')->where('public_id', $price)->where('active', true)->where('currency', $currency)->firstOrFail();
-        abort_if($model->product->archived_at !== null || ! $model->product->active || $model->product->visible === 'hidden', 404);
+        [$model, $problem] = $this->sellablePrice($price, $availability);
+        if ($problem !== null) {
+            return to_route('filament.app.store.index')->with('problem', $problem);
+        }
+        $currency = $model->currency;
         $profile = BillingProfile::query()->where('user_id', $request->user()->id)->first();
         $quote = null;
         try {
@@ -59,11 +78,7 @@ final class StoreController
         } catch (Throwable) {
             // shown as "tax cannot be calculated"; checkout itself refuses the same way
         }
-        try {
-            $documents = collect($consents->current())->map(fn (array $v, string $doc) => ['document' => $doc, 'title' => $v['title'], 'slug' => $v['slug'], 'hash' => $v['hash']])->values();
-        } catch (InvalidArgumentException) {
-            $documents = collect();
-        }
+        $documents = collect($consents->current())->map(fn (array $v, string $doc) => ['document' => $doc, 'title' => $v['title'], 'slug' => $v['slug'], 'hash' => $v['hash']])->values();
 
         return Inertia::render('StoreCheckout', StudioLayout::for($request->user(), 'store') + [
             'product' => ['name' => $model->product->name, 'description' => $model->product->description, 'kind' => $model->product->kind, 'access_days' => $model->access_days],
@@ -74,12 +89,13 @@ final class StoreController
             'profile' => $profile ? ['name' => $profile->name, 'company' => $profile->company, 'country' => $profile->country] : null,
             'documents' => $documents, 'legalReady' => $documents->isNotEmpty(),
             'requestKey' => (string) Str::uuid(),
+            'canBuy' => ! $request->user()->is_admin,
         ]);
     }
 
     public function billingProfile(Request $request): RedirectResponse
     {
-        $this->open();
+        abort_unless($this->store->open(), 404);
         $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'company' => ['nullable', 'string', 'max:120'],
             'country' => ['required', 'string', 'size:2', 'alpha'], 'vat_id' => ['nullable', 'string', 'max:40']]);
         $profile = BillingProfile::query()->firstOrNew(['user_id' => $request->user()->id]);
@@ -88,12 +104,16 @@ final class StoreController
         return back()->with('status', __('Billing details saved.'));
     }
 
-    public function start(Request $request, string $price, CheckoutAbuse $abuse): HttpResponse
+    public function start(Request $request, string $price, CheckoutAbuse $abuse, ProductAvailability $availability): HttpResponse
     {
-        $currency = $this->open();
         if (! $abuse->allow($request->user(), $request->ip())) {
             abort(429, __('Too many attempts. Wait a minute and try again.'));
         }
+        [$model, $problem] = $this->sellablePrice($price, $availability);
+        if ($problem !== null) {
+            return to_route('filament.app.store.index')->with('problem', $problem);
+        }
+        $currency = $model->currency;
         $data = $request->validate(['accepted' => ['required', 'array', 'max:10'], 'accepted.*' => ['string', 'size:64'], 'request_key' => ['required', 'string', 'max:64']]);
         try {
             $order = $this->checkout->start($request->user(), $price, 1, $data['accepted'], $data['request_key'], $request->ip(), $currency);
@@ -143,13 +163,57 @@ final class StoreController
         ]);
     }
 
-    /** The shop currency while purchases are allowed and a gateway can take payments; 404 otherwise. */
-    private function open(): string
+    /**
+     * The price if it can be bought now, otherwise the reason to show on the store page.
+     *
+     * @return array{0: ?Price, 1: ?string}
+     */
+    private function sellablePrice(string $publicId, ProductAvailability $availability): array
     {
-        $currency = (string) $this->settings->get('commerce_currency');
-        abort_unless($this->mode->purchasesAllowed() && $this->checkout->account($currency) !== null, 404);
+        $store = $this->store->check();
+        abort_if($store['state'] === 'off', 404);
+        if ($store['state'] !== 'open') {
+            return [null, __('The store is not open right now.')];
+        }
+        $price = Price::query()->with('product')->where('public_id', $publicId)->first();
+        abort_if($price === null, 404);
+        $reasons = $availability->reasons($price->product, $store['currency'], $store['account']);
+        if ($reasons !== []) {
+            return [null, $reasons[0]['message']];
+        }
+        if (! $price->active || $price->currency !== $store['currency'] || $availability->sellable(collect([$price]), $store['account'])->isEmpty()) {
+            return [null, __('This price is no longer available.')];
+        }
 
-        return $currency;
+        return [$price, null];
+    }
+
+    /**
+     * @param  Collection<int, Price>  $prices
+     * @return array<string, mixed>
+     */
+    private function card(Product $product, $prices): array
+    {
+        $rules = $product->eligibility ?? [];
+        $limits = array_values(array_filter([
+            ($rules['audience'] ?? 'all') === 'new' ? __('New members only') : null,
+            ($rules['audience'] ?? 'all') === 'existing' ? __('Existing members only') : null,
+            ($rules['groups'] ?? []) !== [] ? __('Selected member groups only') : null,
+            isset($rules['max_per_member']) ? __('Up to :n per member', ['n' => $rules['max_per_member']]) : null,
+        ]));
+
+        return [
+            'id' => $product->public_id, 'kind' => $product->kind, 'kindLabel' => ProductAvailability::kindLabel($product->kind),
+            'name' => $product->name, 'description' => $product->description, 'line' => $product->line?->name, 'limits' => $limits,
+            'prices' => $prices->map(fn (Price $price) => [
+                'id' => $price->public_id, 'amount' => $price->money()->decimal(), 'currency' => $price->currency,
+                'taxLabel' => match ($price->tax_mode) {
+                    'inclusive' => __('incl. tax'), 'exclusive' => __('plus tax'), default => __('no tax')
+                },
+                'term' => $product->kind === 'credits' ? __(':n request credits', ['n' => (int) $product->credits])
+                    : ($price->access_days ? __(':n days of access', ['n' => $price->access_days]) : __('One-time payment')),
+            ])->values()->all(),
+        ];
     }
 
     private function fakeOrder(Request $request, string $ref): Order

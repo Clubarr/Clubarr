@@ -9,7 +9,7 @@ import { t } from '../support/i18n.js';
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
     product: Object, priceId: String, total: String, currency: String, tax: String, taxMode: String, taxKnown: Boolean,
-    needsProfile: Boolean, profile: Object, documents: Array, legalReady: Boolean, requestKey: String,
+    needsProfile: Boolean, profile: Object, documents: Array, legalReady: Boolean, requestKey: String, canBuy: Boolean,
 });
 const page = usePage();
 const profileForm = useForm({ name: props.profile?.name ?? '', company: props.profile?.company ?? '', country: props.profile?.country ?? '', vat_id: '' });
@@ -28,6 +28,7 @@ function pay() {
     <AppShell :title="t('Checkout')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="mx-head"><div class="mx-head-text"><h1>{{ product.name }}</h1><p v-if="product.description">{{ product.description }}</p></div></header>
         <MxNotice v-if="page.flash?.status" tone="ok" :title="page.flash.status" role="status" />
+        <MxNotice v-if="!canBuy" tone="warn" :title="t('Preview: staff accounts cannot buy. Use a member account to test a purchase.')" />
 
         <MxSection :title="t('Summary')">
             <dl class="mx-facts">
@@ -58,7 +59,7 @@ function pay() {
         <p v-if="accepted.errors.checkout" class="mx-error" role="alert">{{ accepted.errors.checkout }}</p>
         <div class="mx-head-actions">
             <Link class="mx-btn" href="/store">{{ t('Back') }}</Link>
-            <button type="button" class="mx-btn mx-btn-primary" :disabled="needsProfile || !legalReady || !allAccepted || accepted.processing" @click="pay">{{ t('Continue to payment') }}</button>
+            <button type="button" class="mx-btn mx-btn-primary" :disabled="!canBuy || needsProfile || !legalReady || !allAccepted || (taxMode === 'exclusive' && !taxKnown) || accepted.processing" @click="pay">{{ t('Continue to payment') }}</button>
         </div>
     </AppShell>
 </template>
