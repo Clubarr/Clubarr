@@ -23,6 +23,9 @@ return [
     // Commerce test gateway (no real money). Development and test installations only.
     'commerce_fake_gateway' => (bool) env('CLUBARR_COMMERCE_FAKE_GATEWAY', false),
 
+    // Optional capacity configuration. Existing limits remain enforced even when this is off.
+    'commerce_capacity' => (bool) env('CLUBARR_COMMERCE_CAPACITY', false),
+
     // Dedicated inbound webhook secrets. Empty or invalid means disabled.
     'inbound_webhooks' => [
         'seerr' => env('CLUBARR_WEBHOOK_SEERR_SECRET', ''),
