@@ -37,6 +37,7 @@ const groups = computed(() => {
             { key: 'commerce-orders', label: 'Orders', icon: Inbox, url: nav['commerce-orders'] },
             { key: 'commerce-settings', label: 'Commerce settings', icon: Store, url: nav['commerce-settings'] },
             { key: 'commerce-tax', label: 'Tax settings', icon: FileText, url: nav['commerce-tax'] },
+            { key: 'commerce-legal', label: 'Legal pages', icon: FileText, url: nav['commerce-legal'] },
         ] },
         { group: 'Media', items: [
             { key: 'servers', label: 'Media servers', icon: Server, url: u.servers },

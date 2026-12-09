@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Commerce\Orders\FinancialDeletion;
 use App\Enums\AccountStatus;
 use App\Support\Languages;
 use Database\Factories\UserFactory;
@@ -180,6 +181,21 @@ class User extends Authenticatable implements HasLocalePreference
             if (! $user->is_admin && $user->locale === null) {
                 $user->locale = Languages::forNewMembers();
             }
+        });
+    }
+
+    /** @return bool|null */
+    public function delete()
+    {
+        if (! $this->exists) {
+            return parent::delete();
+        }
+
+        return $this->getConnection()->transaction(function () {
+            self::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            FinancialDeletion::anonymize($this);
+
+            return parent::delete();
         });
     }
 

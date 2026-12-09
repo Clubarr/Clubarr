@@ -43,6 +43,7 @@ use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\CommerceCatalogueController;
 use App\Http\Controllers\CommerceGatewaysController;
+use App\Http\Controllers\CommerceLegalController;
 use App\Http\Controllers\CommerceOrdersController;
 use App\Http\Controllers\CommerceSettingsController;
 use App\Http\Controllers\CommerceTaxController;
@@ -381,6 +382,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/commerce/product-lines/{line}/archive', [CommerceCatalogueController::class, 'archiveLine'])->name('studio.commerce.product-lines.archive');
             Route::post('/commerce/storefront', [CommerceCatalogueController::class, 'storefront'])->name('studio.commerce.storefront');
             Route::get('/commerce/settings/tax', [CommerceTaxController::class, 'index'])->name('studio.commerce.settings.tax');
+            Route::get('/commerce/settings/legal', [CommerceLegalController::class, 'index'])->name('studio.commerce.settings.legal');
+            Route::post('/commerce/settings/legal', [CommerceLegalController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.legal.save');
             Route::post('/commerce/settings/tax', [CommerceTaxController::class, 'store'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.tax.store');
             Route::post('/commerce/settings/tax/{taxRate}/end', [CommerceTaxController::class, 'end'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.tax.end');
             Route::post('/commerce/gateways', [CommerceGatewaysController::class, 'store'])->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.gateways.store');

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Commerce\Orders\FinancialDeletion;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
@@ -57,6 +58,9 @@ class MemberAdmin
     /** Removes the member's users everywhere and then the member; kept when a server failed. @return list<string> */
     public function remove(User $user): array
     {
+        if (($reason = FinancialDeletion::reason($user)) !== null) {
+            return [$reason];
+        }
         $failed = $this->access->removeAll($user);
         $this->discord->sync($user);
         if ($failed === []) {

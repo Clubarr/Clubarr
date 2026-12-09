@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Commerce\Orders\FinancialDeletion;
 use App\Enums\AccountStatus;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\ExtraUser;
@@ -309,6 +310,9 @@ final class MemberProfileController
     {
         abort_if($member->is_admin, 403);
         $request->validate(['password' => ['required', 'current_password']]);
+        if (($reason = FinancialDeletion::reason($member)) !== null) {
+            throw ValidationException::withMessages(['action' => $reason]);
+        }
         if (app(AccessManager::class)->removeAll($member) !== []) {
             throw ValidationException::withMessages(['action' => __('Some media accounts could not be removed yet. Please try again or contact support.')]);
         }
