@@ -221,6 +221,10 @@ One consistent way to talk to the outside world.
 
 [Plan and verification](plans/integration-control-center-v3.md): configured connections by default, unused provider catalogue, direct scoped test/remove, shared Arr cards, periodic service probes, strict Arr identity and status refresh. Integration Engine hardening PR #107 merged at c27fe69 after CI #1104 6/6. New follow-up CI and practical verification pending.
 
+## Pre-1.0 UI & UX Polish — screenshot feedback
+
+[Scope and verification](plans/pre-1-0-ui-polish.md): public homepage, member Home/My Access, Discover/request layout, statistics source presentation, integration filter/grouping and admin member access cards. No new product features or provider behavior. Exact CI and browser verification pending.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.

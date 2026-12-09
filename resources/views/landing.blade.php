@@ -49,10 +49,20 @@
                         @if ($d['logo'] && $logo)<img class="logo" src="{{ $logo }}" alt="{{ $site }}">@endif
                         <span class="hero-kicker">{{ __('Welcome to :site', ['site' => $site]) }}</span>
                         <h1>{{ $d['title'] !== '' ? $d['title'] : $site }}</h1>
-                        @if ($d['text'] !== '')<p>{!! nl2br(e($d['text'])) !!}</p>@endif
+                        @if ($d['text'] !== '')<p>{!! nl2br(e($d['text'])) !!}</p>
+                        @elseif ($d['buttons'])<p class="hero-default-intro">{{ __('Your account, access and club in one place.') }}</p>@endif
                         @if ($d['buttons'])@include('site.join-buttons')@endif
+                        @if ($d['text'] === '' && $d['buttons'])
+                            <div class="hero-benefits"><span>{{ __('Your account') }}</span><span>{{ __('My access') }}</span><span>{{ __('Get help') }}</span></div>
+                        @endif
                     </div>
-                    <div class="hero-art" aria-hidden="true"><span class="hero-art-mark">@include('site.cinema-mark')</span></div>
+                    <div class="hero-art hero-showcase" aria-hidden="true">
+                        <div class="hero-showcase-panel">
+                            <div class="hero-showcase-top"><span class="hero-art-mark">@include('site.cinema-mark')</span><span class="hero-showcase-lines"><i></i><i></i></span></div>
+                            <div class="hero-showcase-tiles"><span></span><span></span><span></span></div>
+                            <div class="hero-showcase-bottom"><span></span><span></span><span></span></div>
+                        </div>
+                    </div>
                 </section>
                 @break
             @case('text')
