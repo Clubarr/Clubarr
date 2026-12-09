@@ -6,7 +6,7 @@ import MemberLayout from './member/MemberLayout.vue';
 import { shouldRefreshBadges } from '../support/polling.js';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
-const admin = computed(() => !['home', 'access', 'find', 'requests', 'stats', 'wishes', 'club', 'help', 'devices', 'invite', 'account', 'my-security'].includes(props.current));
+const admin = computed(() => !['home', 'access', 'find', 'requests', 'stats', 'wishes', 'club', 'help', 'devices', 'invite', 'account', 'my-security', 'store'].includes(props.current));
 const page = usePage();
 const badges = ref(page.props.navigationBadges ?? {});
 provide('navigationBadges', badges);

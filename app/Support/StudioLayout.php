@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Analytics\MemberLiveSessions;
+use App\Commerce\Checkout\StoreAvailability;
 use App\Commerce\CommerceMode;
 use App\Models\User;
 use App\Plugins\Sdk\Extensions;
@@ -69,7 +70,7 @@ final class StudioLayout
                 'adminSearch' => $staff ? route('filament.admin.studio.search') : null,
                 'find' => route('filament.app.studio.find'),
                 'access' => route('filament.app.studio.access'),
-                'store' => app(CommerceMode::class)->purchasesAllowed() ? route('filament.app.store.index') : null,
+                'store' => app(CommerceMode::class)->purchasesAllowed() && app(StoreAvailability::class)->open() ? route('filament.app.store.index') : null,
                 'start' => route('filament.app.studio.start'),
                 'requests' => route('filament.app.studio.requests'),
                 'adminStatistics' => AdminRole::can($user, Permission::STATISTICS) ? route('filament.admin.studio.statistics') : null,

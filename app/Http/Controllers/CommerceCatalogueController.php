@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Commerce\Catalogue\Catalogue;
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
+use App\Commerce\Catalogue\ProductAvailability;
 use App\Commerce\Catalogue\ProductLine;
+use App\Commerce\Checkout\StartCheckout;
 use App\Commerce\CommerceMode;
 use App\Commerce\Support\Money;
 use App\Models\Invitation;
@@ -28,10 +30,11 @@ final class CommerceCatalogueController
 {
     public function __construct(private readonly CommerceMode $mode, private readonly SiteSettings $settings) {}
 
-    public function index(Request $request, Catalogue $catalogue): Response
+    public function index(Request $request, Catalogue $catalogue, ProductAvailability $availability, StartCheckout $checkout): Response
     {
         $this->enabled();
         $currency = (string) $this->settings->get('commerce_currency');
+        $account = $checkout->account($currency);
 
         return Inertia::render('CommerceProducts', StudioLayout::for($request->user(), 'commerce-products') + [
             'currency' => $currency,
@@ -45,6 +48,7 @@ final class CommerceCatalogueController
                     'id' => $p->public_id, 'kind' => $p->kind, 'name' => $p->name, 'description' => $p->description, 'visible' => $p->visible,
                     'active' => $p->active, 'archived' => $p->archived_at !== null, 'product_line_id' => $p->product_line_id, 'rank' => $p->rank, 'sort' => $p->sort,
                     'credits' => $p->credits, 'invitation_template_id' => $p->invitation_template_id,
+                    'readiness' => $availability->reasons($p, $currency, $account),
                     'audience' => $p->eligibility['audience'] ?? 'all', 'max_per_member' => $p->eligibility['max_per_member'] ?? null, 'groups' => $p->eligibility['groups'] ?? [],
                     'prices' => $p->prices->map(fn (Price $price) => [
                         'id' => $price->public_id, 'amount' => $price->money()->decimal(), 'currency' => $price->currency, 'tax_mode' => $price->tax_mode,
