@@ -17,6 +17,8 @@
 
 ## Shared development handoff
 
+- CI #1065: InsightsTest still expected unsupported for a Silo server without a capability observation. Updated the assertion to unknown; unsupported now requires explicit runtime evidence. Other old-server tests retain unsupported assertions. No production code change; fresh CI pending.
+
 - Silo native live sessions (feature/silo-live-sessions, beta 49 candidate): verified upstream native v2 admin sessions/capabilities, typed schema and admin:monitor:read scope. SiloDriver implements ReadsSessions, strict pagination, runtime unsupported vs failure, existing ActivityCollector/dashboard/Insights/server cards and exact server account matching. Keep old history imports, skip exact observed live session IDs, no new schema. No remote controls, websocket, measured egress or node UI. Missing history IDs and final watch-time reconciliation remain limitations. New tests authored; exact CI/live provider verification pending. See docs/plans/silo-live-sessions.md.
 
 

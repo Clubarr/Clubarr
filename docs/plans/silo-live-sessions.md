@@ -9,3 +9,5 @@ Source: upstream [admin API](https://github.com/Silo-Server/silo-server/blob/mai
 - Session poster uses existing catalog-item read with validated item ID and existing image handling; missing artwork/profile rights may result in fallback.
 - Scope: read-only initial implementation. Do not enable terminate/pause/message, automatic control, summary-only fallback, realtime events or egress telemetry until separately implemented/tested.
 - Verification: tests for exact identifiers, pagination, missing fields, old versions, malformed list, history overlap and collector mapping; exact CI and live Silo version/key tests pending. Verify all four providers, permission boundaries, fresh/failed/unsupported/zero states and actual dashboards. No deployment.
+
+CI #1065: InsightsTest still expected unsupported for a Silo server without a capability observation. Updated the assertion to unknown; unsupported now requires explicit runtime evidence. Other old-server tests retain unsupported assertions. No production code change; fresh CI pending.
