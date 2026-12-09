@@ -67,7 +67,6 @@ Before every update, record the exact running versioned image tag or digest and 
 
 If an upgrade fails, stop the new container and preserve its config and logs separately. Restore the pre-update config and any external database backup to a separate staging location first; use the previous pinned image with matching data. Do not start an old image against a newer migrated production database. After confirming the staged rollback, switch back to the restored data and pinned image. Never delete or regenerate the original key to fix startup. Changes after the selected backup are lost; provider-side changes are not undone.
 
-See [production readiness](plans/production-readiness.md) for the release checklist.
 
 ## Stopping
 

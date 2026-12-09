@@ -197,7 +197,7 @@ Plan and verification. Consolidated analytics SQL, grouped queue/job statistics,
 
 ## Production Readiness — initial implementation, CI pending
 
-[Release and recovery checklist](plans/production-readiness.md). Missing-key startup guard, upgrade/restart key preservation and recovery smoke, ARM64 runtime checks and published manifest verification, safe rollback. Native ARM64, Unraid, restore, live provider, browser and load verification remain RC1 gates.
+Release and recovery checklist (maintainers). Missing-key startup guard, upgrade/restart key preservation and recovery smoke, ARM64 runtime checks and published manifest verification, safe rollback. Native ARM64, Unraid, restore, live provider, browser and load verification remain RC1 gates.
 
 ## Beta 48 — live feedback and navigation
 
