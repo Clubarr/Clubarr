@@ -29,7 +29,7 @@ RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction \
       package.json package-lock.json vite.config.js phpunit.xml phpstan.neon .env* database/*.sqlite* \
  && find vendor -type d -name .git -prune -exec rm -rf {} +
 
-FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
