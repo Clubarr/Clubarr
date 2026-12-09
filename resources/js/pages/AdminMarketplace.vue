@@ -16,7 +16,7 @@ import { mark, t } from '../support/i18n.js';
 import { approvalKey, filterMarketplace } from '../support/pluginMarketplaceV2.js';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, sources: Array, registries: Array, categories: [Object, Array], trustedKeys: String, officialKeys: Number, themePreviewSettings: Object });
-const REGISTRY_DOCS = 'https://github.com/Lolles1911/Clubarr-next/blob/main/docs/plugins/registry.md';
+const REGISTRY_DOCS = 'https://github.com/Clubarr/Clubarr/blob/main/docs/plugins/registry.md';
 const TYPES = { extension: mark('Extensions'), theme: mark('Themes'), language: mark('Language packs') };
 const page = usePage();
 const localFailure = ref('');

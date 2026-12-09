@@ -43,10 +43,10 @@ FROM alpine:${ALPINE_VERSION}
 ARG PHP
 ARG PHP_EXTENSIONS
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="Clubarr Next" \
+LABEL org.opencontainers.image.title="Clubarr" \
       org.opencontainers.image.description="Invitations, accounts and a member page for Plex, Jellyfin, Emby and Silo" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.source="https://github.com/Lolles1911/Clubarr-next" \
+      org.opencontainers.image.source="https://github.com/Clubarr/Clubarr" \
       org.opencontainers.image.version="${VERSION}"
 
 RUN apk add --no-cache nginx supervisor su-exec shadow tzdata ca-certificates \
