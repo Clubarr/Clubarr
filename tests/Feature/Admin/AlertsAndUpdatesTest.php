@@ -214,7 +214,7 @@ class AlertsAndUpdatesTest extends TestCase
             ->assertRedirect('/admin/mail-texts')->assertSessionHasNoErrors();
         $mail = (new Welcome)->toMail($member);
         $this->assertSame('Hej Anna!', $mail->subject);
-        $this->assertSame(['Velkommen til Clubarr Next.', 'God fornøjelse.'], $mail->introLines);
+        $this->assertSame(['Velkommen til Clubarr.', 'God fornøjelse.'], $mail->introLines);
     }
 
     public function test_notification_routes_and_delivery_history_are_scoped_and_secret_free(): void

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/clubarr-icon.png" width="112" alt="Clubarr Next logo">
+  <img src="public/clubarr-icon.png" width="112" alt="Clubarr logo">
 </p>
 
 <h1 align="center">Clubarr</h1>
@@ -27,11 +27,11 @@
 </p>
 
 > [!NOTE]
-> Clubarr Next is in active beta development. The V2 engines described below are implemented; live provider, browser and multi-worker verification remains ongoing. Back up your configuration before updating.
+> Clubarr 1.0 is the first stable release. New installations start fresh; back up your configuration before every update.
 
-## What is Clubarr Next?
+## What is Clubarr?
 
-Clubarr Next brings the administration of a private media community into one application. Invite members, manage their access across multiple servers, let them discover and request content, automate recurring tasks and monitor the health of your services.
+Clubarr brings the administration of a private media community into one application. Invite members, manage their access across multiple servers, let them discover and request content, automate recurring tasks and monitor the health of your services.
 
 Members get their own portal; administrators get a dedicated control center at `/admin`. Clubarr complements your existing media servers and request providers. It does not host, download or stream media itself.
 
@@ -42,7 +42,7 @@ Members get their own portal; administrators get a dedicated control center at `
 
 ## Features
 
-| Area | What Clubarr Next offers |
+| Area | What Clubarr offers |
 | --- | --- |
 | **Admin Control Center** | Dashboard, prioritized attention list, system health, jobs and queues, backup management, audit log and granular staff permissions. |
 | **Invitation Engine V2** | Invitation control center, guided builder, reusable templates, library and access presets, link delivery, approval and redemption tracking. |
@@ -72,7 +72,7 @@ Direct Radarr/Sonarr requests charge one unit per film or selected missing episo
 
 ## Screenshots
 
-A selection of real interface screenshots from the project's development audits. These illustrate existing features; the current beta may look slightly different.
+A selection of real interface screenshots from the project's development audits. These illustrate existing features; the current release may look slightly different.
 
 ### Analytics and live activity
 
@@ -130,15 +130,15 @@ The Integration Control Center centralizes connection tests, health observations
 
 ### Docker Compose
 
-Clubarr Next ships as a single image for **Linux AMD64 and ARM64**. No separate database, queue or Redis container is required for the default installation.
+Clubarr ships as a single image for **Linux AMD64 and ARM64**. No separate database, queue or Redis container is required for the default installation.
 
 Create a `docker-compose.yml` file:
 
 ```yaml
 services:
   clubarr:
-    image: ghcr.io/clubarr/clubarr:beta
-    container_name: clubarr-next
+    image: ghcr.io/clubarr/clubarr:latest
+    container_name: clubarr
     restart: unless-stopped
     stop_grace_period: 30s
     ports:
@@ -149,7 +149,7 @@ services:
       PUID: "1000"
       PGID: "1000"
     volumes:
-      - ./clubarr-next-config:/config
+      - ./clubarr-config:/config
 ```
 
 Set `APP_URL` to the real address that members will use (a LAN address or your HTTPS domain), and adjust the user/group IDs for your host.
@@ -172,10 +172,10 @@ Use the [Unraid Docker template](unraid/clubarr.xml) or configure a container ma
 
 | Setting | Value |
 | --- | --- |
-| Repository | `ghcr.io/clubarr/clubarr:beta` |
+| Repository | `ghcr.io/clubarr/clubarr:latest` |
 | Network | Bridge |
 | Web UI container port | `8080/tcp` |
-| Host config path | `/mnt/user/appdata/clubarr-next` |
+| Host config path | `/mnt/user/appdata/clubarr` |
 | Container config path | `/config` |
 | PUID / PGID | `99` / `100` |
 | Extra parameters | `--stop-timeout=30` |
@@ -195,11 +195,13 @@ docker compose pull
 docker compose up -d
 ```
 
-SQLite installations receive a pre-migration backup by default. Back up external databases using their own tools. Use a separate config directory when installing Clubarr Next alongside the original Clubarr; do not assume that the old database can be reused.
+SQLite installations receive a pre-migration backup by default. Back up external databases using their own tools. Use a separate config directory when installing Clubarr alongside the earlier, unrelated Clubarr project; its database cannot be reused.
 
-The `:beta` tag tracks the current beta. To pin a particular release, use its versioned image tag (for example, `:0.43.0-beta`) instead.
+The `:latest` tag tracks the newest stable release. To pin a release, use its version tag (for example `:1.0.0`, or `:1` for the newest 1.x). `:beta` carries betas and release candidates, and `:dev` the development branch; neither is meant for production.
 
-**Repository and image migration:** existing Clubarr Next installations should change only the image reference after the new public beta image is verified. Keep the existing host directory mounted at `/config`, container settings and encryption key. Do not initialize a new config directory. [Migration guide](docs/repository-migration.md).
+`:stable` and `:latest` always point to the same verified release.
+
+**Existing beta installations** (`ghcr.io/lolles1911/clubarr-next`): change only the image reference. Keep the existing container name, the host directory mounted at `/config` (for example `/mnt/user/appdata/clubarr-next`), the database and the encryption key; do not initialize a new config directory or adopt the new default paths. [Migration guide](docs/repository-migration.md).
 
 See the [configuration guide](docs/configuration.md) for environment variables, backup and restore, and safe rollback instructions. Before a production upgrade, follow [Updates](docs/configuration.md#updates) and [Rollback](docs/configuration.md#rollback). Find available image versions in [GitHub Releases](https://github.com/Clubarr/Clubarr/releases) and [GitHub Container Registry](https://github.com/Clubarr/Clubarr/pkgs/container/clubarr).
 
@@ -246,14 +248,19 @@ Read the [development guide](docs/development.md) before contributing, and use [
 
 ## Support & contributing
 
-Report bugs and feature requests through [GitHub Issues](https://github.com/Clubarr/Clubarr/issues). Include your Clubarr version, affected provider and relevant steps to reproduce. Remove API keys, passwords and private member data from logs and screenshots.
+GitHub is Clubarr's only official support platform.
+
+- **Bugs and feature requests:** [GitHub Issues](https://github.com/Clubarr/Clubarr/issues/new/choose). The forms ask for your Clubarr version, installation, database and affected provider.
+- **Questions and setup help:** [GitHub Discussions](https://github.com/Clubarr/Clubarr/discussions).
+
+Remove API keys, passwords and private member data from logs and screenshots.
 
 For vulnerabilities, follow the private reporting process in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Clubarr Next is licensed under [AGPL-3.0-or-later](LICENSE). Clubarr's API calls for Jellyfin, Emby and Plex follow those used by [Wizarr](https://github.com/wizarrrr/wizarr) (MIT).
+Clubarr is licensed under [AGPL-3.0-or-later](LICENSE). Clubarr's API calls for Jellyfin, Emby and Plex follow those used by [Wizarr](https://github.com/wizarrrr/wizarr) (MIT).
 
 ---
 
-<p align="center"><strong>Clubarr Next</strong> · Built for self-hosted media communities.</p>
+<p align="center"><strong>Clubarr</strong> · Built for self-hosted media communities.</p>

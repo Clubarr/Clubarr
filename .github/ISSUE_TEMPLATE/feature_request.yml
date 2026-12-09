@@ -1,0 +1,43 @@
+name: Feature request
+description: Suggest an improvement or a new capability for Clubarr.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Open-ended ideas can start in [Discussions](https://github.com/Clubarr/Clubarr/discussions). Requests are considered for future releases; there is no promise of a date.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe who is affected (admin, staff or member) and the situation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds you considered
+  - type: checkboxes
+    id: integrations
+    attributes:
+      label: Related integrations
+      options:
+        - label: Plex
+        - label: Jellyfin
+        - label: Emby
+        - label: Silo
+        - label: Seerr / Sonarr / Radarr
+        - label: Not integration specific
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and discussions and found no duplicate.
+          required: true

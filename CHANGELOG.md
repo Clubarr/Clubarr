@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.0.0
+
+Clubarr 1.0, the first stable release. New installations start fresh with `ghcr.io/clubarr/clubarr:latest`. It contains everything in 1.0.0-rc.1 and the betas before it, and:
+
+- New installations are named Clubarr: container `clubarr`, Unraid appdata `/mnt/user/appdata/clubarr`, Compose config `./clubarr-config`. Existing installations keep their container, config directory, database and encryption key.
+- README, the Compose example and the Unraid template use the stable image; `:stable` and `:latest` point to the same verified release.
+- Published images carry the OCI version label again; development images are stamped `X.Y.Z-dev.<commit>`.
+- Support is on GitHub: issue forms for bugs and feature requests, Discussions for questions, private vulnerability reporting for security problems.
+- Known limitation: `php artisan tinker` needs `-e HOME=/tmp` when run as the `clubarr` user (fixed in 1.0.1).
+
 ## 1.0.0-rc.1
 
 First release candidate for Clubarr 1.0. Feature freeze: from here on only stability, security, bug fixes and release verification until 1.0.0. It contains everything since 0.35.0-beta (betas 0.36 to 0.53), listed below, and:

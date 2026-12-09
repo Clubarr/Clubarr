@@ -1,19 +1,21 @@
 <?xml version="1.0"?>
+<!-- Source of truth for the Unraid template. Clubarr/Clubarr-Unraid carries an identical copy; its CI fails if they differ. -->
 <Container version="2">
   <Name>Clubarr</Name>
-  <Repository>ghcr.io/clubarr/clubarr:beta</Repository>
+  <Repository>ghcr.io/clubarr/clubarr:latest</Repository>
   <Registry>https://github.com/Clubarr/Clubarr/pkgs/container/clubarr</Registry>
   <Network>bridge</Network>
   <Privileged>false</Privileged>
   <ExtraParams>--stop-timeout=30</ExtraParams>
   <Support>https://github.com/Clubarr/Clubarr/issues</Support>
   <Project>https://github.com/Clubarr/Clubarr</Project>
-  <Overview>Invitations, accounts and a member page for your Plex, Jellyfin, Emby and Silo servers. Beta. After the first start, find the setup token in the container's log.</Overview>
+  <Overview>Invitations, accounts and a member page for your Plex, Jellyfin, Emby and Silo servers. After the first start, find the setup token in the container's log.</Overview>
   <Category>MediaServer:Other Tools:</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
-  <Icon>https://raw.githubusercontent.com/Clubarr/Clubarr/main/public/clubarr-icon.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/Clubarr/Clubarr-Unraid/main/clubarr.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/Clubarr/Clubarr-Unraid/main/clubarr-icon.png</Icon>
   <Config Name="Web UI" Target="8080" Default="8080" Mode="tcp" Description="Clubarr's web page" Type="Port" Display="always" Required="true">8080</Config>
-  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/clubarr-next" Mode="rw" Description="Database, encryption key and setup token. Back it up." Type="Path" Display="always" Required="true">/mnt/user/appdata/clubarr-next</Config>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/clubarr" Mode="rw" Description="Database, encryption key and setup token. Back it up." Type="Path" Display="always" Required="true">/mnt/user/appdata/clubarr</Config>
   <Config Name="APP_URL" Target="APP_URL" Default="http://[IP]:8080" Mode="" Description="The address people open Clubarr on, e.g. https://club.example.com. Used in mails and invitation links." Type="Variable" Display="always" Required="true">http://[IP]:8080</Config>
   <Config Name="TRUSTED_PROXIES" Target="TRUSTED_PROXIES" Default="" Mode="" Description="Behind a reverse proxy (SWAG, Nginx Proxy Manager, Traefik): its IP or network, e.g. 172.18.0.0/16." Type="Variable" Display="advanced" Required="false"></Config>
   <Config Name="SESSION_SECURE_COOKIE" Target="SESSION_SECURE_COOKIE" Default="" Mode="" Description="true when Clubarr is only reached over https (recommended)." Type="Variable" Display="advanced" Required="false"></Config>

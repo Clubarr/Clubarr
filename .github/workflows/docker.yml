@@ -127,6 +127,8 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: type=raw,value=unused,enable=false
+          # Tags are set by release-channel.sh, so metadata-action cannot derive the version label itself.
+          labels: org.opencontainers.image.version=${{ steps.final.outputs.build_version }}
 
       - uses: docker/build-push-action@v6
         with:

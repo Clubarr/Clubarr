@@ -21,7 +21,7 @@ class SiteSettings
         'inbound_seerr_secret', 'inbound_sonarr_secret', 'inbound_radarr_secret'];
 
     public const DEFAULTS = [
-        'site_name' => 'Clubarr Next',
+        'site_name' => 'Clubarr',
         // Accent colour (#rrggbb; empty = violet).
         'brand_color' => '',
         'locale' => 'en',

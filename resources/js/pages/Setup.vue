@@ -3,7 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import PublicShell from '../components/PublicShell.vue';
 
 const props = defineProps({ storeUrl: String });
-const form = useForm({ token: '', site_name: 'Clubarr Next', name: '', email: '', password: '', password_confirmation: '', require_2fa: true });
+const form = useForm({ token: '', site_name: 'Clubarr', name: '', email: '', password: '', password_confirmation: '', require_2fa: true });
 
 function submit() {
     form.post(props.storeUrl, { onError: () => form.reset('token', 'password', 'password_confirmation') });
