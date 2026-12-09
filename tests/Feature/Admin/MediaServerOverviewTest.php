@@ -144,7 +144,7 @@ class MediaServerOverviewTest extends TestCase
         $server = $this->server('Silo', ServerType::Silo);
         $url = '/admin/media-servers/'.$server->id.'/dashboard';
         $this->studio($url, 'MediaServerDashboard')
-            ->assertJsonPath('props.server.activityState', 'unsupported')
+            ->assertJsonPath('props.server.activityState', 'unknown')
             ->assertJsonPath('props.activity', null)
             ->assertJsonPath('props.health.uptime.24h', null)
             ->assertJsonPath('props.health.samples', 0);

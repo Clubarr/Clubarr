@@ -209,6 +209,10 @@ One consistent way to talk to the outside world.
 
 [Plan and verification](plans/community-v2.md): shared member navigation and route tabs, real events/challenges and RSVP, bounded news, optional tab visibility. Existing permissions and deep links preserved.
 
+## Silo Integration V3 — native live observations
+
+[Implementation and verification](plans/silo-live-sessions.md): read-only native sessions, runtime capabilities, existing dashboard/Insights, history overlap protection and legacy fallback. CI and live provider checks pending; control and WebSocket follow separately.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.

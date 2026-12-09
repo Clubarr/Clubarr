@@ -7,6 +7,7 @@ use App\Integrations\Tautulli;
 use App\Integrations\Tracearr;
 use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Contracts\ReadsWatchHistory;
+use App\MediaServers\Drivers\SiloDriver;
 use App\Models\MediaServer;
 use App\Models\PlaySession;
 use App\Models\ServerAccount;
@@ -16,8 +17,8 @@ use Throwable;
 
 /**
  * History Clubarr did not see live: Tracearr's or Tautulli's plays (Plex,
- * Jellyfin, Emby), and the play history of servers without a sessions API
- * (Silo), read per member. Every row is keyed on its source, so importing
+ * Jellyfin, Emby), and Silo's native playback history, read per member.
+ * Silo can also report live sessions; exact observed IDs are excluded here. Every row is keyed on its source, so importing
  * again adds nothing twice.
  */
 final class ActivityImport
@@ -54,13 +55,13 @@ final class ActivityImport
         return $this->insert($rows);
     }
 
-    /** Servers that can't say what plays now but know what each user watched: Silo. @return int rows added */
+    /** Native per-account history, including Silo during live API outages. @return int rows added */
     public function fromServerHistory(): int
     {
         $added = 0;
         foreach (MediaServer::query()->where('is_enabled', true)->get() as $server) {
             $driver = $server->driver();
-            if ($driver instanceof ReadsSessions || ! $driver instanceof ReadsWatchHistory) {
+            if (($driver instanceof ReadsSessions && ! $driver instanceof SiloDriver) || ! $driver instanceof ReadsWatchHistory) {
                 continue;
             }
             $rows = [];
@@ -70,7 +71,12 @@ final class ActivityImport
                 } catch (Throwable) {
                     continue; // Next time; the server's own health shows the failure.
                 }
+                $keys = $driver instanceof SiloDriver ? array_values(array_filter(array_map(fn (array $play) => is_string($play['session_id'] ?? null) && $play['session_id'] !== '' ? SiloDriver::sessionKey($play['session_id']) : null, $plays))) : [];
+                $live = $keys === [] ? [] : PlaySession::query()->where('media_server_id', $server->id)->where('source', PlaySession::SOURCE_LIVE)->whereIn('session_key', $keys)->pluck('session_key')->all();
                 foreach ($plays as $play) {
+                    if (is_string($play['session_id'] ?? null) && in_array(SiloDriver::sessionKey($play['session_id']), $live, true)) {
+                        continue;
+                    }
                     $started = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
                     if ($started > 0) {
                         $rows[] = $this->row($server, 'history', $play, $started, (string) $account->remote_username, (int) $account->user_id);

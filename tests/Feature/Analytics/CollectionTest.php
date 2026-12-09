@@ -8,6 +8,7 @@ use App\Analytics\ActivityImport;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\MediaServers\Data\SessionData;
+use App\MediaServers\Drivers\SiloDriver;
 use App\Models\ActivityDaily;
 use App\Models\ActivitySample;
 use App\Models\MediaServer;
@@ -98,11 +99,11 @@ class CollectionTest extends TestCase
             [$s['title'], $s['decision'], $s['bandwidthKbps'], $s['library'], $s['client'], $s['device'], $s['posterRef'], $s['hardware'], $s['memberId']]);
     }
 
-    public function test_silo_is_unsupported_and_a_failing_server_is_left_alone_for_a_while(): void
+    public function test_older_silo_is_unsupported_and_a_failing_server_is_left_alone_for_a_while(): void
     {
         $silo = $this->server(ServerType::Silo, 'silo.local');
         $jf = $this->server(ServerType::Jellyfin, 'jf.local');
-        Http::fake(['jf.local/Sessions*' => Http::sequence()->push([$this->jellyfinSession()])->whenEmpty(Http::response('down', 503))]);
+        Http::fake(['silo.local/api/v2/admin/sessions/capabilities' => Http::response([], 404), 'jf.local/Sessions*' => Http::sequence()->push([$this->jellyfinSession()])->whenEmpty(Http::response('down', 503))]);
         $collector = app(ActivityCollector::class);
         $collector->collect(now());
 
@@ -117,7 +118,7 @@ class CollectionTest extends TestCase
         $collector->collect(now());
         $this->assertSame($calls, count(Http::recorded()), 'not asked again inside its wait');
         $this->assertTrue($waiting['sessions'][0]['stale'], 'the last picture is kept, marked stale');
-        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'silo.local'));
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'silo.local/api/v2/admin/sessions?'));
     }
 
     public function test_the_command_collects_only_once_per_interval(): void
@@ -160,6 +161,28 @@ class CollectionTest extends TestCase
         app(ActivityAggregator::class)->day(now()->subDay());
         $day = ActivityDaily::sole();
         $this->assertSame([2, 5_400_000, 2], [$day->plays, $day->watched_ms, $day->users]);
+    }
+
+    public function test_silo_live_and_history_share_session_identity_without_double_counting(): void
+    {
+        $silo = $this->server(ServerType::Silo, 'silo.local');
+        $this->anna->serverAccounts()->create(['media_server_id' => $silo->id, 'remote_id' => '5', 'remote_username' => 'anna', 'status' => AccountStatus::Active]);
+        Http::fake([
+            'silo.local/api/v2/admin/sessions/capabilities' => Http::response(['available' => true]),
+            'silo.local/api/v2/admin/sessions?*' => Http::response(['items' => [['session_id' => 'native-1', 'user_id' => '5', 'username' => 'anna', 'media_type' => 'movie', 'media_title' => 'Arrival', 'position_seconds' => 60, 'file_duration' => 6000, 'is_paused' => false, 'effective_play_method' => 'direct']], 'page' => ['has_more' => false]]),
+            'silo.local/api/v2/admin/playback-history*' => Http::response(['items' => [
+                ['session_id' => 'native-1', 'user_id' => '5', 'started_at' => now()->subMinutes(10)->toIso8601String(), 'ended_at' => now()->toIso8601String(), 'watched_seconds' => 600, 'media_type' => 'movie', 'media_title' => 'Arrival'],
+                ['session_id' => 'unseen-2', 'user_id' => '5', 'started_at' => now()->subHours(3)->toIso8601String(), 'ended_at' => now()->subHours(2)->toIso8601String(), 'watched_seconds' => 3600, 'media_type' => 'movie', 'media_title' => 'Heat'],
+            ], 'page' => ['has_more' => false]]),
+        ]);
+        $live = app(ActivityCollector::class)->collect(now());
+        $this->assertSame('ok', $live['servers'][$silo->id]['state']);
+        $this->assertSame(1, $live['servers'][$silo->id]['streams']);
+        $this->assertSame($this->anna->id, $live['sessions'][0]['memberId']);
+        $this->assertSame(SiloDriver::sessionKey('native-1'), $live['sessions'][0]['key']);
+        $this->assertSame(1, app(ActivityImport::class)->fromServerHistory());
+        $this->assertSame(0, app(ActivityImport::class)->fromServerHistory());
+        $this->assertSame(2, PlaySession::count());
     }
 
     public function test_silo_history_is_read_per_member_with_real_durations(): void

@@ -75,7 +75,7 @@ class DashboardLiveActivityTest extends TestCase
             $plex->id => ['state' => 'ok', 'streams' => 0],
             $jellyfin->id => ['state' => 'failed', 'error' => 'private diagnostic'],
             $emby->id => ['state' => 'ok', 'streams' => 1],
-            $silo->id => ['state' => 'ok', 'streams' => 1],
+            $silo->id => ['state' => 'unsupported'],
         ], 'sessions' => [
             ['serverId' => $jellyfin->id, 'key' => 'old', 'title' => 'Old session', 'stale' => true],
             ['serverId' => $emby->id, 'key' => 'disabled', 'title' => 'Disabled session'],

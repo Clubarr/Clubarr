@@ -17,6 +17,9 @@
 
 ## Shared development handoff
 
+- Silo native live sessions (feature/silo-live-sessions, beta 49 candidate): verified upstream native v2 admin sessions/capabilities, typed schema and admin:monitor:read scope. SiloDriver implements ReadsSessions, strict pagination, runtime unsupported vs failure, existing ActivityCollector/dashboard/Insights/server cards and exact server account matching. Keep old history imports, skip exact observed live session IDs, no new schema. No remote controls, websocket, measured egress or node UI. Missing history IDs and final watch-time reconciliation remain limitations. New tests authored; exact CI/live provider verification pending. See docs/plans/silo-live-sessions.md.
+
+
 - CI #1059: all 212 interface tests passed; Pint reported one ordered_imports violation in routes/admin.php. Applied the exact formatter diff (AdminUnmanagedUsersController after AdminTicketController), without changing behavior or disabling tests. npm audit also reports a moderate ECharts advisory, not a failing gate; investigate separately before stable. New exact-head CI pending.
 
 - CI #1057: Docker, Larastan, PostgreSQL and MariaDB passed; PHP 8.3/8.4 failed on the old standalone Wishes navigation expectation. Updated SSR regression to assert Community navigation, no standalone Wishes link, active Community on /wishes, and visible/hidden Wishes tab. New CI pending.
