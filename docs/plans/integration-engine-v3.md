@@ -52,3 +52,19 @@ Phase 2 PR #105 merged to main at e65ebc1 after CI #1077 passed all six jobs. PR
 ## Completion follow-up
 
 Insights offers an explicit seven-day cross-source overlap review, restricted to statistics and member-view permissions, with bounded candidate queries and a maximum of 100 displayed pairs. Same server, assigned member, exact media metadata and overlapping timestamps within a five-minute start tolerance are hints only. It never mutates plays or claims duplicate identity. The opt-in `monitoring.play_observed` workflow event is emitted only for newly recorded native plays assigned through a unique active account, and only when a matching enabled workflow exists. Payload contains local server/play IDs and source, not media titles or credentials. Poll repeats do not emit again; observation is not the provider's actual start time. No provider event directly executes controls or sanctions. CI and live provider verification remain required.
+
+## Final hardening and beta 50 verification
+
+PR #105 and #106 merged into main (e65ebc1, a94015c); PR CI #1077 and #1099 each passed all six jobs. This follow-up adds fresh native playback/account revalidation for automatic stop and message controls, excludes imported history from sharing score evidence, bounds Silo history paging (20 pages, reject repeated/missing cursor, never import a partially failed result), and adds a four-provider read-only mapped Tracearr snapshot regression. The pre-first-snapshot legacy path can still record policy observations; remote controls require fresh verification. Sharing scoring may have reduced coverage on Tracearr-only servers; historical statistics remain intact. No schema changes. The test suite is authored, not locally executed; exact CI and live verification remain gates.
+
+### Staging checklist (not yet run)
+
+| Provider | Required observations |
+| --- | --- |
+| Plex | Native session start/pause/stop, exact local account and current stop handle (Plex Pass where required); Tracearr mapped fallback read-only |
+| Jellyfin | Native exact session/item/user, account relink before stop, server outage, mapped fallback and recovery |
+| Emby | Native session/item/user, pause/transcode, stale handle refusal, mapped fallback and recovery |
+| Silo | Native v2 sessions/capabilities, opt-in termination receipt, ticket/TLS/proxy/WebSocket lifecycle and disconnect, repeated history cursor |
+| Tracearr | Explicit mappings for all four types, SSE lifecycle hint and REST refresh, finalized history and unknown identity, provider outage |
+
+Across providers: verify source switches do not claim zero on failure; no wrong-member data or stop, repeat events do not create duplicate plays, overlap candidates remain non-destructive, native-only security evidence, private browser views, restore/upgrade on Unraid, multi-worker load, and AMD64/ARM64 release manifest. Exact cross-provider chains versus native attempts cannot be proven from current upstream IDs. Do not silently auto-merge or delete records. Manual review is the safe supported scope until a shared authoritative identifier or explicit operator reconciliation is designed. Do not label staging as passed based on fake HTTP or CI alone.

@@ -18,7 +18,8 @@ use Throwable;
 /**
  * Rule-based signs of account sharing, from the plays Clubarr stored
  * (Phase 6). Each signal explains itself and adds points; the score is
- * 0–100. Built for the ways honest members look odd:
+ * 0–100. Imported history is not independent native observation evidence.
+ * Built for the ways honest members look odd:
  * - plays on the server's own network (LAN, VPN to the server, CGNAT) never count;
  * - one household is one network (/24 for IPv4, /48 for IPv6), so a changing home IP is one place;
  * - trusted devices are not counted;
@@ -47,7 +48,7 @@ final class SharingDetector
         $now ??= now();
         $events = 0;
         $risks = [];
-        $users = User::query()->where('is_admin', false)->whereIn('id', PlaySession::query()->where('started_at', '>=', $now->copy()->subDays(30))->whereNotNull('user_id')->select('user_id'))->get();
+        $users = User::query()->where('is_admin', false)->whereIn('id', PlaySession::query()->where('source', PlaySession::SOURCE_LIVE)->where('started_at', '>=', $now->copy()->subDays(30))->whereNotNull('user_id')->select('user_id'))->get();
         foreach ($users as $user) {
             $result = $this->score($user, $now);
             $risks[$user->id] = ['score' => $result['score'], 'signals' => $result['signals'], 'at' => $now->toIso8601String()];
@@ -75,7 +76,7 @@ final class SharingDetector
     {
         $now ??= now();
         $s = self::settings();
-        $plays = PlaySession::query()->where('user_id', $user->id)->where('started_at', '>=', $now->copy()->subDays(30))->orderBy('started_at')->get();
+        $plays = PlaySession::query()->where('user_id', $user->id)->where('source', PlaySession::SOURCE_LIVE)->where('started_at', '>=', $now->copy()->subDays(30))->orderBy('started_at')->get();
         $public = $plays->filter(fn (PlaySession $p) => $p->ip !== null && $p->local !== true)->values();
         $signals = [];
         $add = function (string $key, string $label, int $points, string $why) use (&$signals) {

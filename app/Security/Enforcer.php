@@ -4,8 +4,11 @@ namespace App\Security;
 
 use App\Analytics\ActivityCollector;
 use App\Analytics\VerifiedNativeSessions;
+use App\Enums\AccountStatus;
 use App\MediaServers\Contracts\ControlsSessions;
 use App\MediaServers\Contracts\MessagesSessions;
+use App\MediaServers\Contracts\ReadsSessions;
+use App\MediaServers\Data\SessionData;
 use App\Models\AccessPolicy;
 use App\Models\AuditLog;
 use App\Models\EnforcementAction;
@@ -14,6 +17,7 @@ use App\Models\MemberDevice;
 use App\Models\PlaySession;
 use App\Models\Plugin;
 use App\Models\SecurityEvent;
+use App\Models\ServerAccount;
 use App\Models\User;
 use App\Plugins\PluginManager;
 use App\Plugins\Sdk\Extensions;
@@ -164,9 +168,15 @@ final class Enforcer
             case 'warn_member':
                 MemberRequests::tell($user, fn () => __('About your streaming'), fn () => __('Your streaming broke a rule of the club: :why. Please keep to the rules, or the club may act.', ['why' => $violation['message']]), MemberNotifications::ACCESS);
                 foreach ($violation['sessions'] as $session) {
-                    $driver = MediaServer::query()->find($session->media_server_id)?->driver();
-                    if ($driver instanceof MessagesSessions && $session->control_id !== null) {
-                        rescue(fn () => $driver->messageSession($session->control_id, (string) app(SiteSettings::class)->get('site_name'), $violation['message']), report: false);
+                    $server = MediaServer::query()->find($session->media_server_id);
+                    $driver = $server?->driver();
+                    if ($server !== null && $driver instanceof MessagesSessions && $driver instanceof ReadsSessions) {
+                        rescue(function () use ($server, $driver, $session, $user, $violation) {
+                            $control = $this->verifiedControl($server, $driver, $session, $user);
+                            if ($control !== null) {
+                                $driver->messageSession($control, (string) app(SiteSettings::class)->get('site_name'), $violation['message']);
+                            }
+                        }, report: false);
                     }
                 }
 
@@ -181,8 +191,10 @@ final class Enforcer
                 foreach ($violation['sessions'] as $session) {
                     $server = MediaServer::query()->find($session->media_server_id);
                     $driver = $server?->driver();
-                    if ($driver instanceof ControlsSessions && $session->control_id !== null) {
-                        $driver->stopSession($session->control_id, $violation['message']);
+                    $control = $server !== null && $driver instanceof ControlsSessions && $driver instanceof ReadsSessions
+                        ? $this->verifiedControl($server, $driver, $session, $user) : null;
+                    if ($driver instanceof ControlsSessions && $control !== null) {
+                        $driver->stopSession($control, $violation['message']);
                         $stopped[] = $session->title;
                     } else {
                         $cannot[] = ($server->name ?? '?').': '.__('this server can\'t stop streams; watched only');
@@ -203,6 +215,26 @@ final class Enforcer
 
                 return [EnforcementAction::DONE, mb_substr((string) ($plugin['run'])($user, $event, $violation), 0, 300), []];
         }
+    }
+
+    /** Only a fresh, unique native playback and active account can authorize a remote control. */
+    private function verifiedControl(MediaServer $server, ReadsSessions $driver, PlaySession $play, User $user): ?string
+    {
+        if (! $server->is_enabled || $server->monitoring_source === 'tracearr' || $play->user_id !== $user->id || $play->control_id === null) {
+            return null;
+        }
+        $matches = collect($driver->sessions())->filter(fn (SessionData $session) => $session->key === $play->session_key);
+        $current = $matches->count() === 1 ? $matches->first() : null;
+        if ($current === null || $current->userId === null || $current->controlId === '' || $current->controlId !== $play->control_id) {
+            return null;
+        }
+        $accounts = ServerAccount::query()->where('media_server_id', $server->id)->where('remote_id', $current->userId)->get();
+        $account = $accounts->count() === 1 ? $accounts->first() : null;
+        if ($account === null || $account->remote_id !== $current->userId || $account->user_id !== $user->id || $account->status !== AccountStatus::Active) {
+            return null;
+        }
+
+        return $current->controlId;
     }
 
     /** Suspensions and revocations of this run: held for approval when the policy wants it or too many members at once. */
@@ -320,11 +352,17 @@ final class Enforcer
                 continue;
             }
             $event->forceFill(['details' => ['acted_sessions' => array_slice([...$acted, $session->id], -50)] + (array) $event->details])->save();
-            $driver = MediaServer::query()->find($session->media_server_id)?->driver();
-            if ($driver instanceof ControlsSessions && $session->control_id !== null) {
+            $server = MediaServer::query()->find($session->media_server_id);
+            $driver = $server?->driver();
+            if ($server !== null && $driver instanceof ControlsSessions && $driver instanceof ReadsSessions) {
                 try {
-                    $driver->stopSession($session->control_id, __('This device is blocked.'));
-                    $this->record('stop_stream', EnforcementAction::DONE, $user, null, $event, __('Stopped on a blocked device.'));
+                    $control = $this->verifiedControl($server, $driver, $session, $user);
+                    if ($control !== null) {
+                        $driver->stopSession($control, __('This device is blocked.'));
+                        $this->record('stop_stream', EnforcementAction::DONE, $user, null, $event, __('Stopped on a blocked device.'));
+                    } else {
+                        $this->record('stop_stream', EnforcementAction::SKIPPED, $user, null, $event, __('This server can\'t stop streams; watched only.'));
+                    }
                 } catch (Throwable $e) {
                     $this->record('stop_stream', EnforcementAction::FAILED, $user, null, $event, mb_substr($e->getMessage(), 0, 300));
                 }

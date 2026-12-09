@@ -436,17 +436,25 @@ class SiloDriver implements ControlsSessions, MediaServerDriver, ReadsSessions, 
     {
         $plays = [];
         $cursor = null;
-        do {
+        $seen = [];
+        for ($pageNumber = 0; $pageNumber < 20; $pageNumber++) {
             $page = $this->http->json('GET', '/api/v2/admin/playback-history', ['user_id' => $remoteId, 'limit' => min(200, max(1, $max - count($plays)))] + ($cursor !== null ? ['cursor' => $cursor] : []));
             foreach ($page['items'] ?? [] as $play) {
                 if (is_array($play) && (string) ($play['user_id'] ?? '') === $remoteId) {
                     $plays[] = $play;
                 }
             }
-            $cursor = ! empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
-        } while ($cursor !== null && count($plays) < $max);
+            if (count($plays) >= $max || empty($page['page']['has_more'])) {
+                return array_slice($plays, 0, $max);
+            }
+            $cursor = $page['page']['next_cursor'] ?? null;
+            if (! is_string($cursor) || $cursor === '' || isset($seen[$cursor])) {
+                throw new MediaServerException('Invalid Silo playback history cursor.');
+            }
+            $seen[$cursor] = true;
+        }
 
-        return $plays;
+        throw new MediaServerException('Silo playback history exceeded the page limit.');
     }
 
     /** The key owner's main profile without a PIN, which catalog reads act as; "" when there is none. */

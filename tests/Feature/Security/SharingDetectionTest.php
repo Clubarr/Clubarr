@@ -31,11 +31,11 @@ class SharingDetectionTest extends TestCase
     }
 
     /** A play from $ip, starting $hoursAgo, lasting $hours. */
-    private function play(string $ip, float $hoursAgo, float $hours = 2, ?string $country = null, bool $local = false): void
+    private function play(string $ip, float $hoursAgo, float $hours = 2, ?string $country = null, bool $local = false, string $source = 'live'): void
     {
         static $n = 0;
         $start = now()->subMinutes((int) ($hoursAgo * 60));
-        PlaySession::create(['media_server_id' => $this->jf->id, 'user_id' => $this->anna->id, 'source' => 'live', 'session_key' => 'p'.(++$n), 'title' => 'Film', 'ip' => $ip,
+        PlaySession::create(['media_server_id' => $this->jf->id, 'user_id' => $this->anna->id, 'source' => $source, 'session_key' => 'p'.(++$n), 'title' => 'Film', 'ip' => $ip,
             'local' => $local, 'country' => $country, 'started_at' => $start, 'last_seen_at' => $start->copy()->addMinutes((int) ($hours * 60)), 'ended_at' => $start->copy()->addMinutes((int) ($hours * 60)),
             'watched_ms' => (int) ($hours * 3_600_000)]);
     }
@@ -115,6 +115,16 @@ class SharingDetectionTest extends TestCase
         $this->play('81.2.71.10', 7, 1, 'US');   // 1.5 hours after Sweden, 7,000 km away
         $this->assertSame(['travel'], array_column(array_filter($this->score()['signals'], fn ($s) => $s['key'] === 'travel'), 'key'));
         $this->assertStringContainsString('SE → US', $this->score()['signals'][array_search('travel', array_column($this->score()['signals'], 'key'))]['why']);
+    }
+
+    public function test_imported_history_cannot_inflate_native_account_sharing_risk(): void
+    {
+        $this->play('81.2.69.10', 5);
+        $this->play('185.220.101.4', 4.5, source: 'tracearr');
+        $this->play('203.0.113.1', 4.5, source: 'tautulli');
+        $this->play('198.51.100.1', 4.5, source: 'history');
+        $this->assertSame(0, $this->score()['score']);
+        $this->assertSame(4, PlaySession::count());
     }
 
     public function test_thresholds_are_settings(): void
