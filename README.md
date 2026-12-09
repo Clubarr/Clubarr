@@ -69,7 +69,6 @@ The complete eight-phase request overhaul brings the member and admin workflows 
 
 Direct Radarr/Sonarr requests charge one unit per film or selected missing episode; Seerr requests charge one unit per title. Seerr retains control of its external approval workflow. Missing download evidence does not mean a download has finished, and Sonarr queue evidence is series-wide rather than episode-specific.
 
-[Request Engine V2 development plan](docs/plans/request-engine-v2.md) · [Verification checklist](docs/plans/request-v2-smoke-test.md)
 
 ## Screenshots
 
@@ -202,7 +201,7 @@ The `:beta` tag tracks the current beta. To pin a particular release, use its ve
 
 **Repository and image migration:** existing Clubarr Next installations should change only the image reference after the new public beta image is verified. Keep the existing host directory mounted at `/config`, container settings and encryption key. Do not initialize a new config directory. [Migration guide](docs/repository-migration.md).
 
-See the [configuration guide](docs/configuration.md) for environment variables, backup and restore, and safe rollback instructions. Before a production upgrade, use the [production readiness checklist](docs/plans/production-readiness.md). Find available image versions in [GitHub Releases](https://github.com/Clubarr/Clubarr/releases) and [GitHub Container Registry](https://github.com/Clubarr/Clubarr/pkgs/container/clubarr).
+See the [configuration guide](docs/configuration.md) for environment variables, backup and restore, and safe rollback instructions. Before a production upgrade, follow [Updates](docs/configuration.md#updates) and [Rollback](docs/configuration.md#rollback). Find available image versions in [GitHub Releases](https://github.com/Clubarr/Clubarr/releases) and [GitHub Container Registry](https://github.com/Clubarr/Clubarr/pkgs/container/clubarr).
 
 ## Plugins & themes
 
