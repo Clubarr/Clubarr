@@ -37,10 +37,6 @@ final class FinancialDeletion
      */
     public static function anonymize(User $user): void
     {
-        $reason = self::reason($user);
-        if ($reason !== null) {
-            throw ValidationException::withMessages(['action' => $reason]);
-        }
         if (! Schema::hasTable('commerce_orders')) {
             return;
         }
@@ -48,6 +44,10 @@ final class FinancialDeletion
         $ids = self::orders($user)->lockForUpdate()->pluck('id');
         if ($ids->isEmpty()) {
             return;
+        }
+        $reason = self::reason($user);
+        if ($reason !== null) {
+            throw ValidationException::withMessages(['action' => $reason]);
         }
         DB::table('commerce_orders')->whereIn('id', $ids)->where('user_id', $user->id)->update([
             'billing_snapshot' => Crypt::encryptString(json_encode(['anonymized' => true], JSON_THROW_ON_ERROR)),
