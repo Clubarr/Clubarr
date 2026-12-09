@@ -17,6 +17,8 @@
 
 ## Shared development handoff
 
+- CI #1059: all 212 interface tests passed; Pint reported one ordered_imports violation in routes/admin.php. Applied the exact formatter diff (AdminUnmanagedUsersController after AdminTicketController), without changing behavior or disabling tests. npm audit also reports a moderate ECharts advisory, not a failing gate; investigate separately before stable. New exact-head CI pending.
+
 - CI #1057: Docker, Larastan, PostgreSQL and MariaDB passed; PHP 8.3/8.4 failed on the old standalone Wishes navigation expectation. Updated SSR regression to assert Community navigation, no standalone Wishes link, active Community on /wishes, and visible/hidden Wishes tab. New CI pending.
 
 - Community V2 added to beta 48 PR #102: one member Community nav entry, shared Activity/Wishes/Events/News route tabs, real existing member-scoped events/challenges and RSVP back to Events, bounded authorized news feed, optional tab visibility settings with Activity fallback, old /club and /wishes URLs and feature permissions unchanged. No new migration/dependency for Community; existing ignored-account migration remains. CI #1055 failures addressed: request SSR expects both new All labels, member HTML access denial redirects; staff denial remains 403. New PHP and JS tests authored, exact CI and browser/live checks pending. See docs/plans/community-v2.md.

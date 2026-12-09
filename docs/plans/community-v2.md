@@ -8,6 +8,8 @@ CI #1055 from the earlier feedback PR: SQL matrix failed because HTML member den
 
 CI #1057: Docker, Larastan, PostgreSQL and MariaDB passed; PHP 8.3/8.4 failed on the old standalone Wishes navigation expectation. Updated SSR regression to assert Community navigation, no standalone Wishes link, active Community on /wishes, and visible/hidden Wishes tab. New CI pending.
 
+CI #1059: all 212 interface tests passed; Pint reported one ordered_imports violation in routes/admin.php. Applied the exact formatter diff (AdminUnmanagedUsersController after AdminTicketController), without changing behavior or disabling tests. npm audit also reports a moderate ECharts advisory, not a failing gate; investigate separately before stable. New exact-head CI pending.
+
 ## Verification
 - [ ] Exact six-job CI, member route and existing permissions, SSR labels, translation checks.
 - [ ] Mobile/desktop tabs and nav active state, query/back/forward, direct old links and hashes, settings changes.
