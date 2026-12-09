@@ -95,12 +95,61 @@ artisan clubarr-new clubarr:health || fail "clubarr:health reports a failing par
 
 # The previous 2 MiB PHP / 4 MiB nginx defaults rejected realistic backup files.
 # Exercise the real nginx/PHP path using a disposable unauthenticated upload;
-# it must reach Laravel (401), never the restore operation or a transport limit.
+# it must reach Laravel's setup/authentication/CSRF guard, never restore or hit a transport limit.
 docker exec clubarr-new php -r 'if (ini_get("upload_max_filesize") !== "32M" || ini_get("post_max_size") !== "34M") exit(1);' || fail "backup upload limits do not match PHP configuration"
-dd if=/dev/zero of="$WORK/large-upload.clubarr" bs=1M count=5 status=none
+dd if=/dev/zero of="$WORK/large-upload.clubarr" bs=1M count=9 status=none
 for route in preview restore; do
-    code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' -F source=file -F "file=@$WORK/large-upload.clubarr" "http://localhost:8080/admin/backups/$route")"
-    case "$code" in 401|403|419) ;; *) fail "large unauthenticated backup $route returned $code, expected authentication or CSRF rejection" ;; esac
+    code="$(curl -s -D "$WORK/upload-headers" -o /dev/null -w '%{http_code}' -H 'Accept: application/json' -F source=file -F "file=@$WORK/large-upload.clubarr" "http://localhost:8080/admin/backups/$route")"
+    case "$code" in
+        401|403|419) ;;
+        302) grep -Eiq '^location: (https?://[^/]+)?/setup[[:space:]]*
+# Other routes still reject large bodies at nginx.
+code="$(curl -s -o /dev/null -w '%{http_code}' -F "file=@$WORK/large-upload.clubarr" http://localhost:8080/admin/backups)"
+[ "$code" = 413 ] || fail "non-restore route did not retain the 4 MiB nginx limit ($code)"
+
+echo "== 3. Graceful stop within 30 s"
+start="$(date +%s)"
+docker stop -t 30 clubarr-new >/dev/null
+took=$(( $(date +%s) - start ))
+exit_code="$(docker inspect -f '{{.State.ExitCode}}' clubarr-new)"
+echo "stopped in ${took}s with exit code $exit_code"
+[ "$took" -lt 30 ] || fail "stopping took the whole grace period (killed)"
+[ "$exit_code" = "0" ] || fail "exit code $exit_code on stop"
+
+echo "== 4. Start again"
+docker start clubarr-new >/dev/null
+wait_healthy clubarr-new
+if [[ "$image_version" =~ ^[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+    [ "$(artisan clubarr-new tinker --execute="echo config('clubarr.version');")" = "$expected_version" ] || fail "application version changed after restart"
+fi
+[ "$(backup_count clubarr-new)" = "$expected_backups" ] || fail "a restart without an update changed the backup count"
+[ "$(inside clubarr-new 'sha256sum /config/app.key | cut -d " " -f 1')" = "$old_key" ] || fail "the encryption key changed during restart"
+
+echo "== 5. Fresh install with PUID 99 / PGID 100 (Unraid)"
+docker run -d --name clubarr-fresh -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" >/dev/null
+wait_healthy clubarr-fresh
+# Not grep -q: it stops at the match, docker logs then gets SIGPIPE and pipefail fails the check at random.
+docker logs clubarr-fresh 2>&1 | grep -i "setup token" >/dev/null || fail "no setup token in the log"
+[ "$(inside clubarr-fresh "stat -c '%u:%g' /config/clubarr.sqlite")" = "99:100" ] || fail "the database is not owned by 99:100"
+[ "$(inside clubarr-fresh "stat -c '%a' /config/app.key")" = "600" ] || fail "app.key is readable by others"
+[ -z "$(inside clubarr-fresh 'ls /config/backups 2>/dev/null')" ] || fail "a new installation made a backup"
+
+echo "== 6. Existing SQLite database without its encryption key must not start"
+# Only the disposable fresh installation above is used.
+docker stop -t 30 clubarr-fresh >/dev/null
+docker run --rm --entrypoint sh -v "$NEW_CONFIG:/config" "$IMAGE" -c 'test -s /config/clubarr.sqlite && mv /config/app.key /config/app.key.saved'
+if docker run --rm -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" true > "$WORK/missing-key.log" 2>&1; then
+    fail "an existing database without its key was allowed to start"
+fi
+grep -F 'Existing SQLite database has no encryption key' "$WORK/missing-key.log" >/dev/null || fail "startup did not report the missing key"
+docker run --rm --entrypoint sh -v "$NEW_CONFIG:/config" "$IMAGE" -c 'test ! -e /config/app.key && test -s /config/app.key.saved && mv /config/app.key.saved /config/app.key' || fail "startup replaced the missing key"
+docker start clubarr-fresh >/dev/null
+wait_healthy clubarr-fresh
+
+echo "All container checks passed."
+ "$WORK/upload-headers" || fail "backup $route redirected somewhere other than setup" ;;
+        *) fail "large unauthenticated backup $route returned $code, expected setup, authentication or CSRF rejection" ;;
+    esac
 done
 # Other routes still reject large bodies at nginx.
 code="$(curl -s -o /dev/null -w '%{http_code}' -F "file=@$WORK/large-upload.clubarr" http://localhost:8080/admin/backups)"
