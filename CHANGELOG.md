@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open integration Add/Edit in a responsive dialog instead of an offscreen inline form.
+
 - Simplify integration management with Add/Edit/Remove, shared Arr connection cards, automatic service probes, strict Sonarr/Radarr provider detection, manual tests and status refresh.
 
 - Revalidate native playback ownership before automatic remote enforcement, use native-only play evidence for sharing risk, and bound Silo history pagination without accepting failed partial results.
