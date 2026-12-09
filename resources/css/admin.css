@@ -153,6 +153,8 @@ html:has(.cx), body:has(.cx) { background: var(--cx-bg); }
 
 /* Content */
 .cx-content { display: flex; flex-direction: column; gap: 1.25rem; width: 100%; max-width: 92rem; padding: clamp(1rem, 2.5vw, 1.75rem) clamp(.75rem, 2.5vw, 1.75rem) 2rem; min-width: 0; }
+/* Wrapped admin pages must retain the spacing of direct content children. */
+.cx-content > .cx-auto { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
 .cx-footer { margin-top: auto; padding: 1rem 1.75rem; color: var(--cx-faint); font-size: .75rem; }
 .cx-page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 1rem; }
 .cx-page-header p { color: var(--cx-muted); margin-top: .3rem; max-width: 62ch; }
