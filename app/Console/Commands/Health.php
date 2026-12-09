@@ -35,6 +35,8 @@ class Health extends Command
             $name === 'database' => $part['driver'].', '.$part['latency_ms'].' ms'.(isset($part['journal_mode']) ? ', '.$part['journal_mode'] : ''),
             $name === 'queue' && isset($part['workers']) => implode(', ', array_map(fn (array $w) => implode('+', $w['queues']).($w['running'] ? ' running' : ' stopped'), $part['workers']))
                 .'; waiting '.array_sum($part['pending']).', failed (24 h) '.$part['failed_last_24h'],
+            $name === 'scheduler' && ($part['initializing'] ?? false) => 'initializing; waiting for the first heartbeat',
+            $name === 'backups' && ($part['awaiting_first'] ?? false) => 'awaiting first scheduled backup',
             $name === 'scheduler' => $part['age_seconds'] === null ? 'never seen' : 'last ran '.$part['age_seconds'].' s ago',
             $name === 'media_servers' => count($part['servers']).' server(s)',
             $name === 'integrations' => count($part['services']).' service(s)',
