@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Commerce\CommerceMode;
+use App\Commerce\Support\Currencies;
+use App\Http\Middleware\RequireRecentAuthentication;
+use App\Services\Audit;
+use App\Services\SiteSettings;
+use App\Support\StudioLayout;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Commerce → Settings, "General & storefront" (architecture §9.2). Needs commerce.gateways. */
+final class CommerceSettingsController
+{
+    public function show(Request $request, SiteSettings $settings, CommerceMode $mode): Response
+    {
+        return Inertia::render('CommerceSettings', StudioLayout::for($request->user(), 'commerce-settings') + [
+            'mode' => $mode->mode(),
+            'obligations' => $mode->obligations(),
+            'values' => [
+                'commerce_enabled' => $mode->enabled(),
+                'commerce_storefront_open' => $settings->get('commerce_storefront_open') === '1',
+                'commerce_currency' => (string) $settings->get('commerce_currency'),
+            ],
+            'currencies' => Currencies::codes(),
+            'reauthenticated' => RequireRecentAuthentication::fresh($request),
+            'saveUrl' => route('filament.admin.studio.commerce.settings.save'),
+            'reauthUrl' => route('filament.admin.studio.reauthenticate'),
+            'usesTwoFactor' => $request->user()->app_authentication_secret !== null,
+        ]);
+    }
+
+    public function save(Request $request, SiteSettings $settings, CommerceMode $mode): RedirectResponse
+    {
+        $data = $request->validate([
+            'commerce_enabled' => ['required', 'boolean'],
+            'commerce_storefront_open' => ['sometimes', 'boolean'],
+            'commerce_currency' => ['required_if_accepted:commerce_enabled', 'nullable', 'string', Rule::in(Currencies::codes())],
+        ], ['commerce_currency.required_if_accepted' => __('Choose the shop currency.')]);
+
+        $enable = (bool) $data['commerce_enabled'];
+        if (! $enable && $mode->enabled() && $mode->obligations() !== []) {
+            return back()->withErrors(['commerce_enabled' => __('Commerce still has open obligations. Close them first.')]);
+        }
+        if (! $enable && ! $mode->enabled()) {
+            return to_route('filament.admin.studio.commerce.settings');
+        }
+
+        $changes = [
+            'commerce_enabled' => $enable ? '1' : '0',
+            'commerce_storefront_open' => $enable && ($data['commerce_storefront_open'] ?? false) ? '1' : '0',
+        ];
+        if ($enable) {
+            $changes['commerce_currency'] = (string) $data['commerce_currency'];
+        }
+        $before = $mode->mode();
+        $settings->set($changes);
+        Audit::log('commerce.settings.changed', null, ['from' => $before, 'to' => $mode->mode(), 'currency' => $changes['commerce_currency'] ?? null]);
+
+        return to_route('filament.admin.studio.commerce.settings')->with('status', __('Commerce settings saved.'));
+    }
+}

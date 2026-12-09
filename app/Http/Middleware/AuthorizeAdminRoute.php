@@ -35,6 +35,9 @@ final class AuthorizeAdminRoute
         'management' => self::ANY,
         'search' => self::ANY,
 
+        'reauthenticate' => self::ANY,
+        'commerce.settings' => Permission::COMMERCE_GATEWAYS,
+        'commerce.settings.*' => Permission::COMMERCE_GATEWAYS,
         'members' => Permission::MEMBERS_VIEW,
         'members.detail' => Permission::MEMBERS_VIEW,
         'members.legacy' => Permission::MEMBERS_VIEW,

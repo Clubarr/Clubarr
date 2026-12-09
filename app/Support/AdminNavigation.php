@@ -8,7 +8,7 @@ use App\Models\User;
 /** Built-in navigation identifiers, using the same permission map as the routes. */
 final class AdminNavigation
 {
-    public const GROUPS = ['people', 'media', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
+    public const GROUPS = ['people', 'commerce', 'media', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
 
     private const DEFAULT_CLOSED = self::GROUPS;
 
@@ -17,6 +17,7 @@ final class AdminNavigation
         'members' => 'members',
         'member-groups' => 'groups',
         'invitations' => 'invitations',
+        'commerce-settings' => 'commerce.settings',
         'admin-applications' => 'applications',
         'admin-waitlist' => 'waitlist',
         'admin-tickets' => 'tickets',

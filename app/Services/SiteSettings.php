@@ -22,6 +22,10 @@ class SiteSettings
 
     public const DEFAULTS = [
         'site_name' => 'Clubarr',
+        // Commerce (1.1): '' never configured (off), '1' on, '0' turned off. Storefront open '1'/'0'. One ISO 4217 shop currency.
+        'commerce_enabled' => '',
+        'commerce_storefront_open' => '0',
+        'commerce_currency' => '',
         // Accent colour (#rrggbb; empty = violet).
         'brand_color' => '',
         'locale' => 'en',
