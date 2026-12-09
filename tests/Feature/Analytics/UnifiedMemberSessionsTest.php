@@ -16,6 +16,12 @@ class UnifiedMemberSessionsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        User::factory()->create(['is_admin' => true]);
+    }
+
     private function account(User $member, MediaServer $server, string $id): void
     {
         $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => $id, 'remote_username' => 'same-name', 'status' => AccountStatus::Active]);

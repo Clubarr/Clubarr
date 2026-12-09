@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Integrations;
 
+use App\Analytics\ActivityCollector;
 use App\Enums\ServerType;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Integrations\IntegrationOverview;
@@ -15,6 +16,7 @@ use App\Services\SiteSettings;
 use App\Support\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -118,7 +120,7 @@ class IntegrationControlCenterTest extends TestCase
         $admin = $this->admin();
         $server = $this->server('http://media.test');
         $server->update(['monitoring_source' => 'auto', 'tracearr_server_id' => '7ba31a8d-c4d0-41ce-b5ef-fb902926325c']);
-        \Illuminate\Support\Facades\Cache::put(\App\Analytics\ActivityCollector::LIVE, ['at' => now()->toIso8601String(), 'servers' => [
+        Cache::put(ActivityCollector::LIVE, ['at' => now()->toIso8601String(), 'servers' => [
             $server->id => ['state' => 'ok', 'streams' => 2, 'source' => 'tracearr', 'fallback' => true],
         ], 'sessions' => []]);
         Http::fake();

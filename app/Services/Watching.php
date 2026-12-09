@@ -37,7 +37,7 @@ class Watching
         return strtolower((string) ($row['server_type'] ?? '')).'|'.strtolower((string) ($row['username'] ?? $row['user']['username'] ?? ''));
     }
 
-    /** @return array<string, true> legacy eligible types (one enabled, unmapped, default-auto server). */
+    /** @return array<string, bool> legacy eligible types (one enabled, unmapped, default-auto server). */
     private static function legacyTypes(): array
     {
         return MediaServer::query()->get()->groupBy(fn (MediaServer $server) => $server->type->value)->filter(function ($servers) {
