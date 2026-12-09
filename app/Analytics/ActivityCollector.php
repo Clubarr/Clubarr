@@ -11,6 +11,7 @@ use App\Models\MemberDevice;
 use App\Models\PlaySession;
 use App\Models\ServerAccount;
 use App\Security\Geo;
+use App\Services\Audit;
 use App\Services\SiteSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -141,6 +142,15 @@ final class ActivityCollector
         }
         Cache::put(self::LIVE, $snapshot, now()->addMinutes(10));
         Cache::put('clubarr:activity:collected_at', $now->getTimestamp(), now()->addDay());
+        foreach ($snapshot['servers'] as $id => $state) {
+            $before = $previous['servers'][$id] ?? [];
+            if (($before['state'] ?? null) === 'ok' && $state['state'] === 'ok' && isset($before['source'], $state['source']) && $before['source'] !== $state['source']) {
+                $server = MediaServer::query()->find($id);
+                if ($server !== null) {
+                    Audit::log('monitoring.source_changed', $server, ['from' => $before['source'], 'to' => $state['source'], 'fallback' => ! empty($state['fallback'])]);
+                }
+            }
+        }
 
         return $snapshot;
     }
@@ -217,9 +227,13 @@ final class ActivityCollector
     {
         DB::transaction(function () use ($server, $sessions, $members, $now) {
             $open = PlaySession::query()->where('media_server_id', $server->id)->where('source', PlaySession::SOURCE_LIVE)->whereNull('ended_at')->get()->keyBy('session_key');
+            $finalized = $server->type->value === 'silo' ? PlaySession::query()->where('media_server_id', $server->id)->where('source', 'history')->whereIn('session_key', array_map(fn (SessionData $s) => $s->key, $sessions))->pluck('session_key')->all() : [];
             $seen = [];
             foreach ($sessions as $session) {
                 $seen[$session->key] = true;
+                if (in_array($session->key, $finalized, true)) {
+                    continue; // An already-finalized exact Silo attempt is not a new play.
+                }
                 $fields = [
                     'remote_user' => $session->username === null ? null : mb_substr($session->username, 0, 120), 'title' => mb_substr($session->title ?: '?', 0, 250),
                     'show' => $session->show === null ? null : mb_substr($session->show, 0, 250), 'episode' => $session->episode === null ? null : mb_substr($session->episode, 0, 250),

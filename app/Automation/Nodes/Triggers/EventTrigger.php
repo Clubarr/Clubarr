@@ -40,6 +40,7 @@ final class EventTrigger extends Trigger
         'request.quota_returned' => ['Request quota was returned', 'request'],
         'request.queued' => ['A member made a direct request', 'request'],
         'stream.limit' => ['A member went over their stream limit', 'user'],
+        'monitoring.source_changed' => ['A media server changed its monitoring source', 'server'],
         'server.down' => ['A media server stopped answering', 'server'],
         'server.up' => ['A media server answers again', 'server'],
         'account.imported_many' => ['Server accounts were imported', 'server'],
