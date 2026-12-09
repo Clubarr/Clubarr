@@ -43,6 +43,7 @@ use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\CommerceCatalogueController;
 use App\Http\Controllers\CommerceGatewaysController;
+use App\Http\Controllers\CommerceOrdersController;
 use App\Http\Controllers\CommerceSettingsController;
 use App\Http\Controllers\CommerceTaxController;
 use App\Http\Controllers\MemberTwoFactorController;
@@ -369,6 +370,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/commerce/settings', [CommerceSettingsController::class, 'show'])->name('studio.commerce.settings');
             Route::post('/commerce/settings', [CommerceSettingsController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.save');
             Route::get('/commerce/products', [CommerceCatalogueController::class, 'index'])->name('studio.commerce.products');
+            Route::get('/commerce/orders', [CommerceOrdersController::class, 'index'])->name('studio.commerce.orders');
             Route::post('/commerce/products', [CommerceCatalogueController::class, 'storeProduct'])->middleware('throttle:60,1')->name('studio.commerce.products.store');
             Route::put('/commerce/products/{product}', [CommerceCatalogueController::class, 'updateProduct'])->name('studio.commerce.products.update');
             Route::post('/commerce/products/{product}/archive', [CommerceCatalogueController::class, 'archiveProduct'])->name('studio.commerce.products.archive');

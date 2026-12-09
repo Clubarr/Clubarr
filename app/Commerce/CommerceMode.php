@@ -2,12 +2,13 @@
 
 namespace App\Commerce;
 
+use App\Commerce\Orders\Order;
 use App\Services\SiteSettings;
 
 /**
  * The operating mode (architecture §3.0). "Off" means never configured; "disabled" means an
- * admin turned it off with nothing outstanding. Winding down arrives with the first obligations
- * (orders and subscriptions); until then nothing can be outstanding.
+ * admin turned it off with nothing outstanding. Open orders block disabling; later slices
+ * add subscriptions, refunds and review obligations.
  */
 final class CommerceMode
 {
@@ -48,7 +49,8 @@ final class CommerceMode
      */
     public function obligations(): array
     {
-        // shortcut: no commerce tables exist yet, so nothing can be outstanding; F1 orders add the first checks.
-        return [];
+        $open = Order::query()->whereIn('status', Order::OPEN_STATUSES)->count();
+
+        return $open > 0 ? [__('Open orders: :count', ['count' => $open])] : [];
     }
 }
