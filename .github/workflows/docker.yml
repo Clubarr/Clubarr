@@ -106,13 +106,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A published version tag is never moved or overwritten.
-      - name: Refuse an existing version tag
-        run: |
-          if docker buildx imagetools inspect "${{ steps.channel.outputs.immutable }}" >/dev/null 2>&1; then
-            echo "${{ steps.channel.outputs.immutable }} already exists; published versions are immutable." >&2
-            exit 1
-          fi
+      # A published version tag is never moved or overwritten. Only a confirmed "not found"
+      # from the registry continues; permission, network or server errors stop the run.
+      - name: Refuse an existing or unknown version tag
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/registry-tag-state.sh" "${{ steps.channel.outputs.immutable }}"
 
       # Decided again right before pushing: if develop moved on (or a newer release was
       # tagged) while this run built, the moving alias is left to the newer run.

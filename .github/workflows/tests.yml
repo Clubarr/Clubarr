@@ -98,6 +98,8 @@ jobs:
       - run: composer install --prefer-dist --no-interaction --no-progress
       - name: Release channel rules (which ref may publish which image tag)
         run: bash .github/scripts/release-channel-test.sh
+      - name: Release guards (latest CI attempt, registry tag state; fail closed)
+        run: bash .github/scripts/release-guards-test.sh
       - name: Environment (Larastan boots the app)
         run: |
           cp .env.example .env
