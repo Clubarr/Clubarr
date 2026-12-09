@@ -28,7 +28,7 @@ const percent = computed(() => props.server.capacity > 0 ? Math.min(100, Math.ma
             <div class="ms-metrics">
                 <div><span class="cx-hint"><Database :size="14" aria-hidden="true" /> Libraries</span><strong>{{ number(server.libraries) }}</strong></div>
                 <div><span class="cx-hint"><Gauge :size="14" aria-hidden="true" /> Response time</span><strong>{{ duration(server.responseMs) }}</strong></div>
-                <div v-if="server.activityState !== 'restricted'"><span class="cx-hint"><Play :size="14" aria-hidden="true" /> Active streams</span><strong>{{ server.activityState === 'ok' ? number(server.streams) : (activity[server.activityState] ?? 'Not measured') }}</strong></div>
+                <div v-if="server.activityState !== 'restricted'"><span class="cx-hint"><Play :size="14" aria-hidden="true" /> Active streams</span><strong>{{ server.activityState === 'ok' ? number(server.streams) : (activity[server.activityState] ?? 'Not measured') }}</strong><small v-if="server.activitySource">{{ server.activitySource === 'tracearr' ? 'Tracearr' : 'Native API' }}<template v-if="server.activityFallback"> · Fallback</template></small></div>
             </div>
             <section class="ms-capacity" :aria-label="'Capacity for ' + server.name">
                 <div class="ms-capacity-head"><span><Users :size="15" aria-hidden="true" /> Occupied seats</span><strong>{{ number(server.occupied) + (server.capacity !== null ? ' / ' + number(server.capacity) : ' · Unlimited') }}</strong></div>

@@ -96,7 +96,7 @@ final class MediaServerOverview
         }
         $observation = ActivityCollector::observation($server, $snapshot, $fresh);
 
-        return ['activityState' => $observation['state'], 'streams' => $observation['streams']];
+        return ['activityState' => $observation['state'], 'streams' => $observation['streams'], 'activitySource' => $observation['source'], 'activityFallback' => $observation['fallback']];
     }
 
     /**
@@ -127,7 +127,7 @@ final class MediaServerOverview
         $version = $server->settings['version'] ?? null;
 
         return [
-            'id' => $server->id, 'name' => $server->name, 'type' => $server->type->value, 'provider' => $server->type->label(),
+            'id' => $server->id, 'name' => $server->name, 'type' => $server->type->value, 'provider' => $server->type->label(), 'monitoringSource' => $server->monitoring_source,
             'status' => $state, 'enabled' => $server->is_enabled,
             'version' => is_string($version) ? mb_substr($version, 0, 80) : null,
             'checkedAt' => $server->last_checked_at?->toIso8601String(),

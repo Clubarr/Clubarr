@@ -22,6 +22,9 @@ use Illuminate\Support\Carbon;
  * @property string $api_key
  * @property array<string, mixed>|null $settings
  * @property array<string, array<string, mixed>>|null $request_settings
+ * @property string $monitoring_source
+ * @property string|null $tracearr_server_id
+ * @property Carbon|null $monitoring_since
  * @property bool $is_enabled
  * @property int|null $capacity
  * @property Carbon|null $last_checked_at
@@ -29,10 +32,10 @@ use Illuminate\Support\Carbon;
  */
 class MediaServer extends Model
 {
-    protected $fillable = ['type', 'name', 'url', 'public_url', 'api_key', 'settings', 'request_settings', 'is_enabled', 'capacity'];
+    protected $fillable = ['type', 'name', 'url', 'public_url', 'api_key', 'settings', 'request_settings', 'is_enabled', 'capacity', 'monitoring_source', 'tracearr_server_id', 'monitoring_since'];
 
     // Match the database default before a newly created model is reloaded.
-    protected $attributes = ['is_enabled' => true];
+    protected $attributes = ['is_enabled' => true, 'monitoring_source' => 'auto'];
 
     protected $hidden = ['api_key', 'request_settings'];
 
@@ -63,6 +66,7 @@ class MediaServer extends Model
             'is_enabled' => 'boolean',
             'capacity' => 'integer',
             'last_checked_at' => 'datetime',
+            'monitoring_since' => 'datetime',
         ];
     }
 

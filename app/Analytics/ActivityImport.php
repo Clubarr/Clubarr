@@ -31,7 +31,7 @@ final class ActivityImport
             return 0;
         }
         $name = $source instanceof Tracearr ? 'tracearr' : 'tautulli';
-        $servers = MediaServer::query()->get();
+        $servers = MediaServer::query()->where('is_enabled', true)->get();
         $since = now()->subDays($days);
         // Plays Clubarr already saw live are not imported again: same server and user, started within ten minutes.
         $live = PlaySession::query()->where('source', PlaySession::SOURCE_LIVE)->where('started_at', '>=', $since->copy()->subDay())->whereNotNull('remote_user')
@@ -39,10 +39,28 @@ final class ActivityImport
             ->map(fn ($plays) => $plays->map(fn (PlaySession $p) => $p->started_at->getTimestamp())->all());
         $rows = [];
         foreach ($source->history($since->getTimestamp(), 20000) as $play) {
-            $server = $this->serverFor($servers, $play);
+            $server = $this->serverFor($servers, $play, $source instanceof Tracearr);
             $started = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
             $user = mb_strtolower((string) ($play['username'] ?? ''));
             if ($server === null || $started === 0) {
+                continue;
+            }
+            if ($server->monitoring_source === 'tracearr') {
+                $ended = strtotime((string) ($play['stopped_at'] ?? '')) ?: 0;
+                if (! $source instanceof Tracearr || $server->monitoring_since === null || $started < $server->monitoring_since->getTimestamp()
+                    || $ended < $started || $ended > now()->getTimestamp() || ! is_string($play['id'] ?? null) || $play['id'] === '') {
+                    continue;
+                }
+                $row = $this->row($server, 'tracearr', $play, $started, '', null);
+                $row['session_key'] = 'tr:'.hash('sha256', $play['id']);
+                $row['last_seen_at'] = $row['ended_at'] = Carbon::createFromTimestamp($ended);
+                $rows[] = $row;
+
+                continue;
+            }
+            // Native Silo history is authoritative; explicitly configured native
+            // monitoring never imports another provider's historical plays.
+            if ($server->type === ServerType::Silo || $server->monitoring_source === 'native' || $server->tracearr_server_id !== null || $server->monitoring_since !== null) {
                 continue;
             }
             $seen = $live[$server->id.'|'.$user] ?? [];
@@ -60,6 +78,9 @@ final class ActivityImport
     {
         $added = 0;
         foreach (MediaServer::query()->where('is_enabled', true)->get() as $server) {
+            if ($server->monitoring_source === 'tracearr') {
+                continue;
+            }
             $driver = $server->driver();
             if (($driver instanceof ReadsSessions && ! $driver instanceof SiloDriver) || ! $driver instanceof ReadsWatchHistory) {
                 continue;
@@ -78,7 +99,7 @@ final class ActivityImport
                         continue;
                     }
                     $started = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
-                    if ($started > 0) {
+                    if ($started > 0 && ($server->monitoring_since === null || $started >= $server->monitoring_since->getTimestamp())) {
                         $rows[] = $this->row($server, 'history', $play, $started, (string) $account->remote_username, (int) $account->user_id);
                     }
                 }
@@ -103,13 +124,26 @@ final class ActivityImport
      * @param  Collection<int, MediaServer>  $servers
      * @param  array<string, mixed>  $play
      */
-    private function serverFor($servers, array $play): ?MediaServer
+    private function serverFor($servers, array $play, bool $tracearr): ?MediaServer
     {
-        $byName = $servers->first(fn (MediaServer $s) => mb_strtolower($s->name) === mb_strtolower((string) ($play['server_name'] ?? '')));
-        if ($byName !== null) {
-            return $byName;
+        $type = ServerType::tryFrom((string) ($play['server_type'] ?? ''));
+        if ($type === null) {
+            return null;
         }
-        $ofType = $servers->filter(fn (MediaServer $s) => $s->type === ServerType::tryFrom((string) ($play['server_type'] ?? '')));
+        if ($tracearr && is_string($play['server_id'] ?? null) && $play['server_id'] !== '') {
+            $mapped = $servers->where('tracearr_server_id', $play['server_id']);
+            if ($mapped->isNotEmpty()) {
+                return $mapped->count() === 1 && $mapped->first()->type === $type ? $mapped->first() : null;
+            }
+        }
+        $ofType = $servers->filter(fn (MediaServer $s) => $s->type === $type && $s->tracearr_server_id === null && $s->monitoring_source === 'auto' && $s->monitoring_since === null);
+        $byName = $ofType->filter(fn (MediaServer $s) => mb_strtolower($s->name) === mb_strtolower((string) ($play['server_name'] ?? '')));
+        if ($byName->count() === 1) {
+            return $byName->first();
+        }
+        if ($byName->count() > 1) {
+            return null;
+        }
 
         return $ofType->count() === 1 ? $ofType->first() : null;
     }

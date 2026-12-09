@@ -39,6 +39,38 @@ class Tracearr implements WatchSource
         return array_values(array_filter($this->http->json('GET', '/api/v2/public/streams')['data'] ?? [], 'is_array'));
     }
 
+    /**
+     * Strict read for monitoring arbitration: malformed responses are not zero streams.
+     *
+     * @return array{servers: list<array<string, mixed>>, streams: list<array<string, mixed>>}
+     */
+    public function monitoringSnapshot(): array
+    {
+        return [
+            'servers' => $this->monitoringRows('/api/v2/public/servers', 'server_id'),
+            'streams' => $this->monitoringRows('/api/v2/public/streams', 'id'),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function monitoringRows(string $path, string $identity): array
+    {
+        $data = $this->http->json('GET', $path)['data'] ?? null;
+        if (! is_array($data) || ! array_is_list($data) || count($data) > 10000) {
+            throw new MediaServerException('Tracearr returned an invalid monitoring list.');
+        }
+        $seen = [];
+        foreach ($data as $row) {
+            if (! is_array($row) || ! is_string($row['server_id'] ?? null) || $row['server_id'] === ''
+                || ! is_string($row[$identity] ?? null) || $row[$identity] === '' || isset($seen[$row[$identity]])) {
+                throw new MediaServerException('Tracearr returned invalid monitoring identities.');
+            }
+            $seen[$row[$identity]] = true;
+        }
+
+        return $data;
+    }
+
     /** Stops a stream; Plex shows $reason on the screen. */
     public function terminate(string $sessionId, string $reason): void
     {

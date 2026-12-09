@@ -15,6 +15,7 @@ const form = useForm({
     type: initialProvider(props.server, props.plexName, props.plexPending), name: props.server?.name ?? '', url: props.server?.url ?? '',
     public_url: props.server?.public_url ?? '', api_key: '', capacity: props.server?.capacity ?? null,
     is_enabled: props.server?.is_enabled ?? true,
+    monitoring_source: props.server?.monitoring_source ?? 'auto', tracearr_server_id: props.server?.tracearr_server_id ?? '',
 });
 
 const page = usePage();
@@ -301,6 +302,16 @@ function save() {
                         <label v-if="form.type !== 'plex'" class="cx-field">Address members open<input v-model.trim="form.public_url" type="url" placeholder="Uses the internal address if empty"><small>Use the address that is reachable by your members. The connection test checks only the internal address.</small></label>
                         <label class="cx-field">Maximum members<input v-model.number="form.capacity" type="number" min="1" max="100000" placeholder="Unlimited"><small>Active and pending accounts plus waitlist reservations count toward capacity.</small></label>
                         <label class="checkbox-label"><input v-model="form.is_enabled" type="checkbox"> Enable invitations to this server</label>
+                        <fieldset class="server-option">
+                            <legend>Monitoring source</legend>
+                            <label class="cx-field">Live activity source<select v-model="form.monitoring_source">
+                                <option value="auto">Auto — native first, Tracearr fallback</option>
+                                <option value="native">Native API</option>
+                                <option value="tracearr">Tracearr only</option>
+                            </select></label>
+                            <label class="cx-field">Tracearr server ID<input v-model.trim="form.tracearr_server_id" maxlength="36" placeholder="Server UUID from Tracearr" autocomplete="off"><small>Use the server ID from Tracearr's public servers API, not its name. Configure the Tracearr integration first.</small></label>
+                            <p class="cx-hint">Tracearr observations are live-only. Tracearr-only mode imports finalized history after selection; member matching and automatic controls still require native account identities.</p>
+                        </fieldset>
                         <div v-if="!server" class="ms-review-box">
                             <h3>Connection review</h3>
                             <dl class="ms-review">
