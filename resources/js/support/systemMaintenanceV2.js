@@ -39,3 +39,17 @@ export function previewGuard() {
     let generation = 0;
     return { begin: () => ++generation, invalidate: () => { generation++; }, current: token => token === generation };
 }
+
+// Known HTTP failures get actionable, safe messages. Do not expose server
+// exception details or treat an HTML login response as a successful preview.
+export function backupResponseError(status, redirected, data) {
+    if (redirected || status === 401 || status === 419) return 'Your session has expired. Reload the page and sign in again.';
+    if (status === 403) return 'You do not have permission to perform this backup action.';
+    if (status === 413) return 'The backup file exceeds the server upload limit.';
+    if (status === 429) return 'Too many backup attempts. Try again shortly.';
+    if (status >= 500) return 'The server could not check the backup. Check the container log.';
+    if (status === 422) return Object.values(data?.errors ?? {}).flat().find(message => typeof message === 'string') ?? data?.message ?? 'The backup could not be validated.';
+    if (status < 200 || status >= 300) return 'That did not work. Try again.';
+    if (!data || typeof data.ok !== 'boolean') return 'The server returned an unexpected response. Reload the page and try again.';
+    return null;
+}

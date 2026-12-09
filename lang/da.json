@@ -2739,5 +2739,13 @@
     "Show Wishes tab in Community": "Vis fanen Ønsker i fællesskabet",
     "Show Events tab in Community": "Vis fanen Begivenheder i fællesskabet",
     "Show News tab in Community": "Vis fanen Nyheder i fællesskabet",
-    "Some servers cannot verify your live streams.": "Nogle servere kan ikke verificere dine aktive afspilninger."
+    "Some servers cannot verify your live streams.": "Nogle servere kan ikke verificere dine aktive afspilninger.",
+    "The backup file exceeds the server upload limit.": "Backupfilen overskrider serverens uploadgrænse.",
+    "Your session has expired. Reload the page and sign in again.": "Din session er udløbet. Genindlæs siden, og log ind igen.",
+    "You do not have permission to perform this backup action.": "Du har ikke tilladelse til at udføre denne backuphandling.",
+    "Too many backup attempts. Try again shortly.": "For mange backupforsøg. Prøv igen om lidt.",
+    "The server could not check the backup. Check the container log.": "Serveren kunne ikke kontrollere backupfilen. Se containerens log.",
+    "The backup could not be validated.": "Backupfilen kunne ikke valideres.",
+    "The server returned an unexpected response. Reload the page and try again.": "Serveren returnerede et uventet svar. Genindlæs siden, og prøv igen.",
+    "That did not work. Try again.": "Det lykkedes ikke. Prøv igen."
 }
