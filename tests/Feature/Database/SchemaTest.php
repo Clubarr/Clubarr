@@ -32,6 +32,21 @@ class SchemaTest extends TestCase
         $this->assertSame([], $missing, 'Foreign keys without an index: add one in a migration.');
     }
 
+    public function test_index_names_fit_mariadb_and_postgresql(): void
+    {
+        // MariaDB allows 64 characters and PostgreSQL 63; SQLite has no limit, so catch it here.
+        $long = [];
+        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+            foreach (Schema::getIndexes($table) as $index) {
+                if (strlen((string) $index['name']) > 63) {
+                    $long[] = $index['name'];
+                }
+            }
+        }
+
+        $this->assertSame([], $long, 'Index names longer than 63 characters: give them a short explicit name.');
+    }
+
     public function test_every_encrypted_attribute_is_stored_in_a_text_column(): void
     {
         // An encrypted value is 200+ characters; SQLite ignores a varchar's length, PostgreSQL and MariaDB don't.

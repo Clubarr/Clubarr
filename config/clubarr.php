@@ -20,6 +20,9 @@ return [
     // Opt-in safe-read circuit breaker and shared provider cooldowns.
     'integration_resilience' => (bool) env('CLUBARR_INTEGRATION_RESILIENCE', false),
 
+    // Commerce test gateway (no real money). Development and test installations only.
+    'commerce_fake_gateway' => (bool) env('CLUBARR_COMMERCE_FAKE_GATEWAY', false),
+
     // Dedicated inbound webhook secrets. Empty or invalid means disabled.
     'inbound_webhooks' => [
         'seerr' => env('CLUBARR_WEBHOOK_SEERR_SECRET', ''),

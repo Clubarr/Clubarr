@@ -42,6 +42,7 @@ use App\Http\Controllers\AdminWebhooksController;
 use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\CommerceCatalogueController;
+use App\Http\Controllers\CommerceGatewaysController;
 use App\Http\Controllers\CommerceSettingsController;
 use App\Http\Controllers\CommerceTaxController;
 use App\Http\Controllers\MemberTwoFactorController;
@@ -380,6 +381,9 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/commerce/settings/tax', [CommerceTaxController::class, 'index'])->name('studio.commerce.settings.tax');
             Route::post('/commerce/settings/tax', [CommerceTaxController::class, 'store'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.tax.store');
             Route::post('/commerce/settings/tax/{taxRate}/end', [CommerceTaxController::class, 'end'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.tax.end');
+            Route::post('/commerce/gateways', [CommerceGatewaysController::class, 'store'])->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.gateways.store');
+            Route::post('/commerce/gateways/{account}/test', [CommerceGatewaysController::class, 'test'])->middleware('throttle:10,1')->name('studio.commerce.gateways.test');
+            Route::post('/commerce/gateways/{account}/enabled', [CommerceGatewaysController::class, 'enabled'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.gateways.enabled');
             Route::get('/mail', [AdminMailController::class, 'show'])->name('studio.mail');
             Route::post('/mail', [AdminMailController::class, 'save'])->middleware('throttle:10,1,admin-mail')->name('studio.mail.save');
             Route::get('/mail-texts', [AdminMailController::class, 'texts'])->name('studio.mail-texts');
