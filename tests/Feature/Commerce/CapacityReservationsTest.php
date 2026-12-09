@@ -131,4 +131,24 @@ class CapacityReservationsTest extends TestCase
         $this->counts(0, 1);
         $this->assertDatabaseHas('commerce_capacity_reservations', ['order_item_id' => $item->id, 'status' => 'reserved']);
     }
+
+    public function test_expiry_command_releases_only_due_reservations(): void
+    {
+        $service = app(CapacityReservations::class);
+        $service->setLimit($this->product, 3);
+        $due = $this->item();
+        $later = $this->item();
+        $converted = $this->item();
+        $service->reserve($due, now()->addMinute());
+        $service->reserve($later, now()->addHour());
+        $service->reserve($converted, now()->addMinute());
+        $service->convert($converted);
+        $this->travel(2)->minutes();
+
+        $this->artisan('clubarr:commerce-expire-capacity')->assertSuccessful();
+        $this->counts(1, 1);
+        $this->assertDatabaseHas('commerce_capacity_reservations', ['order_item_id' => $due->id, 'status' => 'expired']);
+        $this->assertDatabaseHas('commerce_capacity_reservations', ['order_item_id' => $later->id, 'status' => 'reserved']);
+        $this->assertDatabaseHas('commerce_capacity_reservations', ['order_item_id' => $converted->id, 'status' => 'converted']);
+    }
 }
