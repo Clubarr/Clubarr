@@ -1,5 +1,5 @@
 <script setup>
-import { Deferred } from '@inertiajs/vue3';
+import { Deferred, Link } from '@inertiajs/vue3';
 import { Activity, AudioLines, Clock3, Film, Gauge, Info, Library, MonitorSmartphone, Play, Plug, Server, TrendingUp, Users } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -21,7 +21,7 @@ import { coveragePercent, rankObserved } from '../support/insightsV2.js';
 import { locale, t, tc } from '../support/i18n.js';
 
 const props = defineProps({
-    site: Object, viewer: Object, urls: Object, current: String, period: Object, ranges: Array, server: Number, servers: Array, summary: Object, collecting: Boolean, pluginCards: Array,
+    site: Object, viewer: Object, urls: Object, current: String, period: Object, ranges: Array, server: Number, servers: Array, summary: Object, collecting: Boolean, pluginCards: Array, historyReviewUrl: String, historyReview: Object,
 });
 const hours = v => (v === null || v === undefined ? null : t(':hours h', { hours: new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v) }));
 const plays = n => tc('{1} :count play|[2,*] :count plays', n);
@@ -47,6 +47,19 @@ const hint = { hours: t('Only plays where the source reported the watch time are
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Insights')" :title="t('Analytics')" :description="t('What your members watch, from what Clubarr has seen and imported.')" />
             <AnalyticsNav :urls="urls" :current="current" />
+            <Panel v-if="historyReviewUrl" title="History overlap review">
+                <p>Compare recent native and Tracearr history. Possible overlaps are not confirmed duplicates; no history is changed.</p>
+                <Link :href="historyReviewUrl">Review the last seven days</Link>
+                <template v-if="historyReview">
+                    <p v-if="historyReview.truncated">Bounded review: only a subset is shown.</p>
+                    <p v-if="!historyReview.pairs.length">No matching overlaps found in the reviewed records.</p>
+                    <ul v-else>
+                        <li v-for="pair in historyReview.pairs" :key="pair.native_id + ':' + pair.tracearr_id">
+                            {{ pair.title }} · member #{{ pair.member_id }} · server #{{ pair.server_id }} — {{ pair.native_source }} #{{ pair.native_id }} ({{ pair.native_at }}) / Tracearr #{{ pair.tracearr_id }} ({{ pair.tracearr_at }})
+                        </li>
+                    </ul>
+                </template>
+            </Panel>
             <PeriodBar :period="period" :ranges="ranges" :url="urls.analytics" :servers="servers" :server="server" />
 
             <p v-if="!collecting" class="cx-notice is-info" role="status"><Info :size="17" aria-hidden="true" />{{ t('Statistics start collecting automatically. Until the first collection has run, there is nothing to show. To bring in older history from Tracearr or Tautulli, run the clubarr:import-activity command.') }}</p>
