@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -125,8 +126,26 @@ class Backups
     {
         $settings = app(SiteSettings::class);
         $schedule = (string) $settings->get('backup_schedule');
-        $last = self::anchor();
-        $now = now();
+        return self::dueAt($schedule, self::anchor(), now());
+    }
+
+    /** Read-only first-copy grace; never reset the schedule or hide missing previous copies. */
+    public static function awaitingFirst(): bool
+    {
+        $settings = app(SiteSettings::class);
+        $schedule = (string) $settings->get('backup_schedule');
+        $since = (int) $settings->get('internal_backup_since', $settings->get('internal_setup_completed_at', '0'));
+        if (! in_array($schedule, ['6h', '12h', 'daily', 'weekly'], true) || self::last()['at'] !== null || $since <= 0 || $since > now()->getTimestamp()) {
+            return false;
+        }
+
+        // Scheduler checks every ten minutes; permit one polling interval after the due slot.
+        return ! self::dueAt($schedule, $since, now()->subMinutes(10));
+    }
+
+    private static function dueAt(string $schedule, int $last, Carbon $now): bool
+    {
+        $settings = app(SiteSettings::class);
         if (in_array($schedule, ['6h', '12h'], true)) {
             return $last <= $now->getTimestamp() - ((int) $schedule * 3600) + 300;
         }
