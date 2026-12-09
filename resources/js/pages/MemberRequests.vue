@@ -208,13 +208,14 @@ function showSavedRequest(anchor) {
             <QuotaSummary v-if="catalogEnabled && canSubmit" :remaining="remaining" :limit="quotaLimit" />
             <p v-else-if="catalogEnabled" class="mx-hint">{{ t('Activate media access to send requests.') }}</p>
         </header>
-        <RequestAccess v-if="requestAccess" :access="requestAccess" :settings-url="urls.requestSettings">
-            <div class="row-actions">
-                <button v-if="enableOwnUrl" type="button" class="button primary" :disabled="selfPermission.processing"
+        <RequestAccess v-if="requestAccess" class="member-request-access" :access="requestAccess">
+            <div class="member-request-actions">
+                <button v-if="enableOwnUrl" type="button" class="mx-btn mx-btn-primary" :disabled="selfPermission.processing"
                     @click="selfPermission.post(enableOwnUrl, { onSuccess: loadSections })">{{ t('Enable requests for my account') }}</button>
-                <Link v-if="ownAdminUrl" class="button secondary" :href="ownAdminUrl">{{ t('Edit my request permission') }}</Link>
-                <Link class="text-link" :href="urls.access">{{ t('Check my media access') }}</Link>
-                <Link v-if="!ownAdminUrl" class="text-link" :href="urls.help">{{ t('Get help') }}</Link>
+                <Link v-if="ownAdminUrl" class="mx-btn" :href="ownAdminUrl">{{ t('Edit my request permission') }}</Link>
+                <Link class="mx-btn mx-btn-quiet" :href="urls.access">{{ t('Check my media access') }}</Link>
+                <Link v-if="!ownAdminUrl" class="mx-btn mx-btn-quiet" :href="urls.help">{{ t('Get help') }}</Link>
+                <Link v-if="urls.requestSettings" class="mx-btn mx-btn-quiet" :href="urls.requestSettings">{{ t('Request settings') }}</Link>
             </div>
         </RequestAccess>
 

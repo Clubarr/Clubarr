@@ -1,34 +1,35 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
+import { mark, t } from '../support/i18n.js';
 
 defineProps({ access: Object, url: String, settingsUrl: String, showServers: { type: Boolean, default: true } });
 
 const states = {
-    enabled: 'Enabled',
-    not_allowed: 'Not enabled for this account',
-    inactive: 'Membership is inactive',
-    no_access: 'Waiting for active media access',
-    no_destination: 'No request destination available',
-    quota_exhausted: 'No requests remaining',
+    enabled: mark('Enabled'),
+    not_allowed: mark('Not enabled for this account'),
+    inactive: mark('Membership is inactive'),
+    no_access: mark('Waiting for active media access'),
+    no_destination: mark('No request destination available'),
+    quota_exhausted: mark('No requests remaining'),
 };
 const serverStates = {
-    pending: 'Waiting for the member to finish setup',
-    disabled: 'Media access disabled',
-    unavailable: 'Media server disabled',
+    pending: mark('Waiting for the member to finish setup'),
+    disabled: mark('Media access disabled'),
+    unavailable: mark('Media server disabled'),
 };
 </script>
 
 <template>
     <section class="surface section" aria-labelledby="request-access">
         <div class="section-heading">
-            <h2 id="request-access" tabindex="-1">Request access</h2>
-            <span class="pill" :class="{ good: access.state === 'enabled' }">{{ states[access.state] }}</span>
+            <h2 id="request-access" tabindex="-1">{{ t('Request access') }}</h2>
+            <span class="pill" :class="{ good: access.state === 'enabled' }">{{ t(states[access.state]) }}</span>
         </div>
         <dl v-if="access.allowed" class="access-details">
-            <dt>Shared weekly quota</dt>
-            <dd>{{ access.limit ?? 'Unlimited' }}</dd>
+            <dt>{{ t('Shared weekly quota') }}</dt>
+            <dd>{{ access.limit ?? t('Unlimited') }}</dd>
             <template v-if="access.allowed && access.limit !== null">
-                <dt>Remaining</dt><dd>{{ access.remaining }}</dd>
+                <dt>{{ t('Remaining') }}</dt><dd>{{ access.remaining }}</dd>
             </template>
         </dl>
         <slot />
@@ -36,14 +37,14 @@ const serverStates = {
             <li v-for="server in access.servers" :key="server.id">
                 <div>
                     <strong>{{ server.name }}</strong>
-                    <span>{{ serverStates[server.state] ?? 'Active media access' }}</span>
+                    <span>{{ t(serverStates[server.state] ?? 'Active media access') }}</span>
                 </div>
             </li>
         </ul>
-        <p v-if="access.seerr" class="muted">Seerr handles requests for the club and checks your linked account when you submit one.</p>
+        <p v-if="access.seerr" class="muted">{{ t('Seerr handles requests for the club and checks your linked account when you submit one.') }}</p>
         <div v-if="url || settingsUrl" class="row-actions request-links">
-            <Link v-if="url" class="button secondary" :href="url">Open requests</Link>
-            <Link v-if="settingsUrl" class="text-link" :href="settingsUrl">Request settings</Link>
+            <Link v-if="url" class="button secondary" :href="url">{{ t('Open requests') }}</Link>
+            <Link v-if="settingsUrl" class="text-link" :href="settingsUrl">{{ t('Request settings') }}</Link>
         </div>
     </section>
 </template>

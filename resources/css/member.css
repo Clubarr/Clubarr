@@ -238,6 +238,23 @@ img.mx-brand-mark { background: transparent; }
 .mx-empty strong { color: var(--mx-text); font-size: 1.05rem; }
 .mx-empty-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .4rem; }
 
+/* Compact first-run states keep the icon beside the message, not above it. */
+.mx-empty--compact { grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: .85rem; row-gap: .25rem; padding: 1rem 1.25rem; }
+.mx-empty--compact > svg { grid-column: 1; grid-row: 1 / span 3; margin-top: .15rem; }
+.mx-empty--compact > :not(svg) { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.mx-empty--compact .mx-empty-actions { margin-top: .5rem; }
+.mx .member-request-access { display: grid; gap: .75rem; min-width: 0; padding: 1rem 1.25rem; }
+.mx .member-request-access .section-heading { align-items: center; margin-bottom: 0; }
+.member-request-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .5rem; min-width: 0; }
+.member-request-actions .mx-btn { white-space: normal; text-align: center; max-width: 100%; }
+@media (max-width: 480px) {
+    .mx-empty--compact { padding: .9rem; }
+    .mx-empty--compact .mx-btn { white-space: normal; text-align: center; }
+    .mx .member-request-access { padding: .9rem; }
+    .member-request-actions { align-items: stretch; }
+    .member-request-actions .mx-btn { flex: 1 1 100%; }
+}
+
 /* Skeletons */
 .mx-skel { display: grid; gap: .6rem; }
 .mx-skel-line, .mx-skel-poster { border-radius: 6px; background: var(--mx-sunken); animation: mx-pulse 1.6s ease-in-out infinite; }

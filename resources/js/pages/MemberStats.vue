@@ -75,12 +75,12 @@ function changeServer(event) {
             </div>
         </header>
 
-        <MxEmpty v-if="!available" :icon="ChartNoAxesColumn" :title="t('Viewing statistics are unavailable')" :body="t('Statistics appear when your server is configured to provide viewing history.')">
+        <MxEmpty v-if="!available" compact :icon="ChartNoAxesColumn" :title="t('Viewing statistics are unavailable')" :body="t('Statistics appear when your server is configured to provide viewing history.')">
             <Link class="mx-btn" :href="urls.home">{{ t('Back to home') }}</Link>
         </MxEmpty>
         <Deferred v-else data="numbers">
             <template #fallback><MxSkeleton :lines="5" :label="t('Loading your viewing history…')" /></template>
-            <MxEmpty v-if="!stats?.plays" :icon="ChartNoAxesColumn" :title="t('No viewing history for this period')" :body="t('Try another server or choose a longer period.')" />
+            <MxEmpty v-if="!stats?.plays" compact :icon="ChartNoAxesColumn" :title="t('No viewing history for this period')" :body="t('Try another server or choose a longer period.')" />
             <template v-else>
                 <div class="mx-grid stats-metrics" style="--mx-col: 12rem">
                     <article class="mx-card stats-metric"><Clock3 :size="20" aria-hidden="true" /><strong>{{ hours(stats.hours) }}</strong><span>{{ t('Watch time') }}</span></article>
@@ -145,7 +145,7 @@ function changeServer(event) {
         <MxSection class="stats-stored" :title="t('Seen by Clubarr')" :intro="t('What Clubarr itself saw you play in the last 30 days. Only you can see this.')">
             <Deferred data="stored">
                 <template #fallback><MxSkeleton :lines="4" :label="t('Loading what Clubarr has seen…')" /></template>
-                <MxEmpty v-if="!stored?.totals?.allPlays" :icon="Eye" :title="t('Clubarr has not seen any plays yet')" :body="t('Plays show up here after you watch something on one of your servers.')" />
+                <MxEmpty v-if="!stored?.totals?.allPlays" compact :icon="Eye" :title="t('Clubarr has not seen any plays yet')" :body="t('Plays show up here after you watch something on one of your servers.')" />
                 <template v-else>
                     <div class="mx-grid stats-metrics" style="--mx-col: 12rem">
                         <article class="mx-card stats-metric"><Play :size="20" aria-hidden="true" /><strong>{{ number.format(stored.totals.plays) }}</strong><span>{{ t('Plays') }}</span></article>

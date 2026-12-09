@@ -118,7 +118,7 @@ function attendance(event) {
                 </article>
             </div>
             <MxEmpty v-else-if="accounts.length" :title="t('No matching servers')" />
-            <MxEmpty v-else :icon="Server" :title="t('No media access yet')" :body="t('Open the invitation you received, or enter its code above.')" />
+            <MxEmpty v-else compact :icon="Server" :title="t('No media access yet')" :body="t('Open the invitation you received, or enter its code above.')" />
         </MxSection>
 
         <MxSection v-if="summary.groups.length || summary.requests !== null || urls.inviteFriend || urls.devices" :title="t('Membership')">

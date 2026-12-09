@@ -145,7 +145,7 @@ const quickActions = computed(() => [
                     <div v-if="accounts.length" class="mx-grid" style="--mx-col: 15rem">
                         <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
                     </div>
-                    <MxEmpty v-else :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
+                    <MxEmpty v-else compact :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
                         <Link class="mx-btn mx-btn-small" :href="urls.join">{{ t('Enter invitation code') }}</Link>
                     </MxEmpty>
                 </MxSection>
