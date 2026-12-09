@@ -9,7 +9,7 @@ return [
     'version' => is_file(__DIR__.'/../.build-version') ? trim((string) file_get_contents(__DIR__.'/../.build-version')) : '0.35.0-beta',
 
     // The GitHub repository releases come from (the update check reads its public releases list).
-    'repository' => 'Lolles1911/Clubarr-next',
+    'repository' => 'Clubarr/Clubarr',
 
     // Megabytes all cached posters may take in the database together; the oldest go first (clubarr:prune-cache).
     'poster_cache_mb' => (int) env('CLUBARR_POSTER_CACHE_MB', 200),

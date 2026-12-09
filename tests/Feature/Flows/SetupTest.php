@@ -4,6 +4,7 @@ namespace Tests\Feature\Flows;
 
 use App\Models\User;
 use App\Services\SetupState;
+use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
@@ -36,6 +37,7 @@ class SetupTest extends TestCase
 
         $admin = User::sole();
         $this->assertTrue($admin->is_admin);
+        $this->assertSame((string) $admin->created_at->getTimestamp(), app(SiteSettings::class)->get('internal_setup_completed_at'));
         $this->assertFalse(File::exists(config('clubarr.setup_token_path')));
         app(SetupState::class)->forget();
         $this->get('/setup')->assertNotFound();

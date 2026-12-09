@@ -12,7 +12,10 @@ permissions:
 
 jobs:
   image:
+    if: github.repository == 'Clubarr/Clubarr'
     runs-on: ubuntu-latest
+    env:
+      UPGRADE_IMAGE: ${{ vars.CLUBARR_UPGRADE_IMAGE || 'ghcr.io/lolles1911/clubarr-next:beta' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +35,7 @@ jobs:
           tags: clubarr-next:release-check
           build-args: VERSION=${{ github.ref_name }}
           cache-from: type=gha
-      - run: bash .github/scripts/container-smoke.sh clubarr-next:release-check
+      - run: bash .github/scripts/container-smoke.sh clubarr-next:release-check "$UPGRADE_IMAGE"
 
       - name: Check ARM64 runtime before publishing
         uses: docker/build-push-action@v6
@@ -57,7 +60,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/clubarr-next
+          images: ghcr.io/clubarr/clubarr
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -74,6 +77,11 @@ jobs:
           build-args: VERSION=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The new GHCR package may initially be private. A release must be
+      # pullable without a GitHub token before users switch their containers.
+      - name: Sign out before public package verification
+        run: docker logout ghcr.io
 
       - name: Verify published image platforms
         env:

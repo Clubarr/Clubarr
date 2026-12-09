@@ -5,6 +5,8 @@ namespace Tests\Feature\ControlCenter;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Backups;
+use App\Services\Checks;
+use App\Services\Health\SystemHealth;
 use App\Services\SiteSettings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -92,6 +94,26 @@ class BackupCenterTest extends TestCase
         $this->assertFalse(Backups::due());
         Carbon::setTestNow('2027-01-11 17:56:00');
         $this->assertTrue(Backups::due());
+    }
+
+    public function test_first_backup_is_pending_until_the_first_due_slot_has_passed(): void
+    {
+        Carbon::setTestNow('2027-01-10 15:00:00');
+        app(SiteSettings::class)->set(['internal_setup_completed_at' => (string) now()->getTimestamp()]);
+        $health = app(SystemHealth::class);
+        $this->assertTrue($health->snapshot()['components']['backups']['awaiting_first']);
+        $this->assertSame('off', $health->snapshot()['components']['backups']['status']);
+        $this->assertNotContains('No backup in the last two days', array_column(app(Checks::class)->all(), 'title'));
+
+        Carbon::setTestNow('2027-01-11 04:00:00');
+        $this->assertSame('warn', $health->snapshot()['components']['backups']['status']);
+        $this->assertContains('No backup yet', array_column(app(Checks::class)->all(), 'title'));
+
+        Carbon::setTestNow('2027-01-12 02:00:00');
+        $this->assertSame('warn', $health->snapshot()['components']['backups']['status']);
+
+        app(SiteSettings::class)->set(['backup_schedule' => 'off']);
+        $this->assertFalse($health->snapshot()['components']['backups']['awaiting_first']);
     }
 
     public function test_admins_set_the_schedule_and_a_second_folder_that_gets_copies(): void

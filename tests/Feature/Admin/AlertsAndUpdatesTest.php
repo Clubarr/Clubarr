@@ -137,19 +137,27 @@ class AlertsAndUpdatesTest extends TestCase
         }
     }
 
+    public function test_update_check_uses_the_canonical_organization_repository(): void
+    {
+        $this->assertSame('https://api.github.com/repos/Clubarr/Clubarr/releases?per_page=20', UpdateCheck::releasesUrl());
+        $this->assertSame('https://github.com/Clubarr/Clubarr/releases', UpdateCheck::releasesPage());
+    }
+
     public function test_a_newer_release_shows_and_is_told_once(): void
     {
         Queue::fake();
         app(SiteSettings::class)->set(['alerts_webhook_url' => self::HOOK]);
         config(['clubarr.version' => '0.3.0-beta']);
         Http::fake(['api.github.com/*' => Http::response([
-            ['tag_name' => 'v0.3.1-beta', 'html_url' => 'https://github.com/Lolles1911/Clubarr-next/releases/tag/v0.3.1-beta', 'draft' => false],
+            ['tag_name' => 'v0.3.1-beta', 'html_url' => 'https://github.com/Clubarr/Clubarr/releases/tag/v0.3.1-beta', 'draft' => false],
             ['tag_name' => 'v9.9.9', 'draft' => true],
             ['tag_name' => 'v0.2.3-beta', 'draft' => false],
         ])]);
 
-        $this->assertSame('0.3.1-beta', app(UpdateCheck::class)->run()['version']);
-        Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/Lolles1911/Clubarr-next/releases?per_page=20');
+        $update = app(UpdateCheck::class)->run();
+        $this->assertSame('0.3.1-beta', $update['version']);
+        $this->assertSame('https://github.com/Clubarr/Clubarr/releases/tag/v0.3.1-beta', $update['url']);
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/Clubarr/Clubarr/releases?per_page=20');
         app(UpdateCheck::class)->run();
         Queue::assertPushed(SendAdminAlert::class, 1);
         $this->studio('/admin/management', 'AdminManagement')->assertJsonPath('props.update.version', '0.3.1-beta')->assertJsonPath('props.site.version', '0.3.0-beta');

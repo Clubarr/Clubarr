@@ -2,7 +2,7 @@
   <img src="public/clubarr-icon.png" width="112" alt="Clubarr Next logo">
 </p>
 
-<h1 align="center">Clubarr Next</h1>
+<h1 align="center">Clubarr</h1>
 
 <p align="center"><strong>Your media servers. Your members. One control center.</strong></p>
 
@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Lolles1911/Clubarr-next/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lolles1911/Clubarr-next?include_prereleases&label=release"></a>
-  <a href="https://github.com/Lolles1911/Clubarr-next/actions/workflows/tests.yml"><img alt="CI" src="https://github.com/Lolles1911/Clubarr-next/actions/workflows/tests.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/Lolles1911/Clubarr-next/pkgs/container/clubarr-next"><img alt="Docker architectures: amd64 and arm64" src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white"></a>
+  <a href="https://github.com/Clubarr/Clubarr/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Clubarr/Clubarr?include_prereleases&label=release"></a>
+  <a href="https://github.com/Clubarr/Clubarr/actions/workflows/tests.yml"><img alt="CI" src="https://github.com/Clubarr/Clubarr/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Clubarr/Clubarr/pkgs/container/clubarr"><img alt="Docker architectures: amd64 and arm64" src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue"></a>
 </p>
 
@@ -23,7 +23,7 @@
   <a href="#screenshots">Screenshots</a> ·
   <a href="#integrations">Integrations</a> ·
   <a href="#documentation">Documentation</a> ·
-  <a href="https://github.com/Lolles1911/Clubarr-next/releases">Releases</a>
+  <a href="https://github.com/Clubarr/Clubarr/releases">Releases</a>
 </p>
 
 > [!NOTE]
@@ -137,7 +137,7 @@ Create a `docker-compose.yml` file:
 ```yaml
 services:
   clubarr:
-    image: ghcr.io/lolles1911/clubarr-next:beta
+    image: ghcr.io/clubarr/clubarr:beta
     container_name: clubarr-next
     restart: unless-stopped
     stop_grace_period: 30s
@@ -172,7 +172,7 @@ Use the [Unraid Docker template](unraid/clubarr.xml) or configure a container ma
 
 | Setting | Value |
 | --- | --- |
-| Repository | `ghcr.io/lolles1911/clubarr-next:beta` |
+| Repository | `ghcr.io/clubarr/clubarr:beta` |
 | Network | Bridge |
 | Web UI container port | `8080/tcp` |
 | Host config path | `/mnt/user/appdata/clubarr-next` |
@@ -199,7 +199,9 @@ SQLite installations receive a pre-migration backup by default. Back up external
 
 The `:beta` tag tracks the current beta. To pin a particular release, use its versioned image tag (for example, `:0.43.0-beta`) instead.
 
-See the [configuration guide](docs/configuration.md) for environment variables, backup and restore, and safe rollback instructions. Before a production upgrade, use the [production readiness checklist](docs/plans/production-readiness.md). Find available image versions in [GitHub Releases](https://github.com/Lolles1911/Clubarr-next/releases) and [GitHub Container Registry](https://github.com/Lolles1911/Clubarr-next/pkgs/container/clubarr-next).
+**Repository and image migration:** existing Clubarr Next installations should change only the image reference after the new public beta image is verified. Keep the existing host directory mounted at `/config`, container settings and encryption key. Do not initialize a new config directory. [Migration guide](docs/repository-migration.md).
+
+See the [configuration guide](docs/configuration.md) for environment variables, backup and restore, and safe rollback instructions. Before a production upgrade, use the [production readiness checklist](docs/plans/production-readiness.md). Find available image versions in [GitHub Releases](https://github.com/Clubarr/Clubarr/releases) and [GitHub Container Registry](https://github.com/Clubarr/Clubarr/pkgs/container/clubarr).
 
 ## Plugins & themes
 
@@ -244,7 +246,7 @@ Read the [development guide](docs/development.md) before contributing, and use [
 
 ## Support & contributing
 
-Report bugs and feature requests through [GitHub Issues](https://github.com/Lolles1911/Clubarr-next/issues). Include your Clubarr version, affected provider and relevant steps to reproduce. Remove API keys, passwords and private member data from logs and screenshots.
+Report bugs and feature requests through [GitHub Issues](https://github.com/Clubarr/Clubarr/issues). Include your Clubarr version, affected provider and relevant steps to reproduce. Remove API keys, passwords and private member data from logs and screenshots.
 
 For vulnerabilities, follow the private reporting process in [SECURITY.md](SECURITY.md).
 

@@ -101,3 +101,7 @@ attribute in a column that may be too short.
 - Every change to members or servers goes through a service and is logged
   with `Audit::log()`.
 - Texts in English with `__()`. A Danish line in `lang/da.json` is welcome but not required.
+
+## Repository migration
+
+The canonical product repository is `Clubarr/Clubarr`. Official images are published to `ghcr.io/clubarr/clubarr`; the old namespace is the temporary upgrade-test baseline. See [the migration guide](repository-migration.md). CI/release smoke tests use the repository variable `CLUBARR_UPGRADE_IMAGE` (defaults to the legacy beta). Switch the variable only after the new public image is verified. No legacy namespace publication is implied.
