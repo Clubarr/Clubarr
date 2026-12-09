@@ -23,6 +23,9 @@ return [
     // Commerce test gateway (no real money). Development and test installations only.
     'commerce_fake_gateway' => (bool) env('CLUBARR_COMMERCE_FAKE_GATEWAY', false),
 
+    // Only on a dedicated development installation with test members.
+    'commerce_sandbox_fulfilment' => (bool) env('CLUBARR_COMMERCE_SANDBOX_FULFILMENT', false),
+
     // Optional capacity configuration. Existing limits remain enforced even when this is off.
     'commerce_capacity' => (bool) env('CLUBARR_COMMERCE_CAPACITY', false),
 

@@ -37,12 +37,12 @@ class MemberAdmin
     }
 
     /** @return list<string> */
-    public function setEnd(User $user, ?Carbon $until): array
+    public function setEnd(User $user, ?Carbon $until, bool $enableRemote = true): array
     {
         $user->forceFill(['access_expires_at' => $until, 'expiry_warned_at' => null])->save();
         Audit::log('member.access_changed', $user, ['until' => $until?->toIso8601String()]);
 
-        return ! $user->hasAccessExpired() && $user->disabled_at === null ? $this->access->enableAll($user) : [];
+        return $enableRemote && ! $user->hasAccessExpired() && $user->disabled_at === null ? $this->access->enableAll($user) : [];
     }
 
     /** Reconcile a failed batch change without applying the local change a second time. @return list<string> */

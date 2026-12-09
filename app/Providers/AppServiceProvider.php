@@ -7,6 +7,7 @@ use App\Automation\Registry;
 use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
+use App\Commerce\Membership\FulfilAccessOrder;
 use App\Commerce\Orders\Order;
 use App\Commerce\Support\Outbox;
 use App\Http\Middleware\ApplySiteLocale;
@@ -67,6 +68,8 @@ class AppServiceProvider extends ServiceProvider
         foreach (['payment.succeeded', 'payment.failed', 'payment.canceled'] as $type) {
             app(WebhookHandlers::class)->register($type, $settleFromWebhook);
         }
+
+        app(Outbox::class)->handle('commerce.fulfil', fn (array $payload) => app(FulfilAccessOrder::class)->run((string) $payload['order']));
 
         // /up (the container's health check) fails when the database can't be read, not only when PHP runs.
         Event::listen(DiagnosingHealth::class, fn () => DB::select('select 1'));
