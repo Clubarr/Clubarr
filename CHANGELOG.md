@@ -9,6 +9,7 @@ First release candidate for Clubarr 1.0. Feature freeze: from here on only stabi
 - Stable installations are never offered a prerelease as an update; beta and RC installations still see newer prereleases and stable releases.
 - Docker images are published per channel: stable tags set `X.Y.Z`, `X.Y`, `X`, `stable` and `latest` only for the newest stable release; beta and RC tags set the exact version and `beta`; `develop` builds set `sha-<commit>` and `dev`. Publishing requires all six CI jobs on that exact commit and never overwrites a published version.
 - The official image is `ghcr.io/clubarr/clubarr` (see docs/repository-migration.md).
+- Open integration Add/Edit in a responsive dialog instead of an offscreen inline form.
 
 - Polish the public landing page and member/admin layouts: simpler Home, access filters, compact Discover and request history, grouped integrations, clearer historical access observations and responsive statistics.
 

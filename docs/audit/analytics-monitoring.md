@@ -1,8 +1,8 @@
 # Analytics, Monitoring & Insights (Phase 6)
 
 Branch `feature/analytics-monitoring`, December 2026, on `main` after
-v0.33.0-beta. Plan: [phase-6-analytics-monitoring.md](../plans/phase-6-analytics-monitoring.md);
-status: [phase-6-progress.md](../plans/phase-6-progress.md).
+v0.33.0-beta. Plan and progress notes: maintainers' private
+workspace.
 
 Checks on this branch: PHPUnit (TESTS_PHP, SQLite locally; PostgreSQL 17 and
 MariaDB 11 in CI), Pint, Larastan level 6, `npm test` (71), the Vue build,

@@ -272,4 +272,4 @@ Cinema 1.1.0 opts in using `"motion": "atmospheric"`. Other themes can choose th
 
 ## Marketplace V2 compatibility
 
-The catalogue and installer continue to use SDK 1 and the existing registry format. Declare the Clubarr version range accurately. An incompatible registry version is rejected before downloading; the downloaded manifest, checksum, signature and dependency checks remain authoritative. The marketplace's selected-version trust confirmation is not a sandbox or permission expansion. See [the V2 verification plan](../plans/plugin-marketplace-v2.md) and [integration SDK](integration-sdk.md).
+The catalogue and installer continue to use SDK 1 and the existing registry format. Declare the Clubarr version range accurately. An incompatible registry version is rejected before downloading; the downloaded manifest, checksum, signature and dependency checks remain authoritative. The marketplace's selected-version trust confirmation is not a sandbox or permission expansion. See the V2 verification plan and [integration SDK](integration-sdk.md).

@@ -1,8 +1,8 @@
 # Intelligent Automation (Phase 5)
 
 Branch `feature/intelligent-automation`, December 2026, on `main` after
-v0.32.0-beta. Plan: [phase-5-intelligent-automation.md](../plans/phase-5-intelligent-automation.md);
-status: [phase-5-progress.md](../plans/phase-5-progress.md).
+v0.32.0-beta. Plan and progress notes: maintainers' private
+workspace.
 
 Checks run on this branch: PHPUnit (472 tests, SQLite locally;
 PostgreSQL 17 and MariaDB 11 in CI), Pint, Larastan level 6, `npm test`

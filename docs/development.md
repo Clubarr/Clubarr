@@ -13,10 +13,39 @@ vendor/bin/pint           # code style
 vendor/bin/phpstan        # static analysis (Larastan)
 ```
 
+## Branches and release channels
+
+| Branch | Purpose |
+|---|---|
+| `main` | Stable history: release promotions and verified hotfixes |
+| `develop` | Integration branch for the next version; feature and fix PRs target it once it exists |
+| `release/X.Y` | Stabilisation of one version: fixes, docs, release candidates |
+| `feature/*`, `fix/*`, `hotfix/*` | Short-lived work, merged by PR after green CI |
+
+The Docker workflow publishes `ghcr.io/clubarr/clubarr` only from these
+sources. `.github/scripts/release-channel.sh` decides fail-closed, and CI
+tests it (`release-channel-test.sh`):
+
+| Channel | Source | Tags |
+|---|---|---|
+| Stable | `vX.Y.Z` tag on a commit in `main` | `X.Y.Z`; plus `X.Y`, `X`, `stable` and `latest` only when it is the newest of that line or overall |
+| Beta / RC | `vX.Y.Z-beta[.N]` or `-rc[.N]` tag on `main` or a `release/*` branch | the exact version; plus `beta` when it is the newest prerelease. Never `stable` or `latest`. |
+| Dev | a commit on `develop` after the Tests workflow passed | `sha-<12>`; plus `dev` while it is still the tip of `develop`. The app reports `X.Y.Z-dev.<sha>`. |
+
+Every publish also follows these rules:
+
+- It requires all six CI jobs to have passed on exactly that commit.
+- It refuses a version tag that already exists.
+- Only one publish runs at a time.
+- It checks the moving aliases again just before pushing.
+
+Tags on any other branch, non-version tags, and manual runs outside
+`develop` or a release tag publish nothing.
+
 ## Release versions
 
-Publish a new pre-release tag from the current verified main commit (not an
-old feature branch). The Docker workflow passes the tag through VERSION; the
+Publish a new release tag from the verified commit on the branch its channel
+requires (see above), never from an old feature branch. The Docker workflow passes the tag through VERSION; the
 image writes its normalized semantic version to /app/.build-version, and
 Laravel uses it for the UI, update check and plugin compatibility. It lives
 outside /config and survives neither an image replacement nor a downgrade

@@ -1,13 +1,12 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import InboundWebhookSettings from '../components/admin/InboundWebhookSettings.vue';
 import IntegrationOverview from '../components/admin/IntegrationOverview.vue';
 import Notice from '../components/admin/Notice.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
-import Panel from '../components/admin/Panel.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, connections: Array, selected: String, discordUrl: String, checkUrl: String, addMediaUrl: String, integrationOverview: { type: Array, default: () => [] }, webhookSettings: { type: Array, default: null }, webhookHistory: { type: Array, default: () => [] }, selectedTab: { type: String, default: 'connections' } });
 const tab = ref(props.selectedTab);
@@ -21,7 +20,7 @@ const pendingRemove = ref(null);
 const actionBusy = ref(false);
 const actionError = ref('');
 let poll = null;
-const serviceSelect = ref(null);
+const editorDialog = ref(null);
 const selection = ref(props.connections.some(connection => connection.id === props.selected) ? props.selected : props.connections[0].id);
 const connection = computed(() => props.connections.find(entry => entry.id === selection.value));
 const unused = computed(() => props.connections.filter(entry => !entry.configured));
@@ -41,18 +40,33 @@ function refresh(automatic = false) {
     if (busy.value || (automatic && (document.hidden || tab.value !== 'connections' || editorOpen.value || pendingRemove.value))) return;
     router.reload({ only: automatic ? ['integrationOverview'] : ['integrationOverview', 'webhookSettings', 'webhookHistory'], onStart: () => { refreshing.value = true; }, onFinish: () => { refreshing.value = false; } });
 }
-onMounted(() => { poll = setInterval(() => refresh(true), 30000); });
+function syncEditorDialog() {
+    if (editorOpen.value && !editorDialog.value?.open) {
+        editorDialog.value?.showModal();
+    } else if (!editorOpen.value && editorDialog.value?.open) {
+        editorDialog.value.close();
+    }
+}
+watch(editorOpen, syncEditorDialog, { flush: 'post' });
+onMounted(() => {
+    syncEditorDialog();
+    poll = setInterval(() => refresh(true), 30000);
+});
 onBeforeUnmount(() => clearInterval(poll));
-async function selectConnection(provider) {
+function closeEditor() {
+    if (form.processing) return;
+    form.api_key = '';
+    form.clearErrors();
+    editorOpen.value = false;
+}
+function selectConnection(provider) {
     if (busy.value) return;
     adding.value = false;
     selection.value = provider;
     loadConnection();
     editorOpen.value = true;
-    await nextTick();
-    serviceSelect.value?.focus();
 }
-async function addConnection() {
+function addConnection() {
     if (busy.value) return;
     adding.value = true;
     editorOpen.value = true;
@@ -60,8 +74,7 @@ async function addConnection() {
         selection.value = unused.value[0].id;
         loadConnection();
     }
-    await nextTick();
-    serviceSelect.value?.focus();
+    loadConnection();
 }
 function probe(target) {
     if (busy.value) return;
@@ -131,8 +144,13 @@ function save(test) {
         <details class="cx-integration-info"><summary>How health status works</summary><p class="cx-hint">Configured service connections are checked every five minutes; media servers use their existing health checks. Healthy observations older than 15 minutes are stale. A service probe validates saved credentials; until the first probe, status is based on observed API calls. Shared cards require identical provider, address and credentials. Adapter capabilities do not guarantee every remote permission. Visible status refreshes every 30 seconds when you are not editing.</p></details>
         <p v-if="pluginError" class="cx-notice is-fail" role="alert">{{ pluginError }}</p>
         <p v-if="actionError && !pendingRemove" class="cx-notice is-fail" role="alert">{{ actionError }}</p>
-        <Panel v-if="editorOpen" :title="adding ? 'Add integration' : 'Edit integration'" description="Connect a service or manage its settings.">
-            <template #actions><button type="button" class="cx-btn" :disabled="busy" @click="editorOpen = false">Close</button></template>
+        <dialog ref="editorDialog" class="cx-dialog cx-settings-dialog cx-integration-editor" aria-labelledby="integration-editor-title" @cancel.prevent="closeEditor">
+            <div class="cx-dialog-head">
+                <h2 id="integration-editor-title">{{ adding ? 'Add integration' : 'Edit integration · ' + (connection?.name ?? '') }}</h2>
+                <button type="button" class="cx-btn" :disabled="form.processing" @click="closeEditor">Close</button>
+            </div>
+            <div class="cx-dialog-body">
+            <p class="cx-hint">Connect a service or manage its settings.</p>
             <div v-if="adding" class="cx-actions">
                 <Link v-if="addMediaUrl" class="cx-btn" :href="addMediaUrl">Add media server</Link>
                 <Link class="cx-btn" :href="urls.requestSettings">Add direct request connection</Link>
@@ -141,7 +159,7 @@ function save(test) {
             <p v-if="adding && !unused.length" class="cx-hint">All global API providers are configured.</p>
             <form v-if="connection && (!adding || unused.length)" class="settings-form" @submit.prevent="save(false)">
                 <label>Service
-                    <select ref="serviceSelect" v-model="selection" :disabled="busy || !adding">
+                    <select v-model="selection" :disabled="busy || !adding">
                         <option v-for="entry in (adding ? unused : connections)" :key="entry.id" :value="entry.id">{{ entry.name }}{{ entry.configured ? ' · Configured' : '' }}</option>
                     </select>
                 </label>
@@ -155,12 +173,14 @@ function save(test) {
                 <label v-if="selection === 'tracearr'" class="cx-hint"><span><input v-model="form.events_enabled" type="checkbox" :disabled="form.processing" style="width:auto"> Enable event-assisted monitoring (SSE)</span><small>Reads Tracearr events on the server and refreshes authoritative live data. Polling remains enabled.</small></label>
                 <p v-if="connection.configured" class="muted">Use Remove on the connection card to disconnect this service.</p>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
-                <div class="inline">
-                    <button class="button secondary" type="button" :disabled="!form.url || busy" @click="save(true)">Test connection</button>
-                    <button class="button primary" :disabled="!form.url || busy">Save integration</button>
+                <div class="cx-actions cx-editor-actions">
+                    <button class="cx-btn" type="button" :disabled="form.processing" @click="closeEditor">Cancel</button>
+                    <button class="cx-btn" type="button" :disabled="!form.url || busy" @click="save(true)">Test connection</button>
+                    <button class="cx-btn is-primary" type="submit" :disabled="!form.url || busy">{{ form.processing ? 'Working…' : 'Save integration' }}</button>
                 </div>
             </form>
-        </Panel>
+            </div>
+        </dialog>
         <IntegrationOverview :rows="integrationOverview" :busy="busy" @select="selectConnection" @test="testPlugin" @probe="probe" @remove="requestRemove" />
         <ConfirmDialog :open="!!pendingRemove" title="Remove integration?" confirm-label="Remove connection" danger :busy="busy"
             acknowledge="I understand that features using this connection may stop working." @close="!actionBusy && (pendingRemove = null)" @confirm="removeConnection">
@@ -183,4 +203,12 @@ function save(test) {
 .cx-integration-info p { margin-top: .5rem; }
 .cx-integration-page :deep(.settings-form), .cx-integration-page :deep(.settings-form label) { min-width: 0; }
 .cx-integration-page :deep(.settings-form input), .cx-integration-page :deep(.settings-form select) { min-width: 0; width: 100%; max-width: 100%; }
+.cx-integration-editor { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+.cx-integration-editor .cx-dialog-head { align-items: flex-start; }
+.cx-integration-editor h2 { overflow-wrap: anywhere; min-width: 0; }
+.cx-editor-actions { justify-content: flex-end; flex-wrap: wrap; }
+@media (max-width: 480px) {
+    .cx-integration-editor { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
+    .cx-editor-actions > button { flex: 1 1 auto; }
+}
 </style>

@@ -1,8 +1,8 @@
 # Plugin & Extension Ecosystem (Phase 7)
 
 Branch `feature/plugin-ecosystem`, December 2026, on `main` after
-v0.34.0-beta (`35eb894`). Plan: [phase-7-plugin-ecosystem.md](../plans/phase-7-plugin-ecosystem.md);
-status: [phase-7-progress.md](../plans/phase-7-progress.md). Developer
+v0.34.0-beta (`35eb894`). Plan and progress notes: maintainers' private
+workspace. Developer
 guide: [docs/plugins/README.md](../plugins/README.md).
 
 Checks on this branch:

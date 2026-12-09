@@ -1,8 +1,8 @@
 # Advanced Access & Security (Phase 8)
 
 Branch `feature/advanced-access-security`, December 2026, on `main` after
-v0.35.0-beta (`43e599d`). Plan: [phase-8-access-security.md](../plans/phase-8-access-security.md);
-status: [phase-8-progress.md](../plans/phase-8-progress.md). What is
+v0.35.0-beta (`43e599d`). Plan and progress notes: maintainers' private
+workspace. What is
 collected and the safeguards are in [docs/security.md](../security.md).
 
 Checks on this branch:

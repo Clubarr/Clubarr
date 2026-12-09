@@ -1,25 +1,74 @@
 name: Docker image
 
-# Only for releases (a v* tag), or by hand from the Actions tab.
+# Channel-safe publishing (see docs/development.md, "Branches and release channels"):
+#   stable  vX.Y.Z tag on main            -> X.Y.Z (+ X.Y, X, stable, latest when newest)
+#   beta    vX.Y.Z-beta/rc tag on main or release/* -> exact version (+ beta when newest)
+#   dev     green CI on develop           -> sha-<12> (+ dev while it is the tip)
+# .github/scripts/release-channel.sh decides, fail-closed; nothing else publishes.
 on:
   push:
     tags: ['v*']
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [develop]
   workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
+  checks: read
+
+# One publisher at a time, never cancelled half-way: no race between channels or runs.
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
 
 jobs:
   image:
-    if: github.repository == 'Clubarr/Clubarr'
+    # workflow_run only for a green Tests run from a push in this repository: a fork's pull
+    # request (even from a branch named "develop") never reaches this privileged job.
+    if: >-
+      github.repository == 'Clubarr/Clubarr' &&
+      (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     env:
       UPGRADE_IMAGE: ${{ vars.CLUBARR_UPGRADE_IMAGE || 'ghcr.io/lolles1911/clubarr-next:beta' }}
+      IMAGE: ghcr.io/clubarr/clubarr
+      EVENT: ${{ github.event_name }}
+      REF: ${{ github.event_name == 'workflow_run' && format('refs/heads/{0}', github.event.workflow_run.head_branch) || github.ref }}
+      SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
     steps:
+      # The gating scripts come from the default branch, never from the commit being built.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+          path: .trusted
+          sparse-checkout: .github/scripts
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.SHA }}
+          path: src
+          fetch-depth: 0
+
+      # Which channel and tags this run may publish; refuses any other ref.
+      - id: channel
+        working-directory: src
+        run: |
+          git fetch --quiet --tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/release/*:refs/remotes/origin/release/*' 2>/dev/null || git fetch --quiet --tags origin
+          bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/release-channel.sh"
+
+      # The same six CI jobs as every pull request must have passed on exactly this commit.
+      - name: Require green CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/require-green-ci.sh"
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -29,22 +78,22 @@ jobs:
       - name: Check the image before pushing it
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: src
           platforms: linux/amd64
           load: true
           tags: clubarr-next:release-check
-          build-args: VERSION=${{ github.ref_name }}
+          build-args: VERSION=${{ steps.channel.outputs.build_version }}
           cache-from: type=gha
-      - run: bash .github/scripts/container-smoke.sh clubarr-next:release-check "$UPGRADE_IMAGE"
+      - run: bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/container-smoke.sh" clubarr-next:release-check "$UPGRADE_IMAGE"
 
       - name: Check ARM64 runtime before publishing
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: src
           platforms: linux/arm64
           load: true
           tags: clubarr-next:release-check-arm64
-          build-args: VERSION=${{ github.ref_name }}
+          build-args: VERSION=${{ steps.channel.outputs.build_version }}
           cache-from: type=gha
       - name: Run ARM64 PHP runtime under QEMU
         run: |
@@ -57,24 +106,36 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # A published version tag is never moved or overwritten. Only a confirmed "not found"
+      # from the registry continues; permission, network or server errors stop the run.
+      - name: Refuse an existing or unknown version tag
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/registry-tag-state.sh" "${{ steps.channel.outputs.immutable }}"
+
+      # Decided again right before pushing: if develop moved on (or a newer release was
+      # tagged) while this run built, the moving alias is left to the newer run.
+      - id: final
+        working-directory: src
+        run: |
+          git fetch --quiet --tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/release/*:refs/remotes/origin/release/*' 2>/dev/null || git fetch --quiet --tags origin
+          bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/release-channel.sh"
+
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/clubarr/clubarr
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=beta,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-            type=raw,value=dev,enable=${{ github.event_name == 'workflow_dispatch' }}
+          images: ${{ env.IMAGE }}
+          tags: type=raw,value=unused,enable=false
 
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: src
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ steps.final.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: VERSION=${{ github.ref_name }}
+          build-args: VERSION=${{ steps.final.outputs.build_version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -85,7 +146,7 @@ jobs:
 
       - name: Verify published image platforms
         env:
-          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+          IMAGE_TAGS: ${{ steps.final.outputs.tags }}
         run: |
           set -euo pipefail
           while IFS= read -r tag; do
