@@ -22,6 +22,7 @@ final class AdminNavigation
         'commerce-products' => 'commerce.products',
         'commerce-orders' => 'commerce.orders',
         'commerce-tax' => 'commerce.settings.tax',
+        'commerce-legal' => 'commerce.settings.legal',
         'admin-applications' => 'applications',
         'admin-waitlist' => 'waitlist',
         'admin-tickets' => 'tickets',

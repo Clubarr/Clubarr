@@ -8,6 +8,7 @@ use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Orders\Order;
+use App\Models\MemberGroup;
 use App\Models\SitePage;
 use App\Models\User;
 use App\Services\SiteSettings;
@@ -116,6 +117,54 @@ class CheckoutOrdersTest extends TestCase
     public function test_hidden_product_is_not_purchasable(): void
     {
         Product::query()->update(['visible' => 'hidden']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->create($this->versions());
+    }
+
+    public function test_group_restricted_products_require_membership_in_an_allowed_group(): void
+    {
+        $group = MemberGroup::query()->create(['name' => 'Premium', 'color' => 'primary']);
+        Product::query()->firstOrFail()->update(['eligibility' => ['audience' => 'all', 'groups' => [$group->id]]]);
+        try {
+            $this->create($this->versions());
+            $this->fail('Group restriction bypassed.');
+        } catch (InvalidArgumentException) {
+            $this->assertDatabaseCount('commerce_orders', 0);
+        }
+
+        $this->buyer->groups()->attach($group->id);
+        $this->assertSame('pending', $this->create($this->versions())->status);
+    }
+
+    public function test_new_customer_offer_cannot_be_used_after_a_successful_purchase(): void
+    {
+        Product::query()->firstOrFail()->update(['eligibility' => ['audience' => 'new']]);
+        $order = $this->create($this->versions());
+        $order->update(['status' => 'fulfilled']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->create($this->versions());
+    }
+
+    public function test_existing_customer_offer_requires_prior_membership_or_purchase(): void
+    {
+        Product::query()->firstOrFail()->update(['eligibility' => ['audience' => 'existing']]);
+        try {
+            $this->create($this->versions());
+            $this->fail('New customer accepted an existing customer offer.');
+        } catch (InvalidArgumentException) {
+            $this->assertDatabaseCount('commerce_orders', 0);
+        }
+
+        Product::query()->firstOrFail()->update(['eligibility' => ['audience' => 'all']]);
+        $this->create($this->versions())->update(['status' => 'fulfilled']);
+        Product::query()->firstOrFail()->update(['eligibility' => ['audience' => 'existing']]);
+        $this->assertSame('pending', $this->create($this->versions())->status);
+    }
+
+    public function test_pending_orders_count_toward_the_member_purchase_limit(): void
+    {
+        Product::query()->firstOrFail()->update(['eligibility' => ['audience' => 'all', 'max_per_member' => 2]]);
+        $this->create($this->versions(), quantity: 2);
         $this->expectException(InvalidArgumentException::class);
         $this->create($this->versions());
     }
