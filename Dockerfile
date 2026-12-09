@@ -71,7 +71,7 @@ RUN php -r '$version = ltrim($argv[1], "vV"); if (preg_match("/^\d+\.\d+\.\d+(-[
 RUN chown -R clubarr:clubarr /app/storage /app/bootstrap/cache
 
 ENV APP_ENV=production \
-    APP_NAME="Clubarr Next" \
+    APP_NAME="Clubarr" \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     LOG_LEVEL=info \
