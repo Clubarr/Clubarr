@@ -234,6 +234,6 @@ One consistent way to talk to the outside world.
 - A final external security review of sign-in, invitations, the API and
   backups.
 
-## 11. Future project — Commerce & Billing Integration (post-1.0)
+## 11. Future project — Clubarr Commerce Engine V1 (post-1.0)
 
-[Proposed plan](plans/commerce-integration.md). Paymenter-primary optional integration (standalone extension first, Clubarr Commerce API foundation, Paywarr compatibility later) for purchasing or renewing membership access, additional request credits and single-use invitations. Clubarr remains the authority for access, quotas and invitations; the billing system owns checkout, payment and invoices. Provider-neutral entitlement contracts, verified idempotent fulfillment, refunds and reconciliation, admin controls and member storefront links. Planned only; no implementation or API compatibility claim. Not a blocker for 1.0, and no committed release date.
+[Proposed plan](plans/commerce-integration.md). Native optional Clubarr store, products/prices, orders, membership subscriptions, request credit packs and paid single-use invitations. Stripe and PayPal are the only planned initial payment gateways; no external billing-system dependency. Provider-neutral gateway contracts, hosted/embedded provider checkout, verified payment events, idempotent fulfillment, refunds and reconciliation, admin controls and member purchase history. Planned only; no implementation or verified provider compatibility. Not a blocker for 1.0; 1.1 is a proposed milestone, not a committed release date.
