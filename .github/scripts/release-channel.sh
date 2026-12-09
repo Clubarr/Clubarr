@@ -65,7 +65,8 @@ case "$REF" in
     on_branch develop || fail "commit $SHA is not on $REMOTE/develop"
     channel=dev; version="sha-${SHA:0:12}"; immutable="$version"
     # The app's version stamp must be SemVer: the source version's X.Y.Z plus -dev.<sha>.
-    base="$(git show "$SHA:config/clubarr.php" 2>/dev/null | sed -nE "s/.*'version' => '([0-9]+\.[0-9]+\.[0-9]+).*/\1/p" | head -n 1 || true)"
+    # The source version is the last quoted SemVer on the 'version' line (the .build-version fallback).
+    base="$(git show "$SHA:config/clubarr.php" 2>/dev/null | sed -nE "/'version' =>/s/.*'([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.]+)?'.*/\1/p" | head -n 1 || true)"
     build_version="${base:-0.0.0}-dev.${SHA:0:12}"
     [ "$(git rev-parse "refs/remotes/$REMOTE/develop")" = "$SHA" ] && aliases+=(dev)
     ;;
