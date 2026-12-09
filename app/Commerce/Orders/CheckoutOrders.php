@@ -100,10 +100,31 @@ final class CheckoutOrders
     private function checkEligibility(User $member, Product $product, int $quantity): void
     {
         $rules = $product->eligibility ?? [];
-        // Restricted audience and group definitions must be integrated with Membership before exposure.
-        // Fail closed rather than treating an unverified membership or group as eligible.
-        if (($rules['audience'] ?? 'all') !== 'all' || ($rules['groups'] ?? []) !== []) {
-            throw new InvalidArgumentException('Restricted product eligibility is not supported by this sandbox checkout yet.');
+        $audience = $rules['audience'] ?? 'all';
+        if (! in_array($audience, ['all', 'new', 'existing'], true)) {
+            throw new InvalidArgumentException('Invalid product audience.');
+        }
+
+        // Existing means a member with a provisioned account or prior completed purchase.
+        // A newly registered member without either may use new-member offers.
+        if ($audience !== 'all') {
+            $existing = $member->serverAccounts()->exists()
+                || Order::query()->where('user_id', $member->id)->whereIn('status', [
+                    'paid', 'fulfilled', 'partially_fulfilled', 'fulfilled_without_payment',
+                    'refunded', 'partially_refunded', 'disputed',
+                ])->exists();
+            if (($audience === 'existing') !== $existing) {
+                throw new InvalidArgumentException('This product is not available to this member.');
+            }
+            // Prevent multiple pending checkouts for a new-member offer.
+            if ($audience === 'new' && Order::query()->where('user_id', $member->id)->whereIn('status', Order::OPEN_STATUSES)->exists()) {
+                throw new InvalidArgumentException('Finish your existing order before starting another new-member offer.');
+            }
+        }
+
+        $groups = $rules['groups'] ?? [];
+        if (! is_array($groups) || ($groups !== [] && ! $member->groups()->whereIn('member_groups.id', $groups)->exists())) {
+            throw new InvalidArgumentException('This product is not available to this member.');
         }
         $limit = $rules['max_per_member'] ?? null;
         if ($limit !== null) {
