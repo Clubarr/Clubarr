@@ -1,0 +1,219 @@
+<?php
+
+namespace Tests\Feature\Commerce;
+
+use App\Commerce\Capacity\CapacityReservations;
+use App\Commerce\Catalogue\Price;
+use App\Commerce\Catalogue\Product;
+use App\Commerce\Gateways\FakeGateway;
+use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Orders\ConsentVersions;
+use App\Commerce\Orders\Order;
+use App\Commerce\Support\OutboxItem;
+use App\Models\AuditLog;
+use App\Models\SitePage;
+use App\Models\User;
+use App\Services\SiteSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+class CheckoutFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $member;
+
+    private GatewayAccount $account;
+
+    private Price $price;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['clubarr.commerce_fake_gateway' => true, 'clubarr.commerce_capacity' => true]);
+        $settings = ['admin_2fa_required' => '0', 'commerce_enabled' => '1', 'commerce_currency' => 'DKK', 'commerce_storefront_open' => '1'];
+        foreach (ConsentVersions::DOCUMENTS as $doc) {
+            $page = SitePage::query()->create(['title' => ucfirst($doc), 'slug' => $doc, 'body' => "The {$doc} text.", 'published' => true]);
+            $settings["commerce_legal_{$doc}_page"] = (string) $page->id;
+        }
+        app(SiteSettings::class)->set($settings);
+        $this->account = GatewayAccount::query()->create(['gateway' => 'fake', 'environment' => 'sandbox', 'label' => 'Test', 'enabled' => true,
+            'credentials' => [], 'webhook_secret' => 'whsec_test_secret_value', 'merchant_ref' => 'fake-merchant']);
+        $this->account->currencies()->create(['currency' => 'DKK', 'exponent' => 2, 'min_amount_minor' => 50, 'one_time' => true]);
+        $product = new Product(['name' => 'Access pass', 'description' => 'Thirty days', 'visible' => 'members', 'eligibility' => ['audience' => 'all', 'max_per_member' => null, 'groups' => []]]);
+        $product->kind = 'access';
+        $product->save();
+        $this->price = $product->prices()->create(['currency' => 'DKK', 'amount_minor' => 12_500, 'tax_mode' => 'inclusive', 'access_days' => 30]);
+        User::factory()->create(['is_admin' => true]); // setup finished: without an admin every page leads to setup
+        $this->member = User::factory()->create(['email_verified_at' => now()]);
+    }
+
+    private function consents(): array
+    {
+        return array_map(fn (array $v) => $v['hash'], app(ConsentVersions::class)->current());
+    }
+
+    private function profile(): void
+    {
+        $this->actingAs($this->member)->post('/store/billing-profile', ['name' => 'Anna Buyer', 'country' => 'dk'])->assertSessionHasNoErrors();
+    }
+
+    private function checkout(string $key = 'req-1'): TestResponse
+    {
+        return $this->actingAs($this->member)->post("/store/checkout/{$this->price->public_id}", ['accepted' => $this->consents(), 'request_key' => $key]);
+    }
+
+    public function test_the_store_lists_buyable_products_only_while_open(): void
+    {
+        $this->actingAs($this->member)->get('/store')->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Store')->where('products.0.name', 'Access pass')->where('products.0.prices.0.amount', '125.00'));
+
+        app(SiteSettings::class)->set(['commerce_storefront_open' => '0']);
+        $this->get('/store')->assertNotFound();
+        app(SiteSettings::class)->set(['commerce_storefront_open' => '1']);
+        $this->account->forceFill(['enabled' => false])->save();
+        $this->get('/store')->assertNotFound();
+    }
+
+    public function test_checkout_page_shows_the_quote_consents_and_profile_need(): void
+    {
+        $this->actingAs($this->member)->get("/store/checkout/{$this->price->public_id}")->assertOk()
+            ->assertInertia(fn ($page) => $page->component('StoreCheckout')->where('needsProfile', true)->where('total', '125.00')
+                ->where('documents.0.document', 'terms')->where('documents.0.hash', $this->consents()['terms']));
+    }
+
+    public function test_a_complete_simulated_payment_marks_the_order_paid_once(): void
+    {
+        $this->profile();
+        $response = $this->checkout();
+        $order = Order::query()->firstOrFail();
+        $response->assertRedirect("/store/fake-pay/{$order->checkout_ref}");
+        $this->assertSame('pending', $order->status);
+        $this->assertSame(12_500, $order->total_minor);
+        $this->assertSame(3, DB::table('commerce_consents')->where('order_id', $order->id)->count());
+
+        $this->checkout()->assertRedirect("/store/fake-pay/{$order->checkout_ref}");
+        $this->assertSame(1, Order::query()->count(), 'same request key is idempotent');
+
+        $this->get("/store/fake-pay/{$order->checkout_ref}")->assertOk()->assertInertia(fn ($page) => $page->component('StoreFakePay')->where('total', '125.00'));
+        $this->post("/store/fake-pay/{$order->checkout_ref}", ['outcome' => 'succeeded'])->assertRedirect("/store/return/{$order->public_id}");
+
+        $order->refresh();
+        $this->assertSame('paid', $order->status);
+        $this->assertNotNull($order->paid_at);
+        $this->assertSame(1, OutboxItem::query()->where('key', "commerce.fulfil:{$order->public_id}")->count());
+        $this->assertSame(1, AuditLog::query()->where('action', 'commerce.order_paid')->count());
+
+        $this->get("/store/return/{$order->public_id}")->assertOk()->assertInertia(fn ($page) => $page->component('StoreReturn')->where('status', 'paid'));
+        $this->assertSame(1, AuditLog::query()->where('action', 'commerce.order_paid')->count(), 'settling again is a no-op');
+    }
+
+    public function test_a_failed_payment_fails_the_order_and_releases_capacity(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout();
+        $order = Order::query()->firstOrFail();
+        $this->assertSame(1, (int) DB::table('commerce_capacity')->value('reserved'));
+
+        $this->post("/store/fake-pay/{$order->checkout_ref}", ['outcome' => 'failed']);
+        $this->assertSame('failed', $order->fresh()->status);
+        $this->assertSame(0, (int) DB::table('commerce_capacity')->value('reserved'));
+    }
+
+    public function test_capacity_is_reserved_at_checkout_and_converted_on_payment(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout();
+        $order = Order::query()->firstOrFail();
+
+        $other = User::factory()->create(['email_verified_at' => now()]);
+        $this->actingAs($other)->post('/store/billing-profile', ['name' => 'Other', 'country' => 'DK']);
+        $this->post("/store/checkout/{$this->price->public_id}", ['accepted' => $this->consents(), 'request_key' => 'x'])
+            ->assertSessionHasErrors('checkout');
+        $this->assertSame(1, Order::query()->count(), 'sold out: nothing kept');
+
+        $this->actingAs($this->member)->post("/store/fake-pay/{$order->checkout_ref}", ['outcome' => 'succeeded']);
+        $this->assertSame([1, 0], [(int) DB::table('commerce_capacity')->value('used'), (int) DB::table('commerce_capacity')->value('reserved')]);
+    }
+
+    public function test_checkout_needs_a_profile_and_every_consent(): void
+    {
+        $this->checkout()->assertSessionHasErrors('checkout');
+        $this->profile();
+        $this->actingAs($this->member)->post("/store/checkout/{$this->price->public_id}", ['accepted' => ['terms' => $this->consents()['terms']], 'request_key' => 'r'])
+            ->assertSessionHasErrors('checkout');
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_rate_and_pending_limits_apply(): void
+    {
+        $this->profile();
+        foreach (['a', 'b', 'c'] as $key) {
+            $this->checkout($key)->assertRedirect();
+        }
+        $this->checkout('d')->assertSessionHasErrors('checkout');
+        $this->assertSame(3, Order::query()->count(), 'at most three pending orders');
+
+        $this->checkout('e');
+        $this->checkout('f')->assertStatus(429);
+    }
+
+    public function test_a_signed_webhook_settles_the_order_from_a_fresh_fetch(): void
+    {
+        $this->profile();
+        $this->checkout();
+        $order = Order::query()->firstOrFail();
+
+        $body = json_encode(['id' => 'evt_paid', 'type' => 'payment.succeeded', 'data' => ['ref' => $order->checkout_ref]]);
+        $headers = ['HTTP_FAKE_SIGNATURE' => FakeGateway::sign('whsec_test_secret_value', $body, now()->getTimestamp()), 'CONTENT_TYPE' => 'application/json'];
+        $this->call('POST', "/api/commerce/webhooks/fake/{$this->account->public_id}", [], [], [], $headers, $body)->assertOk();
+        $this->assertSame('pending', $order->fresh()->status, 'the provider still says pending');
+
+        FakeGateway::complete($order->checkout_ref, 'succeeded');
+        $body = json_encode(['id' => 'evt_paid_2', 'type' => 'payment.succeeded', 'data' => ['ref' => $order->checkout_ref]]);
+        $headers['HTTP_FAKE_SIGNATURE'] = FakeGateway::sign('whsec_test_secret_value', $body, now()->getTimestamp());
+        $this->call('POST', "/api/commerce/webhooks/fake/{$this->account->public_id}", [], [], [], $headers, $body)->assertOk();
+        $this->assertSame('paid', $order->fresh()->status);
+    }
+
+    public function test_orders_and_fake_payments_belong_to_their_buyer(): void
+    {
+        $this->profile();
+        $this->checkout();
+        $order = Order::query()->firstOrFail();
+        $other = User::factory()->create(['email_verified_at' => now()]);
+        $this->actingAs($other)->get("/store/return/{$order->public_id}")->assertNotFound();
+        $this->post("/store/fake-pay/{$order->checkout_ref}", ['outcome' => 'succeeded'])->assertNotFound();
+        $this->assertSame('pending', $order->fresh()->status);
+
+        config(['clubarr.commerce_fake_gateway' => false]);
+        $this->actingAs($this->member)->get("/store/fake-pay/{$order->checkout_ref}")->assertNotFound();
+    }
+
+    public function test_an_amount_mismatch_never_marks_an_order_paid(): void
+    {
+        $this->profile();
+        $this->checkout();
+        $order = Order::query()->firstOrFail();
+        cache()->put("commerce:fake:payment:{$order->checkout_ref}", ['status' => 'succeeded', 'amount' => 100, 'currency' => 'DKK', 'order' => $order->public_id, 'refunded' => 0], 600);
+
+        $this->get("/store/return/{$order->public_id}")->assertOk();
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertTrue(AuditLog::query()->where('action', 'commerce.order.payment_mismatch')->exists());
+    }
+
+    public function test_expired_pending_orders_are_closed_and_release_capacity(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout();
+        $this->travel(2)->hours();
+        $this->artisan('clubarr:commerce-expire-orders')->assertSuccessful();
+        $this->assertSame('expired', Order::query()->value('status'));
+        $this->assertSame(0, (int) DB::table('commerce_capacity')->value('reserved'));
+    }
+}

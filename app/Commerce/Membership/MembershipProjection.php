@@ -32,6 +32,6 @@ final class MembershipProjection
 
         // Null means indefinite access, not absence of access. With no valid
         // grant, produce an expired timestamp, never an unlimited grant.
-        return $latest?->ends_at ?? $at->copy()->subSecond();
+        return $latest->ends_at ?? $at->copy()->subSecond();
     }
 }

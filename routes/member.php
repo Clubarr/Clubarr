@@ -16,6 +16,7 @@ use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\MemberWishesController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\SignInController;
+use App\Http\Controllers\StoreController;
 use App\Http\Controllers\StudioController;
 use App\Http\Middleware\ApplySiteLocale;
 use App\Http\Middleware\EnsureActiveMember;
@@ -55,6 +56,15 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             Route::post('/recover', [MemberTwoFactorController::class, 'recover'])->name('recover');
         });
         Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
+        Route::prefix('store')->name('store.')->group(function () {
+            Route::get('/', [StoreController::class, 'index'])->name('index');
+            Route::get('/checkout/{price}', [StoreController::class, 'show'])->whereUlid('price')->name('checkout');
+            Route::post('/checkout/{price}', [StoreController::class, 'start'])->whereUlid('price')->middleware('throttle:20,1,store-checkout')->name('start');
+            Route::post('/billing-profile', [StoreController::class, 'billingProfile'])->middleware('throttle:20,1,store-profile')->name('billing-profile');
+            Route::get('/return/{order}', [StoreController::class, 'return'])->middleware('throttle:30,1,store-return')->name('return');
+            Route::get('/fake-pay/{ref}', [StoreController::class, 'fakePay'])->where('ref', 'fake_[a-z0-9]{26}')->name('fake-pay');
+            Route::post('/fake-pay/{ref}', [StoreController::class, 'fakeComplete'])->where('ref', 'fake_[a-z0-9]{26}')->middleware('throttle:20,1,store-fake-pay')->name('fake-complete');
+        });
         Route::post('/my-access/{account}/check', [MemberAccessController::class, 'check'])->middleware('throttle:4,1,studio-access-check')->name('studio.access.check');
         Route::post('/my-access/{account}/password', [MemberAccessController::class, 'password'])->middleware('throttle:5,60,studio-access-password')->name('studio.access.password');
         Route::post('/my-access/{account}/claim', [MemberAccessController::class, 'claim'])->middleware('throttle:3,60,studio-access-claim')->name('studio.access.claim');

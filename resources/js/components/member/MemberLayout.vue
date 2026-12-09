@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Settings, ShieldCheck, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Settings, ShieldCheck, ShoppingBag, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
@@ -33,6 +33,7 @@ const nav = computed(() => [
 
 const more = computed(() => [
     { label: t('My account'), icon: UserRound, url: props.urls.account },
+    props.urls.store ? { label: t('Store'), icon: ShoppingBag, url: props.urls.store } : null,
     props.urls.devices ? { label: t('Devices'), icon: MonitorSmartphone, url: props.urls.devices } : null,
     props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: ShieldCheck, url: props.urls.mySecurity } : null,
     props.urls.inviteFriend ? { label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
