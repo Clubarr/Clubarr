@@ -49,6 +49,8 @@ Admin → Settings → Backup.
 - With MySQL/MariaDB or PostgreSQL, back up the database with its own tools
   (and keep `app.key`).
 
+The Docker image accepts encrypted backup file uploads up to 32 MiB on the backup preview and restore routes (34 MiB total request including form overhead). Other nginx routes retain the 4 MiB body limit. A reverse proxy may impose a lower limit. Very large or highly compressed databases may also exceed PHP's processing memory; use a stopped, consistent config/database backup and the documented recovery procedure instead. Preview does not restore anything. Never restore production credentials into a connected test environment.
+
 ## Updates
 
 Pull the new image and recreate the container (on Unraid: Check for updates,

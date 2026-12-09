@@ -93,6 +93,23 @@ for _ in $(seq 1 30); do
 done
 artisan clubarr-new clubarr:health || fail "clubarr:health reports a failing part"
 
+# The previous 2 MiB PHP / 4 MiB nginx defaults rejected realistic backup files.
+# Exercise the real nginx/PHP path using a disposable unauthenticated upload;
+# it must reach Laravel (401), never the restore operation or a transport limit.
+docker exec clubarr-new php -r 'if (ini_get("upload_max_filesize") !== "32M" || ini_get("post_max_size") !== "34M") exit(1);' || fail "backup upload limits do not match PHP configuration"
+dd if=/dev/zero of="$WORK/large-upload.clubarr" bs=1M count=9 status=none
+for route in preview restore; do
+    code="$(curl -s -D "$WORK/upload-headers" -o /dev/null -w '%{http_code}' -H 'Accept: application/json' -F source=file -F "file=@$WORK/large-upload.clubarr" "http://localhost:8080/admin/backups/$route")"
+    case "$code" in
+        401|403|419) ;;
+        302) grep -Ei '^location: (https?://[^/]+)?/setup[[:space:]]*$' "$WORK/upload-headers" >/dev/null || fail "backup $route redirected somewhere other than setup" ;;
+        *) fail "large unauthenticated backup $route returned $code, expected setup, authentication or CSRF rejection" ;;
+    esac
+done
+# Other routes still reject large bodies at nginx.
+code="$(curl -s -o /dev/null -w '%{http_code}' -F "file=@$WORK/large-upload.clubarr" http://localhost:8080/admin/backups)"
+[ "$code" = 413 ] || fail "non-restore route did not retain the 4 MiB nginx limit ($code)"
+
 echo "== 3. Graceful stop within 30 s"
 start="$(date +%s)"
 docker stop -t 30 clubarr-new >/dev/null

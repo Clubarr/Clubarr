@@ -11,7 +11,7 @@ import Panel from '../components/admin/Panel.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import { bytes, dateTime, number, relative } from '../support/format.js';
 import { t } from '../support/i18n.js';
-import { backupMatches, previewGuard } from '../support/systemMaintenanceV2.js';
+import { backupMatches, previewGuard, backupResponseError } from '../support/systemMaintenanceV2.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, supported: Boolean, canManage: Boolean, directory: String,
@@ -33,8 +33,9 @@ async function postJson(url, body) {
         method: 'POST', body,
         headers: { Accept: 'application/json', 'X-CSRF-TOKEN': page.props.csrfToken, ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }) },
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || response.redirected) throw new Error(data.message ?? Object.values(data.errors ?? {})[0]?.[0] ?? 'That did not work. Try again.');
+    const data = await response.json().catch(() => null);
+    const error = backupResponseError(response.status, response.redirected, data);
+    if (error) throw new Error(t(error));
     return data;
 }
 

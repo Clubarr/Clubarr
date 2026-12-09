@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { healthCounts, filterHealth, filterJobs, diagnosticSummary, previewGuard, backupMatches } from '../../resources/js/support/systemMaintenanceV2.js';
+import { healthCounts, filterHealth, filterJobs, diagnosticSummary, previewGuard, backupMatches, backupResponseError } from '../../resources/js/support/systemMaintenanceV2.js';
 
 test('health counts do not count off or missing checks as healthy', () => {
     assert.deepEqual(healthCounts({ database: { status: 'ok' }, queue: { status: 'fail' }, backups: { status: 'off' }, disk: { status: 'warn' }, other: {} }), { ok: 1, warn: 1, fail: 1, off: 1, unknown: 1 });
@@ -45,4 +45,16 @@ test('backup history filters only returned filenames and kinds', () => {
     const rows = [{ name: 'first.sqlite', kind: 'automatic' }, { name: 'second.sqlite', kind: 'before-update' }];
     assert.deepEqual(backupMatches(rows, 'second', 'before-update'), [rows[1]]);
     assert.deepEqual(backupMatches(rows, '', 'automatic'), [rows[0]]);
+});
+
+test('backup responses explain rejected uploads, expired sessions and server failures', () => {
+    assert.equal(backupResponseError(413, false, null), 'The backup file exceeds the server upload limit.');
+    assert.equal(backupResponseError(419, false, null), 'Your session has expired. Reload the page and sign in again.');
+    assert.equal(backupResponseError(200, true, null), 'Your session has expired. Reload the page and sign in again.');
+    assert.equal(backupResponseError(422, false, { message: 'Invalid input.', errors: { file: ['The file failed to upload.'] } }), 'The file failed to upload.');
+    assert.equal(backupResponseError(422, false, { message: 'Wrong password, or the file is damaged.' }), 'Wrong password, or the file is damaged.');
+    assert.equal(backupResponseError(500, false, { message: 'private exception' }), 'The server could not check the backup. Check the container log.');
+    assert.equal(backupResponseError(200, false, null), 'The server returned an unexpected response. Reload the page and try again.');
+    assert.equal(backupResponseError(200, false, { ok: false, problems: ['Invalid backup'] }), null);
+    assert.equal(backupResponseError(200, false, { ok: true }), null);
 });
