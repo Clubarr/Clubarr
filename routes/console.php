@@ -6,6 +6,7 @@ Schedule::command('clubarr:check-requests')->everyMinute()->withoutOverlapping()
 Schedule::command('clubarr:workflows')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:collect-activity')->everyThirtySeconds()->withoutOverlapping(5);
 Schedule::command('clubarr:tracearr-events')->everyMinute()->withoutOverlapping(2)->runInBackground();
+Schedule::command('clubarr:silo-events')->everyMinute()->withoutOverlapping(2)->runInBackground();
 Schedule::command('clubarr:import-activity --history')->hourlyAt(23)->withoutOverlapping(60);
 Schedule::command('clubarr:monitor')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:send-report')->dailyAt('07:15');

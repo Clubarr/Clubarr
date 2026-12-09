@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Analytics\ActivityCollector;
 use App\Analytics\MonitoringSource;
+use App\Analytics\SiloEventHints;
 use App\Analytics\TracearrEventHints;
 use App\Analytics\TracearrServerMapping;
 use App\Enums\ServerType;
@@ -337,6 +338,7 @@ class StudioConnectionsController
             'saveUrl' => $server === null ? route('filament.admin.studio.servers.save') : route('filament.admin.studio.servers.update', $server),
             'serverId' => $server?->id,
             'siloSessionControl' => $server?->setting('silo_session_control', false) === true,
+            'siloEventsEnabled' => $server?->setting('silo_events_enabled', false) === true,
             'tracearrOptionsUrl' => route('filament.admin.studio.servers.tracearr-options', $server === null ? [] : ['server' => $server->id]),
             'dashboardUrl' => $server === null ? null : route('filament.admin.studio.servers.dashboard', $server),
             'plexUrl' => route('filament.admin.studio.servers.plex'),
@@ -363,6 +365,7 @@ class StudioConnectionsController
             'is_enabled' => ['required', 'boolean'],
             'monitoring_source' => ['sometimes', 'required', Rule::in(MonitoringSource::MODES)],
             'silo_session_control' => ['sometimes', 'boolean'],
+            'silo_events_enabled' => ['sometimes', 'boolean'],
             'tracearr_server_id' => ['nullable', 'uuid', Rule::unique('media_servers', 'tracearr_server_id')->ignore($server?->id)],
         ]);
         try {
@@ -410,17 +413,20 @@ class StudioConnectionsController
         }
 
         $controlChanged = false;
-        if (array_key_exists('silo_session_control', $data)) {
+        foreach (['silo_session_control', 'silo_events_enabled'] as $setting) {
+            if (! array_key_exists($setting, $data)) {
+                continue;
+            }
             if (($server->type ?? ServerType::tryFrom($data['type'] ?? '')) === ServerType::Silo) {
-                $control = (bool) $data['silo_session_control'];
-                $controlChanged = $control !== ($server?->setting('silo_session_control', false) === true);
-                if ($controlChanged) {
-                    $settings = $server->settings ?? [];
-                    $settings['silo_session_control'] = $control;
+                $value = (bool) $data[$setting];
+                if ($value !== ($server?->setting($setting, false) === true)) {
+                    $controlChanged = true;
+                    $settings = $data['settings'] ?? $server->settings ?? [];
+                    $settings[$setting] = $value;
                     $data['settings'] = $settings;
                 }
             }
-            unset($data['silo_session_control']);
+            unset($data[$setting]);
         }
         $draft = $server !== null ? $server->replicate() : new MediaServer;
         $draft->fill($data);
@@ -460,9 +466,12 @@ class StudioConnectionsController
             Inertia::flash('notice', __('Server saved.'));
         }
 
-        if ($monitoringChanged || $controlChanged) {
+        if ($monitoringChanged || $controlChanged || $changed || filled($key)) {
             Cache::forget(ActivityCollector::LIVE);
             Cache::forget('clubarr:activity:backoff:'.($server ?? $draft)->id);
+            Cache::forget(SiloEventHints::statusKey(($server ?? $draft)->id));
+            Cache::forget(SiloEventHints::signalKey(($server ?? $draft)->id));
+            Cache::forget(SiloEventHints::retryKey(($server ?? $draft)->id));
         }
         AdminServerToolsController::clearSignIn($request);
 
