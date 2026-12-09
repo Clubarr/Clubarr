@@ -94,8 +94,8 @@ final class IntegrationHealthMonitor
                 return null; // a local cooldown is not a new remote observation
             } catch (Throwable $error) {
                 $ok = false;
-                $code = $error->getCode();
-                $status = is_int($code) && $code >= 400 && $code <= 599 ? $code : null;
+                $code = (int) $error->getCode();
+                $status = $code >= 400 && $code <= 599 ? $code : null;
             }
             $now = now()->getTimestamp();
             $observation = [
