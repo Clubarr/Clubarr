@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Automation\Catalogue;
 use App\Automation\Registry;
+use App\Commerce\Gateways\WebhookHandlers;
+use App\Commerce\Support\Outbox;
 use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
 use App\Models\ApiKey;
@@ -42,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(SiteSettings::class);
+        $this->app->singleton(WebhookHandlers::class);
+        $this->app->singleton(Outbox::class);
         $this->app->singleton(SetupState::class);
         $this->app->singleton(DriverFactory::class);
         $this->app->singleton(Registry::class, fn ($app) => new Registry([...array_map(fn (string $node) => $app->make($node), Catalogue::nodes()), ...$app->make(Extensions::class)->nodes()]));

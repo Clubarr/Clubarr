@@ -1,5 +1,5 @@
 <script setup>
-import { useForm, usePage } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { t } from '../support/i18n.js';
 import AppShell from '../components/AppShell.vue';
@@ -10,7 +10,7 @@ import ReauthDialog from '../components/admin/ReauthDialog.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
-    mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, reauthenticated: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
+    mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, gateways: Array, availableGateways: Array, reauthenticated: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
 });
 const page = usePage();
 const form = useForm({ ...props.values });
@@ -25,12 +25,22 @@ const modes = {
 };
 const status = computed(() => modes[props.mode] ?? modes.off);
 
-function save() {
-    // The server checks this too; asking first saves a failed request.
-    if (Date.now() - confirmedAt.value > 9.5 * 60_000) { asking.value = true; return; }
-    form.post(props.saveUrl, { preserveScroll: true, onSuccess: () => { confirmedAt.value = Date.now(); } });
+// Sensitive actions ask for a fresh confirmation first; the server checks the same window.
+let pending = null;
+function guarded(action) {
+    if (Date.now() - confirmedAt.value > 9.5 * 60_000) { pending = action; asking.value = true; return; }
+    action();
 }
-function confirmed() { asking.value = false; confirmedAt.value = Date.now(); save(); }
+function save() { guarded(() => form.post(props.saveUrl, { preserveScroll: true })); }
+function confirmed() { asking.value = false; confirmedAt.value = Date.now(); const action = pending; pending = null; action?.(); }
+
+const gatewayNames = { fake: 'Test gateway (no real money)', stripe: 'Stripe', paypal: 'PayPal' };
+const gatewayForm = useForm({ gateway: props.availableGateways[0] ?? '', label: '' });
+const addable = computed(() => props.availableGateways.filter(g => !props.gateways.some(a => a.gateway === g)));
+function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways', { preserveScroll: true, onSuccess: () => gatewayForm.reset('label') })); }
+function testGateway(a) { router.post(`/admin/commerce/gateways/${a.id}/test`, {}, { preserveScroll: true }); }
+function toggleGateway(a) { guarded(() => router.post(`/admin/commerce/gateways/${a.id}/enabled`, { enabled: !a.enabled }, { preserveScroll: true })); }
+function copy(text) { navigator.clipboard?.writeText(text); }
 </script>
 
 <template>
@@ -71,6 +81,37 @@ function confirmed() { asking.value = false; confirmedAt.value = Date.now(); sav
                 <button class="cx-btn is-primary" :disabled="form.processing">{{ t('Save Commerce settings') }}</button>
             </div>
         </form>
+
+        <Panel :title="t('Gateways')" :description="t('Payment accounts. Stripe and PayPal follow in the next steps of 1.1; until then only the test gateway can be added on development installations.')">
+            <p v-if="!gateways.length && !availableGateways.length" class="cx-hint">{{ t('No gateway can be added on this installation yet.') }}</p>
+            <div v-for="a in gateways" :key="a.id" class="cx-settings-fields">
+                <p>
+                    <strong>{{ a.label }}</strong> · {{ t(gatewayNames[a.gateway] ?? a.gateway) }} · {{ t(a.environment) }}
+                    · <span class="cx-badge">{{ a.enabled ? t('Enabled') : t('Disabled') }}</span>
+                </p>
+                <p class="cx-hint">
+                    {{ t('Webhook URL') }}: <code>{{ a.webhookUrl }}</code>
+                    <button type="button" class="cx-btn" @click="copy(a.webhookUrl)">{{ t('Copy') }}</button>
+                </p>
+                <p class="cx-hint">
+                    {{ t('Last connection test') }}: {{ a.lastTestAt ? (a.lastTestOk ? t('OK') : t('Failed')) + ' · ' + new Date(a.lastTestAt).toLocaleString() : t('never') }}
+                    <template v-if="a.merchantRef"> · {{ t('Account') }} {{ a.merchantRef }}</template>
+                    · {{ t(':n currencies', { n: a.currencies.length }) }}<template v-if="values.commerce_currency && !a.currencies.includes(values.commerce_currency)"> · <strong class="cx-error">{{ t('Does not support the shop currency') }}</strong></template>
+                </p>
+                <div class="cx-settings-actions">
+                    <button type="button" class="cx-btn" @click="testGateway(a)">{{ t('Test connection') }}</button>
+                    <button type="button" class="cx-btn" @click="toggleGateway(a)">{{ a.enabled ? t('Disable') : t('Enable') }}</button>
+                </div>
+            </div>
+            <form v-if="addable.length" class="cx-settings-fields" @submit.prevent="addGateway">
+                <label class="cx-field"><span>{{ t('Gateway') }}</span>
+                    <select v-model="gatewayForm.gateway"><option v-for="g in addable" :key="g" :value="g">{{ t(gatewayNames[g] ?? g) }}</option></select>
+                    <small v-if="gatewayForm.errors.gateway" class="cx-error">{{ gatewayForm.errors.gateway }}</small>
+                </label>
+                <label class="cx-field"><span>{{ t('Label') }}</span><input v-model="gatewayForm.label" required maxlength="100"></label>
+                <div class="cx-settings-actions"><button class="cx-btn is-primary" :disabled="gatewayForm.processing">{{ t('Add gateway') }}</button></div>
+            </form>
+        </Panel>
 
         <ReauthDialog :open="asking" :url="reauthUrl" :two-factor="usesTwoFactor" @confirmed="confirmed" @close="asking = false" />
     </AppShell>
