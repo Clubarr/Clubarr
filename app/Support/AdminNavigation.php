@@ -20,6 +20,7 @@ final class AdminNavigation
         'invitations' => 'invitations',
         'commerce-settings' => 'commerce.settings',
         'commerce-products' => 'commerce.products',
+        'commerce-tax' => 'commerce.settings.tax',
         'admin-applications' => 'applications',
         'admin-waitlist' => 'waitlist',
         'admin-tickets' => 'tickets',
