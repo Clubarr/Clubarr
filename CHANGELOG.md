@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open integration Add/Edit in a responsive dialog instead of an offscreen inline form.
+
 - Polish the public landing page and member/admin layouts: simpler Home, access filters, compact Discover and request history, grouped integrations, clearer historical access observations and responsive statistics.
 
 - Simplify integration management with Add/Edit/Remove, shared Arr connection cards, automatic service probes, strict Sonarr/Radarr provider detection, manual tests and status refresh.

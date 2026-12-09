@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { configuredConnections, groupedConnections, integrationGroups, matchingIntegrations } from '../../resources/js/support/integrationStatus.js';
 
@@ -35,4 +36,14 @@ test('shared cards retain independent connection identities and never group by h
     const global = { id: 'global:radarr', endpoint: 'http://arr:7878' };
     assert.deepEqual(groupedConnections([first, second, other, global]).map(group => group.members), [[first, second], [other], [global]]);
     assert.deepEqual(groupedConnections([second])[0].members, [second]);
+});
+
+test('integration editor uses a native modal rather than an offscreen inline panel', () => {
+    const source = readFileSync(new URL('../../resources/js/pages/IntegrationSettings.vue', import.meta.url), 'utf8');
+    assert.match(source, /<dialog ref="editorDialog"/);
+    assert.match(source, /editorDialog\.value\?\.showModal\(\)/);
+    assert.match(source, /watch\(editorOpen, syncEditorDialog, \{ flush: 'post' \}\)/);
+    assert.match(source, /@cancel\.prevent="closeEditor"/);
+    assert.doesNotMatch(source, /serviceSelect\.value\?\.focus/);
+    assert.doesNotMatch(source, /<Panel v-if="editorOpen"/);
 });
