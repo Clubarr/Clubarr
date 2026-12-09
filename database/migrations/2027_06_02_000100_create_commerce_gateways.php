@@ -38,7 +38,7 @@ return new class extends Migration
             $table->timestamp('verified_at')->nullable();
             $table->string('source', 20)->default('documentation');
             $table->timestamps();
-            $table->unique(['gateway_account_id', 'currency']);
+            $table->unique(['gateway_account_id', 'currency'], 'commerce_gateway_currency_uq');
         });
 
         Schema::create('commerce_webhook_events', function (Blueprint $table) {
@@ -53,7 +53,7 @@ return new class extends Migration
             $table->text('error')->nullable();
             $table->timestamp('received_at');
             $table->timestamp('processed_at')->nullable();
-            $table->unique(['gateway_account_id', 'provider_event_id']);
+            $table->unique(['gateway_account_id', 'provider_event_id'], 'commerce_webhook_account_event_uq');
             $table->index(['status', 'received_at']);
         });
 
