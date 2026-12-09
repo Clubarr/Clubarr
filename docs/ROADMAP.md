@@ -234,3 +234,6 @@ One consistent way to talk to the outside world.
 - A final external security review of sign-in, invitations, the API and
   backups.
 
+## 11. Future project — Commerce & Billing Integration (post-1.0)
+
+[Proposed plan](plans/commerce-integration.md). Optional external Paywarr or Paymenter integration for purchasing or renewing membership access, additional request credits and single-use invitations. Clubarr remains the authority for access, quotas and invitations; the billing system owns checkout, payment and invoices. Provider-neutral entitlement contracts, verified idempotent fulfillment, refunds and reconciliation, admin controls and member storefront links. Planned only; no implementation or API compatibility claim. Not a blocker for 1.0, and no committed release date.
