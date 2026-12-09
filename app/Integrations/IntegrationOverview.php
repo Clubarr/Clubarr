@@ -2,12 +2,16 @@
 
 namespace App\Integrations;
 
+use App\Analytics\ActivityCollector;
+use App\Analytics\SiloEventHints;
+use App\Analytics\TracearrEventHints;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\Health\IntegrationHealth;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
 use App\Support\Permission;
+use Illuminate\Support\Facades\Cache;
 
 /** Read-only snapshot of configured connections. Never makes network calls. */
 final class IntegrationOverview
@@ -19,6 +23,9 @@ final class IntegrationOverview
         $settings = app(SiteSettings::class);
         $canSeeServers = AdminRole::can($admin, Permission::SERVERS);
         $servers = $canSeeServers ? MediaServer::query()->orderBy('name')->orderBy('id')->get() : collect();
+        $canSeeLive = $canSeeServers && AdminRole::can($admin, Permission::STATISTICS_LIVE);
+        $snapshot = $canSeeLive ? ActivityCollector::live() : null;
+        $fresh = $snapshot !== null && ActivityCollector::fresh($snapshot);
         foreach (IntegrationProvider::cases() as $provider) {
             $type = $provider->mediaType();
             if ($type !== null) {
@@ -28,7 +35,9 @@ final class IntegrationOverview
                 $matching = $servers->filter(fn (MediaServer $server) => $server->type === $type);
                 foreach ($matching as $server) {
                     $rows[] = self::row($provider, 'media:'.$server->id, $server->name, $server->url, $server->name, $server->is_enabled ? 'configured' : 'disabled',
-                        route('filament.admin.studio.servers.edit', $server), [$server->url]);
+                        route('filament.admin.studio.servers.edit', $server), [$server->url]) + ['monitoring' => ['policy' => $server->monitoring_source, 'mapped' => $server->tracearr_server_id !== null]
+                            + ($snapshot === null ? ['state' => 'restricted', 'source' => null, 'streams' => null, 'fallback' => false] : ActivityCollector::observation($server, $snapshot, $fresh)),
+                            'siloEvents' => $server->type->value === 'silo' ? ['enabled' => $server->setting('silo_events_enabled', false) === true, 'state' => Cache::get(SiloEventHints::statusKey($server->id), 'not_observed'), 'last_signal_at' => Cache::get(SiloEventHints::signalKey($server->id))] : null];
                 }
                 if ($matching->isEmpty()) {
                     $rows[] = self::row($provider, 'missing:'.$provider->value, $provider->label(), '', $provider->label(), 'unconfigured',
@@ -51,7 +60,11 @@ final class IntegrationOverview
                 IntegrationProvider::Sonarr, IntegrationProvider::Radarr => [$base, rtrim($base, '/').'/api/v3'],
                 default => [$base],
             };
-            $rows[] = self::row($provider, 'global:'.$provider->value, $provider->label(), $base, $provider->label(), $credentials === null ? 'unconfigured' : 'configured', null, $bases);
+            $row = self::row($provider, 'global:'.$provider->value, $provider->label(), $base, $provider->label(), $credentials === null ? 'unconfigured' : 'configured', null, $bases);
+            if ($provider === IntegrationProvider::Tracearr) {
+                $row['events'] = ['enabled' => $settings->get('tracearr_events_enabled') === '1', 'state' => Cache::get(TracearrEventHints::STATUS, 'not_observed'), 'last_signal_at' => Cache::get(TracearrEventHints::LAST_SIGNAL)];
+            }
+            $rows[] = $row;
         }
         foreach ($servers as $server) {
             foreach (['movie' => IntegrationProvider::Radarr, 'tv' => IntegrationProvider::Sonarr] as $kind => $provider) {

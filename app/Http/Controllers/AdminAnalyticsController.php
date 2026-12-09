@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Analytics\ActivityCollector;
 use App\Analytics\AutomationAnalytics;
 use App\Analytics\DashboardLiveSummary;
+use App\Analytics\HistoryReview;
 use App\Analytics\MediaAnalytics;
 use App\Analytics\MemberAnalytics;
 use App\Analytics\Period;
@@ -59,8 +60,12 @@ final class AdminAnalyticsController
         $period = Period::fromRequest($request);
         $server = $request->integer('server') ?: null;
 
+        $canReview = AdminRole::can($request->user(), Permission::STATISTICS) && AdminRole::can($request->user(), Permission::MEMBERS_VIEW);
+
         return Inertia::render('AdminAnalytics', $this->layout($request, 'analytics', $period) + [
             'server' => $server,
+            'historyReviewUrl' => $canReview ? route('filament.admin.studio.analytics', ['review' => 1, 'server' => $server]) : null,
+            'historyReview' => $canReview && $request->boolean('review') ? app(HistoryReview::class)->review($server) : null,
             'servers' => MediaServer::query()->orderBy('name')->get(['id', 'name', 'type'])->map(fn (MediaServer $s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type->value]),
             'summary' => Inertia::defer(fn () => $media->summary($period, $server)),
             'pluginCards' => Inertia::defer(fn () => $this->pluginCards($period), 'plugins'),

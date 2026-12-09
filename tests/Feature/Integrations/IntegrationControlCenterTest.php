@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Integrations;
 
+use App\Analytics\ActivityCollector;
 use App\Enums\ServerType;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Integrations\IntegrationOverview;
@@ -15,6 +16,7 @@ use App\Services\SiteSettings;
 use App\Support\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -111,6 +113,25 @@ class IntegrationControlCenterTest extends TestCase
             ->assertJsonCount(6, 'props.integrationOverview');
         $this->assertStringNotContainsString('private-host.test', (string) $response->getContent());
         $this->assertStringNotContainsString('private-server-key', (string) $response->getContent());
+    }
+
+    public function test_monitoring_diagnostics_are_cache_only_and_permission_scoped(): void
+    {
+        $admin = $this->admin();
+        $server = $this->server('http://media.test');
+        $server->update(['monitoring_source' => 'auto', 'tracearr_server_id' => '7ba31a8d-c4d0-41ce-b5ef-fb902926325c']);
+        Cache::put(ActivityCollector::LIVE, ['at' => now()->toIso8601String(), 'servers' => [
+            $server->id => ['state' => 'ok', 'streams' => 2, 'source' => 'tracearr', 'fallback' => true],
+        ], 'sessions' => []]);
+        Http::fake();
+        $row = collect(IntegrationOverview::for($admin))->keyBy('id')['media:'.$server->id];
+        $this->assertSame(['auto', true, 'tracearr', true, 2], [$row['monitoring']['policy'], $row['monitoring']['mapped'], $row['monitoring']['source'], $row['monitoring']['fallback'], $row['monitoring']['streams']]);
+        $role = StaffRole::create(['name' => 'Servers without activity', 'permissions' => [Permission::SERVERS, Permission::INTEGRATIONS]]);
+        $staff = $this->admin($role->key);
+        $row = collect(IntegrationOverview::for($staff))->keyBy('id')['media:'.$server->id];
+        $this->assertNull($row['monitoring']['streams']);
+        $this->assertNull($row['monitoring']['source']);
+        Http::assertNothingSent();
     }
 
     public function test_member_cannot_open_control_center(): void

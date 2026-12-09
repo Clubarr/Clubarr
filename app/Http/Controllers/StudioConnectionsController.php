@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Analytics\ActivityCollector;
 use App\Analytics\MonitoringSource;
+use App\Analytics\SiloEventHints;
+use App\Analytics\TracearrEventHints;
 use App\Analytics\TracearrServerMapping;
 use App\Enums\ServerType;
 use App\Integrations\ArrRequests;
@@ -62,6 +64,7 @@ class StudioConnectionsController
             'connections' => collect(IntegrationProvider::globalApiOptions())->map(fn ($name, $id) => [
                 'id' => $id, 'name' => $name, 'url' => (string) $settings->get($id.'_url'),
                 'configured' => filled($settings->get($id.'_url')) && filled($settings->get($id.'_api_key')),
+                'eventsEnabled' => $id === 'tracearr' && $settings->get('tracearr_events_enabled') === '1',
                 'saveUrl' => route('filament.admin.studio.integrations.save', ['provider' => $id]),
             ])->values(),
             'discordUrl' => route('filament.admin.studio.discord'),
@@ -109,6 +112,7 @@ class StudioConnectionsController
         $data = $request->validate([
             'url' => ['nullable', 'url:http,https', 'max:255'], 'api_key' => ['nullable', 'string', 'max:500'],
             'test' => ['boolean'],
+            'events_enabled' => ['sometimes', 'boolean'],
         ]);
         $settings = app(SiteSettings::class);
         $url = (string) ($data['url'] ?? '');
@@ -136,6 +140,14 @@ class StudioConnectionsController
         }
 
         if (! $test) {
+            if ($provider === 'tracearr') {
+                if (array_key_exists('events_enabled', $data) || $url === '') {
+                    $settings->set(['tracearr_events_enabled' => $url !== '' && ! empty($data['events_enabled']) ? '1' : '0']);
+                }
+                foreach ([ActivityCollector::LIVE, TracearrEventHints::DIRTY, TracearrEventHints::STATUS, TracearrEventHints::LAST_SIGNAL, TracearrEventHints::RETRY, 'clubarr:tracearr:plays', 'clubarr:watch:year', 'clubarr:tracearr:now', 'clubarr:admin-live-playback', 'clubarr:admin-live-servers', 'clubarr:admin-live-last-success'] as $cacheKey) {
+                    Cache::forget($cacheKey);
+                }
+            }
             Audit::log('integration.updated', null, ['provider' => $provider, 'enabled' => $url !== '']);
         }
         Inertia::flash('notice', $test ? __('Connection works.') : __('Integration settings saved.'));
@@ -325,6 +337,8 @@ class StudioConnectionsController
             'server' => $server?->only(['name', 'url', 'public_url', 'type', 'is_enabled', 'capacity', 'monitoring_source', 'tracearr_server_id']),
             'saveUrl' => $server === null ? route('filament.admin.studio.servers.save') : route('filament.admin.studio.servers.update', $server),
             'serverId' => $server?->id,
+            'siloSessionControl' => $server?->setting('silo_session_control', false) === true,
+            'siloEventsEnabled' => $server?->setting('silo_events_enabled', false) === true,
             'tracearrOptionsUrl' => route('filament.admin.studio.servers.tracearr-options', $server === null ? [] : ['server' => $server->id]),
             'dashboardUrl' => $server === null ? null : route('filament.admin.studio.servers.dashboard', $server),
             'plexUrl' => route('filament.admin.studio.servers.plex'),
@@ -350,6 +364,8 @@ class StudioConnectionsController
             'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'is_enabled' => ['required', 'boolean'],
             'monitoring_source' => ['sometimes', 'required', Rule::in(MonitoringSource::MODES)],
+            'silo_session_control' => ['sometimes', 'boolean'],
+            'silo_events_enabled' => ['sometimes', 'boolean'],
             'tracearr_server_id' => ['nullable', 'uuid', Rule::unique('media_servers', 'tracearr_server_id')->ignore($server?->id)],
         ]);
         try {
@@ -396,6 +412,22 @@ class StudioConnectionsController
             unset($data['api_key']);
         }
 
+        $controlChanged = false;
+        foreach (['silo_session_control', 'silo_events_enabled'] as $setting) {
+            if (! array_key_exists($setting, $data)) {
+                continue;
+            }
+            if (($server->type ?? ServerType::tryFrom($data['type'] ?? '')) === ServerType::Silo) {
+                $value = (bool) $data[$setting];
+                if ($value !== ($server?->setting($setting, false) === true)) {
+                    $controlChanged = true;
+                    $settings = $data['settings'] ?? $server->settings ?? [];
+                    $settings[$setting] = $value;
+                    $data['settings'] = $settings;
+                }
+            }
+            unset($data[$setting]);
+        }
         $draft = $server !== null ? $server->replicate() : new MediaServer;
         $draft->fill($data);
         if ($changed || filled($key)) {
@@ -434,9 +466,12 @@ class StudioConnectionsController
             Inertia::flash('notice', __('Server saved.'));
         }
 
-        if ($monitoringChanged) {
+        if ($monitoringChanged || $controlChanged || $changed || filled($key)) {
             Cache::forget(ActivityCollector::LIVE);
             Cache::forget('clubarr:activity:backoff:'.($server ?? $draft)->id);
+            Cache::forget(SiloEventHints::statusKey(($server ?? $draft)->id));
+            Cache::forget(SiloEventHints::signalKey(($server ?? $draft)->id));
+            Cache::forget(SiloEventHints::retryKey(($server ?? $draft)->id));
         }
         AdminServerToolsController::clearSignIn($request);
 

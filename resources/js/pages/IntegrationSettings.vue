@@ -17,11 +17,12 @@ const pluginError = ref('');
 const serviceSelect = ref(null);
 const selection = ref(props.connections.some(connection => connection.id === props.selected) ? props.selected : props.connections[0].id);
 const connection = computed(() => props.connections.find(entry => entry.id === selection.value));
-const form = useForm({ url: '', api_key: '', test: false });
+const form = useForm({ url: '', api_key: '', test: false, events_enabled: false });
 
 function loadConnection() {
     form.url = connection.value.url;
     form.api_key = '';
+    form.events_enabled = !!connection.value.eventsEnabled;
     form.clearErrors();
 }
 watch(selection, loadConnection, { immediate: true });
@@ -85,6 +86,7 @@ function save(test) {
                 <label>Internal address<input v-model.trim="form.url" type="url" :disabled="form.processing"></label>
                 <label>API key<input v-model="form.api_key" type="password" maxlength="500" autocomplete="off" :disabled="form.processing"
                     :placeholder="connection.configured ? 'Leave empty to keep the current key' : undefined"></label>
+                <label v-if="selection === 'tracearr'" class="cx-hint"><span><input v-model="form.events_enabled" type="checkbox" :disabled="form.processing" style="width:auto"> Enable event-assisted monitoring (SSE)</span><small>Reads Tracearr events on the server and refreshes authoritative live data. Polling remains enabled.</small></label>
                 <p v-if="!form.url && connection.configured" class="muted">Saving with an empty address removes this connection.</p>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <div class="inline">

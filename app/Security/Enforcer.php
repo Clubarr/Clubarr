@@ -3,6 +3,7 @@
 namespace App\Security;
 
 use App\Analytics\ActivityCollector;
+use App\Analytics\VerifiedNativeSessions;
 use App\MediaServers\Contracts\ControlsSessions;
 use App\MediaServers\Contracts\MessagesSessions;
 use App\Models\AccessPolicy;
@@ -55,8 +56,22 @@ final class Enforcer
         $now ??= now();
         $this->engine->forget();
         $this->sanctions = [];
+        $snapshot = ActivityCollector::live();
+        $fresh = ActivityCollector::fresh($snapshot);
+        $eligible = MediaServer::query()->where('is_enabled', true)->where('monitoring_source', '!=', 'tracearr')->get()->filter(function (MediaServer $server) use ($snapshot, $fresh): bool {
+            if ($snapshot['at'] === null && $server->monitoring_since === null && $server->tracearr_server_id === null && $server->monitoring_source === 'auto') {
+                return true; // legacy installations before the first snapshot
+            }
+            $observation = ActivityCollector::observation($server, $snapshot, $fresh);
+
+            return $observation['state'] === 'ok' && $observation['source'] === 'native';
+        })->modelKeys();
         $live = PlaySession::query()->where('source', PlaySession::SOURCE_LIVE)->whereNull('ended_at')->whereNotNull('user_id')
-            ->where('last_seen_at', '>=', $now->copy()->subSeconds(ActivityCollector::interval() * 3))->get()->groupBy('user_id');
+            ->whereIn('media_server_id', $eligible)->where('last_seen_at', '>=', $now->copy()->subSeconds(ActivityCollector::interval() * 3))->get();
+        if ($snapshot['at'] !== null) {
+            $live = app(VerifiedNativeSessions::class)->filter($live, $snapshot);
+        }
+        $live = $live->groupBy('user_id');
         $users = User::query()->with('groups')->whereIn('id', $live->keys())->where('is_admin', false)->whereNull('disabled_at')->get();
         $events = 0;
         $actions = 0;

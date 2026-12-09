@@ -160,7 +160,7 @@ class IntegrationContractsTest extends TestCase
         $this->assertNotContains('create_users', IntegrationProvider::Plex->capabilities());
         $this->assertContains('claim_links', IntegrationProvider::Silo->capabilities());
         $this->assertContains('live_sessions', IntegrationProvider::Silo->capabilities());
-        $this->assertNotContains('terminate_sessions', IntegrationProvider::Silo->capabilities());
+        $this->assertContains('terminate_sessions', IntegrationProvider::Silo->capabilities()); // Runtime permission and opt-in are tested separately.
         $this->assertContains('watch_history', IntegrationProvider::Silo->capabilities());
         $this->assertContains('request_decisions', IntegrationProvider::Seerr->capabilities());
         $this->assertContains('download_queue', IntegrationProvider::Sonarr->capabilities());

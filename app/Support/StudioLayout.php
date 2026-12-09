@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Analytics\MemberLiveSessions;
 use App\Models\User;
 use App\Plugins\Sdk\Extensions;
 use App\Services\Branding;
@@ -72,7 +73,7 @@ final class StudioLayout
                 'adminStatistics' => AdminRole::can($user, Permission::STATISTICS) ? route('filament.admin.studio.statistics') : null,
                 'club' => route('filament.app.studio.club'),
                 'wishes' => Wishes::enabled() ? route('filament.app.studio.wishes') : null,
-                'devices' => app(Watching::class)->enabled() ? route('filament.app.studio.devices') : null,
+                'devices' => (app(Watching::class)->enabled() || (! $staff && app(MemberLiveSessions::class)->available($user))) ? route('filament.app.studio.devices') : null,
                 'inviteFriend' => MemberInvites::allowed($user) ? route('filament.app.studio.invite') : null,
                 'join' => route('filament.app.join'),
                 'stats' => route('filament.app.studio.stats'),

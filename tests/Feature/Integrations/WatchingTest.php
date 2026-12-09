@@ -144,6 +144,18 @@ class WatchingTest extends TestCase
             ->assertJsonPath('props.activity.watching.now.1.playback.hwEncode', null);
     }
 
+    public function test_explicit_monitoring_and_ambiguous_server_types_are_not_subject_to_legacy_name_based_controls(): void
+    {
+        $anna = $this->member('anna@example.com', 'anna', maxStreams: 1);
+        $server = $anna->serverAccounts()->sole()->mediaServer;
+        $server->update(['monitoring_source' => 'native']);
+        $this->streams([['id' => 's1', 'server_type' => 'jellyfin', 'username' => 'anna'], ['id' => 's2', 'server_type' => 'jellyfin', 'username' => 'anna']]);
+        $this->assertSame([], (new Watching)->streamsOf($anna));
+        $this->assertFalse((new Watching)->stop($anna, 's1'));
+        $this->assertSame(0, (new Watching)->enforceLimits());
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/terminate'));
+    }
+
     public function test_without_tracearr_nothing_is_asked(): void
     {
         app(SiteSettings::class)->set(['tracearr_url' => '']);
@@ -153,6 +165,6 @@ class WatchingTest extends TestCase
         $this->assertSame([], (new Watching)->streamsOf($anna));
         $this->assertSame(0, (new Watching)->enforceLimits());
         Http::assertNothingSent();
-        $this->actingAs($anna)->get('/my-devices')->assertForbidden();
+        $this->actingAs($anna)->get('/my-devices')->assertOk(); // Native observations do not require Tracearr.
     }
 }

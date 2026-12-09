@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add opt-in native Silo WebSocket refresh hints, a bounded read-only cross-source history review and verified native playback-observed workflow triggers.
+
+- Add opt-in Tracearr lifecycle SSE refresh hints, capability-checked native Silo termination, scheduled mapped history, stable native Silo history identity and source-change automation events.
+
+- Share native live observations with the member devices page, revalidate native stop ownership, show monitoring diagnostics, guard legacy controls and reconcile exact measured Silo history.
+
 - Discover and select Tracearr servers by provider, validate changed mappings, correlate finalized history using exact provider account IDs and avoid reimporting stable Tracearr chains with revised start times.
 
 - Add per-server native/Tracearr monitoring policy with explicit mapping, native-first fallback, source labels and finalized history source boundaries.

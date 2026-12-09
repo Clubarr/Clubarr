@@ -96,7 +96,7 @@ class SessionFactsTest extends TestCase
         $this->assertInstanceOf(ControlsSessions::class, $plex->driver());
         $this->assertNotInstanceOf(LimitsStreaming::class, $plex->driver());
         $silo = MediaServer::create(['type' => ServerType::Silo, 'name' => 'Silo', 'url' => 'http://silo.local', 'api_key' => 'k']);
-        $this->assertNotInstanceOf(ControlsSessions::class, $silo->driver());
+        $this->assertInstanceOf(ControlsSessions::class, $silo->driver()); // Runtime opt-in and capability are still required.
     }
 
     public function test_ips_and_old_devices_are_forgotten_after_their_retention(): void

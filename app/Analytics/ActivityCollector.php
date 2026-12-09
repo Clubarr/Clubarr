@@ -2,6 +2,7 @@
 
 namespace App\Analytics;
 
+use App\Enums\AccountStatus;
 use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Data\SessionData;
 use App\MediaServers\SessionsUnavailable;
@@ -10,7 +11,10 @@ use App\Models\MediaServer;
 use App\Models\MemberDevice;
 use App\Models\PlaySession;
 use App\Models\ServerAccount;
+use App\Models\User;
+use App\Models\Workflow;
 use App\Security\Geo;
+use App\Services\Audit;
 use App\Services\SiteSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -85,6 +89,8 @@ final class ActivityCollector
         $snapshot = ['at' => $now->toIso8601String(), 'servers' => [], 'sessions' => []];
         $previous = self::live();
         $monitoring = new MonitoringSource;
+        $emitPlays = Workflow::query()->where('enabled', true)->where('trigger_type', 'event')->where('trigger_key', 'monitoring.play_observed')->exists();
+        $newPlays = [];
         foreach (MediaServer::query()->where('is_enabled', true)->orderBy('name')->get() as $server) {
             $state = ['id' => $server->id, 'name' => $server->name, 'type' => $server->type->value];
             $driver = $server->driver();
@@ -132,7 +138,7 @@ final class ActivityCollector
                 continue;
             }
             $members = $this->members($server);
-            $this->record($server, $sessions, $members, $now);
+            $newPlays = [...$newPlays, ...$this->record($server, $sessions, $members, $now, $emitPlays)];
             $snapshot['servers'][$server->id] = $state + ['state' => 'ok', 'streams' => count($sessions), 'source' => 'native', 'fallback' => false];
             foreach ($sessions as $session) {
                 $snapshot['sessions'][] = ['serverId' => $server->id, 'server' => $server->name, 'serverType' => $server->type->value,
@@ -141,6 +147,25 @@ final class ActivityCollector
         }
         Cache::put(self::LIVE, $snapshot, now()->addMinutes(10));
         Cache::put('clubarr:activity:collected_at', $now->getTimestamp(), now()->addDay());
+        foreach ($snapshot['servers'] as $id => $state) {
+            $before = $previous['servers'][$id] ?? [];
+            if (($before['state'] ?? null) === 'ok' && $state['state'] === 'ok' && isset($before['source'], $state['source']) && $before['source'] !== $state['source']) {
+                $server = MediaServer::query()->find($id);
+                if ($server !== null) {
+                    Audit::log('monitoring.source_changed', $server, ['from' => $before['source'], 'to' => $state['source'], 'fallback' => ! empty($state['fallback'])]);
+                }
+            }
+        }
+
+        if ($newPlays !== []) {
+            $users = User::query()->whereIn('id', array_column($newPlays, 'user_id'))->where('is_admin', false)->get()->keyBy('id');
+            foreach ($newPlays as $play) {
+                $member = $users->get($play['user_id']);
+                if ($member !== null) {
+                    Audit::log('monitoring.play_observed', $member, ['server_id' => $play['server_id'], 'play_id' => $play['play_id'], 'source' => 'native']);
+                }
+            }
+        }
 
         return $snapshot;
     }
@@ -206,20 +231,34 @@ final class ActivityCollector
     /** @return array<string, int> remote user id => member id */
     private function members(MediaServer $server): array
     {
-        return ServerAccount::query()->where('media_server_id', $server->id)->whereNotNull('remote_id')->pluck('user_id', 'remote_id')->map(fn ($id) => (int) $id)->all();
+        $members = [];
+        foreach (ServerAccount::query()->where('media_server_id', $server->id)->whereNotNull('remote_id')->get(['user_id', 'remote_id', 'status'])->groupBy('remote_id') as $id => $accounts) {
+            $account = $accounts->first();
+            if ($accounts->count() === 1 && $account !== null && $account->status === AccountStatus::Active) {
+                $members[$id] = $account->user_id;
+            }
+        }
+
+        return $members;
     }
 
     /**
      * @param  list<SessionData>  $sessions
      * @param  array<string, int>  $members
+     * @return list<array{user_id: int, server_id: int, play_id: int}>
      */
-    private function record(MediaServer $server, array $sessions, array $members, Carbon $now): void
+    private function record(MediaServer $server, array $sessions, array $members, Carbon $now, bool $emitPlays): array
     {
-        DB::transaction(function () use ($server, $sessions, $members, $now) {
+        return DB::transaction(function () use ($server, $sessions, $members, $now, $emitPlays) {
+            $newPlays = [];
             $open = PlaySession::query()->where('media_server_id', $server->id)->where('source', PlaySession::SOURCE_LIVE)->whereNull('ended_at')->get()->keyBy('session_key');
+            $finalized = $server->type->value === 'silo' ? PlaySession::query()->where('media_server_id', $server->id)->where('source', 'history')->whereIn('session_key', array_map(fn (SessionData $s) => $s->key, $sessions))->pluck('session_key')->all() : [];
             $seen = [];
             foreach ($sessions as $session) {
                 $seen[$session->key] = true;
+                if (in_array($session->key, $finalized, true)) {
+                    continue; // An already-finalized exact Silo attempt is not a new play.
+                }
                 $fields = [
                     'remote_user' => $session->username === null ? null : mb_substr($session->username, 0, 120), 'title' => mb_substr($session->title ?: '?', 0, 250),
                     'show' => $session->show === null ? null : mb_substr($session->show, 0, 250), 'episode' => $session->episode === null ? null : mb_substr($session->episode, 0, 250),
@@ -239,8 +278,11 @@ final class ActivityCollector
                     $this->device($server, $fields, $row === null, $now);
                 }
                 if ($row === null) {
-                    PlaySession::query()->create($fields + ['media_server_id' => $server->id, 'source' => PlaySession::SOURCE_LIVE, 'session_key' => $session->key,
+                    $created = PlaySession::query()->create($fields + ['media_server_id' => $server->id, 'source' => PlaySession::SOURCE_LIVE, 'session_key' => $session->key,
                         'started_at' => $now, 'watched_ms' => 0, 'peak_bandwidth_kbps' => $session->bandwidthKbps ?? $session->bitrateKbps]);
+                    if ($emitPlays && $created->user_id !== null) {
+                        $newPlays[] = ['user_id' => $created->user_id, 'server_id' => $server->id, 'play_id' => $created->id];
+                    }
 
                     continue;
                 }
@@ -259,6 +301,8 @@ final class ActivityCollector
             ActivitySample::query()->create(['media_server_id' => $server->id, 'sampled_at' => $now, 'streams' => count($sessions),
                 'transcodes' => $count(SessionData::TRANSCODE), 'direct_streams' => $count(SessionData::DIRECT_STREAM), 'direct_plays' => $count(SessionData::DIRECT_PLAY),
                 'bandwidth_kbps' => array_sum(array_map(fn (SessionData $s) => (int) ($s->bandwidthKbps ?? $s->bitrateKbps), $sessions))]);
+
+            return $newPlays;
         });
     }
 }

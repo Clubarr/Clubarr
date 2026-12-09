@@ -208,6 +208,7 @@ class Tracearr implements WatchSource
     {
         $rows = [];
         $cursor = null;
+        $seen = [];
         do {
             $page = $this->http->json('GET', $path, array_filter($query + ['pageSize' => 100, 'cursor' => $cursor]));
             foreach ($page['data'] ?? [] as $row) {
@@ -216,8 +217,14 @@ class Tracearr implements WatchSource
                 }
             }
             $cursor = $page['meta']['nextCursor'] ?? null;
+            if ($cursor !== null && (! is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 500)) {
+                throw new MediaServerException('Tracearr returned invalid pagination.');
+            }
+            if ($cursor !== null) {
+                $seen[$cursor] = true;
+            }
         } while ($cursor !== null && count($rows) < $max);
 
-        return $rows;
+        return array_slice($rows, 0, $max);
     }
 }

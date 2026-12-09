@@ -66,6 +66,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::get('/invite', [MemberInvitationsController::class, 'show'])->name('studio.invite');
         Route::post('/invite', [MemberInvitationsController::class, 'store'])->middleware('throttle:5,1,studio-member-invite')->name('studio.invite.store');
         Route::get('/my-devices', [MemberDevicesController::class, 'show'])->name('studio.devices');
+        Route::get('/my-devices/live', [MemberDevicesController::class, 'live'])->middleware('throttle:30,1,member-live-devices')->name('studio.devices.live');
         Route::get('/my-security', [MemberSecurityController::class, 'show'])->name('studio.security');
         Route::post('/my-security/session', [MemberSecurityController::class, 'endSession'])->middleware('throttle:20,1,member-security')->name('studio.security.session');
         Route::post('/my-security/sign-out-others', [MemberSecurityController::class, 'signOutOthers'])->middleware('throttle:10,1,member-security')->name('studio.security.sign-out-others');

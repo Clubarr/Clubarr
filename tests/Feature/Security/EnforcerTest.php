@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Security;
 
+use App\Analytics\ActivityCollector;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Models\AccessPolicy;
@@ -19,6 +20,7 @@ use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -64,6 +66,26 @@ class EnforcerTest extends TestCase
     private function enforce(): array
     {
         return app(Enforcer::class)->run();
+    }
+
+    public function test_only_current_verified_native_sessions_can_trigger_a_policy(): void
+    {
+        $this->policy(['grace_minutes' => 0], ['mode' => 'enforce']);
+        $this->streams($this->anna);
+        $rows = PlaySession::query()->orderBy('id')->get();
+        $snapshot = ['at' => now()->toIso8601String(), 'servers' => [
+            $this->jf->id => ['state' => 'ok', 'source' => 'native', 'streams' => 1],
+        ], 'sessions' => [
+            ['serverId' => $this->jf->id, 'key' => $rows[0]->session_key, 'userId' => 'jf-Anna', 'memberId' => $this->anna->id],
+        ]];
+        Cache::put(ActivityCollector::LIVE, $snapshot, 600);
+        $this->assertSame(0, $this->enforce()['events']);
+        $snapshot['servers'][$this->jf->id]['streams'] = 2;
+        $snapshot['sessions'][] = ['serverId' => $this->jf->id, 'key' => $rows[1]->session_key, 'userId' => 'jf-Anna', 'memberId' => $this->anna->id];
+        Cache::put(ActivityCollector::LIVE, $snapshot, 600);
+        $this->assertSame(1, $this->enforce()['events']);
+        $this->anna->serverAccounts()->delete();
+        $this->assertSame(0, $this->enforce()['events']);
     }
 
     public function test_a_new_policy_only_watches_and_never_stops_anything(): void

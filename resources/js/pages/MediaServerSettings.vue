@@ -9,13 +9,14 @@ import { connectionError as validateConnection, initialProvider, policyError, pr
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, server: Object, types: Object,
-    saveUrl: String, serverId: Number, tracearrOptionsUrl: String, dashboardUrl: String, plexUrl: String, plexName: String, plexPending: Boolean, requestSetupUrl: String, toolsUrl: String, usersUrl: String, testUrl: String, removeUrl: String,
+    saveUrl: String, serverId: Number, siloSessionControl: Boolean, siloEventsEnabled: Boolean, tracearrOptionsUrl: String, dashboardUrl: String, plexUrl: String, plexName: String, plexPending: Boolean, requestSetupUrl: String, toolsUrl: String, usersUrl: String, testUrl: String, removeUrl: String,
 });
 const form = useForm({
     type: initialProvider(props.server, props.plexName, props.plexPending), name: props.server?.name ?? '', url: props.server?.url ?? '',
     public_url: props.server?.public_url ?? '', api_key: '', capacity: props.server?.capacity ?? null,
     is_enabled: props.server?.is_enabled ?? true,
     monitoring_source: props.server?.monitoring_source ?? 'auto', tracearr_server_id: props.server?.tracearr_server_id ?? '',
+    silo_session_control: props.siloSessionControl ?? false, silo_events_enabled: props.siloEventsEnabled ?? false,
 });
 
 const page = usePage();
@@ -366,6 +367,9 @@ function save() {
                                 <small>Confirm the matching server. A matching name is a suggestion, not proof of identity.</small>
                             </label>
                             <p class="cx-hint">Tracearr live observations are display-only. Finalized history is linked only by verified provider account IDs. Automatic controls still require native identity.</p>
+                            <label v-if="form.type === 'silo'" class="checkbox-label"><input v-model="form.silo_events_enabled" type="checkbox"> Enable native Silo event-assisted monitoring (WebSocket)</label>
+                            <label v-if="form.type === 'silo'" class="checkbox-label"><input v-model="form.silo_session_control" type="checkbox"> Enable native Silo session termination</label>
+                            <p v-if="form.type === 'silo' && form.silo_session_control" class="cx-hint">Requires Silo admin:sessions:control and admin:monitor:read. Clubarr verifies durable revocation, not immediate player dismissal.</p>
                         </fieldset>
                         <div v-if="!server" class="ms-review-box">
                             <h3>Connection review</h3>

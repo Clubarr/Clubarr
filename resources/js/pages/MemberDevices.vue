@@ -1,7 +1,7 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, MonitorPlay, MonitorSmartphone, Square } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxDialog from '../components/member/MxDialog.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
@@ -10,11 +10,39 @@ import MxSection from '../components/member/MxSection.vue';
 import MxStatus from '../components/member/MxStatus.vue';
 import { t, tc } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, streams: Array, devices: Array, maxStreams: Number, stopUrl: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, streams: Array, devices: Array, maxStreams: Number, stopUrl: String, liveUrl: String, partial: Boolean });
 const stopping = ref(false);
 const selected = ref(null);
 const form = useForm({ id: '' });
 const page = usePage();
+const currentStreams = ref(props.streams);
+const partialCoverage = ref(props.partial);
+let timer;
+let controller;
+let disposed = false;
+async function refresh() {
+    if (!props.liveUrl || disposed || document.hidden) return;
+    clearTimeout(timer);
+    controller?.abort();
+    const request = new AbortController();
+    controller = request;
+    const timeout = setTimeout(() => request.abort(), 15000);
+    try {
+        const response = await fetch(props.liveUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal });
+        if (!response.ok) throw new Error('Unavailable');
+        const result = await response.json();
+        if (result.streams !== null && !Array.isArray(result.streams)) throw new Error('Invalid snapshot');
+        if (!disposed && controller === request && !request.signal.aborted) { currentStreams.value = result.streams; partialCoverage.value = result.partial; }
+    } catch {
+        if (!disposed && controller === request) currentStreams.value = null;
+    } finally {
+        clearTimeout(timeout);
+        if (!disposed && controller === request && !document.hidden) timer = setTimeout(refresh, 30000);
+    }
+}
+function visibility() { if (document.hidden) { clearTimeout(timer); controller?.abort(); } else refresh(); }
+onMounted(() => { if (props.liveUrl) { timer = setTimeout(refresh, 30000); document.addEventListener('visibilitychange', visibility); } });
+onBeforeUnmount(() => { disposed = true; clearTimeout(timer); controller?.abort(); document.removeEventListener('visibilitychange', visibility); });
 
 function confirmStop(stream) {
     selected.value = stream;
@@ -24,7 +52,7 @@ function confirmStop(stream) {
 }
 
 function stop() {
-    form.post(props.stopUrl, { preserveScroll: true, onSuccess: () => { stopping.value = false; } });
+    form.post(props.stopUrl, { preserveScroll: true, onSuccess: () => { stopping.value = false; if (props.liveUrl) refresh(); else currentStreams.value = props.streams; } });
 }
 const plays = count => tc('{1} :count play|[2,*] :count plays', count);
 </script>
@@ -42,15 +70,16 @@ const plays = count => tc('{1} :count play|[2,*] :count plays', count);
 
         <div class="mx-split dev-split">
             <MxSection :title="t('Playing now')">
-                <ul v-if="streams?.length" class="mx-card mx-list">
-                    <li v-for="stream in streams" :key="stream.id">
+                <ul v-if="currentStreams?.length" class="mx-card mx-list">
+                    <li v-for="stream in currentStreams" :key="stream.id">
                         <MonitorPlay :size="20" class="dev-icon" aria-hidden="true" />
                         <div class="mx-list-main"><strong class="mx-truncate">{{ stream.title }}</strong><span class="mx-muted mx-small">{{ stream.details }}</span></div>
-                        <button v-if="stream.id" class="mx-btn mx-btn-small mx-btn-danger dev-stop" type="button" @click="confirmStop(stream)"><Square :size="15" aria-hidden="true" />{{ t('Stop') }}</button>
+                        <button v-if="stream.id && stream.canStop !== false" class="mx-btn mx-btn-small mx-btn-danger dev-stop" type="button" @click="confirmStop(stream)"><Square :size="15" aria-hidden="true" />{{ t('Stop') }}</button>
                     </li>
                 </ul>
-                <MxEmpty v-else-if="streams === null" :icon="MonitorPlay" :title="t('Current streams are unavailable. Try again shortly.')" />
+                <MxEmpty v-else-if="currentStreams === null" :icon="MonitorPlay" :title="t('Current streams are unavailable. Try again shortly.')" />
                 <MxEmpty v-else :icon="MonitorPlay" :title="t('Nothing is playing on your accounts right now.')" />
+                <p v-if="partialCoverage" class="mx-muted mx-small">{{ t('Some servers cannot verify your live streams.') }}</p>
                 <p v-if="maxStreams" class="mx-muted mx-small">{{ tc('{1} Your account allows :count stream at a time.|[2,*] Your account allows :count streams at a time.', maxStreams) }}</p>
             </MxSection>
 
