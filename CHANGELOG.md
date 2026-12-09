@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add native Silo v2 live playback observations to the existing session collector, with capability detection, strict pagination and history overlap protection. Older Silo servers retain history and account management.
+
 - Unify Club and Wishes into Community navigation with Activity, Wishes, Events and News tabs, existing movie-night RSVP and challenge progress, and optional administrator tab visibility.
 
 - Distinguish member request filters, fix discover poster grid flow and exclude exhausted invitation visits from stalled joins.

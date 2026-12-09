@@ -104,7 +104,7 @@ A selection of real interface screenshots from the project's development audits.
 | **Plex** | Plex account sharing and library access | Live activity; history via Tracearr or Tautulli |
 | **Jellyfin** | User creation, existing-user linking, library access and password management | Live sessions and playback history |
 | **Emby** | User creation, existing-user linking, library access and password management | Live sessions and playback history |
-| **Silo** | Provider-specific invitation links and account management | Playback history; live sessions are not supported by the Silo integration |
+| **Silo** | Provider-specific invitation links and account management | Native live sessions on compatible versions; playback history (including older servers) |
 
 Capabilities depend on the provider, account permissions and configuration. Plex sharing uses Plex's non-public sharing API and may need updates when Plex changes it.
 

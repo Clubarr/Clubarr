@@ -3,6 +3,7 @@
 namespace App\MediaServers\Drivers;
 
 use App\MediaServers\Contracts\MediaServerDriver;
+use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Contracts\ReadsWatchHistory;
 use App\MediaServers\Contracts\ShowsPosters;
 use App\MediaServers\Contracts\UsesClaimLinks;
@@ -11,8 +12,10 @@ use App\MediaServers\Data\LibraryData;
 use App\MediaServers\Data\RecentItem;
 use App\MediaServers\Data\RemoteUser;
 use App\MediaServers\Data\ServerInfo;
+use App\MediaServers\Data\SessionData;
 use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
+use App\MediaServers\SessionsUnavailable;
 use App\Models\MediaServer;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -22,7 +25,7 @@ use Throwable;
  * Account changes use Silo's edit guard (ETag + If-Match), and Silo
  * administrators are never changed.
  */
-class SiloDriver implements MediaServerDriver, ReadsWatchHistory, ShowsPosters, UsesClaimLinks
+class SiloDriver implements MediaServerDriver, ReadsSessions, ReadsWatchHistory, ShowsPosters, UsesClaimLinks
 {
     private ServerHttp $http;
 
@@ -39,6 +42,125 @@ class SiloDriver implements MediaServerDriver, ReadsWatchHistory, ShowsPosters, 
         $this->http->json('GET', '/api/v2/admin/invitations/capabilities');
 
         return new ServerInfo($this->server->name);
+    }
+
+    /** Native account-scoped playback observations, never a partial list. */
+    public function sessions(): array
+    {
+        try {
+            $capabilities = $this->http->json('GET', '/api/v2/admin/sessions/capabilities');
+            if (($capabilities['available'] ?? null) === false) {
+                throw new SessionsUnavailable('Silo does not currently offer live session observations.');
+            }
+            if (($capabilities['available'] ?? null) !== true) {
+                throw new MediaServerException('Silo did not return valid session capabilities.');
+            }
+            $rows = [];
+            $cursor = null;
+            $seen = [];
+            do {
+                $page = $this->http->json('GET', '/api/v2/admin/sessions', ['limit' => 200] + ($cursor !== null ? ['cursor' => $cursor] : []));
+                if (! is_array($page['items'] ?? null) || ! array_is_list($page['items']) || ! is_bool($page['page']['has_more'] ?? null)) {
+                    throw new MediaServerException('Silo returned an incomplete session list.');
+                }
+                foreach ($page['items'] as $row) {
+                    if (! is_array($row) || ! is_string($row['session_id'] ?? null) || $row['session_id'] === '' || ! is_bool($row['is_paused'] ?? null)) {
+                        throw new MediaServerException('Silo returned an invalid session.');
+                    }
+                    $session = $this->session($row);
+                    if (isset($rows[$session->key])) {
+                        throw new MediaServerException('Silo returned duplicate sessions.');
+                    }
+                    $rows[$session->key] = $session;
+                }
+                $cursor = $page['page']['has_more'] ? ($page['page']['next_cursor'] ?? null) : null;
+                if ($page['page']['has_more'] && (! is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 49 || count($rows) >= 10000)) {
+                    throw new MediaServerException('Silo did not return the complete session list.');
+                }
+                if ($cursor !== null) {
+                    $seen[$cursor] = true;
+                }
+            } while ($cursor !== null);
+
+            return array_values($rows);
+        } catch (MediaServerException $error) {
+            if (in_array($error->status, [404, 501], true)) {
+                throw new SessionsUnavailable('This Silo version does not expose live sessions.', $error->status);
+            }
+
+            throw $error;
+        }
+    }
+
+    public static function sessionKey(string $id): string
+    {
+        return 'silo:'.hash('sha256', $id);
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function session(array $row): SessionData
+    {
+        $text = static fn (mixed $value, int $max = 250): ?string => is_string($value) && trim($value) !== '' ? mb_substr(trim($value), 0, $max) : null;
+        $number = static fn (mixed $value): ?int => is_numeric($value) && is_finite((float) $value) && $value >= 0 && $value <= 2147483647 ? (int) round((float) $value) : null;
+        $ms = static fn (mixed $value): ?int => is_numeric($value) && is_finite((float) $value) && $value >= 0 && $value <= 2147483 ? (int) round((float) $value * 1000) : null;
+        $type = $text($row['media_type'] ?? null, 20);
+        $title = $text($row['media_title'] ?? null) ?? '?';
+        $show = $type === 'episode' ? $text($row['series_title'] ?? null) : null;
+        $season = $number($row['season_number'] ?? null);
+        $episode = $number($row['episode_number'] ?? null);
+        $decision = match ($row['effective_play_method'] ?? null) {
+            'direct' => SessionData::DIRECT_PLAY,
+            'remux', 'direct_stream' => SessionData::DIRECT_STREAM,
+            'transcode' => SessionData::TRANSCODE,
+            default => null,
+        };
+        $resolution = $text($row['target_resolution'] ?? null, 20);
+        $height = $resolution !== null && preg_match('/^(\\d{1,5})p$/D', $resolution, $match) ? (int) $match[1] : $number($row['source_video_height'] ?? null);
+        $accel = $text($row['transcode_hw_accel'] ?? null, 30);
+        $hardware = match ($accel) {
+            'vaapi', 'qsv', 'cuda', 'nvenc', 'videotoolbox', 'amf', 'd3d11va', 'vulkan' => true,
+            'none', 'software' => false,
+            default => null,
+        };
+        $ip = SessionData::cleanIp($row['client_ip'] ?? null);
+        $item = $text($row['media_item_id'] ?? null, 64);
+        $user = $row['user_id'] ?? null;
+
+        return new SessionData(
+            key: self::sessionKey($row['session_id']),
+            userId: is_string($user) && preg_match('/^[1-9][0-9]*$/D', $user) ? $user : null,
+            username: $text($row['username'] ?? null, 120),
+            title: $show ?? $title,
+            show: $show,
+            episode: $type === 'episode' ? ($season !== null && $episode !== null ? sprintf('S%02dE%02d · ', $season, $episode) : '').$title : null,
+            type: $type,
+            posterRef: $item !== null && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $item) ? $item : null,
+            positionMs: $ms($row['position_seconds'] ?? null),
+            durationMs: $ms($row['file_duration'] ?? null),
+            state: $row['is_paused'] ? 'paused' : 'playing',
+            client: $text($row['client_name'] ?? null, 80),
+            platform: $text($row['device_platform'] ?? null, 80),
+            videoCodec: $text($row['target_video_codec'] ?? $row['source_video_codec'] ?? null, 30),
+            audioCodec: $text($row['target_audio_codec'] ?? $row['source_audio_codec'] ?? null, 30),
+            height: $height === 0 ? null : $height,
+            bitrateKbps: $number($row['stream_bitrate_kbps'] ?? null),
+            decision: $decision,
+            hardware: $hardware,
+            ip: $ip,
+            deviceId: $text($row['device_id'] ?? null, 120),
+            local: match ($row['stream_location'] ?? null) {
+                'local' => true,
+                'remote' => false,
+                default => null,
+            },
+        );
+    }
+
+    public function sessionPoster(string $ref): ?array
+    {
+        $image = $this->poster($ref);
+
+        return $image === null ? null : [$image['type'], $image['body']];
     }
 
     public function libraries(): array
@@ -200,6 +322,7 @@ class SiloDriver implements MediaServerDriver, ReadsWatchHistory, ShowsPosters, 
             $episode = ($play['media_type'] ?? '') === 'episode';
             $plays[] = [
                 'started_at' => gmdate('Y-m-d\TH:i:s\Z', $started),
+                'session_id' => is_string($play['session_id'] ?? null) ? $play['session_id'] : null,
                 'duration_ms' => (int) round(1000 * max(0, $seconds)),
                 'media_type' => $episode ? 'episode' : (($play['media_type'] ?? '') === 'movie' ? 'movie' : 'other'),
                 'media_title' => (string) ($play['media_title'] ?? ''),

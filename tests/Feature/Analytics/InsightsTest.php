@@ -353,7 +353,7 @@ class InsightsTest extends TestCase
         $servers = collect($response->json('servers'))->keyBy('id');
         $this->assertSame('ok', $servers[$this->server->id]['state']);
         $this->assertSame(0, $servers[$this->server->id]['streams']);
-        $this->assertSame('unsupported', $servers[$silo->id]['state']);
+        $this->assertSame('unknown', $servers[$silo->id]['state']); // No live capability observation yet.
         $this->assertNull($servers[$silo->id]['streams']);
         $this->assertSame('disabled', $servers[$disabled->id]['state']);
         $this->assertNull($servers[$disabled->id]['streams']);

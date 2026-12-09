@@ -4,6 +4,7 @@ namespace App\Analytics;
 
 use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Data\SessionData;
+use App\MediaServers\SessionsUnavailable;
 use App\Models\ActivitySample;
 use App\Models\MediaServer;
 use App\Models\MemberDevice;
@@ -17,11 +18,11 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Asks every server that can tell (Jellyfin, Emby, Plex) what plays now,
+ * Asks every server that can tell (Jellyfin, Emby, Plex, supported Silo) what plays now,
  * once per interval: keeps the live picture in the cache (the Live page reads
  * only that, never the servers), one play_sessions row per playback and one
  * activity sample per server. A server that fails is left alone for a while,
- * longer after each failure. Silo has no sessions API: it is "unsupported".
+ * longer after each failure. Optional APIs may report "unsupported" at runtime.
  */
 final class ActivityCollector
 {
@@ -68,6 +69,7 @@ final class ActivityCollector
             ! $server->type->can(ReadsSessions::class) => 'unsupported',
             $snapshot['at'] === null => 'unknown',
             ! $fresh => 'stale',
+            ($sample['state'] ?? null) === 'unsupported' => 'unsupported',
             ($sample['state'] ?? null) === 'failed' => 'failed',
             ($sample['state'] ?? null) === 'ok' && is_int($sample['streams'] ?? null) && $sample['streams'] >= 0 => 'ok',
             default => 'unknown',
@@ -91,7 +93,7 @@ final class ActivityCollector
             }
             $backoff = Cache::get('clubarr:activity:backoff:'.$server->id);
             if (is_array($backoff) && $backoff['until'] > $now->getTimestamp()) {
-                $snapshot['servers'][$server->id] = $state + ['state' => 'failed', 'error' => $backoff['error'], 'failures' => $backoff['failures'], 'retryAt' => Carbon::createFromTimestamp($backoff['until'])->toIso8601String()];
+                $snapshot['servers'][$server->id] = $state + ['state' => $backoff['state'] ?? 'failed', 'error' => $backoff['error'], 'failures' => $backoff['failures'], 'retryAt' => Carbon::createFromTimestamp($backoff['until'])->toIso8601String()];
                 $snapshot['sessions'] = [...$snapshot['sessions'], ...$this->stale($previous, $server->id)];
 
                 continue;
@@ -103,8 +105,9 @@ final class ActivityCollector
                 $failures = (int) (is_array($backoff) ? $backoff['failures'] : 0) + 1;
                 $wait = min(self::MAX_BACKOFF, self::interval() * 2 ** ($failures - 1));
                 $error = mb_substr($e->getMessage(), 0, 200);
-                Cache::put('clubarr:activity:backoff:'.$server->id, ['failures' => $failures, 'until' => $now->getTimestamp() + $wait, 'error' => $error], now()->addDay());
-                $snapshot['servers'][$server->id] = $state + ['state' => 'failed', 'error' => $error, 'failures' => $failures];
+                $status = $e instanceof SessionsUnavailable ? 'unsupported' : 'failed';
+                Cache::put('clubarr:activity:backoff:'.$server->id, ['state' => $status, 'failures' => $failures, 'until' => $now->getTimestamp() + $wait, 'error' => $error], now()->addDay());
+                $snapshot['servers'][$server->id] = $state + ['state' => $status, 'error' => $error, 'failures' => $failures];
                 $snapshot['sessions'] = [...$snapshot['sessions'], ...$this->stale($previous, $server->id)];
 
                 continue;
