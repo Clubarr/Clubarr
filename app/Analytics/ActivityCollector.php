@@ -2,6 +2,7 @@
 
 namespace App\Analytics;
 
+use App\Enums\AccountStatus;
 use App\MediaServers\Contracts\ReadsSessions;
 use App\MediaServers\Data\SessionData;
 use App\MediaServers\SessionsUnavailable;
@@ -216,7 +217,15 @@ final class ActivityCollector
     /** @return array<string, int> remote user id => member id */
     private function members(MediaServer $server): array
     {
-        return ServerAccount::query()->where('media_server_id', $server->id)->whereNotNull('remote_id')->pluck('user_id', 'remote_id')->map(fn ($id) => (int) $id)->all();
+        $members = [];
+        foreach (ServerAccount::query()->where('media_server_id', $server->id)->whereNotNull('remote_id')->get(['user_id', 'remote_id', 'status'])->groupBy('remote_id') as $id => $accounts) {
+            $account = $accounts->first();
+            if ($accounts->count() === 1 && $account !== null && $account->status === AccountStatus::Active) {
+                $members[$id] = $account->user_id;
+            }
+        }
+
+        return $members;
     }
 
     /**

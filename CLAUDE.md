@@ -17,6 +17,8 @@
 
 ## Shared development handoff
 
+- CI #1088: Larastan passed, PHP 8.3/8.4 each failed only the old IntegrationContractsTest expectation that Silo cannot terminate sessions (856 passed on PHP 8.4). Updated static adapter expectation; runtime opt-in, capability, and receipt tests remain. Additional security follow-up filters persisted open plays against exact current native snapshot/session/account, excluding absent and removed/ambiguous/inactive identities; collector also requires a unique active account. Pre-first-snapshot legacy path is unchanged. Regression for missing/removed account sessions added. Exact CI pending; no merge or release yet.
+
 - PR #106 follow-up: opt-in Tracearr v2 SSE lifecycle hints (45s CLI window, no replay, 30s scheduler with shared collection lock); integration settings and event diagnostics. Silo native terminate requires per-server opt-in, command-capabilities durable flag and verified receipt; no claim client instantly stopped. Hourly explicitly mapped Tracearr history, stable native Silo history keys (legacy key guard), disabled/foreign mapping guard, bounded Tracearr pagination, verified monitoring.source_changed server event for workflows. No new dependencies/migration. Native Silo WS, cross-provider exact chain equivalence, full legacy security migration and live/browser/load tests remain outstanding. CI pending. See docs/plans/integration-engine-v3.md.
 
 - CI #1080: fixed Pint fully qualified imports, Larastan legacyTypes return annotation, and missing first admin fixture in UnifiedMemberSessionsTest (setup redirect). Exact retest pending.
