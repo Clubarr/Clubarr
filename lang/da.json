@@ -2756,5 +2756,19 @@
     "The server could not check the backup. Check the container log.": "Serveren kunne ikke kontrollere backupfilen. Se containerens log.",
     "The backup could not be validated.": "Backupfilen kunne ikke valideres.",
     "The server returned an unexpected response. Reload the page and try again.": "Serveren returnerede et uventet svar. Genindlæs siden, og prøv igen.",
-    "That did not work. Try again.": "Det lykkedes ikke. Prøv igen."
+    "That did not work. Try again.": "Det lykkedes ikke. Prøv igen.",
+    "Not enabled for this account": "Ikke aktiveret for denne konto",
+    "Membership is inactive": "Medlemskabet er inaktivt",
+    "Waiting for active media access": "Afventer aktiv medieadgang",
+    "No request destination available": "Ingen tilgængelig anmodningsdestination",
+    "No requests remaining": "Ingen anmodninger tilbage",
+    "Waiting for the member to finish setup": "Afventer at medlemmet færdiggør opsætningen",
+    "Media access disabled": "Medieadgang deaktiveret",
+    "Media server disabled": "Medieserver deaktiveret",
+    "Shared weekly quota": "Fælles ugentlig kvote",
+    "Unlimited": "Ubegrænset",
+    "Remaining": "Tilbage",
+    "Active media access": "Aktiv medieadgang",
+    "Seerr handles requests for the club and checks your linked account when you submit one.": "Seerr håndterer klubbens anmodninger og kontrollerer din tilknyttede konto, når du sender en anmodning.",
+    "Request settings": "Anmodningsindstillinger"
 }
