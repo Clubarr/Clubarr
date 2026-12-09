@@ -15,6 +15,7 @@ use App\Services\ServerSync;
 use App\Services\SiteSettings;
 use App\Services\UpdateCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -164,6 +165,32 @@ class AlertsAndUpdatesTest extends TestCase
 
         app(SiteSettings::class)->set(['update_check' => '0', 'internal_latest_version' => '']);
         $this->assertNull(app(UpdateCheck::class)->run());
+    }
+
+    public function test_a_stable_installation_is_never_offered_a_prerelease(): void
+    {
+        config(['clubarr.version' => '1.0.0']);
+        Http::fake(['api.github.com/*' => Http::response([
+            ['tag_name' => 'v1.1.0-beta.1', 'draft' => false, 'prerelease' => true],
+            ['tag_name' => 'v1.1.0-rc.1', 'draft' => false, 'prerelease' => false], // a prerelease version even if not flagged
+            ['tag_name' => 'v1.0.1', 'html_url' => 'https://github.com/Clubarr/Clubarr/releases/tag/v1.0.1', 'draft' => false, 'prerelease' => false],
+        ])]);
+        $this->assertSame('1.0.1', app(UpdateCheck::class)->run()['version']);
+
+        app(SiteSettings::class)->set(['internal_latest_version' => '']);
+        Http::swap(new Factory); // a fresh fake: earlier stubs would still answer
+        Http::fake(['api.github.com/*' => Http::response([['tag_name' => 'v1.1.0-beta.1', 'draft' => false, 'prerelease' => true]])]);
+        $this->assertNull(app(UpdateCheck::class)->run());
+    }
+
+    public function test_a_prerelease_installation_sees_newer_prereleases_and_stable(): void
+    {
+        config(['clubarr.version' => '1.0.0-rc.1']);
+        Http::fake(['api.github.com/*' => Http::response([
+            ['tag_name' => 'v1.0.0-rc.2', 'draft' => false, 'prerelease' => true],
+            ['tag_name' => 'v1.0.0', 'draft' => false, 'prerelease' => false],
+        ])]);
+        $this->assertSame('1.0.0', app(UpdateCheck::class)->run()['version']);
     }
 
     public function test_a_redirect_from_github_is_not_taken_as_no_new_version(): void
