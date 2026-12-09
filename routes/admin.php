@@ -41,8 +41,10 @@ use App\Http\Controllers\AdminUnmanagedUsersController;
 use App\Http\Controllers\AdminWebhooksController;
 use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
+use App\Http\Controllers\CommerceSettingsController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\ReauthenticateController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StudioConnectionsController;
 use App\Http\Controllers\StudioController;
@@ -50,6 +52,7 @@ use App\Http\Middleware\ApplySiteLocale;
 use App\Http\Middleware\AuthorizeAdminRoute;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireAdminTwoFactor;
+use App\Http\Middleware\RequireRecentAuthentication;
 use App\Services\AlertChannels;
 use Illuminate\Support\Facades\Route;
 
@@ -359,6 +362,9 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/backups', [AdminSettingsController::class, 'backupNow'])->middleware('throttle:3,1,admin-backup')->name('studio.backup.create');
             Route::post('/backups/download', [AdminSettingsController::class, 'downloadBackup'])->middleware('throttle:3,1,admin-backup-download')->name('studio.backup.download');
             Route::post('/backups/restore', [AdminSettingsController::class, 'restoreBackup'])->middleware('throttle:3,1,admin-backup-restore')->name('studio.backup.restore');
+            Route::post('/reauthenticate', ReauthenticateController::class)->middleware('throttle:10,1,admin-reauthenticate')->name('studio.reauthenticate');
+            Route::get('/commerce/settings', [CommerceSettingsController::class, 'show'])->name('studio.commerce.settings');
+            Route::post('/commerce/settings', [CommerceSettingsController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.save');
             Route::get('/mail', [AdminMailController::class, 'show'])->name('studio.mail');
             Route::post('/mail', [AdminMailController::class, 'save'])->middleware('throttle:10,1,admin-mail')->name('studio.mail.save');
             Route::get('/mail-texts', [AdminMailController::class, 'texts'])->name('studio.mail-texts');

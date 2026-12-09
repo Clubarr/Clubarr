@@ -1,0 +1,121 @@
+<?php
+
+namespace Tests\Feature\Commerce;
+
+use App\Commerce\CommerceMode;
+use App\Models\AuditLog;
+use App\Models\StaffRole;
+use App\Models\User;
+use App\Services\SiteSettings;
+use App\Support\AdminNavigation;
+use App\Support\AdminRole;
+use App\Support\Permission;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PragmaRX\Google2FA\Google2FA;
+use Tests\TestCase;
+
+class CommerceSettingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $this->admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
+        $this->admin->is_admin = true;
+        $this->admin->save();
+    }
+
+    public function test_commerce_is_off_by_default_and_no_storefront_exists(): void
+    {
+        $this->assertSame(CommerceMode::OFF, app(CommerceMode::class)->mode());
+        $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
+    }
+
+    public function test_full_admin_sees_the_settings_link_and_page(): void
+    {
+        $this->assertArrayHasKey('commerce-settings', AdminNavigation::links($this->admin));
+        $this->actingAs($this->admin)->get('/admin/commerce/settings')->assertOk()
+            ->assertInertia(fn ($page) => $page->component('CommerceSettings')->where('mode', CommerceMode::OFF));
+    }
+
+    public function test_commerce_permissions_are_full_admin_only_by_default(): void
+    {
+        foreach (array_keys(AdminRole::builtIn()) as $role) {
+            $this->assertEmpty(array_filter(AdminRole::permissionsOf($role), fn ($p) => str_starts_with($p, 'commerce.')), $role);
+        }
+        $this->assertContains(Permission::COMMERCE_GATEWAYS, Permission::all());
+        $staff = User::factory()->create(['is_admin' => true, 'admin_role' => AdminRole::OPERATOR]);
+        $this->assertArrayNotHasKey('commerce-settings', AdminNavigation::links($staff));
+        $this->actingAs($staff)->get('/admin/commerce/settings')->assertForbidden();
+    }
+
+    public function test_a_custom_role_can_be_given_the_gateway_permission(): void
+    {
+        StaffRole::query()->forceCreate(['key' => 'shop', 'name' => 'Shop', 'permissions' => [Permission::COMMERCE_GATEWAYS]]);
+        $staff = User::factory()->create(['is_admin' => true, 'admin_role' => 'shop']);
+        $this->actingAs($staff)->get('/admin/commerce/settings')->assertOk();
+    }
+
+    public function test_enabling_needs_recent_reauthentication_enforced_by_the_server(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])
+            ->assertStatus(423)->assertJson(['reauthenticate' => true]);
+        $this->assertSame(CommerceMode::OFF, app(CommerceMode::class)->mode());
+
+        $this->post('/admin/reauthenticate', ['password' => 'wrong'])->assertSessionHasErrors('password');
+        $this->post('/admin/reauthenticate', ['password' => 'Admin-pass-1234'])->assertSessionHasNoErrors();
+
+        $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK', 'commerce_storefront_open' => true])
+            ->assertRedirect('/admin/commerce/settings')->assertSessionHasNoErrors();
+        $this->assertSame(CommerceMode::ACTIVE, app(CommerceMode::class)->mode());
+        $this->assertTrue(app(CommerceMode::class)->purchasesAllowed());
+        $this->assertTrue(AuditLog::query()->where('action', 'commerce.settings.changed')->exists());
+    }
+
+    public function test_an_account_with_two_factor_must_use_the_code_not_the_password(): void
+    {
+        $this->admin->forceFill(['app_authentication_secret' => app(Google2FA::class)->generateSecretKey()])->save();
+        $this->actingAs($this->admin)->post('/admin/reauthenticate', ['password' => 'Admin-pass-1234'])->assertSessionHasErrors('code');
+        $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])->assertStatus(423);
+    }
+
+    public function test_reauthentication_expires_after_ten_minutes(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/reauthenticate', ['password' => 'Admin-pass-1234']);
+        $this->travel(11)->minutes();
+        $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])->assertStatus(423);
+    }
+
+    public function test_a_closed_storefront_keeps_commerce_active_but_blocks_purchases(): void
+    {
+        $this->actingAs($this->admin)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
+            ->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'EUR', 'commerce_storefront_open' => false])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(CommerceMode::STOREFRONT_CLOSED, app(CommerceMode::class)->mode());
+        $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
+    }
+
+    public function test_enabling_requires_a_supported_shop_currency(): void
+    {
+        $this->actingAs($this->admin)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
+            ->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'XYZ'])
+            ->assertSessionHasErrors('commerce_currency');
+        $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => ''])
+            ->assertSessionHasErrors('commerce_currency');
+        $this->assertSame(CommerceMode::OFF, app(CommerceMode::class)->mode());
+    }
+
+    public function test_disabling_returns_to_disabled_mode_when_nothing_is_outstanding(): void
+    {
+        app(SiteSettings::class)->set(['commerce_enabled' => '1', 'commerce_currency' => 'DKK', 'commerce_storefront_open' => '1']);
+        $this->actingAs($this->admin)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
+            ->post('/admin/commerce/settings', ['commerce_enabled' => false, 'commerce_currency' => 'DKK'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(CommerceMode::DISABLED, app(CommerceMode::class)->mode());
+        $this->assertSame([], app(CommerceMode::class)->obligations());
+    }
+}

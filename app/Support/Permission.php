@@ -65,6 +65,29 @@ final class Permission
 
     public const PLUGINS = 'plugins.manage';
 
+    /** Commerce (architecture §7.3). Full admins only by default; never part of a built-in role. */
+    public const COMMERCE_VIEW = 'commerce.view';
+
+    public const COMMERCE_REPORTS = 'commerce.reports';
+
+    public const COMMERCE_SENSITIVE = 'commerce.sensitive_data';
+
+    public const COMMERCE_EXPORT = 'commerce.export';
+
+    public const COMMERCE_LEGAL_HOLD = 'commerce.legal_hold';
+
+    public const COMMERCE_CATALOGUE = 'commerce.catalogue';
+
+    public const COMMERCE_SUBSCRIPTIONS = 'commerce.subscriptions';
+
+    public const COMMERCE_REFUNDS = 'commerce.refunds';
+
+    public const COMMERCE_MANUAL_PAYMENTS = 'commerce.manual_payments';
+
+    public const COMMERCE_CAPACITY = 'commerce.capacity';
+
+    public const COMMERCE_GATEWAYS = 'commerce.gateways';
+
     /**
      * Every permission, by group, with what it allows (shown when a role is edited).
      *
@@ -107,6 +130,19 @@ final class Permission
                 self::MAIL => __('Mail settings, mail texts, the mail log and newsletters'),
                 self::WEBSITE => __('Front page, pages, pictures and appearance'),
                 self::ADMINS => __('Give other staff a role (never more than one\'s own)'),
+            ],
+            __('Commerce') => [
+                self::COMMERCE_VIEW => __('See commerce overview, orders, subscriptions and documents (personal data masked)'),
+                self::COMMERCE_REPORTS => __('Financial reports (totals only)'),
+                self::COMMERCE_SENSITIVE => __('See unmasked billing details (every view is audited)'),
+                self::COMMERCE_EXPORT => __('Export financial data'),
+                self::COMMERCE_LEGAL_HOLD => __('Place or release legal holds'),
+                self::COMMERCE_CATALOGUE => __('Products, prices, promotions and the storefront'),
+                self::COMMERCE_SUBSCRIPTIONS => __('Change and cancel subscriptions'),
+                self::COMMERCE_REFUNDS => __('Refunds, credit notes and disputes'),
+                self::COMMERCE_MANUAL_PAYMENTS => __('Record manual payments'),
+                self::COMMERCE_CAPACITY => __('Capacity limits'),
+                self::COMMERCE_GATEWAYS => __('Payment gateways, currency, tax, seller details and turning Commerce on or off'),
             ],
         ];
     }
