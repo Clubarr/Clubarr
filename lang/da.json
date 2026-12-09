@@ -2746,5 +2746,6 @@
     "Awaiting first backup": "Afventer første backup",
     "The first scheduled backup is not overdue.": "Den første planlagte backup er endnu ikke forsinket.",
     "Check the configured backup schedule and backup folder.": "Kontrollér backupplanen og backupmappen.",
-    "Checks, syncs, reminders and backups only run with the scheduler.": "Kontroller, synkronisering, påmindelser og backups kræver planlæggeren."
+    "Checks, syncs, reminders and backups only run with the scheduler.": "Kontroller, synkronisering, påmindelser og backups kræver planlæggeren.",
+    "No backup yet": "Ingen backup endnu"
 }
