@@ -23,12 +23,14 @@ final class ReauthenticateController
         abort_if(RateLimiter::tooManyAttempts($key, 5), 429);
         RateLimiter::hit($key, 60);
 
-        $ok = $user->app_authentication_secret !== null && ($data['code'] ?? '') !== ''
-            ? $twoFactor->verify($user->app_authentication_secret, $data['code'])
+        // The factor follows the account's enrolment: with 2FA only the code counts, never the password alone.
+        $twoFactorUser = $user->app_authentication_secret !== null;
+        $ok = $twoFactorUser
+            ? ($data['code'] ?? '') !== '' && $twoFactor->verify($user->app_authentication_secret, $data['code'])
             : ($data['password'] ?? '') !== '' && Hash::check($data['password'], $user->password);
         if (! $ok) {
             Audit::log('security.reauthentication_failed');
-            throw ValidationException::withMessages([($data['code'] ?? '') !== '' ? 'code' : 'password' => __('That was not accepted.')]);
+            throw ValidationException::withMessages([$twoFactorUser ? 'code' : 'password' => __('That was not accepted.')]);
         }
         RateLimiter::clear($key);
         $request->session()->put(RequireRecentAuthentication::SESSION_KEY, now()->getTimestamp());

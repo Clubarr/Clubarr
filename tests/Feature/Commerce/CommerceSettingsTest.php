@@ -11,6 +11,7 @@ use App\Support\AdminNavigation;
 use App\Support\AdminRole;
 use App\Support\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class CommerceSettingsTest extends TestCase
@@ -73,6 +74,13 @@ class CommerceSettingsTest extends TestCase
         $this->assertSame(CommerceMode::ACTIVE, app(CommerceMode::class)->mode());
         $this->assertTrue(app(CommerceMode::class)->purchasesAllowed());
         $this->assertTrue(AuditLog::query()->where('action', 'commerce.settings.changed')->exists());
+    }
+
+    public function test_an_account_with_two_factor_must_use_the_code_not_the_password(): void
+    {
+        $this->admin->forceFill(['app_authentication_secret' => app(Google2FA::class)->generateSecretKey()])->save();
+        $this->actingAs($this->admin)->post('/admin/reauthenticate', ['password' => 'Admin-pass-1234'])->assertSessionHasErrors('code');
+        $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])->assertStatus(423);
     }
 
     public function test_reauthentication_expires_after_ten_minutes(): void
