@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.
+
 ## 1.0.0
 
 Clubarr 1.0, the first stable release. New installations start fresh with `ghcr.io/clubarr/clubarr:latest`. It contains everything in 1.0.0-rc.1 and the betas before it, and:
