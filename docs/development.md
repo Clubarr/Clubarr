@@ -15,6 +15,8 @@ vendor/bin/phpstan        # static analysis (Larastan)
 
 ## Release versions
 
+The owner has approved the target Stable/Beta/Dev separation in [Release & Development Infrastructure V1](plans/release-development-infrastructure.md), to be implemented and verified before 1.0 Stable. Until the new workflows and protections are actually deployed, the existing release process below still applies. Do not assume the planned channels exist yet.
+
 Publish a new pre-release tag from the current verified main commit (not an
 old feature branch). The Docker workflow passes the tag through VERSION; the
 image writes its normalized semantic version to /app/.build-version, and

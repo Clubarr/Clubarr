@@ -1,5 +1,11 @@
 # Clubarr: notes for working on this repository
 
+## Approved release and development direction (not yet implemented)
+
+- Owner approved Stable/Beta/Dev separation before 1.0: see docs/plans/release-development-infrastructure.md. Target `main` is protected stable/hotfix only; `develop` integrates tested feature branches; `release/<major>.<minor>` stabilizes the next release. Feature work must not be merged into stable main once the transition is active. Until infrastructure is ready, retain existing owner-approved CI/merge/release rules and use isolated branches for experiments.
+- Build distinct `stable`/`latest`, `beta` (beta/RC), and `dev` channels with immutable version/build references, exact commit and verified AMD64/ARM64 images. Never publish prereleases into stable aliases. Stable promotion requires exact green CI, production readiness evidence and owner approval; no automatic stable promotion. Propagate stable fixes to active development/release branches.
+- Production and development Unraid containers must have independent databases, appdata, encryption keys, credentials, ports and domains. Dev/test integrations use isolated test accounts, sandbox payment credentials, and safe defaults for outbound mail, webhooks, jobs and destructive actions. Never point dev at production data or live payments. Commerce 1.1 implementation belongs on feature branches targeting develop after transition, not main. Documentation-only preparation can remain isolated. Branches/protections/workflows have not been changed by this note.
+
 - Read docs/development.md (structure and rules) and docs/security.md before
   changing anything that touches sign-in, invitations or media servers.
 - Before a commit: `php artisan test` and `vendor/bin/pint --test` pass.

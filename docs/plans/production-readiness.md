@@ -10,6 +10,7 @@ Target the next combined beta after PRs #98–100. Preparation, not stable certi
 - Document consistent stopped backups, pinned-image rollback, external DB recovery, and RC release gates.
 
 ## Release gate (record evidence)
+- [ ] Before 1.0 Stable, implement and verify [Release & Development Infrastructure V1](release-development-infrastructure.md): protected stable branch, isolated develop/release branches, channel-safe image publishing and update selection, separate Unraid test installation. This is an additional owner-approved gate; no existing gate removed.
 - [ ] Six PR CI jobs successful on exact head; owner-approved merge.
 - [ ] Exact target main commit has successful Tests workflow; record SHA and CI links.
 - [ ] Release notes match merged changes; owner-approved release tag from tested commit.

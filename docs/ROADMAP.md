@@ -221,6 +221,10 @@ One consistent way to talk to the outside world.
 
 [Plan and verification](plans/integration-control-center-v3.md): configured connections by default, unused provider catalogue, direct scoped test/remove, shared Arr cards, periodic service probes, strict Arr identity and status refresh. Integration Engine hardening PR #107 merged at c27fe69 after CI #1104 6/6. New follow-up CI and practical verification pending.
 
+## Release & Development Infrastructure V1 — required before 1.0 Stable
+
+[Approved direction and implementation plan](plans/release-development-infrastructure.md). Protect `main` for stable releases and hotfixes, integrate feature branches into permanent `develop`, stabilize on `release/<major>.<minor>`, and promote verified release candidates through owner-approved PRs. Separate stable/latest, beta/RC and dev Docker aliases, immutable version/build references, channel-aware updates, and independent Unraid production and development data. Planned only; actual branch protections, workflows, tags and update behavior still require implementation and verification. Commerce 1.1 development must remain separate from 1.0 production.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.
