@@ -248,7 +248,12 @@ Read the [development guide](docs/development.md) before contributing, and use [
 
 ## Support & contributing
 
-Report bugs and feature requests through [GitHub Issues](https://github.com/Clubarr/Clubarr/issues). Include your Clubarr version, affected provider and relevant steps to reproduce. Remove API keys, passwords and private member data from logs and screenshots.
+GitHub is Clubarr's only official support platform.
+
+- **Bugs and feature requests:** [GitHub Issues](https://github.com/Clubarr/Clubarr/issues/new/choose). The forms ask for your Clubarr version, installation, database and affected provider.
+- **Questions and setup help:** [GitHub Discussions](https://github.com/Clubarr/Clubarr/discussions).
+
+Remove API keys, passwords and private member data from logs and screenshots.
 
 For vulnerabilities, follow the private reporting process in [SECURITY.md](SECURITY.md).
 
