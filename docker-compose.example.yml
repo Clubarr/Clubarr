@@ -2,7 +2,7 @@
 # The setup token is in the log: docker compose logs clubarr
 services:
   clubarr:
-    image: ghcr.io/lolles1911/clubarr-next:beta
+    image: ghcr.io/clubarr/clubarr:beta
     container_name: clubarr-next
     restart: unless-stopped
     # Time to finish requests and the current job on stop (Docker's default is 10 s).
