@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Commerce;
 
-use App\Models\AuditLog;
 use App\Models\SitePage;
 use App\Models\StaffRole;
 use App\Models\User;
