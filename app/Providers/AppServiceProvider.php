@@ -4,7 +4,10 @@ namespace App\Providers;
 
 use App\Automation\Catalogue;
 use App\Automation\Registry;
+use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
+use App\Commerce\Orders\Order;
 use App\Commerce\Support\Outbox;
 use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
@@ -53,6 +56,18 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Gateway payment webhooks settle the order from a fresh provider fetch (revision 4 §6.2).
+        $settleFromWebhook = function (WebhookEvent $event): void {
+            $ref = $event->payload['data']['ref'] ?? null;
+            $order = is_string($ref) ? Order::query()->where('checkout_ref', $ref)->where('gateway_account_id', $event->gateway_account_id)->first() : null;
+            if ($order !== null) {
+                app(SettleCheckout::class)->settle($order);
+            }
+        };
+        foreach (['payment.succeeded', 'payment.failed', 'payment.canceled'] as $type) {
+            app(WebhookHandlers::class)->register($type, $settleFromWebhook);
+        }
+
         // /up (the container's health check) fails when the database can't be read, not only when PHP runs.
         Event::listen(DiagnosingHealth::class, fn () => DB::select('select 1'));
         // Heartbeats for system health: each queue worker on every loop, the scheduler when a task starts.
