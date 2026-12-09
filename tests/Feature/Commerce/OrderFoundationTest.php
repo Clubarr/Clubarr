@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Commerce;
 
-use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
 use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\GatewayAccount;
