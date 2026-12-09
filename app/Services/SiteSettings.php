@@ -26,6 +26,9 @@ class SiteSettings
         'commerce_enabled' => '',
         'commerce_storefront_open' => '0',
         'commerce_currency' => '',
+        'commerce_legal_terms_page' => '',
+        'commerce_legal_refund_page' => '',
+        'commerce_legal_privacy_page' => '',
         // Accent colour (#rrggbb; empty = violet).
         'brand_color' => '',
         'locale' => 'en',
