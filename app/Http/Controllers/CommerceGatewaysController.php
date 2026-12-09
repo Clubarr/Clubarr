@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Gateways\GatewayRegistry;
+use App\Services\Audit;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+/** Commerce → Settings → Gateways (commerce.gateways; changes need reauthentication, §7.3). */
+final class CommerceGatewaysController
+{
+    public function __construct(private readonly GatewayRegistry $registry) {}
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'gateway' => ['required', Rule::in($this->registry->available()),
+                // One account per gateway and environment; the test gateway is always sandbox.
+                Rule::unique('commerce_gateway_accounts', 'gateway')->where('environment', 'sandbox')],
+            'label' => ['required', 'string', 'max:100'],
+        ], ['gateway.in' => __('That gateway is not available here.'), 'gateway.unique' => __('That gateway already has a sandbox account.')]);
+
+        $gateway = $this->registry->get($data['gateway']);
+        $account = DB::transaction(function () use ($data, $gateway, $request): GatewayAccount {
+            $account = GatewayAccount::query()->create([
+                'gateway' => $data['gateway'], 'environment' => 'sandbox', 'label' => $data['label'], 'enabled' => true,
+                'credentials' => [], 'webhook_secret' => Str::random(48), 'created_by' => $request->user()->id,
+            ]);
+            foreach ($gateway->documentedCurrencies() as $currency) {
+                $account->currencies()->create($currency + ['source' => 'documentation']);
+            }
+
+            return $account;
+        });
+        Audit::log('commerce.gateway.added', $account, ['gateway' => $account->gateway, 'environment' => $account->environment]);
+
+        return back()->with('status', __('Gateway added.'));
+    }
+
+    public function test(GatewayAccount $account): RedirectResponse
+    {
+        $result = $this->registry->get($account->gateway)->testConnection($account);
+        $account->forceFill(['last_test_at' => now(), 'last_test_ok' => $result->ok, 'merchant_ref' => $result->merchantRef ?? $account->merchant_ref])->save();
+        Audit::log('commerce.gateway.tested', $account, ['ok' => $result->ok]);
+
+        return back()->with($result->ok ? 'status' : 'problem', $result->message);
+    }
+
+    public function enabled(Request $request, GatewayAccount $account): RedirectResponse
+    {
+        $account->forceFill(['enabled' => (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled']])->save();
+        Audit::log('commerce.gateway.'.($account->enabled ? 'enabled' : 'disabled'), $account);
+
+        return back()->with('status', $account->enabled ? __('Gateway enabled.') : __('Gateway disabled.'));
+    }
+}

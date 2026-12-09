@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Commerce\Catalogue\Catalogue;
 use App\Commerce\CommerceMode;
+use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Support\Currencies;
 use App\Http\Middleware\RequireRecentAuthentication;
 use App\Services\Audit;
@@ -29,6 +31,13 @@ final class CommerceSettingsController
             ],
             'currencies' => Currencies::codes(),
             'currencyLocked' => $catalogue->currencyLocked(),
+            'gateways' => GatewayAccount::query()->orderBy('gateway')->get()->map(fn (GatewayAccount $a) => [
+                'id' => $a->public_id, 'gateway' => $a->gateway, 'environment' => $a->environment, 'label' => $a->label, 'enabled' => $a->enabled,
+                'webhookUrl' => url("/api/commerce/webhooks/{$a->gateway}/{$a->public_id}"), 'merchantRef' => $a->merchant_ref,
+                'lastTestAt' => $a->last_test_at?->toIso8601String(), 'lastTestOk' => $a->last_test_ok,
+                'currencies' => $a->currencies()->orderBy('currency')->pluck('currency'),
+            ]),
+            'availableGateways' => app(GatewayRegistry::class)->available(),
             'reauthenticated' => RequireRecentAuthentication::fresh($request),
             'saveUrl' => route('filament.admin.studio.commerce.settings.save'),
             'reauthUrl' => route('filament.admin.studio.reauthenticate'),
