@@ -110,7 +110,8 @@ test('my requests list everything with counts, and an empty filter says so', asy
     const all = await render(MyRequests, { history });
     assert.match(all, /<h2 id="history-heading" tabindex="-1"[^>]*>My requests/);
     assert.equal((all.match(/<h3[ >]/g) ?? []).length, 6);
-    assert.match(all, /aria-pressed="true"[^>]*>\s*All <span class="count"[^>]*>6<\/span>/);
+    assert.match(all, /aria-pressed="true"[^>]*>\s*All types <span class="count"[^>]*>6<\/span>/);
+    assert.match(all, /aria-pressed="true"[^>]*>\s*All statuses <span class="count"[^>]*>6<\/span>/);
     assert.match(all, /Films <span class="count"[^>]*>4<\/span>/);
     assert.match(all, /Series <span class="count"[^>]*>2<\/span>/);
     const series = await render(MyRequests, { history, initialType: 'tv' });

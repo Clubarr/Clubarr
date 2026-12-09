@@ -3,6 +3,9 @@ import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Film, Megaphone, MessageSquare, PenLine, Star, Users, Wrench } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import CommunityTabs from '../components/member/CommunityTabs.vue';
+import CommunityEvents from '../components/member/CommunityEvents.vue';
+import { communityEntries } from '../support/communityV2.js';
 import MxDialog from '../components/member/MxDialog.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import MxNotice from '../components/member/MxNotice.vue';
@@ -13,7 +16,8 @@ import { focusFragment } from '../support/focusFragment.js';
 import { t } from '../support/i18n.js';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, entries: Array, canWrite: Boolean,
-    postsEnabled: Boolean, adminLinks: Array, emojis: Array, storeUrl: String, posters: Array });
+    postsEnabled: Boolean, adminLinks: Array, emojis: Array, storeUrl: String, posters: Array, communityTab: { type: String, default: 'activity' }, communityEvents: Object });
+const visibleEntries = computed(() => communityEntries(props.entries, props.communityTab));
 const page = usePage();
 const writing = ref(false);
 const confirming = ref(false);
@@ -44,37 +48,39 @@ function runAction() {
     });
 }
 function interact(url, data) {
-    router.post(url, data, { preserveScroll: true, onStart: () => { interaction.processing = true; }, onFinish: () => { interaction.processing = false; } });
+    if (interaction.processing) return;
+    router.post(url, { ...data, community_tab: props.communityTab }, { preserveScroll: true, onStart: () => { interaction.processing = true; }, onFinish: () => { interaction.processing = false; } });
 }
 </script>
 
 <template>
-    <AppShell :title="t('Club')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+    <AppShell :title="t('Community')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="mx-head">
             <div class="mx-head-text">
-                <h1>{{ t('Club') }}</h1>
+                <h1>{{ t('Community') }}</h1>
                 <p>{{ t('Talk with other members and follow announcements, movie nights and wishes.') }}</p>
             </div>
             <div class="mx-head-actions">
-                <Link v-if="urls.wishes" class="mx-btn" :href="urls.wishes">{{ t('Browse wishes') }}</Link>
-                <button v-if="canWrite" type="button" class="mx-btn mx-btn-primary" @click="write()"><PenLine :size="18" aria-hidden="true" />{{ t('Write a post') }}</button>
+                <button v-if="canWrite && communityTab === 'activity'" type="button" class="mx-btn mx-btn-primary" @click="write()"><PenLine :size="18" aria-hidden="true" />{{ t('Write a post') }}</button>
             </div>
         </header>
 
+        <CommunityTabs :urls="urls" :portal="site?.portal" :active="communityTab" />
         <MxNotice v-if="page.flash.notice" tone="ok" :title="page.flash.notice" role="status" />
 
-        <MxSection v-if="posters.length" id="club-library" :title="t('New on your servers')" tabindex="-1">
+        <CommunityEvents v-if="communityTab === 'events' && communityEvents" :data="communityEvents" />
+        <MxSection v-if="communityTab === 'activity' && posters.length" id="club-library" :title="t('New on your servers')" tabindex="-1">
             <TitleRail :items="fresh" :label="t('New on your servers')" />
         </MxSection>
 
-        <div class="mx-split">
-            <MxSection :title="t('Club activity')">
-                <MxEmpty v-if="!entries.length" :icon="MessageSquare" :title="canWrite ? t('Start the conversation with a post.') : t('No club activity yet.')"
-                    :body="t('Posts, announcements and movie nights show up here.')">
-                    <button v-if="canWrite" type="button" class="mx-btn mx-btn-primary" @click="write()">{{ t('Write a post') }}</button>
+        <div v-if="communityTab !== 'events'" class="mx-split">
+            <MxSection :title="communityTab === 'news' ? t('News from the club') : t('Club activity')">
+                <MxEmpty v-if="!visibleEntries.length" :icon="MessageSquare" :title="communityTab === 'news' ? t('No news yet.') : canWrite ? t('Start the conversation with a post.') : t('No club activity yet.')"
+                    :body="communityTab === 'activity' ? t('Posts, announcements and movie nights show up here.') : undefined">
+                    <button v-if="canWrite && communityTab === 'activity'" type="button" class="mx-btn mx-btn-primary" @click="write()">{{ t('Write a post') }}</button>
                 </MxEmpty>
                 <div v-else class="club-feed">
-                    <article v-for="entry in entries" :id="entry.anchor" :key="entry.key" class="mx-card club-entry">
+                    <article v-for="entry in visibleEntries" :id="entry.anchor" :key="entry.key" class="mx-card club-entry">
                         <div class="club-head">
                             <div v-if="entry.poster" class="club-poster"><MxPoster :src="entry.poster" :title="entry.title ?? entry.author ?? ''" :width="52" /></div>
                             <span v-else class="club-icon"><component :is="activityIcons[entry.kind] ?? MessageSquare" :size="20" aria-hidden="true" /></span>
@@ -113,7 +119,7 @@ function interact(url, data) {
             </MxSection>
 
             <aside class="club-side" :aria-label="t('About the club')">
-                <section class="mx-card mx-card-flat">
+                <section v-if="communityTab === 'activity'" class="mx-card mx-card-flat">
                     <h2>{{ t('Say something') }}</h2>
                     <p v-if="canWrite" class="mx-muted mx-small">{{ t('Share a thought or ask the others what to watch next.') }}</p>
                     <p v-else class="mx-muted mx-small">{{ postsEnabled ? t('An active membership is required to post or comment.') : t('Posts and comments are disabled in Club settings.') }}</p>

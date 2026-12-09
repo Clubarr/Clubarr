@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import CommunityTabs from '../../resources/js/components/member/CommunityTabs.vue';
 import MemberHome from '../../resources/js/pages/MemberHome.vue';
 import MemberLayout from '../../resources/js/components/member/MemberLayout.vue';
 import MxEmpty from '../../resources/js/components/member/MxEmpty.vue';
@@ -149,19 +150,31 @@ test('the member home offers playback shortcuts for all three watchable servers'
     }
 });
 
-test('library, wishes and statistics are in navigation rather than the profile menu', async () => {
+test('library, community and statistics are in navigation rather than the profile menu', async () => {
     const links = { ...urls, wishes: '/wishes' };
     const html = await render(MemberLayout, { title: 'Library', site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls: links, current: 'find', badges: {} });
     const mainNav = html.match(/<nav class="mx-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
     const secondary = html.match(/<nav class="mx-secondary-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
     const menu = html.match(/id="mx-account-menu"[\s\S]*?<\/form>/)[0];
-    for (const href of ['/find', '/wishes', '/my-stats']) {
+    for (const href of ['/find', '/my-stats']) {
         assert.ok(mainNav.includes('href="' + href + '"'));
         assert.ok(secondary.includes('href="' + href + '"'));
         assert.ok(!menu.includes('href="' + href + '"'));
     }
+    for (const nav of [mainNav, secondary, menu]) {
+        assert.ok(!nav.includes('href="/wishes"'));
+    }
+    assert.ok(mainNav.includes('href="/club"'));
+    assert.match(mainNav, /Community/);
     assert.deepEqual(currentLinks(html), ['/find', '/find']);
     assert.ok(menu.includes('href="/profile#settings"'));
+    const wishesPage = await render(MemberLayout, { title: 'Community', site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls: links, current: 'wishes', badges: {} });
+    assert.ok(currentLinks(wishesPage).length > 0);
+    assert.ok(currentLinks(wishesPage).every(href => href === '/club'));
+    const tabs = await render(CommunityTabs, { urls: links, active: 'wishes' });
+    assert.match(tabs, /href="\/wishes"/);
+    assert.deepEqual(currentLinks(tabs), ['/wishes']);
+    assert.doesNotMatch(await render(CommunityTabs, { urls: links, active: 'activity', portal: { communityWishes: false } }), /href="\/wishes"/);
 });
 
 test('disabled features do not add navigation links', async () => {

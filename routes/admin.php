@@ -37,6 +37,7 @@ use App\Http\Controllers\AdminStatisticsController;
 use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminSystemHealthController;
 use App\Http\Controllers\AdminTicketController;
+use App\Http\Controllers\AdminUnmanagedUsersController;
 use App\Http\Controllers\AdminWebhooksController;
 use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
@@ -247,6 +248,10 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/users/{member}', [AdminMemberController::class, 'legacy'])->whereNumber('member')->name('studio.members.legacy');
             Route::get('/users/{member}/edit', [AdminMemberController::class, 'legacy'])->whereNumber('member')->name('studio.members.legacy-edit');
             Route::get('/media-servers', [StudioController::class, 'servers'])->name('studio.servers');
+            Route::get('/media-servers/unmanaged', [AdminUnmanagedUsersController::class, 'index'])->name('studio.servers.unmanaged');
+            Route::get('/media-servers/{server}/unmanaged', [AdminUnmanagedUsersController::class, 'scan'])->middleware('throttle:10,1,admin-unmanaged-scan')->name('studio.servers.unmanaged.scan');
+            Route::get('/media-servers/{server}/unmanaged-members', [AdminUnmanagedUsersController::class, 'members'])->middleware('throttle:30,1,admin-unmanaged-members')->name('studio.servers.unmanaged.members');
+            Route::post('/media-servers/{server}/unmanaged', [AdminUnmanagedUsersController::class, 'action'])->middleware('throttle:10,1,admin-unmanaged-action')->name('studio.servers.unmanaged.action');
             Route::redirect('/media-servers/manage', '/admin/media-servers');
             Route::redirect('/media-servers/create', '/admin/media-servers/new');
             Route::redirect('/media-servers/{server}/edit', '/admin/media-servers/{server}/connection');

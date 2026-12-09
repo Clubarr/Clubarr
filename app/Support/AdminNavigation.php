@@ -8,9 +8,9 @@ use App\Models\User;
 /** Built-in navigation identifiers, using the same permission map as the routes. */
 final class AdminNavigation
 {
-    public const GROUPS = ['people', 'media', 'insights', 'community', 'mail', 'website', 'system', 'from-plugins'];
+    public const GROUPS = ['people', 'media', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
 
-    private const DEFAULT_CLOSED = ['community', 'insights'];
+    private const DEFAULT_CLOSED = self::GROUPS;
 
     private const ROUTES = [
         'overview' => 'overview',
@@ -26,6 +26,7 @@ final class AdminNavigation
         'wizard-bundles' => 'bundles',
         'roles' => 'roles',
         'servers' => 'servers',
+        'unmanaged-users' => 'servers.unmanaged',
         'integrations' => 'integrations',
         'discord' => 'discord',
         'request-settings' => 'requests.settings',

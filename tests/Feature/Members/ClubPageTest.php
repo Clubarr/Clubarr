@@ -46,6 +46,26 @@ class ClubPageTest extends TestCase
         $this->actingAs($user)->flushSession();
     }
 
+    public function test_community_tabs_preserve_old_routes_and_scope_events(): void
+    {
+        $other = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Private', 'url' => 'http://other.local', 'api_key' => 'k']);
+        $night = MovieNight::create(['title' => 'Club movie', 'starts_at' => now()->addDay(), 'media_server_id' => MediaServer::where('name', 'Home')->sole()->id]);
+        MovieNight::create(['title' => 'Other server movie', 'starts_at' => now()->addDay(), 'media_server_id' => $other->id]);
+        $this->as($this->members[0]);
+        $this->studio('/club?tab=events', 'MemberClub')
+            ->assertJsonPath('props.communityTab', 'events')
+            ->assertJsonCount(1, 'props.communityEvents.events')
+            ->assertJsonPath('props.communityEvents.events.0.id', $night->id)
+            ->assertDontSee('Other server movie');
+        $this->post('/my-access/events/'.$night->id, ['coming' => true, 'community' => true])->assertRedirect('/club?tab=events');
+        $this->studio('/club?tab=events', 'MemberClub')->assertJsonPath('props.communityEvents.events.0.coming', true);
+        $this->studio('/wishes', 'MemberWishes')->assertJsonPath('props.site.portal.communityWishes', true);
+        app(SiteSettings::class)->set(['portal_community_events' => '0', 'portal_community_wishes' => '0', 'portal_community_news' => '0']);
+        $this->studio('/club?tab=events', 'MemberClub')->assertJsonPath('props.communityTab', 'activity')->assertJsonPath('props.communityEvents', null);
+        $this->studio('/club?tab=news', 'MemberClub')->assertJsonPath('props.communityTab', 'activity');
+        $this->studio('/wishes', 'MemberWishes')->assertJsonPath('props.site.portal.communityWishes', false);
+    }
+
     public function test_club_explains_when_posts_are_disabled_and_exposes_admin_actions(): void
     {
         app(SiteSettings::class)->set(['club_posts' => '0']);

@@ -14,10 +14,6 @@ final class MemberHighlights
 
     public function for(User $member, bool $hasAccounts): array
     {
-        $going = $member->movieNights()->pluck('movie_nights.id')->all();
-        $challenges = Challenge::running();
-        $plays = $challenges->isNotEmpty() ? $this->fetch(fn () => $this->history->yearPlays($member)) ?? [] : [];
-
         return [
             'activity' => array_map(fn (array $item) => [
                 'text' => $item['text'], 'url' => $item['url'], 'when' => $item['when']?->diffForHumans(short: true),
@@ -25,6 +21,17 @@ final class MemberHighlights
             'rows' => $hasAccounts ? $this->posterRows($member) : [],
             'stats' => $hasAccounts ? $this->fetch(fn () => $this->history->stats($member)) : null,
             'requests' => $member->seerr_access ? $member->mediaRequests()->latest()->limit(4)->get(['id', 'title', 'created_at']) : [],
+        ] + $this->eventsFor($member);
+    }
+
+    /** Event data without loading personal recommendations or statistics. */
+    public function eventsFor(User $member): array
+    {
+        $going = $member->movieNights()->pluck('movie_nights.id')->all();
+        $challenges = Challenge::running();
+        $plays = $challenges->isNotEmpty() ? $this->fetch(fn () => $this->history->yearPlays($member)) ?? [] : [];
+
+        return [
             'events' => MovieNight::upcomingFor($member)->map(fn (MovieNight $night) => [
                 'id' => $night->id, 'title' => $night->title, 'date' => $night->starts_at->translatedFormat('l j F, H:i'),
                 'server' => $night->mediaServer?->name, 'note' => $night->note, 'coming' => in_array($night->id, $going, true),

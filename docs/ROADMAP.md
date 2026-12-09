@@ -201,6 +201,14 @@ One consistent way to talk to the outside world.
 
 [Release and recovery checklist](plans/production-readiness.md). Missing-key startup guard, upgrade/restart key preservation and recovery smoke, ARM64 runtime checks and published manifest verification, safe rollback. Native ARM64, Unraid, restore, live provider, browser and load verification remain RC1 gates.
 
+## Beta 48 — live feedback and navigation
+
+[Feedback fixes](plans/beta48-feedback.md): distinct filters, mobile grid, stalled invitation logic, unmanaged users review/import/link/ignore, compact admin navigation. Exact CI and practical verification pending.
+
+## Community V2 — beta 48
+
+[Plan and verification](plans/community-v2.md): shared member navigation and route tabs, real events/challenges and RSVP, bounded news, optional tab visibility. Existing permissions and deep links preserved.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.

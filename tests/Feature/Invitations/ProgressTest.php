@@ -182,6 +182,24 @@ class ProgressTest extends TestCase
         $this->assertSame(AccountStatus::Pending, ServerAccount::sole()->status);
     }
 
+    public function test_consumed_invitation_does_not_count_anonymous_visits_but_keeps_pending_activation(): void
+    {
+        [$invitation] = $this->invitation();
+        $invitation->forceFill(['max_uses' => 1, 'uses' => 1])->save();
+        $member = User::factory()->create();
+        $account = ServerAccount::create(['user_id' => $member->id, 'media_server_id' => $this->jellyfin->id, 'invitation_id' => $invitation->id, 'status' => AccountStatus::Active]);
+        Progress::create(['invitation_id' => $invitation->id, 'opened_at' => now()->subDays(4)]);
+        $joined = Progress::create(['invitation_id' => $invitation->id, 'user_id' => $member->id, 'opened_at' => now()->subDays(3), 'account_at' => now()->subDays(3)]);
+
+        $progress = app(InvitationProgress::class);
+        $this->assertCount(0, $progress->stuck($invitation));
+        $this->assertFalse($progress->stalledInvitationIds()->where('invitation_id', $invitation->id)->exists());
+        $account->update(['status' => AccountStatus::Pending]);
+        $this->assertSame([$joined->id], $progress->stuck($invitation)->pluck('id')->all());
+        $this->jellyfin->update(['is_enabled' => false]);
+        $this->assertCount(0, $progress->stuck($invitation));
+    }
+
     public function test_stuck_people_show_under_needs_you_and_can_be_reminded_and_checked(): void
     {
         Notification::fake();

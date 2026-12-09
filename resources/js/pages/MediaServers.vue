@@ -36,6 +36,7 @@ function refresh() { router.reload({ only: ['records', 'totals', 'collectedAt'],
         <div class="cx-auto ms-overview">
             <PageHeader eyebrow="Server management" title="Media servers" description="Monitor server connections, account capacity and available playback activity from one place.">
                 <button type="button" class="cx-btn" :disabled="busy" @click="refresh"><RefreshCw :size="16" aria-hidden="true" /> Refresh overview</button>
+                <Link v-if="urls.unmanagedUsers" :href="urls.unmanagedUsers" class="cx-btn"><Users :size="16" aria-hidden="true" /> Unmanaged users</Link>
                 <Link :href="createUrl" class="cx-btn is-primary"><Plus :size="17" aria-hidden="true" /> Add server</Link>
             </PageHeader>
             <p v-if="page.flash.notice" role="status" class="cx-notice">{{ page.flash.notice }}</p>

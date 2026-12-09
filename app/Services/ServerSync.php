@@ -256,8 +256,7 @@ class ServerSync
 
         $linked = $server->accounts()->whereNotNull('remote_id')->pluck('remote_id')
             ->concat(ExtraUser::where('media_server_id', $server->id)->pluck('remote_id'))->map(fn ($id) => (string) $id)->all();
-        $unlinked = $remote->reject(fn ($u) => $u->isAdmin || $u->id === '' || in_array($u->id, $linked, true))->count();
-        MediaServer::whereKey($server->id)->update(['settings' => json_encode(array_merge($server->fresh()->settings ?? [], ['unlinked' => $unlinked]))]);
+        $unlinked = UnmanagedUsers::observe($server, $remote->reject(fn ($u) => $u->isAdmin || $u->id === '' || in_array($u->id, $linked, true))->values()->all());
 
         Cache::forget('clubarr:remote-users:'.$server->id);
         if ($pendingFailures > 0) {

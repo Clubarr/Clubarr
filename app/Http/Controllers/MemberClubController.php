@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Models\Wish;
 use App\Services\ActivityFeed;
 use App\Services\Club;
+use App\Services\MemberHighlights;
 use App\Services\NewOnServers;
+use App\Services\SiteSettings;
 use App\Services\Wishes;
 use App\Support\AdminRole;
 use App\Support\Permission;
@@ -24,6 +26,11 @@ final class MemberClubController
     {
         /** @var User $viewer */
         $viewer = $request->user();
+        $tab = match ($request->query('tab')) {
+            'events' => app(SiteSettings::class)->get('portal_community_events') !== '0' ? 'events' : 'activity',
+            'news' => app(SiteSettings::class)->get('portal_community_news') !== '0' ? 'news' : 'activity',
+            default => 'activity',
+        };
         $items = $feed->for($viewer, 20);
         $posters = $viewer->hasActiveAccess() ? collect($new->forMember($viewer))
             ->unique(fn (array $title) => mb_strtolower($title['title']).'|'.$title['year'])->take(6)->values()->all() : [];
@@ -66,6 +73,8 @@ final class MemberClubController
 
         return Inertia::render('MemberClub', StudioLayout::for($viewer, 'club') + [
             'entries' => $entries, 'canWrite' => Club::canWrite($viewer),
+            'communityTab' => $tab,
+            'communityEvents' => $tab === 'events' ? app(MemberHighlights::class)->eventsFor($viewer) : null,
             'posters' => array_map(fn (array $item) => $item + [
                 'image' => route('filament.app.server-poster', $item['key']),
                 'find' => route('filament.app.studio.find', ['q' => $item['title']]),
@@ -140,7 +149,7 @@ final class MemberClubController
         abort_unless($visible, 404);
         $club->react($viewer, $type, $subject, $data['emoji']);
 
-        return $this->back();
+        return $request->input('community_tab') === 'news' ? to_route('filament.app.studio.club', ['tab' => 'news']) : $this->back();
     }
 
     public function vote(Request $request, Wish $wish, Wishes $wishes): RedirectResponse

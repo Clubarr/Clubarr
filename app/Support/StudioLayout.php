@@ -19,7 +19,8 @@ final class StudioLayout
 
         return [
             'site' => ['name' => (string) app(SiteSettings::class)->get('site_name'), 'logo' => Branding::logoUrl(), 'version' => config('clubarr.version'),
-                'portal' => ['discovery' => app(SiteSettings::class)->get('portal_home_discovery') !== '0', 'statistics' => app(SiteSettings::class)->get('portal_statistics') !== '0', 'library' => app(SiteSettings::class)->get('portal_library_link') !== '0']],
+                'portal' => ['discovery' => app(SiteSettings::class)->get('portal_home_discovery') !== '0', 'statistics' => app(SiteSettings::class)->get('portal_statistics') !== '0', 'library' => app(SiteSettings::class)->get('portal_library_link') !== '0',
+                    'communityWishes' => app(SiteSettings::class)->get('portal_community_wishes') !== '0', 'communityEvents' => app(SiteSettings::class)->get('portal_community_events') !== '0', 'communityNews' => app(SiteSettings::class)->get('portal_community_news') !== '0']],
             'viewer' => ['name' => $user->name, 'admin' => (bool) $user->is_admin, 'role' => $staff ? AdminRole::label($user) : null,
                 'permissions' => $staff ? AdminRole::permissions($user) : [], 'full' => $staff && AdminRole::full($user)],
             'current' => $page,
@@ -41,6 +42,7 @@ final class StudioLayout
                 'adminApplications' => AdminRole::can($user, Permission::ADMISSIONS) ? route('filament.admin.studio.applications') : null,
                 'adminWaitlist' => $user->is_admin ? route('filament.admin.studio.waitlist') : null,
                 'servers' => AdminRole::can($user, Permission::SERVERS) ? route('filament.admin.studio.servers') : null,
+                'unmanagedUsers' => AdminRole::can($user, Permission::SERVERS) ? route('filament.admin.studio.servers.unmanaged') : null,
                 'integrations' => AdminRole::can($user, Permission::INTEGRATIONS) ? route('filament.admin.studio.integrations') : null,
                 'audit' => AdminRole::can($user, Permission::AUDIT) ? route('filament.admin.studio.audit') : null,
                 'requestSettings' => AdminRole::can($user, Permission::INTEGRATIONS) ? route('filament.admin.studio.requests.settings') : null,

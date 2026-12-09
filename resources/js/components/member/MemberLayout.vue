@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Settings, ShieldCheck, Star, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
+import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Settings, ShieldCheck, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
@@ -10,20 +10,19 @@ const props = defineProps({ title: { type: String, required: true }, site: Objec
 const page = usePage();
 
 // Where each page belongs in the navigation.
-const SECTION = { home: 'home', requests: 'discover', find: 'library', access: 'access', devices: 'access', invite: 'access', club: 'club', wishes: 'wishes', help: 'help', stats: 'stats', account: 'account', 'my-security': 'account' };
+const SECTION = { home: 'home', requests: 'discover', find: 'library', access: 'access', devices: 'access', invite: 'access', club: 'club', wishes: 'club', help: 'help', stats: 'stats', account: 'account', 'my-security': 'account' };
 const active = computed(() => SECTION[props.current] ?? props.current);
 
 const primaryNav = computed(() => [
     { key: 'home', label: t('Home'), icon: House, url: props.urls.home },
     { key: 'discover', label: t('Discover'), icon: Compass, url: props.urls.requests, badge: 'requests' },
     { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access, badge: 'access' },
-    { key: 'club', label: t('Club'), icon: Users, url: props.urls.club, badge: 'club' },
+    { key: 'club', label: t('Community'), icon: Users, url: props.urls.club, badge: 'club' },
     { key: 'help', label: t('Help'), icon: CircleHelp, url: props.badges?.helpLink ?? props.urls.help, badge: 'help' },
 ].filter(item => item.url));
 
 const secondaryNav = computed(() => [
     { key: 'library', label: t('Library'), icon: Search, url: portalVisible(props.site?.portal, 'library') ? props.urls.find : null },
-    { key: 'wishes', label: t('Wishes'), icon: Star, url: props.urls.wishes },
     { key: 'stats', label: t('Statistics'), icon: BarChart3, url: portalVisible(props.site?.portal, 'statistics') ? props.urls.stats : null },
 ].filter(item => item.url));
 const nav = computed(() => [

@@ -6,7 +6,7 @@ import { initials } from '../../support/format.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
 import CommandPalette from './CommandPalette.vue';
 import AdminNavItem from './AdminNavItem.vue';
-import { activeAdminPage, favoritePages } from '../../support/adminNavigation.js';
+import { activeAdminPage, favoritePages, openAdminGroup } from '../../support/adminNavigation.js';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
 const page = usePage();
@@ -30,10 +30,10 @@ const groups = computed(() => {
             { key: 'admin-wishes', label: 'Wishes', icon: Sparkles, url: nav['admin-wishes'] },
             { key: 'wizard', label: 'Onboarding', icon: ListChecks, url: nav.wizard },
             { key: 'wizard-bundles', label: 'Onboarding bundles', icon: Inbox, url: nav['wizard-bundles'] },
-            { key: 'roles', label: 'Roles', icon: KeyRound, url: u.roles },
         ] },
         { group: 'Media', items: [
             { key: 'servers', label: 'Media servers', icon: Server, url: u.servers },
+            { key: 'unmanaged-users', label: 'Unmanaged users', icon: Users, url: u.unmanagedUsers },
             { key: 'integrations', label: 'Integrations', icon: Plug, url: u.integrations },
             { key: 'discord', label: 'Discord', icon: MessagesSquare, url: nav.discord },
             { key: 'maintenance', label: 'Maintenance', icon: Wrench, url: nav.maintenance },
@@ -69,22 +69,27 @@ const groups = computed(() => {
             { key: 'site-pages', label: 'Pages', icon: FileText, url: nav['site-pages'] },
             { key: 'pictures', label: 'Pictures', icon: Image, url: nav.pictures },
         ] },
-        { group: 'System', items: [
-            { key: 'system', label: 'System health', icon: Activity, url: u.system },
-            { key: 'plugins', label: 'Plugins', icon: Plug, url: u.plugins },
-            { key: 'marketplace', label: 'Plugin Marketplace', icon: Sparkles, url: nav.marketplace },
+        { group: 'Security', items: [
             { key: 'security', label: 'Security', icon: ShieldAlert, url: u.security },
             { key: 'policies', label: 'Access policies', icon: ShieldCheck, url: nav.policies },
-            { key: 'languages', label: 'Languages', icon: Languages, url: u.languages },
-            { key: 'webhooks', label: 'Webhooks', icon: Webhook, url: u.webhooks },
+            { key: 'roles', label: 'Roles', icon: KeyRound, url: u.roles },
             { key: 'api-keys', label: 'API keys', icon: KeyRound, url: u.apiKeys },
-            { key: 'jobs', label: 'Jobs & queues', icon: ListTodo, url: u.jobs },
+            { key: 'audit', label: 'Audit log', icon: ListChecks, url: u.audit },
+        ] },
+        { group: 'Automation', items: [
             { key: 'workflows', label: 'Automation', icon: Workflow, url: u.workflows },
             { key: 'access-automation', label: 'Access automation', icon: ListChecks, url: nav['access-automation'] },
+            { key: 'plugins', label: 'Plugins', icon: Plug, url: u.plugins },
+            { key: 'marketplace', label: 'Plugin Marketplace', icon: Sparkles, url: nav.marketplace },
+            { key: 'webhooks', label: 'Webhooks', icon: Webhook, url: u.webhooks },
+        ] },
+        { group: 'System', items: [
+            { key: 'system', label: 'System health', icon: Activity, url: u.system },
+            { key: 'languages', label: 'Languages', icon: Languages, url: u.languages },
+            { key: 'jobs', label: 'Jobs & queues', icon: ListTodo, url: u.jobs },
             { key: 'alerts', label: 'Notification settings', icon: Bell, url: nav.alerts },
             { key: 'checks', label: 'System checks', icon: ListChecks, url: nav.checks },
             { key: 'backups', label: 'Backups', icon: DatabaseBackup, url: u.backups },
-            { key: 'audit', label: 'Audit log', icon: ListChecks, url: u.audit },
             { key: 'settings', label: 'Settings', icon: Settings, url: u.settings },
             { key: 'management', label: 'More tools', icon: PanelsTopLeft, url: u.admin },
         ] },
@@ -108,13 +113,14 @@ const activeNav = computed(() => activeAdminPage(flat.value, props.current, page
 const preferences = ref({ favorites: [], closed: [] });
 const navigationSaving = ref(false);
 const navigationError = ref(false);
-const activeClosed = ref(null);
+const manualGroup = ref(undefined);
+const preferredGroup = computed(() => openAdminGroup(groups.value, activeNav.value, preferences.value.closed));
 const pinned = computed(() => favoritePages(flat.value, preferences.value.favorites));
 const pinnedKeys = computed(() => new Set(pinned.value.map(p => p.key)));
 watch(() => page.props.adminNavigation, data => {
     preferences.value = { favorites: data?.favorites ?? [], closed: data?.closed ?? [] };
 }, { immediate: true });
-watch(activeNav, () => { activeClosed.value = null; });
+watch(activeNav, () => { manualGroup.value = undefined; });
 
 async function saveNavigation(next) {
     const url = page.props.adminNavigation?.saveUrl;
@@ -144,15 +150,17 @@ function groupActive(group) {
     return group.items.some(item => item.key === activeNav.value);
 }
 function groupOpen(group) {
-    return !group.group || (collapsed.value && !drawer.value) || !preferences.value.closed.includes(group.id)
-        || (groupActive(group) && activeClosed.value !== group.id);
+    return !group.group || (collapsed.value && !drawer.value) || (manualGroup.value === undefined ? preferredGroup.value : manualGroup.value) === group.id;
+}
+function groupHasWaiting(group) {
+    return group.items.some(item => Number(badges.value[item.badge ?? item.key]) > 0);
 }
 async function toggleGroup(group) {
-    const closing = groupOpen(group);
-    const closed = preferences.value.closed.filter(id => id !== group.id);
-    if (closing) closed.push(group.id);
+    const opening = !groupOpen(group);
+    const closed = [...new Set([...preferences.value.closed, ...groups.value.filter(g => g.group).map(g => g.id)])].filter(id => !opening || id !== group.id);
+    // Plugin group is a known preference, but inaccessible groups remain harmless.
     if (await saveNavigation({ favorites: pinned.value.map(p => p.key), closed })) {
-        if (groupActive(group)) activeClosed.value = closing ? group.id : null;
+        manualGroup.value = opening ? group.id : null;
     }
 }
 async function toggleFavorite(item) {
@@ -222,7 +230,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                     <button v-if="group.group" type="button" class="cx-nav-group cx-nav-group-toggle" :class="{ 'is-active': groupActive(group) }"
                         :aria-expanded="groupOpen(group)" :aria-controls="'cx-nav-' + group.id"
                         :disabled="navigationSaving || !page.props.adminNavigation?.saveUrl" @click="toggleGroup(group)">
-                        <span>{{ group.group }}</span><component :is="groupOpen(group) ? ChevronDown : ChevronRight" :size="15" aria-hidden="true" />
+                        <span>{{ group.group }}<span v-if="!groupOpen(group) && groupHasWaiting(group)" class="cx-nav-count" aria-label="Contains waiting items">•</span></span><component :is="groupOpen(group) ? ChevronDown : ChevronRight" :size="15" aria-hidden="true" />
                     </button>
                     <div v-show="groupOpen(group)" :id="'cx-nav-' + group.id" class="cx-nav-items">
                         <AdminNavItem v-for="item in group.items" :key="item.key" :item="item" :active="item.key === activeNav"

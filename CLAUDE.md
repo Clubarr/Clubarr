@@ -17,6 +17,16 @@
 
 ## Shared development handoff
 
+- CI #1059: all 212 interface tests passed; Pint reported one ordered_imports violation in routes/admin.php. Applied the exact formatter diff (AdminUnmanagedUsersController after AdminTicketController), without changing behavior or disabling tests. npm audit also reports a moderate ECharts advisory, not a failing gate; investigate separately before stable. New exact-head CI pending.
+
+- CI #1057: Docker, Larastan, PostgreSQL and MariaDB passed; PHP 8.3/8.4 failed on the old standalone Wishes navigation expectation. Updated SSR regression to assert Community navigation, no standalone Wishes link, active Community on /wishes, and visible/hidden Wishes tab. New CI pending.
+
+- Community V2 added to beta 48 PR #102: one member Community nav entry, shared Activity/Wishes/Events/News route tabs, real existing member-scoped events/challenges and RSVP back to Events, bounded authorized news feed, optional tab visibility settings with Activity fallback, old /club and /wishes URLs and feature permissions unchanged. No new migration/dependency for Community; existing ignored-account migration remains. CI #1055 failures addressed: request SSR expects both new All labels, member HTML access denial redirects; staff denial remains 403. New PHP and JS tests authored, exact CI and browser/live checks pending. See docs/plans/community-v2.md.
+
+
+- Beta 48 live feedback on feature/beta48-feedback: distinct request filters, row-flow equal discover posters, usable-invite check for anonymous stalled visits and active enabled pending accounts, central unmanaged user review with per-server counts/timestamps, scan/import/link/ignore/restore and compact accordion navigation with Security/Automation groups. Migration ignored_remote_accounts; existing permissions, provider API behavior, favorite/search links retained. New server-scoped review and link permissions; no remote deletion. Tests authored first, exact CI and browser/live provider checks pending. See docs/plans/beta48-feedback.md. Production Readiness #101 merged ddfb79a after #1050 all six green; user screenshot shows 0.47.0-beta. No merge or release without owner approval and exact green CI.
+
+
 - Production Readiness initial slice on feature/production-readiness: fail closed on missing key for existing nonempty SQLite without APP_KEY; disposable Docker smoke verifies key preservation and missing-key recovery; ARM64 CLI probe under QEMU in CI and before release, post-push manifest verification, safe rollback guide and RC checklist. Existing tests retained; exact CI and practical Unraid/native ARM64, restore, provider, browser and load checks pending. No new dependencies, migrations, automatic release or rollback or channel policy changes. See docs/plans/production-readiness.md. Performance PR #100 merged 5218b78b3030d6f44c56817f6d4d5f2bd89026ff after CI #1046 6/6; previous MariaDB/Pint failures fixed. PRs #98 and #99 merged. Beta 47 not assumed published. Merge/release only with exact green CI and owner approval.
 
 
