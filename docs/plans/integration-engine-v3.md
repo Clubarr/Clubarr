@@ -43,3 +43,8 @@ Tracearr public v2 `/events` is SSE, not WebSocket. The opt-in listener uses 45-
 ## Current observation safety
 
 CI #1088 PHP 8.3/8.4 failed a stale static Silo terminate capability expectation; runtime gates are not weakened. Enforcer now intersects open play records with exact current native snapshot server/session key and current unique active account; an absent session cannot continue counting until its DB close grace expires, and removed/ambiguous/inactive accounts do not authorize actions. Collector likewise excludes ambiguous/inactive account attribution. Existing pre-first-snapshot default-auto legacy path remains; there is still a race between observation and an automatic remote mutation. No new automatic sanctions. Regression tests and exact CI pending. Native Silo WebSocket, complete legacy migration, cross-source chain equivalence and real provider tests remain outstanding.
+
+
+## CI #1092 follow-up
+
+Phase 2 PR #105 merged to main at e65ebc1 after CI #1077 passed all six jobs. PR #106 now targets main. Native Silo WebSocket event-assisted collection was added in 2005b4e: bounded opt-in per-server windows and REST revalidation; see CLAUDE.md for scope. CI #1092 failed Pint and Larastan; this follow-up applies the reported formatting and removes only redundant upper bounds already guaranteed by URL and frame parsing. Control-frame and aggregate size checks remain. No test gates changed. Exact CI and practical provider/TLS/proxy tests pending; no release.

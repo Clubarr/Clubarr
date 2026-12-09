@@ -30,7 +30,7 @@ final class SiloEventSocket
         $secure = strtolower((string) ($parts['scheme'] ?? '')) === 'https';
         $port = (int) ($parts['port'] ?? ($secure ? 443 : 80));
         $path = rtrim((string) ($parts['path'] ?? ''), '/').'/api/v2/events/ws?channels=sessions';
-        if (preg_match('/[\x00-\x20\x7f]/', $path) === 1 || $port < 1 || $port > 65535) {
+        if (preg_match('/[\x00-\x20\x7f]/', $path) === 1 || $port < 1) {
             throw new RuntimeException('Invalid Silo event path.');
         }
         $address = str_contains($peer, ':') ? '['.$peer.']' : $peer;
@@ -41,7 +41,7 @@ final class SiloEventSocket
         }
         try {
             $key = base64_encode(random_bytes(16));
-            $headers = "GET ".$path." HTTP/1.1\r\nHost: ".$address.':'.$port."\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ".$key."\r\nSec-WebSocket-Protocol: ".self::PROTOCOL.", silo.ticket.".$ticket."\r\n\r\n";
+            $headers = 'GET '.$path." HTTP/1.1\r\nHost: ".$address.':'.$port."\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ".$key."\r\nSec-WebSocket-Protocol: ".self::PROTOCOL.', silo.ticket.'.$ticket."\r\n\r\n";
             $deadline = microtime(true) + 5;
             self::write($socket, $headers, $deadline);
             $response = '';
@@ -121,7 +121,7 @@ final class SiloEventSocket
                 }
                 $length = self::MAX_MESSAGE;
             }
-            if ($length > self::MAX_MESSAGE || ($opcode >= 8 && (! $fin || $length > 125))) {
+            if ($opcode >= 8 && (! $fin || $length > 125)) {
                 throw new RuntimeException('Invalid Silo event frame size.');
             }
             $payload = $length === 0 ? '' : (self::read($socket, $length, $deadline) ?? throw new RuntimeException('Incomplete Silo event frame.'));

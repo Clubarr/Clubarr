@@ -37,7 +37,7 @@ final class IntegrationOverview
                     $rows[] = self::row($provider, 'media:'.$server->id, $server->name, $server->url, $server->name, $server->is_enabled ? 'configured' : 'disabled',
                         route('filament.admin.studio.servers.edit', $server), [$server->url]) + ['monitoring' => ['policy' => $server->monitoring_source, 'mapped' => $server->tracearr_server_id !== null]
                             + ($snapshot === null ? ['state' => 'restricted', 'source' => null, 'streams' => null, 'fallback' => false] : ActivityCollector::observation($server, $snapshot, $fresh)),
-                        'siloEvents' => $server->type->value === 'silo' ? ['enabled' => $server->setting('silo_events_enabled', false) === true, 'state' => Cache::get(SiloEventHints::statusKey($server->id), 'not_observed'), 'last_signal_at' => Cache::get(SiloEventHints::signalKey($server->id))] : null];
+                            'siloEvents' => $server->type->value === 'silo' ? ['enabled' => $server->setting('silo_events_enabled', false) === true, 'state' => Cache::get(SiloEventHints::statusKey($server->id), 'not_observed'), 'last_signal_at' => Cache::get(SiloEventHints::signalKey($server->id))] : null];
                 }
                 if ($matching->isEmpty()) {
                     $rows[] = self::row($provider, 'missing:'.$provider->value, $provider->label(), '', $provider->label(), 'unconfigured',
