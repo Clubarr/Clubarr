@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { integrationGroups, matchingIntegrations } from '../../resources/js/support/integrationStatus.js';
+import { configuredConnections, groupedConnections, integrationGroups, matchingIntegrations } from '../../resources/js/support/integrationStatus.js';
 
 const rows = [
     { name: 'Plex', status: 'ok' },
@@ -20,4 +20,19 @@ test('filter and search combine without changing connection identity', () => {
     assert.deepEqual(matchingIntegrations(rows, 'unknown', 'SILO'), [rows[2]]);
     assert.deepEqual(matchingIntegrations(rows, 'ok', 'SILO'), []);
     assert.deepEqual(matchingIntegrations(rows, 'all', ''), rows);
+});
+
+test('unused catalogue entries are hidden by default but disabled configured connections remain', () => {
+    const unused = { id: 'missing:plex', status: 'unconfigured' };
+    assert.deepEqual(configuredConnections([...rows, unused], false), rows);
+    assert.deepEqual(configuredConnections([...rows, unused], true), [...rows, unused]);
+});
+
+test('shared cards retain independent connection identities and never group by host alone', () => {
+    const first = { id: 'arr:1:movie', shared_group: 'arr:1:movie', endpoint: 'http://arr:7878' };
+    const second = { id: 'arr:2:movie', shared_group: 'arr:1:movie', endpoint: 'http://arr:7878' };
+    const other = { id: 'arr:3:movie', shared_group: 'arr:3:movie', endpoint: 'http://arr:7878' };
+    const global = { id: 'global:radarr', endpoint: 'http://arr:7878' };
+    assert.deepEqual(groupedConnections([first, second, other, global]).map(group => group.members), [[first, second], [other], [global]]);
+    assert.deepEqual(groupedConnections([second])[0].members, [second]);
 });
