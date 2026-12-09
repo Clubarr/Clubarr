@@ -11,6 +11,7 @@ use App\Enums\ServerType;
 use App\Integrations\ArrRequests;
 use App\Integrations\InboundWebhook;
 use App\Integrations\IntegrationEngine;
+use App\Integrations\IntegrationHealthMonitor;
 use App\Integrations\IntegrationOverview;
 use App\Integrations\IntegrationProvider;
 use App\Integrations\PluginIntegrations;
@@ -30,6 +31,7 @@ use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -68,6 +70,8 @@ class StudioConnectionsController
                 'saveUrl' => route('filament.admin.studio.integrations.save', ['provider' => $id]),
             ])->values(),
             'discordUrl' => route('filament.admin.studio.discord'),
+            'checkUrl' => route('filament.admin.studio.integrations.check'),
+            'addMediaUrl' => AdminRole::can($admin, Permission::SERVERS) ? route('filament.admin.studio.servers.new') : null,
             'selected' => $request->string('provider')->value(),
         ]);
     }
@@ -105,6 +109,28 @@ class StudioConnectionsController
         return to_route('filament.admin.studio.integrations');
     }
 
+    public function checkIntegration(Request $request, IntegrationHealthMonitor $monitor): RedirectResponse
+    {
+        abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
+        $data = $request->validate(['target' => ['required', 'string', 'max:100']]);
+        $includeServers = AdminRole::can(null, Permission::SERVERS);
+        if ($data['target'] === 'all') {
+            Artisan::queue('clubarr:check-integrations', $includeServers ? [] : ['--global-only' => true]);
+            Inertia::flash('notice', __('Service connection checks queued.'));
+
+            return to_route('filament.admin.studio.integrations');
+        }
+        $target = collect($monitor->targets($includeServers))->firstWhere('id', $data['target']);
+        abort_if($target === null, 404);
+        $ok = $monitor->probe($target);
+        if ($ok !== true) {
+            throw ValidationException::withMessages(['probe' => $ok === false ? __('Connection check failed. Check the address, provider and API key.') : __('A connection check is already running or cooling down.')]);
+        }
+        Inertia::flash('notice', __('Connection works.'));
+
+        return to_route('filament.admin.studio.integrations');
+    }
+
     public function saveIntegration(Request $request, string $provider): RedirectResponse
     {
         abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
@@ -119,6 +145,12 @@ class StudioConnectionsController
         $key = (string) ($data['api_key'] ?? '');
         $test = (bool) ($data['test'] ?? false);
         if ($url === '' && ! $test) {
+            if ($provider === 'tracearr' && MediaServer::query()->where('is_enabled', true)->where('monitoring_source', 'tracearr')->exists()) {
+                throw ValidationException::withMessages(['url' => __('Change Tracearr-only media servers to another monitoring source before removing Tracearr.')]);
+            }
+            if ($provider === 'seerr' && $settings->get('request_provider') === 'seerr') {
+                throw ValidationException::withMessages(['url' => __('Choose another shared request source before removing Seerr.')]);
+            }
             $settings->set([$provider.'_url' => '', $provider.'_api_key' => '']);
         } else {
             try {
@@ -252,6 +284,7 @@ class StudioConnectionsController
             'key' => ['nullable', 'string', 'max:500'],
             'profile' => ['required_if:enabled,true', 'nullable', 'integer', 'min:1'],
             'root' => ['required_if:enabled,true', 'nullable', 'string', 'max:1024'],
+            'return_to_integrations' => ['sometimes', 'boolean'],
         ]);
         $connections = $server->request_settings ?? [];
         $type = $data['type'];
@@ -259,6 +292,7 @@ class StudioConnectionsController
         if ($data['enabled']) {
             try {
                 [$url, $key] = $this->arrCredentials($server, $data);
+                IntegrationEngine::testGlobal($type === 'movie' ? IntegrationProvider::Radarr : IntegrationProvider::Sonarr, $url, $key);
                 $options = (new ArrRequests($type, $url, $key))->options();
             } catch (MediaServerException) {
                 throw ValidationException::withMessages(['url' => __('Could not read the connection. Check the address and API key.')]);
@@ -268,13 +302,19 @@ class StudioConnectionsController
             }
             $connections[$type] = ['url' => $url, 'key' => $key, 'profile' => (int) $data['profile'], 'root' => $data['root']];
         } else {
+            if (! empty($data['return_to_integrations'])) {
+                abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
+                if ((int) app(SiteSettings::class)->get('request_'.$type.'_server') === $server->id) {
+                    throw ValidationException::withMessages(['connection' => __('Choose another shared request source before removing this connection.')]);
+                }
+            }
             unset($connections[$type]);
         }
         $server->update(['request_settings' => $connections ?: null]);
         Audit::log('request.connection_updated', $server, ['type' => $type, 'enabled' => (bool) $data['enabled']]);
         Inertia::flash('notice', __('Request connection saved.'));
 
-        return to_route('filament.admin.studio.requests.settings');
+        return to_route(! empty($data['return_to_integrations']) ? 'filament.admin.studio.integrations' : 'filament.admin.studio.requests.settings');
     }
 
     /** @return array{string, string} */

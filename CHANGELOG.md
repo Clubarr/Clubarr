@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Simplify integration management with Add/Edit/Remove, shared Arr connection cards, automatic service probes, strict Sonarr/Radarr provider detection, manual tests and status refresh.
+
 - Revalidate native playback ownership before automatic remote enforcement, use native-only play evidence for sharing risk, and bound Silo history pagination without accepting failed partial results.
 
 - Add opt-in native Silo WebSocket refresh hints, a bounded read-only cross-source history review and verified native playback-observed workflow triggers.

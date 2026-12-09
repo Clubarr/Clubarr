@@ -51,8 +51,8 @@ class IntegrationEngineTest extends TestCase
             'tautulli.test/api/v2*' => Http::response(['response' => ['result' => 'success', 'data' => ['tautulli_version' => '2']]]),
             'seerr.test/api/v1/settings/main' => Http::response([]),
             'seerr.test/api/v1/status' => Http::response(['version' => '1']),
-            'sonarr.test/api/v3/system/status' => Http::response(['version' => '4']),
-            'radarr.test/api/v3/system/status' => Http::response(['version' => '5']),
+            'sonarr.test/api/v3/system/status' => Http::response(['appName' => 'Sonarr', 'version' => '4']),
+            'radarr.test/api/v3/system/status' => Http::response(['appName' => 'Radarr', 'version' => '5']),
         ]);
 
         foreach (array_keys(IntegrationProvider::globalApiOptions()) as $id) {
@@ -62,6 +62,14 @@ class IntegrationEngineTest extends TestCase
         Http::assertSentCount(6);
         Http::assertSent(fn ($request) => $request->url() === 'http://tracearr.test/api/v2/public/servers' && $request->hasHeader('Authorization', 'Bearer test-key'));
         Http::assertSent(fn ($request) => $request->url() === 'http://radarr.test/api/v3/system/status' && $request->hasHeader('X-Api-Key', 'test-key'));
+    }
+
+    public function test_arr_probe_rejects_the_wrong_provider_even_when_http_succeeds(): void
+    {
+        Http::fake(['arr.test/*' => Http::response(['appName' => 'Radarr', 'version' => '5'])]);
+
+        $this->expectException(MediaServerException::class);
+        IntegrationEngine::testGlobal(IntegrationProvider::Sonarr, 'http://arr.test', 'test-key');
     }
 
     public function test_tautulli_termination_is_never_retried_even_though_its_api_uses_get(): void

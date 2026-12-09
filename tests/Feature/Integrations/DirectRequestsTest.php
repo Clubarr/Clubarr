@@ -429,6 +429,7 @@ class DirectRequestsTest extends TestCase
         $server = $this->server('Other');
         Http::preventStrayRequests();
         Http::fake([
+            'radarr.test/api/v3/system/status' => Http::response(['appName' => 'Radarr', 'version' => '5']),
             'radarr.test/api/v3/qualityprofile' => Http::response([['id' => 8, 'name' => 'HD']]),
             'radarr.test/api/v3/rootfolder' => Http::response([['path' => '/movies']]),
         ]);

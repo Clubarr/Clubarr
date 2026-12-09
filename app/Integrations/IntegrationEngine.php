@@ -2,6 +2,7 @@
 
 namespace App\Integrations;
 
+use App\MediaServers\MediaServerException;
 use App\MediaServers\ServerHttp;
 use App\Models\MediaServer;
 use App\Services\SiteSettings;
@@ -31,18 +32,28 @@ final class IntegrationEngine
     public static function testGlobal(IntegrationProvider $provider, string $url, string $key): IntegrationProbeResult
     {
         if ($provider === IntegrationProvider::Tracearr) {
-            (new Tracearr($url, $key))->servers();
+            (new Tracearr($url, $key))->monitoringServers();
 
             return new IntegrationProbeResult($provider, $provider->label());
         }
         $version = match ($provider) {
             IntegrationProvider::Tautulli => (new Tautulli($url, $key))->version(),
             IntegrationProvider::Seerr => (new Seerr($url, $key))->version(),
-            IntegrationProvider::Sonarr, IntegrationProvider::Radarr => (new ServerHttp($url, ['X-Api-Key' => $key], $provider->value))->json('GET', '/api/v3/system/status')['version'] ?? null,
+            IntegrationProvider::Sonarr, IntegrationProvider::Radarr => self::arrVersion($provider, $url, $key),
             default => throw new InvalidArgumentException('Not a global URL/key integration.'),
         };
 
         return new IntegrationProbeResult($provider, $provider->label(), is_string($version) && trim($version) !== '' && $version !== '?' ? $version : null);
+    }
+
+    private static function arrVersion(IntegrationProvider $provider, string $url, string $key): ?string
+    {
+        $status = (new ServerHttp($url, ['X-Api-Key' => $key], $provider->value))->json('GET', '/api/v3/system/status');
+        if (! is_string($status['appName'] ?? null) || strtolower($status['appName']) !== $provider->value) {
+            throw new MediaServerException(__('The endpoint did not identify itself as :service. Check the address and port.', ['service' => $provider->label()]));
+        }
+
+        return is_string($status['version'] ?? null) ? $status['version'] : null;
     }
 
     /** Reuse the same media driver for the probe and optional library count. */

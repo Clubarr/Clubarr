@@ -23,6 +23,7 @@ class AdminAlerts
     public const EVENTS = [
         'member_joined' => ['invitation.redeemed'],
         'server_down' => ['server.down', 'server.up'],
+        'integration_health' => ['integration.health_failed', 'integration.health_recovered'],
         'sync' => ['account.gone_on_server', 'server.sync_held'],
         'waitlist_joined' => ['waitlist.joined'],
         'waitlist_delivery' => ['waitlist.delivery_failed'],
@@ -45,6 +46,7 @@ class AdminAlerts
         return [
             'member_joined' => __('New member (an invitation is used)'),
             'server_down' => __('A media server stops answering, and when it is back'),
+            'integration_health' => __('A service connection check fails or recovers'),
             'sync' => __('A user was deleted on a media server (and the access removed here)'),
             'waitlist_joined' => __('Someone joins the waiting list'),
             'waitlist_delivery' => __('A waiting list invitation could not be emailed'),
@@ -124,6 +126,8 @@ class AdminAlerts
             'invitation.redeemed' => __('New member: :name (:servers)', ['name' => User::find($actorId)->name ?? '?', 'servers' => implode(', ', (array) ($meta['servers'] ?? []))], $locale),
             'server.down' => __(':server does not answer: :error', ['server' => $subject?->getAttribute('name'), 'error' => (string) ($meta['error'] ?? '')], $locale),
             'server.up' => __(':server answers again.', ['server' => $subject?->getAttribute('name')], $locale),
+            'integration.health_failed' => __(':provider connection check failed (:endpoint).', ['provider' => $meta['provider'] ?? '?', 'endpoint' => $meta['endpoint'] ?? '?'], $locale),
+            'integration.health_recovered' => __(':provider connection check recovered (:endpoint).', ['provider' => $meta['provider'] ?? '?', 'endpoint' => $meta['endpoint'] ?? '?'], $locale),
             'account.gone_on_server' => __(':name was deleted on :server; the access is removed in Clubarr.', ['name' => $subject?->getAttribute('name') ?? (string) ($meta['remote_username'] ?? '?'), 'server' => (string) ($meta['server'] ?? '?')], $locale),
             'server.sync_held' => __(':server seems to miss :count users at once. Nothing was removed; check the server.', ['server' => $subject?->getAttribute('name'), 'count' => $meta['missing'] ?? '?'], $locale),
             'extension.requested' => __(':name asks for more time.', ['name' => $subject?->getAttribute('name')], $locale),

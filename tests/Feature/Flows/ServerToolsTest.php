@@ -61,7 +61,7 @@ class ServerToolsTest extends TestCase
     public function test_vue_integration_test_does_not_store_the_key_until_saved(): void
     {
         Http::fake([
-            'radarr.local/api/v3/system/status' => Http::response(['version' => '5.0']),
+            'radarr.local/api/v3/system/status' => Http::response(['appName' => 'Radarr', 'version' => '5.0']),
         ]);
         $path = '/admin/connections/radarr';
         $data = ['url' => 'http://radarr.local', 'api_key' => 'radarr-key'];
@@ -214,7 +214,7 @@ class ServerToolsTest extends TestCase
 
     public function test_settings_has_tabs_and_one_test_button_per_integration(): void
     {
-        Http::fake(['tr.local/api/v2/public/servers' => Http::response(['data' => [['id' => 1]]])]);
+        Http::fake(['tr.local/api/v2/public/servers' => Http::response(['data' => [['server_id' => '7ba31a8d-c4d0-41ce-b5ef-fb902926325c', 'server_type' => 'plex']]])]);
         app(SiteSettings::class)->set(['tracearr_url' => 'http://tr.local', 'tracearr_api_key' => 'trr_pub_x']);
 
         $this->studio('/admin/settings', 'AdminSettings')->assertJsonPath('props.tab', 'general')->assertSee(['General', 'Security', 'Waiting list']);

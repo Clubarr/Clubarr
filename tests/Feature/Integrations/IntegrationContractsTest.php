@@ -69,10 +69,10 @@ class IntegrationContractsTest extends TestCase
                 'http://seerr.test/api/v1/status' => [['version' => '1.0'], 'X-Api-Key', $key],
             ], 'Seerr', '1.0'],
             'sonarr' => [IntegrationProvider::Sonarr, [
-                'http://sonarr.test/api/v3/system/status' => [['version' => '4.0'], 'X-Api-Key', $key],
+                'http://sonarr.test/api/v3/system/status' => [['appName' => 'Sonarr', 'version' => '4.0'], 'X-Api-Key', $key],
             ], 'Sonarr', '4.0'],
             'radarr' => [IntegrationProvider::Radarr, [
-                'http://radarr.test/api/v3/system/status' => [['version' => '5.0'], 'X-Api-Key', $key],
+                'http://radarr.test/api/v3/system/status' => [['appName' => 'Radarr', 'version' => '5.0'], 'X-Api-Key', $key],
             ], 'Radarr', '5.0'],
             'tracearr' => [IntegrationProvider::Tracearr, [
                 'http://tracearr.test/api/v2/public/servers' => [['data' => []], 'Authorization', 'Bearer '.$key],
@@ -171,9 +171,25 @@ class IntegrationContractsTest extends TestCase
         $this->assertNotContains('watch_history', IntegrationProvider::Discord->capabilities());
     }
 
+    public function test_tracearr_probe_rejects_malformed_server_identity(): void
+    {
+        Http::fake(['tracearr.test/api/v2/public/servers' => Http::response(['data' => [['id' => 1]]])]);
+
+        $this->expectException(MediaServerException::class);
+        $this->probe(IntegrationProvider::Tracearr);
+    }
+
+    public function test_arr_probe_rejects_missing_provider_identity(): void
+    {
+        Http::fake(['radarr.test/api/v3/system/status' => Http::response(['version' => '5.0'])]);
+
+        $this->expectException(MediaServerException::class);
+        $this->probe(IntegrationProvider::Radarr);
+    }
+
     public function test_missing_global_version_is_not_invented(): void
     {
-        Http::fake(['radarr.test/api/v3/system/status' => Http::response([])]);
+        Http::fake(['radarr.test/api/v3/system/status' => Http::response(['appName' => 'Radarr'])]);
 
         $this->assertNull($this->probe(IntegrationProvider::Radarr)->version);
     }

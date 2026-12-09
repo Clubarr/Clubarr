@@ -4,19 +4,22 @@ import { computed, ref } from 'vue';
 import Panel from './Panel.vue';
 import StatusBadge from './StatusBadge.vue';
 import { dateTime, duration } from '../../support/format.js';
-import { groups, integrationGroups, matchingIntegrations } from '../../support/integrationStatus.js';
+import { configuredConnections, groupedConnections, groups, integrationGroups, matchingIntegrations } from '../../support/integrationStatus.js';
 
 const props = defineProps({ rows: { type: Array, default: () => [] }, busy: Boolean });
-const emit = defineEmits(['select', 'test']);
+const emit = defineEmits(['select', 'test', 'probe', 'remove']);
 const filter = ref('all');
 const search = ref('');
+const showUnused = ref(false);
 const statuses = {
     ok: ['ok', 'Last seen healthy'], fail: ['fail', 'Last call failed'], stale: ['warn', 'Stale observation'],
     unknown: ['info', 'Not observed'], unconfigured: ['off', 'Not configured'], disabled: ['off', 'Disabled'],
 };
 const circuitLabels = { disabled: 'Disabled', closed: 'Closed', cooldown: 'Cooldown / recovery lease', recovery_due: 'Ready to retry', unknown: 'Unknown' };
-const counts = computed(() => integrationGroups(props.rows));
-const filtered = computed(() => matchingIntegrations(props.rows, filter.value, search.value));
+const visible = computed(() => configuredConnections(props.rows, showUnused.value));
+const counts = computed(() => integrationGroups(visible.value));
+const filtered = computed(() => matchingIntegrations(visible.value, filter.value, search.value));
+const cards = computed(() => groupedConnections(filtered.value));
 function observedAt(timestamp) { return timestamp === null || timestamp === undefined ? '—' : dateTime(new Date(timestamp * 1000).toISOString()); }
 function capabilityLabel(value) { return value.replaceAll('_', ' '); }
 </script>
@@ -32,15 +35,19 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
         <div class="cx-actions cx-integration-filters">
             <label class="cx-field">Search connections<input v-model="search" type="search" placeholder="Name, provider or host"></label>
             <label class="cx-field">Status<select v-model="filter"><option value="all">All connections</option><option v-for="group in groups" :key="group.id" :value="group.id">{{ group.label }}</option></select></label>
-            <span class="cx-hint" role="status">{{ filtered.length }} of {{ rows.length }} connections</span>
+            <label class="cx-check"><input v-model="showUnused" type="checkbox"> Show unused providers</label>
+            <span class="cx-hint" role="status">{{ filtered.length }} of {{ visible.length }} connections · {{ cards.length }} cards</span>
         </div>
-        <div v-if="filtered.length" class="cx-grid cx-grid-3 cx-integration-cards">
-            <Panel v-for="row in filtered" :key="row.id" :title="row.name" class="cx-integration-card">
+        <div v-if="cards.length" class="cx-grid cx-grid-3 cx-integration-cards">
+            <template v-for="group in cards" :key="group.id">
+            <Panel v-for="row in [group.row]" :key="row.id" :title="group.members.length > 1 ? row.name.split(' · ')[0] + ' · Shared' : row.name" class="cx-integration-card">
                 <template #actions><StatusBadge :status="statuses[row.status]?.[0] ?? 'info'" :label="statuses[row.status]?.[1] ?? 'Unknown'" /></template>
                 <p class="cx-integration-endpoint" :title="row.endpoint ?? undefined">{{ row.endpoint ?? 'No configured endpoint' }}</p>
+                <p v-if="group.members.length > 1" class="cx-hint">Used by {{ group.members.length }} media servers</p>
                 <div class="cx-integration-metrics">
                     <div><span class="cx-hint">Last success</span><strong>{{ observedAt(row.last_success_at) }}</strong></div>
                     <div><span class="cx-hint">Call duration</span><strong>{{ duration(row.latency_ms) }}</strong></div>
+                    <div v-if="row.probe_at"><span class="cx-hint">Last connection check</span><strong>{{ observedAt(row.probe_at) }}</strong></div>
                 </div>
                 <div v-if="row.monitoring" class="cx-integration-metrics">
                     <div><span class="cx-hint">Monitoring policy</span><strong>{{ row.monitoring.policy === 'auto' ? 'Auto' : row.monitoring.policy === 'native' ? 'Native API' : 'Tracearr only' }}</strong></div>
@@ -74,14 +81,28 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
                 </details>
                 <template #footer>
                     <div class="cx-actions">
-                        <Link v-if="row.settings_url" class="cx-btn" :href="row.settings_url">{{ row.plugin ? 'Plugin settings' : 'Connection settings' }}</Link>
-                        <button v-else-if="row.select_provider" type="button" class="cx-btn" :disabled="busy" @click="emit('select', row.select_provider)">Configure / test</button>
+                        <button v-if="row.probe_id" type="button" class="cx-btn" :disabled="busy" @click="emit('probe', row.probe_id)">Test now</button>
                         <button v-if="row.test_url" type="button" class="cx-btn" :disabled="busy" @click="emit('test', row.test_url)">Test connection</button>
+                        <template v-if="!row.remove_url">
+                            <Link v-if="row.settings_url" class="cx-btn" :href="row.settings_url">{{ row.plugin ? 'Plugin settings' : 'Connection settings' }}</Link>
+                            <button v-else-if="row.select_provider" type="button" class="cx-btn" :disabled="busy" @click="emit('select', row.select_provider)">{{ row.status === 'unconfigured' ? 'Add' : 'Edit' }}</button>
+                            <button v-if="row.select_provider && row.status !== 'unconfigured'" type="button" class="cx-btn is-danger" :disabled="busy" @click="emit('remove', row)">Remove</button>
+                        </template>
+                    </div>
+                    <div v-if="row.remove_url" class="cx-shared-connections">
+                        <div v-for="member in group.members" :key="member.id" class="cx-shared-connection">
+                            <strong>{{ member.scope_name }}</strong>
+                            <div class="cx-actions">
+                                <Link class="cx-btn" :href="member.settings_url">Edit</Link>
+                                <button type="button" class="cx-btn is-danger" :disabled="busy" @click="emit('remove', member)">Remove</button>
+                            </div>
+                        </div>
                     </div>
                 </template>
             </Panel>
+            </template>
         </div>
-        <Panel v-else title="No matching connections"><p class="cx-hint">Change the search or status filter.</p><button class="cx-btn" type="button" @click="search = ''; filter = 'all'">Clear filters</button></Panel>
+        <Panel v-else title="No matching connections"><p class="cx-hint">Add an integration or change the search or status filter.</p><button class="cx-btn" type="button" @click="search = ''; filter = 'all'">Clear filters</button></Panel>
     </div>
 </template>
 
@@ -114,6 +135,8 @@ function capabilityLabel(value) { return value.replaceAll('_', ' '); }
 .cx-integration-filters { align-items: end; }
 .cx-integration-filters .cx-field { flex: 1 1 10rem; max-width: 22rem; min-width: 0; }
 .cx-integration-filters input, .cx-integration-filters select { width: 100%; min-width: 0; max-width: 100%; }
+.cx-shared-connections { display: grid; gap: .45rem; margin-top: .6rem; }
+.cx-shared-connection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; border-top: 1px solid var(--cx-line); padding-top: .45rem; font-size: .82rem; overflow-wrap: anywhere; }
 .cx-integration-capabilities { margin-top: .9rem; font-size: .82rem; }
 .cx-integration-capabilities summary { cursor: pointer; padding: .35rem 0; }
 .cx-integration-capabilities ul { margin: .4rem 0; padding-inline-start: 1.3rem; overflow-wrap: anywhere; }

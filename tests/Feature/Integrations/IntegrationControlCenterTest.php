@@ -134,6 +134,61 @@ class IntegrationControlCenterTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_removing_global_arr_connection_preserves_server_specific_configuration(): void
+    {
+        $admin = $this->admin();
+        $server = $this->server('http://media.test');
+        $server->update(['request_settings' => ['movie' => ['url' => 'http://arr.test', 'key' => 'private-arr-key', 'profile' => 1, 'root' => '/movies']]]);
+        app(SiteSettings::class)->set(['radarr_url' => 'http://arr.test', 'radarr_api_key' => 'private-global-key']);
+        Http::fake();
+        $this->actingAs($admin)->post('/admin/connections/radarr', ['url' => '', 'test' => false])->assertRedirect();
+        $this->assertSame('', app(SiteSettings::class)->get('radarr_url'));
+        $this->assertSame('private-arr-key', $server->fresh()->request_settings['movie']['key']);
+        Http::assertNothingSent();
+    }
+
+    public function test_tracearr_cannot_be_removed_while_an_enabled_server_depends_on_it(): void
+    {
+        $admin = $this->admin();
+        $server = $this->server('http://media.test');
+        $server->update(['monitoring_source' => 'tracearr']);
+        app(SiteSettings::class)->set(['tracearr_url' => 'http://tracearr.test', 'tracearr_api_key' => 'private-key']);
+        Http::fake();
+        $this->actingAs($admin)->post('/admin/connections/tracearr', ['url' => '', 'test' => false])->assertSessionHasErrors('url');
+        $this->assertSame('http://tracearr.test', app(SiteSettings::class)->get('tracearr_url'));
+        Http::assertNothingSent();
+    }
+
+    public function test_shared_arr_rows_group_only_identical_credentials_and_can_be_removed_individually(): void
+    {
+        $admin = $this->admin();
+        $servers = [];
+        foreach (['same-key', 'same-key', 'different-key'] as $i => $key) {
+            $server = $this->server('http://media.test:'.(8096 + $i));
+            $server->update(['request_settings' => ['movie' => ['url' => 'http://arr.test', 'key' => $key, 'profile' => 1, 'root' => '/movies']]]);
+            $servers[] = $server;
+        }
+        $rows = collect(IntegrationOverview::for($admin))->keyBy('id');
+        $first = $rows['arr:'.$servers[0]->id.':movie'];
+        $this->assertSame($first['shared_group'], $rows['arr:'.$servers[1]->id.':movie']['shared_group']);
+        $this->assertNotSame($first['shared_group'], $rows['arr:'.$servers[2]->id.':movie']['shared_group']);
+        $this->assertStringNotContainsString('same-key', json_encode($rows, JSON_THROW_ON_ERROR));
+        $this->actingAs($admin)->post('/admin/request-settings/'.$servers[0]->id, ['type' => 'movie', 'enabled' => false, 'return_to_integrations' => true])->assertRedirect('/admin/connections');
+        $this->assertNull($servers[0]->fresh()->request_settings);
+        $this->assertNotNull($servers[1]->fresh()->request_settings);
+    }
+
+    public function test_manual_probe_uses_saved_credentials_and_rejects_member_access(): void
+    {
+        $admin = $this->admin();
+        app(SiteSettings::class)->set(['radarr_url' => 'http://arr.test', 'radarr_api_key' => 'private-key']);
+        Http::preventStrayRequests()->fake(['arr.test/api/v3/system/status' => Http::response(['appName' => 'Radarr', 'version' => '5'])]);
+        $this->actingAs($admin)->post('/admin/connections/check', ['target' => 'global:radarr'])->assertRedirect('/admin/connections');
+        Http::assertSent(fn ($request) => $request->hasHeader('X-Api-Key', 'private-key'));
+        $this->actingAs(User::factory()->create())->post('/admin/connections/check', ['target' => 'global:radarr'])->assertForbidden();
+        Http::assertSentCount(1);
+    }
+
     public function test_member_cannot_open_control_center(): void
     {
         $this->admin();

@@ -15,3 +15,17 @@ export function matchingIntegrations(rows, filter, search) {
         (filter === 'all' || groups.find(group => group.id === filter)?.states.includes(row.status))
         && (!query || [row.name, row.provider, row.endpoint].some(value => String(value ?? '').toLowerCase().includes(query))));
 }
+
+export function configuredConnections(rows, showUnused = false) {
+    return showUnused ? rows : rows.filter(row => row.status !== 'unconfigured');
+}
+
+export function groupedConnections(rows) {
+    const groups = new Map();
+    for (const row of rows) {
+        const id = row.shared_group ?? row.id;
+        if (!groups.has(id)) groups.set(id, { id, row, members: [] });
+        groups.get(id).members.push(row);
+    }
+    return [...groups.values()];
+}
