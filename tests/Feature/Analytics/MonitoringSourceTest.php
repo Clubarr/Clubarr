@@ -41,6 +41,38 @@ class MonitoringSourceTest extends TestCase
         ]];
     }
 
+    public function test_all_four_mapped_provider_types_share_one_read_only_tracearr_snapshot(): void
+    {
+        app(SiteSettings::class)->set(['tracearr_url' => 'http://tr.local', 'tracearr_api_key' => 'trr_pub_key']);
+        $servers = [];
+        $inventory = [];
+        $streams = [];
+        foreach (['plex', 'jellyfin', 'emby', 'silo'] as $i => $type) {
+            $id = sprintf('7ba31a8d-c4d0-41ce-b5ef-fb90292632%02d', $i);
+            $servers[] = MediaServer::create(['name' => $type, 'type' => $type, 'url' => 'http://'.$type.'.local', 'api_key' => 'k',
+                'monitoring_source' => 'tracearr', 'tracearr_server_id' => $id, 'monitoring_since' => now()->subDay()]);
+            $inventory[] = ['server_id' => $id, 'server_name' => $type, 'server_type' => $type, 'status' => 'up', 'historical' => false];
+            $streams[] = ['id' => 'stream-'.$i, 'server_id' => $id, 'server_type' => $type, 'username' => 'same-name',
+                'media_title' => 'Film '.$i, 'media_type' => 'movie', 'state' => 'playing'];
+        }
+        Http::preventStrayRequests()->fake([
+            'tr.local/api/v2/public/servers' => Http::response(['data' => $inventory]),
+            'tr.local/api/v2/public/streams' => Http::response(['data' => $streams]),
+        ]);
+        $live = app(ActivityCollector::class)->collect(now());
+        foreach ($servers as $server) {
+            $this->assertSame('tracearr', $live['servers'][$server->id]['source']);
+            $this->assertSame(1, $live['servers'][$server->id]['streams']);
+        }
+        $this->assertCount(4, $live['sessions']);
+        foreach ($live['sessions'] as $row) {
+            $this->assertNull($row['memberId']);
+            $this->assertNull($row['controlId']);
+        }
+        $this->assertSame(0, PlaySession::count());
+        Http::assertSentCount(2);
+    }
+
     public function test_auto_uses_native_even_if_it_returns_zero(): void
     {
         $server = $this->server();

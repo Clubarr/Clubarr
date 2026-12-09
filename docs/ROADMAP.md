@@ -215,7 +215,7 @@ One consistent way to talk to the outside world.
 
 ## Integration Engine V3 — beta 50 candidate
 
-[Monitoring arbitration first slice](plans/integration-engine-v3.md): explicit source policy, mapping, fallback and source-aware history ingestion; full identity/control reconciliation and provider verification remain pending.
+[Plan and verification](plans/integration-engine-v3.md): PR #105 phase 2 (CI #1077 6/6) and #106 phases 3–8 initial implementation (CI #1099 6/6) merged. Native Silo WebSocket and Tracearr SSE refresh hints, verified native playback automation, bounded read-only overlap review, explicit source policy and mapping. Follow-up hardening adds fresh ownership checks for remote enforcement, native-only play evidence in sharing risk, bounded Silo history pagination and a four-provider Tracearr snapshot regression. Follow-up CI and practical provider/browser/load verification pending. Exact cross-source equivalence is not proven by upstream IDs; automatic destructive deduplication remains excluded.
 
 ## 10. Production Release
 

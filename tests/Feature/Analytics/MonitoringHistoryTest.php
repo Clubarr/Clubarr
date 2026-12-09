@@ -46,6 +46,20 @@ class MonitoringHistoryTest extends TestCase
         $this->assertSame(1, PlaySession::count());
     }
 
+    public function test_silo_repeated_history_cursor_fails_without_importing_partial_history(): void
+    {
+        $server = $this->silo();
+        $member = User::factory()->create();
+        $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '5', 'remote_username' => 'anna', 'status' => AccountStatus::Active]);
+        $row = ['session_id' => 'partial', 'user_id' => '5', 'started_at' => now()->subHour()->toIso8601String(), 'media_title' => 'Film'];
+        Http::preventStrayRequests()->fake(['silo.local/api/v2/admin/playback-history*' => Http::response([
+            'items' => [$row], 'page' => ['has_more' => true, 'next_cursor' => 'repeat'],
+        ])]);
+        $this->assertSame(0, app(ActivityImport::class)->fromServerHistory());
+        $this->assertSame(0, PlaySession::count());
+        Http::assertSentCount(2);
+    }
+
     public function test_hourly_import_only_reads_explicit_tracearr_history_and_skips_disabled_mapping(): void
     {
         $this->travelTo(now()->startOfSecond());

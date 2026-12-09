@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Revalidate native playback ownership before automatic remote enforcement, use native-only play evidence for sharing risk, and bound Silo history pagination without accepting failed partial results.
+
 - Add opt-in native Silo WebSocket refresh hints, a bounded read-only cross-source history review and verified native playback-observed workflow triggers.
 
 - Add opt-in Tracearr lifecycle SSE refresh hints, capability-checked native Silo termination, scheduled mapped history, stable native Silo history identity and source-change automation events.
