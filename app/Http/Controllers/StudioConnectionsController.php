@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Analytics\ActivityCollector;
+use App\Analytics\MonitoringSource;
 use App\Enums\ServerType;
 use App\Integrations\ArrRequests;
 use App\Integrations\InboundWebhook;
@@ -24,6 +26,7 @@ use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -299,7 +302,7 @@ class StudioConnectionsController
 
         return Inertia::render('MediaServerSettings', StudioLayout::for($admin, 'servers') + [
             'types' => ServerType::options(),
-            'server' => $server?->only(['name', 'url', 'public_url', 'type', 'is_enabled', 'capacity']),
+            'server' => $server?->only(['name', 'url', 'public_url', 'type', 'is_enabled', 'capacity', 'monitoring_source', 'tracearr_server_id']),
             'saveUrl' => $server === null ? route('filament.admin.studio.servers.save') : route('filament.admin.studio.servers.update', $server),
             'serverId' => $server?->id,
             'dashboardUrl' => $server === null ? null : route('filament.admin.studio.servers.dashboard', $server),
@@ -325,11 +328,23 @@ class StudioConnectionsController
             'api_key' => ['nullable', 'string', 'max:500'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'is_enabled' => ['required', 'boolean'],
+            'monitoring_source' => ['sometimes', 'required', Rule::in(MonitoringSource::MODES)],
+            'tracearr_server_id' => ['nullable', 'uuid', Rule::unique('media_servers', 'tracearr_server_id')->ignore($server?->id)],
         ]);
         try {
             $data['url'] = ServerHttp::checkedBase($data['url']);
         } catch (MediaServerException $error) {
             throw ValidationException::withMessages(['url' => $error->getMessage()]);
+        }
+
+        $mode = $data['monitoring_source'] ?? $server->monitoring_source ?? 'auto';
+        $mapping = array_key_exists('tracearr_server_id', $data) ? $data['tracearr_server_id'] : $server?->tracearr_server_id;
+        if ($mode === 'tracearr' && $mapping === null) {
+            throw ValidationException::withMessages(['tracearr_server_id' => 'Choose the Tracearr server ID.']);
+        }
+        $monitoringChanged = $mode !== ($server->monitoring_source ?? 'auto') || $mapping !== $server?->tracearr_server_id;
+        if ($monitoringChanged) {
+            $data['monitoring_since'] = now();
         }
 
         $changed = $server === null || rtrim($server->url, '/') !== $data['url'];
@@ -386,6 +401,10 @@ class StudioConnectionsController
             Inertia::flash('notice', __('Server saved.'));
         }
 
+        if ($monitoringChanged) {
+            Cache::forget(ActivityCollector::LIVE);
+            Cache::forget('clubarr:activity:backoff:'.($server ?? $draft)->id);
+        }
         AdminServerToolsController::clearSignIn($request);
 
         return to_route('filament.admin.studio.servers');

@@ -59,7 +59,7 @@ final class ActivityCollector
 
     /**
      * @param  array{at: string|null, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>}  $snapshot
-     * @return array{state: string, streams: int|null}
+     * @return array{state: string, streams: int|null, source: string|null, fallback: bool}
      */
     public static function observation(MediaServer $server, array $snapshot, bool $fresh): array
     {
@@ -75,7 +75,8 @@ final class ActivityCollector
             default => 'unknown',
         };
 
-        return ['state' => $state, 'streams' => $state === 'ok' ? (int) $sample['streams'] : null];
+        return ['state' => $state, 'streams' => $state === 'ok' ? (int) $sample['streams'] : null,
+            'source' => $state === 'ok' ? ($sample['source'] ?? 'native') : null, 'fallback' => $state === 'ok' && ! empty($sample['fallback'])];
     }
 
     /** @return array{at: string, servers: array<int, array<string, mixed>>, sessions: list<array<string, mixed>>} */
@@ -83,16 +84,31 @@ final class ActivityCollector
     {
         $snapshot = ['at' => $now->toIso8601String(), 'servers' => [], 'sessions' => []];
         $previous = self::live();
+        $monitoring = new MonitoringSource;
         foreach (MediaServer::query()->where('is_enabled', true)->orderBy('name')->get() as $server) {
             $state = ['id' => $server->id, 'name' => $server->name, 'type' => $server->type->value];
             $driver = $server->driver();
+            if ($server->monitoring_source === 'tracearr') {
+                if (! $this->tracearr($snapshot, $state, $server, $monitoring, false)) {
+                    $snapshot['servers'][$server->id] = $state + ['state' => 'failed', 'source' => 'tracearr'];
+                    $snapshot['sessions'] = [...$snapshot['sessions'], ...$this->stale($previous, $server->id)];
+                }
+
+                continue;
+            }
             if (! $driver instanceof ReadsSessions) {
+                if ($server->monitoring_source === 'auto' && $server->tracearr_server_id !== null && $this->tracearr($snapshot, $state, $server, $monitoring, true)) {
+                    continue;
+                }
                 $snapshot['servers'][$server->id] = $state + ['state' => 'unsupported'];
 
                 continue;
             }
             $backoff = Cache::get('clubarr:activity:backoff:'.$server->id);
             if (is_array($backoff) && $backoff['until'] > $now->getTimestamp()) {
+                if ($server->monitoring_source === 'auto' && $server->tracearr_server_id !== null && $this->tracearr($snapshot, $state, $server, $monitoring, true)) {
+                    continue;
+                }
                 $snapshot['servers'][$server->id] = $state + ['state' => $backoff['state'] ?? 'failed', 'error' => $backoff['error'], 'failures' => $backoff['failures'], 'retryAt' => Carbon::createFromTimestamp($backoff['until'])->toIso8601String()];
                 $snapshot['sessions'] = [...$snapshot['sessions'], ...$this->stale($previous, $server->id)];
 
@@ -107,6 +123,9 @@ final class ActivityCollector
                 $error = mb_substr($e->getMessage(), 0, 200);
                 $status = $e instanceof SessionsUnavailable ? 'unsupported' : 'failed';
                 Cache::put('clubarr:activity:backoff:'.$server->id, ['state' => $status, 'failures' => $failures, 'until' => $now->getTimestamp() + $wait, 'error' => $error], now()->addDay());
+                if ($server->monitoring_source === 'auto' && $server->tracearr_server_id !== null && $this->tracearr($snapshot, $state, $server, $monitoring, true)) {
+                    continue;
+                }
                 $snapshot['servers'][$server->id] = $state + ['state' => $status, 'error' => $error, 'failures' => $failures];
                 $snapshot['sessions'] = [...$snapshot['sessions'], ...$this->stale($previous, $server->id)];
 
@@ -114,7 +133,7 @@ final class ActivityCollector
             }
             $members = $this->members($server);
             $this->record($server, $sessions, $members, $now);
-            $snapshot['servers'][$server->id] = $state + ['state' => 'ok', 'streams' => count($sessions)];
+            $snapshot['servers'][$server->id] = $state + ['state' => 'ok', 'streams' => count($sessions), 'source' => 'native', 'fallback' => false];
             foreach ($sessions as $session) {
                 $snapshot['sessions'][] = ['serverId' => $server->id, 'server' => $server->name, 'serverType' => $server->type->value,
                     'memberId' => $members[$session->userId ?? ''] ?? null] + $session->toArray();
@@ -124,6 +143,29 @@ final class ActivityCollector
         Cache::put('clubarr:activity:collected_at', $now->getTimestamp(), now()->addDay());
 
         return $snapshot;
+    }
+
+    /**
+     * Tracearr exposes a different playback ID and display identity. It can
+     * supply current observations, but only finalized history is imported.
+     * No additional play, device, member attribution or control is inferred.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, mixed>  $state
+     */
+    private function tracearr(array &$snapshot, array $state, MediaServer $server, MonitoringSource $monitoring, bool $fallback): bool
+    {
+        try {
+            $sessions = $monitoring->tracearr($server);
+        } catch (Throwable) {
+            return false;
+        }
+        $snapshot['servers'][$server->id] = $state + ['state' => 'ok', 'streams' => count($sessions), 'source' => 'tracearr', 'fallback' => $fallback];
+        foreach ($sessions as $session) {
+            $snapshot['sessions'][] = ['serverId' => $server->id, 'server' => $server->name, 'serverType' => $server->type->value, 'memberId' => null] + $session->toArray();
+        }
+
+        return true;
     }
 
     /**

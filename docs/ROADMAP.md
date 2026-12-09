@@ -213,6 +213,10 @@ One consistent way to talk to the outside world.
 
 [Implementation and verification](plans/silo-live-sessions.md): read-only native sessions, runtime capabilities, existing dashboard/Insights, history overlap protection and legacy fallback. CI and live provider checks pending; control and WebSocket follow separately.
 
+## Integration Engine V3 — beta 50 candidate
+
+[Monitoring arbitration first slice](plans/integration-engine-v3.md): explicit source policy, mapping, fallback and source-aware history ingestion; full identity/control reconciliation and provider verification remain pending.
+
 ## 10. Production Release
 
 1.0: supported for real clubs.
