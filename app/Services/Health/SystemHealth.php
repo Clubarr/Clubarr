@@ -111,12 +111,18 @@ final class SystemHealth
     }
 
     /** @return array<string, mixed> */
-    private function scheduler(): array
+    public function scheduler(): array
     {
         $at = Heartbeats::last('scheduler');
         $age = $at === null ? null : now()->getTimestamp() - $at;
 
-        return ['status' => $age !== null && $age <= self::STALE ? 'ok' : 'fail', 'last_run_at' => $this->time($at), 'age_seconds' => $age];
+        $setup = (int) app(SiteSettings::class)->get('internal_setup_completed_at');
+        $elapsed = now()->getTimestamp() - $setup;
+        $initializing = $at === null && $setup > 0 && $elapsed >= 0 && $elapsed < 120;
+
+        // Preserve schema 1: off means not assessed yet while initializing, not healthy.
+        return ['status' => $initializing ? 'off' : ($age !== null && $age <= self::STALE ? 'ok' : 'fail'),
+            'last_run_at' => $this->time($at), 'age_seconds' => $age, 'initializing' => $initializing];
     }
 
     /** @return array<string, mixed> */
@@ -146,7 +152,7 @@ final class SystemHealth
     }
 
     /** @return array<string, mixed> */
-    private function backups(): array
+    public function backups(): array
     {
         if (! Backups::supported()) {
             return ['status' => 'off', 'reason' => 'Not SQLite: back up the database with its own tools.'];
@@ -155,7 +161,10 @@ final class SystemHealth
         $newest = $list[0]['time'] ?? null;
         $age = $newest === null ? null : now()->getTimestamp() - $newest;
 
-        return ['status' => $age !== null && $age <= 48 * 3600 ? 'ok' : 'warn', 'newest_at' => $this->time($newest), 'age_hours' => $age === null ? null : intdiv($age, 3600),
+        $awaitingFirst = $newest === null && Backups::awaitingFirst();
+
+        return ['status' => $awaitingFirst ? 'off' : ($age !== null && $age <= 48 * 3600 ? 'ok' : 'warn'),
+            'awaiting_first' => $awaitingFirst, 'newest_at' => $this->time($newest), 'age_hours' => $age === null ? null : intdiv($age, 3600),
             'count' => count($list), 'total_bytes' => array_sum(array_column($list, 'size')),
             'before_update' => count(array_filter($list, fn (array $b) => str_starts_with($b['name'], 'clubarr-before-update-'))),
             'schedule' => (string) app(SiteSettings::class)->get('backup_schedule'), 'keep' => Backups::keep(),

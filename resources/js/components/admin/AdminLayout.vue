@@ -1,8 +1,9 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Bell, ChevronDown, ChevronRight, FileText, Globe, Image, Mail, Megaphone, Newspaper, Palette, Star, Trophy, Wrench, Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
+import { Github, Bell, ChevronDown, ChevronRight, FileText, Globe, Image, Mail, Megaphone, Newspaper, Palette, Star, Trophy, Wrench, Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { initials } from '../../support/format.js';
+import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
 import CommandPalette from './CommandPalette.vue';
 import AdminNavItem from './AdminNavItem.vue';
@@ -287,7 +288,12 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
             <main id="content" class="cx-content" tabindex="-1">
                 <slot />
             </main>
-            <footer class="cx-footer">Clubarr {{ site.version }}</footer>
+            <footer class="cx-footer">
+                <span>Clubarr {{ site.version }}</span>
+                <a class="cx-footer-source" href="https://github.com/Clubarr/Clubarr" target="_blank" rel="noopener noreferrer">
+                    <Github :size="16" aria-hidden="true" /><span>GitHub</span><span class="sr-only"> — {{ t('Source code') }}</span>
+                </a>
+            </footer>
         </div>
         <CommandPalette v-if="urls.adminSearch" :open="palette" :pages="flat" :search-url="urls.adminSearch" @close="palette = false" />
     </div>

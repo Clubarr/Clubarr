@@ -2739,5 +2739,14 @@
     "Show Wishes tab in Community": "Vis fanen Ønsker i fællesskabet",
     "Show Events tab in Community": "Vis fanen Begivenheder i fællesskabet",
     "Show News tab in Community": "Vis fanen Nyheder i fællesskabet",
-    "Some servers cannot verify your live streams.": "Nogle servere kan ikke verificere dine aktive afspilninger."
+    "Some servers cannot verify your live streams.": "Nogle servere kan ikke verificere dine aktive afspilninger.",
+    "Scheduler initializing": "Planlæggeren starter",
+    "Waiting for the first scheduler heartbeat.": "Afventer første signal fra planlæggeren.",
+    "Initializing": "Starter",
+    "Awaiting first backup": "Afventer første backup",
+    "The first scheduled backup is not overdue.": "Den første planlagte backup er endnu ikke forsinket.",
+    "Check the configured backup schedule and backup folder.": "Kontrollér backupplanen og backupmappen.",
+    "Checks, syncs, reminders and backups only run with the scheduler.": "Kontroller, synkronisering, påmindelser og backups kræver planlæggeren.",
+    "No backup yet": "Ingen backup endnu",
+    "Could not copy automatically. Copy the selected link manually.": "Kunne ikke kopiere automatisk. Kopiér det markerede link manuelt."
 }

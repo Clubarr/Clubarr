@@ -202,6 +202,12 @@ jobs:
           build-args: VERSION=v9.8.7-beta
           cache-from: type=gha
 
+      - name: Verify release images exclude development notes
+        run: |
+          for image in clubarr-next:ci clubarr-next:ci-arm64; do
+            docker run --rm --entrypoint sh "$image" -ec 'test ! -e /app/CLAUDE.md && test ! -e /app/AGENTS.md && test ! -e /app/docs && test ! -e /app/.git'
+          done
+
       - name: Run ARM64 PHP runtime under QEMU
         run: |
           test "$(docker image inspect -f '{{.Architecture}}' clubarr-next:ci-arm64)" = arm64
