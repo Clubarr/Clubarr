@@ -17,7 +17,7 @@
 
 ## Shared development handoff
 
-- Future project requested by owner: optional Commerce & Billing Integration with either Paywarr or Paymenter, for paid access/renewals, additional request credits and paid invitations. Proposed post-1.0 scope in docs/plans/commerce-integration.md and roadmap. External billing owns payments/invoices; Clubarr owns entitlements. No runtime changes, no provider API compatibility claim, no release commitment. Do not start implementation before owner approval; keep 1.0 stabilization independent.
+- Future project requested by owner: optional Commerce & Billing Integration, Paymenter primary and extension-first; Paywarr compatibility later. Proposed feature-gated native Clubarr Commerce API (existing invitation write is insufficient for idempotent billing, renewals and credits), for paid access/renewals, additional request credits and paid invitations. Proposed post-1.0 scope in docs/plans/commerce-integration.md and roadmap. External billing owns payments/invoices; Clubarr owns entitlements. No runtime changes, no provider API compatibility claim, no release commitment. Do not start implementation before owner approval; keep 1.0 stabilization independent.
 
 - PR #108 CI #1111: Larastan and Docker passed; PHP 8.3/8.4 and both optional DB jobs failed on two outdated fixtures (Tracearr inventory used `id` instead of `server_id`; missing-version Radarr fixture also omitted `appName`). Correct the successful fixtures, keep missing version optional, add explicit malformed Tracearr/missing Arr identity rejection regressions. No production validation weakened and no tests skipped. Exact-head CI pending; no merge or release.
 

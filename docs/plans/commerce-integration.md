@@ -4,7 +4,7 @@ Status: proposed, post-1.0. No implementation, provider compatibility or release
 
 ## Goal
 
-Allow an administrator to connect either Paywarr or Paymenter as an optional external billing system. A club can offer paid access, additional requests or invitations where it has the necessary rights and complies with applicable provider terms. Free membership and existing manual workflows must continue working without a billing provider.
+Paymenter is the primary billing provider, as requested by the owner. Start with a standalone Paymenter server extension and a versioned Clubarr API contract/mock. Paywarr compatibility is a later adapter/verification target, not a prerequisite. A club can offer paid access, additional requests or invitations where it has the necessary rights and complies with applicable provider terms. Free membership and existing manual workflows must continue working without a billing provider.
 
 ## Product types
 
@@ -17,7 +17,7 @@ Allow an administrator to connect either Paywarr or Paymenter as an optional ext
 
 ## Ownership and architecture
 
-Paywarr or Paymenter owns product pricing, checkout, payment state, invoice, tax and refunds. Clubarr owns membership, account provisioning, request limits, invitation redemption, permissions and lifecycle. Use the existing engines for fulfillment; never provision accounts from an unverified payment redirect. No card data or payment credentials in Clubarr. Investigate actual APIs, extension points and webhook capabilities for both providers before choosing adapter direction. One billing connection initially; extensible provider interface, no assumption that the two APIs are identical.
+Paymenter (and a future Paywarr adapter) owns product pricing, checkout, payment state, invoice, tax and refunds. Clubarr owns membership, account provisioning, request limits, invitation redemption, permissions and lifecycle. Use the existing engines for fulfillment; never provision accounts from an unverified payment redirect. No card data or payment credentials in Clubarr. Investigate Paymenter's actual extension lifecycle and payment confirmation semantics first. Prefer feature-gated native Clubarr Commerce API/entitlement services rather than requiring a separately installed Clubarr plugin; confirm design before implementing. Paywarr compatibility comes after the Paymenter MVP. One billing connection initially; extensible provider interface, no assumption that the two APIs are identical.
 
 ### Proposed flow
 
@@ -28,10 +28,28 @@ Paywarr or Paymenter owns product pricing, checkout, payment state, invoice, tax
 5. The member sees fulfillment status, access dates, credits or a secure invite link. Billing invoices remain available through the external system.
 6. Refunds, chargebacks, cancellation, delayed events and renewals go through a defined reconciliation policy. Do not silently remove unrelated existing entitlements, delete users or revoke already redeemed invitations; consumed credits and partially fulfilled orders need explicit handling.
 
+## Existing API and proposed extension-first contract
+
+Verified against Clubarr main cfd2dbf, routes/api.php, docs/api.md and V1Controller: the existing REST API exposes status, health, paginated member read, invitation read/create from a template, webhook management and plugin routes. It does not expose general membership renewal/suspension or request-credit writes. The invitation creation response returns a link once and lacks an explicit order-level idempotency contract. Do not retry it blindly for paid orders.
+
+Proposed additive endpoints under /api/v1/commerce (names are design candidates, not existing routes):
+
+| Method and path (relative to /api/v1/commerce) | Purpose |
+| --- | --- |
+| GET /capabilities | Enabled commerce features and contract version |
+| GET /products | Allowed Clubarr entitlement templates, not payment prices |
+| POST /customers/link | Verified customer-to-member binding or signed claim flow |
+| POST /orders | Accept verified paid order/item or renewal, with stable idempotency identity |
+| GET /orders/{id} | Scoped fulfillment status, safe retry reconciliation |
+| POST /orders/{id}/events | Authenticated cancellation/refund/chargeback lifecycle events; apply only associated entitlements |
+| GET /entitlements/{id} | Scoped access expiry, credit balance or invitation fulfillment state |
+
+Prefer commands through the entitlement ledger rather than arbitrary member writes. Separate commerce read/write scopes explicitly granted to a dedicated credential; pre-existing unscoped keys must not automatically gain billing authority. Provider and order identity, allowed templates, event authentication, replay prevention, and member ownership are server-side enforced. Price and payment authority remain in Paymenter. Verify provider order/payment state where supported; no grant based on browser return. Define safe link recovery and async fulfillment responses before extension integration. Update OpenAPI and contract tests with implementation.
+
 ## Development phases (proposed)
 
-1. Provider discovery and contract design — inspect Paywarr and Paymenter versions, APIs, webhook authentication, extension SDK, sandbox and licensing; threat model and compatibility matrix.
-2. Billing connection and product mapping — admin configuration, least-privilege credentials, test connection, feature flags, external checkout links and permissions.
+1. Paymenter extension first — inspect its supported version and lifecycle SDK, draft the Clubarr API contract, build extension skeleton and mocked API contract tests; no real paid provisioning until Clubarr API is available. Paywarr compatibility later.
+2. Clubarr Commerce API foundation and product mapping — feature-gated endpoints, explicit least-privilege scopes, admin configuration, test connection, external checkout links and permissions.
 3. Order and entitlement ledger — durable inbox, stable order/item identity, replay/out-of-order handling, audit, reconciliation and admin manual review.
 4. Access and subscription fulfillment — existing membership/invite/account lifecycle, group/library templates, renewals, grace and partial remote failure handling.
 5. Request credit packs — separate balances, atomic quota consumption, expiry, refund/reversal and concurrency tests.
