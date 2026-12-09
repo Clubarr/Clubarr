@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\ExtensionRequest;
 use App\Models\MediaServer;
 use App\Models\User;
+use App\Services\Health\Heartbeats;
 use App\Services\MailLog;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,7 +26,7 @@ class DashboardTest extends TestCase
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         $this->actingAs($admin);
 
-        Cache::put('clubarr:heartbeat', now()->getTimestamp()); // the scheduler runs
+        Heartbeats::mark('scheduler'); // the scheduler runs
 
         // Nothing waits; mail being off is advice, shown as a link to Checks, not as a row.
         $this->studio('/admin/management', 'AdminManagement', 'attention')->assertJsonCount(0, 'props.attention.rows')->assertSee('under Checks')->assertDontSee('Mail is off');
@@ -39,7 +40,7 @@ class DashboardTest extends TestCase
         $this->studio('/admin/management', 'AdminManagement', 'attention')->assertSee('requests for more time');
 
         // Something broken comes first.
-        Cache::forget('clubarr:heartbeat');
+        Cache::forget('clubarr:beat:scheduler');
         $this->studio('/admin/management', 'AdminManagement', 'attention')->assertSeeInOrder(['The scheduler does not seem to run', 'requests for more time']);
     }
 
@@ -70,7 +71,7 @@ class DashboardTest extends TestCase
             'media_server_id' => $server->id, 'status' => 'queued', 'cost' => 1, 'last_error' => 'send',
             'expires_at' => now()->addDay(), 'next_check_at' => now()->addMinutes(15),
         ]);
-        Cache::put('clubarr:heartbeat', now()->timestamp);
+        Heartbeats::mark('scheduler');
         Http::preventStrayRequests()->fake(['plex.test/*' => Http::response('Temporary outage', 503)]);
         $this->artisan('clubarr:check-servers')->assertSuccessful();
         MailLog::deliveryFailed(exhausted: true);
