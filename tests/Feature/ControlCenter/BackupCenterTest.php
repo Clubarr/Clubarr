@@ -109,6 +109,9 @@ class BackupCenterTest extends TestCase
         $this->assertSame('warn', $health->snapshot()['components']['backups']['status']);
         $this->assertContains('No backup in the last two days', array_column(app(Checks::class)->all(), 'title'));
 
+        Carbon::setTestNow('2027-01-12 02:00:00');
+        $this->assertSame('warn', $health->snapshot()['components']['backups']['status']);
+
         app(SiteSettings::class)->set(['backup_schedule' => 'off']);
         $this->assertFalse($health->snapshot()['components']['backups']['awaiting_first']);
     }

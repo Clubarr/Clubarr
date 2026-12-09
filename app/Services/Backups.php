@@ -139,8 +139,22 @@ class Backups
             return false;
         }
 
-        // Scheduler checks every ten minutes; permit one polling interval after the due slot.
-        return ! self::dueAt($schedule, $since, now()->subMinutes(10));
+        // Calculate the first slot from the original anchor, not today's slot:
+        // an overdue first backup must stay overdue even after midnight.
+        $first = now()->setTimestamp($since);
+        if (in_array($schedule, ['6h', '12h'], true)) {
+            $first->addHours((int) $schedule)->subMinutes(5);
+        } else {
+            [$hour, $minute] = array_map('intval', explode(':', preg_match('/^\d{2}:\d{2}$/', (string) $settings->get('backup_time')) ? (string) $settings->get('backup_time') : '03:41'));
+            $earliest = $schedule === 'weekly' ? $since + 6 * 86400 : $since + 1;
+            $first->setTimestamp($earliest)->setTime($hour, $minute);
+            if ($first->getTimestamp() < $earliest) {
+                $first->addDay();
+            }
+        }
+
+        // Scheduler checks every ten minutes; allow one polling interval.
+        return now()->lt($first->addMinutes(10));
     }
 
     private static function dueAt(string $schedule, int $last, Carbon $now): bool

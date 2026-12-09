@@ -84,7 +84,7 @@ class Checks
             } elseif ($backup['status'] === 'warn') {
                 $add('warn', __('No backup in the last two days'), __('Check the configured backup schedule and backup folder.'), $url);
             } else {
-                $add('ok', __('Backups are made'), __('Newest :time.', ['time' => now()->parse($backup['newest_at'])->diffForHumans()]));
+                $add('ok', __('Backups are made'), __('Newest :time.', ['time' => \Illuminate\Support\Carbon::parse((string) $backup['newest_at'])->diffForHumans()]));
             }
         }
         if (($update = UpdateCheck::available()) !== null) {
