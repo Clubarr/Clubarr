@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Commerce\Checkout;
+
+use App\Commerce\Capacity\CapacityReservations;
+use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Orders\Order;
+use App\Commerce\Support\DomainEvents;
+use App\Commerce\Support\Outbox;
+use App\Services\Audit;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Settles a gateway order from a fresh provider fetch, never from a webhook payload or the browser
+ * (revision 4 §3.2). Idempotent: the status changes with a conditional update, so a second run does nothing.
+ * Paid orders get capacity converted in the same transaction and a "commerce.fulfil" outbox item; grants
+ * (entitlements, credits, invitations) are written by the fulfilment handler of F2/F7, never here.
+ */
+final class SettleCheckout
+{
+    private const SETTLEABLE = ['pending', 'requires_action'];
+
+    public function __construct(
+        private readonly GatewayRegistry $gateways,
+        private readonly CapacityReservations $capacity,
+        private readonly DomainEvents $events,
+        private readonly Outbox $outbox,
+    ) {}
+
+    public function settle(Order $order): string
+    {
+        if (! in_array($order->status, self::SETTLEABLE, true) || $order->payment_source !== 'gateway' || $order->checkout_ref === null) {
+            return $order->status;
+        }
+        $account = $order->gatewayAccount;
+        $payment = $this->gateways->get($account->gateway)->fetchPayment($account, $order->checkout_ref);
+
+        $matches = $payment->orderReference === $order->public_id && $payment->environment === $account->environment
+            && ($account->merchant_ref === null || $payment->merchantRef === $account->merchant_ref)
+            && $payment->amount->currency === $order->currency && $payment->amount->minor >= $order->total_minor;
+
+        if ($payment->status === 'succeeded' && ! $matches) {
+            Audit::log('commerce.order.payment_mismatch', $order, ['order' => $order->public_id, 'currency' => $payment->amount->currency, 'amount_minor' => $payment->amount->minor]);
+
+            return $order->status;
+        }
+
+        return match ($payment->status) {
+            'succeeded' => $this->paid($order),
+            'failed', 'canceled' => $this->failed($order),
+            default => $order->status,
+        };
+    }
+
+    private function paid(Order $order): string
+    {
+        return DB::transaction(function () use ($order): string {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if (! in_array($order->status, self::SETTLEABLE, true)) {
+                return $order->status;
+            }
+            foreach ($order->items as $item) {
+                if (! $this->capacity->convert($item)) {
+                    $this->transition($order, 'capacity_review');
+                    Audit::log('commerce.order.capacity_review', $order, ['order' => $order->public_id]);
+
+                    return 'capacity_review';
+                }
+            }
+            $this->transition($order, 'paid', ['paid_at' => now()]);
+            $this->events->record('commerce.order_paid', $order, ['order' => $order->public_id, 'amount_minor' => $order->total_minor, 'currency' => $order->currency, 'status' => 'paid']);
+            $this->outbox->add('commerce.fulfil', 'commerce.fulfil:'.$order->public_id, ['order' => $order->public_id]);
+
+            return 'paid';
+        }, 3);
+    }
+
+    private function failed(Order $order): string
+    {
+        return DB::transaction(function () use ($order): string {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if (! in_array($order->status, self::SETTLEABLE, true)) {
+                return $order->status;
+            }
+            $this->transition($order, 'failed');
+            foreach ($order->items as $item) {
+                $this->capacity->release($item);
+            }
+            $this->events->record('commerce.order_failed', $order, ['order' => $order->public_id, 'status' => 'failed']);
+
+            return 'failed';
+        }, 3);
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function transition(Order $order, string $status, array $extra = []): void
+    {
+        $changed = Order::query()->whereKey($order->id)->whereIn('status', self::SETTLEABLE)->update(['status' => $status, 'updated_at' => now()] + $extra);
+        if ($changed !== 1) {
+            throw new \LogicException('The order changed while settling.');
+        }
+    }
+}
