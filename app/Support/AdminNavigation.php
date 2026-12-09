@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Commerce\CommerceMode;
 use App\Http\Middleware\AuthorizeAdminRoute;
 use App\Models\User;
 
@@ -18,6 +19,7 @@ final class AdminNavigation
         'member-groups' => 'groups',
         'invitations' => 'invitations',
         'commerce-settings' => 'commerce.settings',
+        'commerce-products' => 'commerce.products',
         'admin-applications' => 'applications',
         'admin-waitlist' => 'waitlist',
         'admin-tickets' => 'tickets',
@@ -81,7 +83,12 @@ final class AdminNavigation
         }
 
         $links = [];
+        // Commerce pages appear once Commerce is on; its settings stay reachable to turn it on.
+        $commerce = app(CommerceMode::class)->enabled();
         foreach (self::ROUTES as $key => $short) {
+            if (! $commerce && str_starts_with($key, 'commerce-') && $key !== 'commerce-settings') {
+                continue;
+            }
             $name = 'filament.admin.studio.'.$short;
             $permission = AuthorizeAdminRoute::permissionFor($name);
             $allowed = match ($permission) {

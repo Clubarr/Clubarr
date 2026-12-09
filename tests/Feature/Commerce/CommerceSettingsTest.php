@@ -69,10 +69,10 @@ class CommerceSettingsTest extends TestCase
         $this->post('/admin/reauthenticate', ['password' => 'wrong'])->assertSessionHasErrors('password');
         $this->post('/admin/reauthenticate', ['password' => 'Admin-pass-1234'])->assertSessionHasNoErrors();
 
-        $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK', 'commerce_storefront_open' => true])
+        $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])
             ->assertRedirect('/admin/commerce/settings')->assertSessionHasNoErrors();
-        $this->assertSame(CommerceMode::ACTIVE, app(CommerceMode::class)->mode());
-        $this->assertTrue(app(CommerceMode::class)->purchasesAllowed());
+        // Turning Commerce on keeps the storefront closed; it is opened from Products (commerce.catalogue).
+        $this->assertSame(CommerceMode::STOREFRONT_CLOSED, app(CommerceMode::class)->mode());
         $this->assertTrue(AuditLog::query()->where('action', 'commerce.settings.changed')->exists());
     }
 
@@ -93,7 +93,7 @@ class CommerceSettingsTest extends TestCase
     public function test_a_closed_storefront_keeps_commerce_active_but_blocks_purchases(): void
     {
         $this->actingAs($this->admin)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
-            ->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'EUR', 'commerce_storefront_open' => false])
+            ->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'EUR'])
             ->assertSessionHasNoErrors();
         $this->assertSame(CommerceMode::STOREFRONT_CLOSED, app(CommerceMode::class)->mode());
         $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
