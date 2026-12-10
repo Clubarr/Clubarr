@@ -4,6 +4,7 @@ namespace App\Commerce\Subscriptions;
 
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Gateways\Data\CheckoutStart;
+use App\Commerce\Gateways\Data\SubscriptionPayment;
 use App\Commerce\Gateways\Data\SubscriptionRequest;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Gateways\SubscriptionGateway;
@@ -81,9 +82,32 @@ final class SubscriptionLifecycle
             }
             $payment = $remote->lastPayment;
             if ($payment !== null && $payment->paid) {
-                $this->events->periodPaid($locked, $payment->reference, $payment->amount, $payment->periodStart, $payment->periodEnd, $payment->trial);
+                if ($this->verifiedPeriod($locked, $payment)) {
+                    $this->events->periodPaid($locked, $payment->reference, $payment->amount, $payment->periodStart, $payment->periodEnd, $payment->trial);
+                } else {
+                    Audit::log('commerce.subscription.payment_mismatch', $locked, ['subscription' => $locked->public_id, 'amount_minor' => $payment->amount->minor, 'currency' => $payment->amount->currency]);
+                }
             }
         });
+    }
+
+    /**
+     * Same rule as SettleCheckout: the provider must have charged at least what Clubarr asked for (the order
+     * total, in its currency). A trial counts only for a price with trial days, at zero, inside the trial window.
+     */
+    private function verifiedPeriod(Subscription $subscription, SubscriptionPayment $payment): bool
+    {
+        $order = $subscription->order()->firstOrFail(['id', 'currency', 'total_minor', 'snapshot']);
+        if ($payment->amount->currency !== $order->currency || ! $payment->periodEnd->greaterThan($payment->periodStart)) {
+            return false;
+        }
+        if ($payment->trial) {
+            $days = (int) ($order->snapshot['price']['trial_days'] ?? 0);
+
+            return $days > 0 && $payment->amount->minor === 0 && $payment->periodEnd->lessThanOrEqualTo($payment->periodStart->copy()->addDays($days)->addHour());
+        }
+
+        return $payment->amount->minor >= (int) $order->total_minor;
     }
 
     /** Asks the provider to cancel (at period end by default), then applies the confirmed state. */

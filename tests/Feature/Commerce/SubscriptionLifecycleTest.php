@@ -114,4 +114,17 @@ class SubscriptionLifecycleTest extends TestCase
         $this->assertSame([], $this->events(SubscriptionEvents::PERIOD_PAID));
         $this->assertTrue(AuditLog::query()->where('action', 'commerce.subscription.mismatch')->exists());
     }
+
+    public function test_a_period_paid_below_the_order_total_is_audited_and_never_published(): void
+    {
+        [$sub] = app(SubscriptionLifecycle::class)->start($this->order, 'https://x/r', 'https://x/c');
+        $ref = (string) $sub->provider_subscription_ref;
+        $key = 'commerce:fake:sub:'.$ref;
+        cache()->put($key, ['amount' => 100] + cache()->get($key), 3600); // the provider charges less than asked
+        FakeGateway::activateSubscription($ref);
+        app(SubscriptionLifecycle::class)->apply($sub->fresh());
+
+        $this->assertSame([], $this->events(SubscriptionEvents::PERIOD_PAID));
+        $this->assertTrue(AuditLog::query()->where('action', 'commerce.subscription.payment_mismatch')->exists());
+    }
 }
