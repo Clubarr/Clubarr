@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $run_id
  * @property ?int $order_id
  * @property string $provider_ref
- * @property string $kind pending_check|payment_check
+ * @property string $kind pending_check|payment_check|subscription_check
  * @property string $finding matched|mismatch|missing_local|unmatched_external
  * @property ?array<string, mixed> $details
  * @property string $review_status none|open|resolved|ignored

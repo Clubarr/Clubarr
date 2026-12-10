@@ -30,6 +30,9 @@ final class FakeGateway implements Gateway, SubscriptionGateway
 
     private const TTL_SECONDS = 7 * 86_400;
 
+    /** Fake subscriptions outlive several billing periods (dev and tests travel across renewals). */
+    private const SUBSCRIPTION_TTL_SECONDS = 400 * 86_400;
+
     public function key(): string
     {
         return 'fake';
@@ -115,7 +118,7 @@ final class FakeGateway implements Gateway, SubscriptionGateway
             $ref = 'fake_sub_'.Str::lower((string) Str::ulid());
             Cache::put('commerce:fake:sub:'.$ref, ['status' => 'pending', 'order' => $request->orderReference, 'amount' => $request->amount->minor,
                 'currency' => $request->amount->currency, 'interval' => $request->interval, 'count' => $request->intervalCount,
-                'cancel_at_period_end' => false, 'start' => null, 'end' => null, 'payment' => null], self::TTL_SECONDS);
+                'cancel_at_period_end' => false, 'start' => null, 'end' => null, 'payment' => null], self::SUBSCRIPTION_TTL_SECONDS);
 
             return $ref;
         });
@@ -168,7 +171,7 @@ final class FakeGateway implements Gateway, SubscriptionGateway
     private static function changeSubscription(string $providerRef, callable $change): void
     {
         $key = 'commerce:fake:sub:'.$providerRef;
-        Cache::put($key, $change(Cache::get($key) ?? throw new RuntimeException('Unknown fake subscription.')), self::TTL_SECONDS);
+        Cache::put($key, $change(Cache::get($key) ?? throw new RuntimeException('Unknown fake subscription.')), self::SUBSCRIPTION_TTL_SECONDS);
     }
 
     private static function addInterval(Carbon $date, string $interval, int $count): Carbon

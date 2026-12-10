@@ -5,14 +5,17 @@ namespace App\Commerce\Reconciliation;
 use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Gateways\SubscriptionGateway;
 use App\Commerce\Orders\Order;
+use App\Commerce\Subscriptions\Subscription;
+use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Services\Audit;
 use Throwable;
 
 /**
  * Per-reference reconciliation (revision 4 §8.1): waiting orders are re-fetched at 10 minutes, 1 hour and
  * then daily for 7 days, settling through SettleCheckout; paid orders of the last 35 days are re-fetched
- * daily. Any difference becomes one open review case and never changes an order or a grant automatically.
+ * daily; subscriptions are re-fetched when a renewal looks missed. Any difference becomes one open review case and never changes an order or a grant automatically.
  */
 final class ReferenceSweep
 {
@@ -23,12 +26,16 @@ final class ReferenceSweep
 
     private const LIMIT = 200;
 
-    public function __construct(private readonly GatewayRegistry $gateways, private readonly SettleCheckout $settle) {}
+    public function __construct(private readonly GatewayRegistry $gateways, private readonly SettleCheckout $settle, private readonly SubscriptionLifecycle $lifecycle) {}
 
     public function run(): void
     {
         foreach (GatewayAccount::query()->where('enabled', true)->whereIn('gateway', $this->gateways->available())->get() as $account) {
             $this->pending($account);
+            if ($this->gateways->get($account->gateway) instanceof SubscriptionGateway && ! ReconciliationRun::query()->where('gateway_account_id', $account->id)
+                ->where('scope', 'subscription')->where('status', 'completed')->where('finished_at', '>', now()->subMinutes(55))->exists()) {
+                $this->subscriptions($account);
+            }
             if (! ReconciliationRun::query()->where('gateway_account_id', $account->id)->where('scope', 'payments')->where('status', 'completed')
                 ->where('finished_at', '>', now()->subHours(23))->exists()) {
                 $this->payments($account);
@@ -93,6 +100,43 @@ final class ReferenceSweep
                     'provider_amount_minor' => $payment->amount->minor, 'provider_currency' => $payment->amount->currency,
                 ], true);
                 Audit::log('commerce.reconciliation.mismatch', $order, ['order' => $order->public_id, 'status' => $payment->status]);
+            }
+        }
+        $this->finish($run, $counts);
+    }
+
+    /**
+     * Subscriptions whose period has ended without a renewal arriving, and checkouts still pending after an hour,
+     * are re-fetched and applied (a missed webhook). A period that stays lapsed for a day while the provider
+     * still reports it active or trialing becomes one review case; grants still follow verified periods only.
+     */
+    private function subscriptions(GatewayAccount $account): void
+    {
+        $run = $this->start($account, 'subscription');
+        $counts = ['checked' => 0, 'mismatch' => 0, 'errors' => 0];
+        $due = Subscription::query()->where('gateway_account_id', $account->id)->whereNotNull('provider_subscription_ref')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->whereIn('status', ['active', 'trialing', 'past_due'])->where('current_period_end', '<=', now()->subHour()))
+                ->orWhere(fn ($q) => $q->where('status', 'pending')->whereBetween('created_at', [now()->subDays(7), now()->subHour()])))
+            ->orderBy('id')->limit(self::LIMIT)->get();
+        foreach ($due as $subscription) {
+            try {
+                $this->lifecycle->apply($subscription);
+            } catch (Throwable $e) {
+                report($e);
+                $counts['errors']++;
+
+                continue;
+            }
+            $counts['checked']++;
+            $fresh = $subscription->fresh();
+            $lapsed = $fresh !== null && in_array($fresh->status, ['active', 'trialing'], true) && $fresh->current_period_end?->lessThanOrEqualTo(now()->subDay());
+            if ($lapsed && ! ReconciliationItem::query()->where('order_id', $fresh->order_id)->where('kind', 'subscription_check')->where('review_status', 'open')->exists()) {
+                $counts['mismatch']++;
+                ReconciliationItem::query()->create(['run_id' => $run->id, 'order_id' => $fresh->order_id, 'provider_ref' => (string) $fresh->provider_subscription_ref,
+                    'kind' => 'subscription_check', 'finding' => 'mismatch', 'review_status' => 'open', 'details' => [
+                        'subscription' => $fresh->public_id, 'provider_status' => $fresh->status, 'period_end' => $fresh->current_period_end->toIso8601String(),
+                    ]]);
+                Audit::log('commerce.reconciliation.subscription_lapsed', $fresh, ['subscription' => $fresh->public_id]);
             }
         }
         $this->finish($run, $counts);
