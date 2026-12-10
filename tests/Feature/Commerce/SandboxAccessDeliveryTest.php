@@ -5,6 +5,8 @@ namespace Tests\Feature\Commerce;
 use App\Commerce\Capacity\CapacityReservations;
 use App\Commerce\Catalogue\Product;
 use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Fulfilment\FulfilmentDispatcher;
+use App\Commerce\Fulfilment\FulfilmentRegistry;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Membership\FulfilAccessOrder;
@@ -147,6 +149,48 @@ class SandboxAccessDeliveryTest extends TestCase
         } catch (InvalidArgumentException) {
             $this->assertSame('paid', $order->fresh()->status);
             $this->assertDatabaseCount('member_entitlements', 0);
+        }
+    }
+
+    public function test_dispatcher_rejects_a_legal_hold_without_delivering(): void
+    {
+        $member = $this->member(now()->addDays(10));
+        $order = $this->order($member);
+        $this->settle($order);
+        $order->fresh()->update(['legal_hold' => true]);
+        try {
+            app(FulfilmentDispatcher::class)->run($order->public_id);
+            $this->fail('The held order was delivered.');
+        } catch (InvalidArgumentException) {
+            $this->assertDatabaseCount('member_entitlements', 0);
+            $this->assertSame('paid', $order->fresh()->status);
+        }
+    }
+
+    public function test_registry_keeps_unactivated_product_kinds_disabled(): void
+    {
+        config(['clubarr.commerce_invitation_fulfilment' => true]);
+        $registry = app(FulfilmentRegistry::class);
+        $this->assertTrue($registry->capable('access'));
+        foreach (['credits', 'invitation', 'gift_invitation', 'subscription'] as $kind) {
+            $this->assertFalse($registry->capable($kind));
+        }
+        config(['clubarr.commerce_sandbox_fulfilment' => false]);
+        $this->assertFalse($registry->capable('access'));
+    }
+
+    public function test_dispatcher_rejects_a_paid_order_with_mismatched_provider_reference(): void
+    {
+        $member = $this->member(now()->addDays(10));
+        $order = $this->order($member);
+        $this->settle($order);
+        cache()->put('commerce:fake:payment:'.$order->checkout_ref, ['status' => 'succeeded', 'amount' => 1000, 'currency' => 'DKK', 'order' => 'another-order', 'refunded' => 0], 600);
+        try {
+            app(FulfilmentDispatcher::class)->run($order->public_id);
+            $this->fail('Mismatched payment was delivered.');
+        } catch (InvalidArgumentException) {
+            $this->assertDatabaseCount('member_entitlements', 0);
+            $this->assertSame('paid', $order->fresh()->status);
         }
     }
 
