@@ -22,6 +22,7 @@ final class AdminNavigation
         'commerce-storefront' => 'commerce.storefront.show',
         'commerce-products' => 'commerce.products',
         'commerce-reconciliation' => 'commerce.reconciliation',
+        'commerce-webhooks' => 'commerce.webhooks',
         'commerce-orders' => 'commerce.orders',
         'commerce-reports' => 'commerce.reports',
         'commerce-documents-list' => 'commerce.documents',
