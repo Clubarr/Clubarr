@@ -6,10 +6,15 @@ use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Gateways\SubscriptionGateway;
+use App\Commerce\Invoices\Invoices;
+use App\Commerce\Invoices\SellerProfile;
 use App\Commerce\Orders\Order;
+use App\Commerce\Promotions\PromotionRedemption;
+use App\Commerce\Promotions\Promotions;
 use App\Commerce\Subscriptions\DeletionCancellations;
 use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
+use App\Commerce\Support\Outbox;
 use App\Services\Audit;
 use Throwable;
 
@@ -27,7 +32,7 @@ final class ReferenceSweep
 
     private const LIMIT = 200;
 
-    public function __construct(private readonly GatewayRegistry $gateways, private readonly SettleCheckout $settle, private readonly SubscriptionLifecycle $lifecycle) {}
+    public function __construct(private readonly GatewayRegistry $gateways, private readonly SettleCheckout $settle, private readonly SubscriptionLifecycle $lifecycle, private readonly Outbox $outbox) {}
 
     public function run(): void
     {
@@ -43,6 +48,7 @@ final class ReferenceSweep
                 $this->payments($account);
             }
         }
+        $this->consistency();
     }
 
     private function pending(GatewayAccount $account): void
@@ -140,6 +146,43 @@ final class ReferenceSweep
                     ]]);
                 Audit::log('commerce.reconciliation.subscription_lapsed', $fresh, ['subscription' => $fresh->public_id]);
             }
+        }
+        $this->finish($run, $counts);
+    }
+
+    /**
+     * F10-3: local consistency, no provider calls. Paid one-time orders without a receipt are queued again
+     * once a seller profile exists (receipts that waited or ran out of retries), and promotion uses still
+     * reserved for orders that expired or failed are released. At most hourly; recorded as a run.
+     */
+    private function consistency(): void
+    {
+        if (ReconciliationRun::query()->where('scope', 'consistency')->where('finished_at', '>', now()->subMinutes(55))->exists()) {
+            return;
+        }
+        $account = GatewayAccount::query()->orderBy('id')->value('id');
+        if ($account === null) {
+            return;
+        }
+        $run = ReconciliationRun::query()->create(['gateway_account_id' => $account, 'kind' => 'reference', 'scope' => 'consistency', 'status' => 'running', 'started_at' => now()]);
+        $counts = ['receipts_requeued' => 0, 'promotions_released' => 0];
+        if (SellerProfile::current() !== null) {
+            $orders = Order::query()->whereIn('status', ['paid', 'fulfilled', 'partially_fulfilled'])->where('payment_source', '!=', 'none')
+                ->where('paid_at', '<=', now()->subHour())->whereDoesntHave('documents')->orderBy('id')->limit(self::LIMIT)->get(['id', 'public_id', 'snapshot']);
+            foreach ($orders as $order) {
+                if (($order->snapshot['product']['kind'] ?? null) === 'subscription') {
+                    continue;
+                }
+                $key = Invoices::ORDER_KIND.':'.$order->public_id;
+                $queued = $this->outbox->retry(Invoices::ORDER_KIND, $key) || $this->outbox->add(Invoices::ORDER_KIND, $key, ['order' => $order->public_id]);
+                $counts['receipts_requeued'] += (int) $queued;
+            }
+        }
+        $stale = PromotionRedemption::query()->where('status', 'reserved')
+            ->whereHas('order', fn ($o) => $o->whereIn('status', ['expired', 'failed']))->limit(self::LIMIT)->get();
+        foreach ($stale as $redemption) {
+            app(Promotions::class)->release(Order::query()->findOrFail($redemption->order_id));
+            $counts['promotions_released']++;
         }
         $this->finish($run, $counts);
     }
