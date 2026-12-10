@@ -85,6 +85,11 @@ jobs:
           build-args: VERSION=${{ steps.channel.outputs.build_version }}
           cache-from: type=gha
       - run: bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/container-smoke.sh" clubarr-next:release-check "$UPGRADE_IMAGE"
+      - name: Run AMD64 PHP runtime and PDF render check
+        run: |
+          docker run --rm --entrypoint php \
+            -v "$GITHUB_WORKSPACE/.trusted/.github/scripts/runtime-check.php:/tmp/runtime-check.php:ro" \
+            clubarr-next:release-check /tmp/runtime-check.php /app
 
       - name: Check ARM64 runtime before publishing
         uses: docker/build-push-action@v6
@@ -98,7 +103,11 @@ jobs:
       - name: Run ARM64 PHP runtime under QEMU
         run: |
           test "$(docker image inspect -f '{{.Architecture}}' clubarr-next:release-check-arm64)" = arm64
-          docker run --rm --platform linux/arm64 --entrypoint php clubarr-next:release-check-arm64 -r 'foreach (["pdo_sqlite", "pdo_mysql", "pdo_pgsql", "openssl", "sodium", "intl"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing extension: ".$ext.PHP_EOL); exit(1); } } echo "ARM64 runtime checks passed", PHP_EOL;'
+          # Extensions (incl. dom and mbstring) and, when the image ships Dompdf, a real hardened PDF render.
+          docker run --rm --platform linux/arm64 --entrypoint php \
+            -v "$GITHUB_WORKSPACE/.trusted/.github/scripts/runtime-check.php:/tmp/runtime-check.php:ro" \
+            clubarr-next:release-check-arm64 /tmp/runtime-check.php /app
+          echo "ARM64 runtime checks passed"
 
       - uses: docker/login-action@v3
         with:
