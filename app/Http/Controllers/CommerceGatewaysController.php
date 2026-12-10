@@ -23,13 +23,19 @@ final class CommerceGatewaysController
                 // One account per gateway and environment; the test gateway is always sandbox.
                 Rule::unique('commerce_gateway_accounts', 'gateway')->where('environment', 'sandbox')],
             'label' => ['required', 'string', 'max:100'],
-        ], ['gateway.in' => __('That gateway is not available here.'), 'gateway.unique' => __('That gateway already has a sandbox account.')]);
+            // Stripe: test-mode keys only, so no real money can move.
+            'secret_key' => ['required_if:gateway,stripe', 'nullable', 'string', 'max:255', 'regex:/^(sk|rk)_test_[A-Za-z0-9]{10,}$/'],
+            'webhook_secret' => ['required_if:gateway,stripe', 'nullable', 'string', 'max:255', 'regex:/^whsec_[A-Za-z0-9]{10,}$/'],
+        ], ['gateway.in' => __('That gateway is not available here.'), 'gateway.unique' => __('That gateway already has a sandbox account.'),
+            'secret_key.regex' => __('Use a Stripe test-mode secret key (sk_test_…). Live keys are not accepted.'),
+            'webhook_secret.regex' => __('Use the webhook signing secret from Stripe (whsec_…).')]);
 
         $gateway = $this->registry->get($data['gateway']);
         $account = DB::transaction(function () use ($data, $gateway, $request): GatewayAccount {
             $account = GatewayAccount::query()->create([
                 'gateway' => $data['gateway'], 'environment' => 'sandbox', 'label' => $data['label'], 'enabled' => true,
-                'credentials' => [], 'webhook_secret' => Str::random(48), 'created_by' => $request->user()->id,
+                'credentials' => $data['gateway'] === 'stripe' ? ['secret_key' => $data['secret_key']] : [],
+                'webhook_secret' => $data['gateway'] === 'stripe' ? $data['webhook_secret'] : Str::random(48), 'created_by' => $request->user()->id,
             ]);
             foreach ($gateway->documentedCurrencies() as $currency) {
                 $account->currencies()->create($currency + ['source' => 'documentation']);

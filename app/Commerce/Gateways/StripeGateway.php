@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Commerce\Gateways;
+
+use App\Commerce\Gateways\Data\Capabilities;
+use App\Commerce\Gateways\Data\CheckoutRequest;
+use App\Commerce\Gateways\Data\CheckoutStart;
+use App\Commerce\Gateways\Data\ConnectionResult;
+use App\Commerce\Gateways\Data\PaymentSnapshot;
+use App\Commerce\Gateways\Data\RefundSnapshot;
+use App\Commerce\Gateways\Data\VerifiedEvent;
+use App\Commerce\Support\Currencies;
+use App\Commerce\Support\Money;
+use Illuminate\Http\Request;
+use RuntimeException;
+use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\SignatureVerificationException;
+use Stripe\StripeClient;
+use Stripe\Util\ApiVersion;
+use Stripe\Webhook;
+use UnexpectedValueException;
+
+/**
+ * Stripe adapter (revision 4 §2, §3.1; C2: official SDK). Test-mode keys only: a live key is refused
+ * here and at input, so no real money can move. One-time Checkout Sessions; subscriptions arrive with F5.
+ */
+final class StripeGateway implements Gateway
+{
+    /** Stripe's own signature tolerance (5 minutes). */
+    private const TOLERANCE_SECONDS = 300;
+
+    /** Minimum charge per currency in minor units (docs.stripe.com/currencies, about 0.50 USD). */
+    private const MINIMUMS = [
+        'AUD' => 50, 'BRL' => 50, 'CAD' => 50, 'CHF' => 50, 'CZK' => 1_500, 'DKK' => 250, 'EUR' => 50, 'GBP' => 30, 'HKD' => 400,
+        'HUF' => 17_500, 'JPY' => 50, 'MXN' => 1_000, 'NOK' => 300, 'NZD' => 50, 'PLN' => 200, 'SEK' => 300, 'SGD' => 50, 'THB' => 1_000, 'USD' => 50,
+    ];
+
+    public function key(): string
+    {
+        return 'stripe';
+    }
+
+    public function capabilities(): Capabilities
+    {
+        return new Capabilities(oneTime: true, subscriptions: false, partialRefund: true, customerPortal: false, taxCalculation: false);
+    }
+
+    public function testConnection(GatewayAccount $account): ConnectionResult
+    {
+        try {
+            $remote = $this->client($account)->accounts->retrieve();
+        } catch (ApiErrorException $e) {
+            return new ConnectionResult(false, null, 'sandbox', __('Stripe did not accept the key: :reason', ['reason' => $e->getMessage()]));
+        }
+
+        return new ConnectionResult(true, (string) $remote->id, 'sandbox', __('Stripe test mode reachable. No money moves.'));
+    }
+
+    public function createCheckout(GatewayAccount $account, CheckoutRequest $request): CheckoutStart
+    {
+        $session = $this->client($account)->checkout->sessions->create([
+            'mode' => 'payment',
+            'client_reference_id' => $request->orderReference,
+            'metadata' => ['order' => $request->orderReference],
+            'line_items' => [['quantity' => 1, 'price_data' => [
+                'currency' => strtolower($request->total->currency), 'unit_amount' => $request->total->minor, 'product_data' => ['name' => $request->description],
+            ]]],
+            'success_url' => $request->returnUrl,
+            'cancel_url' => $request->cancelUrl,
+        ], ['idempotency_key' => $request->idempotencyKey]);
+
+        return new CheckoutStart((string) $session->url, (string) $session->id);
+    }
+
+    public function verifyWebhook(GatewayAccount $account, Request $request): VerifiedEvent
+    {
+        $secret = (string) $account->webhook_secret;
+        if ($secret === '') {
+            throw new InvalidWebhook('No webhook secret configured.');
+        }
+        try {
+            $event = Webhook::constructEvent($request->getContent(), (string) $request->header('Stripe-Signature', ''), $secret, self::TOLERANCE_SECONDS);
+        } catch (SignatureVerificationException|UnexpectedValueException $e) {
+            throw new InvalidWebhook('Stripe signature or payload rejected.');
+        }
+        if ($event->livemode) {
+            throw new InvalidWebhook('Live-mode events are not accepted.');
+        }
+
+        return new VerifiedEvent((string) $event->id, (string) $event->type, (array) json_decode($request->getContent(), true));
+    }
+
+    public function fetchPayment(GatewayAccount $account, string $providerRef): PaymentSnapshot
+    {
+        $session = $this->client($account)->checkout->sessions->retrieve($providerRef);
+        $status = match (true) {
+            $session->payment_status === 'paid' => 'succeeded',
+            $session->status === 'expired' => 'canceled',
+            default => 'pending',
+        };
+
+        return new PaymentSnapshot($providerRef, $status, Money::of((int) $session->amount_total, strtoupper((string) $session->currency)),
+            $session->client_reference_id, $account->merchant_ref, $session->livemode ? 'live' : 'sandbox');
+    }
+
+    public function refund(GatewayAccount $account, string $providerPaymentRef, Money $amount, string $idempotencyKey): RefundSnapshot
+    {
+        $client = $this->client($account);
+        $session = $client->checkout->sessions->retrieve($providerPaymentRef);
+        $intent = is_string($session->payment_intent) ? $session->payment_intent : (string) ($session->payment_intent->id ?? '');
+        if ($intent === '') {
+            throw new RuntimeException('This checkout has no payment to refund.');
+        }
+        $refund = $client->refunds->create(['payment_intent' => $intent, 'amount' => $amount->minor], ['idempotency_key' => $idempotencyKey]);
+
+        return new RefundSnapshot((string) $refund->id, (string) $refund->status, Money::of((int) $refund->amount, strtoupper((string) $refund->currency)));
+    }
+
+    public function documentedCurrencies(): array
+    {
+        $rows = [];
+        foreach (self::MINIMUMS as $currency => $minimum) {
+            if (Currencies::supported($currency)) {
+                $rows[] = ['currency' => $currency, 'exponent' => Currencies::exponent($currency), 'min_amount_minor' => $minimum,
+                    'one_time' => true, 'subscriptions' => false];
+            }
+        }
+
+        return $rows;
+    }
+
+    private function client(GatewayAccount $account): StripeClient
+    {
+        $key = (string) ($account->credentials['secret_key'] ?? '');
+        if (! preg_match('/^(sk|rk)_test_[A-Za-z0-9]+$/', $key)) {
+            throw new RuntimeException('Only Stripe test-mode keys are allowed.');
+        }
+
+        return new StripeClient(['api_key' => $key, 'stripe_version' => $account->api_version ?: ApiVersion::CURRENT]);
+    }
+}

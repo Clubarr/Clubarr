@@ -59,13 +59,15 @@ class AppServiceProvider extends ServiceProvider
     {
         // Gateway payment webhooks settle the order from a fresh provider fetch (revision 4 §6.2).
         $settleFromWebhook = function (WebhookEvent $event): void {
-            $ref = $event->payload['data']['ref'] ?? null;
+            // FakeGateway sends data.ref; Stripe sends the Checkout Session as data.object.
+            $ref = $event->payload['data']['ref'] ?? (($event->payload['data']['object']['object'] ?? null) === 'checkout.session' ? ($event->payload['data']['object']['id'] ?? null) : null);
             $order = is_string($ref) ? Order::query()->where('checkout_ref', $ref)->where('gateway_account_id', $event->gateway_account_id)->first() : null;
             if ($order !== null) {
                 app(SettleCheckout::class)->settle($order);
             }
         };
-        foreach (['payment.succeeded', 'payment.failed', 'payment.canceled'] as $type) {
+        foreach (['payment.succeeded', 'payment.failed', 'payment.canceled', 'checkout.session.completed', 'checkout.session.async_payment_succeeded',
+            'checkout.session.async_payment_failed', 'checkout.session.expired'] as $type) {
             app(WebhookHandlers::class)->register($type, $settleFromWebhook);
         }
 
