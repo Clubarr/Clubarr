@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.1
+
+Security update. No new features and no database changes; updating is a normal image update.
+
+- Update nesbot/carbon to 3.15.2 for two moderate advisories where specially crafted input took quadratic CPU time: CarbonInterval::fromString() ([GHSA-5m4p-gmwq-gpww](https://github.com/advisories/GHSA-5m4p-gmwq-gpww)) and isoFormat()/translatedFormat() ([GHSA-2v85-79j8-g549](https://github.com/advisories/GHSA-2v85-79j8-g549)).
+
 ## 1.0.0
 
 Clubarr 1.0, the first stable release. New installations start fresh with `ghcr.io/clubarr/clubarr:latest`. It contains everything in 1.0.0-rc.1 and the betas before it, and:
