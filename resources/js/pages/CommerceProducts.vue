@@ -11,7 +11,7 @@ import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
     currency: String, currencyLocked: Boolean, storefrontOpen: Boolean, canEdit: Boolean,
-    lines: Array, products: Array, templates: Array, groups: Array, options: Object,
+    lines: Array, products: Array, templates: Array, groups: Array, options: Object, images: Array, categories: Array,
 });
 const page = usePage();
 const tab = ref('products');
@@ -21,11 +21,11 @@ const visibilityLabels = { public: 'Public', members: 'Members only', hidden: 'H
 const lineName = id => props.lines.find(l => l.id === id)?.name;
 
 const blank = () => ({ kind: 'access', name: '', description: '', visible: 'members', product_line_id: null, rank: 0, sort: 0, credits: null,
-    invitation_template_id: null, audience: 'all', max_per_member: null, groups: [], active: true });
+    invitation_template_id: null, audience: 'all', max_per_member: null, groups: [], active: true, image_key: '', category: '', featured: false });
 const productForm = useForm(blank());
 const editing = ref(null); // public id while editing, 'new' while creating
 function startNew() { productForm.defaults(blank()); productForm.reset(); productForm.clearErrors(); editing.value = 'new'; }
-function startEdit(p) { productForm.defaults({ ...blank(), ...p, groups: [...p.groups] }); productForm.reset(); productForm.clearErrors(); editing.value = p.id; }
+function startEdit(p) { productForm.defaults({ ...blank(), ...p, groups: [...p.groups], image_key: p.image_key ?? '', category: p.category ?? '' }); productForm.reset(); productForm.clearErrors(); editing.value = p.id; }
 function saveProduct() {
     const done = { preserveScroll: true, onSuccess: () => { editing.value = null; } };
     editing.value === 'new' ? productForm.post(`${base}/products`, done) : productForm.put(`${base}/products/${editing.value}`, done);
@@ -88,6 +88,14 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                     </label>
                     <label class="cx-field"><span>{{ t('Name') }}</span><input v-model="productForm.name" required maxlength="120"><small v-if="productForm.errors.name" class="cx-error">{{ productForm.errors.name }}</small></label>
                     <label class="cx-field"><span>{{ t('Description') }}</span><textarea v-model="productForm.description" maxlength="2000" rows="3" /></label>
+                    <label class="cx-field"><span>{{ t('Picture') }}</span>
+                        <select v-model="productForm.image_key"><option value="">{{ t('None') }}</option><option v-for="img in images" :key="img.key" :value="img.key">{{ img.name }}</option></select>
+                        <small class="cx-hint">{{ t('Upload pictures under Website → Pictures.') }}</small>
+                        <small v-if="productForm.errors.image_key" class="cx-error">{{ productForm.errors.image_key }}</small>
+                    </label>
+                    <label class="cx-field"><span>{{ t('Category (optional)') }}</span><input v-model="productForm.category" maxlength="60" list="commerce-categories">
+                        <datalist id="commerce-categories"><option v-for="c in categories" :key="c" :value="c" /></datalist></label>
+                    <label class="cx-check"><input v-model="productForm.featured" type="checkbox"> {{ t('Featured in the store') }}</label>
                     <label v-if="productForm.kind === 'credits'" class="cx-field"><span>{{ t('Credits') }}</span><input v-model.number="productForm.credits" type="number" min="1" max="100000"><small v-if="productForm.errors.credits" class="cx-error">{{ productForm.errors.credits }}</small></label>
                     <label v-if="['invitation', 'gift_invitation'].includes(productForm.kind)" class="cx-field"><span>{{ t('Invitation template') }}</span>
                         <select v-model="productForm.invitation_template_id"><option :value="null">{{ t('Choose…') }}</option><option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.label }}</option></select>

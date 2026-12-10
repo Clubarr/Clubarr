@@ -1,19 +1,21 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
 import { CircleHelp, ShoppingBag, Store } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import MxSection from '../components/member/MxSection.vue';
 import { t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, state: String, reasons: Array, products: Array, notForSale: Array, canBuy: Boolean, sandbox: Boolean });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, state: String, reasons: Array, products: Array, notForSale: Array, canBuy: Boolean, sandbox: Boolean, categories: Array });
 const page = usePage();
-// Products grouped by product line, in the order the server gave.
+const category = ref('');
+const featured = computed(() => props.products.filter(p => p.featured && (!category.value || p.category === category.value)));
+// Products grouped by product line, in the order the server gave (featured ones are shown above).
 const groups = computed(() => {
     const map = new Map();
-    for (const p of props.products) {
+    for (const p of props.products.filter(p => !p.featured && (!category.value || p.category === category.value))) {
         const key = p.line ?? '';
         if (!map.has(key)) map.set(key, []);
         map.get(key).push(p);
@@ -46,12 +48,34 @@ const groups = computed(() => {
 
         <template v-else>
             <MxEmpty v-if="!products.length" :icon="ShoppingBag" :title="t('Nothing for sale right now.')" :body="t('New offers appear here when they are ready.')" />
+            <div v-if="categories.length > 1" class="store-filter" role="group" :aria-label="t('Category')">
+                <button type="button" class="mx-btn mx-btn-small" :aria-pressed="category === ''" @click="category = ''">{{ t('All') }}</button>
+                <button v-for="c in categories" :key="c" type="button" class="mx-btn mx-btn-small" :aria-pressed="category === c" @click="category = c">{{ c }}</button>
+            </div>
+            <MxSection v-if="featured.length" :title="t('Featured')">
+                <div class="mx-grid">
+                    <article v-for="p in featured" :key="p.id" class="mx-card store-card">
+                        <img v-if="p.image" :src="p.image" alt="" class="store-img" loading="lazy">
+                        <p class="mx-hint">{{ p.kindLabel }}<template v-if="p.category"> · {{ p.category }}</template></p>
+                        <h3><Link :href="p.url">{{ p.name }}</Link></h3>
+                        <p v-if="p.description" class="store-desc">{{ p.description }}</p>
+                        <ul v-if="p.limits.length" class="mx-facts" :aria-label="t('Who can buy')">
+                            <li v-for="limit in p.limits" :key="limit">{{ limit }}</li>
+                        </ul>
+                        <div v-for="price in p.prices" :key="price.id" class="store-price">
+                            <p><strong>{{ price.amount }} {{ price.currency }}</strong> <span class="mx-hint">{{ price.taxLabel }} · {{ price.term }}</span></p>
+                            <Link class="mx-btn mx-btn-primary" :href="`/store/checkout/${price.id}`" :aria-label="`${t('Buy')} ${p.name}, ${price.term}`">{{ t('Buy') }}</Link>
+                        </div>
+                    </article>
+                </div>
+            </MxSection>
             <MxSection v-for="group in groups" :key="group.line" :title="group.line || t('Offers')">
                 <div class="mx-grid">
                     <article v-for="p in group.items" :key="p.id" class="mx-card store-card">
-                        <p class="mx-hint">{{ p.kindLabel }}</p>
-                        <h3>{{ p.name }}</h3>
-                        <p v-if="p.description">{{ p.description }}</p>
+                        <img v-if="p.image" :src="p.image" alt="" class="store-img" loading="lazy">
+                        <p class="mx-hint">{{ p.kindLabel }}<template v-if="p.category"> · {{ p.category }}</template></p>
+                        <h3><Link :href="p.url">{{ p.name }}</Link></h3>
+                        <p v-if="p.description" class="store-desc">{{ p.description }}</p>
                         <ul v-if="p.limits.length" class="mx-facts" :aria-label="t('Who can buy')">
                             <li v-for="limit in p.limits" :key="limit">{{ limit }}</li>
                         </ul>
@@ -73,7 +97,13 @@ const groups = computed(() => {
 </template>
 
 <style scoped>
-.store-card { display: flex; flex-direction: column; gap: .5rem; }
+.store-card { display: flex; flex-direction: column; gap: .5rem; overflow: hidden; }
+.store-img { width: calc(100% + 2 * clamp(1rem, 2.4vw, 1.4rem)); margin: calc(-1 * clamp(1rem, 2.4vw, 1.4rem)) calc(-1 * clamp(1rem, 2.4vw, 1.4rem)) .25rem; aspect-ratio: 16 / 9; object-fit: cover; }
+.store-card h3 a { color: inherit; text-decoration: none; }
+.store-card h3 a:hover, .store-card h3 a:focus-visible { text-decoration: underline; }
+.store-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.store-filter { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }
+.store-filter [aria-pressed="true"] { background: var(--mx-accent-soft); border-color: var(--mx-accent); }
 .store-card h3 { margin: 0; font-size: 1.1rem; }
 .store-card > p { margin: 0; }
 .store-price { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--mx-line); }

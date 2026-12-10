@@ -18,6 +18,7 @@ use App\Commerce\Security\CheckoutAbuse;
 use App\Commerce\Support\Money;
 use App\Commerce\Tax\PriceQuote;
 use App\Commerce\Tax\TaxRates;
+use App\Models\SiteImage;
 use App\Support\Countries;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
@@ -46,7 +47,7 @@ final class StoreController
         $notForSale = [];
         if ($store['state'] === 'open') {
             $query = Product::query()->with('line')->whereNull('archived_at')->where('active', true)->whereIn('visible', ['public', 'members'])
-                ->orderBy('product_line_id')->orderBy('rank')->orderBy('sort')->orderBy('name');
+                ->orderByDesc('featured')->orderBy('product_line_id')->orderBy('rank')->orderBy('sort')->orderBy('name');
             foreach ($query->get() as $product) {
                 $reasons = $availability->reasons($product, $store['currency'], $store['account']);
                 if ($reasons === []) {
@@ -63,7 +64,35 @@ final class StoreController
             // Configuration details are for staff; members see a plain "not open" message.
             'reasons' => $admin ? $store['reasons'] : [],
             'products' => $products, 'notForSale' => $notForSale,
+            'categories' => array_values(array_unique(array_filter(array_column($products, 'category')))),
             'canBuy' => ! $admin, 'sandbox' => $store['account']?->environment === 'sandbox',
+        ]);
+    }
+
+    /** A product's own page: description, prices and, for a product line, the comparable plans. */
+    public function product(Request $request, string $product, ProductAvailability $availability): Response|RedirectResponse
+    {
+        $store = $this->store->check();
+        abort_if($store['state'] === 'off', 404);
+        if ($store['state'] !== 'open') {
+            return to_route('filament.app.store.index')->with('problem', __('The store is not open right now.'));
+        }
+        $model = Product::query()->with('line')->where('public_id', $product)->firstOrFail();
+        $sellable = fn (Product $p): ?array => $availability->reasons($p, $store['currency'], $store['account']) === []
+            ? $this->card($p, $availability->sellable($p->prices()->where('active', true)->where('currency', $store['currency'])->orderBy('amount_minor')->get(), $store['account']))
+            : null;
+        $card = $sellable($model);
+        if ($card === null || $card['prices'] === []) {
+            $reasons = $availability->reasons($model, $store['currency'], $store['account']);
+
+            return to_route('filament.app.store.index')->with('problem', $reasons[0]['message'] ?? __('This product is not available.'));
+        }
+        $compare = $model->product_line_id === null ? [] : Product::query()->with('line')->where('product_line_id', $model->product_line_id)
+            ->whereNull('archived_at')->where('active', true)->whereIn('visible', ['public', 'members'])->orderBy('rank')->orderBy('name')->get()
+            ->map($sellable)->filter(fn ($c) => $c !== null && $c['prices'] !== [])->values()->all();
+
+        return Inertia::render('StoreProduct', StudioLayout::for($request->user(), 'store') + [
+            'product' => $card, 'compare' => count($compare) > 1 ? $compare : [], 'canBuy' => ! $request->user()->is_admin,
         ]);
     }
 
@@ -256,6 +285,8 @@ final class StoreController
         return [
             'id' => $product->public_id, 'kind' => $product->kind, 'kindLabel' => ProductAvailability::kindLabel($product->kind),
             'name' => $product->name, 'description' => $product->description, 'line' => $product->line?->name, 'limits' => $limits,
+            'category' => $product->category, 'featured' => $product->featured, 'image' => SiteImage::urlFor($product->image_key),
+            'url' => route('filament.app.store.product', $product),
             'prices' => $prices->map(fn (Price $price) => [
                 'id' => $price->public_id, 'amount' => $price->money()->decimal(), 'currency' => $price->currency,
                 'taxLabel' => match ($price->tax_mode) {
