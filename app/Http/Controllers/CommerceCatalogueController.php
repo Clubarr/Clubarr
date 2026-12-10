@@ -12,6 +12,7 @@ use App\Commerce\CommerceMode;
 use App\Commerce\Support\Money;
 use App\Models\Invitation;
 use App\Models\MemberGroup;
+use App\Models\SiteImage;
 use App\Services\Audit;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
@@ -52,6 +53,7 @@ final class CommerceCatalogueController
                     // Checkout could take the order; delivery is a separate capability (F2/F7/F8).
                     'checkoutReady' => array_values(array_filter($readiness, fn ($r) => $r['code'] !== 'no_delivery')) === [],
                     'deliveryReady' => $readiness === [],
+                    'image_key' => $p->image_key, 'category' => $p->category, 'featured' => $p->featured,
                     'audience' => $p->eligibility['audience'] ?? 'all', 'max_per_member' => $p->eligibility['max_per_member'] ?? null, 'groups' => $p->eligibility['groups'] ?? [],
                     'prices' => $p->prices->map(fn (Price $price) => [
                         'id' => $price->public_id, 'amount' => $price->money()->decimal(), 'currency' => $price->currency, 'tax_mode' => $price->tax_mode,
@@ -62,6 +64,9 @@ final class CommerceCatalogueController
             'templates' => Invitation::query()->where('is_template', true)->orderBy('label')->get(['id', 'label', 'code_hint'])
                 ->map(fn (Invitation $i) => ['id' => $i->id, 'label' => $i->label ?: $i->code_hint]),
             'groups' => MemberGroup::query()->orderBy('name')->get(['id', 'name']),
+            // Pictures from Website → Pictures (the app icon is not offered).
+            'images' => SiteImage::query()->where('key', '!=', (string) $this->settings->get('app_icon'))->orderBy('name')->get(['key', 'name']),
+            'categories' => Product::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
             'options' => ['kinds' => Product::KINDS, 'visibility' => Product::VISIBILITY, 'taxModes' => Price::TAX_MODES, 'intervals' => Price::INTERVALS],
         ]);
     }
@@ -211,6 +216,9 @@ final class CommerceCatalogueController
             'groups' => ['nullable', 'array', 'max:50'],
             'groups.*' => ['integer', Rule::exists('member_groups', 'id')],
             'active' => ['sometimes', 'boolean'],
+            'image_key' => ['nullable', 'string', 'size:24', Rule::exists('site_images', 'key')],
+            'category' => ['nullable', 'string', 'max:60'],
+            'featured' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -224,6 +232,9 @@ final class CommerceCatalogueController
             'name' => $data['name'], 'description' => $data['description'] ?? null, 'visible' => $data['visible'],
             'product_line_id' => $data['product_line_id'] ?? null, 'rank' => (int) ($data['rank'] ?? 0), 'sort' => (int) ($data['sort'] ?? 0),
             'active' => (bool) ($data['active'] ?? true),
+            'image_key' => ($data['image_key'] ?? '') !== '' ? $data['image_key'] : null,
+            'category' => trim((string) ($data['category'] ?? '')) !== '' ? trim((string) $data['category']) : null,
+            'featured' => (bool) ($data['featured'] ?? false),
             'eligibility' => ['audience' => $data['audience'], 'max_per_member' => isset($data['max_per_member']) ? (int) $data['max_per_member'] : null,
                 'groups' => array_values(array_map('intval', $data['groups'] ?? []))],
         ];

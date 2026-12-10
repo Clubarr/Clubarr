@@ -60,6 +60,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::get('/my-billing', [MemberBillingController::class, 'show'])->name('studio.billing');
         Route::prefix('store')->name('store.')->group(function () {
             Route::get('/', [StoreController::class, 'index'])->name('index');
+            Route::get('/{product}', [StoreController::class, 'product'])->whereUlid('product')->name('product');
             Route::get('/checkout/{price}', [StoreController::class, 'show'])->whereUlid('price')->name('checkout');
             Route::post('/checkout/{price}', [StoreController::class, 'start'])->whereUlid('price')->middleware('throttle:20,1,store-checkout')->name('start');
             Route::post('/billing-profile', [StoreController::class, 'billingProfile'])->middleware('throttle:20,1,store-profile')->name('billing-profile');

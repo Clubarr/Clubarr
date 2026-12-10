@@ -2880,5 +2880,11 @@
     "incl. tax": "inkl. moms",
     "no tax": "uden moms",
     "plus tax": "plus moms",
-    ":type purchases cannot be delivered yet.": ":type kan endnu ikke leveres."
+    ":type purchases cannot be delivered yet.": ":type kan endnu ikke leveres.",
+    "Featured": "Fremhævet",
+    "Compare plans": "Sammenlign planer",
+    "Plan": "Plan",
+    "Term": "Varighed",
+    "Breadcrumb": "Brødkrumme",
+    "This product is not available.": "Produktet er ikke tilgængeligt."
 }
