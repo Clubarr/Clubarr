@@ -56,7 +56,7 @@ function end(rate) {
         <Notice />
         <Panel :title="t('Tax rates')" :description="t('Rates apply only to exclusive prices without an external tax calculation. Inclusive prices are not increased. Missing or overlapping rates prevent exclusive checkout.')">
             <p class="cx-hint">{{ t('Clubarr does not determine your legal tax obligations. Confirm the applicable rates and registration requirements before accepting payments.') }}</p>
-            <div class="cx-table-wrap">
+            <div class="cx-table-wrap" role="region" tabindex="0" :aria-label="t('Tax')">
                 <table class="cx-table">
                     <thead><tr><th>{{ t('Country') }}</th><th>{{ t('Label') }}</th><th>{{ t('Rate') }}</th><th>{{ t('From (inclusive)') }}</th><th>{{ t('Until (exclusive)') }}</th><th>{{ t('Actions') }}</th></tr></thead>
                     <tbody>

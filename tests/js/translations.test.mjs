@@ -11,7 +11,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const danish = JSON.parse(readFileSync(join(root, 'lang/da.json'), 'utf8'));
 
 // Member pages move to the new look one by one; each one that has is listed here.
-export const MEMBER_PAGES = ['MemberHome', 'MemberProfile', 'MemberStart', 'Join', 'PublicRegistration', 'SignIn', 'PasswordReset', 'ClaimAccount', 'WaitlistReturn', 'MemberRequests', 'MemberStats', 'MemberClub', 'MemberWishes', 'MemberHelp', 'MemberDevices', 'MemberInvitations', 'MemberLibrary', 'MemberAccess', 'MemberSecurity'];
+export const MEMBER_PAGES = ['MemberHome', 'MemberProfile', 'MemberStart', 'Join', 'PublicRegistration', 'SignIn', 'PasswordReset', 'ClaimAccount', 'WaitlistReturn', 'MemberRequests', 'MemberStats', 'MemberClub', 'MemberWishes', 'MemberHelp', 'MemberDevices', 'MemberInvitations', 'MemberLibrary', 'MemberAccess', 'MemberSecurity',
+    'Store', 'StoreProduct', 'StoreCheckout', 'StoreReturn', 'StoreFakePay', 'MemberBilling', 'GiftClaim'];
 
 function files(dir) {
     return readdirSync(dir).flatMap(name => {

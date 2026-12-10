@@ -15,6 +15,24 @@ const props = defineProps({
 });
 const page = usePage();
 const tab = ref('products');
+const productTabs = { products: 'Products', lines: 'Product lines' };
+const tabKeys = Object.keys(productTabs);
+
+function navigateTabs(event) {
+    const index = tabKeys.indexOf(tab.value);
+    const next = {
+        ArrowLeft: (index + tabKeys.length - 1) % tabKeys.length,
+        ArrowRight: (index + 1) % tabKeys.length,
+        Home: 0,
+        End: tabKeys.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+
+    event.preventDefault();
+    tab.value = tabKeys[next];
+    event.currentTarget.querySelectorAll('[role="tab"]')[next].focus();
+}
+
 const base = '/admin/commerce';
 const kindLabels = { access: 'Access pass', subscription: 'Subscription', credits: 'Request credits', invitation: 'Invitation', gift_invitation: 'Gift invitation' };
 const visibilityLabels = { public: 'Public', members: 'Members only', hidden: 'Hidden' };
@@ -78,13 +96,16 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
             <button v-if="canEdit" type="button" class="cx-btn" @click="toggleStorefront">{{ storefrontOpen ? t('Close storefront') : t('Open storefront') }}</button>
         </Panel>
 
-        <div class="cx-tabs" role="tablist">
-            <button type="button" role="tab" :aria-selected="tab === 'products'" :aria-current="tab === 'products' ? 'page' : null" class="cx-tab" @click="tab = 'products'">{{ t('Products') }}</button>
-            <button type="button" role="tab" :aria-selected="tab === 'lines'" :aria-current="tab === 'lines' ? 'page' : null" class="cx-tab" @click="tab = 'lines'">{{ t('Product lines') }}</button>
+        <div class="pb-navigation">
+            <div class="cx-tabs" role="tablist" :aria-label="t('Products')" @keydown="navigateTabs">
+                <button v-for="(label, key) in productTabs" :id="`product-tab-${key}`" :key="key" type="button" role="tab"
+                    :aria-selected="tab === key" :aria-controls="`product-panel-${key}`" :tabindex="tab === key ? 0 : -1"
+                    class="cx-tab" @click="tab = key">{{ t(label) }}</button>
+            </div>
             <Link class="cx-tab" href="/admin/commerce/promotions">{{ t('Promotions') }}</Link>
         </div>
 
-        <template v-if="tab === 'products'">
+        <div id="product-panel-products" role="tabpanel" aria-labelledby="product-tab-products" tabindex="0" :hidden="tab !== 'products'" class="pb-panel">
             <div v-if="canEdit && editing === null" class="pb-actions"><button type="button" class="cx-btn is-primary" @click="startNew">{{ t('New product') }}</button></div>
 
             <Panel v-if="editing !== null" :title="editing === 'new' ? t('New product') : t('Edit product')">
@@ -198,9 +219,9 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                     <button type="button" class="cx-btn is-ghost pb-danger" @click="ask(t('Archive product?'), `${base}/products/${p.id}/archive`, t('Archived products and their prices are kept for earlier orders but can no longer be sold.'))">{{ t('Archive') }}</button>
                 </div>
             </Panel>
-        </template>
+        </div>
 
-        <template v-else>
+        <div id="product-panel-lines" role="tabpanel" aria-labelledby="product-tab-lines" tabindex="0" :hidden="tab !== 'lines'" class="pb-panel">
             <Panel :title="t('Product lines')" :description="t('A line groups plans of one family, such as Basic and Premium. A member has at most one active plan per line; changes take effect at renewal.')">
                 <div v-if="lines.length" class="cx-table-wrap"><table class="cx-table">
                     <thead><tr><th>{{ t('Name') }}</th><th>{{ t('Status') }}</th><th /></tr></thead>
@@ -216,7 +237,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                     <div class="pb-actions"><button class="cx-btn is-primary" :disabled="lineForm.processing">{{ t('Add product line') }}</button></div>
                 </form>
             </Panel>
-        </template>
+        </div>
 
         <ConfirmDialog :open="!!confirm" :title="confirm?.title" :confirm-label="t('Confirm')" danger :busy="busy" @confirm="run" @close="confirm = null">
             <p>{{ confirm?.body }}</p>
@@ -227,6 +248,12 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
 <style scoped>
 /* .cx-tab is styled for links; reset the browser's button chrome on this page's tabs and steps. */
 button.cx-tab { border: 0; background: none; font: inherit; cursor: pointer; }
+.pb-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.pb-navigation .cx-tabs { min-width: 0; }
+.pb-navigation .cx-tab { min-height: 2.75rem; }
+.pb-navigation .cx-tab:focus-visible { outline-offset: -2px; }
+.pb-navigation .cx-tab[aria-selected="true"] { color: var(--cx-text); box-shadow: inset 0 -2px 0 var(--cx-accent); }
+.pb-panel:not([hidden]) { display: grid; gap: 1rem; }
 .pb-steps { display: flex; flex-wrap: wrap; gap: .15rem; margin: 0 0 1rem; padding: 0; list-style: none; border-bottom: 1px solid var(--cx-line); }
 .pb-steps .cx-tab[aria-current="step"] { color: var(--cx-text); box-shadow: inset 0 -2px 0 var(--cx-accent); }
 .pb-preview { display: grid; gap: .3rem; max-width: 22rem; padding: .9rem 1rem; border: 1px solid var(--cx-line); border-radius: .6rem; }

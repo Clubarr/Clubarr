@@ -37,14 +37,14 @@ function addCodes() { codeForm.post(`/admin/commerce/promotions/${addingCodesTo.
 <template>
     <AppShell title="Promotions" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <PageHeader eyebrow="Commerce" :title="t('Promotions')" :description="t('Discount codes for one-time purchases. Every discount is computed on the server and saved with the order.')" />
-        <div class="cx-tabs" role="tablist">
+        <nav class="cx-tabs" :aria-label="t('Products')">
             <Link class="cx-tab" href="/admin/commerce/products">{{ t('Products') }}</Link>
             <span class="cx-tab" aria-current="page">{{ t('Promotions') }}</span>
-        </div>
+        </nav>
         <Notice />
         <Panel :title="t('Campaigns')">
             <p v-if="!promotions.length" class="cx-hint">{{ t('No promotions yet.') }}</p>
-            <div v-else class="cx-table-wrap">
+            <div v-else class="cx-table-wrap" role="region" tabindex="0" :aria-label="t('Promotions')">
                 <table class="cx-table">
                     <thead><tr><th>{{ t('Name') }}</th><th>{{ t('Discount') }}</th><th>{{ t('Codes') }}</th><th>{{ t('Audience') }}</th><th>{{ t('Valid') }}</th><th>{{ t('Used / cap') }}</th><th>{{ t('Status') }}</th><th v-if="canManage"></th></tr></thead>
                     <tbody>

@@ -105,3 +105,8 @@ test('Cinema theme foregrounds and accent buttons meet AA on both palettes', () 
         assert.ok(button >= 4.5, `${mode}: Cinema accent button is ${button.toFixed(2)}`);
     }
 });
+
+test('the current storefront plan uses a surface covered by the theme contrast checks', () => {
+    const product = readFileSync(new URL('../../resources/js/pages/StoreProduct.vue', import.meta.url), 'utf8');
+    assert.match(product, /\.sp-compare tr\[aria-current\] td \{ background: var\(--mx-surface\)/);
+});

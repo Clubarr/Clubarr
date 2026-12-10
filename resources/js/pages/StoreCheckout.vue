@@ -38,10 +38,13 @@ function pay() {
 
         <MxSection :title="t('Terms')">
             <p v-if="!legalReady" class="mx-error">{{ t('The shop is not ready: its terms are not published yet.') }}</p>
-            <label v-for="doc in documents" :key="doc.document" class="co-consent">
-                <input type="checkbox" :checked="!!accepted.accepted[doc.document]" @change="toggle(doc, $event.target.checked)">
-                <span>{{ t('I accept the') }} <a class="mx-link" :href="`/p/${doc.slug}`" target="_blank" rel="noopener">{{ doc.title }}</a></span>
-            </label>
+            <div v-for="doc in documents" :key="doc.document" class="co-consent">
+                <label class="co-consent-label">
+                    <input type="checkbox" :checked="!!accepted.accepted[doc.document]" @change="toggle(doc, $event.target.checked)">
+                    <span>{{ t('I accept :document', { document: doc.title }) }}</span>
+                </label>
+                <a class="mx-link co-consent-link" :href="`/p/${doc.slug}`" target="_blank" rel="noopener">{{ t('Read :document (opens in a new tab)', { document: doc.title }) }}</a>
+            </div>
         </MxSection>
 
             </div>
@@ -67,7 +70,9 @@ function pay() {
 
 <style scoped>
 .co-grid { display: grid; gap: 1rem; }
-.co-consent { display: flex; align-items: flex-start; gap: .6rem; padding: .35rem 0; line-height: 1.4; cursor: pointer; }
+.co-consent { display: flex; flex-wrap: wrap; align-items: start; column-gap: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
+.co-consent-label, .co-consent-link { display: flex; align-items: center; min-height: 2.75rem; }
+.co-consent-label { gap: .6rem; cursor: pointer; }
 .co-consent input { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .1rem; accent-color: var(--mx-accent); }
 .co-main { display: grid; gap: 1rem; min-width: 0; }
 .co-side { display: grid; gap: .75rem; align-content: start; }
