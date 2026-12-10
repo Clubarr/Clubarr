@@ -70,8 +70,10 @@ final class FulfilmentDispatcher
             if (! $handler->capable()) {
                 throw new InvalidArgumentException('Sandbox fulfilment is disabled.');
             }
-            if ($item->fulfilment_status === 'fulfilled'
-                || ($order->snapshot['product']['kind'] ?? null) !== $item->kind
+            if ($item->fulfilment_status === 'fulfilled') {
+                throw new InvalidArgumentException('Order and item status require reconciliation.');
+            }
+            if (($order->snapshot['product']['kind'] ?? null) !== $item->kind
                 || ($order->snapshot['price']['public_id'] ?? null) !== $item->price->public_id) {
                 return $this->review($order, $item, 'inconsistent_purchase');
             }
