@@ -39,6 +39,8 @@ final class AuthorizeAdminRoute
         'commerce.settings' => Permission::COMMERCE_GATEWAYS,
         'commerce.settings.*' => Permission::COMMERCE_GATEWAYS,
         'commerce.products' => Permission::COMMERCE_VIEW,
+        'commerce.promotions' => Permission::COMMERCE_VIEW,
+        'commerce.promotions.*' => Permission::COMMERCE_CATALOGUE,
         'commerce.orders' => Permission::COMMERCE_VIEW,
         'commerce.subscriptions' => Permission::COMMERCE_VIEW,
         'commerce.subscriptions.show' => Permission::COMMERCE_VIEW,

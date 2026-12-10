@@ -5,6 +5,7 @@ namespace App\Commerce\Checkout;
 use App\Commerce\Capacity\CapacityReservations;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Orders\Order;
+use App\Commerce\Promotions\Promotions;
 use App\Commerce\Support\DomainEvents;
 use App\Commerce\Support\Outbox;
 use App\Services\Audit;
@@ -68,6 +69,7 @@ final class SettleCheckout
                 }
             }
             $this->transition($order, 'paid', ['paid_at' => now()]);
+            app(Promotions::class)->redeem($order);
             $this->events->record('commerce.order_paid', $order, ['order' => $order->public_id, 'amount_minor' => $order->total_minor, 'currency' => $order->currency, 'status' => 'paid']);
             $this->outbox->add('commerce.fulfil', 'commerce.fulfil:'.$order->public_id, ['order' => $order->public_id]);
 
@@ -83,6 +85,7 @@ final class SettleCheckout
                 return $order->status;
             }
             $this->transition($order, 'failed');
+            app(Promotions::class)->release($order);
             foreach ($order->items as $item) {
                 $this->capacity->release($item);
             }

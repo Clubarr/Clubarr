@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Commerce\Capacity\CapacityReservations;
 use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Orders\Order;
+use App\Commerce\Promotions\Promotions;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -32,6 +33,7 @@ final class ExpireCommerceOrders extends Command
                 DB::transaction(function () use ($order, $capacity): void {
                     if (Order::query()->whereKey($order->id)->whereIn('status', ['pending', 'requires_action'])->update(['status' => 'expired', 'updated_at' => now()]) === 1) {
                         $order->items->each(fn ($item) => $capacity->release($item));
+                        app(Promotions::class)->release($order);
                     }
                 });
             });
