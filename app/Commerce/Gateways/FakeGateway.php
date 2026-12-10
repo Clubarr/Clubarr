@@ -7,6 +7,7 @@ use App\Commerce\Gateways\Data\CheckoutRequest;
 use App\Commerce\Gateways\Data\CheckoutStart;
 use App\Commerce\Gateways\Data\ConnectionResult;
 use App\Commerce\Gateways\Data\PaymentSnapshot;
+use App\Commerce\Gateways\Data\PlanChangeRequest;
 use App\Commerce\Gateways\Data\RefundSnapshot;
 use App\Commerce\Gateways\Data\SubscriptionPayment;
 use App\Commerce\Gateways\Data\SubscriptionRequest;
@@ -24,13 +25,16 @@ use RuntimeException;
  * A gateway for development and tests only (enabled by CLUBARR_COMMERCE_FAKE_GATEWAY). It keeps
  * payments in the cache and signs webhooks like Stripe: "t=<unix>,v1=<hmac-sha256(secret, t.body)>".
  */
-final class FakeGateway implements Gateway, SubscriptionGateway
+final class FakeGateway implements Gateway, PlanChangeGateway, SubscriptionGateway
 {
     private const TOLERANCE_SECONDS = 300;
 
     private const TTL_SECONDS = 7 * 86_400;
 
     /** Fake subscriptions outlive several billing periods (dev and tests travel across renewals). */
+    /** Test helper: the provider rejects plan changes. */
+    public static bool $failPlanChanges = false;
+
     private const SUBSCRIPTION_TTL_SECONDS = 400 * 86_400;
 
     public function key(): string
@@ -155,10 +159,33 @@ final class FakeGateway implements Gateway, SubscriptionGateway
         });
     }
 
-    /** Test and dev helper: the next period starts; paid or failed. */
-    public static function renewSubscription(string $providerRef, bool $paid): void
+    public function scheduleChange(GatewayAccount $account, string $providerSubscriptionRef, PlanChangeRequest $request): string
     {
-        self::changeSubscription($providerRef, function (array $s) use ($paid): array {
+        if (self::$failPlanChanges) {
+            throw new RuntimeException('The fake provider rejected the plan change.');
+        }
+        $ref = 'fake_chg_'.substr(hash('sha256', $request->idempotencyKey), 0, 24);
+        self::changeSubscription($providerSubscriptionRef, fn (array $s) => ['change' => ['ref' => $ref, 'amount' => $request->amount->minor,
+            'interval' => $request->interval, 'count' => $request->intervalCount]] + $s);
+
+        return $ref;
+    }
+
+    public function cancelChange(GatewayAccount $account, string $providerSubscriptionRef, string $providerChangeRef): void
+    {
+        if (self::$failPlanChanges) {
+            throw new RuntimeException('The fake provider rejected the cancellation.');
+        }
+        self::changeSubscription($providerSubscriptionRef, fn (array $s) => ['change' => null] + $s);
+    }
+
+    /** Test and dev helper: the next period starts; paid or failed. A scheduled change takes effect unless $applyChange is false. */
+    public static function renewSubscription(string $providerRef, bool $paid, bool $applyChange = true): void
+    {
+        self::changeSubscription($providerRef, function (array $s) use ($paid, $applyChange): array {
+            if ($applyChange && ($s['change'] ?? null) !== null) {
+                $s = ['amount' => $s['change']['amount'], 'interval' => $s['change']['interval'], 'count' => $s['change']['count'], 'change' => null] + $s;
+            }
             $start = Carbon::parse($s['end']);
             $end = self::addInterval($start->copy(), $s['interval'], $s['count']);
 

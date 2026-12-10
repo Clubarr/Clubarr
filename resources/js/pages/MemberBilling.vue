@@ -22,6 +22,13 @@ const statusTone = s => ({ active: 'ok', trialing: 'ok', past_due: 'warn', suspe
 const cancelling = ref(null);
 const cancelForm = useForm({ reason: '', comment: '' });
 function openCancel(s) { cancelling.value = s; cancelForm.reset(); cancelForm.clearErrors(); }
+const changing = ref(null);
+const changeForm = useForm({ price: '' });
+function openChange(s) { changing.value = s; changeForm.reset(); changeForm.clearErrors(); }
+function confirmChange() {
+    changeForm.post(`/my-billing/subscriptions/${changing.value.id}/change`, { preserveScroll: true, onSuccess: () => { changing.value = null; } });
+}
+function cancelChange(s) { changeForm.post(`/my-billing/subscriptions/${s.id}/change/cancel`, { preserveScroll: true }); }
 function confirmCancel() {
     cancelForm.post(`/my-billing/subscriptions/${cancelling.value.id}/cancel`, { preserveScroll: true, onSuccess: () => { cancelling.value = null; } });
 }
@@ -48,7 +55,11 @@ function confirmCancel() {
                     <p v-if="s.endsAt">{{ t('Cancelled. You keep access until :date.', { date: date(s.endsAt) }) }}</p>
                     <p v-if="s.status === 'past_due'" class="mx-hint">{{ t('The last payment failed. Your access continues for now; update your payment method with the payment provider.') }}</p>
                     <p v-if="s.scheduledPlan" class="mx-hint">{{ t('Changes to :plan at the next renewal.', { plan: s.scheduledPlan }) }}</p>
-                    <div v-if="s.canCancel" class="plan-actions"><button type="button" class="mx-btn mx-btn-small" @click="openCancel(s)">{{ t('Cancel plan') }}</button></div>
+                    <div v-if="s.canCancel || s.changeOptions?.length || s.canCancelChange" class="plan-actions">
+                        <button v-if="s.changeOptions?.length" type="button" class="mx-btn mx-btn-small" @click="openChange(s)">{{ t('Change plan') }}</button>
+                        <button v-if="s.canCancelChange" type="button" class="mx-btn mx-btn-small" :disabled="changeForm.processing" @click="cancelChange(s)">{{ t('Keep my current plan') }}</button>
+                        <button v-if="s.canCancel" type="button" class="mx-btn mx-btn-small" @click="openCancel(s)">{{ t('Cancel plan') }}</button>
+                    </div>
                 </li>
             </ul>
             <p v-if="page.errors?.subscription" class="mx-error" role="alert">{{ page.errors.subscription }}</p>
@@ -68,6 +79,22 @@ function confirmCancel() {
             <template #actions>
                 <button type="button" class="mx-btn" @click="cancelling = null">{{ t('Keep my plan') }}</button>
                 <button class="mx-btn mx-btn-danger" type="submit" form="plan-cancel" :disabled="cancelForm.processing">{{ t('Cancel plan') }}</button>
+            </template>
+        </MxDialog>
+        <MxDialog :open="changing !== null" :title="t('Change plan')" @close="changing = null">
+            <form v-if="changing" id="plan-change" class="mx-form" @submit.prevent="confirmChange">
+                <p>{{ t('The new plan starts at your next renewal on :date. You keep your current plan until then, and nothing is charged now.', { date: date(changing.renewsAt) }) }}</p>
+                <fieldset class="plan-options"><legend class="mx-hint">{{ t('Choose a plan') }}</legend>
+                    <label v-for="o in changing.changeOptions" :key="o.id" class="mx-card plan-option">
+                        <input v-model="changeForm.price" type="radio" name="price" :value="o.id" required />
+                        <span><strong>{{ o.plan }}</strong> <span class="mx-hint">{{ o.amount }} {{ o.currency }} {{ every(o) }}</span></span>
+                    </label>
+                </fieldset>
+                <p v-for="e in [changeForm.errors.price, changeForm.errors.subscription].filter(Boolean)" :key="e" class="mx-error" role="alert">{{ e }}</p>
+            </form>
+            <template #actions>
+                <button type="button" class="mx-btn" @click="changing = null">{{ t('Cancel') }}</button>
+                <button class="mx-btn mx-btn-primary" type="submit" form="plan-change" :disabled="changeForm.processing || !changeForm.price">{{ t('Change at renewal') }}</button>
             </template>
         </MxDialog>
         <MxSection :title="t('Orders')">
@@ -97,7 +124,9 @@ function confirmCancel() {
 .plan-card p { margin: 0; }
 .plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .plan-price .bill-amount { font-size: 1.15rem; font-weight: 600; }
-.plan-actions { display: flex; justify-content: flex-end; margin-top: .25rem; }
+.plan-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: .25rem; }
+.plan-options { display: grid; gap: .5rem; margin: 0; padding: 0; border: 0; }
+.plan-option { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; cursor: pointer; }
 .bill-main { display: grid; min-width: 0; gap: .15rem; }
 .bill-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bill-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }

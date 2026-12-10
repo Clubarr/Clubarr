@@ -10,6 +10,8 @@ use App\Commerce\Orders\OrderStatusView;
 use App\Commerce\Subscriptions\RenewalReminders;
 use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionCancelReasons;
+use App\Commerce\Subscriptions\SubscriptionChange;
+use App\Commerce\Subscriptions\SubscriptionChanges;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Models\User;
 use App\Support\Countries;
@@ -19,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 use Throwable;
 
 /** My Billing (revision 4 §9.3): the member's own orders and their status, also while the store is closed. */
@@ -70,8 +73,65 @@ final class MemberBillingController
                     'scheduledPlan' => $s->scheduled_price_id === null ? null : Price::query()->with('product')->find($s->scheduled_price_id)?->product?->name,
                     'reminderDays' => RenewalReminders::daysFor($s),
                     'canCancel' => self::cancellable($s),
+                    'changeOptions' => self::changeOptions($s),
+                    'canCancelChange' => SubscriptionChanges::enabled() && SubscriptionChange::query()->where('subscription_id', $s->id)->where('status', 'scheduled')->exists(),
                 ];
             })->all();
+    }
+
+    /** F5-7, only while the plan-change gate is on: other plans in the same line and currency (changes at renewal). */
+    private static function changeOptions(Subscription $s): array
+    {
+        if (! SubscriptionChanges::enabled() || $s->product_line_id === null || $s->scheduled_price_id !== null || $s->cancel_at_period_end
+            || ! in_array($s->status, ['active', 'trialing'], true) || $s->price === null) {
+            return [];
+        }
+
+        return Price::query()->with('product')->where('active', true)->where('currency', $s->price->currency)->whereKeyNot($s->price_id)->whereNotNull('interval')
+            ->whereHas('product', fn ($p) => $p->where('product_line_id', $s->product_line_id)->where('kind', 'subscription')->where('active', true)->whereNull('archived_at'))
+            ->get()->map(fn (Price $p) => ['id' => $p->public_id, 'plan' => $p->product->name, 'amount' => $p->money()->decimal(), 'currency' => $p->currency,
+                'interval' => $p->interval, 'intervalCount' => $p->interval_count])->values()->all();
+    }
+
+    /** F5-7: schedule a change at the next renewal; the current plan and its paid access continue until then. */
+    public function change(Request $request, string $subscription): RedirectResponse
+    {
+        abort_unless(SubscriptionChanges::enabled(), 404);
+        $sub = Subscription::query()->where('public_id', $subscription)->where('user_id', $request->user()->id)->firstOrFail();
+        $data = $request->validate(['price' => ['required', 'string', 'ulid']]);
+        $price = Price::query()->where('public_id', $data['price'])->first();
+        try {
+            if ($price === null) {
+                throw new InvalidArgumentException('That plan is not available.');
+            }
+            app(SubscriptionChanges::class)->request($sub, $price, $request->user());
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['subscription' => __($e->getMessage())]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['subscription' => __('The payment provider did not confirm the change. We are looking into it; nothing changes for now.')]);
+        }
+        Inertia::flash('notice', __('Your plan changes at the next renewal. Until then nothing changes.'));
+
+        return back();
+    }
+
+    public function cancelChange(Request $request, string $subscription): RedirectResponse
+    {
+        abort_unless(SubscriptionChanges::enabled(), 404);
+        $sub = Subscription::query()->where('public_id', $subscription)->where('user_id', $request->user()->id)->firstOrFail();
+        $change = SubscriptionChange::query()->where('subscription_id', $sub->id)->where('status', 'scheduled')->firstOrFail();
+        try {
+            app(SubscriptionChanges::class)->cancel($change, $request->user());
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['subscription' => __('The payment provider did not confirm. Nothing changed; please try again later.')]);
+        }
+        Inertia::flash('notice', __('The plan change is cancelled. Your current plan continues.'));
+
+        return back();
     }
 
     private static function cancellable(Subscription $s): bool

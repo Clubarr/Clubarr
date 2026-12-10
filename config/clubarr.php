@@ -31,6 +31,8 @@ return [
     'commerce_invitation_fulfilment' => (bool) env('CLUBARR_COMMERCE_INVITATION_FULFILMENT', false),
 
     'commerce_capacity' => (bool) env('CLUBARR_COMMERCE_CAPACITY', false),
+    // F5-7 plan changes at renewal; off until entitlement, capacity, F9 and sandbox tests pass (Clubarr-dev #27).
+    'commerce_plan_changes' => (bool) env('CLUBARR_COMMERCE_PLAN_CHANGES', false),
 
     // Dedicated inbound webhook secrets. Empty or invalid means disabled.
     'inbound_webhooks' => [
