@@ -7,6 +7,8 @@ use App\Commerce\Catalogue\Product;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayCurrencies;
 use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Promotions\PromotionCode;
+use App\Commerce\Promotions\Promotions;
 use App\Commerce\Support\Money;
 use App\Commerce\Tax\PriceQuote;
 use App\Commerce\Tax\TaxRates;
@@ -16,7 +18,7 @@ use InvalidArgumentException;
 
 /**
  * Internal one-time sandbox order creation. No public routes or money movement.
- * Subscriptions, gifts, promotions and real gateways remain unavailable in this slice.
+ * Subscriptions, gifts, zero-total orders and real gateways remain unavailable in this slice.
  */
 final class CheckoutOrders
 {
@@ -34,13 +36,18 @@ final class CheckoutOrders
     }
 
     /** @param array<string, string> $accepted */
-    public function create(User $buyer, string $priceId, int $quantity, string $accountId, array $accepted, string $requestKey, ?string $ip = null): Order
+    public function create(User $buyer, string $priceId, int $quantity, string $accountId, array $accepted, string $requestKey, ?string $ip = null, ?string $promotionCode = null): Order
     {
         if ($quantity < 1 || $quantity > 1000 || $requestKey === '' || strlen($requestKey) > 190) {
             throw new InvalidArgumentException('Invalid quantity or request key.');
         }
 
-        return DB::transaction(function () use ($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip): Order {
+        $promotionCode = $promotionCode === null ? null : PromotionCode::normalise($promotionCode);
+        if ($promotionCode !== null && preg_match('/^[A-Z0-9_-]{3,40}$/', $promotionCode) !== 1) {
+            throw new InvalidArgumentException(Promotions::REFUSAL);
+        }
+
+        return DB::transaction(function () use ($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip, $promotionCode): Order {
             // Serialize purchase creation with tax settings, and re-read actual settings, not a stale cache.
             $enabled = DB::table('settings')->where('key', 'commerce_enabled')->lockForUpdate()->value('value');
             $open = DB::table('settings')->where('key', 'commerce_storefront_open')->lockForUpdate()->value('value');
@@ -63,6 +70,7 @@ final class CheckoutOrders
                 $item = $existing->items()->firstOrFail();
                 if ($existing->user_id !== $member->id || $existing->gateway_account_id !== $account->id
                     || $item->quantity !== $quantity || ($existing->snapshot['price']['public_id'] ?? null) !== $priceId
+                    || ($existing->snapshot['promotion']['code'] ?? null) !== $promotionCode
                     || ! in_array($existing->status, ['pending', 'requires_action'], true)
                     || $existing->expires_at === null || $existing->expires_at->isPast()) {
                     throw new InvalidArgumentException('This request key cannot be reused.');
@@ -88,14 +96,20 @@ final class CheckoutOrders
                 throw new InvalidArgumentException('A billing profile is required.');
             }
             $versions = $this->consents->current(lock: true);
-            $quote = PriceQuote::calculate($price, $quantity, Money::of(0, $price->currency), $profile->country, now()->toDateString(), $this->taxRates);
+            $promotions = app(Promotions::class);
+            $promotion = $promotionCode === null ? null : $promotions->evaluate($promotionCode, $price, $quantity, $member, lock: true);
+            $quote = PriceQuote::calculate($price, $quantity, $promotion === null ? Money::of(0, $price->currency) : $promotion->discount, $profile->country, now()->toDateString(), $this->taxRates);
+            $snapshot = $price->snapshot();
+            if ($promotion !== null) {
+                $snapshot['promotion'] = $promotion->snapshot;
+            }
             if (! GatewayCurrencies::supports($account, $quote->total, true)) {
                 throw new InvalidArgumentException('The gateway cannot accept this amount or currency.');
             }
 
             $order = Order::query()->create([
                 'user_id' => $member->id, 'status' => 'pending', 'payment_source' => 'gateway',
-                'billing_snapshot' => $profile->snapshot(), 'tax_snapshot' => $quote->taxSnapshot, 'snapshot' => $price->snapshot(),
+                'billing_snapshot' => $profile->snapshot(), 'tax_snapshot' => $quote->taxSnapshot, 'snapshot' => $snapshot,
                 'currency' => $quote->total->currency, 'subtotal_minor' => $quote->subtotal->minor,
                 'discount_minor' => $quote->discount->minor, 'tax_minor' => $quote->tax?->minor, 'total_minor' => $quote->total->minor,
                 'gateway_account_id' => $account->id, 'idempotency_key' => $key, 'expires_at' => now()->addHour(),
@@ -103,6 +117,9 @@ final class CheckoutOrders
             $order->items()->create(['product_id' => $product->id, 'price_id' => $price->id, 'quantity' => $quantity,
                 'unit_minor' => $price->amount_minor, 'kind' => $product->kind]);
             $this->consents->record($order, $accepted, $versions, $ip);
+            if ($promotion !== null) {
+                $promotions->reserve($order, $promotion);
+            }
 
             return $order;
         }, 3);
