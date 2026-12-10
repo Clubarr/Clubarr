@@ -60,6 +60,53 @@ final class Invoices
         ]], $amount, $tax, (string) ($order->tax_snapshot['mode'] ?? 'none'), now());
     }
 
+    /**
+     * A credit note against an issued receipt, for a refund or correction recorded by the payment ledger
+     * (ChatGPT calls this from the refund flow). One per (receipt, refund reference); the total credited never
+     * exceeds the receipt; tax in the receipt's proportion; its own gapless series "<prefix>-CN".
+     */
+    public function issueCreditNote(Invoice $receipt, string $refundRef, Money $amount, string $reason): CreditNote
+    {
+        if ($refundRef === '' || $amount->minor < 1 || $amount->currency !== $receipt->currency || $receipt->status !== 'issued') {
+            throw new InvalidArgumentException('A credit note needs a refund reference and a positive amount in the receipt currency.');
+        }
+
+        return DB::transaction(function () use ($receipt, $refundRef, $amount, $reason): CreditNote {
+            $locked = Invoice::query()->lockForUpdate()->findOrFail($receipt->id);
+            $existing = CreditNote::query()->where('invoice_id', $locked->id)->where('refund_ref', $refundRef)->first();
+            if ($existing !== null) {
+                return $existing;
+            }
+            $credited = (int) CreditNote::query()->where('invoice_id', $locked->id)->sum('gross_minor');
+            if ($credited + $amount->minor > $locked->gross_minor) {
+                throw new InvalidArgumentException('A credit note cannot exceed what is left on the receipt.');
+            }
+            $series = $locked->series.'-CN';
+            $number = $this->nextNumber($series);
+            $tax = $locked->tax_minor === null || $locked->gross_minor === 0 ? null : (int) round($locked->tax_minor * $amount->minor / $locked->gross_minor);
+            $note = CreditNote::query()->create([
+                'series' => $series, 'number' => $number, 'invoice_id' => $locked->id, 'user_id' => $locked->user_id, 'refund_ref' => $refundRef,
+                'reason' => mb_substr($reason, 0, 200), 'seller' => $locked->seller, 'buyer_snapshot' => $locked->buyer_snapshot, 'currency' => $amount->currency,
+                'gross_minor' => $amount->minor, 'tax_minor' => $tax, 'net_minor' => $amount->minor - ($tax ?? 0), 'issued_at' => now(),
+                'retention_until' => $locked->retention_until->toDateString(),
+            ]);
+            Audit::log('commerce.document.credit_note_issued', $note, ['document' => $note->display_number, 'receipt' => $locked->display_number]);
+
+            return $note;
+        }, 3);
+    }
+
+    private function nextNumber(string $series): int
+    {
+        DB::table('commerce_document_series')->insertOrIgnore(['series' => $series, 'last_number' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $last = (int) DB::table('commerce_document_series')->where('series', $series)->lockForUpdate()->value('last_number');
+        if (DB::table('commerce_document_series')->where('series', $series)->where('last_number', $last)->update(['last_number' => $last + 1, 'updated_at' => now()]) !== 1) {
+            throw new RuntimeException('The document counter moved; try again.');
+        }
+
+        return $last + 1;
+    }
+
     /** @param list<array<string, mixed>> $lines */
     private function issue(string $source, Order $order, ?Subscription $subscription, array $lines, Money $gross, ?int $tax, string $treatment, CarbonInterface $at): Invoice
     {
@@ -70,12 +117,7 @@ final class Invoices
             }
             $seller = SellerProfile::current() ?? throw new RuntimeException('No seller profile yet; the receipt waits until one exists.');
             $series = $seller->receipt_prefix;
-            DB::table('commerce_document_series')->insertOrIgnore(['series' => $series, 'last_number' => 0, 'created_at' => now(), 'updated_at' => now()]);
-            $last = (int) DB::table('commerce_document_series')->where('series', $series)->lockForUpdate()->value('last_number');
-            $number = $last + 1;
-            if (DB::table('commerce_document_series')->where('series', $series)->where('last_number', $last)->update(['last_number' => $number, 'updated_at' => now()]) !== 1) {
-                throw new RuntimeException('The document counter moved; try again.');
-            }
+            $number = $this->nextNumber($series);
             $years = max(1, (int) $this->settings->get('commerce_document_retention_years', '5'));
             $invoice = Invoice::query()->create([
                 'kind' => 'receipt', 'series' => $series, 'number' => $number, 'order_id' => $order->id, 'subscription_id' => $subscription?->id,

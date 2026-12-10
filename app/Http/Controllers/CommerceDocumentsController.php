@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Commerce\CommerceMode;
+use App\Commerce\Invoices\CreditNote;
 use App\Commerce\Invoices\Invoice;
 use App\Commerce\Invoices\ReceiptPdf;
 use App\Commerce\Support\Currencies;
@@ -102,6 +103,23 @@ final class CommerceDocumentsController
             'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="receipt-'.$doc->display_number.'.pdf"',
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'no-referrer',
         ]);
+    }
+
+    /** The member's own credit note (HTML view, same template rules as the receipt). */
+    public function mineCreditNote(Request $request, string $note): HttpResponse
+    {
+        $doc = CreditNote::query()->with('invoice')->where('public_id', $note)->where('user_id', $request->user()->id)->firstOrFail();
+
+        return response()->view('commerce.credit-note', ['note' => $doc, 'buyer' => $doc->buyer_snapshot, 'money' => self::formatter($doc->currency)])
+            ->header('Content-Security-Policy', self::CSP)->header('X-Content-Type-Options', 'nosniff')
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private static function formatter(string $currency): \Closure
+    {
+        $exponent = Currencies::exponent($currency);
+
+        return fn (int $minor) => number_format($minor / (10 ** $exponent), $exponent, '.', '').' '.$currency;
     }
 
     /** The member's own document. */

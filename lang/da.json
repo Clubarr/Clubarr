@@ -3029,5 +3029,10 @@
     "Open receipt": "Åbn kvittering",
     "Billing details hidden. Staff with permission to see billing details can open the full receipt.": "Faktureringsoplysninger skjult. Personale med adgang til faktureringsoplysninger kan åbne den fulde kvittering.",
     "Download PDF": "Hent PDF",
-    "Download it as a PDF from your billing page.": "Hent den som PDF fra din faktureringsside."
+    "Download it as a PDF from your billing page.": "Hent den som PDF fra din faktureringsside.",
+    "Credit note": "Kreditnota",
+    "Credit note :number (:total :currency)": "Kreditnota :number (:total :currency)",
+    "Credits receipt": "Krediterer kvittering",
+    "Total credited": "Krediteret i alt",
+    "This credit note reduces the amount on the receipt above.": "Denne kreditnota nedsætter beløbet på ovenstående kvittering."
 }
