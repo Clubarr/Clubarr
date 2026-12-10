@@ -27,7 +27,7 @@ defineProps({ site: Object, viewer: Object, urls: Object, current: String, produ
         </article>
 
         <MxSection v-if="compare.length" :title="t('Compare plans')">
-            <div class="sp-compare-wrap">
+            <div class="sp-compare-wrap" role="region" tabindex="0" :aria-label="t('Compare plans')">
                 <table class="sp-compare">
                     <thead><tr><th scope="col">{{ t('Plan') }}</th><th scope="col">{{ t('Price') }}</th><th scope="col">{{ t('Term') }}</th><th scope="col"><span class="mx-sr">{{ t('Action') }}</span></th></tr></thead>
                     <tbody>
@@ -36,7 +36,7 @@ defineProps({ site: Object, viewer: Object, urls: Object, current: String, produ
                                 <th v-if="i === 0" scope="row" :rowspan="plan.prices.length"><Link :href="plan.url">{{ plan.name }}</Link></th>
                                 <td>{{ price.amount }} {{ price.currency }} <span class="mx-hint">{{ price.taxLabel }}</span></td>
                                 <td>{{ price.term }}</td>
-                                <td><Link class="mx-btn mx-btn-small" :href="`/store/checkout/${price.id}`" :aria-label="`${t('Buy')} ${plan.name}`">{{ t('Buy') }}</Link></td>
+                                <td><Link class="mx-btn mx-btn-small" :href="`/store/checkout/${price.id}`" :aria-label="t('Buy :plan, :term, :amount', { plan: plan.name, term: price.term, amount: `${price.amount} ${price.currency}` })">{{ t('Buy') }}</Link></td>
                             </tr>
                         </template>
                     </tbody>

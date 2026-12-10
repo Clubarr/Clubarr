@@ -2885,6 +2885,7 @@
     ":type purchases cannot be delivered yet.": ":type kan endnu ikke leveres.",
     "Featured": "Fremhævet",
     "Compare plans": "Sammenlign planer",
+    "Buy :plan, :term, :amount": "Køb :plan, :term, :amount",
     "Plan": "Plan",
     "Term": "Varighed",
     "Breadcrumb": "Brødkrumme",
