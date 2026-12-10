@@ -53,7 +53,7 @@ defineProps({ site: Object, viewer: Object, urls: Object, current: String, produ
 .sp-body { display: grid; gap: .6rem; padding: 1rem 1.2rem 1.2rem; }
 .sp-body h1 { margin: 0; }
 .sp-desc { margin: 0; white-space: pre-line; }
-.sp-price { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding-top: .6rem; border-top: 1px solid var(--mx-line); }
+.sp-price { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem .75rem; padding-top: .6rem; border-top: 1px solid var(--mx-line); }
 .sp-price p { margin: 0; font-variant-numeric: tabular-nums; }
 .sp-compare-wrap { overflow-x: auto; }
 .sp-compare { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

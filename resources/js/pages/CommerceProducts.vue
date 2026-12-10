@@ -84,7 +84,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
         </div>
 
         <template v-if="tab === 'products'">
-            <div v-if="canEdit && editing === null" class="cx-settings-actions"><button type="button" class="cx-btn is-primary" @click="startNew">{{ t('New product') }}</button></div>
+            <div v-if="canEdit && editing === null" class="pb-actions"><button type="button" class="cx-btn is-primary" @click="startNew">{{ t('New product') }}</button></div>
 
             <Panel v-if="editing !== null" :title="editing === 'new' ? t('New product') : t('Edit product')">
                 <form @submit.prevent="saveProduct">
@@ -142,7 +142,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                         </article>
                         <label v-if="editing !== 'new'" class="cx-check"><input v-model="productForm.active" type="checkbox"> {{ t('Active') }}</label>
                     </div>
-                    <div class="cx-settings-actions">
+                    <div class="pb-actions">
                         <button type="button" class="cx-btn" @click="editing = null">{{ t('Cancel') }}</button>
                         <button v-if="step > 0" type="button" class="cx-btn" @click="step--">{{ t('Back') }}</button>
                         <button v-if="step < steps.length - 1" type="button" class="cx-btn is-primary" :disabled="!productForm.name" @click="step++">{{ t('Next') }}</button>
@@ -184,17 +184,17 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                     </template>
                     <label v-if="p.kind === 'access'" class="cx-field"><span>{{ t('Days of access') }}</span><input v-model.number="priceForm.access_days" type="number" min="1" max="3650"><small v-if="priceForm.errors.access_days" class="cx-error">{{ priceForm.errors.access_days }}</small></label>
                     <small v-if="priceForm.errors.product" class="cx-error">{{ priceForm.errors.product }}</small>
-                    <div class="cx-settings-actions">
+                    <div class="pb-actions">
                         <button type="button" class="cx-btn" @click="priceFor = null">{{ t('Cancel') }}</button>
                         <button class="cx-btn is-primary" :disabled="priceForm.processing">{{ t('Add price') }}</button>
                     </div>
                 </form>
 
-                <div v-if="canEdit && !p.archived && priceFor?.id !== p.id" class="cx-settings-actions">
+                <div v-if="canEdit && !p.archived && priceFor?.id !== p.id" class="pb-actions">
                     <button type="button" class="cx-btn" :class="{ 'is-primary': !p.active }" @click="router.post(`${base}/products/${p.id}/publish`, { active: !p.active }, { preserveScroll: true })">{{ p.active ? t('Unpublish') : t('Publish') }}</button>
                     <button type="button" class="cx-btn" @click="startEdit(p)">{{ t('Edit') }}</button>
                     <button type="button" class="cx-btn" @click="startPrice(p)">{{ t('Add price') }}</button>
-                    <button type="button" class="cx-btn is-danger" @click="ask(t('Archive product?'), `${base}/products/${p.id}/archive`, t('Archived products and their prices are kept for earlier orders but can no longer be sold.'))">{{ t('Archive') }}</button>
+                    <button type="button" class="cx-btn is-ghost pb-danger" @click="ask(t('Archive product?'), `${base}/products/${p.id}/archive`, t('Archived products and their prices are kept for earlier orders but can no longer be sold.'))">{{ t('Archive') }}</button>
                 </div>
             </Panel>
         </template>
@@ -212,7 +212,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                 </table></div>
                 <form v-if="canEdit" class="cx-settings-fields" @submit.prevent="addLine">
                     <label class="cx-field"><span>{{ t('New product line') }}</span><input v-model="lineForm.name" required maxlength="100"><small v-if="lineForm.errors.name" class="cx-error">{{ lineForm.errors.name }}</small></label>
-                    <div class="cx-settings-actions"><button class="cx-btn is-primary" :disabled="lineForm.processing">{{ t('Add product line') }}</button></div>
+                    <div class="pb-actions"><button class="cx-btn is-primary" :disabled="lineForm.processing">{{ t('Add product line') }}</button></div>
                 </form>
             </Panel>
         </template>
@@ -224,8 +224,15 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
 </template>
 
 <style scoped>
+/* .cx-tab is styled for links; reset the browser's button chrome on this page's tabs and steps. */
+button.cx-tab { border: 0; background: none; font: inherit; cursor: pointer; }
 .pb-steps { display: flex; flex-wrap: wrap; gap: .15rem; margin: 0 0 1rem; padding: 0; list-style: none; border-bottom: 1px solid var(--cx-line); }
 .pb-steps .cx-tab[aria-current="step"] { color: var(--cx-text); box-shadow: inset 0 -2px 0 var(--cx-accent); }
 .pb-preview { display: grid; gap: .3rem; max-width: 22rem; padding: .9rem 1rem; border: 1px solid var(--cx-line); border-radius: .6rem; }
 .pb-preview p { margin: 0; }
+/* Compact, right-aligned actions; the destructive one is quiet and asks first (UX-06). */
+.pb-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: .75rem; }
+.pb-actions > .cx-btn { width: auto; }
+.pb-danger { color: var(--cx-fail); }
+.pb-danger:hover { background: color-mix(in srgb, var(--cx-fail) 10%, transparent); color: var(--cx-fail); }
 </style>

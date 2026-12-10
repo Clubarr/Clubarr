@@ -106,6 +106,6 @@ const groups = computed(() => {
 .store-filter [aria-pressed="true"] { background: var(--mx-accent-soft); border-color: var(--mx-accent); }
 .store-card h3 { margin: 0; font-size: 1.1rem; }
 .store-card > p { margin: 0; }
-.store-price { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--mx-line); }
+.store-price { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem .75rem; margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--mx-line); }
 .store-price p { margin: 0; font-variant-numeric: tabular-nums; }
 </style>
