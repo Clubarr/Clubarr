@@ -2928,5 +2928,6 @@
     "Valid until :date": "Gyldig til :date",
     "This invitation was bought for another account. Sign in with that account to use it.": "Invitationen er købt til en anden konto. Log ind med den konto for at bruge den.",
     "This gift is for someone else. Use the email address the gift was sent to.": "Gaven er til en anden. Brug den e-mailadresse, gaven blev sendt til.",
-    "Bought by :name": "Købt af :name"
+    "Bought by :name": "Købt af :name",
+    "Sign in with a verified account using the email address the gift was sent to, then open the link again.": "Log ind med en bekræftet konto, der bruger den e-mailadresse, gaven blev sendt til, og åbn linket igen."
 }

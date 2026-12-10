@@ -128,8 +128,20 @@ class InvitationFulfilmentTest extends TestCase
             $this->fail('a stolen gift link was redeemed');
         } catch (InvitationProblem) {
         }
-        PaidInvitations::assertMayRedeem($invite, null, ['email' => ' FRIEND@example.com']);
-        PaidInvitations::assertMayRedeem($invite, User::factory()->create(['email' => 'friend@example.com']), null);
+        // Typing the recipient's address on a new account is not proof of the mailbox.
+        try {
+            app(Redeemer::class)->redeem($invite, null, ['name' => 'Friend', 'email' => 'friend@example.com', 'password' => 'Friend-pass-1234'], 'friend', 'Friend-pass-1234', null);
+            $this->fail('a new account claimed a gift by typing the address');
+        } catch (InvitationProblem) {
+        }
+        $unverified = User::factory()->create(['email' => 'friend@example.com', 'email_verified_at' => null]);
+        try {
+            PaidInvitations::assertMayRedeem($invite, $unverified, null);
+            $this->fail('an unverified account claimed a gift');
+        } catch (InvitationProblem) {
+        }
+        $unverified->forceFill(['email' => 'FRIEND@example.com', 'email_verified_at' => now()])->save();
+        PaidInvitations::assertMayRedeem($invite, $unverified, null);
         $this->assertSame(0, $invite->fresh()->uses);
     }
 

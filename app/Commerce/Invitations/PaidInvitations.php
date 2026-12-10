@@ -76,8 +76,13 @@ final class PaidInvitations
             throw new InvitationProblem(__('This invitation was bought for another account. Sign in with that account to use it.'));
         }
         if ($invitation->source === 'gift') {
-            $email = $existing !== null ? $existing->email : ($newAccount['email'] ?? '');
-            if (! hash_equals((string) $invitation->recipient_email_hash, self::emailHash((string) $email))) {
+            // Proof of the mailbox: only a signed-in account whose email is verified and matches (revision 4 §5.3).
+            // A typed address on a new account proves nothing, so new accounts cannot claim a gift; a claim
+            // path for unknown recipients is open decision O6 and gifts stay off until it is decided.
+            if ($existing === null || $existing->email_verified_at === null) {
+                throw new InvitationProblem(__('Sign in with a verified account using the email address the gift was sent to, then open the link again.'));
+            }
+            if (! hash_equals((string) $invitation->recipient_email_hash, self::emailHash((string) $existing->email))) {
                 throw new InvitationProblem(__('This gift is for someone else. Use the email address the gift was sent to.'));
             }
         }
