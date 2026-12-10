@@ -48,7 +48,7 @@ final class CommerceOrdersController
         ]);
     }
 
-    private static function maskedBuyer(?User $buyer): string
+    public static function maskedBuyer(?User $buyer): string
     {
         if ($buyer === null) {
             return __('Deleted member');

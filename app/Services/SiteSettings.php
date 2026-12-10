@@ -26,6 +26,7 @@ class SiteSettings
         'commerce_enabled' => '',
         'commerce_storefront_open' => '0',
         'commerce_currency' => '',
+        'commerce_cancel_reasons' => '', // R11: one label per line; empty uses the built-in list
         'commerce_legal_terms_page' => '',
         'commerce_legal_refund_page' => '',
         'commerce_legal_privacy_page' => '',

@@ -9,15 +9,12 @@ import MxNotice from '../components/member/MxNotice.vue';
 import BillingProfileForm from '../components/member/BillingProfileForm.vue';
 import MxSection from '../components/member/MxSection.vue';
 import { t } from '../support/i18n.js';
+import { every, statusLabel } from '../support/subscriptions.js';
 
 defineProps({ site: Object, viewer: Object, urls: Object, current: String, orders: Array, profile: Object, countries: Array,
     subscriptions: { type: Array, default: () => [] }, cancelReasons: { type: Array, default: () => [] } });
 const page = usePage().props;
 const date = iso => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
-const every = s => (s.intervalCount > 1
-    ? t(s.interval === 'year' ? 'every :count years' : 'every :count months', { count: s.intervalCount })
-    : t(s.interval === 'year' ? 'per year' : 'per month'));
-const statusLabel = s => ({ active: t('Active'), trialing: t('Trial'), past_due: t('Payment failed'), suspended: t('Paused'), canceled: t('Ended'), expired: t('Ended') }[s] ?? s);
 const statusTone = s => ({ active: 'ok', trialing: 'ok', past_due: 'warn', suspended: 'fail' }[s] ?? 'none');
 const cancelling = ref(null);
 const cancelForm = useForm({ reason: '', comment: '' });
