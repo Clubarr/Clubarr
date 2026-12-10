@@ -13,11 +13,13 @@ use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Orders\Order;
+use App\Commerce\Orders\OrderStatusView;
 use App\Commerce\Security\CheckoutAbuse;
 use App\Commerce\Support\Money;
 use App\Commerce\Tax\PriceQuote;
 use App\Commerce\Tax\TaxRates;
 use App\Support\StudioLayout;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -147,20 +149,38 @@ final class StoreController
         return to_route('filament.app.store.return', $order);
     }
 
+    /** The member's own order status for polling; settles a waiting order from a fresh provider fetch. */
+    public function status(Request $request, Order $order, SettleCheckout $settle): JsonResponse
+    {
+        abort_unless($order->user_id === $request->user()->id, 404);
+        $this->settleQuietly($order, $settle);
+
+        return response()->json(OrderStatusView::for($order->fresh()))->header('Cache-Control', 'no-store, private');
+    }
+
     public function return(Request $request, Order $order, SettleCheckout $settle): Response
     {
         abort_unless($order->user_id === $request->user()->id, 404);
-        try {
-            $status = $settle->settle($order);
-        } catch (Throwable $e) {
-            report($e);
-            $status = $order->status; // the webhook or the expiry run settles it later
-        }
+        $this->settleQuietly($order, $settle);
+        $order->refresh();
+        $status = $order->status;
 
         return Inertia::render('StoreReturn', StudioLayout::for($request->user(), 'store') + [
-            'status' => $status, 'order' => $order->public_id, 'product' => (string) ($order->snapshot['product']['name'] ?? ''),
+            'status' => $status, 'view' => OrderStatusView::for($order), 'statusUrl' => route('filament.app.store.status', $order), 'order' => $order->public_id, 'product' => (string) ($order->snapshot['product']['name'] ?? ''),
             'total' => $order->totalMoney()->decimal(), 'currency' => $order->currency,
         ]);
+    }
+
+    private function settleQuietly(Order $order, SettleCheckout $settle): void
+    {
+        if (! in_array($order->status, ['pending', 'requires_action'], true) || $order->checkout_ref === null) {
+            return;
+        }
+        try {
+            $settle->settle($order);
+        } catch (Throwable $e) {
+            report($e); // the webhook or the expiry run settles it later
+        }
     }
 
     /**

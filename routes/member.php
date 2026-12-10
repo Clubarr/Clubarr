@@ -5,6 +5,7 @@ use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\MediaImageController;
 use App\Http\Controllers\MediaRequestsController;
 use App\Http\Controllers\MemberAccessController;
+use App\Http\Controllers\MemberBillingController;
 use App\Http\Controllers\MemberClubController;
 use App\Http\Controllers\MemberDevicesController;
 use App\Http\Controllers\MemberHelpController;
@@ -56,11 +57,13 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             Route::post('/recover', [MemberTwoFactorController::class, 'recover'])->name('recover');
         });
         Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
+        Route::get('/my-billing', [MemberBillingController::class, 'show'])->name('studio.billing');
         Route::prefix('store')->name('store.')->group(function () {
             Route::get('/', [StoreController::class, 'index'])->name('index');
             Route::get('/checkout/{price}', [StoreController::class, 'show'])->whereUlid('price')->name('checkout');
             Route::post('/checkout/{price}', [StoreController::class, 'start'])->whereUlid('price')->middleware('throttle:20,1,store-checkout')->name('start');
             Route::post('/billing-profile', [StoreController::class, 'billingProfile'])->middleware('throttle:20,1,store-profile')->name('billing-profile');
+            Route::get('/orders/{order}/status', [StoreController::class, 'status'])->middleware('throttle:40,1,store-status')->name('status');
             Route::get('/return/{order}', [StoreController::class, 'return'])->middleware('throttle:30,1,store-return')->name('return');
             Route::get('/fake-pay/{ref}', [StoreController::class, 'fakePay'])->where('ref', 'fake_[a-z0-9]{26}')->name('fake-pay');
             Route::post('/fake-pay/{ref}', [StoreController::class, 'fakeComplete'])->where('ref', 'fake_[a-z0-9]{26}')->middleware('throttle:20,1,store-fake-pay')->name('fake-complete');
