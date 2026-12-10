@@ -25,8 +25,13 @@ return new class extends Migration
             $table->dropForeign(['last_payment_id']);
         });
         Schema::table('commerce_payments', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('subscription_id');
-            $table->dropColumn(['period_start_epoch', 'period_end_epoch']);
+            $table->dropForeign(['subscription_id']);
+        });
+        Schema::table('commerce_payments', function (Blueprint $table) {
+            $table->dropIndex(['subscription_id']);
+        });
+        Schema::table('commerce_payments', function (Blueprint $table) {
+            $table->dropColumn(['subscription_id', 'period_start_epoch', 'period_end_epoch']);
         });
     }
 };
