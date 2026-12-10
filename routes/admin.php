@@ -379,6 +379,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/commerce/capacity/{product}', [CommerceCapacityController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.capacity.save');
             Route::post('/commerce/products', [CommerceCatalogueController::class, 'storeProduct'])->middleware('throttle:60,1')->name('studio.commerce.products.store');
             Route::put('/commerce/products/{product}', [CommerceCatalogueController::class, 'updateProduct'])->name('studio.commerce.products.update');
+            Route::post('/commerce/products/{product}/publish', [CommerceCatalogueController::class, 'publishProduct'])->name('studio.commerce.products.publish');
             Route::post('/commerce/products/{product}/archive', [CommerceCatalogueController::class, 'archiveProduct'])->name('studio.commerce.products.archive');
             Route::post('/commerce/products/{product}/prices', [CommerceCatalogueController::class, 'storePrice'])->middleware('throttle:60,1')->name('studio.commerce.products.prices');
             Route::post('/commerce/prices/{price:public_id}/deactivate', [CommerceCatalogueController::class, 'deactivatePrice'])->name('studio.commerce.prices.deactivate');

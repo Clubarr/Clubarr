@@ -103,6 +103,20 @@ final class CommerceCatalogueController
         return back()->with('status', __('Product saved.'));
     }
 
+    /** Publish (sell) or unpublish a product; drafts and unpublished products are never listed in the store. */
+    public function publishProduct(Request $request, Product $product): RedirectResponse
+    {
+        $this->enabled();
+        $active = (bool) $request->validate(['active' => ['required', 'boolean']])['active'];
+        if ($active && $product->archived_at !== null) {
+            throw ValidationException::withMessages(['product' => __('Archived products cannot be published.')]);
+        }
+        $product->forceFill(['active' => $active, 'updated_by' => $request->user()->id])->save();
+        Audit::log($active ? 'commerce.product.published' : 'commerce.product.unpublished', $product);
+
+        return back()->with('status', $active ? __('Product published.') : __('Product unpublished.'));
+    }
+
     public function archiveProduct(Request $request, Product $product): RedirectResponse
     {
         $this->enabled();

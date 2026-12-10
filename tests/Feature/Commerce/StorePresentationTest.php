@@ -88,4 +88,23 @@ class StorePresentationTest extends TestCase
         app(SiteSettings::class)->set(['commerce_enabled' => '']);
         $this->get("/store/{$hidden->public_id}")->assertNotFound();
     }
+
+    public function test_the_builder_saves_a_draft_that_is_published_separately(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/commerce/products', ['kind' => 'access', 'name' => 'Draft pass', 'visible' => 'members', 'audience' => 'all', 'active' => false])
+            ->assertSessionHasNoErrors();
+        $draft = Product::query()->where('name', 'Draft pass')->firstOrFail();
+        $this->assertFalse($draft->active);
+        $draft->prices()->create(['currency' => 'DKK', 'amount_minor' => 5_000, 'tax_mode' => 'inclusive', 'access_days' => 30]);
+        $this->actingAs($this->member)->get('/store')->assertInertia(fn ($page) => $page->where('products', []));
+
+        $this->actingAs($this->admin)->post("/admin/commerce/products/{$draft->public_id}/publish", ['active' => true])->assertSessionHasNoErrors();
+        $this->assertTrue($draft->fresh()->active);
+        $this->actingAs($this->member)->get('/store')->assertInertia(fn ($page) => $page->where('products.0.name', 'Draft pass'));
+
+        $this->actingAs($this->admin)->post("/admin/commerce/products/{$draft->public_id}/publish", ['active' => false]);
+        $this->assertFalse($draft->fresh()->active);
+        $draft->forceFill(['archived_at' => now()])->save();
+        $this->post("/admin/commerce/products/{$draft->public_id}/publish", ['active' => true])->assertSessionHasErrors('product');
+    }
 }
