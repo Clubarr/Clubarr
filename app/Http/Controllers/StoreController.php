@@ -190,6 +190,9 @@ final class StoreController
         $data = $request->validate(['accepted' => ['required', 'array', 'max:10'], 'accepted.*' => ['string', 'size:64'], 'request_key' => ['required', 'string', 'max:64'],
             'promotion_code' => ['nullable', 'string', 'max:40']]);
         $code = trim((string) ($data['promotion_code'] ?? '')) ?: null;
+        if ($code !== null && ! self::promotionCheckAllowed($request)) {
+            throw ValidationException::withMessages(['promotion_code' => __('Too many attempts. Wait a minute and try again.')]);
+        }
         try {
             $order = $this->checkout->start($request->user(), $price, 1, $data['accepted'], $data['request_key'], $request->ip(), $currency, $code);
         } catch (InvalidArgumentException $e) {
@@ -211,10 +214,8 @@ final class StoreController
     public function promotionPreview(Request $request, string $price, ProductAvailability $availability, TaxRates $taxRates): JsonResponse
     {
         $member = $request->user();
-        foreach (['promo-check:user:'.$member->id => 10, 'promo-check:ip:'.$request->ip() => 30] as $key => $limit) {
-            if (! RateLimiter::attempt($key, $limit, fn () => true, 60)) {
-                return response()->json(['message' => __('Too many attempts. Wait a minute and try again.')], 429);
-            }
+        if (! self::promotionCheckAllowed($request)) {
+            return response()->json(['message' => __('Too many attempts. Wait a minute and try again.')], 429);
         }
         [$model, $problem] = $this->sellablePrice($price, $availability);
         $code = (string) $request->input('code', '');
@@ -235,6 +236,18 @@ final class StoreController
             'code' => $promotion->snapshot['code'], 'discount' => $promotion->discount->decimal(), 'subtotal' => ($quote === null ? $subtotal : $quote->subtotal)->decimal(),
             'tax' => $quote?->tax?->decimal(), 'total' => ($quote === null ? $subtotal->minus($promotion->discount) : $quote->total)->decimal(), 'currency' => $model->currency,
         ]);
+    }
+
+    /** R10: one budget for every code check, the preview and a code sent with the payment: 10 a minute per member, 30 per IP. */
+    private static function promotionCheckAllowed(Request $request): bool
+    {
+        foreach (['promo-check:user:'.$request->user()->id => 10, 'promo-check:ip:'.$request->ip() => 30] as $key => $limit) {
+            if (! RateLimiter::attempt($key, $limit, fn () => true, 60)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function fakePay(Request $request, string $ref): Response

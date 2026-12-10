@@ -83,4 +83,15 @@ class CheckoutPromotionCodeTest extends TestCase
         }
         $this->postJson("/store/checkout/{$this->price->public_id}/promotion", ['code' => 'SAVE20'])->assertStatus(429);
     }
+
+    public function test_codes_sent_with_the_payment_share_the_same_budget(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson("/store/checkout/{$this->price->public_id}/promotion", ['code' => 'GUESS'.$i]);
+        }
+        $consents = array_map(fn (array $v) => $v['hash'], app(ConsentVersions::class)->current());
+        $this->post("/store/checkout/{$this->price->public_id}", ['accepted' => $consents, 'request_key' => 'k-3', 'promotion_code' => 'SAVE20'])
+            ->assertSessionHasErrors(['promotion_code' => 'Too many attempts. Wait a minute and try again.']);
+        $this->assertSame(0, Order::query()->count());
+    }
 }
