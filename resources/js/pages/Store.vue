@@ -29,6 +29,7 @@ const groups = computed(() => {
                 <h1>{{ t('Store') }}</h1>
                 <p>{{ t('Prices show whether tax is included. You see the final total and accept the terms before paying.') }}</p>
             </div>
+            <div v-if="urls.billing" class="mx-head-actions"><Link class="mx-btn" :href="urls.billing">{{ t('Billing') }}</Link></div>
         </header>
         <MxNotice v-if="page.flash?.problem" tone="fail" :title="page.flash.problem" />
         <MxNotice v-if="state === 'open' && sandbox" tone="warn" :title="t('Test shop: payments are simulated and no real money moves.')" />
@@ -47,14 +48,14 @@ const groups = computed(() => {
             <MxEmpty v-if="!products.length" :icon="ShoppingBag" :title="t('Nothing for sale right now.')" :body="t('New offers appear here when they are ready.')" />
             <MxSection v-for="group in groups" :key="group.line" :title="group.line || t('Offers')">
                 <div class="mx-grid">
-                    <article v-for="p in group.items" :key="p.id" class="mx-card">
+                    <article v-for="p in group.items" :key="p.id" class="mx-card store-card">
                         <p class="mx-hint">{{ p.kindLabel }}</p>
                         <h3>{{ p.name }}</h3>
                         <p v-if="p.description">{{ p.description }}</p>
                         <ul v-if="p.limits.length" class="mx-facts" :aria-label="t('Who can buy')">
                             <li v-for="limit in p.limits" :key="limit">{{ limit }}</li>
                         </ul>
-                        <div v-for="price in p.prices" :key="price.id" class="mx-head-actions">
+                        <div v-for="price in p.prices" :key="price.id" class="store-price">
                             <p><strong>{{ price.amount }} {{ price.currency }}</strong> <span class="mx-hint">{{ price.taxLabel }} · {{ price.term }}</span></p>
                             <Link class="mx-btn mx-btn-primary" :href="`/store/checkout/${price.id}`" :aria-label="`${t('Buy')} ${p.name}, ${price.term}`">{{ t('Buy') }}</Link>
                         </div>
@@ -70,3 +71,11 @@ const groups = computed(() => {
         </template>
     </AppShell>
 </template>
+
+<style scoped>
+.store-card { display: flex; flex-direction: column; gap: .5rem; }
+.store-card h3 { margin: 0; font-size: 1.1rem; }
+.store-card > p { margin: 0; }
+.store-price { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--mx-line); }
+.store-price p { margin: 0; font-variant-numeric: tabular-nums; }
+</style>

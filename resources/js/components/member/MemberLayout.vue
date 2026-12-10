@@ -26,6 +26,8 @@ const secondaryNav = computed(() => [
     { key: 'library', label: t('Library'), icon: Search, url: portalVisible(props.site?.portal, 'library') ? props.urls.find : null },
     { key: 'stats', label: t('Statistics'), icon: BarChart3, url: portalVisible(props.site?.portal, 'statistics') ? props.urls.stats : null },
 ].filter(item => item.url));
+// The bottom tab bar holds at most five items; Store then moves to the account menu on small screens.
+const tabs = computed(() => (primaryNav.value.length > 5 ? primaryNav.value.filter(item => item.key !== 'store') : primaryNav.value));
 const nav = computed(() => [
     ...primaryNav.value.filter(item => ['home', 'discover'].includes(item.key)),
     ...secondaryNav.value,
@@ -35,6 +37,7 @@ const nav = computed(() => [
 const more = computed(() => [
     { label: t('My account'), icon: UserRound, url: props.urls.account },
     props.urls.billing ? { label: t('Billing'), icon: Receipt, url: props.urls.billing } : null,
+    tabs.value.length < primaryNav.value.length && props.urls.store ? { label: t('Store'), icon: ShoppingBag, url: props.urls.store } : null,
     props.urls.devices ? { label: t('Devices'), icon: MonitorSmartphone, url: props.urls.devices } : null,
     props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: ShieldCheck, url: props.urls.mySecurity } : null,
     props.urls.inviteFriend ? { label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
@@ -135,8 +138,8 @@ onUnmounted(() => {
             <slot />
         </main>
         <footer class="mx-foot">Clubarr {{ site?.version }}</footer>
-        <nav class="mx-tabbar" :aria-label="t('Main navigation')" :style="{ '--mx-tabs': primaryNav.length }">
-            <Link v-for="item in primaryNav" :key="item.key" :href="item.url" class="mx-tab" :aria-current="item.key === active ? 'page' : undefined">
+        <nav class="mx-tabbar" :aria-label="t('Main navigation')" :style="{ '--mx-tabs': tabs.length }">
+            <Link v-for="item in tabs" :key="item.key" :href="item.url" class="mx-tab" :aria-current="item.key === active ? 'page' : undefined">
                 <component :is="item.icon" :size="21" aria-hidden="true" />
                 <span>{{ item.label }}</span>
                 <span v-if="item.badge && count(item.badge)" class="mx-count"><span class="mx-sr">{{ t('New:') }} </span>{{ count(item.badge) }}</span>

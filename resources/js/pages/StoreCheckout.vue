@@ -29,16 +29,8 @@ function pay() {
         <MxNotice v-if="page.flash?.status" tone="ok" :title="page.flash.status" role="status" />
         <MxNotice v-if="!canBuy" tone="warn" :title="t('Preview: staff accounts cannot buy. Use a member account to test a purchase.')" />
 
-        <MxSection :title="t('Summary')">
-            <dl class="mx-facts">
-                <div v-if="product.access_days"><dt>{{ t('Access') }}</dt><dd>{{ t(':n days', { n: product.access_days }) }}</dd></div>
-                <div v-if="tax !== null"><dt>{{ t('Price') }}</dt><dd>{{ subtotal }} {{ currency }}</dd></div>
-                <div><dt>{{ taxLabel ?? t('Tax') }}</dt><dd>{{ tax !== null ? `${tax} ${currency}` : (taxMode === 'inclusive' ? t('Included in the price') : (taxMode === 'none' ? t('None') : t('Calculated from your billing country'))) }}</dd></div>
-                <div><dt>{{ t('Total') }}</dt><dd><strong>{{ total }} {{ currency }}</strong></dd></div>
-            </dl>
-            <p v-if="taxMode === 'exclusive' && !taxKnown && !needsProfile" class="mx-error" role="alert">{{ t('Tax cannot be calculated for your billing country. Contact staff before buying.') }}</p>
-        </MxSection>
-
+        <div class="co-grid">
+            <div class="co-main">
         <MxSection :title="t('Billing details')" :intro="needsProfile ? t('Complete your billing details to continue.') : t('Used on your receipt. Changing the country updates the tax.')">
             <BillingProfileForm :profile="profile" :countries="countries" />
         </MxSection>
@@ -51,10 +43,33 @@ function pay() {
             </label>
         </MxSection>
 
+            </div>
+            <aside class="co-side">
+        <MxSection :title="t('Summary')">
+                <dl class="mx-facts">
+                    <div v-if="product.access_days"><dt>{{ t('Access') }}</dt><dd>{{ t(':n days', { n: product.access_days }) }}</dd></div>
+                    <div v-if="tax !== null"><dt>{{ t('Price') }}</dt><dd>{{ subtotal }} {{ currency }}</dd></div>
+                    <div><dt>{{ taxLabel ?? t('Tax') }}</dt><dd>{{ tax !== null ? `${tax} ${currency}` : (taxMode === 'inclusive' ? t('Included in the price') : (taxMode === 'none' ? t('None') : t('Calculated from your billing country'))) }}</dd></div>
+                    <div><dt>{{ t('Total') }}</dt><dd><strong>{{ total }} {{ currency }}</strong></dd></div>
+                </dl>
+                <p v-if="taxMode === 'exclusive' && !taxKnown && !needsProfile" class="mx-error" role="alert">{{ t('Tax cannot be calculated for your billing country. Contact staff before buying.') }}</p>
+            </MxSection>
         <p v-if="accepted.errors.checkout" class="mx-error" role="alert">{{ accepted.errors.checkout }}</p>
         <div class="mx-head-actions">
             <Link class="mx-btn" href="/store">{{ t('Back') }}</Link>
             <button type="button" class="mx-btn mx-btn-primary" :disabled="!canBuy || needsProfile || !legalReady || !allAccepted || (taxMode === 'exclusive' && !taxKnown) || accepted.processing" @click="pay">{{ t('Pay :amount', { amount: `${total} ${currency}` }) }}</button>
         </div>
+            </aside>
+        </div>
     </AppShell>
 </template>
+
+<style scoped>
+.co-grid { display: grid; gap: 1rem; }
+.co-main { display: grid; gap: 1rem; min-width: 0; }
+.co-side { display: grid; gap: .75rem; align-content: start; }
+@media (min-width: 64rem) {
+    .co-grid { grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); align-items: start; }
+    .co-side { position: sticky; top: 1rem; }
+}
+</style>
