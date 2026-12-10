@@ -42,7 +42,7 @@ function confirmed() {
         <Notice />
         <Panel :title="t('Product capacity')" :description="t('Reservations hold units until payment or expiry. Existing limits remain enforced when configuration is disabled.')">
             <p v-if="!configurable" class="cx-hint">{{ t('Capacity configuration is disabled. Enable CLUBARR_COMMERCE_CAPACITY on the server to change limits.') }}</p>
-            <div class="cx-table-wrap">
+            <div class="cx-table-wrap" role="region" tabindex="0" :aria-label="t('Capacity')">
                 <table class="cx-table">
                     <thead><tr><th>{{ t('Product') }}</th><th>{{ t('Limit') }}</th><th>{{ t('Used') }}</th><th>{{ t('Reserved') }}</th><th>{{ t('Available') }}</th><th>{{ t('Actions') }}</th></tr></thead>
                     <tbody>

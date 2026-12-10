@@ -77,7 +77,7 @@ const sources = { gateway: 'Gateway', manual: 'Manual', none: 'No payment' };
     <AppShell title="Orders" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <PageHeader eyebrow="Commerce" :title="t('Orders')" :description="t('Read-only purchase history. Payment and fulfilment actions arrive in later phases.')" />
         <Panel :title="t('Order history')" :description="t('Billing details are masked. Amounts and catalogue snapshots are retained as purchased.')">
-            <div class="cx-table-wrap">
+            <div class="cx-table-wrap" role="region" tabindex="0" :aria-label="t('Orders')">
                 <table class="cx-table">
                     <thead><tr><th>{{ t('Order') }}</th><th>{{ t('Member') }}</th><th>{{ t('Product') }}</th><th>{{ t('Total') }}</th><th>{{ t('Source') }}</th><th>{{ t('Status') }}</th><th>{{ t('Created') }}</th><th v-if="canReveal">{{ t('Billing') }}</th></tr></thead>
                     <tbody>
