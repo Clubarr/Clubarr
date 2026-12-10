@@ -27,6 +27,9 @@ use LogicException;
  * @property ?array<string, mixed> $eligibility
  * @property ?array<string, mixed> $refund_policy
  * @property ?Carbon $archived_at
+ * @property ?string $image_key
+ * @property ?string $category
+ * @property bool $featured
  * @property ?int $created_by
  * @property ?int $updated_by
  */
@@ -45,7 +48,7 @@ final class Product extends Model
     protected function casts(): array
     {
         return ['active' => 'boolean', 'rank' => 'integer', 'sort' => 'integer', 'credits' => 'integer',
-            'eligibility' => 'array', 'refund_policy' => 'array', 'archived_at' => 'datetime'];
+            'eligibility' => 'array', 'refund_policy' => 'array', 'archived_at' => 'datetime', 'featured' => 'boolean'];
     }
 
     /** @return list<string> */

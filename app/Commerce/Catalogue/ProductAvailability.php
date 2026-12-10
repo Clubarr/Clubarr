@@ -12,8 +12,21 @@ use Illuminate\Support\Collection;
  */
 final class ProductAvailability
 {
-    /** Kinds whose purchase the checkout accepts (CheckoutOrders). Others wait for their delivery engine (F5, F8). */
-    public const DELIVERABLE_KINDS = ['access', 'credits'];
+    /** Kinds whose purchase the checkout accepts (CheckoutOrders). Others wait for their engines (F5, F8). */
+    public const CHECKOUT_KINDS = ['access', 'credits'];
+
+    /**
+     * Whether a purchase of this kind is actually delivered on this installation. A paid order is never
+     * the same as delivery, so a kind that cannot be delivered is not sold.
+     */
+    public function deliverable(string $kind): bool
+    {
+        return match ($kind) {
+            // F2 sandbox access delivery (FulfilAccessOrder) runs only together with the test gateway.
+            'access' => (bool) config('clubarr.commerce_sandbox_fulfilment') && (bool) config('clubarr.commerce_fake_gateway'),
+            default => false, // credits: F7 credit engine; invitations and gifts: F8; subscriptions: F5
+        };
+    }
 
     /**
      * @return list<array{code: string, message: string}>
@@ -29,8 +42,10 @@ final class ProductAvailability
         if ($product->visible === 'hidden') {
             $reasons[] = $this->reason('hidden', __('Hidden products are not shown in the store.'));
         }
-        if (! in_array($product->kind, self::DELIVERABLE_KINDS, true)) {
+        if (! in_array($product->kind, self::CHECKOUT_KINDS, true)) {
             $reasons[] = $this->reason('unsupported_kind', __(':type products cannot be sold yet.', ['type' => self::kindLabel($product->kind)]));
+        } elseif (! $this->deliverable($product->kind)) {
+            $reasons[] = $this->reason('no_delivery', __(':type purchases cannot be delivered yet.', ['type' => self::kindLabel($product->kind)]));
         }
         if ($product->exists && $currency !== null) {
             $prices = $product->prices()->where('active', true)->where('currency', $currency)->get();
