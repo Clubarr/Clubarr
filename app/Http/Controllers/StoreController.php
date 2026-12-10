@@ -18,7 +18,9 @@ use App\Commerce\Security\CheckoutAbuse;
 use App\Commerce\Support\Money;
 use App\Commerce\Tax\PriceQuote;
 use App\Commerce\Tax\TaxRates;
+use App\Models\Invitation;
 use App\Models\SiteImage;
+use App\Services\InvitationMaker;
 use App\Support\Countries;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
@@ -226,9 +228,36 @@ final class StoreController
         $status = $order->status;
 
         return Inertia::render('StoreReturn', StudioLayout::for($request->user(), 'store') + [
-            'status' => $status, 'view' => OrderStatusView::for($order), 'statusUrl' => route('filament.app.store.status', $order), 'order' => $order->public_id, 'product' => (string) ($order->snapshot['product']['name'] ?? ''),
+            'status' => $status, 'view' => OrderStatusView::for($order), 'invitations' => $this->deliveredInvitations($order), 'statusUrl' => route('filament.app.store.status', $order), 'order' => $order->public_id, 'product' => (string) ($order->snapshot['product']['name'] ?? ''),
             'total' => $order->totalMoney()->decimal(), 'currency' => $order->currency,
         ]);
+    }
+
+    /**
+     * Invitations delivered for this order: the buyer's own link, or for a gift only the masked recipient
+     * (the gift code goes to the recipient alone).
+     *
+     * @return list<array{kind: string, link: ?string, recipient: ?string, expiresAt: ?string, claimed: bool}>
+     */
+    private function deliveredInvitations(Order $order): array
+    {
+        $items = $order->items()->whereIn('kind', ['invitation', 'gift_invitation'])->get()->keyBy('id');
+        if ($items->isEmpty()) {
+            return [];
+        }
+
+        return Invitation::query()->whereIn('order_item_id', $items->keys())->get()->map(function (Invitation $invitation) use ($items, $order): array {
+            $own = $invitation->source === 'paid' && $invitation->bound_user_id === $order->user_id;
+            $email = (string) $items[$invitation->order_item_id]->recipient_email;
+            [$local, $domain] = array_pad(explode('@', trim($email), 2), 2, '');
+
+            return [
+                'kind' => $own ? 'own' : 'gift',
+                'link' => $own && ($code = $invitation->code()) !== null ? InvitationMaker::link($code) : null,
+                'recipient' => $own || $domain === '' ? null : mb_substr($local, 0, 1).str_repeat('*', max(1, mb_strlen($local) - 1)).'@'.$domain,
+                'expiresAt' => $invitation->expires_at?->toIso8601String(), 'claimed' => $invitation->claimed_at !== null,
+            ];
+        })->values()->all();
     }
 
     private function settleQuietly(Order $order, SettleCheckout $settle): void

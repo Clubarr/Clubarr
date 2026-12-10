@@ -42,6 +42,13 @@ use Illuminate\Support\Str;
  * @property int|null $member_group_id
  * @property int|null $wizard_bundle_id
  * @property int|null $created_by
+ * @property string $source manual|paid|gift|…
+ * @property int|null $order_item_id
+ * @property int|null $bound_user_id
+ * @property string|null $recipient_email_hash
+ * @property int|null $claimed_by
+ * @property Carbon|null $claimed_at
+ * @property string|null $delivery
  * @property Carbon|null $revoked_at
  * @property-read Collection<int, MediaServer> $mediaServers
  */
@@ -70,6 +77,7 @@ class Invitation extends Model
             'seerr_access' => 'boolean',
             'sent_at' => 'datetime',
             'reminded_at' => 'datetime',
+            'claimed_at' => 'datetime',
             'reminder_link' => 'encrypted',
             'pending_code' => 'encrypted',
             'code_secret' => 'encrypted',

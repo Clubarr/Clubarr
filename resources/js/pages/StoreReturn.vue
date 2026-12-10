@@ -7,7 +7,7 @@ import MxSection from '../components/member/MxSection.vue';
 import { pollDelays, shouldPoll } from '../support/orderStatus.js';
 import { t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, status: String, view: Object, statusUrl: String, order: String, product: String, total: String, currency: String });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, status: String, view: Object, statusUrl: String, invitations: { type: Array, default: () => [] }, order: String, product: String, total: String, currency: String });
 const view = ref(props.view);
 const gaveUp = ref(false);
 const checking = ref(false);
@@ -32,6 +32,7 @@ function schedule() {
     if (!shouldPoll(view.value, attempt)) { gaveUp.value = !view.value?.terminal; return; }
     timer = setTimeout(async () => { await check(); attempt++; schedule(); }, delays[attempt]);
 }
+function copy(text) { navigator.clipboard?.writeText(text); }
 async function refreshNow() { gaveUp.value = false; attempt = 0; await check(); schedule(); }
 onMounted(schedule);
 onBeforeUnmount(() => { stopped = true; clearTimeout(timer); });
@@ -47,6 +48,21 @@ onBeforeUnmount(() => { stopped = true; clearTimeout(timer); });
         </div>
         <p v-if="!view.terminal && !gaveUp" class="mx-hint">{{ checking ? t('Checking…') : t('This page updates by itself.') }}</p>
         <p v-if="gaveUp" class="mx-hint">{{ t('This is taking longer than usual.') }} <button type="button" class="mx-btn mx-btn-small" @click="refreshNow">{{ t('Check again') }}</button></p>
+        <MxSection v-if="invitations.length" :title="t('Invitations')">
+            <ul class="mx-facts">
+                <li v-for="(inv, i) in invitations" :key="i">
+                    <template v-if="inv.kind === 'own'">
+                        <strong>{{ t('Your invitation') }}</strong>
+                        <template v-if="inv.claimed"> · {{ t('Used') }}</template>
+                        <template v-else-if="inv.link"> · <a :href="inv.link">{{ t('Use it now') }}</a> <button type="button" class="mx-btn mx-btn-small" @click="copy(inv.link)">{{ t('Copy link') }}</button></template>
+                    </template>
+                    <template v-else>
+                        <strong>{{ t('Gift') }}</strong> · {{ inv.claimed ? t('Claimed by the recipient') : t('Sent to :email', { email: inv.recipient }) }}
+                    </template>
+                    <span v-if="inv.expiresAt && !inv.claimed" class="mx-hint"> · {{ t('Valid until :date', { date: new Date(inv.expiresAt).toLocaleDateString() }) }}</span>
+                </li>
+            </ul>
+        </MxSection>
         <MxSection :title="t('Total')"><p><strong>{{ total }} {{ currency }}</strong></p></MxSection>
         <div class="mx-head-actions">
             <Link v-if="urls.billing" class="mx-btn" :href="urls.billing">{{ t('All orders') }}</Link>

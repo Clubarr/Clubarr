@@ -2919,5 +2919,14 @@
     "Payment gateway": "Betalingsgateway",
     "Turn Commerce on and choose the shop currency.": "Aktivér Commerce og vælg butikkens valuta.",
     "Products passing sale policy": "Produkter godkendt af salgspolitikken",
-    "Delivery gate passed; individual eligibility and store status still apply.": "Leveringskontrollen er bestået; individuelle adgangskrav og butikkens status gælder stadig."
+    "Delivery gate passed; individual eligibility and store status still apply.": "Leveringskontrollen er bestået; individuelle adgangskrav og butikkens status gælder stadig.",
+    "Your invitation": "Din invitation",
+    "Use it now": "Brug den nu",
+    "Gift": "Gave",
+    "Claimed by the recipient": "Indløst af modtageren",
+    "Sent to :email": "Sendt til :email",
+    "Valid until :date": "Gyldig til :date",
+    "This invitation was bought for another account. Sign in with that account to use it.": "Invitationen er købt til en anden konto. Log ind med den konto for at bruge den.",
+    "This gift is for someone else. Use the email address the gift was sent to.": "Gaven er til en anden. Brug den e-mailadresse, gaven blev sendt til.",
+    "Bought by :name": "Købt af :name"
 }
