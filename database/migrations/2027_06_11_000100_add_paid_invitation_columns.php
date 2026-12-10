@@ -25,8 +25,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('invitations', function (Blueprint $table) {
-            $table->dropUnique('invitations_order_item_uq');
+            // MariaDB/MySQL: the foreign key uses the unique index, so it goes first.
             $table->dropForeign(['order_item_id']);
+            $table->dropUnique('invitations_order_item_uq');
             $table->dropForeign(['bound_user_id']);
             $table->dropForeign(['claimed_by']);
             $table->dropIndex('invitations_bound_user_idx');
