@@ -6,6 +6,8 @@ use App\Commerce\CommerceMode;
 use App\Commerce\Reconciliation\ReconciliationItem;
 use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionCancelReasons;
+use App\Commerce\Subscriptions\SubscriptionChange;
+use App\Commerce\Subscriptions\SubscriptionChanges;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Http\Middleware\RequireRecentAuthentication;
 use App\Models\AuditLog;
@@ -21,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -76,6 +79,10 @@ final class CommerceSubscriptionsController
             'canceledAt' => $sub->canceled_at?->toIso8601String(),
             'cancelReason' => $sub->cancel_reason === null ? null : ($reasons[$sub->cancel_reason] ?? $sub->cancel_reason),
             'order' => $sub->order?->public_id,
+            'changes' => SubscriptionChange::query()->with('toPrice.product')->where('subscription_id', $sub->id)->latest('id')->limit(10)->get()
+                ->map(fn (SubscriptionChange $c) => ['id' => $c->public_id, 'status' => $c->status, 'plan' => $c->toPrice?->product->name,
+                    'amount' => number_format($c->quote['amount_minor'] / 100, 2, '.', ''), 'currency' => $c->quote['currency'],
+                    'effectiveAt' => $c->effective_at?->toIso8601String(), 'failure' => $c->failure_reason])->all(),
         ];
         // The member's free text is personal data: only with commerce.sensitive_data after recent authentication, and audited.
         if (AdminRole::can($request->user(), Permission::COMMERCE_SENSITIVE)) {
@@ -134,6 +141,23 @@ final class CommerceSubscriptionsController
         }
         Audit::log('commerce.subscription.admin_cancel', $sub, ['subscription' => $sub->public_id, 'when' => $data['when'], 'note' => $data['note'] ?? null]);
         Inertia::flash('notice', $now ? __('Cancelled now at the payment provider.') : __('Cancels at the end of the paid period.'));
+
+        return back();
+    }
+
+    /** F5-7: cancel a scheduled plan change (commerce.subscriptions + reauthentication); the provider confirms first. */
+    public function cancelChange(Request $request, string $subscription, string $change): RedirectResponse
+    {
+        $sub = $this->find($request, $subscription);
+        $row = SubscriptionChange::query()->where('subscription_id', $sub->id)->where('public_id', $change)->firstOrFail();
+        try {
+            app(SubscriptionChanges::class)->cancel($row, $request->user());
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['subscription' => __('The plan change could not be cancelled: :reason', ['reason' => $e instanceof InvalidArgumentException ? $e->getMessage() : __('the payment provider did not confirm')])]);
+        }
+        Inertia::flash('notice', __('The plan change is cancelled; the current plan continues.'));
 
         return back();
     }

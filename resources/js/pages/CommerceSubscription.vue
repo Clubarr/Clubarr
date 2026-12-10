@@ -17,7 +17,8 @@ const page = usePage();
 const s = props.subscription;
 const base = `/admin/commerce/subscriptions/${s.id}`;
 const form = useForm({ when: props.subscription.cancelAtPeriodEnd ? 'now' : 'period_end', note: '' });
-const asking = ref(null); // 'cancel' | 'reveal'
+const asking = ref(null); // 'cancel' | 'reveal' | 'change'
+const pendingChange = ref(null);
 const refreshing = ref(false);
 const date = iso => (iso ? new Date(iso).toLocaleString() : '—');
 function refresh() { refreshing.value = true; router.post(`${base}/refresh`, {}, { preserveScroll: true, onFinish: () => { refreshing.value = false; } }); }
@@ -25,6 +26,7 @@ function confirmed() {
     const what = asking.value;
     asking.value = null;
     if (what === 'cancel') form.post(`${base}/cancel`, { preserveScroll: true, onSuccess: () => form.reset() });
+    if (what === 'change') router.post(`${base}/changes/${pendingChange.value}/cancel`, {}, { preserveScroll: true });
     if (what === 'reveal') router.get(base, { reveal: 1 }, { preserveScroll: true, preserveState: true, only: ['subscription'] });
 }
 const open = ['active', 'trialing', 'past_due', 'suspended'].includes(s.status);
@@ -55,6 +57,15 @@ const open = ['active', 'trialing', 'past_due', 'suspended'].includes(s.status);
                 </template>
             </dl>
             <div v-if="canManage" class="cx-actions"><button type="button" class="cx-btn" :disabled="refreshing" @click="refresh">{{ t('Refresh from provider') }}</button></div>
+        </Panel>
+        <Panel v-if="subscription.changes?.length" :title="t('Plan changes')">
+            <ul class="sx-list">
+                <li v-for="c in subscription.changes" :key="c.id">
+                    {{ c.plan }} · {{ c.amount }} {{ c.currency }} · {{ date(c.effectiveAt) }} · <span class="cx-badge">{{ c.status }}</span>
+                    <span v-if="c.failure" class="cx-hint"> ({{ c.failure }})</span>
+                    <button v-if="canManage && c.status === 'scheduled'" type="button" class="cx-btn" @click="pendingChange = c.id; asking = 'change'">{{ t('Cancel change') }}</button>
+                </li>
+            </ul>
         </Panel>
         <Panel v-if="canManage && open" :title="t('Cancel subscription')" :description="t('The payment provider confirms first; nothing changes here if it does not.')">
             <form class="sx-form" @submit.prevent="asking = 'cancel'">
