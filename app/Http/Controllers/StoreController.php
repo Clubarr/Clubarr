@@ -237,7 +237,7 @@ final class StoreController
      * Invitations delivered for this order: the buyer's own link, or for a gift only the masked recipient
      * (the gift code goes to the recipient alone).
      *
-     * @return list<array{kind: string, link: ?string, recipient: ?string, expiresAt: ?string, claimed: bool}>
+     * @return list<array{kind: string, link: ?string, recipient: ?string, expiresAt: ?string, claimed: bool, sent: bool}>
      */
     private function deliveredInvitations(Order $order): array
     {
@@ -256,6 +256,7 @@ final class StoreController
                 'link' => $own && ($code = $invitation->code()) !== null ? InvitationMaker::link($code) : null,
                 'recipient' => $own || $domain === '' ? null : mb_substr($local, 0, 1).str_repeat('*', max(1, mb_strlen($local) - 1)).'@'.$domain,
                 'expiresAt' => $invitation->expires_at?->toIso8601String(), 'claimed' => $invitation->claimed_at !== null,
+                'sent' => $own || $invitation->sent_at !== null,
             ];
         })->values()->all();
     }
