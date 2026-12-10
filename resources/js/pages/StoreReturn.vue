@@ -1,27 +1,56 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import MxSection from '../components/member/MxSection.vue';
+import { pollDelays, shouldPoll } from '../support/orderStatus.js';
 import { t } from '../support/i18n.js';
 
-defineProps({ site: Object, viewer: Object, urls: Object, current: String, status: String, order: String, product: String, total: String, currency: String });
-const messages = {
-    paid: ['ok', 'Payment received. Delivery of the purchase has not happened yet.'],
-    fulfilled: ['ok', 'Payment received and your purchase is ready.'],
-    pending: ['info', 'Waiting for the payment to be confirmed. This page updates when you reload it.'],
-    requires_action: ['info', 'The payment needs one more step at the payment provider.'],
-    failed: ['fail', 'The payment did not go through. Nothing was charged.'],
-    expired: ['fail', 'The checkout expired. Nothing was charged.'],
-    capacity_review: ['warn', 'Payment received, but the product sold out at the same moment. Staff will contact you.'],
-};
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, status: String, view: Object, statusUrl: String, order: String, product: String, total: String, currency: String });
+const view = ref(props.view);
+const gaveUp = ref(false);
+const checking = ref(false);
+const delays = pollDelays();
+let attempt = 0;
+let timer = null;
+let stopped = false;
+
+async function check() {
+    checking.value = true;
+    try {
+        const response = await fetch(props.statusUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        if (response.ok) view.value = await response.json();
+    } catch {
+        // offline or server busy: the next attempt tries again
+    } finally {
+        checking.value = false;
+    }
+}
+function schedule() {
+    if (stopped) return;
+    if (!shouldPoll(view.value, attempt)) { gaveUp.value = !view.value?.terminal; return; }
+    timer = setTimeout(async () => { await check(); attempt++; schedule(); }, delays[attempt]);
+}
+async function refreshNow() { gaveUp.value = false; attempt = 0; await check(); schedule(); }
+onMounted(schedule);
+onBeforeUnmount(() => { stopped = true; clearTimeout(timer); });
 </script>
 
 <template>
     <AppShell :title="t('Order')" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="mx-head"><div class="mx-head-text"><h1>{{ product }}</h1><p>{{ t('Order') }} {{ order }}</p></div></header>
-        <MxNotice :tone="(messages[status] ?? messages.pending)[0]" :title="t((messages[status] ?? messages.pending)[1])" role="status" />
+        <header class="mx-head">
+            <div class="mx-head-text"><h1>{{ product }}</h1><p>{{ t('Order') }} <code>{{ order }}</code></p></div>
+        </header>
+        <div aria-live="polite">
+            <MxNotice :tone="view.tone" :title="view.label" role="status">{{ view.detail }}</MxNotice>
+        </div>
+        <p v-if="!view.terminal && !gaveUp" class="mx-hint">{{ checking ? t('Checking…') : t('This page updates by itself.') }}</p>
+        <p v-if="gaveUp" class="mx-hint">{{ t('This is taking longer than usual.') }} <button type="button" class="mx-btn mx-btn-small" @click="refreshNow">{{ t('Check again') }}</button></p>
         <MxSection :title="t('Total')"><p><strong>{{ total }} {{ currency }}</strong></p></MxSection>
-        <div class="mx-head-actions"><Link class="mx-btn" href="/store">{{ t('Back to the store') }}</Link></div>
+        <div class="mx-head-actions">
+            <Link v-if="urls.billing" class="mx-btn" :href="urls.billing">{{ t('All orders') }}</Link>
+            <Link v-if="urls.store" class="mx-btn" :href="urls.store">{{ t('Back to the store') }}</Link>
+        </div>
     </AppShell>
 </template>
