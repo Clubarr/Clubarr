@@ -56,6 +56,7 @@ use App\Http\Controllers\CommerceSettingsController;
 use App\Http\Controllers\CommerceStorefrontController;
 use App\Http\Controllers\CommerceSubscriptionsController;
 use App\Http\Controllers\CommerceTaxController;
+use App\Http\Controllers\CommerceWebhooksController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ReauthenticateController;
@@ -415,6 +416,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/commerce/storefront', [CommerceStorefrontController::class, 'show'])->name('studio.commerce.storefront.show');
             Route::post('/commerce/storefront', [CommerceCatalogueController::class, 'storefront'])->name('studio.commerce.storefront');
             Route::get('/commerce/reconciliation', [CommerceReconciliationController::class, 'index'])->name('studio.commerce.reconciliation');
+            Route::get('/commerce/webhooks', [CommerceWebhooksController::class, 'index'])->name('studio.commerce.webhooks');
+            Route::post('/commerce/webhooks/{event}/replay', [CommerceWebhooksController::class, 'replay'])->whereNumber('event')->middleware([RequireRecentAuthentication::class, 'throttle:30,1'])->name('studio.commerce.webhooks.replay');
             Route::post('/commerce/reconciliation/{item}/resolve', [CommerceReconciliationController::class, 'resolve'])->middleware([RequireRecentAuthentication::class, 'throttle:30,1'])->name('studio.commerce.reconciliation.resolve');
             Route::get('/commerce/settings/tax', [CommerceTaxController::class, 'index'])->name('studio.commerce.settings.tax');
             Route::get('/commerce/settings/legal', [CommerceLegalController::class, 'index'])->name('studio.commerce.settings.legal');

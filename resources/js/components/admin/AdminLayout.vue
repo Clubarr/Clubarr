@@ -40,6 +40,7 @@ const groups = computed(() => {
             { key: 'commerce-reports', label: 'Reports', icon: ChartColumn, url: nav['commerce-reports'] },
             { key: 'commerce-subscriptions', label: 'Subscriptions', icon: Repeat, url: nav['commerce-subscriptions'] },
             { key: 'commerce-reconciliation', label: 'Review queue', icon: ListChecks, url: nav['commerce-reconciliation'] },
+            { key: 'commerce-webhooks', label: 'Webhook inbox', icon: Webhook, url: nav['commerce-webhooks'] },
             { key: 'commerce-settings', label: 'Commerce settings', icon: Store, url: nav['commerce-settings'] },
             { key: 'commerce-tax', label: 'Tax settings', icon: FileText, url: nav['commerce-tax'] },
             { key: 'commerce-legal', label: 'Legal pages', icon: FileText, url: nav['commerce-legal'] },
