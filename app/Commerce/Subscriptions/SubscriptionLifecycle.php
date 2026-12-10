@@ -8,8 +8,10 @@ use App\Commerce\Gateways\Data\SubscriptionPayment;
 use App\Commerce\Gateways\Data\SubscriptionRequest;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Gateways\SubscriptionGateway;
+use App\Commerce\Invoices\Invoices;
 use App\Commerce\Orders\Order;
 use App\Commerce\Support\Money;
+use App\Commerce\Support\Outbox;
 use App\Services\Audit;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -87,7 +89,13 @@ final class SubscriptionLifecycle
             if ($payment !== null && $payment->paid) {
                 $price = $this->paidPrice($locked, $payment);
                 if ($price !== null) {
-                    $this->events->periodPaid($locked, $payment->reference, $payment->amount, $payment->periodStart, $payment->periodEnd, $payment->trial, $price);
+                    $published = $this->events->periodPaid($locked, $payment->reference, $payment->amount, $payment->periodStart, $payment->periodEnd, $payment->trial, $price);
+                    if ($published && ! $payment->trial && $payment->amount->minor > 0) { // F9: one receipt per verified paid period
+                        app(Outbox::class)->add(Invoices::PERIOD_KIND, Invoices::PERIOD_KIND.':'.$locked->public_id.':'.$payment->periodStart->getTimestamp(), [
+                            'subscription' => $locked->id, 'payment_ref' => $payment->reference, 'amount_minor' => $payment->amount->minor, 'currency' => $payment->amount->currency,
+                            'period_start' => $payment->periodStart->toIso8601String(), 'period_end' => $payment->periodEnd->toIso8601String(),
+                        ]);
+                    }
                 } else {
                     Audit::log('commerce.subscription.payment_mismatch', $locked, ['subscription' => $locked->public_id, 'amount_minor' => $payment->amount->minor, 'currency' => $payment->amount->currency]);
                 }

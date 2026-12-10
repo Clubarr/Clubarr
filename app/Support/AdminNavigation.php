@@ -26,6 +26,7 @@ final class AdminNavigation
         'commerce-subscriptions' => 'commerce.subscriptions',
         'commerce-tax' => 'commerce.settings.tax',
         'commerce-legal' => 'commerce.settings.legal',
+        'commerce-documents' => 'commerce.settings.documents',
         'commerce-capacity' => 'commerce.capacity',
         'admin-applications' => 'applications',
         'admin-waitlist' => 'waitlist',

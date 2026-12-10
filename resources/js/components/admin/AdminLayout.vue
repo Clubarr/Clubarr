@@ -41,6 +41,7 @@ const groups = computed(() => {
             { key: 'commerce-settings', label: 'Commerce settings', icon: Store, url: nav['commerce-settings'] },
             { key: 'commerce-tax', label: 'Tax settings', icon: FileText, url: nav['commerce-tax'] },
             { key: 'commerce-legal', label: 'Legal pages', icon: FileText, url: nav['commerce-legal'] },
+            { key: 'commerce-documents', label: 'Seller & documents', icon: FileText, url: nav['commerce-documents'] },
             { key: 'commerce-capacity', label: 'Capacity', icon: Package, url: nav['commerce-capacity'] },
         ] },
         { group: 'Media', items: [
