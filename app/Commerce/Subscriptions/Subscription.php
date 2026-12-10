@@ -36,6 +36,8 @@ use InvalidArgumentException;
  * @property ?Carbon $scheduled_at
  * @property ?int $last_payment_id
  * @property ?Carbon $canceled_at
+ * @property ?string $cancel_reason R11 key from SubscriptionCancelReasons
+ * @property ?string $cancel_comment R11 free text (encrypted)
  */
 final class Subscription extends Model
 {
@@ -53,7 +55,7 @@ final class Subscription extends Model
     protected function casts(): array
     {
         return ['active_slot' => 'integer', 'cancel_at_period_end' => 'boolean', 'status_version' => 'integer', 'current_period_start' => 'datetime', 'current_period_end' => 'datetime',
-            'trial_ends_at' => 'datetime', 'scheduled_at' => 'datetime', 'canceled_at' => 'datetime'];
+            'trial_ends_at' => 'datetime', 'scheduled_at' => 'datetime', 'canceled_at' => 'datetime', 'cancel_comment' => 'encrypted'];
     }
 
     /** @return list<string> */

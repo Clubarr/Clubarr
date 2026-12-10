@@ -58,6 +58,8 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         });
         Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
         Route::get('/my-billing', [MemberBillingController::class, 'show'])->name('studio.billing');
+        Route::post('/my-billing/subscriptions/{subscription}/cancel', [MemberBillingController::class, 'cancel'])->whereUlid('subscription')
+            ->middleware('throttle:6,1,billing-cancel')->name('studio.billing.cancel');
         Route::prefix('store')->name('store.')->group(function () {
             Route::get('/', [StoreController::class, 'index'])->name('index');
             Route::get('/{product}', [StoreController::class, 'product'])->whereUlid('product')->name('product');
