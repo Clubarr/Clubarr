@@ -28,12 +28,13 @@ const confirmed = () => { const d = pending.value; pending.value = null; router.
                     <thead><tr><th>{{ t('Number') }}</th><th>{{ t('Issued') }}</th><th>{{ t('Member') }}</th><th>{{ t('Total') }}</th><th>{{ t('Kept until') }}</th><th></th></tr></thead>
                     <tbody>
                         <tr v-for="d in documents.data" :key="d.id">
-                            <td><code>{{ d.number }}</code><div class="cx-hint">{{ t('Receipt') }}</div></td>
+                            <td><code>{{ d.number }}</code><div class="cx-hint">{{ t('Receipt') }}</div>
+                                <div v-for="n in d.creditNotes" :key="n.id" class="cx-hint"><a :href="n.url" target="_blank" rel="noopener">{{ t('Credit note') }} {{ n.number }}</a> · −{{ n.gross }} {{ d.currency }}</div></td>
                             <td>{{ date(d.issuedAt) }}</td>
                             <td>{{ d.member }}</td>
                             <td>{{ d.gross }} {{ d.currency }}</td>
                             <td>{{ d.retentionUntil }}<div v-if="d.legalHold" class="cx-badge">{{ t('Legal hold') }}</div></td>
-                            <td class="dl-actions"><a class="cx-btn" :href="d.url" target="_blank" rel="noopener">{{ t('Open') }}</a>
+                            <td class="dl-actions"><a class="cx-btn" :href="d.url" target="_blank" rel="noopener">{{ t('Open') }}</a><a class="cx-btn" :href="d.pdf">PDF</a>
                                 <button v-if="canReveal" type="button" class="cx-btn" @click="revealing = d">{{ t('Open with billing details') }}</button>
                                 <button v-if="canHold" type="button" class="cx-btn" @click="pending = d">{{ d.legalHold ? t('Release hold') : t('Legal hold') }}</button></td>
                         </tr>

@@ -6,6 +6,7 @@ use App\Commerce\Orders\Order;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -78,6 +79,12 @@ final class Invoice extends Model
     public function getDisplayNumberAttribute(): string
     {
         return $this->series.'-'.str_pad((string) $this->number, 6, '0', STR_PAD_LEFT);
+    }
+
+    /** @return HasMany<CreditNote, $this> */
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class);
     }
 
     /** @return BelongsTo<Order, $this> */

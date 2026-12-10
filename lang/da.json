@@ -2786,6 +2786,8 @@
     ":type products cannot be sold yet.": ":type kan ikke sælges endnu.",
     "A billing profile is required.": "Der kræves faktureringsoplysninger.",
     "A verified, enabled member is required.": "Det kræver et bekræftet og aktivt medlem.",
+    "Verify your email address before buying.": "Bekræft din e-mailadresse, før du køber.",
+    "Your member account is disabled. Contact staff before buying.": "Din medlemskonto er deaktiveret. Kontakt en administrator, før du køber.",
     "Access pass": "Adgangspas",
     "Add an active price in :currency.": "Tilføj en aktiv pris i :currency.",
     "All orders": "Alle ordrer",
@@ -3027,5 +3029,13 @@
     "Use your browser's print function to save it as a PDF.": "Brug din browsers udskriftsfunktion for at gemme den som PDF.",
     "Open a receipt to view or print it. Use your browser to save it as a PDF.": "Åbn en kvittering for at se eller udskrive den. Brug din browser til at gemme den som PDF.",
     "Open receipt": "Åbn kvittering",
-    "Billing details hidden. Staff with permission to see billing details can open the full receipt.": "Faktureringsoplysninger skjult. Personale med adgang til faktureringsoplysninger kan åbne den fulde kvittering."
+    "Billing details hidden. Staff with permission to see billing details can open the full receipt.": "Faktureringsoplysninger skjult. Personale med adgang til faktureringsoplysninger kan åbne den fulde kvittering.",
+    "Download PDF": "Hent PDF",
+    "Download it as a PDF from your billing page.": "Hent den som PDF fra din faktureringsside.",
+    "Credit note": "Kreditnota",
+    "Credit note :number (:total :currency)": "Kreditnota :number (:total :currency)",
+    "Credits receipt": "Krediterer kvittering",
+    "Total credited": "Krediteret i alt",
+    "This credit note reduces the amount on the receipt above.": "Denne kreditnota nedsætter beløbet på ovenstående kvittering.",
+    "Download my billing data": "Hent mine faktureringsdata"
 }

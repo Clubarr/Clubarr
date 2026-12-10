@@ -19,6 +19,7 @@ use App\Support\Countries;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -50,12 +51,54 @@ final class MemberBillingController
             'profile' => StoreController::profileForForm(BillingProfile::query()->where('user_id', $member->id)->first()),
             'countries' => Countries::options(),
             'subscriptions' => self::subscriptions($member),
-            'documents' => Invoice::query()->where('user_id', $member->id)->latest('id')->limit(50)->get()->map(fn (Invoice $d) => [
+            'documents' => Invoice::query()->with('creditNotes')->where('user_id', $member->id)->latest('id')->limit(50)->get()->map(fn (Invoice $d) => [
                 'id' => $d->public_id, 'number' => $d->display_number, 'issuedAt' => $d->issued_at->toIso8601String(),
                 'total' => CommerceDocumentsController::decimal($d->gross_minor, $d->currency), 'currency' => $d->currency,
                 'url' => route('filament.app.studio.billing.document', $d->public_id),
+                'pdf' => route('filament.app.studio.billing.document.pdf', $d->public_id),
+                'creditNotes' => $d->creditNotes->map(fn ($n) => ['id' => $n->public_id, 'number' => $n->display_number,
+                    'total' => CommerceDocumentsController::decimal($n->gross_minor, $n->currency), 'url' => route('filament.app.studio.billing.credit-note', $n->public_id)])->values(),
             ]),
             'cancelReasons' => collect(app(SubscriptionCancelReasons::class)->options())->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values(),
+        ]);
+    }
+
+    /**
+     * §4.11 / UI §3.3: the member's own billing data, including their documents (receipts with their credit
+     * notes), as one JSON download. Only their own records; no provider secrets or internal references.
+     */
+    public function export(Request $request): HttpResponse
+    {
+        $member = $request->user();
+        abort_unless(self::visible($member), 404);
+        $profile = BillingProfile::query()->where('user_id', $member->id)->first();
+        $money = fn (int $minor, string $currency) => CommerceDocumentsController::decimal($minor, $currency);
+        $data = [
+            'exported_at' => now()->toIso8601String(),
+            'billing_profile' => $profile?->snapshot(),
+            'orders' => Order::query()->where('user_id', $member->id)->orderBy('id')->get()->map(fn (Order $o) => [
+                'id' => $o->public_id, 'product' => $o->snapshot['product']['name'] ?? null, 'status' => $o->status, 'currency' => $o->currency,
+                'subtotal' => $money($o->subtotal_minor, $o->currency), 'discount' => $money($o->discount_minor, $o->currency),
+                'tax' => $o->tax_minor === null ? null : $money($o->tax_minor, $o->currency), 'total' => $money($o->total_minor, $o->currency),
+                'promotion_code' => $o->snapshot['promotion']['code'] ?? null, 'created_at' => $o->created_at?->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
+            ])->all(),
+            'subscriptions' => Subscription::query()->with('price.product')->where('user_id', $member->id)->orderBy('id')->get()->map(fn (Subscription $s) => [
+                'id' => $s->public_id, 'plan' => $s->price?->product->name, 'status' => $s->status, 'current_period_end' => $s->current_period_end?->toIso8601String(),
+                'cancel_at_period_end' => $s->cancel_at_period_end, 'canceled_at' => $s->canceled_at?->toIso8601String(), 'cancel_reason' => $s->cancel_reason,
+                'cancel_comment' => $s->cancel_comment,
+            ])->all(),
+            'receipts' => Invoice::query()->with('creditNotes')->where('user_id', $member->id)->orderBy('id')->get()->map(fn (Invoice $d) => [
+                'number' => $d->display_number, 'issued_at' => $d->issued_at->toIso8601String(), 'currency' => $d->currency, 'seller' => $d->seller,
+                'billed_to' => $d->buyer_snapshot, 'lines' => $d->lines_snapshot, 'net' => $money($d->net_minor, $d->currency),
+                'tax' => $d->tax_minor === null ? null : $money($d->tax_minor, $d->currency), 'total' => $money($d->gross_minor, $d->currency),
+                'credit_notes' => $d->creditNotes->map(fn ($n) => ['number' => $n->display_number, 'issued_at' => $n->issued_at->toIso8601String(),
+                    'reason' => $n->reason, 'total' => $money($n->gross_minor, $n->currency)])->values()->all(),
+            ])->all(),
+        ];
+
+        return response(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 200, [
+            'Content-Type' => 'application/json; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="billing-data-'.now()->format('Ymd').'.json"',
+            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

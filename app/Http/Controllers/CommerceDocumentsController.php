@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Commerce\CommerceMode;
+use App\Commerce\Invoices\CreditNote;
 use App\Commerce\Invoices\Invoice;
+use App\Commerce\Invoices\ReceiptPdf;
 use App\Commerce\Support\Currencies;
 use App\Http\Middleware\RequireRecentAuthentication;
 use App\Services\Audit;
@@ -29,7 +31,7 @@ final class CommerceDocumentsController
     public function index(Request $request, CommerceMode $mode): Response
     {
         abort_unless($mode->enabled() || $mode->obligations() !== [], 404);
-        $query = Invoice::query()->with(['order:id,public_id,user_id', 'order.buyer:id,name,email,is_admin']);
+        $query = Invoice::query()->with(['order:id,public_id,user_id', 'order.buyer:id,name,email,is_admin', 'creditNotes']);
         if (! AdminRole::full($request->user())) {
             $query->whereHas('order.buyer', fn ($b) => $b->where('is_admin', false));
         }
@@ -43,6 +45,10 @@ final class CommerceDocumentsController
                 'member' => CommerceOrdersController::maskedBuyer($d->order?->buyer), 'order' => $d->order?->public_id,
                 'gross' => self::decimal($d->gross_minor, $d->currency), 'currency' => $d->currency, 'status' => $d->status, 'legalHold' => $d->legal_hold,
                 'retentionUntil' => $d->retention_until->toDateString(), 'url' => route('filament.admin.studio.commerce.documents.show', $d->public_id),
+                'pdf' => route('filament.admin.studio.commerce.documents.pdf', $d->public_id),
+                'creditNotes' => $d->creditNotes->map(fn (CreditNote $n) => ['id' => $n->public_id, 'number' => $n->display_number, 'reason' => $n->reason,
+                    'gross' => self::decimal($n->gross_minor, $n->currency), 'issuedAt' => $n->issued_at->toIso8601String(),
+                    'url' => route('filament.admin.studio.commerce.documents.credit-note', $n->public_id)])->values(),
             ]),
         ]);
     }
@@ -76,6 +82,61 @@ final class CommerceDocumentsController
         Inertia::flash('notice', $doc->legal_hold ? __('Legal hold placed.') : __('Legal hold released.'));
 
         return back();
+    }
+
+    /** C3: the same document as a PDF download; staff get the masked buyer unless sensitive + recent authentication. */
+    public function pdf(Request $request, string $document): HttpResponse
+    {
+        $doc = $this->visible($request)->where('public_id', $document)->firstOrFail();
+        $full = $request->boolean('full') && AdminRole::can($request->user(), Permission::COMMERCE_SENSITIVE) && RequireRecentAuthentication::fresh($request);
+        Audit::log($full ? 'commerce.sensitive_data.viewed' : 'commerce.document.viewed', $doc, ['document' => $doc->display_number, 'format' => 'pdf']);
+
+        return self::download($doc, $full ? null : self::maskedBuyer($doc->buyer_snapshot));
+    }
+
+    public function minePdf(Request $request, string $document): HttpResponse
+    {
+        return self::download(Invoice::query()->where('public_id', $document)->where('user_id', $request->user()->id)->firstOrFail());
+    }
+
+    /** @param ?array<string, mixed> $buyer */
+    private static function download(Invoice $doc, ?array $buyer = null): HttpResponse
+    {
+        return response(app(ReceiptPdf::class)->render($doc, $buyer), 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="receipt-'.$doc->display_number.'.pdf"',
+            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'no-referrer',
+        ]);
+    }
+
+    /** A credit note for staff: same visibility, masking and audit rules as the receipt it credits. */
+    public function creditNote(Request $request, string $note): HttpResponse
+    {
+        $doc = CreditNote::query()->with('invoice')->where('public_id', $note)
+            ->whereHas('invoice', fn ($q) => $q->whereIn('id', $this->visible($request)->select('id')))->firstOrFail();
+        $full = $request->boolean('full') && AdminRole::can($request->user(), Permission::COMMERCE_SENSITIVE) && RequireRecentAuthentication::fresh($request);
+        Audit::log($full ? 'commerce.sensitive_data.viewed' : 'commerce.document.viewed', $doc, ['document' => $doc->display_number]);
+
+        return response()->view('commerce.credit-note', ['note' => $doc, 'buyer' => $full ? $doc->buyer_snapshot : self::maskedBuyer($doc->buyer_snapshot),
+            'money' => self::formatter($doc->currency)])
+            ->header('Content-Security-Policy', self::CSP)->header('X-Content-Type-Options', 'nosniff')
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    /** The member's own credit note (HTML view, same template rules as the receipt). */
+    public function mineCreditNote(Request $request, string $note): HttpResponse
+    {
+        $doc = CreditNote::query()->with('invoice')->where('public_id', $note)->where('user_id', $request->user()->id)->firstOrFail();
+
+        return response()->view('commerce.credit-note', ['note' => $doc, 'buyer' => $doc->buyer_snapshot, 'money' => self::formatter($doc->currency)])
+            ->header('Content-Security-Policy', self::CSP)->header('X-Content-Type-Options', 'nosniff')
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private static function formatter(string $currency): \Closure
+    {
+        $exponent = Currencies::exponent($currency);
+
+        return fn (int $minor) => number_format($minor / (10 ** $exponent), $exponent, '.', '').' '.$currency;
     }
 
     /** The member's own document. */
