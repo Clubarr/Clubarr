@@ -61,6 +61,8 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::get('/my-billing', [MemberBillingController::class, 'show'])->name('studio.billing');
         Route::get('/my-billing/documents/{document}', [CommerceDocumentsController::class, 'mine'])->whereUlid('document')
             ->middleware('throttle:30,1,billing-document')->name('studio.billing.document');
+        Route::get('/my-billing/documents/{document}/pdf', [CommerceDocumentsController::class, 'minePdf'])->whereUlid('document')
+            ->middleware('throttle:10,1,billing-document-pdf')->name('studio.billing.document.pdf');
         Route::post('/my-billing/subscriptions/{subscription}/cancel', [MemberBillingController::class, 'cancel'])->whereUlid('subscription')
             ->middleware('throttle:6,1,billing-cancel')->name('studio.billing.cancel');
         Route::post('/my-billing/subscriptions/{subscription}/change', [MemberBillingController::class, 'change'])->whereUlid('subscription')

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Commerce\CommerceMode;
 use App\Commerce\Invoices\Invoice;
+use App\Commerce\Invoices\ReceiptPdf;
 use App\Commerce\Support\Currencies;
 use App\Http\Middleware\RequireRecentAuthentication;
 use App\Services\Audit;
@@ -43,6 +44,7 @@ final class CommerceDocumentsController
                 'member' => CommerceOrdersController::maskedBuyer($d->order?->buyer), 'order' => $d->order?->public_id,
                 'gross' => self::decimal($d->gross_minor, $d->currency), 'currency' => $d->currency, 'status' => $d->status, 'legalHold' => $d->legal_hold,
                 'retentionUntil' => $d->retention_until->toDateString(), 'url' => route('filament.admin.studio.commerce.documents.show', $d->public_id),
+                'pdf' => route('filament.admin.studio.commerce.documents.pdf', $d->public_id),
             ]),
         ]);
     }
@@ -76,6 +78,30 @@ final class CommerceDocumentsController
         Inertia::flash('notice', $doc->legal_hold ? __('Legal hold placed.') : __('Legal hold released.'));
 
         return back();
+    }
+
+    /** C3: the same document as a PDF download; staff get the masked buyer unless sensitive + recent authentication. */
+    public function pdf(Request $request, string $document): HttpResponse
+    {
+        $doc = $this->visible($request)->where('public_id', $document)->firstOrFail();
+        $full = $request->boolean('full') && AdminRole::can($request->user(), Permission::COMMERCE_SENSITIVE) && RequireRecentAuthentication::fresh($request);
+        Audit::log($full ? 'commerce.sensitive_data.viewed' : 'commerce.document.viewed', $doc, ['document' => $doc->display_number, 'format' => 'pdf']);
+
+        return self::download($doc, $full ? null : self::maskedBuyer($doc->buyer_snapshot));
+    }
+
+    public function minePdf(Request $request, string $document): HttpResponse
+    {
+        return self::download(Invoice::query()->where('public_id', $document)->where('user_id', $request->user()->id)->firstOrFail());
+    }
+
+    /** @param ?array<string, mixed> $buyer */
+    private static function download(Invoice $doc, ?array $buyer = null): HttpResponse
+    {
+        return response(app(ReceiptPdf::class)->render($doc, $buyer), 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="receipt-'.$doc->display_number.'.pdf"',
+            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'no-referrer',
+        ]);
     }
 
     /** The member's own document. */
