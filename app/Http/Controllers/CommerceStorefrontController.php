@@ -40,15 +40,25 @@ final class CommerceStorefrontController
         // capability is not the same thing as successful product delivery.
         $visible = 0;
         $checkoutReady = 0;
+        $saleReady = 0;
         $conditionalDelivery = 0;
         $sandboxDelivery = $account?->gateway === 'fake' && $account->environment === 'sandbox'
             && config('clubarr.commerce_fake_gateway') && config('clubarr.commerce_sandbox_fulfilment');
         foreach (Product::query()->where('active', true)->whereNull('archived_at')->whereIn('visible', ['public', 'members'])->lazyById(100) as $product) {
             $visible++;
-            if ($account === null || $availability->reasons($product, $currency, $account) !== []) {
+            if ($account === null) {
                 continue;
             }
-            $checkoutReady++;
+            $reasons = array_column($availability->reasons($product, $currency, $account), 'code');
+            // Price readiness deliberately excludes only the separate delivery gate.
+            // Actual sale readiness still requires every shared policy check to pass.
+            if (array_diff($reasons, ['no_delivery']) === []) {
+                $checkoutReady++;
+            }
+            if ($reasons !== []) {
+                continue;
+            }
+            $saleReady++;
             if ($sandboxDelivery && $product->kind === 'access') {
                 $conditionalDelivery++;
             }
@@ -65,7 +75,7 @@ final class CommerceStorefrontController
             'reasons' => $state['reasons'],
             'currency' => $currency,
             'paymentMode' => $account?->environment,
-            'counts' => ['visible' => $visible, 'checkoutReady' => $checkoutReady, 'conditionalDelivery' => $conditionalDelivery],
+            'counts' => ['visible' => $visible, 'checkoutReady' => $checkoutReady, 'saleReady' => $saleReady, 'conditionalDelivery' => $conditionalDelivery],
             'checks' => [
                 'commerce' => ['ready' => $enabled, 'url' => $settingsUrl],
                 'currency' => ['ready' => $currencyReady, 'url' => $settingsUrl],

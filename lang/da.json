@@ -2917,5 +2917,7 @@
     "Configure": "Konfigurér",
     "Storefront": "Butik",
     "Payment gateway": "Betalingsgateway",
-    "Turn Commerce on and choose the shop currency.": "Aktivér Commerce og vælg butikkens valuta."
+    "Turn Commerce on and choose the shop currency.": "Aktivér Commerce og vælg butikkens valuta.",
+    "Products passing sale policy": "Produkter godkendt af salgspolitikken",
+    "Delivery gate passed; individual eligibility and store status still apply.": "Leveringskontrollen er bestået; individuelle adgangskrav og butikkens status gælder stadig."
 }

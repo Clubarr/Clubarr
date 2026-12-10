@@ -50,6 +50,7 @@ const items = computed(() => [
         <div class="storefront-stats">
             <Stat :icon="Package" :label="t('Visible products')" :value="counts.visible" :href="productsUrl || undefined" />
             <Stat :icon="ShoppingBag" :label="t('Checkout-ready products')" :value="counts.checkoutReady" :detail="t('Valid price and gateway; not a delivery guarantee.')" />
+            <Stat :icon="ShoppingBag" :label="t('Products passing sale policy')" :value="counts.saleReady" :detail="t('Delivery gate passed; individual eligibility and store status still apply.')" />
             <Stat :icon="Ticket" :label="t('Conditional sandbox delivery')" :value="counts.conditionalDelivery" :detail="t('Access extensions for eligible existing test members only.')" />
         </div>
 
