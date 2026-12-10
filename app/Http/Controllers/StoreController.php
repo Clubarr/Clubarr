@@ -11,6 +11,7 @@ use App\Commerce\Checkout\StoreAvailability;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Orders\BillingProfile;
+use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderStatusView;
@@ -114,6 +115,8 @@ final class StoreController
         }
         $documents = collect($consents->current())->map(fn (array $v, string $doc) => ['document' => $doc, 'title' => $v['title'], 'slug' => $v['slug'], 'hash' => $v['hash']])->values();
 
+        $accountBlock = CheckoutOrders::accountBlockReason($request->user());
+
         return Inertia::render('StoreCheckout', StudioLayout::for($request->user(), 'store') + [
             'product' => ['name' => $model->product->name, 'description' => $model->product->description, 'kind' => $model->product->kind, 'access_days' => $model->access_days],
             'priceId' => $model->public_id,
@@ -127,7 +130,8 @@ final class StoreController
             'countries' => Countries::options(),
             'documents' => $documents, 'legalReady' => $documents->isNotEmpty(),
             'requestKey' => (string) Str::uuid(),
-            'canBuy' => ! $request->user()->is_admin,
+            'canBuy' => $accountBlock === null,
+            'purchaseBlockReason' => $accountBlock === null ? null : __($accountBlock),
         ]);
     }
 
