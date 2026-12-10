@@ -24,10 +24,16 @@ const blank = () => ({ kind: 'access', name: '', description: '', visible: 'memb
     invitation_template_id: null, audience: 'all', max_per_member: null, groups: [], active: true, image_key: '', category: '', featured: false });
 const productForm = useForm(blank());
 const editing = ref(null); // public id while editing, 'new' while creating
-function startNew() { productForm.defaults(blank()); productForm.reset(); productForm.clearErrors(); editing.value = 'new'; }
-function startEdit(p) { productForm.defaults({ ...blank(), ...p, groups: [...p.groups], image_key: p.image_key ?? '', category: p.category ?? '' }); productForm.reset(); productForm.clearErrors(); editing.value = p.id; }
+const steps = ['Type and basics', 'Presentation', 'Delivery and product line', 'Who can buy', 'Review'];
+const step = ref(0);
+function startNew() { productForm.defaults({ ...blank(), active: false }); productForm.reset(); productForm.clearErrors(); step.value = 0; editing.value = 'new'; }
+function startEdit(p) { productForm.defaults({ ...blank(), ...p, groups: [...p.groups], image_key: p.image_key ?? '', category: p.category ?? '' }); productForm.reset(); productForm.clearErrors(); step.value = 0; editing.value = p.id; }
 function saveProduct() {
+    // Jump to the first step with an error, so it is never hidden.
+    const fieldsByStep = [['kind', 'name', 'description'], ['image_key', 'category', 'visible'], ['credits', 'invitation_template_id', 'product_line_id', 'rank'], ['audience', 'groups', 'max_per_member']];
+    const done0 = { onError: errors => { const i = fieldsByStep.findIndex(f => f.some(k => errors[k])); if (i >= 0) step.value = i; } };
     const done = { preserveScroll: true, onSuccess: () => { editing.value = null; } };
+    Object.assign(done, done0);
     editing.value === 'new' ? productForm.post(`${base}/products`, done) : productForm.put(`${base}/products/${editing.value}`, done);
 }
 
@@ -81,43 +87,66 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
             <div v-if="canEdit && editing === null" class="cx-settings-actions"><button type="button" class="cx-btn is-primary" @click="startNew">{{ t('New product') }}</button></div>
 
             <Panel v-if="editing !== null" :title="editing === 'new' ? t('New product') : t('Edit product')">
-                <form class="cx-settings-fields" @submit.prevent="saveProduct">
-                    <label class="cx-field"><span>{{ t('Type') }}</span>
+                <form @submit.prevent="saveProduct">
+                    <ol class="pb-steps" :aria-label="t('Steps')">
+                        <li v-for="(label, i) in steps" :key="label"><button type="button" class="cx-tab" :aria-current="step === i ? 'step' : null" @click="step = i">{{ i + 1 }}. {{ t(label) }}</button></li>
+                    </ol>
+                    <div v-show="step === 0" class="cx-settings-fields">
+                        <label class="cx-field"><span>{{ t('Type') }}</span>
                         <select v-model="productForm.kind" :disabled="editing !== 'new'"><option v-for="k in options.kinds" :key="k" :value="k">{{ t(kindLabels[k]) }}</option></select>
                         <small v-if="editing !== 'new'" class="cx-hint">{{ t('The type cannot change. Create a new product instead.') }}</small>
                     </label>
-                    <label class="cx-field"><span>{{ t('Name') }}</span><input v-model="productForm.name" required maxlength="120"><small v-if="productForm.errors.name" class="cx-error">{{ productForm.errors.name }}</small></label>
-                    <label class="cx-field"><span>{{ t('Description') }}</span><textarea v-model="productForm.description" maxlength="2000" rows="3" /></label>
-                    <label class="cx-field"><span>{{ t('Picture') }}</span>
+                        <label class="cx-field"><span>{{ t('Name') }}</span><input v-model="productForm.name" required maxlength="120"><small v-if="productForm.errors.name" class="cx-error">{{ productForm.errors.name }}</small></label>
+                        <label class="cx-field"><span>{{ t('Description') }}</span><textarea v-model="productForm.description" maxlength="2000" rows="3" /></label>
+                    </div>
+                    <div v-show="step === 1" class="cx-settings-fields">
+                        <label class="cx-field"><span>{{ t('Picture') }}</span>
                         <select v-model="productForm.image_key"><option value="">{{ t('None') }}</option><option v-for="img in images" :key="img.key" :value="img.key">{{ img.name }}</option></select>
                         <small class="cx-hint">{{ t('Upload pictures under Website → Pictures.') }}</small>
                         <small v-if="productForm.errors.image_key" class="cx-error">{{ productForm.errors.image_key }}</small>
                     </label>
-                    <label class="cx-field"><span>{{ t('Category (optional)') }}</span><input v-model="productForm.category" maxlength="60" list="commerce-categories">
+                        <label class="cx-field"><span>{{ t('Category (optional)') }}</span><input v-model="productForm.category" maxlength="60" list="commerce-categories">
                         <datalist id="commerce-categories"><option v-for="c in categories" :key="c" :value="c" /></datalist></label>
-                    <label class="cx-check"><input v-model="productForm.featured" type="checkbox"> {{ t('Featured in the store') }}</label>
-                    <label v-if="productForm.kind === 'credits'" class="cx-field"><span>{{ t('Credits') }}</span><input v-model.number="productForm.credits" type="number" min="1" max="100000"><small v-if="productForm.errors.credits" class="cx-error">{{ productForm.errors.credits }}</small></label>
-                    <label v-if="['invitation', 'gift_invitation'].includes(productForm.kind)" class="cx-field"><span>{{ t('Invitation template') }}</span>
+                        <label class="cx-check"><input v-model="productForm.featured" type="checkbox"> {{ t('Featured in the store') }}</label>
+                        <label class="cx-field"><span>{{ t('Visible to') }}</span><select v-model="productForm.visible"><option v-for="v in options.visibility" :key="v" :value="v">{{ t(visibilityLabels[v]) }}</option></select></label>
+                    </div>
+                    <div v-show="step === 2" class="cx-settings-fields">
+                        <label v-if="productForm.kind === 'credits'" class="cx-field"><span>{{ t('Credits') }}</span><input v-model.number="productForm.credits" type="number" min="1" max="100000"><small v-if="productForm.errors.credits" class="cx-error">{{ productForm.errors.credits }}</small></label>
+                        <label v-if="['invitation', 'gift_invitation'].includes(productForm.kind)" class="cx-field"><span>{{ t('Invitation template') }}</span>
                         <select v-model="productForm.invitation_template_id"><option :value="null">{{ t('Choose…') }}</option><option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.label }}</option></select>
                         <small v-if="!templates.length" class="cx-hint">{{ t('Create an invitation template under Invitations first.') }}</small>
                         <small v-if="productForm.errors.invitation_template_id" class="cx-error">{{ productForm.errors.invitation_template_id }}</small>
                     </label>
-                    <label class="cx-field"><span>{{ t('Visible to') }}</span><select v-model="productForm.visible"><option v-for="v in options.visibility" :key="v" :value="v">{{ t(visibilityLabels[v]) }}</option></select></label>
-                    <label class="cx-field"><span>{{ t('Product line') }}</span>
+                        <label class="cx-field"><span>{{ t('Product line') }}</span>
                         <select v-model="productForm.product_line_id"><option :value="null">{{ t('None') }}</option><option v-for="l in activeLines" :key="l.id" :value="l.id">{{ l.name }}</option></select>
                     </label>
-                    <label v-if="productForm.product_line_id" class="cx-field"><span>{{ t('Tier rank (higher is a bigger plan)') }}</span><input v-model.number="productForm.rank" type="number" min="0" max="1000"></label>
-                    <label class="cx-field"><span>{{ t('Who may buy') }}</span>
+                        <label v-if="productForm.product_line_id" class="cx-field"><span>{{ t('Tier rank (higher is a bigger plan)') }}</span><input v-model.number="productForm.rank" type="number" min="0" max="1000"></label>
+                        <p v-if="!['credits', 'invitation', 'gift_invitation'].includes(productForm.kind) && !lines.length" class="cx-hint">{{ t('Nothing to set for this type. Product lines group plans you want members to compare.') }}</p>
+                    </div>
+                    <div v-show="step === 3" class="cx-settings-fields">
+                        <label class="cx-field"><span>{{ t('Who may buy') }}</span>
                         <select v-model="productForm.audience"><option value="all">{{ t('Everyone it is visible to') }}</option><option value="new">{{ t('New members only') }}</option><option value="existing">{{ t('Existing members only') }}</option></select>
                     </label>
-                    <label v-if="groups.length" class="cx-field"><span>{{ t('Only these member groups (optional)') }}</span>
+                        <label v-if="groups.length" class="cx-field"><span>{{ t('Only these member groups (optional)') }}</span>
                         <select v-model="productForm.groups" multiple><option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option></select>
                     </label>
-                    <label class="cx-field"><span>{{ t('Limit per member (optional)') }}</span><input v-model.number="productForm.max_per_member" type="number" min="1" max="1000"></label>
-                    <label v-if="editing !== 'new'" class="cx-check"><input v-model="productForm.active" type="checkbox"> {{ t('Active') }}</label>
+                        <label class="cx-field"><span>{{ t('Limit per member (optional)') }}</span><input v-model.number="productForm.max_per_member" type="number" min="1" max="1000"></label>
+                    </div>
+                    <div v-show="step === 4" class="cx-settings-fields">
+                        <p class="cx-hint">{{ t('Preview of the store card. Prices are added after saving and cannot be changed later.') }}</p>
+                        <article class="pb-preview">
+                            <p class="cx-hint">{{ t(kindLabels[productForm.kind]) }}<template v-if="productForm.category"> · {{ productForm.category }}</template></p>
+                            <strong>{{ productForm.name || t('Untitled product') }}</strong>
+                            <p v-if="productForm.description">{{ productForm.description }}</p>
+                            <p class="cx-hint">{{ t(visibilityLabels[productForm.visible]) }}<template v-if="productForm.featured"> · {{ t('Featured') }}</template></p>
+                        </article>
+                        <label v-if="editing !== 'new'" class="cx-check"><input v-model="productForm.active" type="checkbox"> {{ t('Active') }}</label>
+                    </div>
                     <div class="cx-settings-actions">
                         <button type="button" class="cx-btn" @click="editing = null">{{ t('Cancel') }}</button>
-                        <button class="cx-btn is-primary" :disabled="productForm.processing">{{ t('Save product') }}</button>
+                        <button v-if="step > 0" type="button" class="cx-btn" @click="step--">{{ t('Back') }}</button>
+                        <button v-if="step < steps.length - 1" type="button" class="cx-btn is-primary" :disabled="!productForm.name" @click="step++">{{ t('Next') }}</button>
+                        <button v-else class="cx-btn is-primary" :disabled="productForm.processing">{{ editing === 'new' ? t('Save as draft') : t('Save product') }}</button>
                     </div>
                 </form>
             </Panel>
@@ -127,7 +156,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                 <p class="cx-hint">
                     {{ t(kindLabels[p.kind]) }} · {{ t(visibilityLabels[p.visible]) }}<template v-if="p.product_line_id"> · {{ lineName(p.product_line_id) }} ({{ t('rank') }} {{ p.rank }})</template>
                     <template v-if="p.credits"> · {{ p.credits }} {{ t('credits') }}</template>
-                    · <strong>{{ p.archived ? t('Archived') : (p.active ? t('Active') : t('Inactive')) }}</strong>
+                    · <strong>{{ p.archived ? t('Archived') : (p.active ? t('Published') : t('Draft')) }}</strong>
                 </p>
                 <p v-if="!p.archived" class="cx-hint" role="status">
                     <strong class="cx-badge">{{ p.deliveryReady ? t('Ready to sell') : (p.checkoutReady ? t('Checkout ready, delivery not available') : t('Not for sale')) }}</strong>
@@ -162,6 +191,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                 </form>
 
                 <div v-if="canEdit && !p.archived && priceFor?.id !== p.id" class="cx-settings-actions">
+                    <button type="button" class="cx-btn" :class="{ 'is-primary': !p.active }" @click="router.post(`${base}/products/${p.id}/publish`, { active: !p.active }, { preserveScroll: true })">{{ p.active ? t('Unpublish') : t('Publish') }}</button>
                     <button type="button" class="cx-btn" @click="startEdit(p)">{{ t('Edit') }}</button>
                     <button type="button" class="cx-btn" @click="startPrice(p)">{{ t('Add price') }}</button>
                     <button type="button" class="cx-btn is-danger" @click="ask(t('Archive product?'), `${base}/products/${p.id}/archive`, t('Archived products and their prices are kept for earlier orders but can no longer be sold.'))">{{ t('Archive') }}</button>
@@ -192,3 +222,10 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped>
+.pb-steps { display: flex; flex-wrap: wrap; gap: .15rem; margin: 0 0 1rem; padding: 0; list-style: none; border-bottom: 1px solid var(--cx-line); }
+.pb-steps .cx-tab[aria-current="step"] { color: var(--cx-text); box-shadow: inset 0 -2px 0 var(--cx-accent); }
+.pb-preview { display: grid; gap: .3rem; max-width: 22rem; padding: .9rem 1rem; border: 1px solid var(--cx-line); border-radius: .6rem; }
+.pb-preview p { margin: 0; }
+</style>

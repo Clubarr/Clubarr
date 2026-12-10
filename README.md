@@ -259,7 +259,7 @@ For vulnerabilities, follow the private reporting process in [SECURITY.md](SECUR
 
 ## License
 
-Clubarr is licensed under [AGPL-3.0-or-later](LICENSE). Clubarr's API calls for Jellyfin, Emby and Plex follow those used by [Wizarr](https://github.com/wizarrrr/wizarr) (MIT).
+Clubarr is licensed under [AGPL-3.0-or-later](LICENSE). Clubarr provides native integrations with Plex, Jellyfin, Emby and Silo. See [Third-party notices](THIRD_PARTY_NOTICES.md) for attribution and license information.
 
 ---
 

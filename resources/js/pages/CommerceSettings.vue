@@ -1,5 +1,5 @@
 <script setup>
-import { router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { t } from '../support/i18n.js';
 import AppShell from '../components/AppShell.vue';
@@ -10,7 +10,7 @@ import ReauthDialog from '../components/admin/ReauthDialog.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
-    mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, gateways: Array, availableGateways: Array, reauthenticated: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
+    storefrontUrl: String, mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, gateways: Array, availableGateways: Array, reauthenticated: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
 });
 const page = usePage();
 const form = useForm({ ...props.values });
@@ -45,7 +45,9 @@ function copy(text) { navigator.clipboard?.writeText(text); }
 
 <template>
     <AppShell title="Commerce settings" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <PageHeader eyebrow="Commerce" title="Commerce settings" description="Turn Commerce on and choose the shop currency." />
+        <PageHeader eyebrow="Commerce" :title="t('Commerce settings')" :description="t('Turn Commerce on and choose the shop currency.')">
+            <Link v-if="storefrontUrl" :href="storefrontUrl" class="cx-btn">{{ t('Storefront') }}</Link>
+        </PageHeader>
         <Notice />
         <p v-if="page.flash.problem" class="cx-error" role="alert">{{ page.flash.problem }}</p>
 
