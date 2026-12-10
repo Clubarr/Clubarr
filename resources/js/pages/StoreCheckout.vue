@@ -37,9 +37,9 @@ function pay() {
 
         <MxSection :title="t('Terms')">
             <p v-if="!legalReady" class="mx-error">{{ t('The shop is not ready: its terms are not published yet.') }}</p>
-            <label v-for="doc in documents" :key="doc.document" class="mx-field">
+            <label v-for="doc in documents" :key="doc.document" class="co-consent">
                 <input type="checkbox" :checked="!!accepted.accepted[doc.document]" @change="toggle(doc, $event.target.checked)">
-                {{ t('I accept the') }} <a :href="`/p/${doc.slug}`" target="_blank" rel="noopener">{{ doc.title }}</a>
+                <span>{{ t('I accept the') }} <a class="mx-link" :href="`/p/${doc.slug}`" target="_blank" rel="noopener">{{ doc.title }}</a></span>
             </label>
         </MxSection>
 
@@ -66,6 +66,8 @@ function pay() {
 
 <style scoped>
 .co-grid { display: grid; gap: 1rem; }
+.co-consent { display: flex; align-items: flex-start; gap: .6rem; padding: .35rem 0; line-height: 1.4; cursor: pointer; }
+.co-consent input { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .1rem; accent-color: var(--mx-accent); }
 .co-main { display: grid; gap: 1rem; min-width: 0; }
 .co-side { display: grid; gap: .75rem; align-content: start; }
 @media (min-width: 64rem) {
