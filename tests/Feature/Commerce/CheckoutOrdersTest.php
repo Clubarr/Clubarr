@@ -8,6 +8,8 @@ use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Orders\Order;
+use App\Commerce\Promotions\Promotion;
+use App\Commerce\Promotions\PromotionRedemption;
 use App\Models\MemberGroup;
 use App\Models\SitePage;
 use App\Models\User;
@@ -52,9 +54,9 @@ class CheckoutOrdersTest extends TestCase
         return array_map(fn (array $version) => $version['hash'], app(ConsentVersions::class)->current());
     }
 
-    private function create(array $versions, ?string $key = null, int $quantity = 1): Order
+    private function create(array $versions, ?string $key = null, int $quantity = 1, ?string $promotionCode = null): Order
     {
-        return app(CheckoutOrders::class)->create($this->buyer, $this->priceId, $quantity, $this->account->public_id, $versions, $key ?? (string) Str::uuid(), '192.0.2.1');
+        return app(CheckoutOrders::class)->create($this->buyer, $this->priceId, $quantity, $this->account->public_id, $versions, $key ?? (string) Str::uuid(), '192.0.2.1', promotionCode: $promotionCode);
     }
 
     public function test_order_is_priced_and_created_with_consents_in_one_transaction(): void
@@ -71,6 +73,57 @@ class CheckoutOrdersTest extends TestCase
         $this->assertNotSame('192.0.2.1', DB::table('commerce_consents')->where('order_id', $order->id)->value('ip_hash'));
         SitePage::query()->where('slug', 'terms')->update(['body' => 'Version two']);
         $this->assertSame($versions['terms'], DB::table('commerce_consents')->where('document', 'terms')->value('version_hash'));
+    }
+
+    private function promotion(): Promotion
+    {
+        $promotion = Promotion::query()->create(['name' => 'Ten percent', 'kind' => 'percent', 'value' => 10, 'audience' => 'all', 'active' => true, 'max_redemptions' => 1]);
+        $promotion->codes()->create(['code' => 'SAVE10']);
+
+        return $promotion;
+    }
+
+    public function test_promotion_discount_is_snapshotted_reserved_and_idempotent(): void
+    {
+        $promotion = $this->promotion();
+        $order = $this->create($this->versions(), 'discount', promotionCode: ' save10 ');
+        $this->assertSame([12500, 1250, 11250], [$order->subtotal_minor, $order->discount_minor, $order->total_minor]);
+        $this->assertSame('SAVE10', $order->snapshot['promotion']['code']);
+        $this->assertSame('reserved', PromotionRedemption::query()->sole()->status);
+        $this->assertSame($order->id, $this->create($this->versions(), 'discount', promotionCode: 'SAVE10')->id);
+        $this->assertSame(1, $promotion->fresh()->redeemed_count);
+        $this->assertDatabaseCount('commerce_orders', 1);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->create($this->versions(), 'discount');
+    }
+
+    public function test_invalid_promotion_or_invalid_consent_never_leaves_an_order_or_reservation(): void
+    {
+        $promotion = $this->promotion();
+        foreach ([['code' => 'INVALID', 'versions' => $this->versions()], ['code' => 'SAVE10', 'versions' => []]] as $attempt) {
+            try {
+                $this->create($attempt['versions'], promotionCode: $attempt['code']);
+                $this->fail('Invalid checkout accepted.');
+            } catch (InvalidArgumentException) {
+                $this->assertDatabaseCount('commerce_orders', 0);
+                $this->assertDatabaseCount('commerce_promotion_redemptions', 0);
+                $this->assertSame(0, $promotion->fresh()->redeemed_count);
+            }
+        }
+    }
+
+    public function test_promotion_cap_is_enforced_at_checkout(): void
+    {
+        $promotion = $this->promotion();
+        $this->create($this->versions(), promotionCode: 'SAVE10');
+        $this->expectException(InvalidArgumentException::class);
+        try {
+            $this->create($this->versions(), promotionCode: 'SAVE10');
+        } finally {
+            $this->assertDatabaseCount('commerce_orders', 1);
+            $this->assertSame(1, $promotion->fresh()->redeemed_count);
+        }
     }
 
     public function test_stale_or_missing_consent_refuses_the_whole_order(): void
