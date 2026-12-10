@@ -33,7 +33,7 @@ defineProps({ site: Object, viewer: Object, urls: Object, current: String, produ
                     <tbody>
                         <template v-for="plan in compare" :key="plan.id">
                             <tr v-for="(price, i) in plan.prices" :key="price.id" :aria-current="plan.id === product.id ? 'true' : undefined">
-                                <th v-if="i === 0" scope="row" :rowspan="plan.prices.length"><Link :href="plan.url">{{ plan.name }}</Link></th>
+                                <th v-if="i === 0" scope="row" :rowspan="plan.prices.length"><Link class="mx-link" :href="plan.url">{{ plan.name }}</Link></th>
                                 <td>{{ price.amount }} {{ price.currency }} <span class="mx-hint">{{ price.taxLabel }}</span></td>
                                 <td>{{ price.term }}</td>
                                 <td><Link class="mx-btn mx-btn-small" :href="`/store/checkout/${price.id}`" :aria-label="t('Buy :plan, :term, :amount', { plan: plan.name, term: price.term, amount: `${price.amount} ${price.currency}` })">{{ t('Buy') }}</Link></td>
@@ -58,6 +58,6 @@ defineProps({ site: Object, viewer: Object, urls: Object, current: String, produ
 .sp-compare-wrap { overflow-x: auto; }
 .sp-compare { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .sp-compare th, .sp-compare td { padding: .55rem .6rem; border-bottom: 1px solid var(--mx-line); text-align: left; vertical-align: middle; }
-.sp-compare tr[aria-current] th, .sp-compare tr[aria-current] td { background: var(--mx-accent-soft); font-weight: 600; }
+.sp-compare tr[aria-current] th, .sp-compare tr[aria-current] td { background: var(--mx-surface); font-weight: 600; }
 @media (min-width: 52rem) { .sp-hero:has(.sp-image) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .sp-image { height: 100%; aspect-ratio: auto; } }
 </style>
