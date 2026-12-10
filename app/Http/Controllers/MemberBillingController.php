@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Commerce\Catalogue\Price;
 use App\Commerce\CommerceMode;
+use App\Commerce\Invoices\Invoice;
 use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderStatusView;
@@ -49,6 +50,11 @@ final class MemberBillingController
             'profile' => StoreController::profileForForm(BillingProfile::query()->where('user_id', $member->id)->first()),
             'countries' => Countries::options(),
             'subscriptions' => self::subscriptions($member),
+            'documents' => Invoice::query()->where('user_id', $member->id)->latest('id')->limit(50)->get()->map(fn (Invoice $d) => [
+                'id' => $d->public_id, 'number' => $d->display_number, 'issuedAt' => $d->issued_at->toIso8601String(),
+                'total' => CommerceDocumentsController::decimal($d->gross_minor, $d->currency), 'currency' => $d->currency,
+                'url' => route('filament.app.studio.billing.document', $d->public_id),
+            ]),
             'cancelReasons' => collect(app(SubscriptionCancelReasons::class)->options())->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values(),
         ]);
     }

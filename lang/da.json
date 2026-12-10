@@ -3011,5 +3011,21 @@
     "A plan change is already pending.": "Der venter allerede et skift.",
     "That plan has limited places and cannot be switched to yet.": "Det abonnement har begrænsede pladser og kan ikke skiftes til endnu.",
     "Plan changes are not available yet.": "Skift af abonnement er ikke tilgængeligt endnu.",
-    "This payment provider does not support plan changes yet.": "Denne betalingsudbyder understøtter endnu ikke skift af abonnement."
+    "This payment provider does not support plan changes yet.": "Denne betalingsudbyder understøtter endnu ikke skift af abonnement.",
+    "Receipt": "Kvittering",
+    "Receipts": "Kvitteringer",
+    "Number": "Nummer",
+    "Billed to": "Faktureret til",
+    "Currency": "Valuta",
+    "Qty": "Antal",
+    "Amount": "Beløb",
+    "Net": "Netto",
+    "Total paid": "Betalt i alt",
+    "VAT ID": "Momsnummer",
+    "VAT/company no.": "CVR/momsnr.",
+    "This is a receipt for your payment. It is not a tax invoice.": "Dette er en kvittering for din betaling. Det er ikke en momsfaktura.",
+    "Use your browser's print function to save it as a PDF.": "Brug din browsers udskriftsfunktion for at gemme den som PDF.",
+    "Open a receipt to view or print it. Use your browser to save it as a PDF.": "Åbn en kvittering for at se eller udskrive den. Brug din browser til at gemme den som PDF.",
+    "Open receipt": "Åbn kvittering",
+    "Billing details hidden. Staff with permission to see billing details can open the full receipt.": "Faktureringsoplysninger skjult. Personale med adgang til faktureringsoplysninger kan åbne den fulde kvittering."
 }

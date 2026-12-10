@@ -36,6 +36,7 @@ const groups = computed(() => {
             { key: 'commerce-storefront', label: 'Storefront', icon: Store, url: nav['commerce-storefront'] },
             { key: 'commerce-products', label: 'Products', icon: Package, url: nav['commerce-products'] },
             { key: 'commerce-orders', label: 'Orders', icon: Inbox, url: nav['commerce-orders'] },
+            { key: 'commerce-documents-list', label: 'Documents', icon: FileText, url: nav['commerce-documents-list'] },
             { key: 'commerce-subscriptions', label: 'Subscriptions', icon: Repeat, url: nav['commerce-subscriptions'] },
             { key: 'commerce-reconciliation', label: 'Review queue', icon: ListChecks, url: nav['commerce-reconciliation'] },
             { key: 'commerce-settings', label: 'Commerce settings', icon: Store, url: nav['commerce-settings'] },
