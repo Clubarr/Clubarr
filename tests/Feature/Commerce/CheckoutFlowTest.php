@@ -7,6 +7,7 @@ use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Orders\Order;
 use App\Commerce\Support\OutboxItem;
@@ -83,6 +84,28 @@ class CheckoutFlowTest extends TestCase
         $this->actingAs($this->member)->get("/store/checkout/{$this->price->public_id}")->assertOk()
             ->assertInertia(fn ($page) => $page->component('StoreCheckout')->where('needsProfile', true)->where('total', '125.00')
                 ->where('documents.0.document', 'terms')->where('documents.0.hash', $this->consents()['terms']));
+    }
+
+    public function test_unverified_member_sees_the_specific_checkout_block_before_paying(): void
+    {
+        $this->profile();
+        $this->member->forceFill(['email_verified_at' => null])->save();
+
+        $this->actingAs($this->member->fresh())->get("/store/checkout/{$this->price->public_id}")->assertOk()
+            ->assertInertia(fn ($page) => $page->where('canBuy', false)->where('purchaseBlockReason', __('Verify your email address before buying.')));
+        $this->checkout()->assertSessionHasErrors(['checkout' => __('Verify your email address before buying.')]);
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_disabled_member_remains_blocked_by_member_middleware(): void
+    {
+        $this->profile();
+        $this->member->forceFill(['disabled_at' => now()])->save();
+
+        $this->assertSame('Your member account is disabled. Contact staff before buying.', CheckoutOrders::accountBlockReason($this->member->fresh()));
+        $this->actingAs($this->member->fresh())->get("/store/checkout/{$this->price->public_id}")->assertForbidden();
+        $this->checkout()->assertForbidden();
+        $this->assertSame(0, Order::query()->count());
     }
 
     public function test_a_complete_simulated_payment_marks_the_order_paid_once(): void
