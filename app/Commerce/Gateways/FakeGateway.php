@@ -8,10 +8,14 @@ use App\Commerce\Gateways\Data\CheckoutStart;
 use App\Commerce\Gateways\Data\ConnectionResult;
 use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\Data\RefundSnapshot;
+use App\Commerce\Gateways\Data\SubscriptionPayment;
+use App\Commerce\Gateways\Data\SubscriptionRequest;
+use App\Commerce\Gateways\Data\SubscriptionSnapshot;
 use App\Commerce\Gateways\Data\VerifiedEvent;
 use App\Commerce\Support\Currencies;
 use App\Commerce\Support\Money;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -20,7 +24,7 @@ use RuntimeException;
  * A gateway for development and tests only (enabled by CLUBARR_COMMERCE_FAKE_GATEWAY). It keeps
  * payments in the cache and signs webhooks like Stripe: "t=<unix>,v1=<hmac-sha256(secret, t.body)>".
  */
-final class FakeGateway implements Gateway
+final class FakeGateway implements Gateway, SubscriptionGateway
 {
     private const TOLERANCE_SECONDS = 300;
 
@@ -33,7 +37,7 @@ final class FakeGateway implements Gateway
 
     public function capabilities(): Capabilities
     {
-        return new Capabilities(oneTime: true, subscriptions: false, partialRefund: true, customerPortal: false, taxCalculation: false);
+        return new Capabilities(oneTime: true, subscriptions: true, partialRefund: true, customerPortal: false, taxCalculation: false);
     }
 
     public function testConnection(GatewayAccount $account): ConnectionResult
@@ -103,6 +107,76 @@ final class FakeGateway implements Gateway
     {
         return array_map(fn (string $c) => ['currency' => $c, 'exponent' => Currencies::exponent($c), 'min_amount_minor' => 50,
             'one_time' => true, 'subscriptions' => false], Currencies::codes());
+    }
+
+    public function createSubscription(GatewayAccount $account, SubscriptionRequest $request): CheckoutStart
+    {
+        $ref = Cache::remember('commerce:fake:sub-idem:'.$account->id.':'.$request->idempotencyKey, self::TTL_SECONDS, function () use ($request): string {
+            $ref = 'fake_sub_'.Str::lower((string) Str::ulid());
+            Cache::put('commerce:fake:sub:'.$ref, ['status' => 'pending', 'order' => $request->orderReference, 'amount' => $request->amount->minor,
+                'currency' => $request->amount->currency, 'interval' => $request->interval, 'count' => $request->intervalCount,
+                'cancel_at_period_end' => false, 'start' => null, 'end' => null, 'payment' => null], self::TTL_SECONDS);
+
+            return $ref;
+        });
+
+        return new CheckoutStart($request->returnUrl.(str_contains($request->returnUrl, '?') ? '&' : '?').'fake_ref='.$ref, $ref);
+    }
+
+    public function fetchSubscription(GatewayAccount $account, string $providerRef): SubscriptionSnapshot
+    {
+        $s = Cache::get('commerce:fake:sub:'.$providerRef) ?? throw new RuntimeException('Unknown fake subscription.');
+        $payment = $s['payment'] === null ? null : new SubscriptionPayment($s['payment']['ref'], Money::of($s['payment']['amount'], $s['currency']),
+            Carbon::parse($s['payment']['start']), Carbon::parse($s['payment']['end']), $s['payment']['paid'], false);
+
+        return new SubscriptionSnapshot($providerRef, $s['status'], $s['start'] ? Carbon::parse($s['start']) : null, $s['end'] ? Carbon::parse($s['end']) : null,
+            $s['cancel_at_period_end'], null, $s['order'], 'sandbox', $payment);
+    }
+
+    public function cancelSubscription(GatewayAccount $account, string $providerRef, bool $atPeriodEnd): SubscriptionSnapshot
+    {
+        self::changeSubscription($providerRef, fn (array $s) => $atPeriodEnd ? ['cancel_at_period_end' => true] + $s : ['status' => 'canceled'] + $s);
+
+        return $this->fetchSubscription($account, $providerRef);
+    }
+
+    /** Test and dev helper: the buyer approved and the first period was paid. */
+    public static function activateSubscription(string $providerRef, ?string $orderReference = null): void
+    {
+        self::changeSubscription($providerRef, function (array $s) use ($orderReference): array {
+            $start = now();
+            $end = self::addInterval($start->copy(), $s['interval'], $s['count']);
+
+            return ['status' => 'active', 'order' => $orderReference ?? $s['order'], 'start' => $start->toIso8601String(), 'end' => $end->toIso8601String(),
+                'payment' => ['ref' => 'fake_inv_'.Str::lower((string) Str::ulid()), 'amount' => $s['amount'], 'start' => $start->toIso8601String(), 'end' => $end->toIso8601String(), 'paid' => true]] + $s;
+        });
+    }
+
+    /** Test and dev helper: the next period starts; paid or failed. */
+    public static function renewSubscription(string $providerRef, bool $paid): void
+    {
+        self::changeSubscription($providerRef, function (array $s) use ($paid): array {
+            $start = Carbon::parse($s['end']);
+            $end = self::addInterval($start->copy(), $s['interval'], $s['count']);
+
+            return ['status' => $paid ? 'active' : 'past_due', 'start' => $start->toIso8601String(), 'end' => $end->toIso8601String(),
+                'payment' => ['ref' => 'fake_inv_'.Str::lower((string) Str::ulid()), 'amount' => $s['amount'], 'start' => $start->toIso8601String(), 'end' => $end->toIso8601String(), 'paid' => $paid]] + $s;
+        });
+    }
+
+    /** @param callable(array<string, mixed>): array<string, mixed> $change */
+    private static function changeSubscription(string $providerRef, callable $change): void
+    {
+        $key = 'commerce:fake:sub:'.$providerRef;
+        Cache::put($key, $change(Cache::get($key) ?? throw new RuntimeException('Unknown fake subscription.')), self::TTL_SECONDS);
+    }
+
+    private static function addInterval(Carbon $date, string $interval, int $count): Carbon
+    {
+        return match ($interval) {
+            'day' => $date->addDays($count), 'week' => $date->addWeeks($count), 'year' => $date->addYearsNoOverflow($count),
+            default => $date->addMonthsNoOverflow($count),
+        };
     }
 
     /** Sets the outcome of a fake payment (tests and the dev approval page). */
