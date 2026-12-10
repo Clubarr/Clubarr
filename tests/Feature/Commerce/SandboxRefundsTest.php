@@ -67,7 +67,10 @@ class SandboxRefundsTest extends TestCase
         $this->assertDatabaseHas('commerce_payments', ['order_id' => $this->order->id, 'status' => 'partially_refunded']);
 
         app(Outbox::class)->runDue();
+        $this->assertDatabaseHas('commerce_outbox', ['key' => SandboxRefunds::NOTE_KIND.':'.$id, 'status' => 'done']);
+        $this->assertDatabaseCount('commerce_credit_notes', 1);
         $service->issueCreditNote($id);
+        $this->assertDatabaseCount('commerce_credit_notes', 1);
         $this->assertSame(4000, CreditNote::query()->sole()->gross_minor);
         $this->assertSame($this->receipt->id, CreditNote::query()->sole()->invoice_id);
     }
@@ -88,6 +91,17 @@ class SandboxRefundsTest extends TestCase
         $service->refund($this->order, Money::of(6000, 'DKK'), 'final', $this->admin);
         $this->assertDatabaseHas('commerce_payments', ['order_id' => $this->order->id, 'status' => 'refunded']);
         $this->assertSame(10000, cache()->get('commerce:fake:payment:fake_1')['refunded']);
+    }
+
+    public function test_member_cannot_start_a_refund(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        try {
+            app(SandboxRefunds::class)->refund($this->order, Money::of(1000, 'DKK'), 'member', User::query()->findOrFail($this->order->user_id));
+        } finally {
+            $this->assertDatabaseCount('commerce_refunds', 0);
+            $this->assertSame(0, cache()->get('commerce:fake:payment:fake_1')['refunded']);
+        }
     }
 
     public function test_unknown_provider_result_blocks_further_refund_attempts(): void
