@@ -2,6 +2,7 @@
 
 namespace App\Commerce\Catalogue;
 
+use App\Commerce\Fulfilment\FulfilmentRegistry;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayCurrencies;
 use Illuminate\Support\Collection;
@@ -21,11 +22,7 @@ final class ProductAvailability
      */
     public function deliverable(string $kind): bool
     {
-        return match ($kind) {
-            // F2 sandbox access delivery (FulfilAccessOrder) runs only together with the test gateway.
-            'access' => (bool) config('clubarr.commerce_sandbox_fulfilment') && (bool) config('clubarr.commerce_fake_gateway'),
-            default => false, // credits: F7 credit engine; invitations and gifts: F8; subscriptions: F5
-        };
+        return app(FulfilmentRegistry::class)->capable($kind);
     }
 
     /**
