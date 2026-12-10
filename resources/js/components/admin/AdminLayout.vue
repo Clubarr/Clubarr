@@ -33,6 +33,7 @@ const groups = computed(() => {
             { key: 'wizard-bundles', label: 'Onboarding bundles', icon: Inbox, url: nav['wizard-bundles'] },
         ] },
         { group: 'Commerce', items: [
+            { key: 'commerce-storefront', label: 'Storefront', icon: Store, url: nav['commerce-storefront'] },
             { key: 'commerce-products', label: 'Products', icon: Package, url: nav['commerce-products'] },
             { key: 'commerce-orders', label: 'Orders', icon: Inbox, url: nav['commerce-orders'] },
             { key: 'commerce-settings', label: 'Commerce settings', icon: Store, url: nav['commerce-settings'] },

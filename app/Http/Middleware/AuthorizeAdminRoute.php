@@ -47,6 +47,7 @@ final class AuthorizeAdminRoute
         'commerce.product-lines.*' => Permission::COMMERCE_CATALOGUE,
         'commerce.prices.*' => Permission::COMMERCE_CATALOGUE,
         'commerce.storefront' => Permission::COMMERCE_CATALOGUE,
+        'commerce.storefront.show' => Permission::COMMERCE_VIEW,
         'commerce.gateways.*' => Permission::COMMERCE_GATEWAYS,
         'members' => Permission::MEMBERS_VIEW,
         'members.detail' => Permission::MEMBERS_VIEW,
