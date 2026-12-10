@@ -1,5 +1,5 @@
 <script setup>
-import { router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { t } from '../support/i18n.js';
 import AppShell from '../components/AppShell.vue';
@@ -81,6 +81,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
         <div class="cx-tabs" role="tablist">
             <button type="button" role="tab" :aria-selected="tab === 'products'" :aria-current="tab === 'products' ? 'page' : null" class="cx-tab" @click="tab = 'products'">{{ t('Products') }}</button>
             <button type="button" role="tab" :aria-selected="tab === 'lines'" :aria-current="tab === 'lines' ? 'page' : null" class="cx-tab" @click="tab = 'lines'">{{ t('Product lines') }}</button>
+            <Link class="cx-tab" href="/admin/commerce/promotions">{{ t('Promotions') }}</Link>
         </div>
 
         <template v-if="tab === 'products'">
