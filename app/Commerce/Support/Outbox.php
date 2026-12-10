@@ -34,6 +34,13 @@ final class Outbox
         ]) === 1;
     }
 
+    /** Puts a failed item back in the queue (reconciliation after the cause is fixed). True when it was failed. */
+    public function retry(string $kind, string $key): bool
+    {
+        return OutboxItem::query()->where('kind', $kind)->where('key', $key)->where('status', 'failed')
+            ->update(['status' => 'pending', 'attempts' => 0, 'next_attempt_at' => now(), 'updated_at' => now()]) === 1;
+    }
+
     /** Runs due items; returns how many ran. */
     public function runDue(int $limit = 100): int
     {
