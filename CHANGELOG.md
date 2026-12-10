@@ -4,6 +4,14 @@
 
 Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.
 
+## 1.0.2
+
+Security update. No new features and no database changes; updating is a normal image update.
+
+- Update guzzlehttp/guzzle to 8.6.5 (with guzzlehttp/psr7 3.6.1) for two low advisories: response header lines misread as separate headers ([GHSA-q8xj-qg45-4pvq](https://github.com/guzzle/guzzle/security/advisories/GHSA-q8xj-qg45-4pvq)) and proxy credentials sent to tunnelled origins ([GHSA-fhrc-5gm6-wm85](https://github.com/guzzle/guzzle/security/advisories/GHSA-fhrc-5gm6-wm85)).
+- Update laravel/framework to 13.46.0 for the moderate advisories published in December 2026 (open redirect, X-Forwarded-Prefix handling, `distinct` validation, whereRelation operator injection and others).
+- Two Packagist advisories with malformed version ranges (PKSA-8qx3-n5y5-vvnd, PKSA-4hy6-m98j-dz9f) flag every Laravel 12/13 release; both are fixed in versions far below 13.46.0. They are ignored temporarily and only while Laravel is at least 13.46.0, until Packagist corrects them ([composer/packagist#2042](https://github.com/composer/packagist/issues/2042)).
+
 ## 1.0.1
 
 Security update. No new features and no database changes; updating is a normal image update.
