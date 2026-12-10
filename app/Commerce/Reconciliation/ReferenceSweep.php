@@ -7,6 +7,7 @@ use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Gateways\SubscriptionGateway;
 use App\Commerce\Orders\Order;
+use App\Commerce\Subscriptions\DeletionCancellations;
 use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Services\Audit;
@@ -30,6 +31,7 @@ final class ReferenceSweep
 
     public function run(): void
     {
+        app(DeletionCancellations::class)->reviewFailed(); // R8: cancellations that ran out of retries
         foreach (GatewayAccount::query()->where('enabled', true)->whereIn('gateway', $this->gateways->available())->get() as $account) {
             $this->pending($account);
             if ($this->gateways->get($account->gateway) instanceof SubscriptionGateway && ! ReconciliationRun::query()->where('gateway_account_id', $account->id)
