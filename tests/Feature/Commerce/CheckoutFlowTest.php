@@ -7,6 +7,7 @@ use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Orders\Order;
 use App\Commerce\Support\OutboxItem;
@@ -96,14 +97,14 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame(0, Order::query()->count());
     }
 
-    public function test_disabled_member_has_a_distinct_checkout_block(): void
+    public function test_disabled_member_remains_blocked_by_member_middleware(): void
     {
         $this->profile();
         $this->member->forceFill(['disabled_at' => now()])->save();
 
-        $this->actingAs($this->member->fresh())->get("/store/checkout/{$this->price->public_id}")->assertOk()
-            ->assertInertia(fn ($page) => $page->where('canBuy', false)->where('purchaseBlockReason', __('Your member account is disabled. Contact staff before buying.')));
-        $this->checkout()->assertSessionHasErrors(['checkout' => __('Your member account is disabled. Contact staff before buying.')]);
+        $this->assertSame('Your member account is disabled. Contact staff before buying.', CheckoutOrders::accountBlockReason($this->member->fresh()));
+        $this->actingAs($this->member->fresh())->get("/store/checkout/{$this->price->public_id}")->assertForbidden();
+        $this->checkout()->assertForbidden();
         $this->assertSame(0, Order::query()->count());
     }
 
