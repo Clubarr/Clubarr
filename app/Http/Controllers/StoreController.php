@@ -15,6 +15,9 @@ use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderStatusView;
+use App\Commerce\Promotions\Promotion;
+use App\Commerce\Promotions\PromotionCode;
+use App\Commerce\Promotions\Promotions;
 use App\Commerce\Security\CheckoutAbuse;
 use App\Commerce\Support\Money;
 use App\Commerce\Tax\PriceQuote;
@@ -28,6 +31,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -123,6 +127,7 @@ final class StoreController
             'subtotal' => ($quote === null ? $model->money() : $quote->subtotal)->decimal(),
             'total' => ($quote === null ? $model->money() : $quote->total)->decimal(), 'currency' => $currency,
             'tax' => $quote?->tax?->decimal(), 'taxMode' => $model->tax_mode, 'taxKnown' => $quote !== null,
+            'promotionsAvailable' => Promotion::query()->where('active', true)->exists(),
             'taxLabel' => $quote !== null && $quote->taxSnapshot['rate_bp'] !== null
                 ? ($quote->taxSnapshot['label'] ?? __('Tax')).' ('.rtrim(rtrim(number_format($quote->taxSnapshot['rate_bp'] / 100, 2, '.', ''), '0'), '.').'%)' : null,
             'needsProfile' => ! (self::profileForForm($profile)['complete'] ?? false),
@@ -182,17 +187,54 @@ final class StoreController
             return to_route('filament.app.store.index')->with('problem', $problem);
         }
         $currency = $model->currency;
-        $data = $request->validate(['accepted' => ['required', 'array', 'max:10'], 'accepted.*' => ['string', 'size:64'], 'request_key' => ['required', 'string', 'max:64']]);
+        $data = $request->validate(['accepted' => ['required', 'array', 'max:10'], 'accepted.*' => ['string', 'size:64'], 'request_key' => ['required', 'string', 'max:64'],
+            'promotion_code' => ['nullable', 'string', 'max:40']]);
+        $code = trim((string) ($data['promotion_code'] ?? '')) ?: null;
         try {
-            $order = $this->checkout->start($request->user(), $price, 1, $data['accepted'], $data['request_key'], $request->ip(), $currency);
+            $order = $this->checkout->start($request->user(), $price, 1, $data['accepted'], $data['request_key'], $request->ip(), $currency, $code);
         } catch (InvalidArgumentException $e) {
-            throw ValidationException::withMessages(['checkout' => __($e->getMessage())]);
+            // R10: an invalid code gets the same generic message, shown at the code field.
+            throw ValidationException::withMessages([$code !== null && $e->getMessage() === Promotions::REFUSAL ? 'promotion_code' : 'checkout' => __($e->getMessage())]);
         }
         $url = $order->gatewayAccount->gateway === 'fake'
             ? route('filament.app.store.fake-pay', $order->checkout_ref)
             : throw new \LogicException('Only the test gateway exists yet.');
 
         return Inertia::location($url);
+    }
+
+    /**
+     * The checkout code field: what the code would take off, computed on the server; nothing is reserved
+     * (that happens only when the order is created). Every invalid code gets the same message (R10), and
+     * checks are limited per member and per IP so codes cannot be guessed.
+     */
+    public function promotionPreview(Request $request, string $price, ProductAvailability $availability, TaxRates $taxRates): JsonResponse
+    {
+        $member = $request->user();
+        foreach (['promo-check:user:'.$member->id => 10, 'promo-check:ip:'.$request->ip() => 30] as $key => $limit) {
+            if (! RateLimiter::attempt($key, $limit, fn () => true, 60)) {
+                return response()->json(['message' => __('Too many attempts. Wait a minute and try again.')], 429);
+            }
+        }
+        [$model, $problem] = $this->sellablePrice($price, $availability);
+        $code = (string) $request->input('code', '');
+        $refusal = response()->json(['message' => __(Promotions::REFUSAL)], 422);
+        if ($problem !== null || mb_strlen($code) > 40 || preg_match('/^[A-Z0-9_-]{3,40}$/', PromotionCode::normalise($code)) !== 1) {
+            return $refusal;
+        }
+        try {
+            $promotion = app(Promotions::class)->evaluate($code, $model, 1, $member);
+        } catch (InvalidArgumentException) {
+            return $refusal;
+        }
+        $profile = BillingProfile::query()->where('user_id', $member->id)->first();
+        $quote = $profile === null ? null : PriceQuote::calculate($model, 1, $promotion->discount, $profile->country, now()->toDateString(), $taxRates);
+        $subtotal = $model->money();
+
+        return response()->json([
+            'code' => $promotion->snapshot['code'], 'discount' => $promotion->discount->decimal(), 'subtotal' => ($quote === null ? $subtotal : $quote->subtotal)->decimal(),
+            'tax' => $quote?->tax?->decimal(), 'total' => ($quote === null ? $subtotal->minus($promotion->discount) : $quote->total)->decimal(), 'currency' => $model->currency,
+        ]);
     }
 
     public function fakePay(Request $request, string $ref): Response
