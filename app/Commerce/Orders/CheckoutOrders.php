@@ -22,6 +22,17 @@ final class CheckoutOrders
 {
     public function __construct(private readonly ConsentVersions $consents, private readonly TaxRates $taxRates, private readonly GatewayRegistry $gateways) {}
 
+    /** Untranslated reason, shared by checkout preview and the locked write path. */
+    public static function accountBlockReason(User $member): ?string
+    {
+        return match (true) {
+            (bool) $member->is_admin => 'Preview: staff accounts cannot buy. Use a member account to test a purchase.',
+            $member->disabled_at !== null => 'Your member account is disabled. Contact staff before buying.',
+            $member->email_verified_at === null => 'Verify your email address before buying.',
+            default => null,
+        };
+    }
+
     /** @param array<string, string> $accepted */
     public function create(User $buyer, string $priceId, int $quantity, string $accountId, array $accepted, string $requestKey, ?string $ip = null): Order
     {
@@ -38,8 +49,8 @@ final class CheckoutOrders
                 throw new InvalidArgumentException('The storefront is closed.');
             }
             $member = User::query()->lockForUpdate()->findOrFail($buyer->id);
-            if ($member->is_admin || $member->disabled_at !== null || $member->email_verified_at === null) {
-                throw new InvalidArgumentException('A verified, enabled member is required.');
+            if (($reason = self::accountBlockReason($member)) !== null) {
+                throw new InvalidArgumentException($reason);
             }
             $account = GatewayAccount::query()->where('public_id', $accountId)->lockForUpdate()->first();
             if ($account === null || ! $account->enabled || $account->gateway !== 'fake' || $account->environment !== 'sandbox'
