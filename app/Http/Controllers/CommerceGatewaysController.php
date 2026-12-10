@@ -59,6 +59,33 @@ final class CommerceGatewaysController
         return back()->with('status', __('Gateway added.'));
     }
 
+    /**
+     * Rotation: a new Stripe signing secret or PayPal webhook id. The previous one keeps verifying for 24 hours,
+     * so deliveries signed or registered before the change are not lost. Recent authentication; audited without values.
+     */
+    public function webhookSecret(Request $request, GatewayAccount $account): RedirectResponse
+    {
+        $stripe = $account->gateway === 'stripe';
+        abort_unless($stripe || $account->gateway === 'paypal', 404);
+        $current = $stripe ? (string) $account->webhook_secret : (string) ($account->credentials['webhook_id'] ?? '');
+        $data = $request->validate(['value' => ['required', 'string', 'max:255', $stripe ? 'regex:/^whsec_[A-Za-z0-9]{10,}$/' : 'regex:/^[A-Z0-9]{8,64}$/',
+            function (string $attribute, mixed $value, \Closure $fail) use ($current): void {
+                if ($value === $current) {
+                    $fail(__('This is already the current value.'));
+                }
+            }]], ['value.regex' => $stripe ? __('Use the webhook signing secret from Stripe (whsec_…).') : __('Use the webhook ID from the PayPal developer dashboard.')]);
+        $account->forceFill(['previous_webhook_secret' => $current !== '' ? $current : null, 'previous_webhook_expires_at' => $current !== '' ? now()->addDay() : null]);
+        if ($stripe) {
+            $account->webhook_secret = $data['value'];
+        } else {
+            $account->credentials = ['webhook_id' => $data['value']] + ($account->credentials ?? []);
+        }
+        $account->save();
+        Audit::log('commerce.gateway.webhook_secret_rotated', $account, ['gateway' => $account->gateway, 'overlap_until' => $account->previous_webhook_expires_at?->toIso8601String()]);
+
+        return back()->with('status', __('Webhook secret changed. The previous one still works for 24 hours.'));
+    }
+
     public function test(GatewayAccount $account): RedirectResponse
     {
         $result = $this->registry->get($account->gateway)->testConnection($account);

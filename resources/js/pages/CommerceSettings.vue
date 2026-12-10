@@ -41,6 +41,10 @@ function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways
 function testGateway(a) { router.post(`/admin/commerce/gateways/${a.id}/test`, {}, { preserveScroll: true }); }
 function toggleGateway(a) { guarded(() => router.post(`/admin/commerce/gateways/${a.id}/enabled`, { enabled: !a.enabled }, { preserveScroll: true })); }
 function copy(text) { navigator.clipboard?.writeText(text); }
+// Rotation: the previous secret (or PayPal webhook id) keeps verifying for 24 hours.
+const rotating = ref(null);
+const rotateForm = useForm({ value: '' });
+function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a.id}/webhook-secret`, { preserveScroll: true, onSuccess: () => { rotating.value = null; rotateForm.reset(); } })); }
 </script>
 
 <template>
@@ -94,7 +98,15 @@ function copy(text) { navigator.clipboard?.writeText(text); }
                 <p class="cx-hint">
                     {{ t('Webhook URL') }}: <code>{{ a.webhookUrl }}</code>
                     <button type="button" class="cx-btn" @click="copy(a.webhookUrl)">{{ t('Copy') }}</button>
+                    <button v-if="a.gateway === 'stripe' || a.gateway === 'paypal'" type="button" class="cx-btn" @click="rotating = rotating === a.id ? null : a.id">{{ a.gateway === 'stripe' ? t('Change signing secret') : t('Change webhook ID') }}</button>
                 </p>
+                <form v-if="rotating === a.id" class="cx-settings-fields" @submit.prevent="rotate(a)">
+                    <label class="cx-field"><span>{{ a.gateway === 'stripe' ? t('New signing secret (whsec_…)') : t('New webhook ID') }}</span>
+                        <input v-model.trim="rotateForm.value" type="password" autocomplete="off" required /></label>
+                    <small class="cx-hint">{{ t('The previous one keeps working for 24 hours, so no delivery is lost while you switch.') }}</small>
+                    <small v-if="rotateForm.errors.value" class="cx-error">{{ rotateForm.errors.value }}</small>
+                    <div><button class="cx-btn is-primary" :disabled="rotateForm.processing">{{ t('Save') }}</button></div>
+                </form>
                 <p class="cx-hint">
                     {{ t('Last connection test') }}: {{ a.lastTestAt ? (a.lastTestOk ? t('OK') : t('Failed')) + ' · ' + new Date(a.lastTestAt).toLocaleString() : t('never') }}
                     <template v-if="a.merchantRef"> · {{ t('Account') }} {{ a.merchantRef }}</template>
