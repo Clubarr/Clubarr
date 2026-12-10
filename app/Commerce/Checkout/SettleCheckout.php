@@ -4,6 +4,7 @@ namespace App\Commerce\Checkout;
 
 use App\Commerce\Capacity\CapacityReservations;
 use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Invoices\Invoices;
 use App\Commerce\Orders\Order;
 use App\Commerce\Promotions\Promotions;
 use App\Commerce\Support\DomainEvents;
@@ -72,6 +73,9 @@ final class SettleCheckout
             app(Promotions::class)->redeem($order);
             $this->events->record('commerce.order_paid', $order, ['order' => $order->public_id, 'amount_minor' => $order->total_minor, 'currency' => $order->currency, 'status' => 'paid']);
             $this->outbox->add('commerce.fulfil', 'commerce.fulfil:'.$order->public_id, ['order' => $order->public_id]);
+            if (($order->snapshot['product']['kind'] ?? null) !== 'subscription') {
+                $this->outbox->add(Invoices::ORDER_KIND, Invoices::ORDER_KIND.':'.$order->public_id, ['order' => $order->public_id]); // F9 receipt
+            }
 
             return 'paid';
         }, 3);
