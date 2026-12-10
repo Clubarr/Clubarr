@@ -7,6 +7,7 @@ use App\Commerce\Catalogue\ProductLine;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Orders\DeletionHold;
+use App\Commerce\Orders\DeletionReadiness;
 use App\Commerce\Orders\FinancialDeletion;
 use App\Commerce\Orders\Order;
 use App\Commerce\Reconciliation\ReconciliationItem;
@@ -246,6 +247,50 @@ class DeletionCancellationTest extends TestCase
             $this->assertSame(AccountStatus::Disabled, $account->fresh()->status);
             Http::assertNothingSent();
         }
+    }
+
+    public function test_deletion_readiness_requires_a_hold_and_successful_cancellation_outbox(): void
+    {
+        $subscription = $this->subscription();
+        $readiness = app(DeletionReadiness::class);
+
+        $this->assertFalse($readiness->cancellationsVerified($this->member));
+        app(DeletionHold::class)->request($this->member);
+        $this->assertFalse($readiness->cancellationsVerified($this->member));
+
+        // A terminal local state alone is not proof that the provider cancellation completed.
+        Subscription::query()->whereKey($subscription->id)->update(['status' => 'canceled']);
+        $this->assertFalse($readiness->cancellationsVerified($this->member));
+
+        // The real handler re-fetches the provider and completes the outbox.
+        Subscription::query()->whereKey($subscription->id)->update(['status' => 'active']);
+        $this->artisan('clubarr:commerce-outbox');
+
+        $this->assertTrue($readiness->cancellationsVerified($this->member));
+        $this->assertDatabaseHas('users', ['id' => $this->member->id]);
+    }
+
+    public function test_deletion_readiness_rejects_failed_cancellation_even_with_terminal_local_status(): void
+    {
+        $subscription = $this->subscription();
+        app(DeletionHold::class)->request($this->member);
+        Subscription::query()->whereKey($subscription->id)->update(['status' => 'canceled']);
+        OutboxItem::query()->where('kind', DeletionCancellations::KIND)->update(['status' => 'failed']);
+
+        $this->assertFalse(app(DeletionReadiness::class)->cancellationsVerified($this->member));
+        $this->assertDatabaseHas('users', ['id' => $this->member->id]);
+    }
+
+    public function test_verified_cancellation_does_not_override_order_retention(): void
+    {
+        $subscription = $this->subscription();
+        Order::query()->whereKey($subscription->order_id)->update(['status' => 'fulfilled', 'legal_hold' => true]);
+        app(DeletionHold::class)->request($this->member);
+        $this->artisan('clubarr:commerce-outbox');
+
+        $readiness = app(DeletionReadiness::class);
+        $this->assertTrue($readiness->cancellationsVerified($this->member));
+        $this->assertFalse($readiness->financiallyCleared($this->member));
     }
 
     public function test_finished_subscriptions_need_nothing(): void

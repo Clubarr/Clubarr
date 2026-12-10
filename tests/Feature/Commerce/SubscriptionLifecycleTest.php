@@ -13,6 +13,7 @@ use App\Commerce\Support\OutboxItem;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** F5-2: provider-managed subscriptions through the gateway contract; state only from fresh fetches. */
@@ -73,6 +74,13 @@ class SubscriptionLifecycleTest extends TestCase
         $this->assertCount(1, $periods);
         $this->assertSame([$sub->public_id, 4_900, 'DKK', false], [$periods[0]['subscription'], $periods[0]['amount_minor'], $periods[0]['currency'], $periods[0]['trial']]);
         $this->assertSame('active', $this->events(SubscriptionEvents::STATUS_CHANGED)[0]['status']);
+        $this->assertDatabaseCount('commerce_payments', 1);
+        $this->assertDatabaseHas('commerce_payments', [
+            'id' => $fresh->last_payment_id, 'order_id' => $this->order->id,
+            'subscription_id' => $sub->id, 'gateway_account_id' => $this->account->id,
+            'provider_payment_ref' => $periods[0]['payment_ref'], 'status' => 'succeeded',
+            'amount_minor' => 4900, 'currency' => 'DKK', 'fee_minor' => null,
+        ]);
     }
 
     public function test_renewal_publishes_the_next_period_and_failure_goes_past_due_without_a_period(): void
@@ -90,6 +98,8 @@ class SubscriptionLifecycleTest extends TestCase
         app(SubscriptionLifecycle::class)->apply($sub->fresh());
         $this->assertSame('past_due', $sub->fresh()->status);
         $this->assertCount(2, $this->events(SubscriptionEvents::PERIOD_PAID), 'an unpaid renewal never publishes a period');
+        $this->assertDatabaseCount('commerce_payments', 2);
+        $this->assertSame($this->events(SubscriptionEvents::PERIOD_PAID)[1]['payment_ref'], DB::table('commerce_payments')->where('id', $sub->fresh()->last_payment_id)->value('provider_payment_ref'));
     }
 
     public function test_cancel_at_period_end_keeps_the_subscription_active(): void
@@ -113,6 +123,7 @@ class SubscriptionLifecycleTest extends TestCase
         $this->assertSame('pending', $sub->fresh()->status);
         $this->assertSame([], $this->events(SubscriptionEvents::PERIOD_PAID));
         $this->assertTrue(AuditLog::query()->where('action', 'commerce.subscription.mismatch')->exists());
+        $this->assertDatabaseCount('commerce_payments', 0);
     }
 
     public function test_a_period_paid_below_the_order_total_is_audited_and_never_published(): void
@@ -126,5 +137,7 @@ class SubscriptionLifecycleTest extends TestCase
 
         $this->assertSame([], $this->events(SubscriptionEvents::PERIOD_PAID));
         $this->assertTrue(AuditLog::query()->where('action', 'commerce.subscription.payment_mismatch')->exists());
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->assertNull($sub->fresh()->last_payment_id);
     }
 }
