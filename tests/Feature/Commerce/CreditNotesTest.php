@@ -11,6 +11,7 @@ use App\Commerce\Invoices\SellerProfile;
 use App\Commerce\Orders\Order;
 use App\Commerce\Support\Money;
 use App\Http\Controllers\CommerceDocumentsController;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -87,5 +88,15 @@ class CreditNotesTest extends TestCase
             ->assertHeader('Content-Security-Policy', CommerceDocumentsController::CSP);
         $this->actingAs(User::factory()->create(['email_verified_at' => now()]))->get("/my-billing/credit-notes/{$note->public_id}")->assertNotFound();
         $this->assertInstanceOf(CreditNote::class, $note);
+    }
+
+    public function test_staff_see_credit_notes_masked_and_audited(): void
+    {
+        $note = app(Invoices::class)->issueCreditNote($this->receipt, 're_1', Money::of(1_000, 'DKK'), 'Goodwill');
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+        $this->actingAs($admin)->get('/admin/commerce/documents')->assertInertia(fn ($p) => $p->where('documents.data.0.creditNotes.0.number', 'KC-CN-000001'));
+        $this->get("/admin/commerce/credit-notes/{$note->public_id}")->assertOk()->assertSee('KC-CN-000001')->assertDontSee('Anna');
+        $this->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])->get("/admin/commerce/credit-notes/{$note->public_id}?full=1")->assertSee('Anna');
+        $this->assertSame(2, AuditLog::query()->whereIn('action', ['commerce.document.viewed', 'commerce.sensitive_data.viewed'])->where('subject_type', $note->getMorphClass())->count());
     }
 }

@@ -28,7 +28,8 @@ const confirmed = () => { const d = pending.value; pending.value = null; router.
                     <thead><tr><th>{{ t('Number') }}</th><th>{{ t('Issued') }}</th><th>{{ t('Member') }}</th><th>{{ t('Total') }}</th><th>{{ t('Kept until') }}</th><th></th></tr></thead>
                     <tbody>
                         <tr v-for="d in documents.data" :key="d.id">
-                            <td><code>{{ d.number }}</code><div class="cx-hint">{{ t('Receipt') }}</div></td>
+                            <td><code>{{ d.number }}</code><div class="cx-hint">{{ t('Receipt') }}</div>
+                                <div v-for="n in d.creditNotes" :key="n.id" class="cx-hint"><a :href="n.url" target="_blank" rel="noopener">{{ t('Credit note') }} {{ n.number }}</a> · −{{ n.gross }} {{ d.currency }}</div></td>
                             <td>{{ date(d.issuedAt) }}</td>
                             <td>{{ d.member }}</td>
                             <td>{{ d.gross }} {{ d.currency }}</td>

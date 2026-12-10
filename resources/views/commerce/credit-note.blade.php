@@ -26,7 +26,7 @@
     <div class="muted">{{ __('Number') }} {{ $note->display_number }} · {{ $note->issued_at->translatedFormat(__('j F Y')) }}</div>
     <p><strong>{{ $note->seller['legal_name'] ?? '' }}</strong><br><span class="address muted">{{ $note->seller['address'] ?? '' }}</span></p>
     <dl>
-        <dt>{{ __('Billed to') }}</dt><dd>{{ $buyer['name'] ?? '' }}</dd>
+        <dt>{{ __('Billed to') }}</dt><dd>{{ $buyer['name'] ?? '' }}@if (! empty($buyer['masked']))<br><span class="muted">{{ __('Billing details hidden. Staff with permission to see billing details can open the full receipt.') }}</span>@endif</dd>
         <dt>{{ __('Credits receipt') }}</dt><dd>{{ $note->invoice->display_number }}</dd>
         <dt>{{ __('Reason') }}</dt><dd>{{ $note->reason }}</dd>
         @if ($note->tax_minor !== null)
