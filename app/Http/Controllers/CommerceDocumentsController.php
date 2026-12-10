@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Commerce\CommerceMode;
+use App\Commerce\Invoices\Invoice;
+use App\Commerce\Support\Currencies;
+use App\Services\Audit;
+use App\Support\AdminRole;
+use App\Support\Permission;
+use App\Support\StudioLayout;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * F9-D2 (revision 4 §4.9, UI §2.5, C3, C6): Billing & Payments → Documents for staff (commerce.view, every
+ * opened document audited), the member's own documents, and the receipt view. The receipt is served only
+ * here, from a fixed template with escaped values and a CSP that forbids scripts and remote resources.
+ */
+final class CommerceDocumentsController
+{
+    public const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+
+    public function index(Request $request, CommerceMode $mode): Response
+    {
+        abort_unless($mode->enabled() || $mode->obligations() !== [], 404);
+        $query = Invoice::query()->with(['order:id,public_id,user_id', 'order.buyer:id,name,email,is_admin']);
+        if (! AdminRole::full($request->user())) {
+            $query->whereHas('order.buyer', fn ($b) => $b->where('is_admin', false));
+        }
+
+        return Inertia::render('CommerceDocuments', StudioLayout::for($request->user(), 'commerce-documents-list') + [
+            'canHold' => AdminRole::can($request->user(), Permission::COMMERCE_LEGAL_HOLD),
+            'usesTwoFactor' => $request->user()->app_authentication_secret !== null,
+            'documents' => $query->latest('id')->paginate(30)->through(fn (Invoice $d) => [
+                'id' => $d->public_id, 'number' => $d->display_number, 'kind' => $d->kind, 'issuedAt' => $d->issued_at->toIso8601String(),
+                'member' => CommerceOrdersController::maskedBuyer($d->order?->buyer), 'order' => $d->order?->public_id,
+                'gross' => self::decimal($d->gross_minor, $d->currency), 'currency' => $d->currency, 'status' => $d->status, 'legalHold' => $d->legal_hold,
+                'retentionUntil' => $d->retention_until->toDateString(), 'url' => route('filament.admin.studio.commerce.documents.show', $d->public_id),
+            ]),
+        ]);
+    }
+
+    public function show(Request $request, string $document): HttpResponse
+    {
+        $doc = $this->visible($request)->where('public_id', $document)->firstOrFail();
+        Audit::log('commerce.document.viewed', $doc, ['document' => $doc->display_number]);
+
+        return self::render($doc);
+    }
+
+    public function legalHold(Request $request, string $document): RedirectResponse
+    {
+        $doc = $this->visible($request)->where('public_id', $document)->firstOrFail();
+        $doc->update(['legal_hold' => $request->boolean('hold')]);
+        Audit::log('commerce.document.legal_hold', $doc, ['document' => $doc->display_number, 'hold' => $doc->legal_hold]);
+        Inertia::flash('notice', $doc->legal_hold ? __('Legal hold placed.') : __('Legal hold released.'));
+
+        return back();
+    }
+
+    /** The member's own document. */
+    public function mine(Request $request, string $document): HttpResponse
+    {
+        $doc = Invoice::query()->where('public_id', $document)->where('user_id', $request->user()->id)->firstOrFail();
+
+        return self::render($doc);
+    }
+
+    public static function render(Invoice $doc): HttpResponse
+    {
+        $doc->loadMissing('order:id,public_id');
+        $exponent = Currencies::exponent($doc->currency);
+        $money = fn (int $minor) => number_format($minor / (10 ** $exponent), $exponent, '.', '').' '.$doc->currency;
+
+        return response()->view('commerce.receipt', ['doc' => $doc, 'buyer' => $doc->buyer_snapshot, 'money' => $money])
+            ->header('Content-Security-Policy', self::CSP)->header('X-Content-Type-Options', 'nosniff')
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public static function decimal(int $minor, string $currency): string
+    {
+        $exponent = Currencies::exponent($currency);
+
+        return number_format($minor / (10 ** $exponent), $exponent, '.', '');
+    }
+
+    /** @return Builder<Invoice> */
+    private function visible(Request $request)
+    {
+        $query = Invoice::query();
+        if (! AdminRole::full($request->user())) {
+            $query->whereHas('order.buyer', fn ($b) => $b->where('is_admin', false));
+        }
+
+        return $query;
+    }
+}

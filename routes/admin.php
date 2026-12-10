@@ -43,6 +43,7 @@ use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\CommerceCapacityController;
 use App\Http\Controllers\CommerceCatalogueController;
+use App\Http\Controllers\CommerceDocumentsController;
 use App\Http\Controllers\CommerceDocumentsSettingsController;
 use App\Http\Controllers\CommerceGatewaysController;
 use App\Http\Controllers\CommerceLegalController;
@@ -385,6 +386,9 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/commerce/promotions/{promotion}/codes', [CommercePromotionsController::class, 'codes'])->whereUlid('promotion')->middleware('throttle:30,1')->name('studio.commerce.promotions.codes');
             Route::post('/commerce/promotion-codes/{code}/deactivate', [CommercePromotionsController::class, 'deactivateCode'])->whereNumber('code')->name('studio.commerce.promotions.code-deactivate');
             Route::get('/commerce/orders', [CommerceOrdersController::class, 'index'])->name('studio.commerce.orders');
+            Route::get('/commerce/documents', [CommerceDocumentsController::class, 'index'])->name('studio.commerce.documents');
+            Route::get('/commerce/documents/{document}', [CommerceDocumentsController::class, 'show'])->whereUlid('document')->middleware('throttle:60,1')->name('studio.commerce.documents.show');
+            Route::post('/commerce/documents/{document}/legal-hold', [CommerceDocumentsController::class, 'legalHold'])->whereUlid('document')->middleware([RequireRecentAuthentication::class, 'throttle:20,1'])->name('studio.commerce.documents.legal-hold');
             Route::get('/commerce/subscriptions', [CommerceSubscriptionsController::class, 'index'])->name('studio.commerce.subscriptions');
             Route::post('/commerce/subscriptions/reasons', [CommerceSubscriptionsController::class, 'reasons'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.subscriptions.reasons');
             Route::get('/commerce/subscriptions/{subscription}', [CommerceSubscriptionsController::class, 'show'])->whereUlid('subscription')->name('studio.commerce.subscriptions.show');

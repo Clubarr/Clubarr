@@ -12,7 +12,7 @@ import { t } from '../support/i18n.js';
 import { every, statusLabel } from '../support/subscriptions.js';
 
 defineProps({ site: Object, viewer: Object, urls: Object, current: String, orders: Array, profile: Object, countries: Array,
-    subscriptions: { type: Array, default: () => [] }, cancelReasons: { type: Array, default: () => [] } });
+    subscriptions: { type: Array, default: () => [] }, documents: { type: Array, default: () => [] }, cancelReasons: { type: Array, default: () => [] } });
 const page = usePage().props;
 const date = iso => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const statusTone = s => ({ active: 'ok', trialing: 'ok', past_due: 'warn', suspended: 'fail' }[s] ?? 'none');
@@ -105,6 +105,16 @@ function confirmCancel() {
                     <span class="bill-amount">{{ o.total }} {{ o.currency }}</span>
                     <span class="bill-status" :class="`is-${o.status.tone}`">{{ o.status.label }}</span>
                     <Link class="mx-btn mx-btn-small" :href="o.url" :aria-label="`${t('Details')}: ${o.product}`">{{ t('Details') }}</Link>
+                </li>
+            </ul>
+        </MxSection>
+        <MxSection v-if="documents.length" :title="t('Receipts')" :intro="t('Open a receipt to view or print it. Use your browser to save it as a PDF.')">
+            <ul class="bill-list">
+                <li v-for="d in documents" :key="d.id" class="mx-card bill-row">
+                    <div class="bill-main"><strong>{{ d.number }}</strong><span class="mx-hint">{{ date(d.issuedAt) }}</span></div>
+                    <span class="bill-amount">{{ d.total }} {{ d.currency }}</span>
+                    <span></span>
+                    <a class="mx-btn mx-btn-small" :href="d.url" target="_blank" rel="noopener" :aria-label="`${t('Open receipt')} ${d.number}`">{{ t('Open') }}</a>
                 </li>
             </ul>
         </MxSection>

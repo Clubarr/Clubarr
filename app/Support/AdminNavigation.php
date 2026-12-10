@@ -23,6 +23,7 @@ final class AdminNavigation
         'commerce-products' => 'commerce.products',
         'commerce-reconciliation' => 'commerce.reconciliation',
         'commerce-orders' => 'commerce.orders',
+        'commerce-documents-list' => 'commerce.documents',
         'commerce-subscriptions' => 'commerce.subscriptions',
         'commerce-tax' => 'commerce.settings.tax',
         'commerce-legal' => 'commerce.settings.legal',
