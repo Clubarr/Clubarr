@@ -2,6 +2,7 @@
 
 namespace App\Commerce\Orders;
 
+use App\Commerce\Subscriptions\DeletionCancellations;
 use App\Models\User;
 use App\Services\Audit;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +21,10 @@ final class FinancialDeletion
     {
         if (! Schema::hasTable('commerce_orders')) {
             return null;
+        }
+
+        if (Schema::hasTable('commerce_subscriptions') && ! app(DeletionCancellations::class)->settled($user)) {
+            return __('Account deletion needs a Commerce review because financial obligations or protected records remain.');
         }
 
         $blocked = self::orders($user)->where(function ($query) {
@@ -42,12 +47,12 @@ final class FinancialDeletion
         }
 
         $ids = self::orders($user)->lockForUpdate()->pluck('id');
-        if ($ids->isEmpty()) {
-            return;
-        }
         $reason = self::reason($user);
         if ($reason !== null) {
             throw ValidationException::withMessages(['action' => $reason]);
+        }
+        if ($ids->isEmpty()) {
+            return;
         }
         DB::table('commerce_orders')->whereIn('id', $ids)->where('user_id', $user->id)->update([
             'billing_snapshot' => Crypt::encryptString(json_encode(['anonymized' => true], JSON_THROW_ON_ERROR)),
