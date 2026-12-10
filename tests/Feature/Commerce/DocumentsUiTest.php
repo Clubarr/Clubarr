@@ -66,8 +66,11 @@ class DocumentsUiTest extends TestCase
     {
         $this->actingAs($this->admin)->get('/admin/commerce/documents')->assertOk()->assertInertia(fn ($p) => $p->component('CommerceDocuments')
             ->where('documents.data.0.number', 'KC-000001')->where('documents.data.0.member', 'A. B. · @example.com')->where('documents.data.0.gross', '125.00'));
-        $this->get("/admin/commerce/documents/{$this->receipt->public_id}")->assertOk()->assertSee('Anna Berg');
+        $this->get("/admin/commerce/documents/{$this->receipt->public_id}")->assertOk()->assertDontSee('Anna Berg')->assertSee('A. B.');
         $this->assertTrue(AuditLog::query()->where('action', 'commerce.document.viewed')->where('actor_id', $this->admin->id)->exists());
+        $this->get("/admin/commerce/documents/{$this->receipt->public_id}?full=1")->assertDontSee('Anna Berg'); // not recently authenticated
+        $this->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])->get("/admin/commerce/documents/{$this->receipt->public_id}?full=1")->assertSee('Anna Berg');
+        $this->assertTrue(AuditLog::query()->where('action', 'commerce.sensitive_data.viewed')->exists());
     }
 
     public function test_legal_hold_needs_its_own_permission_and_reauthentication(): void
@@ -81,5 +84,8 @@ class DocumentsUiTest extends TestCase
         $this->actingAs($this->admin)->post($url, ['hold' => true])->assertStatus(423);
         $this->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])->post($url, ['hold' => true])->assertSessionHasNoErrors();
         $this->assertTrue($this->receipt->fresh()->legal_hold);
+
+        $this->actingAs($viewer)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])->get("/admin/commerce/documents/{$this->receipt->public_id}?full=1")
+            ->assertOk()->assertDontSee('Anna Berg'); // commerce.view alone never reveals the buyer
     }
 }

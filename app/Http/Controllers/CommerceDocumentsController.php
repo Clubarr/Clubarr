@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Commerce\CommerceMode;
 use App\Commerce\Invoices\Invoice;
 use App\Commerce\Support\Currencies;
+use App\Http\Middleware\RequireRecentAuthentication;
 use App\Services\Audit;
 use App\Support\AdminRole;
 use App\Support\Permission;
@@ -35,6 +36,7 @@ final class CommerceDocumentsController
 
         return Inertia::render('CommerceDocuments', StudioLayout::for($request->user(), 'commerce-documents-list') + [
             'canHold' => AdminRole::can($request->user(), Permission::COMMERCE_LEGAL_HOLD),
+            'canReveal' => AdminRole::can($request->user(), Permission::COMMERCE_SENSITIVE),
             'usesTwoFactor' => $request->user()->app_authentication_secret !== null,
             'documents' => $query->latest('id')->paginate(30)->through(fn (Invoice $d) => [
                 'id' => $d->public_id, 'number' => $d->display_number, 'kind' => $d->kind, 'issuedAt' => $d->issued_at->toIso8601String(),
@@ -45,12 +47,25 @@ final class CommerceDocumentsController
         ]);
     }
 
+    /**
+     * commerce.view sees the document with the buyer masked. The buyer's details need commerce.sensitive_data
+     * and a recent authentication (same rule as the order billing reveal), and that view is logged separately.
+     */
     public function show(Request $request, string $document): HttpResponse
     {
         $doc = $this->visible($request)->where('public_id', $document)->firstOrFail();
-        Audit::log('commerce.document.viewed', $doc, ['document' => $doc->display_number]);
+        $full = $request->boolean('full') && AdminRole::can($request->user(), Permission::COMMERCE_SENSITIVE) && RequireRecentAuthentication::fresh($request);
+        Audit::log($full ? 'commerce.sensitive_data.viewed' : 'commerce.document.viewed', $doc, ['document' => $doc->display_number]);
 
-        return self::render($doc);
+        return self::render($doc, $full ? null : self::maskedBuyer($doc->buyer_snapshot));
+    }
+
+    /** @param array<string, mixed> $buyer @return array<string, mixed> */
+    private static function maskedBuyer(array $buyer): array
+    {
+        $parts = preg_split('/\s+/u', trim((string) ($buyer['name'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return ['name' => implode(' ', array_map(fn (string $p) => mb_substr($p, 0, 1).'.', array_slice($parts, 0, 2))), 'country' => $buyer['country'] ?? null, 'masked' => true];
     }
 
     public function legalHold(Request $request, string $document): RedirectResponse
@@ -71,13 +86,14 @@ final class CommerceDocumentsController
         return self::render($doc);
     }
 
-    public static function render(Invoice $doc): HttpResponse
+    /** @param ?array<string, mixed> $buyer the buyer block to print; the full snapshot when null */
+    public static function render(Invoice $doc, ?array $buyer = null): HttpResponse
     {
         $doc->loadMissing('order:id,public_id');
         $exponent = Currencies::exponent($doc->currency);
         $money = fn (int $minor) => number_format($minor / (10 ** $exponent), $exponent, '.', '').' '.$doc->currency;
 
-        return response()->view('commerce.receipt', ['doc' => $doc, 'buyer' => $doc->buyer_snapshot, 'money' => $money])
+        return response()->view('commerce.receipt', ['doc' => $doc, 'buyer' => $buyer ?? $doc->buyer_snapshot, 'money' => $money])
             ->header('Content-Security-Policy', self::CSP)->header('X-Content-Type-Options', 'nosniff')
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }

@@ -8,8 +8,11 @@ import Panel from '../components/admin/Panel.vue';
 import Notice from '../components/admin/Notice.vue';
 import ReauthDialog from '../components/admin/ReauthDialog.vue';
 
-defineProps({ site: Object, viewer: Object, urls: Object, current: String, documents: Object, canHold: Boolean, usesTwoFactor: Boolean });
+defineProps({ site: Object, viewer: Object, urls: Object, current: String, documents: Object, canHold: Boolean, canReveal: Boolean, usesTwoFactor: Boolean });
 const pending = ref(null);
+const revealing = ref(null);
+// The full receipt (buyer details) needs a fresh confirmation; it then opens in a new tab.
+const revealed = () => { const d = revealing.value; revealing.value = null; window.open(`${d.url}?full=1`, '_blank', 'noopener'); };
 const date = iso => (iso ? new Date(iso).toLocaleDateString() : '—');
 const confirmed = () => { const d = pending.value; pending.value = null; router.post(`/admin/commerce/documents/${d.id}/legal-hold`, { hold: !d.legalHold }, { preserveScroll: true }); };
 </script>
@@ -31,6 +34,7 @@ const confirmed = () => { const d = pending.value; pending.value = null; router.
                             <td>{{ d.gross }} {{ d.currency }}</td>
                             <td>{{ d.retentionUntil }}<div v-if="d.legalHold" class="cx-badge">{{ t('Legal hold') }}</div></td>
                             <td class="dl-actions"><a class="cx-btn" :href="d.url" target="_blank" rel="noopener">{{ t('Open') }}</a>
+                                <button v-if="canReveal" type="button" class="cx-btn" @click="revealing = d">{{ t('Open with billing details') }}</button>
                                 <button v-if="canHold" type="button" class="cx-btn" @click="pending = d">{{ d.legalHold ? t('Release hold') : t('Legal hold') }}</button></td>
                         </tr>
                     </tbody>
@@ -42,6 +46,7 @@ const confirmed = () => { const d = pending.value; pending.value = null; router.
                 <Link v-if="documents.next_page_url" class="cx-btn" :href="documents.next_page_url">{{ t('Next') }}</Link>
             </nav>
         </Panel>
+        <ReauthDialog :open="revealing !== null" url="/admin/reauthenticate" :two-factor="usesTwoFactor" @confirmed="revealed" @close="revealing = null" />
         <ReauthDialog :open="pending !== null" url="/admin/reauthenticate" :two-factor="usesTwoFactor" @confirmed="confirmed" @close="pending = null" />
     </AppShell>
 </template>

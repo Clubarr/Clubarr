@@ -50,6 +50,7 @@
             @foreach ((array) ($buyer['address'] ?? []) as $line)<div class="muted">{{ is_scalar($line) ? $line : '' }}</div>@endforeach
             @if (! empty($buyer['country']))<div class="muted">{{ $buyer['country'] }}</div>@endif
             @if (! empty($buyer['vat_id']))<div class="muted">{{ __('VAT ID') }} {{ $buyer['vat_id'] }}</div>@endif
+            @if (! empty($buyer['masked']))<div class="muted">{{ __('Billing details hidden. Staff with permission to see billing details can open the full receipt.') }}</div>@endif
         </div>
         <div>
             <h2>{{ __('Reference') }}</h2>

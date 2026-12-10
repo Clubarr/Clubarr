@@ -3026,5 +3026,6 @@
     "This is a receipt for your payment. It is not a tax invoice.": "Dette er en kvittering for din betaling. Det er ikke en momsfaktura.",
     "Use your browser's print function to save it as a PDF.": "Brug din browsers udskriftsfunktion for at gemme den som PDF.",
     "Open a receipt to view or print it. Use your browser to save it as a PDF.": "Åbn en kvittering for at se eller udskrive den. Brug din browser til at gemme den som PDF.",
-    "Open receipt": "Åbn kvittering"
+    "Open receipt": "Åbn kvittering",
+    "Billing details hidden. Staff with permission to see billing details can open the full receipt.": "Faktureringsoplysninger skjult. Personale med adgang til faktureringsoplysninger kan åbne den fulde kvittering."
 }
