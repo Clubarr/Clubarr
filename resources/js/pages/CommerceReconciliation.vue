@@ -58,7 +58,7 @@ const date = iso => (iso ? new Date(iso).toLocaleString() : '');
         <Panel :title="t('Recent checks')">
             <div class="cx-table-wrap"><table class="cx-table">
                 <thead><tr><th>{{ t('Scope') }}</th><th>{{ t('Checked') }}</th><th>{{ t('Differences') }}</th><th>{{ t('Errors') }}</th><th>{{ t('Finished') }}</th></tr></thead>
-                <tbody><tr v-for="run in runs" :key="run.id"><td>{{ run.scope === 'pending' ? t('Waiting payments') : run.scope === 'subscription' ? t('Subscriptions') : t('Paid, last 35 days') }}</td><td>{{ run.counts?.checked ?? 0 }}</td><td>{{ run.counts?.mismatch ?? 0 }}</td><td>{{ run.counts?.errors ?? 0 }}</td><td class="cx-hint">{{ date(run.finishedAt) }}</td></tr></tbody>
+                <tbody><tr v-for="run in runs" :key="run.id"><td>{{ run.scope === 'pending' ? t('Waiting payments') : run.scope === 'subscription' ? t('Subscriptions') : run.scope === 'consistency' ? t('Receipts and promotions') : t('Paid, last 35 days') }}</td><td>{{ run.counts?.checked ?? 0 }}</td><td>{{ run.counts?.mismatch ?? 0 }}</td><td>{{ run.counts?.errors ?? 0 }}</td><td class="cx-hint">{{ date(run.finishedAt) }}</td></tr></tbody>
             </table></div>
         </Panel>
         <ReauthDialog :open="asking" url="/admin/reauthenticate" :two-factor="usesTwoFactor" @confirmed="asking = false; submit()" @close="asking = false" />
