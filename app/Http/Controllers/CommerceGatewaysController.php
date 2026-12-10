@@ -26,6 +26,10 @@ final class CommerceGatewaysController
             // Stripe: test-mode keys only, so no real money can move.
             'secret_key' => ['required_if:gateway,stripe', 'nullable', 'string', 'max:255', 'regex:/^(sk|rk)_test_[A-Za-z0-9]{10,}$/'],
             'webhook_secret' => ['required_if:gateway,stripe', 'nullable', 'string', 'max:255', 'regex:/^whsec_[A-Za-z0-9]{10,}$/'],
+            // PayPal: sandbox REST app credentials and the webhook id (verification by postback).
+            'client_id' => ['required_if:gateway,paypal', 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9_\-]{10,}$/'],
+            'client_secret' => ['required_if:gateway,paypal', 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9_\-]{10,}$/'],
+            'webhook_id' => ['required_if:gateway,paypal', 'nullable', 'string', 'max:64', 'regex:/^[A-Z0-9]{10,}$/'],
         ], ['gateway.in' => __('That gateway is not available here.'), 'gateway.unique' => __('That gateway already has a sandbox account.'),
             'secret_key.regex' => __('Use a Stripe test-mode secret key (sk_test_…). Live keys are not accepted.'),
             'webhook_secret.regex' => __('Use the webhook signing secret from Stripe (whsec_…).')]);
@@ -34,8 +38,15 @@ final class CommerceGatewaysController
         $account = DB::transaction(function () use ($data, $gateway, $request): GatewayAccount {
             $account = GatewayAccount::query()->create([
                 'gateway' => $data['gateway'], 'environment' => 'sandbox', 'label' => $data['label'], 'enabled' => true,
-                'credentials' => $data['gateway'] === 'stripe' ? ['secret_key' => $data['secret_key']] : [],
-                'webhook_secret' => $data['gateway'] === 'stripe' ? $data['webhook_secret'] : Str::random(48), 'created_by' => $request->user()->id,
+                'credentials' => match ($data['gateway']) {
+                    'stripe' => ['secret_key' => $data['secret_key']],
+                    'paypal' => ['client_id' => $data['client_id'], 'client_secret' => $data['client_secret'], 'webhook_id' => $data['webhook_id']],
+                    default => [],
+                },
+                'webhook_secret' => match ($data['gateway']) {
+                    'stripe' => $data['webhook_secret'], 'paypal' => null, default => Str::random(48)
+                },
+                'created_by' => $request->user()->id,
             ]);
             foreach ($gateway->documentedCurrencies() as $currency) {
                 $account->currencies()->create($currency + ['source' => 'documentation']);

@@ -34,10 +34,10 @@ function guarded(action) {
 function save() { guarded(() => form.post(props.saveUrl, { preserveScroll: true })); }
 function confirmed() { asking.value = false; confirmedAt.value = Date.now(); const action = pending; pending = null; action?.(); }
 
-const gatewayNames = { fake: 'Test gateway (no real money)', stripe: 'Stripe (test mode)', paypal: 'PayPal' };
-const gatewayForm = useForm({ gateway: props.availableGateways[0] ?? '', label: '', secret_key: '', webhook_secret: '' });
+const gatewayNames = { fake: 'Test gateway (no real money)', stripe: 'Stripe (test mode)', paypal: 'PayPal (sandbox)' };
+const gatewayForm = useForm({ gateway: props.availableGateways[0] ?? '', label: '', secret_key: '', webhook_secret: '', client_id: '', client_secret: '', webhook_id: '' });
 const addable = computed(() => props.availableGateways.filter(g => !props.gateways.some(a => a.gateway === g)));
-function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways', { preserveScroll: true, onSuccess: () => gatewayForm.reset('label', 'secret_key', 'webhook_secret') })); }
+function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways', { preserveScroll: true, onSuccess: () => gatewayForm.reset('label', 'secret_key', 'webhook_secret', 'client_id', 'client_secret', 'webhook_id') })); }
 function testGateway(a) { router.post(`/admin/commerce/gateways/${a.id}/test`, {}, { preserveScroll: true }); }
 function toggleGateway(a) { guarded(() => router.post(`/admin/commerce/gateways/${a.id}/enabled`, { enabled: !a.enabled }, { preserveScroll: true })); }
 function copy(text) { navigator.clipboard?.writeText(text); }
@@ -82,7 +82,7 @@ function copy(text) { navigator.clipboard?.writeText(text); }
             </div>
         </form>
 
-        <Panel :title="t('Gateways')" :description="t('Payment accounts in sandbox mode. Stripe accepts test-mode keys only; checkout through Stripe opens when delivery supports it. PayPal follows.')">
+        <Panel :title="t('Gateways')" :description="t('Payment accounts in sandbox mode. Stripe accepts test-mode keys only and PayPal the sandbox only; checkout through them opens when delivery supports it.')">
             <p v-if="!gateways.length && !availableGateways.length" class="cx-hint">{{ t('No gateway can be added on this installation yet.') }}</p>
             <div v-for="a in gateways" :key="a.id" class="cx-settings-fields">
                 <p>
@@ -118,6 +118,15 @@ function copy(text) { navigator.clipboard?.writeText(text); }
                         <input v-model="gatewayForm.webhook_secret" type="password" autocomplete="off" required maxlength="255" placeholder="whsec_…">
                         <small class="cx-hint">{{ t('Add the webhook URL shown after saving in Stripe → Developers → Webhooks, then paste its signing secret here.') }}</small>
                         <small v-if="gatewayForm.errors.webhook_secret" class="cx-error">{{ gatewayForm.errors.webhook_secret }}</small></label>
+                </template>
+                <template v-if="gatewayForm.gateway === 'paypal'">
+                    <label class="cx-field"><span>{{ t('Client ID (sandbox)') }}</span><input v-model="gatewayForm.client_id" autocomplete="off" required maxlength="255">
+                        <small v-if="gatewayForm.errors.client_id" class="cx-error">{{ gatewayForm.errors.client_id }}</small></label>
+                    <label class="cx-field"><span>{{ t('Client secret (sandbox)') }}</span><input v-model="gatewayForm.client_secret" type="password" autocomplete="off" required maxlength="255">
+                        <small v-if="gatewayForm.errors.client_secret" class="cx-error">{{ gatewayForm.errors.client_secret }}</small></label>
+                    <label class="cx-field"><span>{{ t('Webhook ID') }}</span><input v-model="gatewayForm.webhook_id" autocomplete="off" required maxlength="64">
+                        <small class="cx-hint">{{ t('PayPal Developer → Apps & Credentials (Sandbox) → your app → Webhooks. Add the webhook URL shown after saving and paste its ID here.') }}</small>
+                        <small v-if="gatewayForm.errors.webhook_id" class="cx-error">{{ gatewayForm.errors.webhook_id }}</small></label>
                 </template>
                 <div class="cx-settings-actions"><button class="cx-btn is-primary" :disabled="gatewayForm.processing">{{ t('Add gateway') }}</button></div>
             </form>

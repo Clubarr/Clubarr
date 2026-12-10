@@ -60,14 +60,19 @@ class AppServiceProvider extends ServiceProvider
         // Gateway payment webhooks settle the order from a fresh provider fetch (revision 4 §6.2).
         $settleFromWebhook = function (WebhookEvent $event): void {
             // FakeGateway sends data.ref; Stripe sends the Checkout Session as data.object.
-            $ref = $event->payload['data']['ref'] ?? (($event->payload['data']['object']['object'] ?? null) === 'checkout.session' ? ($event->payload['data']['object']['id'] ?? null) : null);
+            $payload = $event->payload;
+            $ref = $payload['data']['ref']                                                                   // FakeGateway
+                ?? (($payload['data']['object']['object'] ?? null) === 'checkout.session' ? ($payload['data']['object']['id'] ?? null) : null) // Stripe
+                ?? $payload['resource']['supplementary_data']['related_ids']['order_id']                        // PayPal capture events
+                ?? (str_starts_with((string) ($payload['event_type'] ?? ''), 'CHECKOUT.ORDER.') ? ($payload['resource']['id'] ?? null) : null); // PayPal order events
             $order = is_string($ref) ? Order::query()->where('checkout_ref', $ref)->where('gateway_account_id', $event->gateway_account_id)->first() : null;
             if ($order !== null) {
                 app(SettleCheckout::class)->settle($order);
             }
         };
         foreach (['payment.succeeded', 'payment.failed', 'payment.canceled', 'checkout.session.completed', 'checkout.session.async_payment_succeeded',
-            'checkout.session.async_payment_failed', 'checkout.session.expired'] as $type) {
+            'checkout.session.async_payment_failed', 'checkout.session.expired',
+            'CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.DECLINED'] as $type) {
             app(WebhookHandlers::class)->register($type, $settleFromWebhook);
         }
 
