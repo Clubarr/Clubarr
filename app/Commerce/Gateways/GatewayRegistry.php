@@ -11,7 +11,7 @@ final class GatewayRegistry
     public function available(): array
     {
         // Stripe runs in test mode only (live keys are refused); the fake gateway only on development installations.
-        return config('clubarr.commerce_fake_gateway') ? ['fake', 'stripe'] : ['stripe'];
+        return config('clubarr.commerce_fake_gateway') ? ['fake', 'stripe', 'paypal'] : ['stripe', 'paypal'];
     }
 
     public function get(string $key): Gateway
@@ -19,6 +19,7 @@ final class GatewayRegistry
         return match (in_array($key, $this->available(), true) ? $key : null) {
             'fake' => app(FakeGateway::class),
             'stripe' => app(StripeGateway::class),
+            'paypal' => app(PayPalGateway::class),
             default => throw new InvalidArgumentException("Gateway not available: {$key}"),
         };
     }
