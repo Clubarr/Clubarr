@@ -15,6 +15,7 @@ use App\Commerce\Subscriptions\SubscriptionChanges;
 use App\Commerce\Subscriptions\SubscriptionEvents;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Commerce\Support\OutboxItem;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -217,5 +218,19 @@ class PlanChangesTest extends TestCase
         config(['clubarr.commerce_plan_changes' => false]);
         $this->actingAs($this->member)->get('/my-billing')->assertInertia(fn ($p) => $p->has('subscriptions.0.changeOptions', 0));
         $this->post("/my-billing/subscriptions/{$sub->public_id}/change", ['price' => $this->premium->public_id])->assertNotFound();
+    }
+
+    public function test_admins_see_and_cancel_a_scheduled_change_with_reauthentication(): void
+    {
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+        $sub = $this->subscription();
+        $change = app(SubscriptionChanges::class)->request($sub, $this->premium, $this->member);
+        $this->actingAs($admin)->get("/admin/commerce/subscriptions/{$sub->public_id}")
+            ->assertInertia(fn ($p) => $p->where('subscription.changes.0.id', $change->public_id)->where('subscription.changes.0.status', 'scheduled'));
+        $url = "/admin/commerce/subscriptions/{$sub->public_id}/changes/{$change->public_id}/cancel";
+        $this->post($url)->assertStatus(423);
+        $this->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])->post($url)->assertSessionHasNoErrors();
+        $this->assertSame('canceled', $change->fresh()->status);
+        $this->assertTrue(AuditLog::query()->where('action', 'commerce.subscription.change_canceled')->where('actor_id', $admin->id)->exists());
     }
 }
