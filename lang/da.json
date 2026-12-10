@@ -2786,6 +2786,8 @@
     ":type products cannot be sold yet.": ":type kan ikke sælges endnu.",
     "A billing profile is required.": "Der kræves faktureringsoplysninger.",
     "A verified, enabled member is required.": "Det kræver et bekræftet og aktivt medlem.",
+    "Verify your email address before buying.": "Bekræft din e-mailadresse, før du køber.",
+    "Your member account is disabled. Contact staff before buying.": "Din medlemskonto er deaktiveret. Kontakt en administrator, før du køber.",
     "Access pass": "Adgangspas",
     "Add an active price in :currency.": "Tilføj en aktiv pris i :currency.",
     "All orders": "Alle ordrer",
@@ -3034,5 +3036,6 @@
     "Credit note :number (:total :currency)": "Kreditnota :number (:total :currency)",
     "Credits receipt": "Krediterer kvittering",
     "Total credited": "Krediteret i alt",
-    "This credit note reduces the amount on the receipt above.": "Denne kreditnota nedsætter beløbet på ovenstående kvittering."
+    "This credit note reduces the amount on the receipt above.": "Denne kreditnota nedsætter beløbet på ovenstående kvittering.",
+    "Download my billing data": "Hent mine faktureringsdata"
 }

@@ -31,7 +31,7 @@ final class CommerceDocumentsController
     public function index(Request $request, CommerceMode $mode): Response
     {
         abort_unless($mode->enabled() || $mode->obligations() !== [], 404);
-        $query = Invoice::query()->with(['order:id,public_id,user_id', 'order.buyer:id,name,email,is_admin']);
+        $query = Invoice::query()->with(['order:id,public_id,user_id', 'order.buyer:id,name,email,is_admin', 'creditNotes']);
         if (! AdminRole::full($request->user())) {
             $query->whereHas('order.buyer', fn ($b) => $b->where('is_admin', false));
         }
@@ -46,6 +46,9 @@ final class CommerceDocumentsController
                 'gross' => self::decimal($d->gross_minor, $d->currency), 'currency' => $d->currency, 'status' => $d->status, 'legalHold' => $d->legal_hold,
                 'retentionUntil' => $d->retention_until->toDateString(), 'url' => route('filament.admin.studio.commerce.documents.show', $d->public_id),
                 'pdf' => route('filament.admin.studio.commerce.documents.pdf', $d->public_id),
+                'creditNotes' => $d->creditNotes->map(fn (CreditNote $n) => ['id' => $n->public_id, 'number' => $n->display_number, 'reason' => $n->reason,
+                    'gross' => self::decimal($n->gross_minor, $n->currency), 'issuedAt' => $n->issued_at->toIso8601String(),
+                    'url' => route('filament.admin.studio.commerce.documents.credit-note', $n->public_id)])->values(),
             ]),
         ]);
     }
@@ -103,6 +106,20 @@ final class CommerceDocumentsController
             'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="receipt-'.$doc->display_number.'.pdf"',
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'no-referrer',
         ]);
+    }
+
+    /** A credit note for staff: same visibility, masking and audit rules as the receipt it credits. */
+    public function creditNote(Request $request, string $note): HttpResponse
+    {
+        $doc = CreditNote::query()->with('invoice')->where('public_id', $note)
+            ->whereHas('invoice', fn ($q) => $q->whereIn('id', $this->visible($request)->select('id')))->firstOrFail();
+        $full = $request->boolean('full') && AdminRole::can($request->user(), Permission::COMMERCE_SENSITIVE) && RequireRecentAuthentication::fresh($request);
+        Audit::log($full ? 'commerce.sensitive_data.viewed' : 'commerce.document.viewed', $doc, ['document' => $doc->display_number]);
+
+        return response()->view('commerce.credit-note', ['note' => $doc, 'buyer' => $full ? $doc->buyer_snapshot : self::maskedBuyer($doc->buyer_snapshot),
+            'money' => self::formatter($doc->currency)])
+            ->header('Content-Security-Policy', self::CSP)->header('X-Content-Type-Options', 'nosniff')
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     /** The member's own credit note (HTML view, same template rules as the receipt). */
