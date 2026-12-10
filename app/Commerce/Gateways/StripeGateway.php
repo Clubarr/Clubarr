@@ -28,7 +28,7 @@ use UnexpectedValueException;
  * Stripe adapter (revision 4 §2, §3.1; C2: official SDK). Test-mode keys only: a live key is refused
  * here and at input, so no real money can move. One-time Checkout Sessions; subscriptions arrive with F5.
  */
-final class StripeGateway implements Gateway, SubscriptionGateway
+final class StripeGateway implements CustomerPortalGateway, Gateway, SubscriptionGateway
 {
     /** Stripe's own signature tolerance (5 minutes). */
     private const TOLERANCE_SECONDS = 300;
@@ -46,7 +46,7 @@ final class StripeGateway implements Gateway, SubscriptionGateway
 
     public function capabilities(): Capabilities
     {
-        return new Capabilities(oneTime: true, subscriptions: true, partialRefund: true, customerPortal: false, taxCalculation: false);
+        return new Capabilities(oneTime: true, subscriptions: true, partialRefund: true, customerPortal: true, taxCalculation: false);
     }
 
     public function testConnection(GatewayAccount $account): ConnectionResult
@@ -178,6 +178,27 @@ final class StripeGateway implements Gateway, SubscriptionGateway
         return new SubscriptionSnapshot((string) $sub->id, $status, $start ? Carbon::createFromTimestamp((int) $start) : null, $end ? Carbon::createFromTimestamp((int) $end) : null,
             (bool) $sub->cancel_at_period_end, $sub->trial_end ? Carbon::createFromTimestamp((int) $sub->trial_end) : null,
             $sub->metadata['order'] ?? null, $sub->livemode ? 'live' : 'sandbox', $payment);
+    }
+
+    /** The customer comes from the provider's own subscription object, never from the request; test mode only. */
+    public function portalUrl(GatewayAccount $account, string $providerSubscriptionRef, string $returnUrl): string
+    {
+        if (! str_starts_with($providerSubscriptionRef, 'sub_')) {
+            throw new RuntimeException('The subscription is not active at Stripe yet.');
+        }
+        $client = $this->client($account);
+        $subscription = $client->subscriptions->retrieve($providerSubscriptionRef);
+        $customer = is_string($subscription->customer) ? $subscription->customer : ($subscription->customer->id ?? null);
+        if ($subscription->livemode || ! is_string($customer) || ! str_starts_with($customer, 'cus_')) {
+            throw new RuntimeException('Stripe returned no test-mode customer for this subscription.');
+        }
+        $session = $client->billingPortal->sessions->create(['customer' => $customer, 'return_url' => $returnUrl]);
+        $url = (string) $session->url;
+        if (! str_starts_with($url, 'https://billing.stripe.com/')) {
+            throw new RuntimeException('Stripe returned an unexpected portal address.');
+        }
+
+        return $url;
     }
 
     public function cancelSubscription(GatewayAccount $account, string $providerRef, bool $atPeriodEnd): SubscriptionSnapshot
