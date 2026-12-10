@@ -6,6 +6,7 @@ use App\Commerce\Catalogue\Product;
 use App\Commerce\Catalogue\ProductLine;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Orders\DeletionHold;
 use App\Commerce\Orders\FinancialDeletion;
 use App\Commerce\Orders\Order;
 use App\Commerce\Reconciliation\ReconciliationItem;
@@ -17,6 +18,8 @@ use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -114,6 +117,79 @@ class DeletionCancellationTest extends TestCase
         Subscription::query()->whereKey($subscription->id)->update(['status' => 'expired']);
 
         $this->assertNull(FinancialDeletion::reason($this->member));
+    }
+
+    public function test_deletion_hold_disables_member_and_queues_cancellation_once(): void
+    {
+        $subscription = $this->subscription();
+        $hold = app(DeletionHold::class);
+
+        $this->assertTrue($hold->request($this->member));
+        $this->assertNotNull($this->member->fresh()->disabled_at);
+        $this->assertTrue($hold->pending($this->member));
+        $this->assertFalse($hold->request($this->member));
+        $this->assertDatabaseCount('commerce_deletion_holds', 1);
+        $this->assertSame(1, OutboxItem::query()->where('kind', DeletionCancellations::KIND)->count());
+        $this->assertDatabaseHas('users', ['id' => $this->member->id]);
+
+        $this->artisan('clubarr:commerce-outbox');
+
+        $this->assertSame('canceled', $subscription->fresh()->status);
+        $this->assertTrue($hold->pending($this->member));
+        $this->assertDatabaseHas('users', ['id' => $this->member->id]);
+    }
+
+    public function test_deletion_hold_preserves_existing_disable_timestamp(): void
+    {
+        $this->subscription();
+        $this->member->forceFill(['disabled_at' => now()->subDay()])->save();
+        $disabledAt = $this->member->fresh()->disabled_at;
+
+        app(DeletionHold::class)->request($this->member);
+
+        $this->assertTrue($disabledAt->equalTo($this->member->fresh()->disabled_at));
+    }
+
+    public function test_deletion_hold_rejects_an_account_without_open_subscriptions(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        try {
+            app(DeletionHold::class)->request($this->member);
+        } finally {
+            $this->assertNull($this->member->fresh()->disabled_at);
+            $this->assertDatabaseCount('commerce_deletion_holds', 0);
+        }
+    }
+
+    public function test_deletion_hold_rejects_admin_even_with_an_open_subscription(): void
+    {
+        $this->subscription();
+        $this->member->forceFill(['is_admin' => true])->save();
+
+        $this->expectException(InvalidArgumentException::class);
+        try {
+            app(DeletionHold::class)->request($this->member);
+        } finally {
+            $this->assertNull($this->member->fresh()->disabled_at);
+            $this->assertDatabaseCount('commerce_deletion_holds', 0);
+            $this->assertSame(0, OutboxItem::query()->where('kind', DeletionCancellations::KIND)->count());
+        }
+    }
+
+    public function test_deletion_hold_revokes_database_sessions_and_remember_token(): void
+    {
+        $this->subscription();
+        config(['session.driver' => 'database']);
+        $this->member->forceFill(['remember_token' => 'old-token'])->save();
+        DB::table('sessions')->insert([
+            'id' => 'deletion-hold-session', 'user_id' => $this->member->id,
+            'payload' => '', 'last_activity' => now()->timestamp,
+        ]);
+
+        app(DeletionHold::class)->request($this->member);
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'deletion-hold-session']);
+        $this->assertNotSame('old-token', $this->member->fresh()->getRememberToken());
     }
 
     public function test_finished_subscriptions_need_nothing(): void
