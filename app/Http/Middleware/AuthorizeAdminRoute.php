@@ -59,6 +59,8 @@ final class AuthorizeAdminRoute
         'commerce.prices.*' => Permission::COMMERCE_CATALOGUE,
         'commerce.storefront' => Permission::COMMERCE_CATALOGUE,
         'commerce.reconciliation' => Permission::COMMERCE_VIEW,
+        'commerce.webhooks' => Permission::COMMERCE_GATEWAYS,
+        'commerce.webhooks.*' => Permission::COMMERCE_GATEWAYS,
         'commerce.reconciliation.*' => Permission::COMMERCE_REFUNDS,
         'commerce.storefront.show' => Permission::COMMERCE_VIEW,
         'commerce.gateways.*' => Permission::COMMERCE_GATEWAYS,
