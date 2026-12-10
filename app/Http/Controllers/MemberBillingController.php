@@ -50,11 +50,13 @@ final class MemberBillingController
             'profile' => StoreController::profileForForm(BillingProfile::query()->where('user_id', $member->id)->first()),
             'countries' => Countries::options(),
             'subscriptions' => self::subscriptions($member),
-            'documents' => Invoice::query()->where('user_id', $member->id)->latest('id')->limit(50)->get()->map(fn (Invoice $d) => [
+            'documents' => Invoice::query()->with('creditNotes')->where('user_id', $member->id)->latest('id')->limit(50)->get()->map(fn (Invoice $d) => [
                 'id' => $d->public_id, 'number' => $d->display_number, 'issuedAt' => $d->issued_at->toIso8601String(),
                 'total' => CommerceDocumentsController::decimal($d->gross_minor, $d->currency), 'currency' => $d->currency,
                 'url' => route('filament.app.studio.billing.document', $d->public_id),
                 'pdf' => route('filament.app.studio.billing.document.pdf', $d->public_id),
+                'creditNotes' => $d->creditNotes->map(fn ($n) => ['id' => $n->public_id, 'number' => $n->display_number,
+                    'total' => CommerceDocumentsController::decimal($n->gross_minor, $n->currency), 'url' => route('filament.app.studio.billing.credit-note', $n->public_id)])->values(),
             ]),
             'cancelReasons' => collect(app(SubscriptionCancelReasons::class)->options())->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values(),
         ]);

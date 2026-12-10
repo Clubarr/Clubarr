@@ -111,7 +111,8 @@ function confirmCancel() {
         <MxSection v-if="documents.length" :title="t('Receipts')" :intro="t('Open a receipt to view or print it. Use your browser to save it as a PDF.')">
             <ul class="bill-list">
                 <li v-for="d in documents" :key="d.id" class="mx-card bill-row">
-                    <div class="bill-main"><strong>{{ d.number }}</strong><span class="mx-hint">{{ date(d.issuedAt) }}</span></div>
+                    <div class="bill-main"><strong>{{ d.number }}</strong><span class="mx-hint">{{ date(d.issuedAt) }}</span>
+                        <a v-for="n in d.creditNotes ?? []" :key="n.id" class="mx-hint" :href="n.url" target="_blank" rel="noopener">{{ t('Credit note :number (:total :currency)', { number: n.number, total: n.total, currency: d.currency }) }}</a></div>
                     <span class="bill-amount">{{ d.total }} {{ d.currency }}</span>
                     <span></span>
                     <span class="doc-actions"><a class="mx-btn mx-btn-small" :href="d.url" target="_blank" rel="noopener" :aria-label="`${t('Open receipt')} ${d.number}`">{{ t('Open') }}</a>
