@@ -21,6 +21,7 @@ final class AdminNavigation
         'commerce-settings' => 'commerce.settings',
         'commerce-storefront' => 'commerce.storefront.show',
         'commerce-products' => 'commerce.products',
+        'commerce-reconciliation' => 'commerce.reconciliation',
         'commerce-orders' => 'commerce.orders',
         'commerce-tax' => 'commerce.settings.tax',
         'commerce-legal' => 'commerce.settings.legal',

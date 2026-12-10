@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Commerce\Reconciliation;
+
+use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Orders\Order;
+use App\Services\Audit;
+use Throwable;
+
+/**
+ * Per-reference reconciliation (revision 4 §8.1): waiting orders are re-fetched at 10 minutes, 1 hour and
+ * then daily for 7 days, settling through SettleCheckout; paid orders of the last 35 days are re-fetched
+ * daily. Any difference becomes one open review case and never changes an order or a grant automatically.
+ */
+final class ReferenceSweep
+{
+    /** Minutes after creation at which a waiting order is re-fetched. */
+    private const PENDING_CHECKPOINTS = [10, 60, 1_440, 2_880, 4_320, 5_760, 7_200, 8_640, 10_080];
+
+    private const PAID_WINDOW_DAYS = 35;
+
+    private const LIMIT = 200;
+
+    public function __construct(private readonly GatewayRegistry $gateways, private readonly SettleCheckout $settle) {}
+
+    public function run(): void
+    {
+        foreach (GatewayAccount::query()->where('enabled', true)->whereIn('gateway', $this->gateways->available())->get() as $account) {
+            $this->pending($account);
+            if (! ReconciliationRun::query()->where('gateway_account_id', $account->id)->where('scope', 'payments')->where('status', 'completed')
+                ->where('finished_at', '>', now()->subHours(23))->exists()) {
+                $this->payments($account);
+            }
+        }
+    }
+
+    private function pending(GatewayAccount $account): void
+    {
+        $run = $this->start($account, 'pending');
+        $counts = ['checked' => 0, 'settled' => 0, 'mismatch' => 0, 'errors' => 0];
+        $orders = Order::query()->where('gateway_account_id', $account->id)->whereIn('status', ['pending', 'requires_action'])->whereNotNull('checkout_ref')
+            ->where('created_at', '<=', now()->subMinutes(self::PENDING_CHECKPOINTS[0]))->where('created_at', '>=', now()->subDays(7))
+            ->orderBy('id')->limit(self::LIMIT)->get();
+        foreach ($orders as $order) {
+            $age = (int) $order->created_at->diffInMinutes(now());
+            $due = count(array_filter(self::PENDING_CHECKPOINTS, fn (int $m) => $m <= $age));
+            if (ReconciliationItem::query()->where('order_id', $order->id)->where('kind', 'pending_check')->count() >= $due) {
+                continue;
+            }
+            try {
+                $payment = $this->gateways->get($account->gateway)->fetchPayment($account, (string) $order->checkout_ref);
+                $after = $this->settle->settle($order);
+            } catch (Throwable $e) {
+                report($e);
+                $counts['errors']++;
+
+                continue;
+            }
+            $counts['checked']++;
+            $stuck = $payment->status === 'succeeded' && in_array($after, ['pending', 'requires_action'], true);
+            $counts[$stuck ? 'mismatch' : 'settled'] += $after !== $order->status || $stuck ? 1 : 0;
+            $this->record($run, $order, 'pending_check', $stuck ? 'mismatch' : 'matched', [
+                'local_before' => $order->status, 'local_after' => $after, 'provider_status' => $payment->status,
+                'provider_amount_minor' => $payment->amount->minor, 'provider_currency' => $payment->amount->currency,
+            ], $stuck);
+        }
+        $this->finish($run, $counts);
+    }
+
+    private function payments(GatewayAccount $account): void
+    {
+        $run = $this->start($account, 'payments');
+        $counts = ['checked' => 0, 'mismatch' => 0, 'errors' => 0];
+        $orders = Order::query()->where('gateway_account_id', $account->id)->whereIn('status', ['paid', 'partially_fulfilled', 'fulfilled'])
+            ->whereNotNull('checkout_ref')->where('paid_at', '>=', now()->subDays(self::PAID_WINDOW_DAYS))->orderBy('id')->limit(self::LIMIT * 5)->get();
+        foreach ($orders as $order) {
+            try {
+                $payment = $this->gateways->get($account->gateway)->fetchPayment($account, (string) $order->checkout_ref);
+            } catch (Throwable $e) {
+                report($e);
+                $counts['errors']++;
+
+                continue;
+            }
+            $counts['checked']++;
+            $differs = $payment->status !== 'succeeded' || $payment->amount->currency !== $order->currency || $payment->amount->minor < $order->total_minor;
+            if ($differs && ! ReconciliationItem::query()->where('order_id', $order->id)->where('review_status', 'open')->exists()) {
+                $counts['mismatch']++;
+                $this->record($run, $order, 'payment_check', 'mismatch', [
+                    'local_status' => $order->status, 'provider_status' => $payment->status,
+                    'provider_amount_minor' => $payment->amount->minor, 'provider_currency' => $payment->amount->currency,
+                ], true);
+                Audit::log('commerce.reconciliation.mismatch', $order, ['order' => $order->public_id, 'status' => $payment->status]);
+            }
+        }
+        $this->finish($run, $counts);
+    }
+
+    private function start(GatewayAccount $account, string $scope): ReconciliationRun
+    {
+        return ReconciliationRun::query()->create(['gateway_account_id' => $account->id, 'kind' => 'reference', 'scope' => $scope, 'status' => 'running', 'started_at' => now()]);
+    }
+
+    /** @param array<string, int> $counts */
+    private function finish(ReconciliationRun $run, array $counts): void
+    {
+        $run->forceFill(['status' => 'completed', 'counts' => $counts, 'finished_at' => now()])->save();
+    }
+
+    /** @param array<string, mixed> $details */
+    private function record(ReconciliationRun $run, Order $order, string $kind, string $finding, array $details, bool $review): void
+    {
+        ReconciliationItem::query()->create(['run_id' => $run->id, 'order_id' => $order->id, 'provider_ref' => (string) $order->checkout_ref,
+            'kind' => $kind, 'finding' => $finding, 'details' => $details, 'review_status' => $review ? 'open' : 'none']);
+    }
+}
