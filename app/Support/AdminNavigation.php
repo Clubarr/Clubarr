@@ -19,6 +19,7 @@ final class AdminNavigation
         'member-groups' => 'groups',
         'invitations' => 'invitations',
         'commerce-settings' => 'commerce.settings',
+        'commerce-storefront' => 'commerce.storefront.show',
         'commerce-products' => 'commerce.products',
         'commerce-orders' => 'commerce.orders',
         'commerce-tax' => 'commerce.settings.tax',

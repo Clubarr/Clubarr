@@ -10,6 +10,8 @@ use App\Commerce\Support\Currencies;
 use App\Http\Middleware\RequireRecentAuthentication;
 use App\Services\Audit;
 use App\Services\SiteSettings;
+use App\Support\AdminRole;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +26,7 @@ final class CommerceSettingsController
     {
         return Inertia::render('CommerceSettings', StudioLayout::for($request->user(), 'commerce-settings') + [
             'mode' => $mode->mode(),
+            'storefrontUrl' => AdminRole::can($request->user(), Permission::COMMERCE_VIEW) ? route('filament.admin.studio.commerce.storefront.show', [], false) : null,
             'obligations' => $mode->obligations(),
             'values' => [
                 'commerce_enabled' => $mode->enabled(),
