@@ -87,7 +87,7 @@ final class CheckoutOrders
             $versions = $this->consents->current(lock: true);
             $promotions = app(Promotions::class);
             $promotion = $promotionCode === null ? null : $promotions->evaluate($promotionCode, $price, $quantity, $member, lock: true);
-            $quote = PriceQuote::calculate($price, $quantity, $promotion?->discount ?? Money::of(0, $price->currency), $profile->country, now()->toDateString(), $this->taxRates);
+            $quote = PriceQuote::calculate($price, $quantity, $promotion === null ? Money::of(0, $price->currency) : $promotion->discount, $profile->country, now()->toDateString(), $this->taxRates);
             $snapshot = $price->snapshot();
             if ($promotion !== null) {
                 $snapshot['promotion'] = $promotion->snapshot;
