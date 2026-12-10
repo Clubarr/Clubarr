@@ -10,7 +10,7 @@ import { t } from '../support/i18n.js';
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
     product: Object, priceId: String, subtotal: String, total: String, currency: String, tax: String, taxMode: String, taxKnown: Boolean, taxLabel: String, countries: Array,
-    needsProfile: Boolean, profile: Object, documents: Array, legalReady: Boolean, requestKey: String, canBuy: Boolean,
+    needsProfile: Boolean, profile: Object, documents: Array, legalReady: Boolean, requestKey: String, canBuy: Boolean, purchaseBlockReason: String,
 });
 const page = usePage();
 const accepted = useForm({ accepted: {}, request_key: props.requestKey });
@@ -18,6 +18,7 @@ const allAccepted = computed(() => props.documents.every(d => accepted.accepted[
 
 function toggle(doc, on) { accepted.accepted = { ...accepted.accepted, [doc.document]: on ? doc.hash : undefined }; }
 function pay() {
+    if (!props.canBuy || accepted.processing) return;
     accepted.transform(data => ({ ...data, accepted: Object.fromEntries(Object.entries(data.accepted).filter(([, v]) => v)) }))
         .post(`/store/checkout/${props.priceId}`, { preserveScroll: true });
 }
@@ -27,7 +28,7 @@ function pay() {
     <AppShell :title="t('Checkout')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="mx-head"><div class="mx-head-text"><h1>{{ product.name }}</h1><p v-if="product.description">{{ product.description }}</p></div></header>
         <MxNotice v-if="page.flash?.status" tone="ok" :title="page.flash.status" role="status" />
-        <MxNotice v-if="!canBuy" tone="warn" :title="t('Preview: staff accounts cannot buy. Use a member account to test a purchase.')" />
+        <MxNotice v-if="!canBuy" tone="warn" :title="purchaseBlockReason" />
 
         <div class="co-grid">
             <div class="co-main">
