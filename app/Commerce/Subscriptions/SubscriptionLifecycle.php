@@ -85,8 +85,9 @@ final class SubscriptionLifecycle
             }
             $payment = $remote->lastPayment;
             if ($payment !== null && $payment->paid) {
-                if ($this->verifiedPeriod($locked, $payment)) {
-                    $this->events->periodPaid($locked, $payment->reference, $payment->amount, $payment->periodStart, $payment->periodEnd, $payment->trial);
+                $price = $this->paidPrice($locked, $payment);
+                if ($price !== null) {
+                    $this->events->periodPaid($locked, $payment->reference, $payment->amount, $payment->periodStart, $payment->periodEnd, $payment->trial, $price);
                 } else {
                     Audit::log('commerce.subscription.payment_mismatch', $locked, ['subscription' => $locked->public_id, 'amount_minor' => $payment->amount->minor, 'currency' => $payment->amount->currency]);
                 }
@@ -95,22 +96,48 @@ final class SubscriptionLifecycle
     }
 
     /**
-     * Same rule as SettleCheckout: the provider must have charged at least what Clubarr asked for (the order
-     * total, in its currency). A trial counts only for a price with trial days, at zero, inside the trial window.
+     * The price a verified paid period was for, or null (fail-closed; F5-7 contract revision 2). Without a
+     * change due: the current terms (the order total, or the last applied change's quote) in their currency,
+     * at least that amount, as SettleCheckout. A trial counts only for a price with trial days, at zero,
+     * inside the trial window. With a scheduled change due at this period: exactly the quote applies the
+     * change; exactly the old terms keep the old price and fail the change for review; anything else is null.
      */
-    private function verifiedPeriod(Subscription $subscription, SubscriptionPayment $payment): bool
+    private function paidPrice(Subscription $subscription, SubscriptionPayment $payment): ?Price
     {
-        $order = $subscription->order()->firstOrFail(['id', 'currency', 'total_minor', 'snapshot']);
-        if ($payment->amount->currency !== $order->currency || ! $payment->periodEnd->greaterThan($payment->periodStart)) {
-            return false;
+        $current = Price::query()->find($subscription->price_id);
+        if ($current === null || ! $payment->periodEnd->greaterThan($payment->periodStart)) {
+            return null;
         }
+        $order = $subscription->order()->firstOrFail(['id', 'currency', 'total_minor', 'snapshot']);
         if ($payment->trial) {
             $days = (int) ($order->snapshot['price']['trial_days'] ?? 0);
 
-            return $days > 0 && $payment->amount->minor === 0 && $payment->periodEnd->lessThanOrEqualTo($payment->periodStart->copy()->addDays($days)->addHour());
+            return $payment->amount->currency === $order->currency && $days > 0 && $payment->amount->minor === 0
+                && $payment->periodEnd->lessThanOrEqualTo($payment->periodStart->copy()->addDays($days)->addHour()) ? $current : null;
+        }
+        $applied = SubscriptionChange::query()->where('subscription_id', $subscription->id)->where('status', 'applied')->latest('id')->first();
+        [$currency, $minimum] = $applied !== null ? [$applied->quote['currency'], $applied->quote['amount_minor']] : [$order->currency, (int) $order->total_minor];
+
+        $change = SubscriptionChange::query()->where('subscription_id', $subscription->id)->where('status', 'scheduled')->lockForUpdate()->first();
+        if ($change !== null && $change->effective_at !== null && $payment->periodStart->greaterThanOrEqualTo($change->effective_at->copy()->subHour())) {
+            $quote = $change->quote;
+            if ($payment->amount->currency === $quote['currency'] && $payment->amount->minor === $quote['amount_minor']) {
+                $target = Price::query()->findOrFail($change->to_price_id);
+                $change->forceFill(['status' => 'applied', 'active_slot' => null])->save();
+                $subscription->forceFill(['price_id' => $target->id, 'scheduled_price_id' => null, 'scheduled_at' => null])->save();
+                $this->events->changeApplied($subscription, $change, $payment->periodStart);
+
+                return $target;
+            }
+            $old = $payment->amount->currency === $currency && $payment->amount->minor === $minimum;
+            $change->forceFill(['status' => 'failed', 'active_slot' => null, 'failure_reason' => $old ? 'renewal_at_old_terms' : 'provider_terms_mismatch'])->save();
+            $subscription->forceFill(['scheduled_price_id' => null, 'scheduled_at' => null])->save();
+            PlanChangeReview::open($change, $subscription, (string) $change->failure_reason);
+
+            return $old ? $current : null;
         }
 
-        return $payment->amount->minor >= (int) $order->total_minor;
+        return $payment->amount->currency === $currency && $payment->amount->minor >= $minimum ? $current : null;
     }
 
     /** Asks the provider to cancel (at period end by default), then applies the confirmed state. */

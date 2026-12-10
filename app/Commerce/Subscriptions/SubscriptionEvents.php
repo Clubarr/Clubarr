@@ -2,6 +2,7 @@
 
 namespace App\Commerce\Subscriptions;
 
+use App\Commerce\Catalogue\Price;
 use App\Commerce\Support\Money;
 use App\Commerce\Support\Outbox;
 use Carbon\CarbonInterface;
@@ -19,10 +20,21 @@ final class SubscriptionEvents
 
     public const STATUS_CHANGED = 'commerce.subscription_status_changed';
 
+    /** F5-7: informational; never grants anything (grants follow PERIOD_PAID.price). */
+    public const CHANGE_SCHEDULED = 'commerce.subscription_change_scheduled';
+
+    public const CHANGE_CANCELED = 'commerce.subscription_change_canceled';
+
+    public const CHANGE_APPLIED = 'commerce.subscription_change_applied';
+
     public function __construct(private readonly Outbox $outbox) {}
 
-    /** Call inside the transaction that records the verified payment. False when this period was already published. */
-    public function periodPaid(Subscription $subscription, string $paymentRef, Money $amount, CarbonInterface $start, CarbonInterface $end, bool $trial): bool
+    /**
+     * Call inside the transaction that records the verified payment. $price is the price the verified payment
+     * was for (F5-7 contract revision 2); a consumer that finds no price grants nothing. False when this
+     * period was already published.
+     */
+    public function periodPaid(Subscription $subscription, string $paymentRef, Money $amount, CarbonInterface $start, CarbonInterface $end, bool $trial, Price $price): bool
     {
         $currency = $subscription->price()->value('currency');
         if ($paymentRef === '' || ! $end->greaterThan($start) || $amount->currency !== $currency || ($amount->minor === 0 && ! $trial)) {
@@ -31,7 +43,28 @@ final class SubscriptionEvents
 
         return $this->outbox->add(self::PERIOD_PAID, self::PERIOD_PAID.':'.$subscription->public_id.':'.$start->getTimestamp(), [
             'subscription' => $subscription->public_id, 'payment_ref' => $paymentRef, 'amount_minor' => $amount->minor, 'currency' => $amount->currency,
-            'period_start' => $start->toIso8601String(), 'period_end' => $end->toIso8601String(), 'trial' => $trial,
+            'period_start' => $start->toIso8601String(), 'period_end' => $end->toIso8601String(), 'trial' => $trial, 'price' => $price->public_id,
+        ]);
+    }
+
+    public function changeScheduled(Subscription $subscription, SubscriptionChange $change): bool
+    {
+        return $this->outbox->add(self::CHANGE_SCHEDULED, self::CHANGE_SCHEDULED.':'.$change->public_id, [
+            'subscription' => $subscription->public_id, 'change' => $change->public_id,
+            'from_price' => Price::query()->whereKey($change->from_price_id)->value('public_id'), 'to_price' => $change->quote['price'],
+            'effective_at' => $change->effective_at?->toIso8601String(), 'quote' => $change->quote,
+        ]);
+    }
+
+    public function changeCanceled(Subscription $subscription, SubscriptionChange $change): bool
+    {
+        return $this->outbox->add(self::CHANGE_CANCELED, self::CHANGE_CANCELED.':'.$change->public_id, ['subscription' => $subscription->public_id, 'change' => $change->public_id]);
+    }
+
+    public function changeApplied(Subscription $subscription, SubscriptionChange $change, CarbonInterface $periodStart): bool
+    {
+        return $this->outbox->add(self::CHANGE_APPLIED, self::CHANGE_APPLIED.':'.$change->public_id, [
+            'subscription' => $subscription->public_id, 'change' => $change->public_id, 'price' => $change->quote['price'], 'period_start' => $periodStart->toIso8601String(),
         ]);
     }
 

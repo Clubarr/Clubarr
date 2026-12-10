@@ -80,12 +80,12 @@ class SubscriptionSchemaTest extends TestCase
         $sub = $this->subscription(['status' => 'active']);
         $start = now()->startOfDay();
         $events = app(SubscriptionEvents::class);
-        $this->assertTrue($events->periodPaid($sub, 'in_123', Money::of(4_900, 'DKK'), $start, $start->copy()->addMonth(), trial: false));
-        $this->assertFalse($events->periodPaid($sub, 'in_123', Money::of(4_900, 'DKK'), $start, $start->copy()->addMonth(), trial: false), 'idempotent');
+        $this->assertTrue($events->periodPaid($sub, 'in_123', Money::of(4_900, 'DKK'), $start, $start->copy()->addMonth(), trial: false, price: $sub->price));
+        $this->assertFalse($events->periodPaid($sub, 'in_123', Money::of(4_900, 'DKK'), $start, $start->copy()->addMonth(), trial: false, price: $sub->price), 'idempotent');
 
         $item = OutboxItem::query()->where('kind', SubscriptionEvents::PERIOD_PAID)->firstOrFail();
         $this->assertSame(['subscription' => $sub->public_id, 'payment_ref' => 'in_123', 'amount_minor' => 4_900, 'currency' => 'DKK',
-            'period_start' => $start->toIso8601String(), 'period_end' => $start->copy()->addMonth()->toIso8601String(), 'trial' => false], $item->payload);
+            'period_start' => $start->toIso8601String(), 'period_end' => $start->copy()->addMonth()->toIso8601String(), 'trial' => false, 'price' => $sub->price->public_id], $item->payload);
     }
 
     public function test_status_events_are_versioned_so_a_return_to_an_earlier_status_is_published(): void
@@ -109,6 +109,6 @@ class SubscriptionSchemaTest extends TestCase
     {
         $sub = $this->subscription(['status' => 'active']);
         $this->expectException(InvalidArgumentException::class);
-        app(SubscriptionEvents::class)->periodPaid($sub, 'in_1', Money::of(4_900, 'EUR'), now(), now()->addMonth(), trial: false);
+        app(SubscriptionEvents::class)->periodPaid($sub, 'in_1', Money::of(4_900, 'EUR'), now(), now()->addMonth(), trial: false, price: $sub->price);
     }
 }
