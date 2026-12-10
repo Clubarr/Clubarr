@@ -21,6 +21,9 @@ use InvalidArgumentException;
  */
 final class StartCheckout
 {
+    /** Gateways the checkout and delivery accept today (CheckoutOrders, F2): FakeGateway only until they support Stripe. */
+    public const CHECKOUT_GATEWAYS = ['fake'];
+
     /** Capacity stays reserved a little longer than the order, so a late provider confirmation still finds it. */
     private const RESERVATION_MARGIN_MINUTES = 15;
 
@@ -34,7 +37,7 @@ final class StartCheckout
     /** The account a new checkout uses: enabled, available on this installation, accepting the shop currency. */
     public function account(string $currency): ?GatewayAccount
     {
-        return GatewayAccount::query()->where('enabled', true)->whereIn('gateway', $this->gateways->available())
+        return GatewayAccount::query()->where('enabled', true)->whereIn('gateway', array_intersect($this->gateways->available(), self::CHECKOUT_GATEWAYS))
             ->whereHas('currencies', fn ($q) => $q->where('currency', $currency)->where('one_time', true))->orderBy('id')->first();
     }
 
