@@ -19,7 +19,7 @@ use InvalidArgumentException;
  *
  * @property int $id
  * @property string $public_id
- * @property int $user_id
+ * @property ?int $user_id null once the member's account was deleted (history is kept, R8)
  * @property int $order_id
  * @property int $price_id
  * @property ?int $product_line_id
