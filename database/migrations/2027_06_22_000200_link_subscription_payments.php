@@ -15,14 +15,14 @@ return new class extends Migration
             $table->unsignedBigInteger('period_end_epoch')->nullable();
         });
         Schema::table('commerce_subscriptions', function (Blueprint $table) {
-            $table->foreign('last_payment_id', 'commerce_subs_last_payment_fk')->references('id')->on('commerce_payments')->restrictOnDelete();
+            $table->foreign('last_payment_id')->references('id')->on('commerce_payments')->restrictOnDelete();
         });
     }
 
     public function down(): void
     {
         Schema::table('commerce_subscriptions', function (Blueprint $table) {
-            $table->dropForeign('commerce_subs_last_payment_fk');
+            $table->dropForeign(['last_payment_id']);
         });
         Schema::table('commerce_payments', function (Blueprint $table) {
             $table->dropConstrainedForeignId('subscription_id');
