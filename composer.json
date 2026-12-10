@@ -16,7 +16,7 @@
         "php": "^8.3",
         "bacon/bacon-qr-code": "^3.1",
         "inertiajs/inertia-laravel": "^3.0",
-        "laravel/framework": "^13.17",
+        "laravel/framework": "^13.46",
         "laravel/tinker": "^3.0",
         "pragmarx/google2fa": "^9.1",
         "pragmarx/google2fa-qrcode": "^4.0"
@@ -92,6 +92,18 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-8qx3-n5y5-vvnd": {
+                    "apply": "all",
+                    "reason": "Packagist range error (composer/packagist#2042): GHSA-78fx-h6xr-vch4 is fixed in 12.1.1; laravel/framework is required at ^13.46. Owner-approved 2026-12-10, expires 2027-01-31 (.github/scripts/audit-exception-guard.php)."
+                },
+                "PKSA-4hy6-m98j-dz9f": {
+                    "apply": "all",
+                    "reason": "Packagist range error (composer/packagist#2042): GHSA-5wcm-3v2w-8362 is fixed in 13.27.0; laravel/framework is required at ^13.46. Owner-approved 2026-12-10, expires 2027-01-31 (.github/scripts/audit-exception-guard.php)."
+                }
+            }
         }
     },
     "minimum-stability": "stable",
