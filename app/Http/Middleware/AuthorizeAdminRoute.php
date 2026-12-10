@@ -47,6 +47,7 @@ final class AuthorizeAdminRoute
         'commerce.reports.export' => Permission::COMMERCE_EXPORT,
         'commerce.documents.show' => Permission::COMMERCE_VIEW,
         'commerce.documents.pdf' => Permission::COMMERCE_VIEW,
+        'commerce.documents.credit-note' => Permission::COMMERCE_VIEW,
         'commerce.documents.legal-hold' => Permission::COMMERCE_LEGAL_HOLD,
         'commerce.subscriptions' => Permission::COMMERCE_VIEW,
         'commerce.subscriptions.show' => Permission::COMMERCE_VIEW,
