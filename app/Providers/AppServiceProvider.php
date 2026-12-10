@@ -10,6 +10,7 @@ use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
 use App\Commerce\Invitations\GiftClaimMailer;
 use App\Commerce\Orders\Order;
+use App\Commerce\Subscriptions\RenewalReminders;
 use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Commerce\Support\Outbox;
@@ -107,6 +108,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // F8 gift claim mail, durable and retried (GiftClaimMailer).
+        app(Outbox::class)->handle(RenewalReminders::KIND,
+            fn (array $payload) => app(RenewalReminders::class)->deliver((int) $payload['subscription'], (int) $payload['period_end']));
         app(Outbox::class)->handle('commerce.gift_claim_mail', fn (array $payload) => app(GiftClaimMailer::class)->deliver((int) $payload['invitation']));
         app(Outbox::class)->handle('commerce.fulfil', fn (array $payload) => app(FulfilmentDispatcher::class)->run((string) $payload['order']));
 

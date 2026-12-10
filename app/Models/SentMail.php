@@ -47,6 +47,7 @@ class SentMail extends Model
             'ResetPassword' => __('Password link'),
             'NewSignIn' => __('New sign-in'),
             'AccessEndingSoon', 'AccessEnded' => __('Access'),
+            'RenewalReminder' => __('Billing'),
             'MemberNote', 'MemberMessage', 'PlainNote' => __('Message'),
             'WeeklyNew' => __('New this week'),
             default => $this->kind,

@@ -15,6 +15,7 @@ use LogicException;
  * @property int $sort
  * @property string $change_policy
  * @property ?Carbon $archived_at
+ * @property ?int $renewal_reminder_days R5: null = default (7 for yearly plans, off otherwise), 0 = off
  */
 final class ProductLine extends Model
 {
@@ -24,7 +25,7 @@ final class ProductLine extends Model
 
     protected function casts(): array
     {
-        return ['sort' => 'integer', 'archived_at' => 'datetime'];
+        return ['sort' => 'integer', 'archived_at' => 'datetime', 'renewal_reminder_days' => 'integer'];
     }
 
     protected static function booted(): void
