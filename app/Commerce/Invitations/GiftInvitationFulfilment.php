@@ -3,7 +3,9 @@
 namespace App\Commerce\Invitations;
 
 use App\Commerce\Orders\OrderItem;
-use App\Services\InvitationMaker;
+use App\Notifications\GiftClaimLink;
+use App\Services\SiteMail;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Delivers a gift invitation: bound to the recipient's email hash and mailed only to the recipient; the
@@ -11,7 +13,7 @@ use App\Services\InvitationMaker;
  */
 final class GiftInvitationFulfilment
 {
-    public function __construct(private readonly PaidInvitations $invitations, private readonly InvitationMaker $maker) {}
+    public function __construct(private readonly PaidInvitations $invitations, private readonly GiftClaims $claims) {}
 
     public function kind(): string
     {
@@ -28,7 +30,14 @@ final class GiftInvitationFulfilment
     {
         [$invitation, $code] = $this->invitations->issue($item, 'gift');
         if ($code !== null) {
-            $this->maker->send($invitation, $code, trim((string) $item->recipient_email), null, $item->order->buyer);
+            // The recipient gets a claim link (O6), never the invitation code; only its hash is stored.
+            $token = $this->claims->issueToken($invitation);
+            try {
+                app(SiteMail::class)->apply();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+            Notification::route('mail', trim((string) $item->recipient_email))->notify(new GiftClaimLink($token, $invitation));
         }
     }
 }

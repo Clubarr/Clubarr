@@ -1,6 +1,8 @@
 <?php
 
+use App\Commerce\Invitations\GiftClaims;
 use App\Http\Controllers\ClaimAccountController;
+use App\Http\Controllers\GiftClaimController;
 use App\Http\Controllers\JoinController;
 use App\Http\Controllers\MediaImageController;
 use App\Http\Controllers\PasswordResetController;
@@ -35,6 +37,14 @@ Route::middleware(['auth.session', ApplySiteLocale::class, HandleInertiaRequests
 
         return response($logo['body'], 200, ['Content-Type' => $logo['type'], 'Cache-Control' => 'public, max-age=604800', 'X-Content-Type-Options' => 'nosniff']);
     })->name('logo');
+    Route::prefix('claim/{token}')->where(['token' => GiftClaims::TOKEN_PATTERN])->name('gift-claim')->group(function () {
+        Route::get('/', [GiftClaimController::class, 'show'])->middleware('throttle:30,1,gift-claim')->name('');
+        Route::post('/', [GiftClaimController::class, 'claim'])->middleware(['auth', 'throttle:10,1,gift-claim-go'])->name('.go');
+        Route::post('/register', [GiftClaimController::class, 'register'])->middleware(['guest', 'throttle:5,1,gift-claim-register'])->name('.register');
+        Route::post('/resend', [GiftClaimController::class, 'resend'])->middleware(['auth', 'throttle:3,10,gift-claim-resend'])->name('.resend');
+        Route::get('/verify/{user}/{hash}', [GiftClaimController::class, 'verify'])->whereNumber('user')->where('hash', '[a-f0-9]{40}')
+            ->middleware(['signed', 'throttle:10,1,gift-claim-verify'])->name('.verify');
+    });
     Route::post('/join/find', [JoinController::class, 'find'])->middleware('throttle:20,1,join-find')->name('join.find');
     Route::prefix('join')->where(['code' => '[A-Za-z0-9\-]{1,80}'])->group(function () {
         Route::get('/{code?}', [JoinController::class, 'show'])->middleware('throttle:20,1,join-lookup')->name('join');

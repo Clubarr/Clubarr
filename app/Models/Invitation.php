@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Commerce\Orders\OrderItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -231,5 +232,15 @@ class Invitation extends Model
         $ids = is_string($raw) ? json_decode($raw, true) : $raw;
 
         return is_array($ids) && $ids !== [] ? array_values(array_map('strval', $ids)) : null;
+    }
+
+    /**
+     * The order item a paid or gift invitation was bought with.
+     *
+     * @return BelongsTo<OrderItem, $this>
+     */
+    public function orderItem(): BelongsTo
+    {
+        return $this->belongsTo(OrderItem::class);
     }
 }
