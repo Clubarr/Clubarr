@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Commerce\Orders\DeletionHold;
 use App\Enums\AccountStatus;
 use App\MediaServers\Contracts\ChangesLibraries;
 use App\MediaServers\Contracts\CreatesUsers;
@@ -162,6 +163,9 @@ class AccessManager
     /** Lets the member watch again on every server. Returns the servers that failed. */
     public function enableAll(User $user): array
     {
+        if (app(DeletionHold::class)->pending($user)) {
+            return [__('Account deletion needs a Commerce review because financial obligations or protected records remain.')];
+        }
         $failed = [];
         foreach ($user->serverAccounts()->with('mediaServer')->where('status', AccountStatus::Disabled)->get() as $account) {
             try {
@@ -198,6 +202,9 @@ class AccessManager
     /** Lets the member watch on one server again. Throws when the server refuses. */
     public function enableOne(ServerAccount $account): void
     {
+        if (app(DeletionHold::class)->pending($account->user)) {
+            throw new MediaServerException(__('Account deletion needs a Commerce review because financial obligations or protected records remain.'));
+        }
         if ($account->status !== AccountStatus::Disabled) {
             return;
         }
@@ -232,6 +239,9 @@ class AccessManager
     public function restoreFromWaitingList(ServerAccount $account): void
     {
         $member = $account->user;
+        if (app(DeletionHold::class)->pending($member)) {
+            throw new MediaServerException(__('Account deletion needs a Commerce review because financial obligations or protected records remain.'));
+        }
         if ($account->status !== AccountStatus::Disabled || $account->remote_id === null || ! $account->mediaServer->is_enabled
             || $member->hasAccessExpired() || ($member->disabled_at !== null && $member->inactive_paused_at === null)
             || ($account->inactive_paused_at === null && $member->inactive_paused_at === null)) {

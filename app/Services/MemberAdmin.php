@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Commerce\Orders\DeletionHold;
 use App\Commerce\Orders\FinancialDeletion;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What an admin does to a member, for one or many at once: pause, let back
@@ -28,7 +30,19 @@ class MemberAdmin
     /** @return list<string> */
     public function enable(User $user): array
     {
-        $user->forceFill(['disabled_at' => null, 'inactive_paused_at' => null, 'inactive_warned_at' => null])->save();
+        $enabled = DB::transaction(function () use ($user): bool {
+            $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            if (app(DeletionHold::class)->pending($locked)) {
+                return false;
+            }
+            $locked->forceFill(['disabled_at' => null, 'inactive_paused_at' => null, 'inactive_warned_at' => null])->save();
+
+            return true;
+        }, 3);
+        if (! $enabled) {
+            return [__('Account deletion needs a Commerce review because financial obligations or protected records remain.')];
+        }
+        $user->refresh();
         Audit::log('member.enabled', $user);
         $failed = $user->hasAccessExpired() ? [] : $this->access->enableAll($user);
         $this->discord->sync($user);

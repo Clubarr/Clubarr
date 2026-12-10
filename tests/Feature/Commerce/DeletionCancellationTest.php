@@ -14,11 +14,18 @@ use App\Commerce\Subscriptions\DeletionCancellations;
 use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Commerce\Support\OutboxItem;
+use App\Enums\AccountStatus;
+use App\Enums\ServerType;
+use App\MediaServers\MediaServerException;
+use App\Models\MediaServer;
 use App\Models\User;
+use App\Services\AccessManager;
+use App\Services\MemberAdmin;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -190,6 +197,55 @@ class DeletionCancellationTest extends TestCase
 
         $this->assertDatabaseMissing('sessions', ['id' => 'deletion-hold-session']);
         $this->assertNotSame('old-token', $this->member->fresh()->getRememberToken());
+    }
+
+    public function test_admin_cannot_enable_a_member_with_a_pending_deletion(): void
+    {
+        $this->subscription();
+        app(DeletionHold::class)->request($this->member);
+
+        $this->assertNotEmpty(app(MemberAdmin::class)->enable($this->member));
+        $this->assertNotNull($this->member->fresh()->disabled_at);
+    }
+
+    public function test_pending_deletion_blocks_media_enable_even_with_a_stale_member(): void
+    {
+        $this->subscription();
+        $server = MediaServer::query()->create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'test']);
+        $account = $this->member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => 'member', 'remote_username' => 'member', 'status' => AccountStatus::Disabled]);
+        app(DeletionHold::class)->request($this->member);
+        Http::fake();
+
+        $this->assertNotEmpty(app(AccessManager::class)->enableAll($this->member));
+        $this->assertSame(AccountStatus::Disabled, $account->fresh()->status);
+        Http::assertNothingSent();
+
+        $this->expectException(MediaServerException::class);
+        try {
+            app(AccessManager::class)->enableOne($account);
+        } finally {
+            $this->assertSame(AccountStatus::Disabled, $account->fresh()->status);
+            Http::assertNothingSent();
+        }
+    }
+
+    public function test_pending_deletion_blocks_waitlist_restore(): void
+    {
+        $this->subscription();
+        $server = MediaServer::query()->create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'test', 'is_enabled' => true]);
+        $this->member->forceFill(['disabled_at' => now(), 'inactive_paused_at' => now()])->save();
+        $account = $this->member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => 'member', 'remote_username' => 'member', 'status' => AccountStatus::Disabled, 'inactive_paused_at' => now()]);
+        app(DeletionHold::class)->request($this->member);
+        Http::fake();
+
+        $this->expectException(MediaServerException::class);
+        try {
+            app(AccessManager::class)->restoreFromWaitingList($account);
+        } finally {
+            $this->assertNotNull($this->member->fresh()->disabled_at);
+            $this->assertSame(AccountStatus::Disabled, $account->fresh()->status);
+            Http::assertNothingSent();
+        }
     }
 
     public function test_finished_subscriptions_need_nothing(): void
