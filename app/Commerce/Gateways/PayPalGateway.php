@@ -8,13 +8,18 @@ use App\Commerce\Gateways\Data\CheckoutStart;
 use App\Commerce\Gateways\Data\ConnectionResult;
 use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\Data\RefundSnapshot;
+use App\Commerce\Gateways\Data\SubscriptionPayment;
+use App\Commerce\Gateways\Data\SubscriptionRequest;
+use App\Commerce\Gateways\Data\SubscriptionSnapshot;
 use App\Commerce\Gateways\Data\VerifiedEvent;
 use App\Commerce\Support\Currencies;
 use App\Commerce\Support\Money;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -23,7 +28,7 @@ use RuntimeException;
  * Sandbox host only, so no real money moves. Orders v2 with intent CAPTURE: the buyer approves at PayPal,
  * then the server captures (idempotent PayPal-Request-Id). Webhooks are verified by PayPal's postback.
  */
-final class PayPalGateway implements Gateway
+final class PayPalGateway implements Gateway, SubscriptionGateway
 {
     private const API = 'https://api-m.sandbox.paypal.com';
 
@@ -37,7 +42,7 @@ final class PayPalGateway implements Gateway
 
     public function capabilities(): Capabilities
     {
-        return new Capabilities(oneTime: true, subscriptions: false, partialRefund: true, customerPortal: false, taxCalculation: false);
+        return new Capabilities(oneTime: true, subscriptions: true, partialRefund: true, customerPortal: false, taxCalculation: false);
     }
 
     public function testConnection(GatewayAccount $account): ConnectionResult
@@ -139,6 +144,90 @@ final class PayPalGateway implements Gateway
 
         return new RefundSnapshot((string) $refund['id'], $refund['status'] === 'COMPLETED' ? 'succeeded' : strtolower((string) $refund['status']),
             Money::fromDecimal((string) $refund['amount']['value'], (string) $refund['amount']['currency_code']));
+    }
+
+    public function createSubscription(GatewayAccount $account, SubscriptionRequest $request): CheckoutStart
+    {
+        $plan = $this->planFor($account, $request);
+        $sub = $this->json($this->api($account)->withHeaders(['PayPal-Request-Id' => $request->idempotencyKey])->post('/v1/billing/subscriptions', [
+            'plan_id' => $plan, 'custom_id' => $request->orderReference,
+            'application_context' => ['return_url' => $request->returnUrl, 'cancel_url' => $request->cancelUrl, 'user_action' => 'SUBSCRIBE_NOW', 'shipping_preference' => 'NO_SHIPPING'],
+        ]), 'create the PayPal subscription');
+        $approve = null;
+        foreach ((array) ($sub['links'] ?? []) as $link) {
+            if (is_array($link) && ($link['rel'] ?? '') === 'approve') {
+                $approve = $link['href'] ?? null;
+            }
+        }
+        if (! is_string($approve) || ! str_starts_with($approve, 'https://www.sandbox.paypal.com/')) {
+            throw new RuntimeException('PayPal returned no sandbox approval link.');
+        }
+
+        return new CheckoutStart($approve, (string) $sub['id']);
+    }
+
+    /**
+     * PayPal has no "cancel at period end": a cancellation stops future billing at once. The period already
+     * paid for is reported as active with cancel at period end until it ends, so paid access is never cut.
+     */
+    public function fetchSubscription(GatewayAccount $account, string $providerRef): SubscriptionSnapshot
+    {
+        $sub = $this->json($this->api($account)->get('/v1/billing/subscriptions/'.rawurlencode($providerRef)), 'read the PayPal subscription');
+        $billing = $sub['billing_info'] ?? [];
+        $last = $billing['last_payment'] ?? null;
+        $start = isset($last['time']) ? Carbon::parse($last['time']) : null;
+        $end = isset($billing['next_billing_time']) ? Carbon::parse($billing['next_billing_time']) : null;
+        $owing = (float) ($billing['outstanding_balance']['value'] ?? 0) > 0 || (int) ($billing['failed_payments_count'] ?? 0) > 0;
+        $paidPeriodRunning = $end !== null && $end->isFuture();
+        [$status, $cancelAtEnd] = match ((string) ($sub['status'] ?? '')) {
+            'ACTIVE' => [$owing ? 'past_due' : 'active', false],
+            'SUSPENDED' => ['suspended', false],
+            'EXPIRED' => ['expired', false],
+            'CANCELLED' => $paidPeriodRunning ? ['active', true] : ['canceled', false],
+            default => ['pending', false],
+        };
+        $payment = $last !== null && $start !== null && $end !== null && $end->greaterThan($start)
+            ? new SubscriptionPayment($providerRef.':'.$start->getTimestamp(), Money::fromDecimal((string) $last['amount']['value'], (string) $last['amount']['currency_code']), $start, $end, true, false)
+            : null;
+
+        return new SubscriptionSnapshot($providerRef, $status, $start, $end, $cancelAtEnd, null, $sub['custom_id'] ?? null, 'sandbox', $payment);
+    }
+
+    public function cancelSubscription(GatewayAccount $account, string $providerRef, bool $atPeriodEnd): SubscriptionSnapshot
+    {
+        $response = $this->api($account)->post('/v1/billing/subscriptions/'.rawurlencode($providerRef).'/cancel', ['reason' => 'Canceled by the member']);
+        if (! $response->successful()) {
+            throw new RuntimeException("PayPal could not cancel the subscription (HTTP {$response->status()}).");
+        }
+
+        return $this->fetchSubscription($account, $providerRef);
+    }
+
+    /** One PayPal product and plan per Clubarr price and account, reused afterwards (commerce_price_gateway_refs). */
+    private function planFor(GatewayAccount $account, SubscriptionRequest $request): string
+    {
+        $existing = $request->priceId === null ? null
+            : DB::table('commerce_price_gateway_refs')->where('price_id', $request->priceId)->where('gateway_account_id', $account->id)->value('provider_price_ref');
+        if (is_string($existing)) {
+            return $existing;
+        }
+        $product = $this->json($this->api($account)->post('/v1/catalogs/products', ['name' => mb_substr($request->description, 0, 127), 'type' => 'SERVICE']), 'create the PayPal product');
+        $regular = ['frequency' => ['interval_unit' => strtoupper($request->interval), 'interval_count' => $request->intervalCount], 'tenure_type' => 'REGULAR', 'total_cycles' => 0,
+            'pricing_scheme' => ['fixed_price' => ['value' => $request->amount->decimal(), 'currency_code' => $request->amount->currency]]];
+        $cycles = $request->trialDays > 0
+            ? [['frequency' => ['interval_unit' => 'DAY', 'interval_count' => $request->trialDays], 'tenure_type' => 'TRIAL', 'sequence' => 1, 'total_cycles' => 1], $regular + ['sequence' => 2]]
+            : [$regular + ['sequence' => 1]];
+        $plan = $this->json($this->api($account)->post('/v1/billing/plans', [
+            'product_id' => $product['id'], 'name' => mb_substr($request->description, 0, 127), 'billing_cycles' => $cycles,
+            // No automatic charge retries: one failure suspends, and Clubarr's recovery decides (revision 4 §5.4).
+            'payment_preferences' => ['auto_bill_outstanding' => false, 'payment_failure_threshold' => 1, 'setup_fee_failure_action' => 'CANCEL'],
+        ]), 'create the PayPal plan');
+        if ($request->priceId !== null) {
+            DB::table('commerce_price_gateway_refs')->insertOrIgnore(['price_id' => $request->priceId, 'gateway_account_id' => $account->id,
+                'provider_product_ref' => $product['id'], 'provider_price_ref' => $plan['id'], 'synced_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        return (string) $plan['id'];
     }
 
     public function documentedCurrencies(): array

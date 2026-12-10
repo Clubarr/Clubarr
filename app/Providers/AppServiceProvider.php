@@ -76,7 +76,11 @@ class AppServiceProvider extends ServiceProvider
         // Subscriptions apply the provider's fresh state (F5); the payload only says which subscription changed.
         $subscriptionFromWebhook = function (WebhookEvent $event): void {
             $object = $event->payload['data']['object'] ?? [];
-            $ref = match ($object['object'] ?? null) {
+            $resource = $event->payload['resource'] ?? [];
+            $type = (string) ($event->payload['event_type'] ?? '');
+            $ref = str_starts_with($type, 'BILLING.SUBSCRIPTION.') ? ($resource['id'] ?? null)                // PayPal
+                : ($type === 'PAYMENT.SALE.COMPLETED' ? ($resource['billing_agreement_id'] ?? null) : null);
+            $ref ??= match ($object['object'] ?? null) {
                 'subscription' => $object['id'] ?? null,
                 'invoice' => $object['subscription'] ?? ($object['parent']['subscription_details']['subscription'] ?? null),
                 'checkout.session' => $object['id'] ?? null,
@@ -91,7 +95,9 @@ class AppServiceProvider extends ServiceProvider
                 app(SubscriptionLifecycle::class)->apply($subscription);
             }
         };
-        foreach (['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed'] as $type) {
+        foreach (['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed',
+            'BILLING.SUBSCRIPTION.ACTIVATED', 'BILLING.SUBSCRIPTION.UPDATED', 'BILLING.SUBSCRIPTION.CANCELLED', 'BILLING.SUBSCRIPTION.SUSPENDED',
+            'BILLING.SUBSCRIPTION.EXPIRED', 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', 'PAYMENT.SALE.COMPLETED'] as $type) {
             app(WebhookHandlers::class)->register($type, $subscriptionFromWebhook);
         }
         foreach (['payment.succeeded', 'payment.failed', 'payment.canceled', 'checkout.session.completed', 'checkout.session.async_payment_succeeded',

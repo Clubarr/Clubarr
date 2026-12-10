@@ -39,6 +39,7 @@ final class SubscriptionLifecycle
         $start = $gateway->createSubscription($account, new SubscriptionRequest(
             $order->public_id, Money::of((int) $order->total_minor, $order->currency), (string) $snapshot['price']['interval'], (int) ($snapshot['price']['interval_count'] ?? 1),
             (int) ($snapshot['price']['trial_days'] ?? 0), (string) ($snapshot['product']['name'] ?? 'Subscription'), $returnUrl, $cancelUrl, 'subscription:'.$order->public_id,
+            Price::query()->where('public_id', $snapshot['price']['public_id'] ?? '')->value('id'),
         ));
         $subscription = DB::transaction(fn (): Subscription => Subscription::query()->lockForUpdate()->where('order_id', $order->id)->first()
             ?? Subscription::query()->create([
