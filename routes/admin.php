@@ -51,6 +51,7 @@ use App\Http\Controllers\CommerceOrderBillingController;
 use App\Http\Controllers\CommerceOrdersController;
 use App\Http\Controllers\CommercePromotionsController;
 use App\Http\Controllers\CommerceReconciliationController;
+use App\Http\Controllers\CommerceReportsController;
 use App\Http\Controllers\CommerceSettingsController;
 use App\Http\Controllers\CommerceStorefrontController;
 use App\Http\Controllers\CommerceSubscriptionsController;
@@ -387,6 +388,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/commerce/promotion-codes/{code}/deactivate', [CommercePromotionsController::class, 'deactivateCode'])->whereNumber('code')->name('studio.commerce.promotions.code-deactivate');
             Route::get('/commerce/orders', [CommerceOrdersController::class, 'index'])->name('studio.commerce.orders');
             Route::get('/commerce/documents', [CommerceDocumentsController::class, 'index'])->name('studio.commerce.documents');
+            Route::get('/commerce/reports', [CommerceReportsController::class, 'index'])->name('studio.commerce.reports');
+            Route::get('/commerce/reports/export', [CommerceReportsController::class, 'export'])->middleware('throttle:10,1')->name('studio.commerce.reports.export');
             Route::get('/commerce/documents/{document}', [CommerceDocumentsController::class, 'show'])->whereUlid('document')->middleware('throttle:60,1')->name('studio.commerce.documents.show');
             Route::post('/commerce/documents/{document}/legal-hold', [CommerceDocumentsController::class, 'legalHold'])->whereUlid('document')->middleware([RequireRecentAuthentication::class, 'throttle:20,1'])->name('studio.commerce.documents.legal-hold');
             Route::get('/commerce/subscriptions', [CommerceSubscriptionsController::class, 'index'])->name('studio.commerce.subscriptions');
