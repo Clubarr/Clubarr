@@ -218,7 +218,7 @@ Site → Look → **Theme**: Foyer (Clubarr's own: graphite, a warm amber
 light, a membership card on the members' page and invitations as a ticket;
 the default for new sites), Streaming (dark, posters, glass cards; the
 default before 0.15, and kept by sites that never chose), Midnight (navy
-cards, like Wizarr) or Classic (light or dark, as before 0.11). Lists in the
+cards) or Classic (light or dark, as before 0.11). Lists in the
 admin are tables in every theme.
 The accent colour, font, logo (PNG, JPEG or WebP, at most 300 KB) and app
 icon are used in every theme; without an accent colour each theme has its

@@ -48,8 +48,8 @@ administrators.**
 
 ## Plex in this beta
 
-Plex's sharing API is not public. Clubarr uses the calls Plex Web (and Wizarr)
-use. If plex.tv changes them, sharing may fail until Clubarr is updated; the
+Plex's sharing API is not public. Clubarr uses the sharing endpoints used by
+Plex Web. If plex.tv changes them, sharing may fail until Clubarr is updated; the
 error is shown and nothing is half-made.
 
 ## Members' numbers without Tracearr
