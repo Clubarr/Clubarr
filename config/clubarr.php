@@ -27,6 +27,9 @@ return [
     'commerce_sandbox_fulfilment' => (bool) env('CLUBARR_COMMERCE_SANDBOX_FULFILMENT', false),
 
     // Optional capacity configuration. Existing limits remain enforced even when this is off.
+    // F8 invitation and gift delivery. Off until the shared fulfilment dispatcher is merged and verified.
+    'commerce_invitation_fulfilment' => (bool) env('CLUBARR_COMMERCE_INVITATION_FULFILMENT', false),
+
     'commerce_capacity' => (bool) env('CLUBARR_COMMERCE_CAPACITY', false),
 
     // Dedicated inbound webhook secrets. Empty or invalid means disabled.

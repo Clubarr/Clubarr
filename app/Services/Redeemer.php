@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Commerce\Invitations\PaidInvitations;
 use App\MediaServers\Data\PlexIdentity;
 use App\MediaServers\Data\RemoteUser;
 use App\Models\Invitation;
@@ -32,6 +33,8 @@ class Redeemer
      */
     public function redeem(Invitation $invitation, ?User $existing, ?array $newAccount, string $username, ?string $serverPassword, ?array $plex, array $linked = []): User
     {
+        // Paid invitations are for their buyer, gifts for their recipient (revision 4 §4.4).
+        PaidInvitations::assertMayRedeem($invitation, $existing, $newAccount);
         $user = $existing ?? new User(['name' => $newAccount['name'], 'email' => $newAccount['email'], 'password' => $newAccount['password']]);
         $result = Cache::lock(Waitlist::SEAT_LOCK, 300)->get(function () use ($invitation, $existing, $user, $username, $serverPassword, $plex, $linked): array {
             $invitation->loadMissing('mediaServers');
@@ -45,6 +48,9 @@ class Redeemer
 
         [$made, $enableGroupAccounts] = $result;
         $this->complete($user, $invitation, $made, $existing === null, $enableGroupAccounts);
+        if (in_array($invitation->source, ['paid', 'gift'], true)) {
+            Invitation::query()->whereKey($invitation->id)->whereNull('claimed_by')->update(['claimed_by' => $user->id, 'claimed_at' => now()]);
+        }
 
         return $user;
     }
