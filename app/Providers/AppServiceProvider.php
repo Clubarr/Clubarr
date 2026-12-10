@@ -11,6 +11,7 @@ use App\Commerce\Gateways\WebhookHandlers;
 use App\Commerce\Invitations\GiftClaimMailer;
 use App\Commerce\Invoices\Invoices;
 use App\Commerce\Orders\Order;
+use App\Commerce\Payments\SandboxRefunds;
 use App\Commerce\Subscriptions\DeletionCancellations;
 use App\Commerce\Subscriptions\RenewalReminders;
 use App\Commerce\Subscriptions\Subscription;
@@ -116,6 +117,8 @@ class AppServiceProvider extends ServiceProvider
             fn (array $payload) => app(RenewalReminders::class)->deliver((int) $payload['subscription'], (int) $payload['period_end']));
         app(Outbox::class)->handle(DeletionCancellations::KIND,
             fn (array $payload) => app(DeletionCancellations::class)->handle((int) $payload['subscription']));
+        app(Outbox::class)->handle(SandboxRefunds::NOTE_KIND,
+            fn (array $payload) => app(SandboxRefunds::class)->issueCreditNote((int) $payload['refund']));
         app(Outbox::class)->handle(Invoices::ORDER_KIND, function (array $payload): void {
             app(Invoices::class)->issueReceipt(Order::query()->where('public_id', $payload['order'])->firstOrFail());
         });

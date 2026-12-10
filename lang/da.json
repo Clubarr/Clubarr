@@ -3044,5 +3044,9 @@
     "Credits receipt": "Krediterer kvittering",
     "Total credited": "Krediteret i alt",
     "This credit note reduces the amount on the receipt above.": "Denne kreditnota nedsætter beløbet på ovenstående kvittering.",
-    "Download my billing data": "Hent mine faktureringsdata"
+    "Download my billing data": "Hent mine faktureringsdata",
+    "Code :code applied.": "Koden :code er brugt.",
+    "Discount (:code)": "Rabat (:code)",
+    "Discount code": "Rabatkode",
+    "This code is not valid.": "Koden er ikke gyldig."
 }

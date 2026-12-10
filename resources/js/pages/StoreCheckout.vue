@@ -1,6 +1,6 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import BillingProfileForm from '../components/member/BillingProfileForm.vue';
@@ -11,9 +11,31 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
     product: Object, priceId: String, subtotal: String, total: String, currency: String, tax: String, taxMode: String, taxKnown: Boolean, taxLabel: String, countries: Array,
     needsProfile: Boolean, profile: Object, documents: Array, legalReady: Boolean, requestKey: String, canBuy: Boolean, purchaseBlockReason: String,
+    promotionsAvailable: { type: Boolean, default: false },
 });
 const page = usePage();
-const accepted = useForm({ accepted: {}, request_key: props.requestKey });
+const accepted = useForm({ accepted: {}, request_key: props.requestKey, promotion_code: '' });
+// Promotion code: a server preview (nothing reserved); the code is applied for real when the order is created.
+const promo = ref({ code: '', applied: null, error: '', busy: false });
+async function applyCode() {
+    promo.value.error = '';
+    promo.value.busy = true;
+    try {
+        const response = await fetch(`/store/checkout/${props.priceId}/promotion`, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': page.props.csrfToken },
+            body: JSON.stringify({ code: promo.value.code }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) { promo.value.applied = null; promo.value.error = result.message ?? t('This code is not valid.'); return; }
+        promo.value.applied = result;
+        accepted.promotion_code = result.code;
+    } finally {
+        promo.value.busy = false;
+    }
+}
+function removeCode() { promo.value = { code: '', applied: null, error: '', busy: false }; accepted.promotion_code = ''; }
+const shownTotal = computed(() => promo.value.applied?.total ?? props.total);
 const allAccepted = computed(() => props.documents.every(d => accepted.accepted[d.document]));
 
 function toggle(doc, on) { accepted.accepted = { ...accepted.accepted, [doc.document]: on ? doc.hash : undefined }; }
@@ -54,14 +76,22 @@ function pay() {
                     <div v-if="product.access_days"><dt>{{ t('Access') }}</dt><dd>{{ t(':n days', { n: product.access_days }) }}</dd></div>
                     <div v-if="tax !== null"><dt>{{ t('Price') }}</dt><dd>{{ subtotal }} {{ currency }}</dd></div>
                     <div><dt>{{ taxLabel ?? t('Tax') }}</dt><dd>{{ tax !== null ? `${tax} ${currency}` : (taxMode === 'inclusive' ? t('Included in the price') : (taxMode === 'none' ? t('None') : t('Calculated from your billing country'))) }}</dd></div>
-                    <div><dt>{{ t('Total') }}</dt><dd><strong>{{ total }} {{ currency }}</strong></dd></div>
+                    <div v-if="promo.applied"><dt>{{ t('Discount (:code)', { code: promo.applied.code }) }}</dt><dd>−{{ promo.applied.discount }} {{ currency }}</dd></div>
+                    <div><dt>{{ t('Total') }}</dt><dd><strong>{{ shownTotal }} {{ currency }}</strong></dd></div>
                 </dl>
+                <form v-if="promotionsAvailable && !promo.applied" class="co-code" @submit.prevent="applyCode">
+                    <label class="mx-field"><span>{{ t('Discount code') }}</span>
+                        <input v-model.trim="promo.code" maxlength="40" autocomplete="off" autocapitalize="characters" :aria-invalid="promo.error ? 'true' : undefined" aria-describedby="co-code-error" /></label>
+                    <button class="mx-btn mx-btn-small" :disabled="promo.busy || promo.code.length < 3">{{ t('Apply') }}</button>
+                </form>
+                <p v-if="promo.applied" class="mx-hint">{{ t('Code :code applied.', { code: promo.applied.code }) }} <button type="button" class="mx-btn mx-btn-small" @click="removeCode">{{ t('Remove') }}</button></p>
+                <p v-if="promo.error || accepted.errors.promotion_code" id="co-code-error" class="mx-error" role="alert">{{ promo.error || accepted.errors.promotion_code }}</p>
                 <p v-if="taxMode === 'exclusive' && !taxKnown && !needsProfile" class="mx-error" role="alert">{{ t('Tax cannot be calculated for your billing country. Contact staff before buying.') }}</p>
             </MxSection>
         <p v-if="accepted.errors.checkout" class="mx-error" role="alert">{{ accepted.errors.checkout }}</p>
         <div class="mx-head-actions">
             <Link class="mx-btn" href="/store">{{ t('Back') }}</Link>
-            <button type="button" class="mx-btn mx-btn-primary" :disabled="!canBuy || needsProfile || !legalReady || !allAccepted || (taxMode === 'exclusive' && !taxKnown) || accepted.processing" @click="pay">{{ t('Pay :amount', { amount: `${total} ${currency}` }) }}</button>
+            <button type="button" class="mx-btn mx-btn-primary" :disabled="!canBuy || needsProfile || !legalReady || !allAccepted || (taxMode === 'exclusive' && !taxKnown) || accepted.processing" @click="pay">{{ t('Pay :amount', { amount: `${shownTotal} ${currency}` }) }}</button>
         </div>
             </aside>
         </div>
@@ -69,6 +99,8 @@ function pay() {
 </template>
 
 <style scoped>
+.co-code { display: flex; align-items: end; gap: .5rem; margin-top: .75rem; }
+.co-code .mx-field { flex: 1; }
 .co-grid { display: grid; gap: 1rem; }
 .co-consent { display: flex; flex-wrap: wrap; align-items: start; column-gap: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
 .co-consent-label, .co-consent-link { display: flex; align-items: center; min-height: 2.75rem; }

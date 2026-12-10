@@ -79,6 +79,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             Route::get('/{product}', [StoreController::class, 'product'])->whereUlid('product')->name('product');
             Route::get('/checkout/{price}', [StoreController::class, 'show'])->whereUlid('price')->name('checkout');
             Route::post('/checkout/{price}', [StoreController::class, 'start'])->whereUlid('price')->middleware('throttle:20,1,store-checkout')->name('start');
+            Route::post('/checkout/{price}/promotion', [StoreController::class, 'promotionPreview'])->whereUlid('price')->name('promotion-preview');
             Route::post('/billing-profile', [StoreController::class, 'billingProfile'])->middleware('throttle:20,1,store-profile')->name('billing-profile');
             Route::get('/orders/{order}/status', [StoreController::class, 'status'])->middleware('throttle:40,1,store-status')->name('status');
             Route::get('/return/{order}', [StoreController::class, 'return'])->middleware('throttle:30,1,store-return')->name('return');
