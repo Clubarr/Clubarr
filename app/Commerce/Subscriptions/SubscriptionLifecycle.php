@@ -10,6 +10,7 @@ use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Gateways\SubscriptionGateway;
 use App\Commerce\Invoices\Invoices;
 use App\Commerce\Orders\Order;
+use App\Commerce\Payments\PaymentLedger;
 use App\Commerce\Support\Money;
 use App\Commerce\Support\Outbox;
 use App\Services\Audit;
@@ -89,6 +90,9 @@ final class SubscriptionLifecycle
             if ($payment !== null && $payment->paid) {
                 $price = $this->paidPrice($locked, $payment);
                 if ($price !== null) {
+                    if ($locked->gatewayAccount->gateway === 'fake' && ! $payment->trial && $payment->amount->minor > 0) {
+                        app(PaymentLedger::class)->recordPeriod($locked, $payment);
+                    }
                     $published = $this->events->periodPaid($locked, $payment->reference, $payment->amount, $payment->periodStart, $payment->periodEnd, $payment->trial, $price);
                     if ($published && ! $payment->trial && $payment->amount->minor > 0) { // F9: one receipt per verified paid period
                         app(Outbox::class)->add(Invoices::PERIOD_KIND, Invoices::PERIOD_KIND.':'.$locked->public_id.':'.$payment->periodStart->getTimestamp(), [
