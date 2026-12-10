@@ -30,6 +30,7 @@ use InvalidArgumentException;
  * @property ?Carbon $current_period_start
  * @property ?Carbon $current_period_end
  * @property bool $cancel_at_period_end
+ * @property int $status_version increases with every status transition (event ordering and dedupe)
  * @property ?Carbon $trial_ends_at
  * @property ?int $scheduled_price_id
  * @property ?Carbon $scheduled_at
@@ -47,11 +48,11 @@ final class Subscription extends Model
     protected $guarded = ['id', 'public_id'];
 
     /** Same defaults as the table, so a new model is complete before it is reloaded. */
-    protected $attributes = ['status' => 'pending', 'cancel_at_period_end' => false];
+    protected $attributes = ['status' => 'pending', 'cancel_at_period_end' => false, 'status_version' => 0];
 
     protected function casts(): array
     {
-        return ['active_slot' => 'integer', 'cancel_at_period_end' => 'boolean', 'current_period_start' => 'datetime', 'current_period_end' => 'datetime',
+        return ['active_slot' => 'integer', 'cancel_at_period_end' => 'boolean', 'status_version' => 'integer', 'current_period_start' => 'datetime', 'current_period_end' => 'datetime',
             'trial_ends_at' => 'datetime', 'scheduled_at' => 'datetime', 'canceled_at' => 'datetime'];
     }
 

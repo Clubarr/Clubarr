@@ -35,14 +35,17 @@ final class SubscriptionEvents
         ]);
     }
 
-    /** False when this status for this period end was already published. */
+    /**
+     * Publishes the subscription's state at its current status_version. The caller increases status_version
+     * in the same transaction as every real transition, so active → past_due → active publishes three events;
+     * a retry of the same transition publishes nothing. Consumers apply events in version order and ignore
+     * older ones. False when this version was already published.
+     */
     public function statusChanged(Subscription $subscription): bool
     {
-        $end = $subscription->current_period_end?->toIso8601String();
-
-        return $this->outbox->add(self::STATUS_CHANGED, self::STATUS_CHANGED.':'.$subscription->public_id.':'.$subscription->status.':'.(int) $subscription->cancel_at_period_end.':'.($subscription->current_period_end?->getTimestamp() ?? 0), [
-            'subscription' => $subscription->public_id, 'status' => $subscription->status, 'cancel_at_period_end' => $subscription->cancel_at_period_end,
-            'current_period_end' => $end,
+        return $this->outbox->add(self::STATUS_CHANGED, self::STATUS_CHANGED.':'.$subscription->public_id.':v'.$subscription->status_version, [
+            'subscription' => $subscription->public_id, 'version' => $subscription->status_version, 'status' => $subscription->status,
+            'cancel_at_period_end' => $subscription->cancel_at_period_end, 'current_period_end' => $subscription->current_period_end?->toIso8601String(),
         ]);
     }
 }

@@ -88,14 +88,21 @@ class SubscriptionSchemaTest extends TestCase
             'period_start' => $start->toIso8601String(), 'period_end' => $start->copy()->addMonth()->toIso8601String(), 'trial' => false], $item->payload);
     }
 
-    public function test_status_changes_are_published_once_per_status_and_period(): void
+    public function test_status_events_are_versioned_so_a_return_to_an_earlier_status_is_published(): void
     {
-        $sub = $this->subscription(['status' => 'past_due', 'current_period_end' => now()->addDay()]);
+        $sub = $this->subscription(['status' => 'active', 'status_version' => 1, 'current_period_end' => now()->addDay()]);
         $events = app(SubscriptionEvents::class);
         $this->assertTrue($events->statusChanged($sub));
-        $this->assertFalse($events->statusChanged($sub));
-        $this->assertSame(['subscription' => $sub->public_id, 'status' => 'past_due', 'cancel_at_period_end' => false,
-            'current_period_end' => $sub->current_period_end->toIso8601String()], OutboxItem::query()->where('kind', SubscriptionEvents::STATUS_CHANGED)->value('payload'));
+        $this->assertFalse($events->statusChanged($sub), 'a retry of the same transition');
+        $sub->forceFill(['status' => 'past_due', 'status_version' => 2])->save();
+        $this->assertTrue($events->statusChanged($sub));
+        $sub->forceFill(['status' => 'active', 'status_version' => 3])->save();
+        $this->assertTrue($events->statusChanged($sub), 'active again after past_due');
+
+        $payloads = OutboxItem::query()->where('kind', SubscriptionEvents::STATUS_CHANGED)->orderBy('id')->pluck('payload')->all();
+        $this->assertSame([[1, 'active'], [2, 'past_due'], [3, 'active']], array_map(fn ($p) => [$p['version'], $p['status']], $payloads));
+        $this->assertSame(['subscription' => $sub->public_id, 'version' => 3, 'status' => 'active', 'cancel_at_period_end' => false,
+            'current_period_end' => $sub->current_period_end->toIso8601String()], end($payloads));
     }
 
     public function test_a_period_must_be_positive_and_in_the_price_currency(): void

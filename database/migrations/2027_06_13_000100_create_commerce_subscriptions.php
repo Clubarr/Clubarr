@@ -28,6 +28,8 @@ return new class extends Migration
             $table->timestamp('current_period_start')->nullable();
             $table->timestamp('current_period_end')->nullable();
             $table->boolean('cancel_at_period_end')->default(false);
+            // Increases with every status transition; status events are keyed and ordered by it.
+            $table->unsignedInteger('status_version')->default(0);
             $table->timestamp('trial_ends_at')->nullable();
             $table->foreignId('scheduled_price_id')->nullable()->index('commerce_subs_sched_price_idx')->constrained('commerce_prices')->restrictOnDelete();
             $table->timestamp('scheduled_at')->nullable();
