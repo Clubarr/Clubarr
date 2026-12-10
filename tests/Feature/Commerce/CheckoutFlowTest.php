@@ -127,11 +127,17 @@ class CheckoutFlowTest extends TestCase
         $order->refresh();
         $this->assertSame('paid', $order->status);
         $this->assertNotNull($order->paid_at);
+        $this->assertDatabaseHas('commerce_payments', [
+            'order_id' => $order->id, 'gateway_account_id' => $this->account->id,
+            'provider_payment_ref' => $order->checkout_ref, 'status' => 'succeeded',
+            'currency' => 'DKK', 'amount_minor' => 12500, 'fee_minor' => null,
+        ]);
         $this->assertSame(1, OutboxItem::query()->where('key', "commerce.fulfil:{$order->public_id}")->count());
         $this->assertSame(1, AuditLog::query()->where('action', 'commerce.order_paid')->count());
 
         $this->get("/store/return/{$order->public_id}")->assertOk()->assertInertia(fn ($page) => $page->component('StoreReturn')->where('status', 'paid'));
         $this->assertSame(1, AuditLog::query()->where('action', 'commerce.order_paid')->count(), 'settling again is a no-op');
+        $this->assertDatabaseCount('commerce_payments', 1);
     }
 
     public function test_a_failed_payment_fails_the_order_and_releases_capacity(): void
@@ -144,6 +150,7 @@ class CheckoutFlowTest extends TestCase
 
         $this->post("/store/fake-pay/{$order->checkout_ref}", ['outcome' => 'failed']);
         $this->assertSame('failed', $order->fresh()->status);
+        $this->assertDatabaseCount('commerce_payments', 0);
         $this->assertSame(0, (int) DB::table('commerce_capacity')->value('reserved'));
     }
 
@@ -228,6 +235,7 @@ class CheckoutFlowTest extends TestCase
         $this->get("/store/return/{$order->public_id}")->assertOk();
         $this->assertSame('pending', $order->fresh()->status);
         $this->assertTrue(AuditLog::query()->where('action', 'commerce.order.payment_mismatch')->exists());
+        $this->assertDatabaseCount('commerce_payments', 0);
     }
 
     public function test_expired_pending_orders_are_closed_and_release_capacity(): void

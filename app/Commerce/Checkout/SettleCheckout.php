@@ -3,9 +3,11 @@
 namespace App\Commerce\Checkout;
 
 use App\Commerce\Capacity\CapacityReservations;
+use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Invoices\Invoices;
 use App\Commerce\Orders\Order;
+use App\Commerce\Payments\PaymentLedger;
 use App\Commerce\Promotions\Promotions;
 use App\Commerce\Support\DomainEvents;
 use App\Commerce\Support\Outbox;
@@ -48,18 +50,22 @@ final class SettleCheckout
         }
 
         return match ($payment->status) {
-            'succeeded' => $this->paid($order),
+            'succeeded' => $this->paid($order, $payment),
             'failed', 'canceled' => $this->failed($order),
             default => $order->status,
         };
     }
 
-    private function paid(Order $order): string
+    private function paid(Order $order, PaymentSnapshot $payment): string
     {
-        return DB::transaction(function () use ($order): string {
+        return DB::transaction(function () use ($order, $payment): string {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
             if (! in_array($order->status, self::SETTLEABLE, true)) {
                 return $order->status;
+            }
+            // The payment remains a financial fact even if capacity cannot be converted.
+            if ($order->gatewayAccount->gateway === 'fake') {
+                app(PaymentLedger::class)->recordCapture($order, $payment);
             }
             foreach ($order->items as $item) {
                 if (! $this->capacity->convert($item)) {
