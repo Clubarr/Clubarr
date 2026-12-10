@@ -19,8 +19,8 @@ use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 /** R8 (§4.17), gateway side: cancel every open subscription of a member being deleted and verify it with a fresh fetch. */
