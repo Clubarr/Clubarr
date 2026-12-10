@@ -206,8 +206,11 @@ final class PayPalGateway implements Gateway, SubscriptionGateway
     /** One PayPal product and plan per Clubarr price and account, reused afterwards (commerce_price_gateway_refs). */
     private function planFor(GatewayAccount $account, SubscriptionRequest $request): string
     {
+        // The plan fixes what PayPal charges, so it is reused only for exactly the same terms as this order.
+        $terms = hash('sha256', implode('|', [$request->amount->minor, $request->amount->currency, $request->interval, $request->intervalCount, $request->trialDays]));
         $existing = $request->priceId === null ? null
-            : DB::table('commerce_price_gateway_refs')->where('price_id', $request->priceId)->where('gateway_account_id', $account->id)->value('provider_price_ref');
+            : DB::table('commerce_price_gateway_refs')->where('price_id', $request->priceId)->where('gateway_account_id', $account->id)
+                ->where('terms_hash', $terms)->value('provider_price_ref');
         if (is_string($existing)) {
             return $existing;
         }
@@ -224,7 +227,7 @@ final class PayPalGateway implements Gateway, SubscriptionGateway
         ]), 'create the PayPal plan');
         if ($request->priceId !== null) {
             DB::table('commerce_price_gateway_refs')->insertOrIgnore(['price_id' => $request->priceId, 'gateway_account_id' => $account->id,
-                'provider_product_ref' => $product['id'], 'provider_price_ref' => $plan['id'], 'synced_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                'provider_product_ref' => $product['id'], 'provider_price_ref' => $plan['id'], 'terms_hash' => $terms, 'synced_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         }
 
         return (string) $plan['id'];

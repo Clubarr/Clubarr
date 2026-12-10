@@ -15,9 +15,11 @@ return new class extends Migration
             $table->foreignId('gateway_account_id')->index('commerce_price_refs_account_idx')->constrained('commerce_gateway_accounts')->restrictOnDelete();
             $table->string('provider_product_ref', 190)->nullable();
             $table->string('provider_price_ref', 190);
+            // Everything the provider plan charges (amount, currency, interval, count, trial): a plan is reused only for identical terms.
+            $table->char('terms_hash', 64);
             $table->timestamp('synced_at')->nullable();
             $table->timestamps();
-            $table->unique(['price_id', 'gateway_account_id'], 'commerce_price_refs_uq');
+            $table->unique(['price_id', 'gateway_account_id', 'terms_hash'], 'commerce_price_refs_uq');
         });
     }
 
