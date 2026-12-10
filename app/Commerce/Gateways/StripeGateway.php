@@ -22,6 +22,7 @@ use Stripe\Exception\SignatureVerificationException;
 use Stripe\StripeClient;
 use Stripe\Util\ApiVersion;
 use Stripe\Webhook;
+use Throwable;
 use UnexpectedValueException;
 
 /**
@@ -111,7 +112,30 @@ final class StripeGateway implements CustomerPortalGateway, Gateway, Subscriptio
         };
 
         return new PaymentSnapshot($providerRef, $status, Money::of((int) $session->amount_total, strtoupper((string) $session->currency)),
-            $session->client_reference_id, $account->merchant_ref, $session->livemode ? 'live' : 'sandbox');
+            $session->client_reference_id, $account->merchant_ref, $session->livemode ? 'live' : 'sandbox',
+            $status === 'succeeded' ? $this->fee($account, $session->payment_intent) : null);
+    }
+
+    /**
+     * Stripe's fee comes from the balance transaction of the charge, in the balance (settlement) currency.
+     * A missing or unreadable fee is reported as unknown, never guessed, and never blocks settlement.
+     */
+    private function fee(GatewayAccount $account, mixed $paymentIntent): ?Money
+    {
+        $id = is_string($paymentIntent) ? $paymentIntent : ($paymentIntent->id ?? null);
+        if (! is_string($id) || ! str_starts_with($id, 'pi_')) {
+            return null;
+        }
+        try {
+            $intent = $this->client($account)->paymentIntents->retrieve($id, ['expand' => ['latest_charge.balance_transaction']]);
+            $tx = $intent->latest_charge->balance_transaction ?? null;
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+
+        return is_object($tx) && isset($tx->fee, $tx->currency) && (int) $tx->fee >= 0 ? Money::of((int) $tx->fee, strtoupper((string) $tx->currency)) : null;
     }
 
     public function refund(GatewayAccount $account, string $providerPaymentRef, Money $amount, string $idempotencyKey): RefundSnapshot

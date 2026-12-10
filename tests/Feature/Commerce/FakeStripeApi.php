@@ -10,6 +10,9 @@ final class FakeStripeApi implements ClientInterface
     /** @var array<string, mixed> */
     public array $session = [];
 
+    /** @var ?array<string, mixed> the balance transaction behind pi_1's charge (null: the default with a fee) */
+    public ?array $balanceTransaction = null;
+
     /** @var array<string, mixed> overrides for GET /v1/subscriptions/sub_test_1 */
     public array $subscription = [];
 
@@ -30,6 +33,8 @@ final class FakeStripeApi implements ClientInterface
             $path === '/v1/subscriptions/sub_test_1' => $this->subscriptionBody([]),
             $path === '/v1/billing_portal/sessions' => ['id' => 'bps_1', 'object' => 'billing_portal.session', 'customer' => $params['customer'] ?? null,
                 'url' => 'https://billing.stripe.com/p/session/test_1'],
+            $path === '/v1/payment_intents/pi_1' => ['id' => 'pi_1', 'object' => 'payment_intent', 'latest_charge' => ['id' => 'ch_1', 'object' => 'charge',
+                'balance_transaction' => $this->balanceTransaction ?? ['id' => 'txn_1', 'object' => 'balance_transaction', 'fee' => 412, 'currency' => 'dkk']]],
             $path === '/v1/refunds' => ['id' => 're_1', 'object' => 'refund', 'status' => 'succeeded', 'amount' => (int) ($params['amount'] ?? 0), 'currency' => 'dkk'],
             default => ['error' => ['message' => 'not faked: '.$path]],
         };
