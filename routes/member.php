@@ -59,6 +59,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         });
         Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
         Route::get('/my-billing', [MemberBillingController::class, 'show'])->name('studio.billing');
+        Route::get('/my-billing/export', [MemberBillingController::class, 'export'])->middleware('throttle:5,1,billing-export')->name('studio.billing.export');
         Route::get('/my-billing/documents/{document}', [CommerceDocumentsController::class, 'mine'])->whereUlid('document')
             ->middleware('throttle:30,1,billing-document')->name('studio.billing.document');
         Route::get('/my-billing/documents/{document}/pdf', [CommerceDocumentsController::class, 'minePdf'])->whereUlid('document')
