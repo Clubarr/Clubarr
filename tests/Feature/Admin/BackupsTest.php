@@ -84,7 +84,8 @@ class BackupsTest extends TestCase
 
         $file = app(Backups::class)->export('correct horse battery');
         $this->assertStringNotContainsString('server-key-123', $file);
-        $this->assertStringNotContainsString('Anna', $file);
+        // The email includes a character that cannot occur in the base64 envelope.
+        $this->assertStringNotContainsString('anna@example.com', $file);
 
         // Another installation: other key, other data.
         $this->useKey(str_repeat('b', 32));
@@ -106,7 +107,7 @@ class BackupsTest extends TestCase
         $this->assertSame('radarr-backup-key', MediaServer::sole()->request_settings['movie']['key']);
         $this->assertSame($code, Invitation::sole()->code());
         $this->assertSame('seerr-secret', app(SiteSettings::class)->get('seerr_api_key'));
-        $this->assertTrue(User::where('email', 'anna@example.com')->exists());
+        $this->assertSame('Anna', User::where('email', 'anna@example.com')->sole()->name);
         $this->assertNotEmpty(glob($this->dir.'/backups/clubarr-before-restore-*.sqlite'));
         $this->assertNotEquals($server->getRawOriginal('api_key'), DB::table('media_servers')->value('api_key'));
     }
