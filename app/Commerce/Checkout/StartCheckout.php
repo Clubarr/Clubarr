@@ -46,17 +46,17 @@ final class StartCheckout
      *
      * @throws InvalidArgumentException with a message safe to show the buyer
      */
-    public function start(User $buyer, string $priceId, int $quantity, array $accepted, string $requestKey, ?string $ip, string $currency): Order
+    public function start(User $buyer, string $priceId, int $quantity, array $accepted, string $requestKey, ?string $ip, string $currency, ?string $promotionCode = null): Order
     {
         $account = $this->account($currency) ?? throw new InvalidArgumentException('Payments are not available right now.');
 
-        $order = DB::transaction(function () use ($buyer, $priceId, $quantity, $accepted, $requestKey, $ip, $account): Order {
+        $order = DB::transaction(function () use ($buyer, $priceId, $quantity, $accepted, $requestKey, $ip, $account, $promotionCode): Order {
             $member = User::query()->lockForUpdate()->findOrFail($buyer->id);
             $retry = Order::query()->where('idempotency_key', hash('sha256', $member->id.':'.$requestKey))->exists();
             if (! $retry) {
                 $this->abuse->assertPendingCapacity($member);
             }
-            $order = $this->orders->create($member, $priceId, $quantity, $account->public_id, $accepted, $requestKey, $ip);
+            $order = $this->orders->create($member, $priceId, $quantity, $account->public_id, $accepted, $requestKey, $ip, $promotionCode);
             if (! $retry) {
                 foreach ($order->items as $item) {
                     if (! $this->capacity->reserve($item, $order->expires_at->copy()->addMinutes(self::RESERVATION_MARGIN_MINUTES))) {
