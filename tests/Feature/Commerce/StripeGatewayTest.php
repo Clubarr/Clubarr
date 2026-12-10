@@ -15,7 +15,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Stripe\ApiRequestor;
-use Stripe\HttpClient\ClientInterface;
 use Tests\TestCase;
 
 /** Stripe adapter against a recorded fake of the Stripe API: no network, no real keys, no money. */
@@ -167,43 +166,5 @@ class StripeGatewayTest extends TestCase
     {
         $this->account();
         $this->assertNull(app(StartCheckout::class)->account('DKK'));
-    }
-}
-
-/** Minimal Stripe API double: answers the endpoints the adapter uses and records every request. */
-final class FakeStripeApi implements ClientInterface
-{
-    /** @var array<string, mixed> */
-    public array $session = [];
-
-    /** @var list<array{call: string, params: array<string, mixed>, headers: list<string>}> */
-    private array $requests = [];
-
-    public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
-    {
-        $path = parse_url($absUrl, PHP_URL_PATH);
-        $this->requests[] = ['call' => strtoupper($method).' '.$path, 'params' => $params, 'headers' => $headers];
-        $body = match (true) {
-            $path === '/v1/account' => ['id' => 'acct_test_123', 'object' => 'account'],
-            $path === '/v1/checkout/sessions' => ['id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1'],
-            str_starts_with($path, '/v1/checkout/sessions/') => $this->session + ['id' => 'cs_test_1', 'object' => 'checkout.session', 'amount_total' => 12_500,
-                'currency' => 'dkk', 'client_reference_id' => '01JORDERREFERENCE000000000', 'livemode' => false, 'payment_intent' => 'pi_1'],
-            $path === '/v1/refunds' => ['id' => 're_1', 'object' => 'refund', 'status' => 'succeeded', 'amount' => (int) ($params['amount'] ?? 0), 'currency' => 'dkk'],
-            default => ['error' => ['message' => 'not faked: '.$path]],
-        };
-
-        return [json_encode($body), isset($body['error']) ? 404 : 200, []];
-    }
-
-    /** @return list<string> */
-    public function calls(): array
-    {
-        return array_column($this->requests, 'call');
-    }
-
-    /** @return array{call: string, params: array<string, mixed>, headers: list<string>} */
-    public function last(): array
-    {
-        return end($this->requests);
     }
 }

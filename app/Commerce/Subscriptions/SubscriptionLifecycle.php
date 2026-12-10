@@ -69,6 +69,8 @@ final class SubscriptionLifecycle
         DB::transaction(function () use ($subscription, $remote): void {
             $locked = Subscription::query()->lockForUpdate()->findOrFail($subscription->id);
             $locked->fill([
+                // Stripe: the Checkout session reference becomes the subscription reference once it exists.
+                'provider_subscription_ref' => $remote->providerRef,
                 'status' => $remote->status, 'cancel_at_period_end' => $remote->cancelAtPeriodEnd,
                 'current_period_start' => $remote->periodStart, 'current_period_end' => $remote->periodEnd, 'trial_ends_at' => $remote->trialEnd,
                 'canceled_at' => in_array($remote->status, ['canceled', 'expired'], true) ? ($locked->canceled_at ?? now()) : null,

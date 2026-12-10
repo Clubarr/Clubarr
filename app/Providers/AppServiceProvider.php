@@ -10,6 +10,8 @@ use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
 use App\Commerce\Invitations\GiftClaimMailer;
 use App\Commerce\Orders\Order;
+use App\Commerce\Subscriptions\Subscription;
+use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Commerce\Support\Outbox;
 use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
@@ -71,6 +73,27 @@ class AppServiceProvider extends ServiceProvider
                 app(SettleCheckout::class)->settle($order);
             }
         };
+        // Subscriptions apply the provider's fresh state (F5); the payload only says which subscription changed.
+        $subscriptionFromWebhook = function (WebhookEvent $event): void {
+            $object = $event->payload['data']['object'] ?? [];
+            $ref = match ($object['object'] ?? null) {
+                'subscription' => $object['id'] ?? null,
+                'invoice' => $object['subscription'] ?? ($object['parent']['subscription_details']['subscription'] ?? null),
+                'checkout.session' => $object['id'] ?? null,
+                default => null,
+            };
+            $subscription = is_string($ref) ? Subscription::query()->where('gateway_account_id', $event->gateway_account_id)
+                ->where('provider_subscription_ref', $ref)->first() : null;
+            if ($subscription === null && is_string($object['subscription'] ?? null) && ($object['object'] ?? null) === 'checkout.session') {
+                $subscription = Subscription::query()->where('gateway_account_id', $event->gateway_account_id)->where('provider_subscription_ref', $object['subscription'])->first();
+            }
+            if ($subscription !== null) {
+                app(SubscriptionLifecycle::class)->apply($subscription);
+            }
+        };
+        foreach (['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed'] as $type) {
+            app(WebhookHandlers::class)->register($type, $subscriptionFromWebhook);
+        }
         foreach (['payment.succeeded', 'payment.failed', 'payment.canceled', 'checkout.session.completed', 'checkout.session.async_payment_succeeded',
             'checkout.session.async_payment_failed', 'checkout.session.expired',
             'CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.DECLINED'] as $type) {
