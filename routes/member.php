@@ -68,6 +68,8 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             ->middleware('throttle:30,1,billing-document')->name('studio.billing.credit-note');
         Route::post('/my-billing/subscriptions/{subscription}/cancel', [MemberBillingController::class, 'cancel'])->whereUlid('subscription')
             ->middleware('throttle:6,1,billing-cancel')->name('studio.billing.cancel');
+        Route::post('/my-billing/subscriptions/{subscription}/portal', [MemberBillingController::class, 'portal'])->whereUlid('subscription')
+            ->middleware('throttle:10,1,billing-portal')->name('studio.billing.portal');
         Route::post('/my-billing/subscriptions/{subscription}/change', [MemberBillingController::class, 'change'])->whereUlid('subscription')
             ->middleware('throttle:6,1,billing-change')->name('studio.billing.change');
         Route::post('/my-billing/subscriptions/{subscription}/change/cancel', [MemberBillingController::class, 'cancelChange'])->whereUlid('subscription')

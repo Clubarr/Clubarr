@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Commerce\Catalogue\Price;
 use App\Commerce\CommerceMode;
+use App\Commerce\Gateways\CustomerPortalGateway;
+use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Invoices\Invoice;
 use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\Order;
@@ -105,7 +107,7 @@ final class MemberBillingController
     /** Plan cards (revision 4 UI §3.3): what the member has, when it renews and whether it will. */
     private static function subscriptions(User $member): array
     {
-        return Subscription::query()->with(['price.product.line'])->where('user_id', $member->id)->where('status', '!=', 'pending')
+        return Subscription::query()->with(['price.product.line', 'gatewayAccount'])->where('user_id', $member->id)->where('status', '!=', 'pending')
             ->latest('id')->limit(20)->get()->map(function (Subscription $s): array {
                 $cancelling = $s->cancel_at_period_end;
 
@@ -122,6 +124,7 @@ final class MemberBillingController
                     'scheduledPlan' => $s->scheduled_price_id === null ? null : Price::query()->with('product')->find($s->scheduled_price_id)?->product?->name,
                     'reminderDays' => RenewalReminders::daysFor($s),
                     'canCancel' => self::cancellable($s),
+                    'canManagePayment' => self::portalGateway($s) !== null,
                     'changeOptions' => self::changeOptions($s),
                     'canCancelChange' => SubscriptionChanges::enabled() && SubscriptionChange::query()->where('subscription_id', $s->id)->where('status', 'scheduled')->exists(),
                 ];
@@ -181,6 +184,31 @@ final class MemberBillingController
         Inertia::flash('notice', __('The plan change is cancelled. Your current plan continues.'));
 
         return back();
+    }
+
+    private static function portalGateway(Subscription $s): ?CustomerPortalGateway
+    {
+        $gateway = $s->gatewayAccount === null ? null : app(GatewayRegistry::class)->get($s->gatewayAccount->gateway);
+
+        return $gateway instanceof CustomerPortalGateway && $gateway->capabilities()->customerPortal
+            && in_array($s->status, ['active', 'trialing', 'past_due'], true) && str_starts_with((string) $s->provider_subscription_ref, 'sub_') ? $gateway : null;
+    }
+
+    /** UI §3.3 "Manage payment method": the provider's portal for this member's own subscription. */
+    public function portal(Request $request, string $subscription): HttpResponse|RedirectResponse|\Symfony\Component\HttpFoundation\Response
+    {
+        $sub = Subscription::query()->with('gatewayAccount')->where('public_id', $subscription)->where('user_id', $request->user()->id)->firstOrFail();
+        $gateway = self::portalGateway($sub);
+        abort_if($gateway === null, 404);
+        try {
+            $url = $gateway->portalUrl($sub->gatewayAccount, (string) $sub->provider_subscription_ref, route('filament.app.studio.billing'));
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['subscription' => __('The payment provider could not open the payment settings. Please try again later.')]);
+        }
+
+        return Inertia::location($url);
     }
 
     private static function cancellable(Subscription $s): bool

@@ -28,6 +28,8 @@ final class FakeStripeApi implements ClientInterface
             $path === '/v1/subscriptions/sub_test_1' && strtoupper($method) === 'DELETE' => $this->subscriptionBody(['status' => 'canceled']),
             $path === '/v1/subscriptions/sub_test_1' && strtoupper($method) === 'POST' => $this->subscriptionBody(['cancel_at_period_end' => (bool) ($params['cancel_at_period_end'] ?? false)]),
             $path === '/v1/subscriptions/sub_test_1' => $this->subscriptionBody([]),
+            $path === '/v1/billing_portal/sessions' => ['id' => 'bps_1', 'object' => 'billing_portal.session', 'customer' => $params['customer'] ?? null,
+                'url' => 'https://billing.stripe.com/p/session/test_1'],
             $path === '/v1/refunds' => ['id' => 're_1', 'object' => 'refund', 'status' => 'succeeded', 'amount' => (int) ($params['amount'] ?? 0), 'currency' => 'dkk'],
             default => ['error' => ['message' => 'not faked: '.$path]],
         };
@@ -41,7 +43,7 @@ final class FakeStripeApi implements ClientInterface
         $start = 1_780_000_000;
         $this->subscription = $override + $this->subscription;
 
-        return $this->subscription + ['id' => 'sub_test_1', 'object' => 'subscription', 'status' => 'active', 'livemode' => false, 'cancel_at_period_end' => false,
+        return $this->subscription + ['id' => 'sub_test_1', 'object' => 'subscription', 'status' => 'active', 'livemode' => false, 'cancel_at_period_end' => false, 'customer' => 'cus_test_1',
             'metadata' => ['order' => '01JORDERREFERENCE000000000'], 'trial_end' => null,
             'items' => ['object' => 'list', 'data' => [['id' => 'si_1', 'object' => 'subscription_item', 'current_period_start' => $start, 'current_period_end' => $start + 2_592_000]]],
             'latest_invoice' => ['id' => 'in_test_1', 'object' => 'invoice', 'status' => 'paid', 'amount_paid' => 4_900, 'currency' => 'dkk',

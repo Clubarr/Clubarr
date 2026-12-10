@@ -1,5 +1,5 @@
 <script setup>
-import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Receipt } from 'lucide-vue-next';
 import { ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -55,6 +55,7 @@ function confirmCancel() {
                     <div v-if="s.canCancel || s.changeOptions?.length || s.canCancelChange" class="plan-actions">
                         <button v-if="s.changeOptions?.length" type="button" class="mx-btn mx-btn-small" @click="openChange(s)">{{ t('Change plan') }}</button>
                         <button v-if="s.canCancelChange" type="button" class="mx-btn mx-btn-small" :disabled="changeForm.processing" @click="cancelChange(s)">{{ t('Keep my current plan') }}</button>
+                        <button v-if="s.canManagePayment" type="button" class="mx-btn mx-btn-small" @click="router.post(`/my-billing/subscriptions/${s.id}/portal`)">{{ t('Manage payment method') }}</button>
                         <button v-if="s.canCancel" type="button" class="mx-btn mx-btn-small" @click="openCancel(s)">{{ t('Cancel plan') }}</button>
                     </div>
                 </li>
