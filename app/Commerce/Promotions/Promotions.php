@@ -23,10 +23,14 @@ final class Promotions
 
     private const PAID_STATUSES = ['paid', 'fulfilled', 'partially_fulfilled', 'refunded', 'partially_refunded', 'disputed', 'capacity_review'];
 
-    public function evaluate(string $code, Price $price, int $quantity, User $member): PromotionQuote
+    /** With lock=true, the caller must keep the checkout transaction open through reserve(). */
+    public function evaluate(string $code, Price $price, int $quantity, User $member, bool $lock = false): PromotionQuote
     {
-        $row = PromotionCode::query()->with('promotion')->where('code', PromotionCode::normalise($code))->where('active', true)->first();
-        $promotion = $row?->promotion;
+        $codes = PromotionCode::query()->where('code', PromotionCode::normalise($code))->where('active', true);
+        $row = $lock ? $codes->lockForUpdate()->first() : $codes->first();
+        $promotion = $row === null ? null : ($lock
+            ? Promotion::query()->lockForUpdate()->find($row->promotion_id)
+            : $row->promotion);
         $price->loadMissing('product');
         $subtotal = $price->amount_minor * max($quantity, 1);
         if ($row === null || $promotion === null || ! $this->usable($promotion, $price, $member) || $quantity < 1) {
