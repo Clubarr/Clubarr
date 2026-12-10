@@ -11,7 +11,7 @@ use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderItem;
 use App\Models\Invitation;
 use App\Models\User;
-use App\Notifications\InvitationLink;
+use App\Notifications\GiftClaimLink;
 use App\Services\InvitationMaker;
 use App\Services\InvitationProblem;
 use App\Services\Redeemer;
@@ -85,8 +85,9 @@ class InvitationFulfilmentTest extends TestCase
 
         $invite = Invitation::query()->where('order_item_id', $item->id)->firstOrFail();
         $this->assertSame(['gift', hash('sha256', 'friend@example.com'), null, 'email'], [$invite->source, $invite->recipient_email_hash, $invite->bound_user_id, $invite->delivery]);
-        Notification::assertSentOnDemand(InvitationLink::class, fn ($n, $channels, $notifiable) => ($notifiable->routes['mail'] ?? null) === 'Friend@Example.com');
-        Notification::assertSentOnDemandTimes(InvitationLink::class, 1);
+        Notification::assertSentOnDemand(GiftClaimLink::class, fn ($n, $channels, $notifiable) => ($notifiable->routes['mail'] ?? null) === 'Friend@Example.com');
+        Notification::assertSentOnDemandTimes(GiftClaimLink::class, 1);
+        Notification::assertNothingSentTo(User::query()->where('email', 'buyer@example.com')->first());
     }
 
     public function test_a_gift_without_a_recipient_fails_rather_than_guessing(): void
