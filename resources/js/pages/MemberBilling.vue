@@ -121,6 +121,7 @@ function confirmCancel() {
             </ul>
         </MxSection>
         <MxSection :title="t('Billing details')" :intro="t('Used on receipts and to work out tax. Only staff with permission can see them.')">
+            <p class="bill-export"><a class="mx-btn mx-btn-small" href="/my-billing/export">{{ t('Download my billing data') }}</a></p>
             <BillingProfileForm :profile="profile" :countries="countries" />
         </MxSection>
     </AppShell>
@@ -129,6 +130,7 @@ function confirmCancel() {
 <style scoped>
 .bill-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
 .bill-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: .5rem 1rem; padding: .8rem 1rem; }
+.bill-export { margin: 0 0 1rem; }
 .doc-actions { display: inline-flex; gap: .4rem; }
 .plan-card { display: grid; gap: .35rem; padding: .9rem 1rem; }
 .plan-card p { margin: 0; }

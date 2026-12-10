@@ -3034,5 +3034,6 @@
     "Credit note :number (:total :currency)": "Kreditnota :number (:total :currency)",
     "Credits receipt": "Krediterer kvittering",
     "Total credited": "Krediteret i alt",
-    "This credit note reduces the amount on the receipt above.": "Denne kreditnota nedsætter beløbet på ovenstående kvittering."
+    "This credit note reduces the amount on the receipt above.": "Denne kreditnota nedsætter beløbet på ovenstående kvittering.",
+    "Download my billing data": "Hent mine faktureringsdata"
 }
