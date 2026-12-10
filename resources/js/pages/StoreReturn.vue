@@ -57,7 +57,7 @@ onBeforeUnmount(() => { stopped = true; clearTimeout(timer); });
                         <template v-else-if="inv.link"> · <a :href="inv.link">{{ t('Use it now') }}</a> <button type="button" class="mx-btn mx-btn-small" @click="copy(inv.link)">{{ t('Copy link') }}</button></template>
                     </template>
                     <template v-else>
-                        <strong>{{ t('Gift') }}</strong> · {{ inv.claimed ? t('Claimed by the recipient') : t('Sent to :email', { email: inv.recipient }) }}
+                        <strong>{{ t('Gift') }}</strong> · {{ inv.claimed ? t('Claimed by the recipient') : (inv.sent ? t('Sent to :email', { email: inv.recipient }) : t('Being sent to :email', { email: inv.recipient })) }}
                     </template>
                     <span v-if="inv.expiresAt && !inv.claimed" class="mx-hint"> · {{ t('Valid until :date', { date: new Date(inv.expiresAt).toLocaleDateString() }) }}</span>
                 </li>

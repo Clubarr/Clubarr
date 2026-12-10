@@ -3,12 +3,15 @@
 namespace Tests\Feature\Commerce;
 
 use App\Commerce\Catalogue\Product;
+use App\Commerce\Fulfilment\FulfilmentHandler;
+use App\Commerce\Fulfilment\FulfilmentRegistry;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Invitations\GiftInvitationFulfilment;
 use App\Commerce\Invitations\InvitationFulfilment;
 use App\Commerce\Invitations\PaidInvitations;
 use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderItem;
+use App\Commerce\Support\OutboxItem;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Notifications\GiftClaimLink;
@@ -82,6 +85,8 @@ class InvitationFulfilmentTest extends TestCase
         Notification::fake();
         $item = $this->item('gift_invitation', ' Friend@Example.com ');
         app(GiftInvitationFulfilment::class)->fulfil($item);
+        Notification::assertNothingSent(); // durable: the mail waits in the outbox
+        $this->artisan('clubarr:commerce-outbox');
 
         $invite = Invitation::query()->where('order_item_id', $item->id)->firstOrFail();
         $this->assertSame(['gift', hash('sha256', 'friend@example.com'), null, 'email'], [$invite->source, $invite->recipient_email_hash, $invite->bound_user_id, $invite->delivery]);
@@ -168,5 +173,39 @@ class InvitationFulfilmentTest extends TestCase
         app(GiftInvitationFulfilment::class)->fulfil($gift);
         $this->get("/store/return/{$gift->order->public_id}")->assertInertia(fn ($page) => $page->where('invitations.0.kind', 'gift')
             ->where('invitations.0.link', null)->where('invitations.0.recipient', 'f*****@example.com'));
+    }
+
+    public function test_handlers_implement_the_shared_interface_and_stay_unregistered(): void
+    {
+        $this->assertInstanceOf(FulfilmentHandler::class, app(InvitationFulfilment::class));
+        $this->assertInstanceOf(FulfilmentHandler::class, app(GiftInvitationFulfilment::class));
+        // Activation (registry allowlist, checkout kinds) is ChatGPT's integration step; until then nothing is sold.
+        $this->assertNull(app(FulfilmentRegistry::class)->handler('invitation'));
+        $this->assertNull(app(FulfilmentRegistry::class)->handler('gift_invitation'));
+    }
+
+    public function test_gift_mail_is_durable_retried_and_sent_once(): void
+    {
+        Notification::fake();
+        $item = $this->item('gift_invitation', 'friend@example.com');
+        app(GiftInvitationFulfilment::class)->fulfil($item);
+        app(GiftInvitationFulfilment::class)->fulfil($item->fresh()); // a retried delivery adds nothing
+        $this->assertSame(1, OutboxItem::query()->where('kind', 'commerce.gift_claim_mail')->count());
+
+        app(SiteSettings::class)->set(['mail_enabled' => '0']); // mail not configured: the item waits and retries
+        $this->artisan('clubarr:commerce-outbox');
+        Notification::assertNothingSent();
+        $outbox = OutboxItem::query()->where('kind', 'commerce.gift_claim_mail')->firstOrFail();
+        $this->assertSame(['pending', 1], [$outbox->status, $outbox->attempts]);
+        $this->assertStringNotContainsString('@', json_encode($outbox->payload), 'no address or token in the outbox');
+
+        app(SiteSettings::class)->set(['mail_enabled' => '1']);
+        $this->travel(5)->minutes();
+        $this->artisan('clubarr:commerce-outbox');
+        $this->artisan('clubarr:commerce-outbox');
+        Notification::assertSentOnDemandTimes(GiftClaimLink::class, 1);
+        $invite = Invitation::query()->where('order_item_id', $item->id)->firstOrFail();
+        $this->assertNotNull($invite->sent_at);
+        $this->assertNotNull($invite->claim_token_hash);
     }
 }

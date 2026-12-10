@@ -2,18 +2,17 @@
 
 namespace App\Commerce\Invitations;
 
+use App\Commerce\Fulfilment\FulfilmentHandler;
 use App\Commerce\Orders\OrderItem;
-use App\Notifications\GiftClaimLink;
-use App\Services\SiteMail;
-use Illuminate\Support\Facades\Notification;
+use App\Commerce\Support\Outbox;
 
 /**
- * Delivers a gift invitation: bound to the recipient's email hash and mailed only to the recipient; the
- * buyer never sees the code. Matches the agreed FulfilmentHandler contract; off until the dispatcher is merged.
+ * Delivers a gift invitation: bound to the recipient's email hash; the claim link (O6) goes only to the
+ * recipient, the buyer never sees the code. Shared FulfilmentHandler, activated through FulfilmentRegistry.
  */
-final class GiftInvitationFulfilment
+final class GiftInvitationFulfilment implements FulfilmentHandler
 {
-    public function __construct(private readonly PaidInvitations $invitations, private readonly GiftClaims $claims) {}
+    public function __construct(private readonly PaidInvitations $invitations, private readonly Outbox $outbox) {}
 
     public function kind(): string
     {
@@ -25,19 +24,10 @@ final class GiftInvitationFulfilment
         return (bool) config('clubarr.commerce_invitation_fulfilment');
     }
 
-    /** Idempotent per order item: the mail goes out only when this call issued the invitation. */
+    /** Idempotent per order item. The claim mail is queued durably (outbox, unique per invitation), never sent inline. */
     public function fulfil(OrderItem $item): void
     {
-        [$invitation, $code] = $this->invitations->issue($item, 'gift');
-        if ($code !== null) {
-            // The recipient gets a claim link (O6), never the invitation code; only its hash is stored.
-            $token = $this->claims->issueToken($invitation);
-            try {
-                app(SiteMail::class)->apply();
-            } catch (\Throwable $e) {
-                report($e);
-            }
-            Notification::route('mail', trim((string) $item->recipient_email))->notify(new GiftClaimLink($token, $invitation));
-        }
+        [$invitation] = $this->invitations->issue($item, 'gift');
+        $this->outbox->add('commerce.gift_claim_mail', 'commerce.gift_claim_mail:'.$invitation->id, ['invitation' => $invitation->id]);
     }
 }

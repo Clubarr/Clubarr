@@ -2,13 +2,14 @@
 
 namespace App\Commerce\Invitations;
 
+use App\Commerce\Fulfilment\FulfilmentHandler;
 use App\Commerce\Orders\OrderItem;
 
 /**
- * Delivers an invitation bought for the buyer's own use. Matches the agreed FulfilmentHandler contract
- * (Clubarr-dev #19); it is registered with the dispatcher once that is merged, and stays off until then.
+ * Delivers an invitation bought for the buyer's own use (shared FulfilmentHandler). It is activated by
+ * adding it to FulfilmentRegistry together with the checkout kinds; until then nothing of this kind is sold.
  */
-final class InvitationFulfilment
+final class InvitationFulfilment implements FulfilmentHandler
 {
     public function __construct(private readonly PaidInvitations $invitations) {}
 
