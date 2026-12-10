@@ -136,4 +136,15 @@ class PayPalSubscriptionTest extends TestCase
             $this->assertSame($ours, $sub->fresh()->status, $paypal);
         }
     }
+
+    public function test_a_plan_is_reused_only_for_identical_terms(): void
+    {
+        app(SubscriptionLifecycle::class)->start($this->order, 'https://x/r', 'https://x/c');
+        // Same price, different total (e.g. exclusive tax for another country): a new plan, never the cached one.
+        $taxed = $this->order->replicate(['public_id']);
+        $taxed->forceFill(['idempotency_key' => hash('sha256', 'taxed'), 'total_minor' => 6_125])->save();
+        app(SubscriptionLifecycle::class)->start($taxed, 'https://x/r', 'https://x/c');
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/v1/billing/plans') && $r['billing_cycles'][0]['pricing_scheme']['fixed_price']['value'] === '61.25');
+        $this->assertSame(2, DB::table('commerce_price_gateway_refs')->count());
+    }
 }
