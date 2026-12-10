@@ -34,10 +34,10 @@ function guarded(action) {
 function save() { guarded(() => form.post(props.saveUrl, { preserveScroll: true })); }
 function confirmed() { asking.value = false; confirmedAt.value = Date.now(); const action = pending; pending = null; action?.(); }
 
-const gatewayNames = { fake: 'Test gateway (no real money)', stripe: 'Stripe', paypal: 'PayPal' };
-const gatewayForm = useForm({ gateway: props.availableGateways[0] ?? '', label: '' });
+const gatewayNames = { fake: 'Test gateway (no real money)', stripe: 'Stripe (test mode)', paypal: 'PayPal' };
+const gatewayForm = useForm({ gateway: props.availableGateways[0] ?? '', label: '', secret_key: '', webhook_secret: '' });
 const addable = computed(() => props.availableGateways.filter(g => !props.gateways.some(a => a.gateway === g)));
-function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways', { preserveScroll: true, onSuccess: () => gatewayForm.reset('label') })); }
+function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways', { preserveScroll: true, onSuccess: () => gatewayForm.reset('label', 'secret_key', 'webhook_secret') })); }
 function testGateway(a) { router.post(`/admin/commerce/gateways/${a.id}/test`, {}, { preserveScroll: true }); }
 function toggleGateway(a) { guarded(() => router.post(`/admin/commerce/gateways/${a.id}/enabled`, { enabled: !a.enabled }, { preserveScroll: true })); }
 function copy(text) { navigator.clipboard?.writeText(text); }
@@ -82,7 +82,7 @@ function copy(text) { navigator.clipboard?.writeText(text); }
             </div>
         </form>
 
-        <Panel :title="t('Gateways')" :description="t('Payment accounts. Stripe and PayPal follow in the next steps of 1.1; until then only the test gateway can be added on development installations.')">
+        <Panel :title="t('Gateways')" :description="t('Payment accounts in sandbox mode. Stripe accepts test-mode keys only; checkout through Stripe opens when delivery supports it. PayPal follows.')">
             <p v-if="!gateways.length && !availableGateways.length" class="cx-hint">{{ t('No gateway can be added on this installation yet.') }}</p>
             <div v-for="a in gateways" :key="a.id" class="cx-settings-fields">
                 <p>
@@ -109,6 +109,16 @@ function copy(text) { navigator.clipboard?.writeText(text); }
                     <small v-if="gatewayForm.errors.gateway" class="cx-error">{{ gatewayForm.errors.gateway }}</small>
                 </label>
                 <label class="cx-field"><span>{{ t('Label') }}</span><input v-model="gatewayForm.label" required maxlength="100"></label>
+                <template v-if="gatewayForm.gateway === 'stripe'">
+                    <label class="cx-field"><span>{{ t('Secret key (test mode)') }}</span>
+                        <input v-model="gatewayForm.secret_key" type="password" autocomplete="off" required maxlength="255" placeholder="sk_test_…">
+                        <small class="cx-hint">{{ t('Stripe Dashboard → Developers → API keys, with "Test mode" on. Live keys are refused.') }}</small>
+                        <small v-if="gatewayForm.errors.secret_key" class="cx-error">{{ gatewayForm.errors.secret_key }}</small></label>
+                    <label class="cx-field"><span>{{ t('Webhook signing secret') }}</span>
+                        <input v-model="gatewayForm.webhook_secret" type="password" autocomplete="off" required maxlength="255" placeholder="whsec_…">
+                        <small class="cx-hint">{{ t('Add the webhook URL shown after saving in Stripe → Developers → Webhooks, then paste its signing secret here.') }}</small>
+                        <small v-if="gatewayForm.errors.webhook_secret" class="cx-error">{{ gatewayForm.errors.webhook_secret }}</small></label>
+                </template>
                 <div class="cx-settings-actions"><button class="cx-btn is-primary" :disabled="gatewayForm.processing">{{ t('Add gateway') }}</button></div>
             </form>
         </Panel>
