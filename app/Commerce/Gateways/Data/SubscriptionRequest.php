@@ -17,5 +17,7 @@ final readonly class SubscriptionRequest
         public string $returnUrl,
         public string $cancelUrl,
         public string $idempotencyKey,
+        /** The Clubarr price, for gateways that keep a plan per price (PayPal). */
+        public ?int $priceId = null,
     ) {}
 }
