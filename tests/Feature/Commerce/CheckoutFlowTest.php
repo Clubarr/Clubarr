@@ -85,6 +85,28 @@ class CheckoutFlowTest extends TestCase
                 ->where('documents.0.document', 'terms')->where('documents.0.hash', $this->consents()['terms']));
     }
 
+    public function test_unverified_member_sees_the_specific_checkout_block_before_paying(): void
+    {
+        $this->profile();
+        $this->member->forceFill(['email_verified_at' => null])->save();
+
+        $this->actingAs($this->member->fresh())->get("/store/checkout/{$this->price->public_id}")->assertOk()
+            ->assertInertia(fn ($page) => $page->where('canBuy', false)->where('purchaseBlockReason', __('Verify your email address before buying.')));
+        $this->checkout()->assertSessionHasErrors(['checkout' => __('Verify your email address before buying.')]);
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_disabled_member_has_a_distinct_checkout_block(): void
+    {
+        $this->profile();
+        $this->member->forceFill(['disabled_at' => now()])->save();
+
+        $this->actingAs($this->member->fresh())->get("/store/checkout/{$this->price->public_id}")->assertOk()
+            ->assertInertia(fn ($page) => $page->where('canBuy', false)->where('purchaseBlockReason', __('Your member account is disabled. Contact staff before buying.')));
+        $this->checkout()->assertSessionHasErrors(['checkout' => __('Your member account is disabled. Contact staff before buying.')]);
+        $this->assertSame(0, Order::query()->count());
+    }
+
     public function test_a_complete_simulated_payment_marks_the_order_paid_once(): void
     {
         $this->profile();
