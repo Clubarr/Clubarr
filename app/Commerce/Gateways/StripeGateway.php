@@ -8,10 +8,14 @@ use App\Commerce\Gateways\Data\CheckoutStart;
 use App\Commerce\Gateways\Data\ConnectionResult;
 use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\Data\RefundSnapshot;
+use App\Commerce\Gateways\Data\SubscriptionPayment;
+use App\Commerce\Gateways\Data\SubscriptionRequest;
+use App\Commerce\Gateways\Data\SubscriptionSnapshot;
 use App\Commerce\Gateways\Data\VerifiedEvent;
 use App\Commerce\Support\Currencies;
 use App\Commerce\Support\Money;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\SignatureVerificationException;
@@ -24,7 +28,7 @@ use UnexpectedValueException;
  * Stripe adapter (revision 4 §2, §3.1; C2: official SDK). Test-mode keys only: a live key is refused
  * here and at input, so no real money can move. One-time Checkout Sessions; subscriptions arrive with F5.
  */
-final class StripeGateway implements Gateway
+final class StripeGateway implements Gateway, SubscriptionGateway
 {
     /** Stripe's own signature tolerance (5 minutes). */
     private const TOLERANCE_SECONDS = 300;
@@ -42,7 +46,7 @@ final class StripeGateway implements Gateway
 
     public function capabilities(): Capabilities
     {
-        return new Capabilities(oneTime: true, subscriptions: false, partialRefund: true, customerPortal: false, taxCalculation: false);
+        return new Capabilities(oneTime: true, subscriptions: true, partialRefund: true, customerPortal: false, taxCalculation: false);
     }
 
     public function testConnection(GatewayAccount $account): ConnectionResult
@@ -114,6 +118,67 @@ final class StripeGateway implements Gateway
         $refund = $client->refunds->create(['payment_intent' => $intent, 'amount' => $amount->minor], ['idempotency_key' => $idempotencyKey]);
 
         return new RefundSnapshot((string) $refund->id, (string) $refund->status, Money::of((int) $refund->amount, strtoupper((string) $refund->currency)));
+    }
+
+    public function createSubscription(GatewayAccount $account, SubscriptionRequest $request): CheckoutStart
+    {
+        $session = $this->client($account)->checkout->sessions->create([
+            'mode' => 'subscription',
+            'client_reference_id' => $request->orderReference,
+            'metadata' => ['order' => $request->orderReference],
+            'line_items' => [['quantity' => 1, 'price_data' => [
+                'currency' => strtolower($request->amount->currency), 'unit_amount' => $request->amount->minor, 'product_data' => ['name' => $request->description],
+                'recurring' => ['interval' => $request->interval, 'interval_count' => $request->intervalCount],
+            ]]],
+            'subscription_data' => array_filter(['metadata' => ['order' => $request->orderReference], 'trial_period_days' => $request->trialDays > 0 ? $request->trialDays : null]),
+            'success_url' => $request->returnUrl,
+            'cancel_url' => $request->cancelUrl,
+        ], ['idempotency_key' => $request->idempotencyKey]);
+
+        // Until the buyer completes Checkout only the session exists; fetchSubscription() follows it to the subscription.
+        return new CheckoutStart((string) $session->url, (string) $session->id);
+    }
+
+    public function fetchSubscription(GatewayAccount $account, string $providerRef): SubscriptionSnapshot
+    {
+        $client = $this->client($account);
+        if (str_starts_with($providerRef, 'cs_')) {
+            $session = $client->checkout->sessions->retrieve($providerRef);
+            $subscriptionId = is_string($session->subscription) ? $session->subscription : ($session->subscription->id ?? null);
+            if ($subscriptionId === null) {
+                return new SubscriptionSnapshot($providerRef, $session->status === 'expired' ? 'expired' : 'pending', null, null, false, null,
+                    $session->client_reference_id, $session->livemode ? 'live' : 'sandbox', null);
+            }
+            $providerRef = (string) $subscriptionId;
+        }
+        $sub = $client->subscriptions->retrieve($providerRef, ['expand' => ['latest_invoice']]);
+        $item = $sub->items->data[0] ?? null;
+        $start = $item->current_period_start ?? $sub->current_period_start ?? null;
+        $end = $item->current_period_end ?? $sub->current_period_end ?? null;
+        $status = match ((string) $sub->status) {
+            'active' => 'active', 'trialing' => 'trialing', 'past_due' => 'past_due', 'canceled' => 'canceled',
+            'incomplete_expired' => 'expired', 'unpaid', 'paused' => 'suspended', default => 'pending',
+        };
+        $invoice = $sub->latest_invoice;
+        $payment = null;
+        if (is_object($invoice) && ($invoice->status ?? null) === 'paid') {
+            $line = $invoice->lines->data[0] ?? null;
+            $amount = Money::of((int) $invoice->amount_paid, strtoupper((string) $invoice->currency));
+            $payment = new SubscriptionPayment((string) $invoice->id, $amount, Carbon::createFromTimestamp((int) ($line->period->start ?? $start)),
+                Carbon::createFromTimestamp((int) ($line->period->end ?? $end)), true, $amount->minor === 0 && $status === 'trialing');
+        }
+
+        return new SubscriptionSnapshot((string) $sub->id, $status, $start ? Carbon::createFromTimestamp((int) $start) : null, $end ? Carbon::createFromTimestamp((int) $end) : null,
+            (bool) $sub->cancel_at_period_end, $sub->trial_end ? Carbon::createFromTimestamp((int) $sub->trial_end) : null,
+            $sub->metadata['order'] ?? null, $sub->livemode ? 'live' : 'sandbox', $payment);
+    }
+
+    public function cancelSubscription(GatewayAccount $account, string $providerRef, bool $atPeriodEnd): SubscriptionSnapshot
+    {
+        $client = $this->client($account);
+        $atPeriodEnd ? $client->subscriptions->update($providerRef, ['cancel_at_period_end' => true]) : $client->subscriptions->cancel($providerRef);
+
+        return $this->fetchSubscription($account, $providerRef);
     }
 
     public function documentedCurrencies(): array
