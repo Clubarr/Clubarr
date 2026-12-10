@@ -48,6 +48,7 @@ class GiftClaimTest extends TestCase
         $item = $order->items()->create(['product_id' => $product->id, 'price_id' => $price->id, 'quantity' => 1, 'unit_minor' => 5_000, 'kind' => 'gift_invitation', 'recipient_email' => 'Friend@Example.com']);
 
         app(GiftInvitationFulfilment::class)->fulfil($item);
+        $this->artisan('clubarr:commerce-outbox'); // the claim mail is delivered through the outbox
         $this->gift = Invitation::query()->where('order_item_id', $item->id)->firstOrFail();
         Notification::assertSentOnDemand(GiftClaimLink::class, function (GiftClaimLink $mail, $channels, $notifiable) {
             $this->token = $mail->token;

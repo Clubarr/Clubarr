@@ -8,6 +8,7 @@ use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Fulfilment\FulfilmentDispatcher;
 use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
+use App\Commerce\Invitations\GiftClaimMailer;
 use App\Commerce\Orders\Order;
 use App\Commerce\Support\Outbox;
 use App\Http\Middleware\ApplySiteLocale;
@@ -76,6 +77,8 @@ class AppServiceProvider extends ServiceProvider
             app(WebhookHandlers::class)->register($type, $settleFromWebhook);
         }
 
+        // F8 gift claim mail, durable and retried (GiftClaimMailer).
+        app(Outbox::class)->handle('commerce.gift_claim_mail', fn (array $payload) => app(GiftClaimMailer::class)->deliver((int) $payload['invitation']));
         app(Outbox::class)->handle('commerce.fulfil', fn (array $payload) => app(FulfilmentDispatcher::class)->run((string) $payload['order']));
 
         // /up (the container's health check) fails when the database can't be read, not only when PHP runs.

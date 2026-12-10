@@ -2959,5 +2959,6 @@
     "If you did not ask for this, ignore this mail.": "Har du ikke bedt om dette, kan du se bort fra mailen.",
     "We sent a new confirmation link.": "Vi har sendt et nyt bekræftelseslink.",
     "Email confirmed. Sign in to claim your gift.": "E-mailen er bekræftet. Log ind for at indløse din gave.",
-    "This gift cannot be claimed from here. Reload the page to see what to do next.": "Gaven kan ikke indløses herfra. Genindlæs siden for at se, hvad du skal gøre."
+    "This gift cannot be claimed from here. Reload the page to see what to do next.": "Gaven kan ikke indløses herfra. Genindlæs siden for at se, hvad du skal gøre.",
+    "Being sent to :email": "Sendes til :email"
 }
