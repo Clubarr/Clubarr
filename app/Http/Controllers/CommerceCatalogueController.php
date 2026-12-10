@@ -48,7 +48,10 @@ final class CommerceCatalogueController
                     'id' => $p->public_id, 'kind' => $p->kind, 'name' => $p->name, 'description' => $p->description, 'visible' => $p->visible,
                     'active' => $p->active, 'archived' => $p->archived_at !== null, 'product_line_id' => $p->product_line_id, 'rank' => $p->rank, 'sort' => $p->sort,
                     'credits' => $p->credits, 'invitation_template_id' => $p->invitation_template_id,
-                    'readiness' => $availability->reasons($p, $currency, $account),
+                    'readiness' => $readiness = $availability->reasons($p, $currency, $account),
+                    // Checkout could take the order; delivery is a separate capability (F2/F7/F8).
+                    'checkoutReady' => array_values(array_filter($readiness, fn ($r) => $r['code'] !== 'no_delivery')) === [],
+                    'deliveryReady' => $readiness === [],
                     'audience' => $p->eligibility['audience'] ?? 'all', 'max_per_member' => $p->eligibility['max_per_member'] ?? null, 'groups' => $p->eligibility['groups'] ?? [],
                     'prices' => $p->prices->map(fn (Price $price) => [
                         'id' => $price->public_id, 'amount' => $price->money()->decimal(), 'currency' => $price->currency, 'tax_mode' => $price->tax_mode,
