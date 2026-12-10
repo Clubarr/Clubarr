@@ -3,6 +3,7 @@
 namespace App\Commerce\Orders;
 
 use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Invoices\Invoice;
 use App\Commerce\Support\Money;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -102,6 +103,12 @@ final class Order extends Model
     public function totalMoney(): Money
     {
         return Money::of($this->total_minor, $this->currency);
+    }
+
+    /** @return HasMany<Invoice, $this> F9 issued documents */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
     }
 
     /** @return BelongsTo<User, $this> */
