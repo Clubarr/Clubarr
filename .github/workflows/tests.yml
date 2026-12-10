@@ -53,6 +53,7 @@ jobs:
 
       - name: Known vulnerabilities in dependencies
         run: |
+          php .github/scripts/audit-exception-guard.php
           composer audit --no-interaction
           npm audit --omit=dev --audit-level=high
 
