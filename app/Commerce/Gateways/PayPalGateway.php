@@ -94,12 +94,20 @@ final class PayPalGateway implements Gateway, SubscriptionGateway
         if (! is_array($event) || ! is_string($event['id'] ?? null) || in_array('', $headers, true) || $webhookId === '') {
             throw new InvalidWebhook('Missing PayPal webhook headers or event.');
         }
-        try {
-            $result = $this->json($this->api($account)->post('/v1/notifications/verify-webhook-signature', $headers + ['webhook_id' => $webhookId, 'webhook_event' => $event]), 'verify the webhook');
-        } catch (RuntimeException) {
-            throw new InvalidWebhook('PayPal could not verify the webhook.');
+        // After a rotation, an event registered under the previous webhook id keeps verifying for 24 hours.
+        $verified = false;
+        foreach (array_filter([$webhookId, $account->previousWebhookSecret()]) as $id) {
+            try {
+                $result = $this->json($this->api($account)->post('/v1/notifications/verify-webhook-signature', $headers + ['webhook_id' => $id, 'webhook_event' => $event]), 'verify the webhook');
+            } catch (RuntimeException) {
+                throw new InvalidWebhook('PayPal could not verify the webhook.'); // fail closed when PayPal cannot answer
+            }
+            if (($result['verification_status'] ?? null) === 'SUCCESS') {
+                $verified = true;
+                break;
+            }
         }
-        if (($result['verification_status'] ?? null) !== 'SUCCESS') {
+        if (! $verified) {
             throw new InvalidWebhook('PayPal rejected the webhook signature.');
         }
 

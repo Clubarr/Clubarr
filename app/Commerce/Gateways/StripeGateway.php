@@ -82,9 +82,16 @@ final class StripeGateway implements Gateway, SubscriptionGateway
         if ($secret === '') {
             throw new InvalidWebhook('No webhook secret configured.');
         }
-        try {
-            $event = Webhook::constructEvent($request->getContent(), (string) $request->header('Stripe-Signature', ''), $secret, self::TOLERANCE_SECONDS);
-        } catch (SignatureVerificationException|UnexpectedValueException $e) {
+        $event = null;
+        // After a rotation the previous secret keeps verifying for 24 hours (Stripe signs with both while rolling).
+        foreach (array_filter([$secret, $account->previousWebhookSecret()]) as $candidate) {
+            try {
+                $event = Webhook::constructEvent($request->getContent(), (string) $request->header('Stripe-Signature', ''), $candidate, self::TOLERANCE_SECONDS);
+                break;
+            } catch (SignatureVerificationException|UnexpectedValueException) {
+            }
+        }
+        if ($event === null) {
             throw new InvalidWebhook('Stripe signature or payload rejected.');
         }
         if ($event->livemode) {
