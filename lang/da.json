@@ -3027,5 +3027,7 @@
     "Use your browser's print function to save it as a PDF.": "Brug din browsers udskriftsfunktion for at gemme den som PDF.",
     "Open a receipt to view or print it. Use your browser to save it as a PDF.": "Åbn en kvittering for at se eller udskrive den. Brug din browser til at gemme den som PDF.",
     "Open receipt": "Åbn kvittering",
-    "Billing details hidden. Staff with permission to see billing details can open the full receipt.": "Faktureringsoplysninger skjult. Personale med adgang til faktureringsoplysninger kan åbne den fulde kvittering."
+    "Billing details hidden. Staff with permission to see billing details can open the full receipt.": "Faktureringsoplysninger skjult. Personale med adgang til faktureringsoplysninger kan åbne den fulde kvittering.",
+    "Download PDF": "Hent PDF",
+    "Download it as a PDF from your billing page.": "Hent den som PDF fra din faktureringsside."
 }

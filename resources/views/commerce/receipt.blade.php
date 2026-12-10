@@ -75,7 +75,7 @@
         </tfoot>
     </table>
     <p class="note">{{ __('This is a receipt for your payment. It is not a tax invoice.') }}</p>
-    <p class="print muted">{{ __('Use your browser\'s print function to save it as a PDF.') }}</p>
+    <p class="print muted">{{ __('Download it as a PDF from your billing page.') }}</p>
 </main>
 </body>
 </html>

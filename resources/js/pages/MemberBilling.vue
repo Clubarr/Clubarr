@@ -114,7 +114,8 @@ function confirmCancel() {
                     <div class="bill-main"><strong>{{ d.number }}</strong><span class="mx-hint">{{ date(d.issuedAt) }}</span></div>
                     <span class="bill-amount">{{ d.total }} {{ d.currency }}</span>
                     <span></span>
-                    <a class="mx-btn mx-btn-small" :href="d.url" target="_blank" rel="noopener" :aria-label="`${t('Open receipt')} ${d.number}`">{{ t('Open') }}</a>
+                    <span class="doc-actions"><a class="mx-btn mx-btn-small" :href="d.url" target="_blank" rel="noopener" :aria-label="`${t('Open receipt')} ${d.number}`">{{ t('Open') }}</a>
+                        <a class="mx-btn mx-btn-small" :href="d.pdf" :aria-label="`${t('Download PDF')} ${d.number}`">PDF</a></span>
                 </li>
             </ul>
         </MxSection>
@@ -127,6 +128,7 @@ function confirmCancel() {
 <style scoped>
 .bill-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
 .bill-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: .5rem 1rem; padding: .8rem 1rem; }
+.doc-actions { display: inline-flex; gap: .4rem; }
 .plan-card { display: grid; gap: .35rem; padding: .9rem 1rem; }
 .plan-card p { margin: 0; }
 .plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }

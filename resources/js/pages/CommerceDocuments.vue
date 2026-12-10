@@ -33,7 +33,7 @@ const confirmed = () => { const d = pending.value; pending.value = null; router.
                             <td>{{ d.member }}</td>
                             <td>{{ d.gross }} {{ d.currency }}</td>
                             <td>{{ d.retentionUntil }}<div v-if="d.legalHold" class="cx-badge">{{ t('Legal hold') }}</div></td>
-                            <td class="dl-actions"><a class="cx-btn" :href="d.url" target="_blank" rel="noopener">{{ t('Open') }}</a>
+                            <td class="dl-actions"><a class="cx-btn" :href="d.url" target="_blank" rel="noopener">{{ t('Open') }}</a><a class="cx-btn" :href="d.pdf">PDF</a>
                                 <button v-if="canReveal" type="button" class="cx-btn" @click="revealing = d">{{ t('Open with billing details') }}</button>
                                 <button v-if="canHold" type="button" class="cx-btn" @click="pending = d">{{ d.legalHold ? t('Release hold') : t('Legal hold') }}</button></td>
                         </tr>

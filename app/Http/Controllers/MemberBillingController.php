@@ -54,6 +54,7 @@ final class MemberBillingController
                 'id' => $d->public_id, 'number' => $d->display_number, 'issuedAt' => $d->issued_at->toIso8601String(),
                 'total' => CommerceDocumentsController::decimal($d->gross_minor, $d->currency), 'currency' => $d->currency,
                 'url' => route('filament.app.studio.billing.document', $d->public_id),
+                'pdf' => route('filament.app.studio.billing.document.pdf', $d->public_id),
             ]),
             'cancelReasons' => collect(app(SubscriptionCancelReasons::class)->options())->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values(),
         ]);
