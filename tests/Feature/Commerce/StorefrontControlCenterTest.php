@@ -65,11 +65,11 @@ class StorefrontControlCenterTest extends TestCase
         $this->get(self::URL)->assertOk()->assertDontSee('never-expose-secret')->assertDontSee('never-expose-me')
             ->assertInertia(fn ($page) => $page->where('state', 'open')->where('requestedOpen', true)
                 ->where('paymentMode', 'sandbox')->where('checks.gateway.ready', true)->where('checks.legal.ready', true)
-                ->where('counts.visible', 2)->where('counts.checkoutReady', 2)->where('counts.conditionalDelivery', 0)
+                ->where('counts.visible', 2)->where('counts.checkoutReady', 2)->where('counts.saleReady', 0)->where('counts.conditionalDelivery', 0)
                 ->where('checks.delivery.ready', false));
 
         config(['clubarr.commerce_sandbox_fulfilment' => true]);
-        $this->get(self::URL)->assertInertia(fn ($page) => $page->where('counts.conditionalDelivery', 1)->where('checks.delivery.ready', false));
+        $this->get(self::URL)->assertInertia(fn ($page) => $page->where('counts.checkoutReady', 2)->where('counts.saleReady', 1)->where('counts.conditionalDelivery', 1)->where('checks.delivery.ready', false));
     }
 
     public function test_off_and_unconfigured_states_are_visible_to_authorized_admins(): void
