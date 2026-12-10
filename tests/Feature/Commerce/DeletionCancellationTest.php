@@ -6,6 +6,7 @@ use App\Commerce\Catalogue\Product;
 use App\Commerce\Catalogue\ProductLine;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Orders\FinancialDeletion;
 use App\Commerce\Orders\Order;
 use App\Commerce\Reconciliation\ReconciliationItem;
 use App\Commerce\Subscriptions\DeletionCancellations;
@@ -16,6 +17,7 @@ use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /** R8 (§4.17), gateway side: cancel every open subscription of a member being deleted and verify it with a fresh fetch. */
@@ -87,6 +89,31 @@ class DeletionCancellationTest extends TestCase
         $this->artisan('clubarr:commerce-reconcile');
         $item = ReconciliationItem::query()->where('kind', 'deletion_cancel')->sole();
         $this->assertSame(['open', $sub->public_id, $sub->provider_subscription_ref], [$item->review_status, $item->details['subscription'], $item->details['provider_subscription']]);
+    }
+
+    public function test_open_subscription_blocks_deletion_even_when_its_order_is_terminal(): void
+    {
+        $subscription = $this->subscription();
+        Order::query()->whereKey($subscription->order_id)->update(['status' => 'fulfilled']);
+
+        $this->assertNotNull(FinancialDeletion::reason($this->member));
+        try {
+            $this->member->delete();
+            $this->fail('A member with an open subscription was deleted.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('users', ['id' => $this->member->id]);
+            $this->assertSame('active', $subscription->fresh()->status);
+            $this->assertSame($this->member->id, $subscription->fresh()->user_id);
+        }
+    }
+
+    public function test_terminal_subscription_does_not_add_a_deletion_blocker(): void
+    {
+        $subscription = $this->subscription();
+        Order::query()->whereKey($subscription->order_id)->update(['status' => 'fulfilled']);
+        Subscription::query()->whereKey($subscription->id)->update(['status' => 'expired']);
+
+        $this->assertNull(FinancialDeletion::reason($this->member));
     }
 
     public function test_finished_subscriptions_need_nothing(): void
