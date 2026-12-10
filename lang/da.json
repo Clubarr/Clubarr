@@ -2772,5 +2772,12 @@
     "Seerr handles requests for the club and checks your linked account when you submit one.": "Seerr håndterer klubbens anmodninger og kontrollerer din tilknyttede konto, når du sender en anmodning.",
     "Request settings": "Anmodningsindstillinger",
     "Store": "Butik",
-    "Billing": "Betaling"
+    "Billing": "Betaling",
+    "Address line 2 (optional)": "Adresselinje 2 (valgfri)",
+    "City": "By",
+    "Company (optional)": "Virksomhed (valgfri)",
+    "Full name": "Fulde navn",
+    "Postal code": "Postnummer",
+    "Save billing details": "Gem faktureringsoplysninger",
+    "VAT number (optional)": "Momsnummer (valgfrit)"
 }

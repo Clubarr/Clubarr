@@ -57,7 +57,7 @@ class CheckoutFlowTest extends TestCase
 
     private function profile(): void
     {
-        $this->actingAs($this->member)->post('/store/billing-profile', ['name' => 'Anna Buyer', 'country' => 'dk'])->assertSessionHasNoErrors();
+        $this->actingAs($this->member)->post('/store/billing-profile', ['name' => 'Anna Buyer', 'line1' => 'Main street 1', 'postal_code' => '8000', 'city' => 'Aarhus', 'country' => 'dk'])->assertSessionHasNoErrors();
     }
 
     private function checkout(string $key = 'req-1'): TestResponse
@@ -132,7 +132,7 @@ class CheckoutFlowTest extends TestCase
         $order = Order::query()->firstOrFail();
 
         $other = User::factory()->create(['email_verified_at' => now()]);
-        $this->actingAs($other)->post('/store/billing-profile', ['name' => 'Other', 'country' => 'DK']);
+        $this->actingAs($other)->post('/store/billing-profile', ['name' => 'Other', 'line1' => 'Side street 2', 'postal_code' => '8000', 'city' => 'Aarhus', 'country' => 'DK']);
         $this->post("/store/checkout/{$this->price->public_id}", ['accepted' => $this->consents(), 'request_key' => 'x'])
             ->assertSessionHasErrors('checkout');
         $this->assertSame(1, Order::query()->count(), 'sold out: nothing kept');
