@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Commerce\CommerceMode;
+use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderStatusView;
 use App\Models\User;
+use App\Support\Countries;
 use App\Support\StudioLayout;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,6 +33,10 @@ final class MemberBillingController
                 'url' => route('filament.app.store.return', $o),
             ]);
 
-        return Inertia::render('MemberBilling', StudioLayout::for($member, 'billing') + ['orders' => $orders]);
+        return Inertia::render('MemberBilling', StudioLayout::for($member, 'billing') + [
+            'orders' => $orders,
+            'profile' => StoreController::profileForForm(BillingProfile::query()->where('user_id', $member->id)->first()),
+            'countries' => Countries::options(),
+        ]);
     }
 }

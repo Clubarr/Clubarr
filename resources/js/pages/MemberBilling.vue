@@ -3,10 +3,11 @@ import { Link } from '@inertiajs/vue3';
 import { Receipt } from 'lucide-vue-next';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
+import BillingProfileForm from '../components/member/BillingProfileForm.vue';
 import MxSection from '../components/member/MxSection.vue';
 import { t } from '../support/i18n.js';
 
-defineProps({ site: Object, viewer: Object, urls: Object, current: String, orders: Array });
+defineProps({ site: Object, viewer: Object, urls: Object, current: String, orders: Array, profile: Object, countries: Array });
 const date = iso => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 </script>
 
@@ -29,6 +30,9 @@ const date = iso => (iso ? new Date(iso).toLocaleDateString(undefined, { year: '
                     <Link class="mx-btn mx-btn-small" :href="o.url" :aria-label="`${t('Details')}: ${o.product}`">{{ t('Details') }}</Link>
                 </li>
             </ul>
+        </MxSection>
+        <MxSection :title="t('Billing details')" :intro="t('Used on receipts and to work out tax. Only staff with permission can see them.')">
+            <BillingProfileForm :profile="profile" :countries="countries" />
         </MxSection>
     </AppShell>
 </template>

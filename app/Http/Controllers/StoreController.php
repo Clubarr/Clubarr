@@ -18,6 +18,7 @@ use App\Commerce\Security\CheckoutAbuse;
 use App\Commerce\Support\Money;
 use App\Commerce\Tax\PriceQuote;
 use App\Commerce\Tax\TaxRates;
+use App\Support\Countries;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -85,10 +86,14 @@ final class StoreController
         return Inertia::render('StoreCheckout', StudioLayout::for($request->user(), 'store') + [
             'product' => ['name' => $model->product->name, 'description' => $model->product->description, 'kind' => $model->product->kind, 'access_days' => $model->access_days],
             'priceId' => $model->public_id,
+            'subtotal' => ($quote === null ? $model->money() : $quote->subtotal)->decimal(),
             'total' => ($quote === null ? $model->money() : $quote->total)->decimal(), 'currency' => $currency,
             'tax' => $quote?->tax?->decimal(), 'taxMode' => $model->tax_mode, 'taxKnown' => $quote !== null,
-            'needsProfile' => $profile === null,
-            'profile' => $profile ? ['name' => $profile->name, 'company' => $profile->company, 'country' => $profile->country] : null,
+            'taxLabel' => $quote !== null && $quote->taxSnapshot['rate_bp'] !== null
+                ? ($quote->taxSnapshot['label'] ?? __('Tax')).' ('.rtrim(rtrim(number_format($quote->taxSnapshot['rate_bp'] / 100, 2, '.', ''), '0'), '.').'%)' : null,
+            'needsProfile' => ! (self::profileForForm($profile)['complete'] ?? false),
+            'profile' => self::profileForForm($profile),
+            'countries' => Countries::options(),
             'documents' => $documents, 'legalReady' => $documents->isNotEmpty(),
             'requestKey' => (string) Str::uuid(),
             'canBuy' => ! $request->user()->is_admin,
@@ -97,13 +102,39 @@ final class StoreController
 
     public function billingProfile(Request $request): RedirectResponse
     {
-        abort_unless($this->store->open(), 404);
-        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'company' => ['nullable', 'string', 'max:120'],
-            'country' => ['required', 'string', 'size:2', 'alpha'], 'vat_id' => ['nullable', 'string', 'max:40']]);
+        abort_unless(MemberBillingController::visible($request->user()), 404);
+        // VAT ids are compared without spaces, dots or dashes, upper case (e.g. "dk 1234-5678" → "DK12345678").
+        $request->merge(['vat_id' => ($vat = preg_replace('/[\s.\-]/', '', strtoupper((string) $request->input('vat_id')))) === '' ? null : $vat]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'company' => ['nullable', 'string', 'max:120'],
+            'line1' => ['required', 'string', 'max:120'],
+            'line2' => ['nullable', 'string', 'max:120'],
+            'postal_code' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9][A-Za-z0-9 \-]*$/'],
+            'city' => ['required', 'string', 'max:80'],
+            'country' => ['required', 'string', 'size:2', fn ($attribute, $value, $fail) => Countries::valid((string) $value) ? null : $fail(__('Choose a country from the list.'))],
+            'vat_id' => ['nullable', 'string', 'regex:/^[A-Z]{2}(?=[A-Z0-9]*\d)[A-Z0-9]{2,13}$/'],
+        ], ['vat_id.regex' => __('Enter the VAT number with its country prefix, e.g. DK12345678.')]);
         $profile = BillingProfile::query()->firstOrNew(['user_id' => $request->user()->id]);
-        $profile->fill(['name' => $data['name'], 'company' => $data['company'] ?? null, 'country' => $data['country'], 'vat_id' => $data['vat_id'] ?? null])->save();
+        $profile->fill([
+            'name' => $data['name'], 'company' => ($data['company'] ?? '') !== '' ? $data['company'] : null, 'country' => strtoupper($data['country']), 'vat_id' => $data['vat_id'] ?? null,
+            'address' => ['line1' => $data['line1'], 'line2' => ($data['line2'] ?? '') !== '' ? $data['line2'] : null, 'postal_code' => $data['postal_code'], 'city' => $data['city']],
+        ])->save();
 
         return back()->with('status', __('Billing details saved.'));
+    }
+
+    /** The profile as the member's own forms show it (never sent to anyone else). @return array<string, mixed>|null */
+    public static function profileForForm(?BillingProfile $profile): ?array
+    {
+        if ($profile === null) {
+            return null;
+        }
+        $address = $profile->address ?? [];
+
+        return ['name' => $profile->name, 'company' => $profile->company, 'line1' => $address['line1'] ?? '', 'line2' => $address['line2'] ?? '',
+            'postal_code' => $address['postal_code'] ?? '', 'city' => $address['city'] ?? '', 'country' => $profile->country, 'vat_id' => $profile->vat_id,
+            'complete' => trim((string) $profile->name) !== '' && ($address['line1'] ?? '') !== '' && ($address['postal_code'] ?? '') !== '' && ($address['city'] ?? '') !== ''];
     }
 
     public function start(Request $request, string $price, CheckoutAbuse $abuse, ProductAvailability $availability): HttpResponse
