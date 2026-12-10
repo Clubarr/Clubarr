@@ -2879,5 +2879,6 @@
     "Your purchase is ready.": "Dit køb er klar.",
     "incl. tax": "inkl. moms",
     "no tax": "uden moms",
-    "plus tax": "plus moms"
+    "plus tax": "plus moms",
+    ":type purchases cannot be delivered yet.": ":type kan endnu ikke leveres."
 }

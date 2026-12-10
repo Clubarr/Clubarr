@@ -32,7 +32,7 @@ class CheckoutFlowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['clubarr.commerce_fake_gateway' => true, 'clubarr.commerce_capacity' => true]);
+        config(['clubarr.commerce_sandbox_fulfilment' => true, 'clubarr.commerce_fake_gateway' => true, 'clubarr.commerce_capacity' => true]);
         $settings = ['admin_2fa_required' => '0', 'commerce_enabled' => '1', 'commerce_currency' => 'DKK', 'commerce_storefront_open' => '1'];
         foreach (ConsentVersions::DOCUMENTS as $doc) {
             $page = SitePage::query()->create(['title' => ucfirst($doc), 'slug' => $doc, 'body' => "The {$doc} text.", 'published' => true]);

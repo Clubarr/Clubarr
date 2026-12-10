@@ -28,7 +28,7 @@ class StoreUxTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['clubarr.commerce_fake_gateway' => true]);
+        config(['clubarr.commerce_sandbox_fulfilment' => true, 'clubarr.commerce_fake_gateway' => true]);
         $settings = ['admin_2fa_required' => '0', 'commerce_enabled' => '1', 'commerce_currency' => 'DKK', 'commerce_storefront_open' => '1'];
         foreach (ConsentVersions::DOCUMENTS as $doc) {
             $page = SitePage::query()->create(['title' => ucfirst($doc), 'slug' => $doc, 'body' => 'Text.', 'published' => true]);
@@ -104,9 +104,10 @@ class StoreUxTest extends TestCase
         $this->product('access', null, ['name' => 'No price yet']);
 
         $this->assertSame('/store', parse_url((string) $this->storeUrl($this->member), PHP_URL_PATH));
-        $this->actingAs($this->member)->get('/store')->assertOk()->assertInertia(fn ($page) => $page->where('state', 'open')->has('products', 2)
+        // Credits have no delivery engine yet (F7), so they are not sold; invitations neither (F8).
+        $this->actingAs($this->member)->get('/store')->assertOk()->assertInertia(fn ($page) => $page->where('state', 'open')->has('products', 1)
             ->where('products.0.kind', 'access')->where('products.0.prices.0.taxLabel', 'incl. tax')->where('products.0.prices.0.term', '30 days of access')
-            ->where('products.1.kind', 'credits')->where('canBuy', true)->where('sandbox', true));
+            ->where('canBuy', true)->where('sandbox', true));
     }
 
     public function test_admin_preview_shows_why_products_are_not_for_sale_but_cannot_buy(): void
@@ -134,8 +135,8 @@ class StoreUxTest extends TestCase
 
     public function test_the_availability_policy_matches_what_checkout_accepts(): void
     {
-        $this->assertSame(['access', 'credits'], ProductAvailability::DELIVERABLE_KINDS);
-        foreach (array_diff(Product::KINDS, ProductAvailability::DELIVERABLE_KINDS) as $kind) {
+        $this->assertSame(['access', 'credits'], ProductAvailability::CHECKOUT_KINDS);
+        foreach (array_diff(Product::KINDS, ProductAvailability::CHECKOUT_KINDS) as $kind) {
             $product = new Product(['name' => $kind, 'visible' => 'members']);
             $product->kind = $kind;
             $this->assertContains('unsupported_kind', array_column(app(ProductAvailability::class)->reasons($product), 'code'), $kind);
@@ -149,5 +150,29 @@ class StoreUxTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/commerce/products')->assertInertia(fn ($page) => $page
             ->where('products', fn ($items) => collect($items)->firstWhere('id', $ready->public_id)['readiness'] === []
                 && collect($items)->firstWhere('name', 'No price yet')['readiness'][0]['code'] === 'no_price'));
+    }
+
+    public function test_products_without_a_working_delivery_are_not_sold(): void
+    {
+        $access = $this->product('access');
+        $this->product('credits', 5_000, ['credits' => 10]);
+        config(['clubarr.commerce_sandbox_fulfilment' => false]);
+
+        $this->actingAs($this->member)->get('/store')->assertInertia(fn ($page) => $page->where('products', []));
+        $price = $access->prices()->first();
+        $this->get("/store/checkout/{$price->public_id}")->assertRedirect('/store')->assertSessionHas('problem', 'Access pass purchases cannot be delivered yet.');
+
+        $this->actingAs($this->admin)->get('/admin/commerce/products')->assertInertia(fn ($page) => $page
+            ->where('products', fn ($items) => collect($items)->every(fn ($p) => $p['checkoutReady'] === true && $p['deliveryReady'] === false
+                && collect($p['readiness'])->pluck('code')->all() === ['no_delivery'])));
+    }
+
+    public function test_delivery_capability_per_kind(): void
+    {
+        $availability = app(ProductAvailability::class);
+        $this->assertTrue($availability->deliverable('access'));
+        $this->assertFalse($availability->deliverable('credits'), 'request credits wait for the credit engine (F7)');
+        config(['clubarr.commerce_fake_gateway' => false]);
+        $this->assertFalse($availability->deliverable('access'), 'sandbox delivery runs only with the test gateway');
     }
 }
