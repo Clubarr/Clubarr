@@ -25,3 +25,12 @@ test('no store link without a store url', async () => {
     const html = await render(MemberLayout, { title: 'Home', site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls: { ...urls, store: null }, current: 'home', badges: {} }, { default: () => '' });
     assert.ok(!html.includes('href="/store"'));
 });
+
+test('the bottom tab bar keeps at most five items and moves Store to the account menu', async () => {
+    setTranslations({}, 'en');
+    const html = await render(MemberLayout, { title: 'Home', site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls, current: 'home', badges: {} }, { default: () => '' });
+    const tabbar = html.match(/<nav class="mx-tabbar"[\s\S]*?<\/nav>/)[0];
+    assert.equal((tabbar.match(/<a\b/g) ?? []).length, 5);
+    assert.ok(!tabbar.includes('href="/store"'));
+    assert.ok(html.includes('href="/store"'), 'Store stays reachable');
+});
