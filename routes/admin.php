@@ -43,6 +43,7 @@ use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\CommerceCapacityController;
 use App\Http\Controllers\CommerceCatalogueController;
+use App\Http\Controllers\CommerceDocumentsSettingsController;
 use App\Http\Controllers\CommerceGatewaysController;
 use App\Http\Controllers\CommerceLegalController;
 use App\Http\Controllers\CommerceOrderBillingController;
@@ -408,6 +409,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/commerce/reconciliation/{item}/resolve', [CommerceReconciliationController::class, 'resolve'])->middleware([RequireRecentAuthentication::class, 'throttle:30,1'])->name('studio.commerce.reconciliation.resolve');
             Route::get('/commerce/settings/tax', [CommerceTaxController::class, 'index'])->name('studio.commerce.settings.tax');
             Route::get('/commerce/settings/legal', [CommerceLegalController::class, 'index'])->name('studio.commerce.settings.legal');
+            Route::get('/commerce/settings/documents', [CommerceDocumentsSettingsController::class, 'index'])->name('studio.commerce.settings.documents');
+            Route::post('/commerce/settings/documents', [CommerceDocumentsSettingsController::class, 'save'])->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.settings.documents.save');
             Route::post('/commerce/settings/legal', [CommerceLegalController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.legal.save');
             Route::post('/commerce/settings/legal/drafts', [CommerceLegalController::class, 'drafts'])->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.settings.legal.drafts');
             Route::post('/commerce/settings/tax', [CommerceTaxController::class, 'store'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.tax.store');

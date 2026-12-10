@@ -9,11 +9,13 @@ use App\Commerce\Fulfilment\FulfilmentDispatcher;
 use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
 use App\Commerce\Invitations\GiftClaimMailer;
+use App\Commerce\Invoices\Invoices;
 use App\Commerce\Orders\Order;
 use App\Commerce\Subscriptions\DeletionCancellations;
 use App\Commerce\Subscriptions\RenewalReminders;
 use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
+use App\Commerce\Support\Money;
 use App\Commerce\Support\Outbox;
 use App\Http\Middleware\ApplySiteLocale;
 use App\MediaServers\DriverFactory;
@@ -40,6 +42,7 @@ use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Events\Looping;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -113,6 +116,13 @@ class AppServiceProvider extends ServiceProvider
             fn (array $payload) => app(RenewalReminders::class)->deliver((int) $payload['subscription'], (int) $payload['period_end']));
         app(Outbox::class)->handle(DeletionCancellations::KIND,
             fn (array $payload) => app(DeletionCancellations::class)->handle((int) $payload['subscription']));
+        app(Outbox::class)->handle(Invoices::ORDER_KIND, function (array $payload): void {
+            app(Invoices::class)->issueReceipt(Order::query()->where('public_id', $payload['order'])->firstOrFail());
+        });
+        app(Outbox::class)->handle(Invoices::PERIOD_KIND, function (array $payload): void {
+            app(Invoices::class)->issuePeriodReceipt(Subscription::query()->findOrFail($payload['subscription']), (string) $payload['payment_ref'],
+                Money::of((int) $payload['amount_minor'], (string) $payload['currency']), Carbon::parse($payload['period_start']), Carbon::parse($payload['period_end']));
+        });
         app(Outbox::class)->handle('commerce.gift_claim_mail', fn (array $payload) => app(GiftClaimMailer::class)->deliver((int) $payload['invitation']));
         app(Outbox::class)->handle('commerce.fulfil', fn (array $payload) => app(FulfilmentDispatcher::class)->run((string) $payload['order']));
 
