@@ -90,7 +90,8 @@
           "integrations",
           "lifecycle",
           "pages",
-          "page.actions"
+          "page.actions",
+          "assets"
         ]
       }
     },
@@ -270,6 +271,17 @@
           }
         }
       ]
+    },
+    "assets": {
+      "type": "object",
+      "maxProperties": 100,
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}\\.(png|jpg|jpeg|webp)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
     }
   },
   "allOf": [
@@ -284,7 +296,8 @@
               "enum": [
                 "lifecycle",
                 "pages",
-                "page.actions"
+                "page.actions",
+                "assets"
               ]
             }
           }
@@ -362,6 +375,30 @@
           "permissions": {
             "contains": {
               "const": "pages"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "assets"
+        ],
+        "properties": {
+          "assets": {
+            "minProperties": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "assets"
             }
           }
         }
