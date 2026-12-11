@@ -125,8 +125,8 @@ class AdminTestCenterTest extends TestCase
             $unit = ['reference_id' => $reference, 'amount' => ['currency_code' => 'DKK', 'value' => '12.34'], 'payee' => ['merchant_id' => 'MERCHANT1']];
 
             return match ($request->url()) {
-                'https://api-m.sandbox.paypal.com/v2/checkout/orders/PPTEST1' => Http::response(['status' => 'APPROVED', 'purchase_units' => [$unit]]),
-                'https://api-m.sandbox.paypal.com/v2/checkout/orders/PPTEST1/capture' => Http::response(['status' => 'COMPLETED', 'purchase_units' => [$unit + [
+                'https://api-m.sandbox.paypal.com/v2/checkout/orders/PPTEST1' => Http::response(['id' => 'PPTEST1', 'status' => 'APPROVED', 'purchase_units' => [$unit]]),
+                'https://api-m.sandbox.paypal.com/v2/checkout/orders/PPTEST1/capture' => Http::response(['id' => 'PPTEST1', 'status' => 'COMPLETED', 'purchase_units' => [$unit + [
                     'payments' => ['captures' => [['id' => 'CAPTEST1', 'status' => 'COMPLETED', 'amount' => $unit['amount']]]],
                 ]]], 201),
                 default => Http::response([], 404),
