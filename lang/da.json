@@ -3103,6 +3103,7 @@
     "Discount code": "Rabatkode",
     "This code is not valid.": "Koden er ikke gyldig.",
     "Unresolved refunds: :count": "Uafklarede tilbagebetalinger: :count",
+    "Unresolved late payments: :count": "Uafklarede forsinkede betalinger: :count",
     "Test Center": "Testcenter",
     "Test sandbox payments against an existing product without changing member access.": "Test sandboxbetalinger med et eksisterende produkt uden at ændre medlemmers adgang.",
     "Sandbox checkout": "Sandbox-køb",
@@ -3130,6 +3131,5 @@
     "week": "uge",
     "month": "måned",
     "year": "år",
-    "Past due": "Forfalden",
-    "Unresolved late payments: :count": "Uafklarede forsinkede betalinger: :count"
+    "Past due": "Forfalden"
 }
