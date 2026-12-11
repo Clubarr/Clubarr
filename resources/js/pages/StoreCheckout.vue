@@ -14,7 +14,7 @@ const props = defineProps({
     promotionsAvailable: { type: Boolean, default: false },
 });
 const page = usePage();
-const accepted = useForm({ accepted: {}, request_key: props.requestKey, promotion_code: '' });
+const accepted = useForm({ accepted: {}, request_key: props.requestKey, promotion_code: '', claim_without_payment: false });
 // Promotion code: a server preview (nothing reserved); the code is applied for real when the order is created.
 const promo = ref({ code: '', applied: null, error: '', busy: false });
 const promotionInput = ref(null);
@@ -38,6 +38,7 @@ async function applyCode() {
         } else {
             promo.value.applied = result;
             accepted.promotion_code = result.code;
+            accepted.claim_without_payment = result.claimWithoutPayment === true;
         }
     } catch {
         promo.value.error = t('Could not connect. Check your connection and try again.');
@@ -51,6 +52,7 @@ async function applyCode() {
 async function removeCode() {
     promo.value = { code: '', applied: null, error: '', busy: false };
     accepted.promotion_code = '';
+    accepted.claim_without_payment = false;
     accepted.clearErrors('promotion_code');
     await nextTick();
     promotionInput.value?.focus();
@@ -71,6 +73,7 @@ function pay() {
                 if (!errors.promotion_code) return;
                 promo.value.applied = null;
                 accepted.promotion_code = '';
+                accepted.claim_without_payment = false;
                 await nextTick();
                 promotionInput.value?.focus();
             },
@@ -128,7 +131,7 @@ function pay() {
         <p v-if="accepted.errors.checkout" class="mx-error" role="alert">{{ accepted.errors.checkout }}</p>
         <div class="mx-head-actions">
             <Link class="mx-btn" href="/store">{{ t('Back') }}</Link>
-            <button type="button" class="mx-btn mx-btn-primary" :disabled="!canBuy || needsProfile || !legalReady || !allAccepted || (taxMode === 'exclusive' && !taxKnown) || accepted.processing || promo.busy" @click="pay">{{ t('Pay :amount', { amount: `${shownTotal} ${currency}` }) }}</button>
+            <button type="button" class="mx-btn mx-btn-primary" :disabled="!canBuy || needsProfile || !legalReady || !allAccepted || (taxMode === 'exclusive' && !taxKnown) || accepted.processing || promo.busy" @click="pay">{{ accepted.claim_without_payment ? t('Claim without payment') : t('Pay :amount', { amount: `${shownTotal} ${currency}` }) }}</button>
         </div>
             </aside>
         </div>
