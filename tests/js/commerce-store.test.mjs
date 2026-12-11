@@ -9,7 +9,7 @@ const urls = { home: '/', requests: '/requests', access: '/my-access', club: '/c
 
 test('store pages use the member shell, not the admin layout', () => {
     const shell = readFileSync(new URL('../../resources/js/components/AppShell.vue', import.meta.url), 'utf8');
-    const members = shell.match(/const admin = computed\(\(\) => !\[([^\]]+)\]/)[1];
+    const members = shell.match(/const admin = computed\(\(\) => props\.area \? props\.area === 'admin' : !\[([^\]]+)\]/)[1];
     assert.ok(members.includes("'store'"), 'AppShell must treat the store as a member page');
 });
 

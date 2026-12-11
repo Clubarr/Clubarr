@@ -16,6 +16,7 @@ use App\Http\Controllers\MemberSecurityController;
 use App\Http\Controllers\MemberStartController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\MemberWishesController;
+use App\Http\Controllers\PluginPageController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StoreController;
@@ -30,6 +31,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveMember::class, ApplySiteLocale::class, HandleInertiaRequests::class, RecordMemberActivity::class])
     ->name('filament.app.')
     ->group(function () {
+        Route::get('/plugin-pages/{vendor}/{name}/{page}', [PluginPageController::class, 'member'])
+            ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}'])
+            ->middleware('throttle:60,1,member-plugin-pages')->name('studio.plugin-pages');
         Route::get('/find', [StudioController::class, 'library'])->middleware('throttle:30,1,studio-library')->name('studio.find');
         Route::get('/my-stats', [StudioController::class, 'statistics'])->name('studio.stats');
         Route::get('/', [StudioController::class, 'member'])->name('studio.home');
