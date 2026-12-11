@@ -274,4 +274,22 @@ class PluginWebhookInboxTest extends TestCase
             fclose($file);
         }
     }
+
+    public function test_review_effect_requires_positive_read_only_reconciliation_before_completion(): void
+    {
+        $plugin = $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { $receipt->deferEffect("confirmed", "order-42"); $receipt->deferEffect("unknown", "order-43"); }); $x->effectHandler("confirmed", fn ($effect) => throw new \\RuntimeException("uncertain")); $x->effectHandler("unknown", fn ($effect) => throw new \\RuntimeException("uncertain")); $x->effectReconciler("confirmed", fn ($effect) => $effect->reference === "order-42"); $x->effectReconciler("unknown", fn ($effect) => false);');
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->artisan('clubarr:plugin-effects')->assertSuccessful();
+
+        $confirmed = DB::table('plugin_effect_outbox')->where('kind', 'confirmed')->value('id');
+        $unknown = DB::table('plugin_effect_outbox')->where('kind', 'unknown')->value('id');
+        $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => $plugin->id, 'effect' => $confirmed])->assertSuccessful();
+        $this->assertDatabaseHas('plugin_effect_outbox', ['id' => $confirmed, 'status' => 'done']);
+        $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => $plugin->id, 'effect' => $unknown])->assertFailed();
+        $this->assertDatabaseHas('plugin_effect_outbox', ['id' => $unknown, 'status' => 'review']);
+        $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => 'other/plugin', 'effect' => $unknown])->assertFailed();
+        $this->artisan('clubarr:plugin-effects')->assertSuccessful();
+        $this->assertDatabaseCount('users', 1);
+    }
 }
