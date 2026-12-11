@@ -136,7 +136,7 @@ function save(test) {
             <button type="button" class="cx-btn" :disabled="busy" @click="refresh()">{{ refreshing ? 'Refreshing…' : 'Refresh status' }}</button>
         </PageHeader>
         <Notice />
-        <div v-if="webhookSettings" class="cx-actions cx-integration-tabs" aria-label="Integration sections">
+        <div v-if="webhookSettings" class="cx-actions cx-integration-tabs" role="group" aria-label="Integration sections">
             <button type="button" class="cx-btn" :aria-pressed="tab === 'connections'" @click="tab = 'connections'">Connections</button>
             <button type="button" class="cx-btn" :aria-pressed="tab === 'webhooks'" @click="tab = 'webhooks'">Inbound webhooks</button>
         </div>

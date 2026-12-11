@@ -86,7 +86,7 @@ const quickActions = computed(() => [
                     <Link class="mx-btn" :href="urls.access">{{ t('My access') }}</Link>
                 </div>
             </div>
-            <div class="portal-overview" :aria-label="t('Your access at a glance')">
+            <div class="portal-overview" role="group" :aria-label="t('Your access at a glance')">
                 <div><strong>{{ overview.total }}</strong><span>{{ t('Linked accounts') }}</span></div>
                 <div><strong>{{ overview.watchable }}</strong><span>{{ t('Ready to watch') }}</span></div>
                 <div><strong>{{ overview.pending }}</strong><span>{{ t('Setup pending') }}</span></div>
