@@ -53,6 +53,7 @@ final class AuthorizeAdminRoute
         'commerce.subscriptions.show' => Permission::COMMERCE_VIEW,
         'commerce.subscriptions.*' => Permission::COMMERCE_SUBSCRIPTIONS,
         'commerce.orders.billing' => Permission::COMMERCE_SENSITIVE,
+        'commerce.orders.refund' => Permission::COMMERCE_REFUNDS,
         'commerce.capacity' => Permission::COMMERCE_CAPACITY,
         'commerce.capacity.*' => Permission::COMMERCE_CAPACITY,
         'commerce.products.*' => Permission::COMMERCE_CATALOGUE,
