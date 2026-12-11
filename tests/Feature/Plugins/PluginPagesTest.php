@@ -87,8 +87,10 @@ class PluginPagesTest extends TestCase
         $this->installActions();
         $admin = User::factory()->create(['is_admin' => true]);
         $url = '/admin/plugin-pages/acme/hello/settings/actions/save';
-        $this->actingAs($admin)->get($url)->assertNotFound();
+        $this->actingAs($admin)->get($url)->assertStatus(405);
         $this->assertDatabaseCount('hello_greetings', 0);
+        $this->get('/admin/plugin-pages/acme/hello/settings')->assertOk()->assertInertia(fn ($p) => $p
+            ->where('actions.0.url', $url)->where('actions.0.fields.0.name', 'label'));
         $this->postJson($url, ['label' => ''])->assertUnprocessable()->assertJsonValidationErrors('label');
         $this->assertDatabaseCount('hello_greetings', 0);
         $this->post($url, ['label' => 'Example'])->assertRedirect('/admin/plugin-pages/acme/hello/settings');
