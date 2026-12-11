@@ -7,6 +7,7 @@ use App\Commerce\Gateways\Data\CheckoutRequest;
 use App\Commerce\Gateways\Data\CheckoutStart;
 use App\Commerce\Gateways\Data\ConnectionResult;
 use App\Commerce\Gateways\Data\DisputeSnapshot;
+use App\Commerce\Gateways\Data\EvidenceRequest;
 use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\Data\RefundSnapshot;
 use App\Commerce\Gateways\Data\SubscriptionPayment;
@@ -30,7 +31,7 @@ use RuntimeException;
  * Sandbox host only, so no real money moves. Orders v2 with intent CAPTURE: the buyer approves at PayPal,
  * then the server captures (idempotent PayPal-Request-Id). Webhooks are verified by PayPal's postback.
  */
-final class PayPalGateway implements DisputeGateway, Gateway, SubscriptionGateway
+final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gateway, SubscriptionGateway
 {
     private const API = 'https://api-m.sandbox.paypal.com';
 
@@ -146,6 +147,41 @@ final class PayPalGateway implements DisputeGateway, Gateway, SubscriptionGatewa
 
         return new PaymentSnapshot($providerRef, $status, Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code']),
             $unit['reference_id'] ?? null, $unit['payee']['merchant_id'] ?? null, 'sandbox', $fee, $refs);
+    }
+
+    /** Accepting the claim (the buyer is refunded by PayPal). PayPal-Request-Id makes a retry of the same key safe. */
+    public function acceptDispute(GatewayAccount $account, string $providerDisputeRef, string $idempotencyKey): DisputeSnapshot
+    {
+        $this->assertActionable($this->fetchDispute($account, $providerDisputeRef));
+        $response = $this->api($account)->withHeaders(['PayPal-Request-Id' => $idempotencyKey])
+            ->post('/v1/customer/disputes/'.rawurlencode($providerDisputeRef).'/accept-claim', ['note' => 'Accepted by the merchant.']);
+        if (! $response->successful()) {
+            throw new RuntimeException("PayPal did not confirm accepting the claim (HTTP {$response->status()}); fetch the dispute before doing anything else.");
+        }
+
+        return $this->fetchDispute($account, $providerDisputeRef);
+    }
+
+    /** Text evidence only (no files yet), sent as the multipart "input" part PayPal expects. */
+    public function submitEvidence(GatewayAccount $account, string $providerDisputeRef, EvidenceRequest $evidence, string $idempotencyKey): DisputeSnapshot
+    {
+        $this->assertActionable($this->fetchDispute($account, $providerDisputeRef));
+        $notes = implode("\n\n", array_filter([$evidence->productDescription, $evidence->customerCommunication, $evidence->accessActivityLog, $evidence->explanation]));
+        $input = json_encode(['evidences' => [['evidence_type' => 'OTHER', 'notes' => mb_substr($notes, 0, 2000)]]], JSON_THROW_ON_ERROR);
+        $response = $this->api($account)->withHeaders(['PayPal-Request-Id' => $idempotencyKey])->asMultipart()
+            ->post('/v1/customer/disputes/'.rawurlencode($providerDisputeRef).'/provide-evidence', [['name' => 'input', 'contents' => $input, 'headers' => ['Content-Type' => 'application/json']]]);
+        if (! $response->successful()) {
+            throw new RuntimeException("PayPal did not confirm the evidence (HTTP {$response->status()}); fetch the dispute before doing anything else.");
+        }
+
+        return $this->fetchDispute($account, $providerDisputeRef);
+    }
+
+    private function assertActionable(DisputeSnapshot $dispute): void
+    {
+        if ($dispute->status !== 'needs_response' || ($dispute->responseDueAt !== null && $dispute->responseDueAt->isPast())) {
+            throw new RuntimeException('This dispute cannot be answered now (not awaiting a response or past its deadline).');
+        }
     }
 
     /** PayPal Customer Disputes v1, fresh (Clubarr-dev #46). Unknown states or outcomes become "unknown" (review). */

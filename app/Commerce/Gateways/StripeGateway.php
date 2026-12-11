@@ -7,6 +7,7 @@ use App\Commerce\Gateways\Data\CheckoutRequest;
 use App\Commerce\Gateways\Data\CheckoutStart;
 use App\Commerce\Gateways\Data\ConnectionResult;
 use App\Commerce\Gateways\Data\DisputeSnapshot;
+use App\Commerce\Gateways\Data\EvidenceRequest;
 use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\Data\RefundSnapshot;
 use App\Commerce\Gateways\Data\SubscriptionPayment;
@@ -31,7 +32,7 @@ use UnexpectedValueException;
  * Stripe adapter (revision 4 §2, §3.1; C2: official SDK). Test-mode keys only: a live key is refused
  * here and at input, so no real money can move. One-time Checkout Sessions; subscriptions arrive with F5.
  */
-final class StripeGateway implements CustomerPortalGateway, DisputeGateway, Gateway, SubscriptionGateway
+final class StripeGateway implements CustomerPortalGateway, DisputeActionsGateway, DisputeGateway, Gateway, SubscriptionGateway
 {
     /** Stripe's own signature tolerance (5 minutes). */
     private const TOLERANCE_SECONDS = 300;
@@ -148,6 +149,33 @@ final class StripeGateway implements CustomerPortalGateway, DisputeGateway, Gate
      * Stripe's fee comes from the balance transaction of the charge, in the balance (settlement) currency.
      * A missing or unreadable fee is reported as unknown, never guessed, and never blocks settlement.
      */
+    /** Accepting a dispute closes it at Stripe (the buyer keeps the money). */
+    public function acceptDispute(GatewayAccount $account, string $providerDisputeRef, string $idempotencyKey): DisputeSnapshot
+    {
+        $this->assertActionable($this->fetchDispute($account, $providerDisputeRef));
+        $this->client($account)->disputes->close($providerDisputeRef, [], ['idempotency_key' => $idempotencyKey]);
+
+        return $this->fetchDispute($account, $providerDisputeRef);
+    }
+
+    public function submitEvidence(GatewayAccount $account, string $providerDisputeRef, EvidenceRequest $evidence, string $idempotencyKey): DisputeSnapshot
+    {
+        $this->assertActionable($this->fetchDispute($account, $providerDisputeRef));
+        $this->client($account)->disputes->update($providerDisputeRef, ['submit' => true, 'evidence' => array_filter([
+            'product_description' => $evidence->productDescription, 'customer_communication' => $evidence->customerCommunication,
+            'access_activity_log' => $evidence->accessActivityLog, 'uncategorized_text' => $evidence->explanation,
+        ], fn ($v) => $v !== null && $v !== '')], ['idempotency_key' => $idempotencyKey]);
+
+        return $this->fetchDispute($account, $providerDisputeRef);
+    }
+
+    private function assertActionable(DisputeSnapshot $dispute): void
+    {
+        if ($dispute->environment !== 'sandbox' || $dispute->status !== 'needs_response' || ($dispute->responseDueAt !== null && $dispute->responseDueAt->isPast())) {
+            throw new RuntimeException('This dispute cannot be answered now (not awaiting a response, past its deadline, or not in sandbox).');
+        }
+    }
+
     /** @return array{0: ?Money, 1: list<TransactionRef>} the fee and the typed payment intent and charge ids of a paid session */
     private function paid(GatewayAccount $account, mixed $paymentIntent): array
     {
