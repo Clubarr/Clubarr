@@ -14,7 +14,7 @@ use InvalidArgumentException;
  * F6 Promotion Engine (revision 4 §4.6, O4, R10). evaluate() computes a discount on the server and refuses
  * every invalid case with one generic message. reserve() runs inside the checkout transaction and counts the
  * use with a conditional update, so a cap is never exceeded under parallel checkouts. redeem() on the verified
- * payment; release() when the order expires or fails. Subscriptions (first period) are refused; zero totals are accepted only in the locked, opted-in R6 claim path.
+ * payment; release() when the order expires or fails. Subscriptions (first period) are refused; zero totals are accepted only in the opted-in R6 preview and locked claim paths.
  */
 final class Promotions
 {
@@ -40,7 +40,7 @@ final class Promotions
             ? intdiv($subtotal, 100) * $promotion->value + intdiv(($subtotal % 100) * $promotion->value, 100)
             : min($promotion->value, $subtotal);
         if ($discount < 1 || ($zeroTotal ? ($discount !== $subtotal || $promotion->kind !== 'percent' || $promotion->value !== 100
-            || ! $lock || ! config('clubarr.commerce_zero_total') || $price->product->kind !== 'access' || $quantity !== 1) : $discount >= $subtotal)) {
+            || ! config('clubarr.commerce_zero_total') || $price->product->kind !== 'access' || $quantity !== 1) : $discount >= $subtotal)) {
             throw new InvalidArgumentException(self::REFUSAL);
         }
 
