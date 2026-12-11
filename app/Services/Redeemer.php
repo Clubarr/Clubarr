@@ -208,6 +208,7 @@ class Redeemer
             if (($problem = $locked->problem()) !== null) {
                 throw new InvitationProblem($problem);
             }
+            PaidInvitations::assertMayRedeem($locked, $existing, null, lock: true);
             // The form was validated against this snapshot. Never provision from stale access settings.
             foreach (['max_uses', 'access_days', 'max_streams', 'request_limit', 'seerr_access', 'member_group_id', 'wizard_bundle_id'] as $field) {
                 if (array_key_exists($field, $invitation->getRawOriginal()) && $invitation->getAttribute($field) !== $locked->getAttribute($field)) {
