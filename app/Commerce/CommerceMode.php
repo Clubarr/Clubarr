@@ -49,22 +49,51 @@ final class CommerceMode
      *
      * @return list<string>
      */
-    public function obligations(): array
+    public function obligations(?int $gatewayAccountId = null): array
     {
-        $open = Order::query()->whereIn('status', Order::OPEN_STATUSES)->count();
+        $open = Order::query()->whereIn('status', Order::OPEN_STATUSES)
+            ->when($gatewayAccountId !== null, fn ($query) => $query->where('gateway_account_id', $gatewayAccountId))->count();
 
         $obligations = $open > 0 ? [__('Open orders: :count', ['count' => $open])] : [];
+        if (Schema::hasTable('commerce_subscriptions')) {
+            $subscriptions = DB::table('commerce_subscriptions')->whereNotIn('status', ['canceled', 'expired'])
+                ->when($gatewayAccountId !== null, fn ($query) => $query->where('gateway_account_id', $gatewayAccountId))->count();
+            if ($subscriptions > 0) {
+                $obligations[] = __('Open subscriptions: :count', ['count' => $subscriptions]);
+            }
+        }
         if (Schema::hasTable('commerce_refunds')) {
-            $pending = DB::table('commerce_refunds')->where('status', 'pending')->count();
+            $pending = DB::table('commerce_refunds as r')->join('commerce_payments as p', 'p.id', '=', 'r.payment_id')
+                ->where('r.status', 'pending')->when($gatewayAccountId !== null, fn ($query) => $query->where('p.gateway_account_id', $gatewayAccountId))->count();
             if ($pending > 0) {
                 $obligations[] = __('Unresolved refunds: :count', ['count' => $pending]);
             }
         }
 
         if (Schema::hasTable('commerce_reconciliation_items')) {
-            $late = DB::table('commerce_reconciliation_items')->where('kind', 'late_capture')->where('review_status', 'open')->count();
+            $reviews = DB::table('commerce_reconciliation_items as i')->join('commerce_reconciliation_runs as r', 'r.id', '=', 'i.run_id')
+                ->where('i.review_status', 'open')->when($gatewayAccountId !== null, fn ($query) => $query->where('r.gateway_account_id', $gatewayAccountId));
+            $late = (clone $reviews)->where('i.kind', 'late_capture')->count();
             if ($late > 0) {
                 $obligations[] = __('Unresolved late payments: :count', ['count' => $late]);
+            }
+            $other = (clone $reviews)->where('i.kind', '!=', 'late_capture')->count();
+            if ($other > 0) {
+                $obligations[] = __('Open payment reviews: :count', ['count' => $other]);
+            }
+        }
+        if (Schema::hasTable('commerce_disputes')) {
+            $disputes = DB::table('commerce_disputes')->whereNotIn('status', ['won', 'lost', 'closed'])
+                ->when($gatewayAccountId !== null, fn ($query) => $query->where('gateway_account_id', $gatewayAccountId))->count();
+            if ($disputes > 0) {
+                $obligations[] = __('Open payment disputes: :count', ['count' => $disputes]);
+            }
+        }
+        if (Schema::hasTable('commerce_dispute_actions')) {
+            $actions = DB::table('commerce_dispute_actions as a')->join('commerce_disputes as d', 'd.id', '=', 'a.dispute_id')
+                ->whereIn('a.status', ['pending', 'uncertain'])->when($gatewayAccountId !== null, fn ($query) => $query->where('d.gateway_account_id', $gatewayAccountId))->count();
+            if ($actions > 0) {
+                $obligations[] = __('Unresolved dispute actions: :count', ['count' => $actions]);
             }
         }
 
