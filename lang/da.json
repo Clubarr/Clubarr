@@ -3136,5 +3136,7 @@
     "Hosted sandbox checkout is not available for this account or member.": "Sandboxbetaling er ikke tilgængelig for denne konto eller dette medlem.",
     "Sandbox payment gateway": "Sandboxbetalingsudbyder",
     "Only the configured test member can use hosted sandbox checkout. No real money is charged.": "Kun det konfigurerede testmedlem kan bruge sandboxbetaling. Der trækkes ingen rigtige penge.",
-    "FakeGateway": "FakeGateway"
+    "FakeGateway": "FakeGateway",
+    "PayPal sandbox merchant could not be verified.": "PayPal-sandboxens betalingsmodtager kunne ikke verificeres.",
+    "PayPal sandbox merchant verified without payment.": "PayPal-sandboxens betalingsmodtager er verificeret uden betaling."
 }
