@@ -1,6 +1,6 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import BillingProfileForm from '../components/member/BillingProfileForm.vue';
@@ -17,8 +17,14 @@ const page = usePage();
 const accepted = useForm({ accepted: {}, request_key: props.requestKey, promotion_code: '' });
 // Promotion code: a server preview (nothing reserved); the code is applied for real when the order is created.
 const promo = ref({ code: '', applied: null, error: '', busy: false });
+const promotionInput = ref(null);
+const removePromotionButton = ref(null);
+const promotionError = computed(() => promo.value.error || accepted.errors.promotion_code);
+
 async function applyCode() {
+    if (promo.value.busy || accepted.processing || promo.value.code.length < 3) return;
     promo.value.error = '';
+    accepted.clearErrors('promotion_code');
     promo.value.busy = true;
     try {
         const response = await fetch(`/store/checkout/${props.priceId}/promotion`, {
@@ -26,23 +32,49 @@ async function applyCode() {
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': page.props.csrfToken },
             body: JSON.stringify({ code: promo.value.code }),
         });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) { promo.value.applied = null; promo.value.error = result.message ?? t('This code is not valid.'); return; }
-        promo.value.applied = result;
-        accepted.promotion_code = result.code;
+        const result = await response.json();
+        if (!response.ok) {
+            promo.value.error = result.message ?? t('This code is not valid.');
+        } else {
+            promo.value.applied = result;
+            accepted.promotion_code = result.code;
+        }
+    } catch {
+        promo.value.error = t('Could not connect. Check your connection and try again.');
     } finally {
         promo.value.busy = false;
     }
+    await nextTick();
+    (promotionError.value ? promotionInput : removePromotionButton).value?.focus();
 }
-function removeCode() { promo.value = { code: '', applied: null, error: '', busy: false }; accepted.promotion_code = ''; }
+
+async function removeCode() {
+    promo.value = { code: '', applied: null, error: '', busy: false };
+    accepted.promotion_code = '';
+    accepted.clearErrors('promotion_code');
+    await nextTick();
+    promotionInput.value?.focus();
+}
+
 const shownTotal = computed(() => promo.value.applied?.total ?? props.total);
+const shownSubtotal = computed(() => promo.value.applied?.subtotal ?? props.subtotal);
+const shownTax = computed(() => promo.value.applied ? promo.value.applied.tax : props.tax);
 const allAccepted = computed(() => props.documents.every(d => accepted.accepted[d.document]));
 
 function toggle(doc, on) { accepted.accepted = { ...accepted.accepted, [doc.document]: on ? doc.hash : undefined }; }
 function pay() {
-    if (!props.canBuy || accepted.processing) return;
+    if (!props.canBuy || accepted.processing || promo.value.busy) return;
     accepted.transform(data => ({ ...data, accepted: Object.fromEntries(Object.entries(data.accepted).filter(([, v]) => v)) }))
-        .post(`/store/checkout/${props.priceId}`, { preserveScroll: true });
+        .post(`/store/checkout/${props.priceId}`, {
+            preserveScroll: true,
+            onError: async errors => {
+                if (!errors.promotion_code) return;
+                promo.value.applied = null;
+                accepted.promotion_code = '';
+                await nextTick();
+                promotionInput.value?.focus();
+            },
+        });
 }
 </script>
 
@@ -74,24 +106,29 @@ function pay() {
         <MxSection :title="t('Summary')">
                 <dl class="mx-facts">
                     <div v-if="product.access_days"><dt>{{ t('Access') }}</dt><dd>{{ t(':n days', { n: product.access_days }) }}</dd></div>
-                    <div v-if="tax !== null"><dt>{{ t('Price') }}</dt><dd>{{ subtotal }} {{ currency }}</dd></div>
-                    <div><dt>{{ taxLabel ?? t('Tax') }}</dt><dd>{{ tax !== null ? `${tax} ${currency}` : (taxMode === 'inclusive' ? t('Included in the price') : (taxMode === 'none' ? t('None') : t('Calculated from your billing country'))) }}</dd></div>
+                    <div v-if="shownTax !== null"><dt>{{ t('Price') }}</dt><dd>{{ shownSubtotal }} {{ currency }}</dd></div>
+                    <div><dt>{{ taxLabel ?? t('Tax') }}</dt><dd>{{ shownTax !== null ? `${shownTax} ${currency}` : (taxMode === 'inclusive' ? t('Included in the price') : (taxMode === 'none' ? t('None') : t('Calculated from your billing country'))) }}</dd></div>
                     <div v-if="promo.applied"><dt>{{ t('Discount (:code)', { code: promo.applied.code }) }}</dt><dd>−{{ promo.applied.discount }} {{ currency }}</dd></div>
                     <div><dt>{{ t('Total') }}</dt><dd><strong>{{ shownTotal }} {{ currency }}</strong></dd></div>
                 </dl>
                 <form v-if="promotionsAvailable && !promo.applied" class="co-code" @submit.prevent="applyCode">
                     <label class="mx-field"><span>{{ t('Discount code') }}</span>
-                        <input v-model.trim="promo.code" maxlength="40" autocomplete="off" autocapitalize="characters" :aria-invalid="promo.error ? 'true' : undefined" aria-describedby="co-code-error" /></label>
-                    <button class="mx-btn mx-btn-small" :disabled="promo.busy || promo.code.length < 3">{{ t('Apply') }}</button>
+                        <input ref="promotionInput" name="promotion_code" v-model.trim="promo.code" maxlength="40" autocomplete="off" autocapitalize="characters"
+                            :readonly="promo.busy || accepted.processing" :aria-invalid="!!promotionError"
+                            :aria-describedby="promotionError ? 'co-code-error' : undefined" /></label>
+                    <button class="mx-btn mx-btn-small" :disabled="promo.busy || accepted.processing || promo.code.length < 3">{{ t('Apply') }}</button>
                 </form>
-                <p v-if="promo.applied" class="mx-hint">{{ t('Code :code applied.', { code: promo.applied.code }) }} <button type="button" class="mx-btn mx-btn-small" @click="removeCode">{{ t('Remove') }}</button></p>
-                <p v-if="promo.error || accepted.errors.promotion_code" id="co-code-error" class="mx-error" role="alert">{{ promo.error || accepted.errors.promotion_code }}</p>
+                <div v-if="promo.applied" class="mx-hint">
+                    <span role="status">{{ t('Code :code applied.', { code: promo.applied.code }) }}</span>
+                    <button ref="removePromotionButton" type="button" class="mx-btn mx-btn-small" :disabled="accepted.processing" @click="removeCode">{{ t('Remove') }}</button>
+                </div>
+                <p v-if="promotionError" id="co-code-error" class="mx-error" role="alert">{{ promotionError }}</p>
                 <p v-if="taxMode === 'exclusive' && !taxKnown && !needsProfile" class="mx-error" role="alert">{{ t('Tax cannot be calculated for your billing country. Contact staff before buying.') }}</p>
             </MxSection>
         <p v-if="accepted.errors.checkout" class="mx-error" role="alert">{{ accepted.errors.checkout }}</p>
         <div class="mx-head-actions">
             <Link class="mx-btn" href="/store">{{ t('Back') }}</Link>
-            <button type="button" class="mx-btn mx-btn-primary" :disabled="!canBuy || needsProfile || !legalReady || !allAccepted || (taxMode === 'exclusive' && !taxKnown) || accepted.processing" @click="pay">{{ t('Pay :amount', { amount: `${shownTotal} ${currency}` }) }}</button>
+            <button type="button" class="mx-btn mx-btn-primary" :disabled="!canBuy || needsProfile || !legalReady || !allAccepted || (taxMode === 'exclusive' && !taxKnown) || accepted.processing || promo.busy" @click="pay">{{ t('Pay :amount', { amount: `${shownTotal} ${currency}` }) }}</button>
         </div>
             </aside>
         </div>
