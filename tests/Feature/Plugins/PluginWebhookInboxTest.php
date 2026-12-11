@@ -177,4 +177,25 @@ class PluginWebhookInboxTest extends TestCase
             $this->assertSame('1.0.0', $plugin->fresh()->version);
         }
     }
+
+    public function test_worker_records_one_durable_effect_intent_and_blocks_shutdown(): void
+    {
+        $plugin = $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { $receipt->deferEffect("provision", "order-42"); $receipt->deferEffect("provision", "order-42"); });');
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'processed']);
+        $this->assertDatabaseCount('plugin_effect_outbox', 1);
+        $this->assertDatabaseHas('plugin_effect_outbox', ['plugin_id' => $plugin->id, 'kind' => 'provision', 'reference' => 'order-42', 'status' => 'pending']);
+        $this->expectException(InvalidPlugin::class);
+        app(PluginManager::class)->disable($plugin->fresh());
+    }
+
+    public function test_failed_consumer_rolls_back_effect_intent(): void
+    {
+        $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { $receipt->deferEffect("provision", "order-42"); throw new \\RuntimeException("rollback"); });');
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'received', 'attempts' => 1]);
+        $this->assertDatabaseCount('plugin_effect_outbox', 0);
+    }
 }
