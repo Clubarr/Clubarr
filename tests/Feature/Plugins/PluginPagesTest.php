@@ -73,4 +73,37 @@ class PluginPagesTest extends TestCase
         config(['plugins.safe_mode' => true]);
         $this->actingAs(User::factory()->create())->get('/plugin-pages/acme/hello/overview')->assertNotFound();
     }
+
+    private function installActions(): Plugin
+    {
+        $plugin = app(PluginManager::class)->install($this->helloPackage(extra: '$x->page("admin", "settings", "Settings", fn ($user) => ["text" => "Settings"], "commerce.view"); $x->pageAction("admin", "settings", "save", "Save", [["name" => "label", "label" => "Label", "required" => true]], function ($user, $data) { \Illuminate\Support\Facades\DB::table("hello_greetings")->insert(["id" => 1]); }, "commerce.catalogue");', override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'pages', 'page.actions']]), 'upload', null, true);
+        app(PluginManager::class)->enable($plugin);
+
+        return $plugin;
+    }
+
+    public function test_admin_action_validates_input_and_does_not_mutate_on_get(): void
+    {
+        $this->installActions();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/plugin-pages/acme/hello/settings/actions/save';
+        $this->actingAs($admin)->get($url)->assertNotFound();
+        $this->assertDatabaseCount('hello_greetings', 0);
+        $this->postJson($url, ['label' => ''])->assertUnprocessable()->assertJsonValidationErrors('label');
+        $this->assertDatabaseCount('hello_greetings', 0);
+        $this->post($url, ['label' => 'Example'])->assertRedirect('/admin/plugin-pages/acme/hello/settings');
+        $this->assertDatabaseCount('hello_greetings', 1);
+    }
+
+    public function test_action_is_unavailable_to_staff_without_mutation_permission_or_after_disable(): void
+    {
+        $plugin = $this->installActions();
+        $operator = User::factory()->create(['is_admin' => true, 'admin_role' => AdminRole::OPERATOR]);
+        $url = '/admin/plugin-pages/acme/hello/settings/actions/save';
+        $this->actingAs($operator)->post($url, ['label' => 'Example'])->assertForbidden();
+        $this->assertDatabaseCount('hello_greetings', 0);
+        app(PluginManager::class)->disable($plugin->fresh());
+        $this->actingAs(User::factory()->create(['is_admin' => true]))->post($url, ['label' => 'Example'])->assertNotFound();
+        $this->assertDatabaseCount('hello_greetings', 0);
+    }
 }
