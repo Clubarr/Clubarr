@@ -18,37 +18,67 @@ final class PaymentLedger
      */
     public function recordCapture(Order $order, PaymentSnapshot $payment): void
     {
-        $account = $order->gatewayAccount;
-        if ($order->payment_source !== 'gateway' || $account === null
-            || $account->gateway !== 'fake' || $account->environment !== 'sandbox'
-            || $payment->environment !== $account->environment || $payment->status !== 'succeeded'
-            || $payment->providerRef === '' || $payment->providerRef !== $order->checkout_ref
-            || $payment->orderReference !== $order->public_id
-            || ($account->merchant_ref !== null && $payment->merchantRef !== $account->merchant_ref)
-            || $payment->amount->currency !== $order->currency || $payment->amount->minor < $order->total_minor) {
-            throw new InvalidArgumentException('Cannot record an unverified sandbox payment.');
-        }
+        DB::transaction(function () use ($order, $payment): void {
+            $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $account = $locked->gatewayAccount;
+            if ($locked->payment_source !== 'gateway' || $account === null
+                || ! in_array($account->gateway, ['fake', 'stripe', 'paypal'], true) || $account->environment !== 'sandbox'
+                || $payment->environment !== $account->environment || $payment->status !== 'succeeded'
+                || $payment->providerRef === '' || strlen($payment->providerRef) > 190 || $payment->providerRef !== $locked->checkout_ref
+                || $payment->orderReference !== $locked->public_id
+                || ($account->merchant_ref !== null && $payment->merchantRef !== $account->merchant_ref)
+                || $payment->amount->currency !== $locked->currency || $payment->amount->minor < $locked->total_minor) {
+                throw new InvalidArgumentException('Cannot record an unverified sandbox payment.');
+            }
+            if ($account->gateway !== 'fake' && ($account->merchant_ref === null || $account->merchant_ref === ''
+                || $payment->amount->minor !== $locked->total_minor || $payment->transactionRefs === [])) {
+                throw new InvalidArgumentException('Provider capture requires a pinned merchant, exact amount and typed reference.');
+            }
+            foreach ($payment->transactionRefs as $ref) {
+                if (! str_starts_with($ref->type, $account->gateway.'_')) {
+                    throw new InvalidArgumentException('Provider transaction reference does not match the account.');
+                }
+            }
 
-        DB::table('commerce_payments')->insertOrIgnore([
-            'order_id' => $order->id,
-            'gateway_account_id' => $account->id,
-            'provider_payment_ref' => $payment->providerRef,
-            'status' => 'succeeded',
-            'amount_minor' => $payment->amount->minor,
-            'currency' => $payment->amount->currency,
-            'fee_minor' => null,
-            'raw_status' => $payment->status,
-            'last_fetched_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+            $fee = $payment->fee !== null && $payment->fee->currency === $payment->amount->currency
+                ? $payment->fee->minor : null;
+            DB::table('commerce_payments')->insertOrIgnore([
+                'order_id' => $locked->id,
+                'gateway_account_id' => $account->id,
+                'provider_payment_ref' => $payment->providerRef,
+                'status' => 'succeeded',
+                'amount_minor' => $payment->amount->minor,
+                'currency' => $payment->amount->currency,
+                'fee_minor' => $fee,
+                'raw_status' => $payment->status,
+                'last_fetched_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
 
-        $record = DB::table('commerce_payments')->where('gateway_account_id', $account->id)
-            ->where('provider_payment_ref', $payment->providerRef)->lockForUpdate()->first();
-        if ($record === null || $record->subscription_id !== null || (int) $record->order_id !== $order->id
-            || (int) $record->amount_minor !== $payment->amount->minor || $record->currency !== $payment->amount->currency) {
-            throw new InvalidArgumentException('Payment ledger reference conflicts with verified capture.');
-        }
+            $record = DB::table('commerce_payments')->where('gateway_account_id', $account->id)
+                ->where('provider_payment_ref', $payment->providerRef)->lockForUpdate()->first();
+            if ($record === null || $record->subscription_id !== null || (int) $record->order_id !== $locked->id
+                || (int) $record->amount_minor !== $payment->amount->minor || $record->currency !== $payment->amount->currency
+                || ($fee !== null && $record->fee_minor !== null && (int) $record->fee_minor !== $fee)) {
+                throw new InvalidArgumentException('Payment ledger reference conflicts with verified capture.');
+            }
+
+            foreach ($payment->transactionRefs as $ref) {
+                DB::table('commerce_payment_transaction_refs')->insertOrIgnore([
+                    'payment_id' => $record->id, 'gateway_account_id' => $account->id,
+                    'type' => $ref->type, 'provider_ref' => $ref->ref, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $alias = DB::table('commerce_payment_transaction_refs')->where('gateway_account_id', $account->id)
+                    ->where('type', $ref->type)->where('provider_ref', $ref->ref)->lockForUpdate()->first();
+                if ($alias === null || (int) $alias->payment_id !== (int) $record->id) {
+                    throw new InvalidArgumentException('Provider transaction reference conflicts with recorded capture.');
+                }
+            }
+            DB::table('commerce_payments')->where('id', $record->id)->update([
+                'fee_minor' => $record->fee_minor ?? $fee, 'last_fetched_at' => now(), 'updated_at' => now(),
+            ]);
+        }, 3);
     }
 
     /** Called only after fresh provider and paid-period validation, inside the subscription lock. */
