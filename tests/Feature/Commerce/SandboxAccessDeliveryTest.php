@@ -132,7 +132,8 @@ class SandboxAccessDeliveryTest extends TestCase
         $order->refresh();
         app(Invoices::class)->issueReceipt($order);
         $refund = app(SandboxRefunds::class)->refund($order, Money::of(1000, 'DKK'), 'full-refund', $admin);
-        app(RefundAccessConsequences::class)->apply($refund);
+        app(Outbox::class)->runDue();
+        $this->assertDatabaseHas('commerce_outbox', ['key' => RefundAccessConsequences::KIND.':'.$refund, 'status' => 'done']);
         app(RefundAccessConsequences::class)->apply($refund);
         $this->assertSame('refunded', $order->fresh()->status);
         $this->assertTrue($member->fresh()->access_expires_at->eq($end));
