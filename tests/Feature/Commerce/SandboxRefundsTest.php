@@ -3,12 +3,14 @@
 namespace Tests\Feature\Commerce;
 
 use App\Commerce\Catalogue\Product;
+use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Invoices\CreditNote;
 use App\Commerce\Invoices\Invoice;
 use App\Commerce\Invoices\Invoices;
 use App\Commerce\Invoices\SellerProfile;
+use App\Commerce\Orders\FinancialDeletion;
 use App\Commerce\Orders\Order;
 use App\Commerce\Payments\PaymentLedger;
 use App\Commerce\Payments\SandboxRefunds;
@@ -113,6 +115,8 @@ class SandboxRefundsTest extends TestCase
             $this->fail('Missing provider payment was accepted.');
         } catch (RuntimeException) {
             $this->assertDatabaseHas('commerce_refunds', ['status' => 'pending']);
+            $this->assertNotEmpty(app(CommerceMode::class)->obligations());
+            $this->assertNotNull(FinancialDeletion::reason(User::query()->findOrFail($this->order->user_id)));
         }
         $this->expectException(InvalidArgumentException::class);
         $service->refund($this->order, Money::of(1000, 'DKK'), 'second', $this->admin);
