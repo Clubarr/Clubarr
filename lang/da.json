@@ -1,4 +1,5 @@
 {
+    ":initials :name :role account menu": ":initials :name :role kontomenu",
     "(latest)": "(seneste)",
     "(not available: :what)": "(ikke tilgængelig: :what)",
     "(opens in a new tab)": "(åbner i en ny fane)",

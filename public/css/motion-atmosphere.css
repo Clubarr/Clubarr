@@ -40,8 +40,8 @@
     76%, 100% { transform: translateX(115%) skewX(-16deg); opacity: 0; }
 }
 @keyframes mx-atmosphere-reveal {
-    from { opacity: .76; transform: translateY(var(--at-distance)); }
-    to { opacity: 1; transform: translateY(0); }
+    from { transform: translateY(var(--at-distance)); }
+    to { transform: translateY(0); }
 }
 @keyframes mx-atmosphere-indicator {
     from { opacity: .4; transform: scaleX(.35); }

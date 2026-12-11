@@ -20,6 +20,9 @@ test('mobile directory card keeps identity, status, quota and action accessible'
     assert.match(html, /Enabled/);
     assert.match(html, /9 of 10 left/);
     assert.match(html, /2027-01-01/);
+    const request = html.match(/<a[^>]*request-summary[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+    assert.doesNotMatch(request, /aria-label=/);
+    assert.match(request, /Ready[\s\S]*9 of 10 left[\s\S]*Request access for Example Member/);
     assert.match(html, /#request-access/);
     assert.match(html, /aria-label="Select Example Member"/);
     assert.match(html, /Manage Example Member/);

@@ -366,8 +366,8 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
     border-radius: var(--mx-theme-nav, 999px);
 }
 @keyframes mx-theme-enter {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { transform: translateY(6px); }
+    to { transform: translateY(0); }
 }
 @media (prefers-reduced-motion: no-preference) {
     .mx:where([data-theme-engine="2"]) .mx-head, .mx:where([data-theme-engine="2"]) .home-top, .mx:where([data-theme-engine="2"]) .mx-public-card, .mx:where([data-theme-engine="2"]) .mx-public-showcase {

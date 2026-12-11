@@ -110,3 +110,24 @@ test('the current storefront plan uses a surface covered by the theme contrast c
     const product = readFileSync(new URL('../../resources/js/pages/StoreProduct.vue', import.meta.url), 'utf8');
     assert.match(product, /\.sp-compare tr\[aria-current\] td \{ background: var\(--mx-surface\)/);
 });
+
+test('admin danger actions use the fail text and tint pair in both modes', () => {
+    const admin = readFileSync(new URL('../../resources/css/admin.css', import.meta.url), 'utf8');
+    assert.match(admin, /\.cx-btn\.is-danger\s*\{[^}]*background: var\(--cx-fail-soft\)[^}]*color: var\(--cx-fail\)/);
+    const colors = token => [...admin.matchAll(new RegExp(`--cx-${token}:\\s*(#[0-9a-f]{6})`, 'g'))].map(match => hex(match[1]));
+    const text = colors('fail');
+    const backgrounds = colors('fail-soft');
+    assert.equal(text.length, 2);
+    for (const [index, color] of text.entries()) {
+        assert.ok(ratio(color, backgrounds[index]) >= 4.5);
+    }
+});
+
+test('theme entry motion keeps actionable text opaque', () => {
+    const atmosphere = readFileSync(new URL('../../public/css/motion-atmosphere.css', import.meta.url), 'utf8');
+    for (const [source, keyframe] of [[css, 'mx-theme-enter'], [atmosphere, 'mx-atmosphere-reveal']]) {
+        const rule = source.match(new RegExp(`@keyframes ${keyframe} \\{[\\s\\S]*?^\\}`, 'm'))?.[0];
+        assert.ok(rule);
+        assert.doesNotMatch(rule, /opacity:/);
+    }
+});
