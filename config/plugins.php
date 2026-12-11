@@ -7,8 +7,9 @@ return [
     // Recovery mode: boot no plugin code (also when plugins/.safe-mode exists).
     'safe_mode' => (bool) env('CLUBARR_SAFE_MODE', false),
 
-    // The plugin SDK version Clubarr offers; a plugin's "sdk" must match.
-    'sdk' => '1',
+    // SDK 2 starts with lifecycle protection; SDK 1 remains supported.
+    'sdk' => '2',
+    'supported_sdks' => ['1', '2'],
 
     // Publisher keys (ed25519, base64) whose signatures make a plugin "verified",
     // besides those an admin adds under Plugins → Sources. None are built in.
