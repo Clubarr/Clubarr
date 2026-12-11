@@ -8,6 +8,7 @@ use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Reconciliation\ReconciliationItem;
 use App\Commerce\Reconciliation\ReconciliationRun;
 use App\Commerce\Support\Money;
+use App\Commerce\Support\Outbox;
 use App\Services\Audit;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -95,13 +96,17 @@ final class DisputeLedger
                 'revision' => $row === null ? 1 : (int) $row->revision + 1,
             ];
             if ($row === null) {
-                DB::table('commerce_disputes')->insert($values + ['gateway_account_id' => $account->id,
+                $id = DB::table('commerce_disputes')->insertGetId($values + ['gateway_account_id' => $account->id,
                     'provider_dispute_ref' => $ref, 'created_at' => now()]);
             } else {
                 DB::table('commerce_disputes')->where('id', $row->id)->update($values);
+                $id = (int) $row->id;
             }
             if ($match !== 'matched') {
                 $this->review($account, $ref, $paymentId === null ? 'unmatched_external' : 'mismatch', $match);
+            }
+            if ($match === 'matched') {
+                app(Outbox::class)->add(DisputeConsequences::KIND, DisputeConsequences::KIND.':'.$id.':'.$values['revision'], ['dispute' => $id, 'revision' => $values['revision']]);
             }
             Audit::log('commerce.dispute.observed', null, ['status' => $status, 'currency' => $money->currency, 'match_state' => $match]);
         }, 3);
