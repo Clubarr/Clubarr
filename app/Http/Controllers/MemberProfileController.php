@@ -68,6 +68,7 @@ final class MemberProfileController
                     'current' => hash_equals($request->session()->getId(), (string) $row->id),
                 ])
             : [];
+        $activeAccounts = $member->loadMissing('serverAccounts.mediaServer')->serverAccounts->where('status', AccountStatus::Active);
         $remaining = $family->remaining($member);
 
         return Inertia::render('MemberProfile', StudioLayout::for($member, 'account') + [
@@ -104,11 +105,11 @@ final class MemberProfileController
                     'id' => $extra->id, 'label' => $extra->label, 'username' => $extra->remote_username,
                     'server' => $extra->mediaServer->name, 'status' => $extra->status->label(),
                 ]),
-                'familyServers' => $remaining > 0 ? $family->servers($member)->map(static fn (ServerAccount $account) => [
+                'familyServers' => $remaining > 0 ? $family->servers($member, $activeAccounts)->map(static fn (ServerAccount $account) => [
                     'id' => $account->media_server_id, 'name' => $account->mediaServer->name,
                 ]) : [],
                 'remaining' => $remaining,
-                'moveFrom' => $member->serverAccounts()->where('status', AccountStatus::Active)->with('mediaServer')->get()->map(static fn (ServerAccount $account) => [
+                'moveFrom' => $activeAccounts->values()->map(static fn (ServerAccount $account) => [
                     'id' => $account->id, 'name' => $account->mediaServer->name,
                 ]),
                 'moveTo' => $member->hasActiveAccess() ? $service->targetsFor($member)->map(static fn (MediaServer $server) => [
@@ -123,7 +124,7 @@ final class MemberProfileController
                 'adminSetup' => $request->query('security') === 'required',
                 'required' => $member->is_admin && $settings->get('admin_2fa_required') !== '0',
             ],
-            'summary' => AccountSummary::of($member),
+            'summary' => AccountSummary::of($member, activeServers: $activeAccounts->count()),
             'requestAccess' => app(MediaRequests::class)->accessSummary($member),
             'watchStats' => Inertia::defer(fn () => $this->watchStats($member)),
             'notice' => $request->session()->get('profileNotice'),
