@@ -328,3 +328,8 @@ Declare both `pages` and `page.actions`. After registering the page, register `p
 ### Signed raster assets (SDK 2)
 
 Extensions declaring `assets` can list a map of image filenames to lowercase SHA-256 digests in their manifest's `assets` object. Place the matching files under `assets/` in the package. Only PNG, JPEG and WebP files up to 2 MB and 4096 pixels per dimension are accepted. Verified, enabled extensions expose these static images to authenticated active accounts at `/plugin-assets/{vendor}/{name}/{filename}`. Recovery mode, missing files and digest mismatches fail closed. Do not include private records or secrets in assets. JavaScript, CSS, SVG and HTML are not supported by this contract.
+
+
+### Verified webhook inbox (SDK 2, ingress only)
+
+Declare `webhooks` and `lifecycle`. Register `webhook(key, verify)` with a read-only provider-specific verifier that receives the raw HTTP request and returns a stable, account-scoped event ID only after validating the provider's signature and replay window; return null for invalid signatures. The route is POST `/api/plugin-webhooks/{vendor}/{name}/{key}`. Only verified enabled extensions may accept events. Core encrypts the body at rest, deduplicates exact retries and rejects conflicting bodies for the same event identity. A 202 means durably received, not processed. Nonprocessed receipts prevent explicit shutdown. Recovery or an unavailable verified plugin returns 503; no signature headers or raw payloads are logged by this controller. This is not a consumer or a financial migration: do not connect real providers until a durable worker, retention, update/shutdown serialization and provider acceptance are complete.

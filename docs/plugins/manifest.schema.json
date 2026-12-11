@@ -91,7 +91,8 @@
           "lifecycle",
           "pages",
           "page.actions",
-          "assets"
+          "assets",
+          "webhooks"
         ]
       }
     },
@@ -297,7 +298,8 @@
                 "lifecycle",
                 "pages",
                 "page.actions",
-                "assets"
+                "assets",
+                "webhooks"
               ]
             }
           }
@@ -399,6 +401,29 @@
           "permissions": {
             "contains": {
               "const": "assets"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "webhooks"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "lifecycle"
             }
           }
         }

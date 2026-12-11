@@ -178,7 +178,7 @@ final class PluginManager
             // A missing or broken check is never permission to stop financial processing.
             throw new InvalidPlugin([__('The plugin lifecycle guard is unavailable. Restore the plugin before stopping it.')]);
         }
-        if (! $allowed) {
+        if (! $allowed || DB::table('plugin_webhook_inbox')->where('plugin_id', $plugin->id)->where('status', '!=', 'processed')->exists()) {
             throw new InvalidPlugin([__('The plugin has outstanding work or could not verify a safe shutdown.')]);
         }
     }
