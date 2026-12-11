@@ -5,12 +5,16 @@ namespace Tests\Feature\Commerce;
 use App\Commerce\Capacity\CapacityReservations;
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
+use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Invoices\SellerProfile;
 use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
+use App\Commerce\Orders\FinancialDeletion;
 use App\Commerce\Orders\Order;
+use App\Commerce\Orders\OrderStatusView;
 use App\Commerce\Payments\SandboxRefunds;
 use App\Commerce\Support\Money;
 use App\Commerce\Support\Outbox;
@@ -367,8 +371,8 @@ class CheckoutFlowTest extends TestCase
         $this->artisan('clubarr:commerce-expire-orders')->assertSuccessful();
         $this->assertSame('expired', $order->fresh()->status);
         FakeGateway::complete($order->checkout_ref, 'succeeded');
-        app(\App\Commerce\Checkout\SettleCheckout::class)->settle($order->fresh());
-        app(\App\Commerce\Checkout\SettleCheckout::class)->settle($order->fresh());
+        app(SettleCheckout::class)->settle($order->fresh());
+        app(SettleCheckout::class)->settle($order->fresh());
 
         $this->assertSame('expired', $order->fresh()->status);
         $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'amount_minor' => 12500]);
@@ -376,8 +380,8 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame(1, DB::table('commerce_reconciliation_items')->where('order_id', $order->id)->where('kind', 'late_capture')->count());
         $this->assertDatabaseCount('member_entitlements', 0);
         $this->assertDatabaseHas('commerce_capacity', ['reserved' => 0, 'used' => 0]);
-        $this->assertSame('attention', \App\Commerce\Orders\OrderStatusView::for($order->fresh())['state']);
-        $this->assertNotEmpty(app(\App\Commerce\CommerceMode::class)->obligations());
-        $this->assertNotNull(\App\Commerce\Orders\FinancialDeletion::reason($this->member));
+        $this->assertSame('attention', OrderStatusView::for($order->fresh())['state']);
+        $this->assertNotEmpty(app(CommerceMode::class)->obligations());
+        $this->assertNotNull(FinancialDeletion::reason($this->member));
     }
 }
