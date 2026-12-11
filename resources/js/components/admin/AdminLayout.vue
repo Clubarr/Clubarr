@@ -125,6 +125,7 @@ const groups = computed(() => {
         id: g.group?.toLowerCase().replaceAll(' ', '-') ?? 'top',
         items: g.items.map(i => ({
             ...i,
+            label: i.key.startsWith('commerce-') ? t(i.label) : i.label,
             // The authoritative map applies the exact same permissions as the route.
             url: page.props.adminNavigation && !i.key.startsWith('plugin:')
                 ? (nav[i.key] && i.key === 'admin-tickets' ? i.url || nav[i.key] : nav[i.key])
