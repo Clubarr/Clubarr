@@ -73,7 +73,7 @@ class PayPalGatewayTest extends TestCase
 
     private function order(): array
     {
-        $unit = ['reference_id' => $this->reference, 'amount' => ['currency_code' => 'DKK', 'value' => '125.00'], 'payee' => ['merchant_id' => $this->merchant]];
+        $unit = ['reference_id' => $this->reference, 'amount' => str_starts_with($this->reference, 'merchant-probe:') ? ['currency_code' => 'USD', 'value' => '1.00'] : ['currency_code' => 'DKK', 'value' => '125.00'], 'payee' => ['merchant_id' => $this->merchant]];
         if ($this->captureStatus !== null) {
             $unit['payments'] = ['captures' => [['id' => 'CAP1', 'status' => $this->captureStatus, 'amount' => ['currency_code' => 'DKK', 'value' => '125.00']]]];
         }
