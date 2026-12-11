@@ -3138,5 +3138,10 @@
     "Only the configured test member can use hosted sandbox checkout. No real money is charged.": "Kun det konfigurerede testmedlem kan bruge sandboxbetaling. Der trækkes ingen rigtige penge.",
     "FakeGateway": "FakeGateway",
     "PayPal sandbox merchant could not be verified.": "PayPal-sandboxens betalingsmodtager kunne ikke verificeres.",
-    "PayPal sandbox merchant verified without payment.": "PayPal-sandboxens betalingsmodtager er verificeret uden betaling."
+    "PayPal sandbox merchant verified without payment.": "PayPal-sandboxens betalingsmodtager er verificeret uden betaling.",
+    "This purchase needs a payment review before access can be set up.": "Dette køb kræver en gennemgang af betalingen, før adgangen kan oprettes.",
+    "This gift is not available right now": "Denne gave er ikke tilgængelig lige nu",
+    "Payment received after order expiry or failure": "Betaling modtaget efter ordrens udløb eller fejl",
+    "Payment must be reconciled before this case can be closed. No access was granted.": "Betalingen skal afstemmes, før sagen kan lukkes. Der blev ikke tildelt adgang.",
+    "No open cases. Reconciliation checks waiting and recently settled payments and searches for late captures where supported.": "Ingen åbne sager. Afstemningen kontrollerer ventende og nyligt afviklede betalinger og søger efter forsinkede betalinger, hvor det understøttes."
 }

@@ -14,6 +14,7 @@ const signOut = () => router.post('/logout', {}, { onSuccess: () => router.visit
 const until = () => (props.expiresAt ? new Date(props.expiresAt).toLocaleDateString() : '');
 const titles = {
     invalid: 'This link can’t be used', claimed: 'This gift has been claimed', expired: 'This gift has expired',
+    unavailable: 'This gift is not available right now',
     sign_in: 'You received a gift', verify: 'Confirm your email', wrong_account: 'Another account is signed in', ready: 'Your gift is ready',
 };
 </script>
@@ -32,6 +33,10 @@ const titles = {
         </template>
         <template v-else-if="state === 'expired'">
             <p class="mx-muted">{{ t('Gifts can be claimed for a limited time. Ask the person who gave it to you to contact the club; staff can help.') }}</p>
+        </template>
+
+        <template v-else-if="state === 'unavailable'">
+            <p class="mx-muted" role="status">{{ t('This purchase needs a payment review before access can be set up.') }}</p>
         </template>
 
         <template v-else-if="state === 'sign_in'">

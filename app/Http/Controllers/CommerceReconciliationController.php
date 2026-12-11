@@ -7,6 +7,7 @@ use App\Commerce\Disputes\AdminDisputeActions;
 use App\Commerce\Gateways\Data\EvidenceRequest;
 use App\Commerce\Reconciliation\ReconciliationItem;
 use App\Commerce\Reconciliation\ReconciliationRun;
+use App\Commerce\Support\Currencies;
 use App\Commerce\Support\Money;
 use App\Services\Audit;
 use App\Support\AdminRole;
@@ -34,9 +35,9 @@ final class CommerceReconciliationController
         abort_unless($mode->enabled() || $mode->obligations() !== [], 404);
         $items = ReconciliationItem::query()->with('order:id,public_id,total_minor,currency,status')->where('review_status', 'open')
             ->latest('id')->limit(200)->get()->map(fn (ReconciliationItem $i) => [
-                'id' => $i->id, 'resolvable' => ! in_array($i->kind, ['dispute_check', 'dispute_access', 'dispute_stale'], true), 'order' => $i->order?->public_id, 'kind' => $i->kind, 'finding' => $i->finding, 'details' => $i->details,
-                'localStatus' => $i->order?->status, 'total' => $i->order ? number_format($i->order->total_minor / 100, 2, '.', '') : null,
-                'currency' => $i->order?->currency, 'createdAt' => $i->created_at?->toIso8601String(),
+                'id' => $i->id, 'resolvable' => ! in_array($i->kind, ['dispute_check', 'dispute_access', 'dispute_stale', 'late_capture'], true), 'order' => $i->order?->public_id, 'kind' => $i->kind, 'finding' => $i->finding, 'details' => $i->details,
+                'localStatus' => $i->order?->status, 'total' => $i->order ? $i->order->totalMoney()->decimal() : null,
+                'currency' => $i->order?->currency, 'providerAmount' => self::providerAmount($i), 'createdAt' => $i->created_at?->toIso8601String(),
             ]);
         $runs = ReconciliationRun::query()->latest('id')->limit(10)->get(['id', 'scope', 'status', 'counts', 'finished_at'])
             ->map(fn (ReconciliationRun $r) => ['id' => $r->id, 'scope' => $r->scope, 'status' => $r->status, 'counts' => $r->counts, 'finishedAt' => $r->finished_at?->toIso8601String()]);
@@ -65,6 +66,17 @@ final class CommerceReconciliationController
         ]);
     }
 
+    private static function providerAmount(ReconciliationItem $item): ?string
+    {
+        $amount = $item->details['provider_amount_minor'] ?? null;
+        $currency = $item->details['provider_currency'] ?? null;
+        if (! is_int($amount) || $amount < 0 || ! is_string($currency) || ! Currencies::supported($currency)) {
+            return null;
+        }
+
+        return Money::of($amount, $currency)->decimal();
+    }
+
     public function disputeAction(Request $request, int $dispute, CommerceMode $mode, AdminDisputeActions $actions): JsonResponse
     {
         abort_unless($mode->enabled() && config('clubarr.commerce_sandbox_dispute_actions'), 404);
@@ -88,7 +100,7 @@ final class CommerceReconciliationController
     public function resolve(Request $request, ReconciliationItem $item): RedirectResponse
     {
         abort_unless($item->review_status === 'open', 404);
-        abort_if(in_array($item->kind, ['dispute_check', 'dispute_access', 'dispute_stale'], true), 403);
+        abort_if(in_array($item->kind, ['dispute_check', 'dispute_access', 'dispute_stale', 'late_capture'], true), 403);
         $data = $request->validate(['status' => ['required', Rule::in(['resolved', 'ignored'])], 'note' => ['required', 'string', 'max:500']]);
         $item->forceFill(['review_status' => $data['status'], 'resolved_by' => $request->user()->id, 'resolution_note' => $data['note'], 'resolved_at' => now()])->save();
         Audit::log('commerce.reconciliation.'.$data['status'], $item->order, ['item' => $item->id]);

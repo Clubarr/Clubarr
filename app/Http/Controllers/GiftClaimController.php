@@ -38,8 +38,8 @@ final class GiftClaimController
         }
 
         return Inertia::render('GiftClaim', [
-            'state' => $state, 'token' => in_array($state, ['invalid', 'claimed', 'expired'], true) ? null : $token,
-            'recipient' => $invitation !== null && ! in_array($state, ['invalid'], true) ? GiftClaims::mask($this->claims->recipientEmail($invitation)) : null,
+            'state' => $state, 'token' => in_array($state, ['invalid', 'claimed', 'expired', 'unavailable'], true) ? null : $token,
+            'recipient' => $invitation !== null && ! in_array($state, ['invalid', 'unavailable'], true) ? GiftClaims::mask($this->claims->recipientEmail($invitation)) : null,
             'signedInAs' => $request->user() ? GiftClaims::mask((string) $request->user()->email) : null,
             'expiresAt' => $invitation?->expires_at?->toIso8601String(),
         ]);
