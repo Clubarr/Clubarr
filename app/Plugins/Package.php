@@ -50,7 +50,9 @@ final class Package
                 if ($relative === '' || str_ends_with($relative, '/')) {
                     continue;
                 }
-                if (! in_array(strtolower(pathinfo($relative, PATHINFO_EXTENSION)), $allowed, true)) {
+                $assetName = str_starts_with($relative, 'assets/') ? substr($relative, 7) : null;
+                $assetDigest = $assetName !== null ? ($manifest->assets()[$assetName] ?? null) : null;
+                if ($assetDigest === null && ! in_array(strtolower(pathinfo($relative, PATHINFO_EXTENSION)), $allowed, true)) {
                     File::deleteDirectory($staging);
                     throw new InvalidPlugin([__('":file" is not allowed in a :type package.', ['file' => $relative, 'type' => $manifest->type()])]);
                 }
@@ -61,6 +63,10 @@ final class Package
                     throw new InvalidPlugin([__('A language pack may contain only plugin.json and its own language file as JSON (":file" is not allowed).', ['file' => $relative])]);
                 }
                 $bytes = (string) $archive->getFromIndex($index);
+                if ($assetName !== null && ($assetDigest === null || RasterAsset::mime($assetName, $bytes, $assetDigest) === null)) {
+                    File::deleteDirectory($staging);
+                    throw new InvalidPlugin([__('Invalid or undeclared plugin asset.')]);
+                }
                 $written += strlen($bytes); // the real size, not the size the zip claims
                 if ($written > $max * 5) {
                     File::deleteDirectory($staging);
@@ -68,6 +74,12 @@ final class Package
                 }
                 File::ensureDirectoryExists(dirname($staging.'/'.$relative), 0750);
                 file_put_contents($staging.'/'.$relative, $bytes);
+            }
+            foreach ($manifest->assets() as $assetName => $digest) {
+                if (! is_file($staging.'/assets/'.$assetName)) {
+                    File::deleteDirectory($staging);
+                    throw new InvalidPlugin([__('A declared plugin asset is missing.')]);
+                }
             }
             if ($manifest->type() === 'extension') {
                 self::lint($staging);
