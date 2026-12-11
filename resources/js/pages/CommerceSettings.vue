@@ -10,7 +10,7 @@ import ReauthDialog from '../components/admin/ReauthDialog.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
-    storefrontUrl: String, mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, gateways: Array, availableGateways: Array, reauthenticated: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
+    storefrontUrl: String, mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, gateways: Array, availableGateways: Array, reauthenticated: Boolean, testPurchaseAvailable: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
 });
 const page = usePage();
 const form = useForm({ ...props.values });
@@ -33,6 +33,9 @@ function guarded(action) {
 }
 function save() { guarded(() => form.post(props.saveUrl, { preserveScroll: true })); }
 function confirmed() { asking.value = false; confirmedAt.value = Date.now(); const action = pending; pending = null; action?.(); }
+
+const testPurchaseForm = useForm({ outcome: 'succeeded' });
+function testPurchase() { guarded(() => testPurchaseForm.post('/admin/commerce/settings/test-purchase', { preserveScroll: true })); }
 
 const gatewayNames = { fake: 'Test gateway (no real money)', stripe: 'Stripe (test mode)', paypal: 'PayPal (sandbox)' };
 const gatewayForm = useForm({ gateway: props.availableGateways[0] ?? '', label: '', secret_key: '', webhook_secret: '', client_id: '', client_secret: '', webhook_id: '' });
@@ -143,6 +146,21 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
                         <small v-if="gatewayForm.errors.webhook_id" class="cx-error">{{ gatewayForm.errors.webhook_id }}</small></label>
                 </template>
                 <div class="cx-settings-actions"><button class="cx-btn is-primary" :disabled="gatewayForm.processing">{{ t('Add gateway') }}</button></div>
+            </form>
+        </Panel>
+
+        <Panel v-if="testPurchaseAvailable" :title="t('Isolated test purchase')" :description="t('Simulate a FakeGateway payment without creating an order, receipt or member access.')">
+            <form class="cx-settings-fields" @submit.prevent="testPurchase">
+                <label class="cx-field">
+                    <span>{{ t('Expected outcome') }}</span>
+                    <select v-model="testPurchaseForm.outcome">
+                        <option value="succeeded">{{ t('Succeeded') }}</option>
+                        <option value="failed">{{ t('Failed') }}</option>
+                        <option value="canceled">{{ t('Canceled') }}</option>
+                    </select>
+                </label>
+                <small v-if="testPurchaseForm.errors.outcome" class="cx-error">{{ testPurchaseForm.errors.outcome }}</small>
+                <div><button class="cx-btn" :disabled="testPurchaseForm.processing">{{ t('Run test purchase') }}</button></div>
             </form>
         </Panel>
 
