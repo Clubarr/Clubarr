@@ -341,4 +341,40 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame('pending', $order->fresh()->status);
         $this->assertDatabaseCount('commerce_payments', 0);
     }
+
+    public function test_expiration_waits_when_the_provider_identity_cannot_be_verified(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        cache()->put("commerce:fake:payment:{$order->checkout_ref}", [
+            'status' => 'pending', 'amount' => 12500, 'currency' => 'DKK', 'order' => 'another-order', 'refunded' => 0,
+        ], 10800);
+        $this->travel(2)->hours();
+        $this->artisan('clubarr:commerce-expire-orders')->assertSuccessful();
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_capacity', ['reserved' => 1, 'used' => 0]);
+    }
+
+    public function test_verified_late_capture_after_expiry_opens_one_review_without_granting_access(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        $this->travel(2)->hours();
+        $this->artisan('clubarr:commerce-expire-orders')->assertSuccessful();
+        $this->assertSame('expired', $order->fresh()->status);
+        FakeGateway::complete($order->checkout_ref, 'succeeded');
+        app(\App\Commerce\Checkout\SettleCheckout::class)->settle($order->fresh());
+        app(\App\Commerce\Checkout\SettleCheckout::class)->settle($order->fresh());
+
+        $this->assertSame('expired', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'amount_minor' => 12500]);
+        $this->assertDatabaseHas('commerce_reconciliation_items', ['order_id' => $order->id, 'kind' => 'late_capture', 'review_status' => 'open']);
+        $this->assertSame(1, DB::table('commerce_reconciliation_items')->where('order_id', $order->id)->where('kind', 'late_capture')->count());
+        $this->assertDatabaseCount('member_entitlements', 0);
+        $this->assertDatabaseHas('commerce_capacity', ['reserved' => 0, 'used' => 0]);
+    }
 }
