@@ -112,7 +112,7 @@ const notice = computed(() => props.notice || page.flash?.notice);
             <div class="mx-grid" style="--mx-col: 18rem">
                 <section v-if="requestAccess" class="mx-card acc-card" aria-labelledby="acc-requests">
                     <h2 id="acc-requests">{{ t('Requests') }}</h2>
-                    <MxStatus :status="requestState[0]" :label="t(requestState[1])" />
+                    <MxStatus class="acc-request-status" :status="requestState[0]" :label="t(requestState[1])" />
                     <dl v-if="requestAccess.allowed" class="mx-facts">
                         <div><dt>{{ t('Weekly limit') }}</dt><dd>{{ requestAccess.limit ?? t('No limit') }}</dd></div>
                         <div v-if="requestAccess.limit !== null"><dt>{{ t('Left this week') }}</dt><dd>{{ requestAccess.remaining }}</dd></div>
@@ -306,6 +306,11 @@ const notice = computed(() => props.notice || page.flash?.notice);
 <style scoped>
 .acc-panel { display: grid; gap: 1rem; }
 .acc-card { display: grid; gap: .8rem; align-content: start; }
+.acc-request-status { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.acc-request-status :deep(svg) { flex-shrink: 0; }
+@media (forced-colors: active) {
+    .acc-request-status { color: CanvasText; background: Canvas; }
+}
 .acc-form { max-width: 34rem; }
 .acc-fieldset { display: grid; gap: .6rem; margin: 0; padding: 0; border: 0; }
 .acc-fieldset legend { padding: 0; margin-bottom: .4rem; font-size: .875rem; font-weight: 600; }
