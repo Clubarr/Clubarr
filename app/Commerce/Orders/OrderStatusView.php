@@ -26,6 +26,10 @@ final class OrderStatusView
         if ($state === 'processing' && $order->items()->where('fulfilment_status', 'fulfilment_failed')->exists()) {
             $state = 'attention';
         }
+        if (in_array($state, ['expired', 'failed'], true) && \App\Commerce\Reconciliation\ReconciliationItem::query()
+            ->where('order_id', $order->id)->where('kind', 'late_capture')->where('review_status', 'open')->exists()) {
+            $state = 'attention';
+        }
         [$label, $detail, $tone] = match ($state) {
             'awaiting_payment' => [__('Waiting for payment'), __('The payment has not been confirmed yet.'), 'info'],
             'processing' => [__('Payment received'), __('Your purchase is being delivered.'), 'info'],
