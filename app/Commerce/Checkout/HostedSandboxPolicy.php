@@ -108,8 +108,8 @@ final class HostedSandboxPolicy
     {
         $pin = $order->snapshot['hosted_sandbox'] ?? null;
 
-        return is_array($pin) && ($pin['gateway'] ?? 'stripe') === $order->gatewayAccount?->gateway
-            && ($pin['account'] ?? null) === $order->gatewayAccount?->public_id
+        return is_array($pin) && ($pin['gateway'] ?? 'stripe') === $order->gatewayAccount->gateway
+            && ($pin['account'] ?? null) === $order->gatewayAccount->public_id
             && $payment->environment === 'sandbox'
             && $payment->orderReference === $order->public_id && $payment->providerRef === $order->checkout_ref
             && $payment->merchantRef === ($pin['merchant'] ?? null) && $payment->amount->equals($order->totalMoney())
