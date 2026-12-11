@@ -28,6 +28,9 @@ final class Extensions
     /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}> */
     private array $effectHandlers = [];
 
+    /** @var array<string, array{plugin: string, handler: Closure, fingerprint: string}> */
+    private array $effectReconcilers = [];
+
     /** @var array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
     private array $pageActions = [];
 
@@ -219,6 +222,25 @@ final class Extensions
     public function effectHandlerFor(string $plugin, string $kind): ?array
     {
         return $this->effectHandlers[$plugin.':'.$kind] ?? null;
+    }
+
+    /** Read-only reconciliation. Only true means externally verified completion. */
+    public function effectReconciler(string $kind, Closure $handler): void
+    {
+        $this->need('webhooks');
+        $this->need('lifecycle');
+        $id = $this->key($kind);
+        if (! isset($this->effectHandlers[$id]) || isset($this->effectReconcilers[$id])) {
+            throw new RuntimeException('Invalid or duplicate effect reconciler.');
+        }
+        $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
+        $this->effectReconcilers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'fingerprint' => $context->record->runtimeFingerprint()];
+    }
+
+    /** @return array{plugin: string, handler: Closure, fingerprint: string}|null */
+    public function effectReconcilerFor(string $plugin, string $kind): ?array
+    {
+        return $this->effectReconcilers[$plugin.':'.$kind] ?? null;
     }
 
     public function workflowNode(Node $node): void
@@ -417,6 +439,7 @@ final class Extensions
         $this->webhooks = array_filter($this->webhooks, $keep);
         $this->webhookHandlers = array_filter($this->webhookHandlers, $keep);
         $this->effectHandlers = array_filter($this->effectHandlers, $keep);
+        $this->effectReconcilers = array_filter($this->effectReconcilers, $keep);
         $this->pageActions = array_filter($this->pageActions, $keep);
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
