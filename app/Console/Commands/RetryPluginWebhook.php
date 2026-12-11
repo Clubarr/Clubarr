@@ -32,7 +32,7 @@ final class RetryPluginWebhook extends Command
                 return false;
             }
             $handler = app(Extensions::class)->webhookHandlerFor($pluginId, (string) $row->endpoint);
-            if ($handler === null || $handler['version'] !== $plugin->version || $handler['checksum'] !== $plugin->checksum) {
+            if ($handler === null || ! hash_equals($handler['fingerprint'], $plugin->runtimeFingerprint())) {
                 return false;
             }
 
