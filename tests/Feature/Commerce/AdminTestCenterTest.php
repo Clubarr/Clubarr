@@ -75,6 +75,7 @@ class AdminTestCenterTest extends TestCase
         $this->get('/admin/commerce/settings/test-center')->assertNotFound();
         $this->assertDatabaseCount('commerce_orders', 0);
     }
+
     public function test_stripe_redirect_and_fresh_payment_verification_are_isolated_and_fail_closed(): void
     {
         $api = new FakeStripeApi;
@@ -144,5 +145,4 @@ class AdminTestCenterTest extends TestCase
         $this->assertDatabaseCount('commerce_payments', 0);
         $this->assertDatabaseCount('member_entitlements', 0);
     }
-
 }
