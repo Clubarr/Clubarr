@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
 use App\Commerce\Catalogue\ProductAvailability;
+use App\Commerce\Checkout\HostedSandboxPolicy;
 use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Checkout\StartCheckout;
 use App\Commerce\Checkout\StoreAvailability;
@@ -156,6 +157,7 @@ final class StoreController
             'documents' => $documents, 'legalReady' => $documents->isNotEmpty(),
             'requestKey' => (string) Str::uuid(),
             'testCenterUrl' => $this->testCenterUrl($request),
+            'hostedSandboxAccounts' => HostedSandboxPolicy::accounts($request->user(), $model),
             'canBuy' => $accountBlock === null,
             'purchaseBlockReason' => $accountBlock === null ? null : __($accountBlock),
         ]);
@@ -209,12 +211,20 @@ final class StoreController
         }
         $currency = $model->currency;
         $data = $request->validate(['accepted' => ['required', 'array', 'max:10'], 'accepted.*' => ['string', 'size:64'], 'request_key' => ['required', 'string', 'max:64'],
-            'promotion_code' => ['nullable', 'string', 'max:40'], 'claim_without_payment' => ['sometimes', 'boolean']]);
+            'promotion_code' => ['nullable', 'string', 'max:40'], 'claim_without_payment' => ['sometimes', 'boolean'], 'sandbox_account' => ['nullable', 'string', 'ulid']]);
         $code = trim((string) ($data['promotion_code'] ?? '')) ?: null;
         if ($code !== null && ! self::promotionCheckAllowed($request)) {
             throw ValidationException::withMessages(['promotion_code' => __('Too many attempts. Wait a minute and try again.')]);
         }
         try {
+            if (isset($data['sandbox_account'])) {
+                if ($data['claim_without_payment'] ?? false) {
+                    throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
+                }
+                $start = $this->checkout->startHostedSandbox($request->user(), $price, $data['sandbox_account'], $data['accepted'], $data['request_key'], $request->ip(), $code);
+
+                return Inertia::location($start->redirectUrl);
+            }
             if ($data['claim_without_payment'] ?? false) {
                 if (! config('clubarr.commerce_zero_total') || $code === null) {
                     throw new InvalidArgumentException(Promotions::REFUSAL);
