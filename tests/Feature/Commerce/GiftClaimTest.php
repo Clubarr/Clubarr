@@ -131,6 +131,7 @@ class GiftClaimTest extends TestCase
         }
         $this->get('/claim/'.str_repeat('z', 48))->assertStatus(429);
     }
+
     public function test_refunded_gift_cannot_be_claimed_even_by_verified_recipient(): void
     {
         $recipient = User::factory()->create(['email' => 'friend@example.com', 'email_verified_at' => now()]);
