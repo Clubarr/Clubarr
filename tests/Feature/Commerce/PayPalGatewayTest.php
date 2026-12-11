@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Commerce;
 
+use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Gateways\Data\CheckoutRequest;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
@@ -281,7 +282,7 @@ class PayPalGatewayTest extends TestCase
         $this->reference = $order->public_id;
         $this->orderStatus = 'APPROVED';
 
-        $this->assertSame('expired', app(\App\Commerce\Checkout\SettleCheckout::class)->settle($order));
+        $this->assertSame('expired', app(SettleCheckout::class)->settle($order));
         $this->artisan('clubarr:commerce-reconcile')->assertSuccessful();
 
         Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
