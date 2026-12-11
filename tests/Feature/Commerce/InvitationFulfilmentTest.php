@@ -208,4 +208,23 @@ class InvitationFulfilmentTest extends TestCase
         $this->assertNotNull($invite->sent_at);
         $this->assertNotNull($invite->claim_token_hash);
     }
+    public function test_refunded_or_held_paid_invitation_cannot_start_provisioning(): void
+    {
+        $item = $this->item('invitation');
+        app(InvitationFulfilment::class)->fulfil($item);
+        $invite = Invitation::query()->where('order_item_id', $item->id)->firstOrFail();
+        $order = $item->order;
+        $order->update(['status' => 'refunded']);
+
+        try {
+            PaidInvitations::assertMayRedeem($invite, $this->buyer, null);
+            $this->fail('A refunded purchase must not provision access.');
+        } catch (InvitationProblem) {
+            $this->assertSame(0, $invite->fresh()->uses);
+        }
+
+        $order->update(['status' => 'paid', 'legal_hold' => true]);
+        $this->expectException(InvitationProblem::class);
+        PaidInvitations::assertMayRedeem($invite, $this->buyer, null);
+    }
 }
