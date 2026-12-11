@@ -84,6 +84,31 @@ This foundation does not yet serialize shutdown with incoming work, guarantee
 background processing through recovery mode or make updates transactional.
 Do not move financial runtime into it until those release gates are implemented.
 
+### Authenticated read-only pages (SDK 2)
+
+An extension declaring `pages` may register a page with the core's text-only
+Vue renderer. The callback receives the authenticated User. Admin pages
+require a known core staff permission, checked on every request after admin
+authentication and two-factor enforcement. Member pages require an active
+authenticated account and may not specify a staff permission.
+
+```php
+$x->page('admin', 'overview', 'Overview', fn ($user) => [
+    'text' => 'Status',
+    'items' => [['label' => 'Viewer', 'value' => $user->name]],
+], Permission::STATISTICS);
+$x->navigation('admin', 'overview', 'Overview', '/admin/plugin-pages/acme/hello/overview', Permission::STATISTICS);
+```
+
+Member pages use `/plugin-pages/<vendor>/<name>/<key>`; admin pages use
+`/admin/plugin-pages/<vendor>/<name>/<key>`. The navigation permission must
+match the admin page permission. Page registration is scoped to the owning
+plugin and area. Disabled, failed and recovery-mode plugins cannot render pages.
+Return only display-safe data, never credentials. The renderer treats values
+as text, not markup. This slice does not support form submissions, custom
+JavaScript assets, arbitrary routes or inbound webhooks. Trusted PHP remains
+unsandboxed.
+
 ## Writing a plugin
 
 A plugin is a folder `vendor/name/` with `plugin.json` at its root; zip the
