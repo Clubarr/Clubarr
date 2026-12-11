@@ -50,7 +50,7 @@ final class Package
                 if ($relative === '' || str_ends_with($relative, '/')) {
                     continue;
                 }
-                $assetName = str_starts_with($relative, 'assets/') ? substr($relative, 7) : null;
+                $assetName = str_starts_with($relative, 'assets/') && in_array('assets', $manifest->permissions(), true) ? substr($relative, 7) : null;
                 $assetDigest = $assetName !== null ? ($manifest->assets()[$assetName] ?? null) : null;
                 if ($assetDigest === null && ! in_array(strtolower(pathinfo($relative, PATHINFO_EXTENSION)), $allowed, true)) {
                     File::deleteDirectory($staging);
