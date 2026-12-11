@@ -65,6 +65,25 @@ plugin needs can't be disabled or removed.
   can't reload a class in the same process); the plugin is then switched off
   with its error.
 
+## SDK 2 foundation
+
+SDK 1 remains compatible. SDK 2 introduces the extension-only `lifecycle`
+permission and requires a single `lifecycleGuard` registration for a plugin
+that declares it. The guard returns exactly `true` only when explicit
+shutdown is safe. It must be read-only and must not expose secrets.
+
+```php
+$x->lifecycleGuard(fn (): bool => ! $this->hasOutstandingWork());
+```
+
+A false result, missing guard, thrown exception, failed plugin or recovery
+mode blocks explicit disable of a protected enabled plugin. Uninstall uses
+that disable check and never permits deleting protected plugin data. Updates
+cannot remove the lifecycle permission. Existing SDK 1 plugins are unchanged.
+This foundation does not yet serialize shutdown with incoming work, guarantee
+background processing through recovery mode or make updates transactional.
+Do not move financial runtime into it until those release gates are implemented.
+
 ## Writing a plugin
 
 A plugin is a folder `vendor/name/` with `plugin.json` at its root; zip the
@@ -99,7 +118,8 @@ folder (or its contents) to install it. The manifest is described by
 
 - `id`: `vendor/name`, lowercase letters, digits and dashes.
 - `version`: semver. `clubarr`: a constraint (`^`, `~`, `>=`, `<`, `*`,
-  `||`); pre-release suffixes of Clubarr are ignored. `sdk`: `"1"`.
+  `||`); pre-release suffixes of Clubarr are ignored. `sdk`: `"1"` or `"2"`;
+  use SDK 2 only when requiring the new lifecycle contract.
 - `permissions`: what the plugin may register: `workflow`, `widgets`,
   `navigation`, `hooks`, `analytics`, `reports`, `api.routes`, `security`, `integrations`, `database`
   (its own migrations), `http` (declares outgoing calls; informational).
