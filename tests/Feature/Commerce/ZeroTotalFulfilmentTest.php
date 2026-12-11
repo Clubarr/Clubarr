@@ -77,7 +77,8 @@ class ZeroTotalFulfilmentTest extends TestCase
     {
         config(['clubarr.commerce_fake_gateway' => true, 'clubarr.commerce_sandbox_fulfilment' => true]);
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
-        $account = GatewayAccount::query()->create(['gateway' => 'fake', 'environment' => 'sandbox', 'label' => 'Test', 'enabled' => true]);
+        User::factory()->create(['is_admin' => true]);
+        $account = GatewayAccount::query()->create(['gateway' => 'fake', 'environment' => 'sandbox', 'label' => 'Test', 'enabled' => true, 'credentials' => [], 'webhook_secret' => 'whsec_x1234567890', 'merchant_ref' => 'fake-merchant']);
         $account->currencies()->create(['currency' => 'DKK', 'exponent' => 2, 'min_amount_minor' => 50, 'one_time' => true]);
         $url = '/store/checkout/'.$this->price->public_id;
         $this->actingAs($this->member)->postJson($url.'/promotion', ['code' => 'FREE100'])
