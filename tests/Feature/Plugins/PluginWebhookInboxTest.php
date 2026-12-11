@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Plugins;
 
+use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Orders\Order;
 use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\InvalidPlugin;
@@ -11,6 +14,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Stripe\ApiRequestor;
+use Tests\Feature\Commerce\FakeStripeApi;
 use Tests\TestCase;
 
 class PluginWebhookInboxTest extends TestCase
@@ -291,5 +296,37 @@ class PluginWebhookInboxTest extends TestCase
         $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => 'other/plugin', 'effect' => $unknown])->assertFailed();
         $this->artisan('clubarr:plugin-effects')->assertSuccessful();
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_stripe_capture_effect_only_resolves_after_the_existing_writer_records_the_capture(): void
+    {
+        $api = new FakeStripeApi;
+        ApiRequestor::setHttpClient($api);
+        try {
+            $account = GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => 'S', 'enabled' => true,
+                'credentials' => ['secret_key' => 'sk_test_51abcdefghijklmnop'], 'merchant_ref' => 'acct_test_123']);
+            $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'pending', 'payment_source' => 'gateway',
+                'gateway_account_id' => $account->id, 'checkout_ref' => 'cs_test_1', 'currency' => 'DKK', 'subtotal_minor' => 12500,
+                'discount_minor' => 0, 'total_minor' => 12500, 'idempotency_key' => hash('sha256', 'stripe-sdk-recovery'),
+                'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => []]);
+            $api->session = ['payment_status' => 'paid', 'status' => 'complete', 'client_reference_id' => $order->public_id];
+            $plugin = $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { $receipt->deferEffect("capture-recorded", "order-'.$order->id.'"); }); app(\App\Commerce\Payments\CaptureRecoveryEffects::class)->register($x);');
+            $this->deliver('{"id":"evt_capture"}')->assertStatus(202);
+            $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+            $this->artisan('clubarr:plugin-effects')->assertSuccessful();
+            $this->assertDatabaseHas('plugin_effect_outbox', ['kind' => 'capture-recorded', 'status' => 'review']);
+            $this->assertDatabaseCount('commerce_payments', 0);
+            $id = DB::table('plugin_effect_outbox')->value('id');
+            $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => $plugin->id, 'effect' => $id])->assertFailed();
+
+            $this->assertSame('paid', app(SettleCheckout::class)->settle($order));
+            $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => $plugin->id, 'effect' => $id])->assertSuccessful();
+            $this->assertDatabaseHas('plugin_effect_outbox', ['id' => $id, 'status' => 'done']);
+            $this->assertDatabaseCount('commerce_payments', 1);
+            $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'amount_minor' => 12500, 'currency' => 'DKK']);
+            $this->assertSame([], array_values(array_filter($api->calls(), fn ($call) => ! str_starts_with($call, 'GET '))));
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
     }
 }

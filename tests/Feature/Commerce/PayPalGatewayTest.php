@@ -8,8 +8,10 @@ use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Gateways\InvalidWebhook;
 use App\Commerce\Orders\Order;
+use App\Commerce\Payments\CaptureRecoveryEffects;
 use App\Commerce\Support\Money;
 use App\Models\User;
+use App\Plugins\Sdk\EffectIntent;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -310,6 +312,32 @@ class PayPalGatewayTest extends TestCase
         $this->assertDatabaseHas('commerce_reconciliation_items', ['order_id' => $order->id, 'kind' => 'late_capture', 'review_status' => 'open']);
         $this->assertDatabaseHas('commerce_orders', ['id' => $order->id, 'status' => 'expired']);
         $this->assertDatabaseMissing('commerce_outbox', ['kind' => 'commerce.fulfil']);
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+    }
+
+    public function test_sdk_capture_reconciliation_requires_exact_paypal_payment_and_local_ledger(): void
+    {
+        $account = $this->account();
+        $account->update(['merchant_ref' => 'MERCHANT1', 'enabled' => true]);
+        $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'pending',
+            'payment_source' => 'gateway', 'gateway_account_id' => $account->id, 'checkout_ref' => 'PPORDER1',
+            'currency' => 'DKK', 'subtotal_minor' => 12500, 'discount_minor' => 0, 'total_minor' => 12500,
+            'idempotency_key' => hash('sha256', 'paypal-sdk-recovery'), 'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => []]);
+        $this->reference = $order->public_id;
+        $effect = new EffectIntent(str_repeat('a', 64), 'capture-recorded', 'order-'.$order->id);
+        $recovery = app(CaptureRecoveryEffects::class);
+        $this->orderStatus = 'APPROVED';
+        $this->assertFalse($recovery->confirmed($effect));
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->orderStatus = 'COMPLETED';
+        $this->captureStatus = 'COMPLETED';
+        $this->assertFalse($recovery->confirmed($effect));
+        $this->assertSame('paid', app(SettleCheckout::class)->settle($order));
+        $this->assertTrue($recovery->confirmed($effect));
+
+        DB::table('commerce_payment_transaction_refs')->where('type', 'paypal_capture')->delete();
+        $this->assertFalse($recovery->confirmed($effect));
+        $this->assertDatabaseCount('commerce_payments', 1);
         Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
     }
 }
