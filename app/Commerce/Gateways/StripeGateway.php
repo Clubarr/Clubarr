@@ -6,11 +6,13 @@ use App\Commerce\Gateways\Data\Capabilities;
 use App\Commerce\Gateways\Data\CheckoutRequest;
 use App\Commerce\Gateways\Data\CheckoutStart;
 use App\Commerce\Gateways\Data\ConnectionResult;
+use App\Commerce\Gateways\Data\DisputeSnapshot;
 use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\Data\RefundSnapshot;
 use App\Commerce\Gateways\Data\SubscriptionPayment;
 use App\Commerce\Gateways\Data\SubscriptionRequest;
 use App\Commerce\Gateways\Data\SubscriptionSnapshot;
+use App\Commerce\Gateways\Data\TransactionRef;
 use App\Commerce\Gateways\Data\VerifiedEvent;
 use App\Commerce\Support\Currencies;
 use App\Commerce\Support\Money;
@@ -29,7 +31,7 @@ use UnexpectedValueException;
  * Stripe adapter (revision 4 §2, §3.1; C2: official SDK). Test-mode keys only: a live key is refused
  * here and at input, so no real money can move. One-time Checkout Sessions; subscriptions arrive with F5.
  */
-final class StripeGateway implements CustomerPortalGateway, Gateway, SubscriptionGateway
+final class StripeGateway implements CustomerPortalGateway, DisputeGateway, Gateway, SubscriptionGateway
 {
     /** Stripe's own signature tolerance (5 minutes). */
     private const TOLERANCE_SECONDS = 300;
@@ -112,30 +114,63 @@ final class StripeGateway implements CustomerPortalGateway, Gateway, Subscriptio
         };
 
         return new PaymentSnapshot($providerRef, $status, Money::of((int) $session->amount_total, strtoupper((string) $session->currency)),
-            $session->client_reference_id, $account->merchant_ref, $session->livemode ? 'live' : 'sandbox',
-            $status === 'succeeded' ? $this->fee($account, $session->payment_intent) : null);
+            $session->client_reference_id, $account->merchant_ref, $session->livemode ? 'live' : 'sandbox', ...($status === 'succeeded' ? $this->paid($account, $session->payment_intent) : [null, []]));
+    }
+
+    /**
+     * Stripe's dispute, fresh (Clubarr-dev #46). Statuses Stripe adds later become "unknown" (review), never a guess.
+     */
+    public function fetchDispute(GatewayAccount $account, string $providerDisputeRef): DisputeSnapshot
+    {
+        $d = $this->client($account)->disputes->retrieve($providerDisputeRef);
+        $status = match ((string) $d->status) {
+            'needs_response', 'warning_needs_response' => 'needs_response',
+            'under_review', 'warning_under_review' => 'under_review',
+            'won' => 'won', 'lost' => 'lost', 'warning_closed' => 'closed',
+            default => 'unknown',
+        };
+        $refs = [];
+        $charge = is_string($d->charge) ? $d->charge : ($d->charge->id ?? null);
+        $intent = is_string($d->payment_intent) ? $d->payment_intent : ($d->payment_intent->id ?? null);
+        if (is_string($charge) && str_starts_with($charge, 'ch_')) {
+            $refs[] = new TransactionRef('stripe_charge', $charge);
+        }
+        if (is_string($intent) && str_starts_with($intent, 'pi_')) {
+            $refs[] = new TransactionRef('stripe_payment_intent', $intent);
+        }
+        $due = $d->evidence_details->due_by ?? null;
+
+        return new DisputeSnapshot((string) $d->id, $status, Money::of((int) $d->amount, strtoupper((string) $d->currency)), $d->reason ?? null,
+            $due ? Carbon::createFromTimestamp((int) $due) : null, null, $refs, $d->metadata['order'] ?? null, $d->livemode ? 'live' : 'sandbox');
     }
 
     /**
      * Stripe's fee comes from the balance transaction of the charge, in the balance (settlement) currency.
      * A missing or unreadable fee is reported as unknown, never guessed, and never blocks settlement.
      */
-    private function fee(GatewayAccount $account, mixed $paymentIntent): ?Money
+    /** @return array{0: ?Money, 1: list<TransactionRef>} the fee and the typed payment intent and charge ids of a paid session */
+    private function paid(GatewayAccount $account, mixed $paymentIntent): array
     {
         $id = is_string($paymentIntent) ? $paymentIntent : ($paymentIntent->id ?? null);
         if (! is_string($id) || ! str_starts_with($id, 'pi_')) {
-            return null;
+            return [null, []];
         }
+        $refs = [new TransactionRef('stripe_payment_intent', $id)];
         try {
             $intent = $this->client($account)->paymentIntents->retrieve($id, ['expand' => ['latest_charge.balance_transaction']]);
-            $tx = $intent->latest_charge->balance_transaction ?? null;
+            $charge = $intent->latest_charge ?? null;
+            $tx = $charge->balance_transaction ?? null;
         } catch (Throwable $e) {
             report($e);
 
-            return null;
+            return [null, $refs];
         }
+        if (is_object($charge) && is_string($charge->id ?? null) && str_starts_with($charge->id, 'ch_')) {
+            $refs[] = new TransactionRef('stripe_charge', $charge->id);
+        }
+        $fee = is_object($tx) && isset($tx->fee, $tx->currency) && (int) $tx->fee >= 0 ? Money::of((int) $tx->fee, strtoupper((string) $tx->currency)) : null;
 
-        return is_object($tx) && isset($tx->fee, $tx->currency) && (int) $tx->fee >= 0 ? Money::of((int) $tx->fee, strtoupper((string) $tx->currency)) : null;
+        return [$fee, $refs];
     }
 
     public function refund(GatewayAccount $account, string $providerPaymentRef, Money $amount, string $idempotencyKey): RefundSnapshot

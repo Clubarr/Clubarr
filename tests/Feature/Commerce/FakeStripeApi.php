@@ -10,6 +10,9 @@ final class FakeStripeApi implements ClientInterface
     /** @var array<string, mixed> */
     public array $session = [];
 
+    /** @var array<string, mixed> overrides for GET /v1/disputes/dp_test_1 */
+    public array $dispute = [];
+
     /** @var ?array<string, mixed> the balance transaction behind pi_1's charge (null: the default with a fee) */
     public ?array $balanceTransaction = null;
 
@@ -35,6 +38,8 @@ final class FakeStripeApi implements ClientInterface
                 'url' => 'https://billing.stripe.com/p/session/test_1'],
             $path === '/v1/payment_intents/pi_1' => ['id' => 'pi_1', 'object' => 'payment_intent', 'latest_charge' => ['id' => 'ch_1', 'object' => 'charge',
                 'balance_transaction' => $this->balanceTransaction ?? ['id' => 'txn_1', 'object' => 'balance_transaction', 'fee' => 412, 'currency' => 'dkk']]],
+            $path === '/v1/disputes/dp_test_1' => $this->dispute + ['id' => 'dp_test_1', 'object' => 'dispute', 'status' => 'needs_response', 'amount' => 4_900, 'currency' => 'dkk',
+                'reason' => 'fraudulent', 'charge' => 'ch_1', 'payment_intent' => 'pi_1', 'livemode' => false, 'metadata' => [], 'evidence_details' => ['due_by' => 1_790_000_000]],
             $path === '/v1/refunds' => ['id' => 're_1', 'object' => 'refund', 'status' => 'succeeded', 'amount' => (int) ($params['amount'] ?? 0), 'currency' => 'dkk'],
             default => ['error' => ['message' => 'not faked: '.$path]],
         };

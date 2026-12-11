@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Automation\Catalogue;
 use App\Automation\Registry;
 use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Disputes\DisputeEvents;
 use App\Commerce\Fulfilment\FulfilmentDispatcher;
 use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
@@ -101,6 +102,18 @@ class AppServiceProvider extends ServiceProvider
                 app(SubscriptionLifecycle::class)->apply($subscription);
             }
         };
+        // Disputes (Clubarr-dev #46): the event only names the dispute; the state is fetched fresh and published by DisputeEvents.
+        $disputeFromWebhook = function (WebhookEvent $event): void {
+            $object = $event->payload['data']['object'] ?? [];
+            $ref = ($object['object'] ?? null) === 'dispute' ? ($object['id'] ?? null) : ($event->payload['resource']['dispute_id'] ?? null);
+            if (is_string($ref) && $ref !== '') {
+                app(DisputeEvents::class)->refresh($event->account, $ref);
+            }
+        };
+        foreach (['charge.dispute.created', 'charge.dispute.updated', 'charge.dispute.closed', 'charge.dispute.funds_withdrawn', 'charge.dispute.funds_reinstated',
+            'CUSTOMER.DISPUTE.CREATED', 'CUSTOMER.DISPUTE.UPDATED', 'CUSTOMER.DISPUTE.RESOLVED'] as $type) {
+            app(WebhookHandlers::class)->register($type, $disputeFromWebhook);
+        }
         foreach (['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed',
             'BILLING.SUBSCRIPTION.ACTIVATED', 'BILLING.SUBSCRIPTION.UPDATED', 'BILLING.SUBSCRIPTION.CANCELLED', 'BILLING.SUBSCRIPTION.SUSPENDED',
             'BILLING.SUBSCRIPTION.EXPIRED', 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', 'PAYMENT.SALE.COMPLETED'] as $type) {
