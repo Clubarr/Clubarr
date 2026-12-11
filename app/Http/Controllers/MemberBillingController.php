@@ -10,6 +10,7 @@ use App\Commerce\Invoices\Invoice;
 use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderStatusView;
+use App\Commerce\Payments\MemberPaymentHistory;
 use App\Commerce\Subscriptions\RenewalReminders;
 use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionCancelReasons;
@@ -50,6 +51,7 @@ final class MemberBillingController
 
         return Inertia::render('MemberBilling', StudioLayout::for($member, 'billing') + [
             'orders' => $orders,
+            'paymentHistory' => app(MemberPaymentHistory::class)->forMember($member),
             'profile' => StoreController::profileForForm(BillingProfile::query()->where('user_id', $member->id)->first()),
             'countries' => Countries::options(),
             'subscriptions' => self::subscriptions($member),
@@ -78,6 +80,7 @@ final class MemberBillingController
         $data = [
             'exported_at' => now()->toIso8601String(),
             'billing_profile' => $profile?->snapshot(),
+            'payment_history' => app(MemberPaymentHistory::class)->forMember($member, null),
             'orders' => Order::query()->where('user_id', $member->id)->orderBy('id')->get()->map(fn (Order $o) => [
                 'id' => $o->public_id, 'product' => $o->snapshot['product']['name'] ?? null, 'status' => $o->status, 'currency' => $o->currency,
                 'subtotal' => $money($o->subtotal_minor, $o->currency), 'discount' => $money($o->discount_minor, $o->currency),
