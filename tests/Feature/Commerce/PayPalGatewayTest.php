@@ -32,6 +32,8 @@ class PayPalGatewayTest extends TestCase
 
     private string $verification = 'SUCCESS';
 
+    private string $merchant = 'MERCHANT1';
+
     private string $reference = '01JORDERREFERENCE000000000';
 
     protected function setUp(): void
@@ -61,7 +63,7 @@ class PayPalGatewayTest extends TestCase
 
     private function order(): array
     {
-        $unit = ['reference_id' => $this->reference, 'amount' => ['currency_code' => 'DKK', 'value' => '125.00'], 'payee' => ['merchant_id' => 'MERCHANT1']];
+        $unit = ['reference_id' => $this->reference, 'amount' => ['currency_code' => 'DKK', 'value' => '125.00'], 'payee' => ['merchant_id' => $this->merchant]];
         if ($this->captureStatus !== null) {
             $unit['payments'] = ['captures' => [['id' => 'CAP1', 'status' => $this->captureStatus, 'amount' => ['currency_code' => 'DKK', 'value' => '125.00']]]];
         }
@@ -196,5 +198,38 @@ class PayPalGatewayTest extends TestCase
         $body = json_encode(['id' => 'WH-3', 'event_type' => 'PAYMENT.CAPTURE.COMPLETED', 'resource' => ['id' => 'CAP1', 'supplementary_data' => ['related_ids' => ['order_id' => 'PPORDER1']]]]);
         $this->call('POST', "/api/commerce/webhooks/paypal/{$account->public_id}", [], [], [], $headers, $body)->assertOk();
         $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_pinned_merchant_mismatch_is_rejected_before_capture(): void
+    {
+        $account = $this->account();
+        $account->update(['merchant_ref' => 'MERCHANT1']);
+        $this->merchant = 'OTHER_MERCHANT';
+        $this->orderStatus = 'APPROVED';
+
+        try {
+            app(GatewayRegistry::class)->get('paypal')->fetchPayment($account, 'PPORDER1');
+            $this->fail('A mismatched merchant must not be captured.');
+        } catch (\RuntimeException) {
+            Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+        }
+    }
+
+    public function test_local_order_mismatch_is_rejected_before_capture(): void
+    {
+        $account = $this->account();
+        $buyer = User::factory()->create();
+        Order::query()->create(['user_id' => $buyer->id, 'status' => 'pending', 'payment_source' => 'gateway', 'currency' => 'DKK',
+            'subtotal_minor' => 12_500, 'discount_minor' => 0, 'total_minor' => 12_500, 'gateway_account_id' => $account->id, 'checkout_ref' => 'PPORDER1',
+            'idempotency_key' => hash('sha256', 'wrong-reference'), 'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => [], 'expires_at' => now()->addHour()]);
+        $this->orderStatus = 'APPROVED';
+
+        try {
+            app(GatewayRegistry::class)->get('paypal')->fetchPayment($account, 'PPORDER1');
+            $this->fail('An unrelated order must not be captured.');
+        } catch (\RuntimeException) {
+            Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+        }
+        $this->assertDatabaseCount('commerce_payments', 0);
     }
 }
