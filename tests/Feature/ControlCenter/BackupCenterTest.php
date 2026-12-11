@@ -8,6 +8,7 @@ use App\Services\Backups;
 use App\Services\Checks;
 use App\Services\Health\SystemHealth;
 use App\Services\SiteSettings;
+use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -176,5 +177,23 @@ class BackupCenterTest extends TestCase
             ->assertOk()->assertJsonPath('ok', true)->assertJsonPath('other_installation', false);
         $this->assertSame([], glob($this->dir.'/backups/preview-*') ?: []);
         $this->assertSame(4, User::count());
+    }
+
+    public function test_backup_verification_recognises_registered_migration_paths_and_still_rejects_unknown_history(): void
+    {
+        $path = $this->dir.'/module-migrations';
+        mkdir($path);
+        $migration = '2027_07_01_000001_create_module_fixture';
+        file_put_contents($path.'/'.$migration.'.php', '<?php return new class extends \Illuminate\Database\Migrations\Migration { public function up(): void {} };');
+        app(Migrator::class)->path($path);
+        DB::table('migrations')->insert(['migration' => $migration, 'batch' => 999]);
+        $backup = app(Backups::class)->automatic();
+        $facts = app(Backups::class)->verify($backup);
+        $this->assertTrue($facts['ok']);
+        $this->assertSame(0, $facts['pending_migrations']);
+
+        DB::table('migrations')->insert(['migration' => '2027_07_01_000002_unknown_module_fixture', 'batch' => 999]);
+        $unknown = app(Backups::class)->automatic();
+        $this->assertFalse(app(Backups::class)->verify($unknown)['ok']);
     }
 }
