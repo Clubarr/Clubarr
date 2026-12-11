@@ -8,7 +8,7 @@ import MxNotice from '../components/member/MxNotice.vue';
 import MxSection from '../components/member/MxSection.vue';
 import { t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, state: String, reasons: Array, products: Array, notForSale: Array, canBuy: Boolean, sandbox: Boolean, categories: Array });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, state: String, reasons: Array, products: Array, notForSale: Array, canBuy: Boolean, sandbox: Boolean, categories: Array, testCenterUrl: String });
 const page = usePage();
 const category = ref('');
 const featured = computed(() => props.products.filter(p => p.featured && (!category.value || p.category === category.value)));
@@ -36,6 +36,7 @@ const groups = computed(() => {
         <MxNotice v-if="page.flash?.problem" tone="fail" :title="page.flash.problem" />
         <MxNotice v-if="state === 'open' && sandbox" tone="warn" :title="t('Test shop: payments are simulated and no real money moves.')" />
         <MxNotice v-if="state === 'open' && !canBuy" tone="info" :title="t('Preview: staff accounts cannot buy. Members see the products below.')" />
+        <div v-if="testCenterUrl" class="mx-head-actions"><Link class="mx-btn mx-btn-primary" :href="testCenterUrl">{{ t('Test Center') }}</Link></div>
 
         <template v-if="state !== 'open'">
             <MxEmpty :icon="Store" :title="state === 'closed' ? t('The store is closed right now.') : t('The store is not open yet.')" :body="t('Check back later, or ask for help if you expected to buy something.')" />
