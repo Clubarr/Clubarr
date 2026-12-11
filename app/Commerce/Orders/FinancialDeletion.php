@@ -34,6 +34,12 @@ final class FinancialDeletion
             return __('Account deletion needs a Commerce review because financial obligations or protected records remain.');
         }
 
+        if (Schema::hasTable('commerce_reconciliation_items') && DB::table('commerce_reconciliation_items')
+            ->whereIn('order_id', self::orders($user)->select('id'))
+            ->where('kind', 'late_capture')->where('review_status', 'open')->exists()) {
+            return __('Account deletion needs a Commerce review because financial obligations or protected records remain.');
+        }
+
         $blocked = self::orders($user)->where(function ($query) {
             $query->where('legal_hold', true)->orWhereNotIn('status', self::TERMINAL)
                 ->orWhere(function ($source) {
