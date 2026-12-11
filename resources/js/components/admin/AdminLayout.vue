@@ -284,7 +284,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                     </button>
                     <small v-if="themeFailed" role="alert">Could not save your theme preference. Try again.</small>
                     <div class="cx-menu">
-                        <button type="button" class="cx-menu-trigger" :aria-label="t(':name, :role, account menu', { name: viewer.name, role: viewerRole })" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu">
+                        <button type="button" class="cx-menu-trigger" :aria-label="t(':initials :name :role account menu', { initials: initials(viewer.name), name: viewer.name, role: viewerRole })" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu">
                             <span class="cx-avatar" aria-hidden="true">{{ initials(viewer.name) }}</span>
                             <span class="cx-menu-who"><span>{{ viewer.name }}</span><small>{{ viewerRole }}</small></span>
                         </button>

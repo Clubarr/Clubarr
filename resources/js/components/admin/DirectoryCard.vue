@@ -24,9 +24,10 @@ const requestStates = { off: 'Off', inactive: 'Access inactive', blocked: 'Needs
             </div>
             <div v-if="showRequests && record.requests">
                 <small class="muted">Requests</small>
-                <Link class="text-link request-summary" :href="record.manage + '#request-access'" :aria-label="`Request access for ${record.name}`">
+                <Link class="text-link request-summary" :href="record.manage + '#request-access'">
                     <span class="pill" :class="{ good: record.requests.state === 'ready' }">{{ requestStates[record.requests.state] }}</span>
                     <small v-if="['ready', 'exhausted'].includes(record.requests.state)">{{ record.requests.limit === null ? 'Unlimited' : `${record.requests.remaining} of ${record.requests.limit} left` }}</small>
+                    <span class="sr-only">Request access for {{ record.name }}</span>
                 </Link>
             </div>
             <div v-if="showExpiry" class="wide-fact">
