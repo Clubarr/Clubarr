@@ -7,6 +7,7 @@ use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayCurrencies;
 use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Gateways\PayPalGateway;
 use App\Commerce\Membership\AccessDeliveryEligibility;
 use App\Commerce\Orders\Order;
 use App\Models\User;
@@ -15,7 +16,7 @@ use Throwable;
 
 /**
  * Explicit test-installation opt-in, never a general provider storefront.
- * PayPal is not offered until its connection test can independently pin the merchant.
+ * PayPal has its own default-off opt-in and requires a fresh merchant probe.
  */
 final class HostedSandboxPolicy
 {
@@ -32,9 +33,14 @@ final class HostedSandboxPolicy
 
     public static function accountAllowed(?GatewayAccount $account): bool
     {
-        return $account !== null && $account->gateway === 'stripe' && $account->environment === 'sandbox'
+        return $account !== null && $account->environment === 'sandbox'
             && $account->enabled && $account->last_test_ok === true && is_string($account->merchant_ref)
-            && str_starts_with($account->merchant_ref, 'acct_');
+            && match ($account->gateway) {
+                'stripe' => str_starts_with($account->merchant_ref, 'acct_'),
+                'paypal' => config('clubarr.commerce_paypal_hosted_sandbox') && config('clubarr.commerce_paypal_merchant_probe')
+                    && preg_match('/^[A-Z0-9]{1,64}$/D', $account->merchant_ref) === 1,
+                default => false,
+            };
     }
 
     /** @return list<array{id: string, label: string, gateway: string}> */
@@ -45,7 +51,7 @@ final class HostedSandboxPolicy
             return [];
         }
 
-        return GatewayAccount::query()->where('gateway', 'stripe')->where('environment', 'sandbox')->where('enabled', true)
+        return GatewayAccount::query()->whereIn('gateway', ['stripe', 'paypal'])->where('environment', 'sandbox')->where('enabled', true)
             ->orderBy('id')->get()->filter(fn (GatewayAccount $account) => self::accountAllowed($account)
                 && GatewayCurrencies::supports($account, $price->money(), true))
             ->map(fn (GatewayAccount $account) => ['id' => $account->public_id, 'label' => $account->label, 'gateway' => $account->gateway])->values()->all();
@@ -59,7 +65,7 @@ final class HostedSandboxPolicy
     /** Re-fetch independent merchant identity; the adapter's payment snapshot alone echoes the pinned merchant. */
     public static function assertMerchant(GatewayAccount $account, string $merchant): void
     {
-        if ($account->gateway !== 'stripe' || $account->environment !== 'sandbox' || $merchant === ''
+        if (! in_array($account->gateway, ['stripe', 'paypal'], true) || $account->environment !== 'sandbox' || $merchant === ''
             || $account->merchant_ref !== $merchant) {
             throw new InvalidArgumentException(self::REFUSAL);
         }
@@ -82,6 +88,19 @@ final class HostedSandboxPolicy
             || ! is_string($pin['merchant'] ?? null)) {
             throw new InvalidArgumentException(self::REFUSAL);
         }
+        if (($pin['gateway'] ?? 'stripe') !== $account->gateway || $account->environment !== 'sandbox'
+            || $account->merchant_ref !== $pin['merchant']) {
+            throw new InvalidArgumentException(self::REFUSAL);
+        }
+        if ($account->gateway === 'paypal' && $order->checkout_ref !== null) {
+            try {
+                app(PayPalGateway::class)->assertHostedOrder($account, $order);
+            } catch (Throwable) {
+                throw new InvalidArgumentException(self::REFUSAL);
+            }
+
+            return;
+        }
         self::assertMerchant($account, $pin['merchant']);
     }
 
@@ -89,16 +108,23 @@ final class HostedSandboxPolicy
     {
         $pin = $order->snapshot['hosted_sandbox'] ?? null;
 
-        return is_array($pin) && $payment->environment === 'sandbox'
+        return is_array($pin) && ($pin['gateway'] ?? 'stripe') === $order->gatewayAccount?->gateway
+            && ($pin['account'] ?? null) === $order->gatewayAccount?->public_id
+            && $payment->environment === 'sandbox'
             && $payment->orderReference === $order->public_id && $payment->providerRef === $order->checkout_ref
             && $payment->merchantRef === ($pin['merchant'] ?? null) && $payment->amount->equals($order->totalMoney())
             && ($payment->status !== 'succeeded' || $payment->transactionRefs !== []);
     }
 
-    public static function assertRedirect(string $url, string $providerRef): void
+    public static function assertRedirect(string $url, string $providerRef, string $gateway = 'stripe'): void
     {
-        if ($providerRef === '' || strlen($providerRef) > 190 || parse_url($url, PHP_URL_SCHEME) !== 'https'
-            || parse_url($url, PHP_URL_HOST) !== 'checkout.stripe.com' || parse_url($url, PHP_URL_USER) !== null
+        $host = match ($gateway) {
+            'stripe' => 'checkout.stripe.com',
+            'paypal' => 'www.sandbox.paypal.com',
+            default => null,
+        };
+        if ($host === null || $providerRef === '' || strlen($providerRef) > 190 || parse_url($url, PHP_URL_SCHEME) !== 'https'
+            || parse_url($url, PHP_URL_HOST) !== $host || parse_url($url, PHP_URL_USER) !== null
             || parse_url($url, PHP_URL_PASS) !== null || (parse_url($url, PHP_URL_PORT) ?? 443) !== 443) {
             throw new InvalidArgumentException(self::REFUSAL);
         }
