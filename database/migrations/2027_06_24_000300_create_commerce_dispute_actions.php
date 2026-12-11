@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('commerce_dispute_actions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('dispute_id')->constrained('commerce_disputes')->restrictOnDelete();
-            $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('actor_id')->nullable()->index()->constrained('users')->nullOnDelete();
             $table->unsignedBigInteger('revision');
             $table->string('action', 16);
             $table->string('status', 16);
