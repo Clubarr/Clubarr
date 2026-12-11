@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Commerce\Catalogue\Price;
+use App\Commerce\Checkout\AdminSubscriptionDiagnostic;
 use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\Data\CheckoutRequest;
 use App\Commerce\Gateways\FakeGateway;
@@ -45,6 +46,14 @@ final class CommerceTestCenterController
             ->whereHas('product', fn ($query) => $query->where('active', true)->whereNull('archived_at')->where('kind', '!=', 'subscription'));
     }
 
+    /** @return Builder<Price> */
+    private function subscriptionPrices(string $currency): Builder
+    {
+        return Price::query()->where('active', true)->where('currency', $currency)->whereIn('interval', Price::INTERVALS)
+            ->where('interval_count', '>', 0)->where('trial_days', 0)->where('amount_minor', '>', 0)
+            ->whereHas('product', fn ($query) => $query->where('active', true)->whereNull('archived_at')->where('kind', 'subscription'));
+    }
+
     /** @return Builder<GatewayAccount> */
     private function accounts(GatewayRegistry $registry): Builder
     {
@@ -62,10 +71,14 @@ final class CommerceTestCenterController
             'prices' => $this->prices($currency)->with('product')->orderBy('id')->limit(200)->get()->map(fn (Price $price) => [
                 'id' => $price->public_id, 'name' => $price->product->name, 'amount' => $price->money()->decimal(), 'currency' => $price->currency,
             ])->values(),
+            'subscriptionPrices' => $this->subscriptionPrices($currency)->with('product')->orderBy('id')->limit(200)->get()->map(fn (Price $price) => [
+                'id' => $price->public_id, 'name' => $price->product->name, 'amount' => $price->money()->decimal(), 'currency' => $price->currency,
+                'interval' => $price->interval, 'intervalCount' => $price->interval_count,
+            ])->values(),
             'accounts' => $this->accounts($registry)->whereHas('currencies', fn ($query) => $query->where('currency', $currency)->where('one_time', true))->orderBy('id')->get()->map(fn (GatewayAccount $account) => [
                 'id' => $account->public_id, 'label' => $account->label, 'gateway' => $account->gateway,
             ])->values(),
-            'result' => $run === null ? null : array_intersect_key($run, array_flip(['status', 'amount', 'currency', 'product', 'gateway'])),
+            'result' => $run === null ? null : array_intersect_key($run, array_flip(['status', 'amount', 'currency', 'product', 'gateway', 'steps'])),
             'canRefresh' => $run !== null && $run['gateway'] !== 'fake',
             'reauthenticated' => RequireRecentAuthentication::fresh($request),
             'reauthUrl' => route('filament.admin.studio.reauthenticate'),
@@ -80,9 +93,12 @@ final class CommerceTestCenterController
         $this->guard($mode);
         $data = $request->validate([
             'price' => ['required', 'string', 'max:26'], 'account' => ['required', 'string', 'max:26'],
-            'outcome' => ['nullable', 'in:succeeded,failed,canceled'], 'confirmed' => ['accepted'],
+            'outcome' => ['nullable', 'in:succeeded,failed,canceled,refunded,subscription'], 'confirmed' => ['accepted'],
         ]);
-        $price = $this->prices((string) $settings->get('commerce_currency'))->with('product')->where('public_id', $data['price'])->first();
+        $currency = (string) $settings->get('commerce_currency');
+        $subscription = ($data['outcome'] ?? null) === 'subscription';
+        $price = ($subscription ? $this->subscriptionPrices($currency) : $this->prices($currency))
+            ->with('product')->where('public_id', $data['price'])->first();
         if ($price === null) {
             throw ValidationException::withMessages(['price' => __('Price is not available.')]);
         }
@@ -90,8 +106,26 @@ final class CommerceTestCenterController
         if ($account === null || ! GatewayCurrencies::supports($account, $price->money(), true)) {
             throw ValidationException::withMessages(['account' => __('No supported sandbox gateway is available.')]);
         }
+        if ($account->gateway !== 'fake' && in_array($data['outcome'] ?? null, ['refunded', 'subscription'], true)) {
+            throw ValidationException::withMessages(['outcome' => __('This diagnostic is available only with FakeGateway.')]);
+        }
         if ($account->gateway === 'fake' && ! isset($data['outcome'])) {
             throw ValidationException::withMessages(['outcome' => __('Choose an expected outcome.')]);
+        }
+
+        if ($subscription) {
+            try {
+                $result = app(AdminSubscriptionDiagnostic::class)->run($account, $price, route(self::ROUTE));
+            } catch (Throwable) {
+                throw ValidationException::withMessages(['account' => __('The sandbox payment could not be verified. No Clubarr order was created.')]);
+            }
+            $request->session()->put(self::SESSION, $result + [
+                'actor' => $request->user()->id, 'gateway' => 'fake', 'product' => $price->product->name,
+                'amount' => $price->money()->decimal(), 'currency' => $price->currency, 'expires' => now()->addHour()->getTimestamp(),
+            ]);
+            Audit::log('commerce.admin_test_center', null, ['gateway' => 'fake', 'status' => $result['status'], 'currency' => $price->currency]);
+
+            return to_route(self::ROUTE);
         }
 
         $reference = 'admin-test:'.Str::ulid();
@@ -112,8 +146,23 @@ final class CommerceTestCenterController
             $providerRef = $start->providerRef;
             $run['provider_ref'] = $providerRef;
             if ($account->gateway === 'fake') {
-                FakeGateway::complete($providerRef, $data['outcome']);
+                $refund = $data['outcome'] === 'refunded';
+                FakeGateway::complete($providerRef, $refund ? 'succeeded' : $data['outcome']);
                 $run['status'] = $this->verifiedStatus($registry, $account, $run);
+                if ($refund) {
+                    if ($run['status'] !== 'succeeded') {
+                        throw new \RuntimeException('Diagnostic capture was not verified.');
+                    }
+                    $result = $gateway->refund($account, $providerRef, $amount, $key);
+                    if ($result->status !== 'succeeded' || $result->providerRefundRef === '' || ! $result->amount->equals($amount)) {
+                        throw new \RuntimeException('Diagnostic refund was not verified.');
+                    }
+                    $run['status'] = $this->verifiedStatus($registry, $account, $run);
+                    if ($run['status'] !== 'refunded') {
+                        throw new \RuntimeException('Diagnostic payment is not fully refunded.');
+                    }
+                    $run['steps'] = ['succeeded', 'refunded'];
+                }
             } else {
                 $host = parse_url($start->redirectUrl, PHP_URL_HOST);
                 $expectedHost = $account->gateway === 'stripe' ? 'checkout.stripe.com' : 'www.sandbox.paypal.com';
@@ -130,6 +179,7 @@ final class CommerceTestCenterController
                     Cache::forget('commerce:fake:payment:'.$providerRef);
                 }
                 Cache::forget('commerce:fake:idem:'.$account->id.':'.$key);
+                Cache::forget('commerce:fake:refund:'.$key);
             }
         }
         $request->session()->put(self::SESSION, $run);

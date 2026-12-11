@@ -3116,5 +3116,19 @@
     "Full purchase flow": "Komplet købsforløb",
     "End-to-end order, invoice, subscription and delivery tests still require a dedicated test installation and member account. They are not enabled in this diagnostic.": "Test af hele forløbet med ordre, faktura, abonnement og levering kræver fortsat en separat testinstallation og medlemskonto. De er ikke aktiveret i denne test.",
     "The sandbox payment could not be verified. No Clubarr order was created.": "Sandboxbetalingen kunne ikke verificeres. Der blev ikke oprettet en Clubarr-ordre.",
-    "Choose an expected outcome.": "Vælg et forventet resultat."
+    "Choose an expected outcome.": "Vælg et forventet resultat.",
+    "Test scenario": "Testscenarie",
+    "One-time payment and refund": "Engangsbetaling og refundering",
+    "FakeGateway subscription lifecycle": "FakeGateway-abonnementsforløb",
+    "Simulates activation, paid renewal, failed renewal and cancellation. No real subscription is created.": "Simulerer aktivering, betalt fornyelse, mislykket fornyelse og opsigelse. Der oprettes ikke et rigtigt abonnement.",
+    "Add an active recurring price without a trial in the shop currency.": "Tilføj en aktiv abonnementspris uden prøveperiode i butikkens valuta.",
+    "Successful payment and full refund": "Gennemført betaling og fuld refundering",
+    "Renewed": "Fornyet",
+    "End-to-end order, invoice and membership delivery tests still require a dedicated test installation and member account. The provider diagnostics do not create these records.": "Test af hele forløbet med ordre, faktura og medlemsadgang kræver fortsat en separat testinstallation og medlemskonto. Udbydertestene opretter ikke disse poster.",
+    "This diagnostic is available only with FakeGateway.": "Denne test er kun tilgængelig med FakeGateway.",
+    "day": "dag",
+    "week": "uge",
+    "month": "måned",
+    "year": "år",
+    "Past due": "Forfalden"
 }
