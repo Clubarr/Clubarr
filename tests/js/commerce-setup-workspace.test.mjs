@@ -47,3 +47,17 @@ test('catalogue starts with current products and leaves archived products out of
     assert.match(html, /Current plan/);
     assert.doesNotMatch(html, /Archived plan/);
 });
+
+test('setup progress distinguishes saved configuration from release approval and links to the next authorized step', async () => {
+    const html = await render(CommerceSettings, {
+        ...common, section: 'general',
+        setupStatus: { 'commerce-settings': 'configured', 'commerce-gateways': 'missing' },
+        nextSetupKey: 'commerce-gateways',
+    });
+    assert.match(html, /1 of 2 configuration checks complete/);
+    assert.match(html, /Next recommended step/);
+    assert.match(html, /Configured/);
+    assert.match(html, /Needs setup/);
+    assert.match(html, /Configuration is not release approval/);
+    assert.match(html, /Continue setup/);
+});
