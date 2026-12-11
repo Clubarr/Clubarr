@@ -34,6 +34,7 @@ final class AuthorizeAdminRoute
         'navigation.preferences' => self::ANY,
         // The plugin page dispatcher checks the specific registered permission.
         'plugin-pages' => self::ANY,
+        'plugin-page-actions' => self::ANY,
         'management' => self::ANY,
         'search' => self::ANY,
 

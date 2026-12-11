@@ -89,7 +89,8 @@
           "http",
           "integrations",
           "lifecycle",
-          "pages"
+          "pages",
+          "page.actions"
         ]
       }
     },
@@ -282,7 +283,8 @@
             "contains": {
               "enum": [
                 "lifecycle",
-                "pages"
+                "pages",
+                "page.actions"
               ]
             }
           }
@@ -340,6 +342,29 @@
         "required": [
           "theme"
         ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "page.actions"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "pages"
+            }
+          }
+        }
       }
     }
   ],

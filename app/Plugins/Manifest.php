@@ -28,6 +28,7 @@ final class Manifest
         'integrations' => 'Register external integration adapters',
         'lifecycle' => 'Protect plugin shutdown and retain its data',
         'pages' => 'Register authenticated plugin pages',
+        'page.actions' => 'Run authenticated plugin page actions',
     ];
 
     /** Design tokens a theme may set, and what each value must look like. */
@@ -96,8 +97,11 @@ final class Manifest
         if (array_diff($permissions, array_keys(self::PERMISSIONS)) !== []) {
             $errors[] = __('Unknown permissions: :list.', ['list' => implode(', ', array_diff($permissions, array_keys(self::PERMISSIONS)))]);
         }
-        if (array_intersect(['lifecycle', 'pages'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
+        if (array_intersect(['lifecycle', 'pages', 'page.actions'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
             $errors[] = __('Lifecycle protection and pages require an SDK 2 extension.');
+        }
+        if (in_array('page.actions', $permissions, true) && ! in_array('pages', $permissions, true)) {
+            $errors[] = __('Page actions require the pages permission.');
         }
         foreach (['description' => 500, 'author' => 120, 'license' => 40] as $key => $max) {
             if (isset($data[$key]) && ! $str($key, $max)) {

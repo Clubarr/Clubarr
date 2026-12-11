@@ -94,6 +94,9 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/plugin-pages/{vendor}/{name}/{page}', [PluginPageController::class, 'admin'])
                 ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}'])
                 ->middleware('throttle:60,1,admin-plugin-pages')->name('studio.plugin-pages');
+            Route::post('/plugin-pages/{vendor}/{name}/{page}/actions/{action}', [PluginPageController::class, 'adminAction'])
+                ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}', 'action' => '[a-z0-9][a-z0-9-]{0,59}'])
+                ->middleware('throttle:20,1,admin-plugin-page-actions')->name('studio.plugin-page-actions');
             Route::post('/dashboard/preferences', AdminDashboardPreferencesController::class)->middleware('throttle:30,1,admin-dashboard-preferences')->name('studio.dashboard.preferences');
             Route::get('/search', [AdminDashboardController::class, 'search'])->middleware('throttle:60,1,admin-search')->name('studio.search');
             Route::get('/system', [AdminSystemHealthController::class, 'show'])->name('studio.system');
