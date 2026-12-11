@@ -37,10 +37,10 @@ final class MemberPaymentHistory
         return [
             'complete' => false,
             'limited' => $limit !== null,
-            'payments' => $payments->get(['o.public_id as order', 'a.environment', 'p.status', 'p.currency', 'p.amount_minor',
+            'payments' => $payments->get(['o.public_id as order', 'a.environment', 'a.gateway', 'p.status', 'p.currency', 'p.amount_minor',
                 'p.created_at', 'p.period_start_epoch', 'p.period_end_epoch', 'r.refunded_minor'])
                 ->map(fn ($p) => [
-                    'order' => (string) $p->order, 'environment' => (string) $p->environment,
+                    'order' => (string) $p->order, 'environment' => (string) $p->environment, 'gateway' => (string) $p->gateway,
                     'status' => (string) $p->status, 'currency' => (string) $p->currency,
                     'amount' => Money::of((int) $p->amount_minor, (string) $p->currency)->decimal(),
                     'refunded' => Money::of((int) ($p->refunded_minor ?? 0), (string) $p->currency)->decimal(),
@@ -48,9 +48,9 @@ final class MemberPaymentHistory
                     'periodStart' => $p->period_start_epoch === null ? null : Carbon::createFromTimestampUTC((int) $p->period_start_epoch)->toIso8601String(),
                     'periodEnd' => $p->period_end_epoch === null ? null : Carbon::createFromTimestampUTC((int) $p->period_end_epoch)->toIso8601String(),
                 ])->values()->all(),
-            'refunds' => $refunds->get(['o.public_id as order', 'a.environment', 'r.amount_minor', 'r.currency', 'r.confirmed_at'])
+            'refunds' => $refunds->get(['o.public_id as order', 'a.environment', 'a.gateway', 'r.amount_minor', 'r.currency', 'r.confirmed_at'])
                 ->map(fn ($r) => [
-                    'order' => (string) $r->order, 'environment' => (string) $r->environment,
+                    'order' => (string) $r->order, 'environment' => (string) $r->environment, 'gateway' => (string) $r->gateway,
                     'currency' => (string) $r->currency, 'amount' => Money::of((int) $r->amount_minor, (string) $r->currency)->decimal(),
                     'confirmedAt' => Carbon::parse($r->confirmed_at)->toIso8601String(),
                 ])->values()->all(),
