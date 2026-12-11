@@ -95,7 +95,7 @@ function confirmDialog() {
 
         <Panel v-if="tab === 'current'" flush>
             <template #actions><form class="cx-filters" role="search" @submit.prevent><input v-model="liveQuery" type="search" maxlength="80" :aria-label="t('Search returned jobs')" :placeholder="t('Search returned jobs')"><select v-model="liveState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="running">{{ t('Running') }}</option><option value="waiting">{{ t('Waiting') }}</option><option value="delayed">{{ t('Delayed jobs') }}</option></select></form></template>
-            <div v-if="visibleLive.length" class="cx-table-wrap">
+            <div v-if="visibleLive.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Current jobs">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col">State</th><th scope="col" class="is-num">Attempts</th><th scope="col">Since</th></tr></thead>
                     <tbody>
@@ -120,7 +120,7 @@ function confirmDialog() {
                 </form>
                 <button v-if="canRetry && failed?.rows.length" type="button" class="cx-btn is-primary"  :disabled="action.processing" @click="dialog = { kind: 'retry-all' }"><RotateCcw :size="15" /> Retry all</button>
             </template>
-            <div v-if="failed?.rows.length" class="cx-table-wrap">
+            <div v-if="failed?.rows.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Failed jobs">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col">Error</th><th scope="col">Failed</th><th v-if="canRetry" scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>
@@ -159,7 +159,7 @@ function confirmDialog() {
                     </select>
                 </label>
             </template>
-            <div v-if="history?.length" class="cx-table-wrap">
+            <div v-if="history?.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Job history">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col">Result</th><th scope="col" class="is-num">Waited</th><th scope="col" class="is-num">Took</th><th scope="col">Started</th></tr></thead>
                     <tbody>
@@ -178,7 +178,7 @@ function confirmDialog() {
         </Panel>
 
         <Panel v-else-if="tab === 'timings'" title="Timings per job" description="Last 7 days" flush>
-            <div v-if="timings?.length" class="cx-table-wrap">
+            <div v-if="timings?.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Job timings">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col" class="is-num">Runs</th><th scope="col" class="is-num">Errors</th><th scope="col" class="is-num">Average</th><th scope="col" class="is-num">95% within</th><th scope="col" class="is-num">Average wait</th></tr></thead>
                     <tbody>
