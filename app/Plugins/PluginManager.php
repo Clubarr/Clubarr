@@ -53,6 +53,16 @@ final class PluginManager
                 throw new InvalidPlugin([__('An update cannot remove lifecycle protection.')]);
             }
 
+            if ($existing !== null && $this->protectedLifecycle($existing)) {
+                if ($existing->verified && ! $verified) {
+                    throw new InvalidPlugin([__('A verified protected plugin requires a verified update.')]);
+                }
+                if ($existing->state !== Plugin::DISABLED
+                    || DB::table('plugin_webhook_inbox')->where('plugin_id', $existing->id)->where('status', '!=', 'processed')->exists()) {
+                    throw new InvalidPlugin([__('Drain outstanding work and disable the protected plugin before updating it.')]);
+                }
+            }
+
             return $existing === null ? $this->place($package, $source, $verified, $by) : $this->update($existing, $package, $source, $verified);
         } finally {
             if (is_dir($package['dir'])) {

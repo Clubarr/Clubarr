@@ -33,18 +33,20 @@ class PluginWebhookInboxTest extends TestCase
         parent::tearDown();
     }
 
-    private function installWebhook(bool $signed = true, string $handler = ''): Plugin
+    private function installWebhook(bool $signed = true, string $handler = '', string $version = '1.0.0', bool $enable = true): Plugin
     {
         $registration = '$x->lifecycleGuard(fn () => true); $x->webhook("test", function ($request) { if (! hash_equals(hash_hmac("sha256", $request->getContent(), "fixture-secret"), (string) $request->header("X-Test-Signature"))) { return null; } return json_decode($request->getContent(), true)["id"] ?? null; });'.$handler;
         $zip = $this->zip([
-            'plugin.json' => $this->manifest(['sdk' => '2', 'permissions' => ['lifecycle', 'webhooks']]),
+            'plugin.json' => $this->manifest(['sdk' => '2', 'version' => $version, 'permissions' => ['lifecycle', 'webhooks']]),
             'src/HelloPlugin.php' => "<?php namespace {$this->ns}; class HelloPlugin extends \\App\\Plugins\\Sdk\\Plugin { public function register(\\App\\Plugins\\Sdk\\Extensions \$x): void { {$registration} } }",
         ]);
         $keys = sodium_crypto_sign_keypair();
         config(['plugins.trusted_keys' => [base64_encode(sodium_crypto_sign_publickey($keys))]]);
         $signature = $signed ? base64_encode(sodium_crypto_sign_detached(hash_file('sha256', $zip), sodium_crypto_sign_secretkey($keys))) : null;
         $plugin = app(PluginManager::class)->install($zip, 'upload', $signature, true);
-        app(PluginManager::class)->enable($plugin);
+        if ($enable) {
+            app(PluginManager::class)->enable($plugin);
+        }
 
         return $plugin;
     }
@@ -136,5 +138,43 @@ class PluginWebhookInboxTest extends TestCase
         $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
         $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'received', 'attempts' => 0]);
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_protected_update_cannot_replace_enabled_plugin_with_pending_receipts(): void
+    {
+        $plugin = $this->installWebhook();
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+
+        try {
+            $this->installWebhook(version: '1.1.0', enable: false);
+            $this->fail('Expected protected update to be refused.');
+        } catch (InvalidPlugin) {
+            $this->assertSame('1.0.0', $plugin->fresh()->version);
+            $this->assertSame(Plugin::ENABLED, $plugin->fresh()->state);
+            $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'received']);
+        }
+    }
+
+    public function test_drained_disabled_protected_plugin_can_be_updated(): void
+    {
+        $plugin = $this->installWebhook();
+        app(PluginManager::class)->disable($plugin->fresh());
+        $updated = $this->installWebhook(version: '1.1.0', enable: false);
+        $this->assertSame('1.1.0', $updated->fresh()->version);
+        $this->assertSame(Plugin::DISABLED, $updated->fresh()->state);
+    }
+
+    public function test_verified_protected_plugin_cannot_be_replaced_by_unsigned_update(): void
+    {
+        $plugin = $this->installWebhook();
+        app(PluginManager::class)->disable($plugin->fresh());
+
+        try {
+            $this->installWebhook(signed: false, version: '1.1.0', enable: false);
+            $this->fail('Expected unsigned update to be refused.');
+        } catch (InvalidPlugin) {
+            $this->assertTrue($plugin->fresh()->verified);
+            $this->assertSame('1.0.0', $plugin->fresh()->version);
+        }
     }
 }
