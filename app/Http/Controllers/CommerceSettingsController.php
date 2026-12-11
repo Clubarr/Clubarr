@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Commerce\Catalogue\Catalogue;
+use App\Commerce\Checkout\AdminTestPurchase;
 use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
@@ -41,11 +42,33 @@ final class CommerceSettingsController
                 'currencies' => $a->currencies()->orderBy('currency')->pluck('currency'),
             ]),
             'availableGateways' => app(GatewayRegistry::class)->available(),
+            'testPurchaseAvailable' => (bool) config('clubarr.commerce_fake_gateway') && $mode->enabled() && GatewayAccount::query()
+                ->where('gateway', 'fake')->where('environment', 'sandbox')->where('enabled', true)
+                ->whereHas('currencies', fn ($q) => $q->where('currency', $settings->get('commerce_currency'))->where('one_time', true))->exists(),
             'reauthenticated' => RequireRecentAuthentication::fresh($request),
             'saveUrl' => route('filament.admin.studio.commerce.settings.save'),
             'reauthUrl' => route('filament.admin.studio.reauthenticate'),
             'usesTwoFactor' => $request->user()->app_authentication_secret !== null,
         ]);
+    }
+
+    public function testPurchase(Request $request, SiteSettings $settings, CommerceMode $mode, AdminTestPurchase $test): RedirectResponse
+    {
+        abort_unless(config('clubarr.commerce_fake_gateway') && $mode->enabled(), 404);
+        $data = $request->validate(['outcome' => ['required', Rule::in(['succeeded', 'failed', 'canceled'])]]);
+        $account = GatewayAccount::query()->where('gateway', 'fake')->where('environment', 'sandbox')->where('enabled', true)->firstOrFail();
+        $result = $test->simulate($account, (string) $settings->get('commerce_currency'), $data['outcome']);
+        Audit::log('commerce.admin_test_purchase', null, ['status' => $result['status'], 'currency' => $result['currency']]);
+        $label = match ($result['status']) {
+            'succeeded' => __('Succeeded'),
+            'failed' => __('Failed'),
+            default => __('Canceled'),
+        };
+
+        return to_route('filament.admin.studio.commerce.settings')->with('status',
+            __('Isolated test result: :status (:amount :currency). No order or payment was recorded.', [
+                'status' => $label, 'amount' => $result['amount'], 'currency' => $result['currency'],
+            ]));
     }
 
     public function save(Request $request, SiteSettings $settings, CommerceMode $mode, Catalogue $catalogue): RedirectResponse
