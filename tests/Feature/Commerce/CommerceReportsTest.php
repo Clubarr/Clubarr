@@ -105,6 +105,26 @@ class CommerceReportsTest extends TestCase
         $this->assertSame([['name' => 'Ten', 'uses' => 2, 'discount' => 2_000, 'revenue' => 18_000]], app(CommerceReports::class)->summary(now()->subDays(30), now())['currencies']['DKK']['promotions']);
     }
 
+    public function test_recorded_sandbox_ledger_is_separate_from_existing_order_totals(): void
+    {
+        $order = $this->order(10000);
+        DB::table('commerce_payments')->insert([
+            'order_id' => $order->id, 'gateway_account_id' => $this->account->id,
+            'provider_payment_ref' => 'fake_report_capture', 'status' => 'succeeded',
+            'amount_minor' => 10000, 'currency' => 'DKK', 'raw_status' => 'succeeded',
+            'last_fetched_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+        $this->actingAs($admin)->get('/admin/commerce/reports')->assertOk()
+            ->assertInertia(fn ($p) => $p->where('report.currencies.DKK.gross', 10000)
+                ->where('report.currencies.DKK.refunds', null)
+                ->where('ledger.scope', 'fake_sandbox_recorded_only')->where('ledger.complete', false)
+                ->where('ledger.currencies.DKK.captured', 10000)->where('ledger.currencies.DKK.net', null));
+        $csv = $this->get('/admin/commerce/reports/export?currency=DKK')->assertOk()->streamedContent();
+        $this->assertStringContainsString('sandbox_recorded_captured,100.00,DKK', $csv);
+        $this->assertStringContainsString('sandbox_ledger_complete,false,', $csv);
+    }
+
     public function test_page_needs_commerce_reports_and_csv_needs_commerce_export(): void
     {
         $this->order(10_000);
