@@ -8,7 +8,7 @@ import Panel from '../components/admin/Panel.vue';
 import Notice from '../components/admin/Notice.vue';
 import ReauthDialog from '../components/admin/ReauthDialog.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, items: Array, runs: Array, canResolve: Boolean, usesTwoFactor: Boolean });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, items: Array, runs: Array, disputes: Array, canResolve: Boolean, usesTwoFactor: Boolean });
 const page = usePage();
 const open = ref(null);
 const form = useForm({ status: 'resolved', note: '' });
@@ -42,7 +42,7 @@ const date = iso => (iso ? new Date(iso).toLocaleString() : '');
                             <td>{{ item.localStatus }}</td>
                             <td>{{ item.details?.provider_status }}<span v-if="item.details?.provider_amount_minor !== undefined" class="cx-hint"> · {{ (item.details.provider_amount_minor / 100).toFixed(2) }} {{ item.details.provider_currency }}</span></td>
                             <td class="cx-hint">{{ date(item.createdAt) }}</td>
-                            <td><button v-if="canResolve" type="button" class="cx-btn" @click="open = item.id; form.reset()">{{ t('Close case') }}</button></td>
+                            <td><button v-if="canResolve && item.resolvable" type="button" class="cx-btn" @click="open = item.id; form.reset()">{{ t('Close case') }}</button></td>
                         </tr>
                     </tbody>
                 </table>
@@ -55,10 +55,24 @@ const date = iso => (iso ? new Date(iso).toLocaleString() : '');
                 <div class="rq-actions"><button type="button" class="cx-btn" @click="open = null">{{ t('Cancel') }}</button><button class="cx-btn is-primary" :disabled="form.processing || !form.note">{{ t('Close case') }}</button></div>
             </form>
         </Panel>
+        <Panel :title="t('Payment disputes')">
+            <p class="cx-hint">{{ t('Sandbox disputes only. The latest 200 observations are shown. Provider actions are not available here yet.') }}</p>
+            <p v-if="!disputes?.length" class="cx-hint" role="status">{{ t('No disputes recorded.') }}</p>
+            <div v-else class="cx-table-wrap" tabindex="0" role="region" :aria-label="t('Payment disputes')">
+                <table class="cx-table">
+                    <thead><tr><th scope="col">{{ t('Reference') }}</th><th scope="col">{{ t('Gateway') }}</th><th scope="col">{{ t('Status') }}</th><th scope="col">{{ t('Payment match') }}</th><th scope="col">{{ t('Amount') }}</th><th scope="col">{{ t('Response deadline') }}</th></tr></thead>
+                    <tbody><tr v-for="dispute in disputes" :key="dispute.id">
+                        <td><code>{{ dispute.reference }}</code></td><td>{{ dispute.gateway }}</td>
+                        <td>{{ t(dispute.status) }}</td><td>{{ t(dispute.matchState) }}</td>
+                        <td>{{ dispute.amount }} {{ dispute.currency }}</td><td>{{ dispute.responseDueAt ? date(dispute.responseDueAt) : '—' }}</td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </Panel>
         <Panel :title="t('Recent checks')">
             <div class="cx-table-wrap"><table class="cx-table">
                 <thead><tr><th>{{ t('Scope') }}</th><th>{{ t('Checked') }}</th><th>{{ t('Differences') }}</th><th>{{ t('Errors') }}</th><th>{{ t('Finished') }}</th></tr></thead>
-                <tbody><tr v-for="run in runs" :key="run.id"><td>{{ run.scope === 'pending' ? t('Waiting payments') : run.scope === 'subscription' ? t('Subscriptions') : run.scope === 'consistency' ? t('Receipts and promotions') : t('Paid, last 35 days') }}</td><td>{{ run.counts?.checked ?? 0 }}</td><td>{{ run.counts?.mismatch ?? 0 }}</td><td>{{ run.counts?.errors ?? 0 }}</td><td class="cx-hint">{{ date(run.finishedAt) }}</td></tr></tbody>
+                <tbody><tr v-for="run in runs" :key="run.id"><td>{{ run.scope === 'pending' ? t('Waiting payments') : run.scope === 'subscription' ? t('Subscriptions') : run.scope === 'consistency' ? t('Receipts and promotions') : run.scope === 'disputes' ? t('Payment disputes') : t('Paid, last 35 days') }}</td><td>{{ run.counts?.checked ?? 0 }}</td><td>{{ run.counts?.mismatch ?? 0 }}</td><td>{{ run.counts?.errors ?? 0 }}</td><td class="cx-hint">{{ date(run.finishedAt) }}</td></tr></tbody>
             </table></div>
         </Panel>
         <ReauthDialog :open="asking" url="/admin/reauthenticate" :two-factor="usesTwoFactor" @confirmed="asking = false; submit()" @close="asking = false" />
