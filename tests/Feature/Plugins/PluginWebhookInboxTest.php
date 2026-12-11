@@ -234,4 +234,44 @@ class PluginWebhookInboxTest extends TestCase
         $this->assertDatabaseHas('plugin_effect_outbox', ['status' => 'review']);
         $this->assertDatabaseCount('users', 1);
     }
+
+    public function test_stale_verifier_cannot_accept_events_for_a_different_package_checksum(): void
+    {
+        $plugin = $this->installWebhook();
+        $plugin->forceFill(['checksum' => str_repeat('b', 64)])->save();
+        $this->deliver('{"id":"evt_1"}')->assertStatus(503);
+        $this->assertDatabaseCount('plugin_webhook_inbox', 0);
+    }
+
+    public function test_protected_configuration_cannot_change_while_enabled(): void
+    {
+        $plugin = $this->installWebhook();
+
+        try {
+            app(PluginManager::class)->configure($plugin->fresh(), []);
+            $this->fail('Expected protected configuration to require a drained disabled plugin.');
+        } catch (InvalidPlugin) {
+            $this->assertSame(Plugin::ENABLED, $plugin->fresh()->state);
+        }
+        app(PluginManager::class)->disable($plugin->fresh());
+        app(PluginManager::class)->configure($plugin->fresh(), []);
+        $this->assertSame(Plugin::DISABLED, $plugin->fresh()->state);
+    }
+
+    public function test_concurrent_lifecycle_operation_fails_without_modifying_plugin(): void
+    {
+        $plugin = $this->installWebhook();
+        $file = fopen(Plugins::path().'/.lifecycle.lock', 'c+');
+        $this->assertNotFalse($file);
+        $this->assertTrue(flock($file, LOCK_EX | LOCK_NB));
+        try {
+            app(PluginManager::class)->disable($plugin->fresh());
+            $this->fail('Expected conflicting lifecycle operation to be refused.');
+        } catch (InvalidPlugin) {
+            $this->assertSame(Plugin::ENABLED, $plugin->fresh()->state);
+        } finally {
+            flock($file, LOCK_UN);
+            fclose($file);
+        }
+    }
 }

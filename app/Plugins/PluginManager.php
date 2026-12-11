@@ -33,37 +33,39 @@ final class PluginManager
         $package = Package::extract($zip);
         $manifest = $package['manifest'];
         try {
-            if (($expectedId !== null && $manifest->id() !== $expectedId) || ($expectedVersion !== null && $manifest->version() !== $expectedVersion)) {
-                throw new InvalidPlugin([$source === 'bundled'
-                    ? __('The bundled plugin or version has changed. Refresh the marketplace and try again. Nothing was installed.')
-                    : __('The package is a different plugin or version than the registry said. Nothing was installed.')]);
-            }
-            $verified = $source === 'bundled' || Trust::verify($package['checksum'], $signature);
-            if (! $verified && ! $trusted) {
-                throw new InvalidPlugin([__('This plugin is not verified. Confirm that you trust its author to install it.')]);
-            }
-            $this->checkInstallable($manifest);
-            $existing = Plugin::query()->find($manifest->id());
-            if ($existing !== null && Semver::compare($manifest->version(), $existing->version) < 0) {
-                throw new InvalidPlugin([__('Version :new is older than the installed :old.', ['new' => $manifest->version(), 'old' => $existing->version])]);
-            }
-
-            if ($existing !== null && $this->protectedLifecycle($existing)
-                && ! in_array('lifecycle', $manifest->permissions(), true)) {
-                throw new InvalidPlugin([__('An update cannot remove lifecycle protection.')]);
-            }
-
-            if ($existing !== null && $this->protectedLifecycle($existing)) {
-                if ($existing->verified && ! $verified) {
-                    throw new InvalidPlugin([__('A verified protected plugin requires a verified update.')]);
+            return $this->withLifecycleLock(function () use ($package, $manifest, $source, $signature, $trusted, $by, $expectedId, $expectedVersion): Plugin {
+                if (($expectedId !== null && $manifest->id() !== $expectedId) || ($expectedVersion !== null && $manifest->version() !== $expectedVersion)) {
+                    throw new InvalidPlugin([$source === 'bundled'
+                        ? __('The bundled plugin or version has changed. Refresh the marketplace and try again. Nothing was installed.')
+                        : __('The package is a different plugin or version than the registry said. Nothing was installed.')]);
                 }
-                if ($existing->state !== Plugin::DISABLED
-                    || $this->hasOutstandingPluginWork($existing)) {
-                    throw new InvalidPlugin([__('Drain outstanding work and disable the protected plugin before updating it.')]);
+                $verified = $source === 'bundled' || Trust::verify($package['checksum'], $signature);
+                if (! $verified && ! $trusted) {
+                    throw new InvalidPlugin([__('This plugin is not verified. Confirm that you trust its author to install it.')]);
                 }
-            }
+                $this->checkInstallable($manifest);
+                $existing = Plugin::query()->find($manifest->id());
+                if ($existing !== null && Semver::compare($manifest->version(), $existing->version) < 0) {
+                    throw new InvalidPlugin([__('Version :new is older than the installed :old.', ['new' => $manifest->version(), 'old' => $existing->version])]);
+                }
 
-            return $existing === null ? $this->place($package, $source, $verified, $by) : $this->update($existing, $package, $source, $verified);
+                if ($existing !== null && $this->protectedLifecycle($existing)
+                    && ! in_array('lifecycle', $manifest->permissions(), true)) {
+                    throw new InvalidPlugin([__('An update cannot remove lifecycle protection.')]);
+                }
+
+                if ($existing !== null && $this->protectedLifecycle($existing)) {
+                    if ($existing->verified && ! $verified) {
+                        throw new InvalidPlugin([__('A verified protected plugin requires a verified update.')]);
+                    }
+                    if ($existing->state !== Plugin::DISABLED
+                        || $this->hasOutstandingPluginWork($existing)) {
+                        throw new InvalidPlugin([__('Drain outstanding work and disable the protected plugin before updating it.')]);
+                    }
+                }
+
+                return $existing === null ? $this->place($package, $source, $verified, $by) : $this->update($existing, $package, $source, $verified);
+            });
         } finally {
             if (is_dir($package['dir'])) {
                 File::deleteDirectory($package['dir']);
@@ -104,6 +106,14 @@ final class PluginManager
 
     public function enable(Plugin $plugin): void
     {
+        $this->withLifecycleLock(function () use ($plugin): void {
+            $plugin->refresh();
+            $this->enableUnlocked($plugin);
+        });
+    }
+
+    private function enableUnlocked(Plugin $plugin): void
+    {
         if (! is_file(Plugins::dir($plugin->id).'/plugin.json')) {
             throw new InvalidPlugin([__('The plugin files are missing. Restore or reinstall the plugin before enabling it.')]);
         }
@@ -128,6 +138,14 @@ final class PluginManager
 
     public function disable(Plugin $plugin): void
     {
+        $this->withLifecycleLock(function () use ($plugin): void {
+            $plugin->refresh();
+            $this->disableUnlocked($plugin);
+        });
+    }
+
+    private function disableUnlocked(Plugin $plugin): void
+    {
         $dependents = Plugin::query()->where('state', Plugin::ENABLED)->get()->filter(fn (Plugin $p) => array_key_exists($plugin->id, (array) ($p->manifest['requires'] ?? [])));
         if ($dependents->isNotEmpty()) {
             throw new InvalidPlugin([__('Disable :list first; they need this plugin.', ['list' => $dependents->pluck('id')->implode(', ')])]);
@@ -147,16 +165,27 @@ final class PluginManager
     /** Removes a disabled plugin; its own tables only when $removeData. */
     public function uninstall(Plugin $plugin, bool $removeData = false): void
     {
+        $this->withLifecycleLock(function () use ($plugin, $removeData): void {
+            $plugin->refresh();
+            $this->uninstallUnlocked($plugin, $removeData);
+        });
+    }
+
+    private function uninstallUnlocked(Plugin $plugin, bool $removeData = false): void
+    {
         // Checked before anything changes, so a refused uninstall leaves the plugin as it was.
         $dependents = Plugin::query()->get()->filter(fn (Plugin $p) => $p->id !== $plugin->id && array_key_exists($plugin->id, (array) ($p->manifest['requires'] ?? [])));
         if ($dependents->isNotEmpty()) {
             throw new InvalidPlugin([__('Remove :list first; they need this plugin.', ['list' => $dependents->pluck('id')->implode(', ')])]);
         }
+        if ($this->protectedLifecycle($plugin) && $this->hasOutstandingPluginWork($plugin)) {
+            throw new InvalidPlugin([__('The plugin has outstanding work or could not verify a safe shutdown.')]);
+        }
         if ($this->protectedLifecycle($plugin) && $removeData) {
             throw new InvalidPlugin([__('Protected plugin data must be retained.')]);
         }
         if ($plugin->state === Plugin::ENABLED) {
-            $this->disable($plugin);
+            $this->disableUnlocked($plugin);
         } elseif ($this->protectedLifecycle($plugin) && $plugin->state !== Plugin::DISABLED) {
             throw new InvalidPlugin([__('Restore and enable the protected plugin before removing it.')]);
         }
@@ -184,7 +213,14 @@ final class PluginManager
 
     private function assertCanStop(Plugin $plugin): void
     {
-        if (! $this->protectedLifecycle($plugin) || $plugin->state === Plugin::DISABLED) {
+        if (! $this->protectedLifecycle($plugin)) {
+            return;
+        }
+        if ($plugin->state === Plugin::DISABLED) {
+            if ($this->hasOutstandingPluginWork($plugin)) {
+                throw new InvalidPlugin([__('The plugin has outstanding work or could not verify a safe shutdown.')]);
+            }
+
             return;
         }
         if ($plugin->state !== Plugin::ENABLED || Plugins::safeMode()) {
@@ -206,6 +242,18 @@ final class PluginManager
     /** @param array<string, mixed> $values */
     public function configure(Plugin $plugin, array $values): void
     {
+        $this->withLifecycleLock(function () use ($plugin, $values): void {
+            $plugin->refresh();
+            $this->configureUnlocked($plugin, $values);
+        });
+    }
+
+    /** @param array<string, mixed> $values */
+    private function configureUnlocked(Plugin $plugin, array $values): void
+    {
+        if ($this->protectedLifecycle($plugin) && ($plugin->state !== Plugin::DISABLED || $this->hasOutstandingPluginWork($plugin))) {
+            throw new InvalidPlugin([__('Drain outstanding work and disable the protected plugin before configuring it.')]);
+        }
         $fields = (array) ($plugin->manifest['config'] ?? []);
         $clean = [];
         foreach ($fields as $field) {
@@ -242,6 +290,33 @@ final class PluginManager
             // Never let recording an error become another error.
         }
         report($error instanceof Throwable ? $error : new \RuntimeException($message));
+    }
+
+    /**
+     * Serialize filesystem and migration lifecycle mutations on the shared plugin volume.
+     *
+     * @template T
+     *
+     * @param  \Closure(): T  $callback
+     * @return T
+     */
+    private function withLifecycleLock(\Closure $callback): mixed
+    {
+        File::ensureDirectoryExists(Plugins::path(), 0750);
+        $lock = @fopen(Plugins::path().'/.lifecycle.lock', 'c+');
+        if ($lock === false) {
+            throw new InvalidPlugin([__('The plugin lifecycle lock is unavailable.')]);
+        }
+        try {
+            if (! flock($lock, LOCK_EX | LOCK_NB)) {
+                throw new InvalidPlugin([__('Another plugin lifecycle operation is in progress.')]);
+            }
+
+            return $callback();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
     }
 
     private function checkInstallable(Manifest $manifest): void

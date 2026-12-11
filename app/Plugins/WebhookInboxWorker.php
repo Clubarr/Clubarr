@@ -43,7 +43,7 @@ final class WebhookInboxWorker
             }
             $registration = app(Extensions::class)->webhookHandlerFor($pluginId, (string) $receipt->endpoint);
             if ($plugin === null || ! $plugin->verified || $plugin->state !== Plugin::ENABLED || $plugin->type !== 'extension'
-                || $registration === null || $registration['version'] !== $plugin->version || $registration['checksum'] !== $plugin->checksum) {
+                || $registration === null || ! hash_equals($registration['fingerprint'], $plugin->runtimeFingerprint())) {
                 DB::table('plugin_webhook_inbox')->where('id', $id)->update(['next_attempt_at' => now()->addMinutes(5)]);
 
                 return;

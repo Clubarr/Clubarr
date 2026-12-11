@@ -19,13 +19,13 @@ final class Extensions
     /** @var array<string, array{plugin: string, title: string, permission: ?string, content: Closure}> */
     private array $pages = [];
 
-    /** @var array<string, array{plugin: string, verify: Closure}> */
+    /** @var array<string, array{plugin: string, verify: Closure, fingerprint: string}> */
     private array $webhooks = [];
 
-    /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string}> */
+    /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}> */
     private array $webhookHandlers = [];
 
-    /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string}> */
+    /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}> */
     private array $effectHandlers = [];
 
     /** @var array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
@@ -173,10 +173,11 @@ final class Extensions
         if (! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key) || isset($this->webhooks[$this->key($key)])) {
             throw new RuntimeException('Invalid or duplicate plugin webhook.');
         }
-        $this->webhooks[$this->key($key)] = ['plugin' => $this->plugin(), 'verify' => $verify];
+        $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
+        $this->webhooks[$this->key($key)] = ['plugin' => $this->plugin(), 'verify' => $verify, 'fingerprint' => $context->record->runtimeFingerprint()];
     }
 
-    /** @return array{plugin: string, verify: Closure}|null */
+    /** @return array{plugin: string, verify: Closure, fingerprint: string}|null */
     public function webhookFor(string $plugin, string $key): ?array
     {
         return $this->webhooks[$plugin.':'.$key] ?? null;
@@ -192,10 +193,10 @@ final class Extensions
             throw new RuntimeException('Invalid or duplicate plugin webhook handler.');
         }
         $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
-        $this->webhookHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'version' => $context->version(), 'checksum' => $context->record->checksum];
+        $this->webhookHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'version' => $context->version(), 'checksum' => $context->record->checksum, 'fingerprint' => $context->record->runtimeFingerprint()];
     }
 
-    /** @return array{plugin: string, handler: Closure, version: string, checksum: ?string}|null */
+    /** @return array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}|null */
     public function webhookHandlerFor(string $plugin, string $key): ?array
     {
         return $this->webhookHandlers[$plugin.':'.$key] ?? null;
@@ -211,10 +212,10 @@ final class Extensions
             throw new RuntimeException('Invalid or duplicate effect handler.');
         }
         $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
-        $this->effectHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'version' => $context->version(), 'checksum' => $context->record->checksum];
+        $this->effectHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'version' => $context->version(), 'checksum' => $context->record->checksum, 'fingerprint' => $context->record->runtimeFingerprint()];
     }
 
-    /** @return array{plugin: string, handler: Closure, version: string, checksum: ?string}|null */
+    /** @return array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}|null */
     public function effectHandlerFor(string $plugin, string $kind): ?array
     {
         return $this->effectHandlers[$plugin.':'.$kind] ?? null;

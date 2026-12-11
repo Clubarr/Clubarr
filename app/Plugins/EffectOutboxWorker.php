@@ -33,7 +33,7 @@ final class EffectOutboxWorker
             $claimed = DB::transaction(function () use ($id, $pluginId, $registration): bool {
                 $plugin = Plugin::query()->lockForUpdate()->find($pluginId);
                 if (Plugins::safeMode() || $plugin === null || ! $plugin->verified || $plugin->state !== Plugin::ENABLED
-                    || $plugin->type !== 'extension' || $plugin->version !== $registration['version'] || $plugin->checksum !== $registration['checksum']) {
+                    || $plugin->type !== 'extension' || ! hash_equals($registration['fingerprint'], $plugin->runtimeFingerprint())) {
                     return false;
                 }
 
