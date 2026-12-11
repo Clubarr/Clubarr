@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -358,7 +359,10 @@ class Backups
                 $problems[] = __('Clubarr tables are missing: :tables.', ['tables' => implode(', ', $missing)]);
             }
             $ran = in_array('migrations', $tables, true) ? $pdo->query('SELECT migration FROM migrations ORDER BY migration')->fetchAll(PDO::FETCH_COLUMN) : [];
-            $known = array_map(fn ($f) => basename($f, '.php'), glob(database_path('migrations').'/*.php') ?: []);
+            // Use the same registered migration paths as Laravel's migrate command.
+            // Module migrations retain their original identities when moved out of core.
+            $migrator = app(Migrator::class);
+            $known = array_keys($migrator->getMigrationFiles([database_path('migrations'), ...$migrator->paths()]));
             $unknown = array_diff($ran, $known);
             if ($unknown !== []) {
                 $problems[] = __('This backup is from a newer Clubarr. Update Clubarr first.');
