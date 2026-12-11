@@ -4,6 +4,7 @@ namespace App\Commerce\Orders;
 
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
+use App\Commerce\Checkout\HostedSandboxPolicy;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayCurrencies;
 use App\Commerce\Gateways\GatewayRegistry;
@@ -43,6 +44,12 @@ final class CheckoutOrders
         return $this->createOrder($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip, $promotionCode, false);
     }
 
+    /** @param array<string, string> $accepted */
+    public function createHostedSandbox(User $buyer, string $priceId, string $accountId, array $accepted, string $requestKey, ?string $ip = null, ?string $promotionCode = null): Order
+    {
+        return $this->createOrder($buyer, $priceId, 1, $accountId, $accepted, $requestKey, $ip, $promotionCode, false, true);
+    }
+
     /**
      * Internal R6 claim path, only used in ZeroTotalFulfilment's atomic transaction.
      *
@@ -58,7 +65,7 @@ final class CheckoutOrders
     }
 
     /** @param array<string, string> $accepted */
-    private function createOrder(User $buyer, string $priceId, int $quantity, ?string $accountId, array $accepted, string $requestKey, ?string $ip, ?string $promotionCode, bool $zeroTotal): Order
+    private function createOrder(User $buyer, string $priceId, int $quantity, ?string $accountId, array $accepted, string $requestKey, ?string $ip, ?string $promotionCode, bool $zeroTotal, bool $hostedSandbox = false): Order
     {
         if ($quantity < 1 || $quantity > 1000 || $requestKey === '' || strlen($requestKey) > 190) {
             throw new InvalidArgumentException('Invalid quantity or request key.');
@@ -69,7 +76,7 @@ final class CheckoutOrders
             throw new InvalidArgumentException(Promotions::REFUSAL);
         }
 
-        return DB::transaction(function () use ($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip, $promotionCode, $zeroTotal): Order {
+        return DB::transaction(function () use ($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip, $promotionCode, $zeroTotal, $hostedSandbox): Order {
             // Serialize purchase creation with tax settings, and re-read actual settings, not a stale cache.
             $enabled = DB::table('settings')->where('key', 'commerce_enabled')->lockForUpdate()->value('value');
             $open = DB::table('settings')->where('key', 'commerce_storefront_open')->lockForUpdate()->value('value');
@@ -82,7 +89,7 @@ final class CheckoutOrders
                 throw new InvalidArgumentException($reason);
             }
             $account = $zeroTotal ? null : GatewayAccount::query()->where('public_id', $accountId)->lockForUpdate()->first();
-            if (! $zeroTotal && ($account === null || ! $account->enabled || $account->gateway !== 'fake' || $account->environment !== 'sandbox'
+            if (! $zeroTotal && ($account === null || ! $account->enabled || ($hostedSandbox ? ! HostedSandboxPolicy::accountAllowed($account) || ! HostedSandboxPolicy::memberAllowed($member) : $account->gateway !== 'fake') || $account->environment !== 'sandbox'
                 || ! in_array($account->gateway, $this->gateways->available(), true))) {
                 throw new InvalidArgumentException('No supported sandbox gateway is available.');
             }
@@ -110,6 +117,7 @@ final class CheckoutOrders
             if (! $product->active || $product->archived_at !== null || $product->visible === 'hidden'
                 || ! in_array($product->kind, ['access', 'credits'], true)
                 || ($product->kind !== 'credits' && $quantity !== 1)
+                || ($hostedSandbox && ($product->kind !== 'access' || $price->interval !== null || $price->trial_days > 0))
                 || ($zeroTotal && ($product->kind !== 'access' || $price->interval !== null || $price->trial_days > 0))) {
                 throw new InvalidArgumentException('Product is not available in this checkout.');
             }
@@ -127,6 +135,9 @@ final class CheckoutOrders
             $promotion = $promotionCode === null ? null : $promotions->evaluate($promotionCode, $price, $quantity, $member, lock: true, zeroTotal: $zeroTotal);
             $quote = PriceQuote::calculate($price, $quantity, $promotion === null ? Money::of(0, $price->currency) : $promotion->discount, $profile->country, now()->toDateString(), $this->taxRates);
             $snapshot = $price->snapshot();
+            if ($hostedSandbox && $account !== null) {
+                $snapshot['hosted_sandbox'] = ['account' => $account->public_id, 'merchant' => $account->merchant_ref];
+            }
             if ($promotion !== null) {
                 $snapshot['promotion'] = $promotion->snapshot;
             }
