@@ -14,6 +14,7 @@ use App\Plugins\Semver;
 use App\Services\Audit;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -384,7 +385,7 @@ class PluginEngineTest extends TestCase
         $plugin = $this->manager()->install($this->helloPackage(extra: '$x->lifecycleGuard(fn () => ! \\Illuminate\\Support\\Facades\\DB::table("hello_greetings")->exists());',
             override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'lifecycle']]), 'upload', null, true);
         $this->manager()->enable($plugin);
-        \Illuminate\Support\Facades\DB::table('hello_greetings')->insert(['id' => 1]);
+        DB::table('hello_greetings')->insert(['id' => 1]);
 
         foreach (['disable', 'uninstall'] as $action) {
             try {
@@ -397,7 +398,7 @@ class PluginEngineTest extends TestCase
             $this->assertFileExists(Plugins::dir($plugin->id).'/plugin.json');
         }
 
-        \Illuminate\Support\Facades\DB::table('hello_greetings')->delete();
+        DB::table('hello_greetings')->delete();
         $this->manager()->disable($plugin->fresh());
         $this->assertSame('disabled', $plugin->fresh()->state);
         $this->manager()->enable($plugin->fresh());
