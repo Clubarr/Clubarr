@@ -7,6 +7,7 @@ use App\Commerce\Catalogue\Product;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayCurrencies;
 use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Membership\AccessDeliveryEligibility;
 use App\Commerce\Promotions\PromotionCode;
 use App\Commerce\Promotions\Promotions;
 use App\Commerce\Support\Money;
@@ -111,6 +112,9 @@ final class CheckoutOrders
                 || ($product->kind !== 'credits' && $quantity !== 1)
                 || ($zeroTotal && ($product->kind !== 'access' || $price->interval !== null || $price->trial_days > 0))) {
                 throw new InvalidArgumentException('Product is not available in this checkout.');
+            }
+            if (($reason = AccessDeliveryEligibility::purchaseBlockReason($member, $product->kind)) !== null) {
+                throw new InvalidArgumentException($reason);
             }
             $price->setRelation('product', $product);
             $this->checkEligibility($member, $product, $quantity);
