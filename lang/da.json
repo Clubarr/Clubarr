@@ -3136,5 +3136,7 @@
     "Hosted sandbox checkout is not available for this account or member.": "Sandboxbetaling er ikke tilgængelig for denne konto eller dette medlem.",
     "Sandbox payment gateway": "Sandboxbetalingsudbyder",
     "Only the configured test member can use hosted sandbox checkout. No real money is charged.": "Kun det konfigurerede testmedlem kan bruge sandboxbetaling. Der trækkes ingen rigtige penge.",
-    "FakeGateway": "FakeGateway"
+    "FakeGateway": "FakeGateway",
+    "This purchase needs a payment review before access can be set up.": "Dette køb kræver en gennemgang af betalingen, før adgangen kan oprettes.",
+    "This gift is not available right now": "Denne gave er ikke tilgængelig lige nu"
 }
