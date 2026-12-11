@@ -109,4 +109,28 @@ class ReconciliationTest extends TestCase
             ->post("/admin/commerce/reconciliation/{$item->id}/resolve", ['status' => 'resolved', 'note' => 'Refunded in the dashboard'])->assertSessionHasNoErrors();
         $this->assertSame(['resolved', $this->admin->id], [$item->fresh()->review_status, $item->fresh()->resolved_by]);
     }
+
+    public function test_late_capture_without_webhook_is_recovered_once_and_cannot_be_dismissed(): void
+    {
+        $order = $this->order('expired', now()->subMinutes(20));
+        FakeGateway::complete($order->checkout_ref, 'succeeded');
+        $this->artisan('clubarr:commerce-reconcile')->assertSuccessful();
+
+        $this->assertSame('expired', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'amount_minor' => 12500]);
+        $this->assertDatabaseCount('member_entitlements', 0);
+        $item = ReconciliationItem::query()->where('kind', 'late_capture')->sole();
+        $this->assertSame('open', $item->review_status);
+
+        $this->travel(1)->days();
+        $this->artisan('clubarr:commerce-reconcile')->assertSuccessful();
+        $this->assertSame(1, ReconciliationItem::query()->where('kind', 'late_capture')->count());
+        $this->assertDatabaseCount('commerce_payments', 1);
+
+        $this->actingAs($this->admin)->get('/admin/commerce/reconciliation')->assertOk()
+            ->assertInertia(fn ($p) => $p->where('items.0.kind', 'late_capture')->where('items.0.resolvable', false));
+        $this->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
+            ->post("/admin/commerce/reconciliation/{$item->id}/resolve", ['status' => 'ignored', 'note' => 'Ignore'])->assertForbidden();
+        $this->assertSame('open', $item->fresh()->review_status);
+    }
 }
