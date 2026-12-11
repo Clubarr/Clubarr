@@ -50,13 +50,55 @@ final class StartCheckout
     {
         $account = $this->account($currency) ?? throw new InvalidArgumentException('Payments are not available right now.');
 
-        $order = DB::transaction(function () use ($buyer, $priceId, $quantity, $accepted, $requestKey, $ip, $account, $promotionCode): Order {
+        $order = $this->reserve($buyer, $priceId, $quantity, $accepted, $requestKey, $ip, $account, $promotionCode);
+
+        if ($order->checkout_ref === null) {
+            $start = $this->createAtGateway($order);
+            Order::query()->whereKey($order->id)->whereNull('checkout_ref')->update(['checkout_ref' => $start->providerRef]);
+            $order->refresh();
+        }
+
+        return $order;
+    }
+
+    /** @param array<string, string> $accepted */
+    public function startHostedSandbox(User $buyer, string $priceId, string $accountId, array $accepted, string $requestKey, ?string $ip, ?string $promotionCode = null): CheckoutStart
+    {
+        $account = GatewayAccount::query()->where('public_id', $accountId)->first();
+        if ($account === null || ! HostedSandboxPolicy::accountAllowed($account) || ! HostedSandboxPolicy::memberAllowed($buyer)) {
+            throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
+        }
+        HostedSandboxPolicy::assertMerchant($account, (string) $account->merchant_ref);
+        $order = $this->reserve($buyer, $priceId, 1, $accepted, $requestKey, $ip, $account, $promotionCode, true);
+        HostedSandboxPolicy::assertOrder($order);
+        try {
+            $start = $this->createAtGateway($order);
+        } catch (\Throwable) {
+            throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
+        }
+        HostedSandboxPolicy::assertRedirect($start->redirectUrl, $start->providerRef);
+        Order::query()->whereKey($order->id)->whereNull('checkout_ref')->whereIn('status', ['pending', 'requires_action'])
+            ->update(['checkout_ref' => $start->providerRef]);
+        $order->refresh();
+        if ($order->checkout_ref !== $start->providerRef || ! in_array($order->status, ['pending', 'requires_action'], true)) {
+            throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
+        }
+
+        return $start;
+    }
+
+    /** @param array<string, string> $accepted */
+    private function reserve(User $buyer, string $priceId, int $quantity, array $accepted, string $requestKey, ?string $ip, GatewayAccount $account, ?string $promotionCode, bool $hostedSandbox = false): Order
+    {
+        return DB::transaction(function () use ($buyer, $priceId, $quantity, $accepted, $requestKey, $ip, $account, $promotionCode, $hostedSandbox): Order {
             $member = User::query()->lockForUpdate()->findOrFail($buyer->id);
             $retry = Order::query()->where('idempotency_key', hash('sha256', $member->id.':'.$requestKey))->exists();
             if (! $retry) {
                 $this->abuse->assertPendingCapacity($member);
             }
-            $order = $this->orders->create($member, $priceId, $quantity, $account->public_id, $accepted, $requestKey, $ip, $promotionCode);
+            $order = $hostedSandbox
+                ? $this->orders->createHostedSandbox($member, $priceId, $account->public_id, $accepted, $requestKey, $ip, $promotionCode)
+                : $this->orders->create($member, $priceId, $quantity, $account->public_id, $accepted, $requestKey, $ip, $promotionCode);
             if (! $retry) {
                 foreach ($order->items as $item) {
                     if (! $this->capacity->reserve($item, $order->expires_at->copy()->addMinutes(self::RESERVATION_MARGIN_MINUTES))) {
@@ -67,14 +109,6 @@ final class StartCheckout
 
             return $order;
         }, 3);
-
-        if ($order->checkout_ref === null) {
-            $start = $this->createAtGateway($order);
-            Order::query()->whereKey($order->id)->whereNull('checkout_ref')->update(['checkout_ref' => $start->providerRef]);
-            $order->refresh();
-        }
-
-        return $order;
     }
 
     private function createAtGateway(Order $order): CheckoutStart
