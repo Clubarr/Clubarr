@@ -40,7 +40,7 @@ final class AdminSetupProgress
                 'commerce-documents' => SellerProfile::current() !== null ? 'configured' : 'missing',
                 'commerce-products' => $validCurrency && Product::query()->where('active', true)->whereNull('archived_at')
                     ->whereIn('visible', ['public', 'members'])->whereHas('prices', fn ($query) => $query
-                        ->where('active', true)->where('currency', $currency)->where('amount_minor', '>', 0))->exists()
+                    ->where('active', true)->where('currency', $currency)->where('amount_minor', '>', 0))->exists()
                     ? 'configured' : 'missing',
                 default => 'review',
             };
