@@ -16,6 +16,8 @@ use App\Models\SitePage;
 use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Stripe\ApiRequestor;
 use Tests\TestCase;
@@ -162,5 +164,79 @@ class HostedSandboxCheckoutTest extends TestCase
         } finally {
             ApiRequestor::setHttpClient(null);
         }
+    }
+
+    public function test_pinned_paypal_sandbox_checkout_extends_access_only_after_verified_capture(): void
+    {
+        $this->prepareMember();
+        $end = $this->member->fresh()->access_expires_at;
+        $account = GatewayAccount::query()->create(['gateway' => 'paypal', 'environment' => 'sandbox', 'label' => 'PayPal test', 'enabled' => true,
+            'merchant_ref' => 'MERCHANT1', 'last_test_ok' => true, 'credentials' => ['client_id' => 'sandbox-client', 'client_secret' => 'sandbox-secret']]);
+        $account->currencies()->create(['currency' => 'DKK', 'exponent' => 2, 'min_amount_minor' => 1, 'one_time' => true]);
+        config(['clubarr.commerce_provider_sandbox_checkout' => true, 'clubarr.commerce_sandbox_test_member_email' => $this->member->email,
+            'clubarr.commerce_paypal_merchant_probe' => true]);
+        $this->get("/store/checkout/{$this->price->public_id}")->assertInertia(fn ($p) => $p->where('hostedSandboxAccounts', []));
+        $this->submitHosted($account)->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('commerce_orders', 0);
+        config(['clubarr.commerce_paypal_hosted_sandbox' => true]);
+        SellerProfile::query()->create(['legal_name' => 'Test seller', 'address' => 'Test address', 'country' => 'DK', 'receipt_prefix' => 'TEST', 'active_from' => now()->subDay()]);
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+
+        $probe = [];
+        $checkout = [];
+        $status = 'CREATED';
+        $merchant = 'MERCHANT1';
+        Http::preventStrayRequests();
+        Http::fake(function (HttpRequest $request) use (&$probe, &$checkout, &$status, &$merchant) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            if ($path === '/v1/oauth2/token') {
+                return Http::response(['access_token' => 'sandbox-token', 'expires_in' => 3600]);
+            }
+            if ($path === '/v2/checkout/orders') {
+                $unit = $request['purchase_units'][0];
+                if (str_starts_with($unit['reference_id'], 'merchant-probe:')) {
+                    $probe = $unit;
+
+                    return Http::response(['id' => 'PROBE1'], 201);
+                }
+                $checkout = $unit;
+
+                return Http::response(['id' => 'PPORDER1', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=PPORDER1']]], 201);
+            }
+            if ($path === '/v2/checkout/orders/PROBE1') {
+                return Http::response(['id' => 'PROBE1', 'status' => 'CREATED', 'purchase_units' => [$probe + ['payee' => ['merchant_id' => 'MERCHANT1']]]]);
+            }
+            if ($path === '/v2/checkout/orders/PPORDER1/capture') {
+                $status = 'COMPLETED';
+            }
+            $unit = $checkout + ['payee' => ['merchant_id' => $merchant]];
+            if ($status === 'COMPLETED') {
+                $unit['payments'] = ['captures' => [['id' => 'CAPTURE1', 'status' => 'COMPLETED', 'amount' => $unit['amount']]]];
+            }
+
+            return Http::response(['id' => 'PPORDER1', 'status' => $status, 'purchase_units' => [$unit]]);
+        });
+
+        $this->get("/store/checkout/{$this->price->public_id}")->assertInertia(fn ($p) => $p->where('hostedSandboxAccounts.0.gateway', 'paypal'));
+        $this->submitHosted($account)->assertRedirect('https://www.sandbox.paypal.com/checkoutnow?token=PPORDER1');
+        $order = Order::query()->sole();
+        $this->assertSame('pending', $order->status);
+        $this->assertSame($order->public_id, $checkout['reference_id']);
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $status = 'APPROVED';
+        $merchant = 'OTHER';
+        $this->get("/store/return/{$order->public_id}")->assertOk();
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+        $this->assertSame('pending', $order->fresh()->status);
+
+        $merchant = 'MERCHANT1';
+        $this->get("/store/return/{$order->public_id}")->assertOk();
+        app(Outbox::class)->runDue();
+
+        $this->assertSame('fulfilled', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'amount_minor' => 12500]);
+        $this->assertDatabaseHas('commerce_payment_transaction_refs', ['type' => 'paypal_capture', 'provider_ref' => 'CAPTURE1']);
+        $this->assertDatabaseHas('commerce_invoices', ['order_id' => $order->id, 'kind' => 'receipt', 'gross_minor' => 12500]);
+        $this->assertTrue($this->member->fresh()->access_expires_at->eq($end->copy()->addDays(30)));
     }
 }
