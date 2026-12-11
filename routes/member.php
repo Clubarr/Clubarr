@@ -38,6 +38,9 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
         Route::get('/plugin-pages/{vendor}/{name}/{page}', [PluginPageController::class, 'member'])
             ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}'])
             ->middleware('throttle:60,1,member-plugin-pages')->name('studio.plugin-pages');
+        Route::post('/plugin-pages/{vendor}/{name}/{page}/actions/{action}', [PluginPageController::class, 'memberAction'])
+            ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}', 'action' => '[a-z0-9][a-z0-9-]{0,59}'])
+            ->middleware('throttle:20,1,member-plugin-page-actions')->name('studio.plugin-page-actions');
         Route::get('/find', [StudioController::class, 'library'])->middleware('throttle:30,1,studio-library')->name('studio.find');
         Route::get('/my-stats', [StudioController::class, 'statistics'])->name('studio.stats');
         Route::get('/', [StudioController::class, 'member'])->name('studio.home');

@@ -320,6 +320,11 @@ Cinema 1.1.0 opts in using `"motion": "atmospheric"`. Other themes can choose th
 The catalogue and installer continue to use SDK 1 and the existing registry format. Declare the Clubarr version range accurately. An incompatible registry version is rejected before downloading; the downloaded manifest, checksum, signature and dependency checks remain authoritative. The marketplace's selected-version trust confirmation is not a sandbox or permission expansion. See the V2 verification plan and [integration SDK](integration-sdk.md).
 
 
+### Authenticated page actions (SDK 2)
+
+Declare both `pages` and `page.actions`. After registering the page, register `pageAction(area, page, key, label, fields, handler, permission)`. Fields are up to 20 text inputs (`name`, `label`, optional boolean `required`). Core renders the form, submits via session-authenticated CSRF-protected POST, validates the declared fields (maximum 2,000 characters), and passes only validated data plus the signed-in user to the handler. Admin actions require their own explicit known staff permission in addition to the page permission; member actions have no staff permission. The plugin remains responsible for record ownership, business validation, idempotency, and transactions. Do not collect secrets with these text fields. Arbitrary JS, payment provider webhooks and durable financial processing are not part of this contract.
+
+
 ### Signed raster assets (SDK 2)
 
 Extensions declaring `assets` can list a map of image filenames to lowercase SHA-256 digests in their manifest's `assets` object. Place the matching files under `assets/` in the package. Only PNG, JPEG and WebP files up to 2 MB and 4096 pixels per dimension are accepted. Verified, enabled extensions expose these static images to authenticated active accounts at `/plugin-assets/{vendor}/{name}/{filename}`. Recovery mode, missing files and digest mismatches fail closed. Do not include private records or secrets in assets. JavaScript, CSS, SVG and HTML are not supported by this contract.

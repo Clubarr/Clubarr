@@ -90,6 +90,7 @@
           "integrations",
           "lifecycle",
           "pages",
+          "page.actions",
           "assets"
         ]
       }
@@ -295,6 +296,7 @@
               "enum": [
                 "lifecycle",
                 "pages",
+                "page.actions",
                 "assets"
               ]
             }
@@ -353,6 +355,29 @@
         "required": [
           "theme"
         ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "page.actions"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "pages"
+            }
+          }
+        }
       }
     },
     {

@@ -29,6 +29,7 @@ final class Manifest
         'lifecycle' => 'Protect plugin shutdown and retain its data',
         'pages' => 'Register authenticated plugin pages',
         'assets' => 'Serve signed raster images from the plugin',
+        'page.actions' => 'Run authenticated plugin page actions',
     ];
 
     /** Design tokens a theme may set, and what each value must look like. */
@@ -108,8 +109,11 @@ final class Manifest
         if (array_diff($permissions, array_keys(self::PERMISSIONS)) !== []) {
             $errors[] = __('Unknown permissions: :list.', ['list' => implode(', ', array_diff($permissions, array_keys(self::PERMISSIONS)))]);
         }
-        if (array_intersect(['lifecycle', 'pages', 'assets'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
+        if (array_intersect(['lifecycle', 'pages', 'assets', 'page.actions'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
             $errors[] = __('Lifecycle protection, pages and assets require an SDK 2 extension.');
+        }
+        if (in_array('page.actions', $permissions, true) && ! in_array('pages', $permissions, true)) {
+            $errors[] = __('Page actions require the pages permission.');
         }
         $assets = $data['assets'] ?? [];
         if (! is_array($assets) || count($assets) > 100 || ($assets !== [] && ! in_array('assets', $permissions, true))) {

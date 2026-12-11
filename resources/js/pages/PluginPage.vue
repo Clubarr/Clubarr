@@ -1,6 +1,7 @@
 <script setup>
+import PluginActionForm from '../components/plugins/PluginActionForm.vue';
 import AppShell from '../components/AppShell.vue';
-defineProps({ site: Object, viewer: Object, urls: Object, current: String, area: String, title: String, content: Object });
+defineProps({ site: Object, viewer: Object, urls: Object, current: String, area: String, title: String, content: Object, actions: { type: Array, default: () => [] } });
 </script>
 
 <template>
@@ -14,6 +15,7 @@ defineProps({ site: Object, viewer: Object, urls: Object, current: String, area:
                     <dd>{{ item.value }}</dd>
                 </div>
             </dl>
+            <PluginActionForm v-for="action in actions" :key="action.url" :action="action" />
         </section>
     </AppShell>
 </template>
