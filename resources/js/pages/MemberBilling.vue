@@ -115,7 +115,7 @@ function confirmCancel() {
             <ul v-else class="bill-list">
                 <li v-for="(p, index) in paymentHistory.payments" :key="'payment-'+index" class="mx-card bill-row">
                     <div class="bill-main">
-                        <strong>{{ t('Recorded payment') }} · {{ p.environment === 'sandbox' ? t('Test mode') : t('Payment') }}</strong>
+                        <strong>{{ t('Recorded payment') }} · {{ ({fake: 'FakeGateway', stripe: 'Stripe', paypal: 'PayPal'})[p.gateway] ?? p.gateway }} · {{ p.environment === 'sandbox' ? t('Test mode') : t('Payment') }}</strong>
                         <span class="mx-hint">{{ date(p.recordedAt) }} · {{ t('Order') }} <code>{{ p.order.slice(-8) }}</code></span>
                         <span v-if="p.periodStart && p.periodEnd" class="mx-hint">{{ date(p.periodStart) }} – {{ date(p.periodEnd) }}</span>
                         <span class="mx-hint">{{ t('Confirmed refunds') }}: {{ p.refunded }} {{ p.currency }}</span>
@@ -123,7 +123,7 @@ function confirmCancel() {
                     <span class="bill-amount">{{ p.amount }} {{ p.currency }}</span>
                 </li>
                 <li v-for="(r, index) in paymentHistory.refunds" :key="'refund-'+index" class="mx-card bill-row">
-                    <div class="bill-main"><strong>{{ t('Confirmed refund') }} · {{ r.environment === 'sandbox' ? t('Test mode') : t('Payment') }}</strong>
+                    <div class="bill-main"><strong>{{ t('Confirmed refund') }} · {{ ({fake: 'FakeGateway', stripe: 'Stripe', paypal: 'PayPal'})[r.gateway] ?? r.gateway }} · {{ r.environment === 'sandbox' ? t('Test mode') : t('Payment') }}</strong>
                         <span class="mx-hint">{{ date(r.confirmedAt) }} · {{ t('Order') }} <code>{{ r.order.slice(-8) }}</code></span></div>
                     <span class="bill-amount">{{ r.amount }} {{ r.currency }}</span>
                 </li>
