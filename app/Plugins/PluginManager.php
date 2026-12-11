@@ -48,6 +48,11 @@ final class PluginManager
                 throw new InvalidPlugin([__('Version :new is older than the installed :old.', ['new' => $manifest->version(), 'old' => $existing->version])]);
             }
 
+            if ($existing !== null && $this->protectedLifecycle($existing)
+                && ! in_array('lifecycle', $manifest->permissions(), true)) {
+                throw new InvalidPlugin([__('An update cannot remove lifecycle protection.')]);
+            }
+
             return $existing === null ? $this->place($package, $source, $verified, $by) : $this->update($existing, $package, $source, $verified);
         } finally {
             if (is_dir($package['dir'])) {
@@ -117,6 +122,7 @@ final class PluginManager
         if ($dependents->isNotEmpty()) {
             throw new InvalidPlugin([__('Disable :list first; they need this plugin.', ['list' => $dependents->pluck('id')->implode(', ')])]);
         }
+        $this->assertCanStop($plugin);
         $plugin->forceFill(['state' => Plugin::DISABLED])->save();
         app(Extensions::class)->forgetPlugin($plugin->id);
         Plugins::forget();
@@ -132,8 +138,13 @@ final class PluginManager
         if ($dependents->isNotEmpty()) {
             throw new InvalidPlugin([__('Remove :list first; they need this plugin.', ['list' => $dependents->pluck('id')->implode(', ')])]);
         }
+        if ($this->protectedLifecycle($plugin) && $removeData) {
+            throw new InvalidPlugin([__('Protected plugin data must be retained.')]);
+        }
         if ($plugin->state === Plugin::ENABLED) {
             $this->disable($plugin);
+        } elseif ($this->protectedLifecycle($plugin) && $plugin->state !== Plugin::DISABLED) {
+            throw new InvalidPlugin([__('Restore and enable the protected plugin before removing it.')]);
         }
         if ($removeData && is_dir(Plugins::dir($plugin->id).'/migrations')) {
             app(Migrator::class)->reset([Plugins::dir($plugin->id).'/migrations']);
@@ -144,6 +155,32 @@ final class PluginManager
         Plugins::forget();
         self::refreshCode();
         Audit::log('plugin.uninstalled', null, ['plugin' => $plugin->id, 'data_removed' => $removeData]);
+    }
+
+    private function protectedLifecycle(Plugin $plugin): bool
+    {
+        return in_array('lifecycle', (array) ($plugin->manifest['permissions'] ?? []), true);
+    }
+
+    private function assertCanStop(Plugin $plugin): void
+    {
+        if (! $this->protectedLifecycle($plugin) || $plugin->state === Plugin::DISABLED) {
+            return;
+        }
+        if ($plugin->state !== Plugin::ENABLED || Plugins::safeMode()) {
+            throw new InvalidPlugin([__('The plugin lifecycle guard is unavailable. Restore the plugin before stopping it.')]);
+        }
+        try {
+            app(PluginBoot::class)->bootOne($plugin, throw: true);
+            $check = app(Extensions::class)->lifecycleGuardFor($plugin->id);
+            $allowed = $check !== null && $check() === true;
+        } catch (Throwable) {
+            // A missing or broken check is never permission to stop financial processing.
+            throw new InvalidPlugin([__('The plugin lifecycle guard is unavailable. Restore the plugin before stopping it.')]);
+        }
+        if (! $allowed) {
+            throw new InvalidPlugin([__('The plugin has outstanding work or could not verify a safe shutdown.')]);
+        }
     }
 
     /** @param array<string, mixed> $values */
