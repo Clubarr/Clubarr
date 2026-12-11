@@ -28,3 +28,15 @@ for (const [locale, accept, read] of [
         }
     });
 }
+
+
+test('discount input does not reference an absent error on initial render', async () => {
+    const html = await render(StoreCheckout, {
+        current: 'store', site: { name: 'Clubarr' }, viewer: { name: 'Member' },
+        urls: { home: '/', account: '/profile', store: '/store' },
+        product: { name: 'Plan' }, documents: [], countries: [], legalReady: true, canBuy: true, promotionsAvailable: true,
+    });
+    const input = html.match(/<input[^>]*name="promotion_code"[^>]*>/)?.[0] ?? '';
+    assert.ok(input);
+    assert.doesNotMatch(input, /aria-describedby=/);
+});
