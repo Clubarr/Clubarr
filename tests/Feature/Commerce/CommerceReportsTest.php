@@ -118,7 +118,7 @@ class CommerceReportsTest extends TestCase
         $this->actingAs($admin)->get('/admin/commerce/reports')->assertOk()
             ->assertInertia(fn ($p) => $p->where('report.currencies.DKK.gross', 10000)
                 ->where('report.currencies.DKK.refunds', null)
-                ->where('ledger.scope', 'fake_sandbox_recorded_only')->where('ledger.complete', false)
+                ->where('ledger.scope', 'recorded_sandbox_captures')->where('ledger.complete', false)
                 ->where('ledger.currencies.DKK.captured', 10000)->where('ledger.currencies.DKK.net', null));
         $csv = $this->get('/admin/commerce/reports/export?currency=DKK')->assertOk()->streamedContent();
         $this->assertStringContainsString('sandbox_recorded_captured,100.00,DKK', $csv);

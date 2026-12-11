@@ -3,6 +3,7 @@
 namespace Tests\Feature\Commerce;
 
 use App\Commerce\Gateways\Data\PaymentSnapshot;
+use App\Commerce\Gateways\Data\TransactionRef;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Invoices\Invoice;
 use App\Commerce\Invoices\SellerProfile;
@@ -68,7 +69,7 @@ class PaymentLedgerTotalsTest extends TestCase
         $this->refund($dkk, 3000, 'DKK', 'succeeded');
         $this->refund($eur, 500, 'EUR', 'pending');
         $result = app(PaymentLedgerTotals::class)->totals(now()->subDay(), now()->addDay());
-        $this->assertSame('fake_sandbox_recorded_only', $result['scope']);
+        $this->assertSame('recorded_sandbox_captures', $result['scope']);
         $this->assertFalse($result['complete']);
         $this->assertSame(['captured' => 10000, 'payments' => 1, 'refunds' => 3000, 'pending_refunds' => 0, 'fees' => null, 'disputes' => null, 'net' => null], $result['currencies']['DKK']);
         $this->assertSame(['captured' => 2000, 'payments' => 1, 'refunds' => 0, 'pending_refunds' => 1, 'fees' => null, 'disputes' => null, 'net' => null], $result['currencies']['EUR']);
@@ -83,7 +84,30 @@ class PaymentLedgerTotalsTest extends TestCase
         $this->assertSame([0, 0, 1500, null], [$row['captured'], $row['payments'], $row['refunds'], $row['net']]);
     }
 
-    public function test_non_fake_accounts_and_inverted_intervals_are_excluded_or_refused(): void
+    public function test_verified_provider_capture_is_reported_without_claiming_complete_provider_coverage(): void
+    {
+        $account = GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => 'Stripe test', 'enabled' => true, 'merchant_ref' => 'acct_test']);
+        $order = Order::query()->create([
+            'user_id' => User::factory()->create()->id, 'status' => 'paid', 'payment_source' => 'gateway',
+            'billing_snapshot' => [], 'tax_snapshot' => [], 'snapshot' => [],
+            'currency' => 'DKK', 'subtotal_minor' => 10000, 'discount_minor' => 0, 'total_minor' => 10000,
+            'gateway_account_id' => $account->id, 'checkout_ref' => 'cs_test_report', 'idempotency_key' => hash('sha256', 'stripe-report'),
+        ]);
+        app(PaymentLedger::class)->recordCapture($order, new PaymentSnapshot('cs_test_report', 'succeeded', Money::of(10000, 'DKK'), $order->public_id,
+            'acct_test', 'sandbox', Money::of(300, 'DKK'), [new TransactionRef('stripe_charge', 'ch_report')]));
+        $totals = app(PaymentLedgerTotals::class)->totals(now()->subDay(), now()->addDay());
+        $this->assertFalse($totals['complete']);
+        $this->assertSame(10000, $totals['currencies']['DKK']['captured']);
+        $this->assertSame(300, $totals['currencies']['DKK']['fees']);
+        $this->assertNull($totals['currencies']['DKK']['net']);
+
+        $this->capture('fake-missing-fee', 'DKK', 500);
+        $row = app(PaymentLedgerTotals::class)->totals(now()->subDay(), now()->addDay())['currencies']['DKK'];
+        $this->assertSame(10500, $row['captured']);
+        $this->assertNull($row['fees'], 'a partial sum is not a complete fee total');
+    }
+
+    public function test_mismatched_accounts_and_inverted_intervals_are_excluded_or_refused(): void
     {
         $payment = $this->capture('foreign', 'DKK', 10000);
         $account = GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => 'Other', 'enabled' => false]);

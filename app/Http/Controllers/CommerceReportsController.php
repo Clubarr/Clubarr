@@ -67,6 +67,7 @@ final class CommerceReportsController
                 fputcsv($out, ['sandbox_recorded_captured', $money($recorded['captured']), $currency], escape: '');
                 fputcsv($out, ['sandbox_recorded_refunds', $money($recorded['refunds']), $currency], escape: '');
                 fputcsv($out, ['sandbox_recorded_payments', (string) $recorded['payments'], ''], escape: '');
+                fputcsv($out, ['sandbox_recorded_fees', $money($recorded['fees']), $currency], escape: '');
                 fputcsv($out, ['sandbox_pending_refunds', (string) $recorded['pending_refunds'], ''], escape: '');
             }
             fclose($out);

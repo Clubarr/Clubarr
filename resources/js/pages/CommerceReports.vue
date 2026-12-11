@@ -69,7 +69,7 @@ const revenue = [['gross', 'Gross'], ['provider_orders', 'One-time, payment prov
                     <dt>{{ t('Confirmed refunds') }}</dt><dd>{{ money(r.refunds, currency) }}</dd>
                     <dt>{{ t('Payments') }}</dt><dd>{{ r.payments }}</dd>
                     <dt>{{ t('Unresolved refunds') }}</dt><dd>{{ r.pending_refunds }}</dd>
-                    <dt>{{ t('Fees') }}</dt><dd>—</dd>
+                    <dt>{{ t('Fees') }}</dt><dd>{{ money(r.fees, currency) }}</dd>
                     <dt>{{ t('Net') }}</dt><dd>—</dd>
                 </dl>
             </section>
