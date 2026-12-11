@@ -43,11 +43,12 @@ final class CommerceReportsController
         $row = $reports->summary($from, $to)['currencies'][$currency] ?? [];
         $ledger = app(PaymentLedgerTotals::class)->totals($from, $to);
         $recorded = $ledger['currencies'][$currency] ?? null;
+        $gateways = $ledger['gateways'][$currency] ?? [];
         $exponent = Currencies::exponent($currency);
         $money = fn (?int $minor) => $minor === null ? '' : number_format($minor / (10 ** $exponent), $exponent, '.', '');
         Audit::log('commerce.report.exported', null, ['currency' => $currency, 'from' => $from->toDateString(), 'to' => $to->toDateString()]);
 
-        return response()->streamDownload(function () use ($row, $money, $currency, $recorded): void {
+        return response()->streamDownload(function () use ($row, $money, $currency, $recorded, $gateways): void {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['metric', 'value', 'currency'], escape: '');
             foreach (['gross', 'provider_orders', 'manual_orders', 'subscription_periods', 'refunds', 'disputes', 'fees', 'net', 'mrr'] as $key) {
@@ -69,6 +70,11 @@ final class CommerceReportsController
                 fputcsv($out, ['sandbox_recorded_payments', (string) $recorded['payments'], ''], escape: '');
                 fputcsv($out, ['sandbox_recorded_fees', $money($recorded['fees']), $currency], escape: '');
                 fputcsv($out, ['sandbox_pending_refunds', (string) $recorded['pending_refunds'], ''], escape: '');
+            }
+            foreach ($gateways as $gateway => $facts) {
+                fputcsv($out, ['sandbox_'.$gateway.'_recorded_captured', $money($facts['captured']), $currency], escape: '');
+                fputcsv($out, ['sandbox_'.$gateway.'_recorded_payments', (string) $facts['payments'], ''], escape: '');
+                fputcsv($out, ['sandbox_'.$gateway.'_recorded_fees', $money($facts['fees']), $currency], escape: '');
             }
             fclose($out);
         }, "clubarr-commerce-{$currency}-".now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
