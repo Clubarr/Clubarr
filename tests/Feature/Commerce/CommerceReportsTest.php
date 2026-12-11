@@ -119,10 +119,11 @@ class CommerceReportsTest extends TestCase
             ->assertInertia(fn ($p) => $p->where('report.currencies.DKK.gross', 10000)
                 ->where('report.currencies.DKK.refunds', null)
                 ->where('ledger.scope', 'recorded_sandbox_captures')->where('ledger.complete', false)
-                ->where('ledger.currencies.DKK.captured', 10000)->where('ledger.currencies.DKK.net', null));
+                ->where('ledger.gateways.DKK.fake.captured', 10000)->where('ledger.currencies.DKK.captured', 10000)->where('ledger.currencies.DKK.net', null));
         $csv = $this->get('/admin/commerce/reports/export?currency=DKK')->assertOk()->streamedContent();
         $this->assertStringContainsString('sandbox_recorded_captured,100.00,DKK', $csv);
         $this->assertStringContainsString('sandbox_ledger_complete,false,', $csv);
+        $this->assertStringContainsString('sandbox_fake_recorded_captured,100.00,DKK', $csv);
     }
 
     public function test_page_needs_commerce_reports_and_csv_needs_commerce_export(): void
