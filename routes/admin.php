@@ -388,6 +388,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/commerce/promotions/{promotion}/codes', [CommercePromotionsController::class, 'codes'])->whereUlid('promotion')->middleware('throttle:30,1')->name('studio.commerce.promotions.codes');
             Route::post('/commerce/promotion-codes/{code}/deactivate', [CommercePromotionsController::class, 'deactivateCode'])->whereNumber('code')->name('studio.commerce.promotions.code-deactivate');
             Route::get('/commerce/orders', [CommerceOrdersController::class, 'index'])->name('studio.commerce.orders');
+            Route::post('/commerce/orders/{order}/refund', [CommerceOrdersController::class, 'refund'])->whereUlid('order')->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.orders.refund');
             Route::get('/commerce/documents', [CommerceDocumentsController::class, 'index'])->name('studio.commerce.documents');
             Route::get('/commerce/reports', [CommerceReportsController::class, 'index'])->name('studio.commerce.reports');
             Route::get('/commerce/reports/export', [CommerceReportsController::class, 'export'])->middleware('throttle:10,1')->name('studio.commerce.reports.export');
