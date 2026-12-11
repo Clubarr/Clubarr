@@ -3130,5 +3130,6 @@
     "week": "uge",
     "month": "måned",
     "year": "år",
-    "Past due": "Forfalden"
+    "Past due": "Forfalden",
+    "Access cannot be extended until an active media account and an existing access period are verified.": "Adgangen kan først forlænges, når en aktiv mediekonto og en eksisterende adgangsperiode er verificeret."
 }
