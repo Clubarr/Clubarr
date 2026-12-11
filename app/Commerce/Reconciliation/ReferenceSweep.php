@@ -3,6 +3,8 @@
 namespace App\Commerce\Reconciliation;
 
 use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Disputes\DisputeEvents;
+use App\Commerce\Gateways\DisputeGateway;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Gateways\SubscriptionGateway;
@@ -16,6 +18,9 @@ use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Commerce\Support\Outbox;
 use App\Services\Audit;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -42,6 +47,10 @@ final class ReferenceSweep
             if ($this->gateways->get($account->gateway) instanceof SubscriptionGateway && ! ReconciliationRun::query()->where('gateway_account_id', $account->id)
                 ->where('scope', 'subscription')->where('status', 'completed')->where('finished_at', '>', now()->subMinutes(55))->exists()) {
                 $this->subscriptions($account);
+            }
+            if ($this->gateways->get($account->gateway) instanceof DisputeGateway && ! ReconciliationRun::query()->where('gateway_account_id', $account->id)
+                ->where('scope', 'disputes')->where('status', 'completed')->where('finished_at', '>', now()->subHours(23))->exists()) {
+                $this->disputes($account);
             }
             if (! ReconciliationRun::query()->where('gateway_account_id', $account->id)->where('scope', 'payments')->where('status', 'completed')
                 ->where('finished_at', '>', now()->subHours(23))->exists()) {
@@ -183,6 +192,44 @@ final class ReferenceSweep
         foreach ($stale as $redemption) {
             app(Promotions::class)->release(Order::query()->findOrFail($redemption->order_id));
             $counts['promotions_released']++;
+        }
+        $this->finish($run, $counts);
+    }
+
+    /**
+     * §8.1 / Clubarr-dev #46: open disputes (read from the ledger's commerce_disputes, never written here) are
+     * fetched fresh daily for 35 days and published through DisputeEvents; the ledger applies them. An open
+     * dispute older than that gets one review case, so it stays visible and is never closed silently.
+     */
+    private function disputes(GatewayAccount $account): void
+    {
+        if (! Schema::hasTable('commerce_disputes')) {
+            return;
+        }
+        $run = $this->start($account, 'disputes');
+        // "unchanged" (fetched, identical snapshot, deduped) is a successful fetch and never an error (Clubarr-dev #49).
+        $counts = ['checked' => 0, 'changed' => 0, 'unchanged' => 0, 'stale' => 0, 'errors' => 0];
+        $open = DB::table('commerce_disputes')->where('gateway_account_id', $account->id)->whereIn('status', ['needs_response', 'under_review', 'unknown'])
+            ->orderBy('id')->limit(self::LIMIT)->get(['id', 'provider_dispute_ref', 'status', 'created_at']);
+        foreach ($open as $dispute) {
+            if (Carbon::parse($dispute->created_at)->lessThan(now()->subDays(self::PAID_WINDOW_DAYS))) {
+                if (! ReconciliationItem::query()->where('kind', 'dispute_stale')->where('provider_ref', $dispute->provider_dispute_ref)->where('review_status', 'open')->exists()) {
+                    $counts['stale']++;
+                    ReconciliationItem::query()->create(['run_id' => $run->id, 'order_id' => null, 'provider_ref' => $dispute->provider_dispute_ref, 'kind' => 'dispute_stale',
+                        'finding' => 'mismatch', 'review_status' => 'open', 'details' => ['status' => $dispute->status, 'reason' => 'open_after_35_days']]);
+                }
+
+                continue;
+            }
+            try {
+                $events = app(DisputeEvents::class);
+                $events->refresh($account, (string) $dispute->provider_dispute_ref);
+                $counts['checked']++;
+                $counts[$events->published ? 'changed' : 'unchanged']++;
+            } catch (Throwable $e) {
+                report($e);
+                $counts['errors']++;
+            }
         }
         $this->finish($run, $counts);
     }

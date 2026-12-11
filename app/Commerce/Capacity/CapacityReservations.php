@@ -3,6 +3,8 @@
 namespace App\Commerce\Capacity;
 
 use App\Commerce\Catalogue\Product;
+use App\Commerce\Membership\Entitlement;
+use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderItem;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
@@ -87,6 +89,9 @@ final class CapacityReservations
             if ($reservation?->status === 'converted') {
                 return true;
             }
+            if ($reservation?->status === 'ended') {
+                return false;
+            }
             if ($reservation?->status === 'reserved') {
                 $changed = $this->capacity($item->product_id)->where('reserved', '>=', $item->quantity)->update([
                     'reserved' => DB::raw('reserved - '.(int) $item->quantity),
@@ -105,6 +110,50 @@ final class CapacityReservations
             } else {
                 $this->reservation($item)->update(['status' => 'converted', 'updated_at' => now()]);
             }
+
+            return true;
+        }, 3);
+    }
+
+    /**
+     * Release a committed seat only after its linked access grant has ended.
+     * Terminal reservations cannot be converted again. No provider or remote account changes here.
+     */
+    public function endConvertedAccess(OrderItem $item): bool
+    {
+        return DB::transaction(function () use ($item): bool {
+            $order = Order::query()->lockForUpdate()->findOrFail($item->order_id);
+            $item = $this->lockItem($item);
+            if ($item->order_id !== $order->id || $item->kind !== 'access' || $item->quantity !== 1
+                || $item->fulfilment_status !== 'fulfilled' || $order->user_id === null
+                || ! in_array($order->payment_source, ['gateway', 'none'], true)) {
+                return false;
+            }
+            $source = $order->payment_source === 'none' ? 'zero_total' : 'order';
+            $grant = Entitlement::query()->where('source', $source)->where('source_ref', (string) $item->id)
+                ->where('user_id', $order->user_id)->lockForUpdate()->first();
+            if ($grant === null || ! in_array($grant->status, ['ended', 'revoked'], true)
+                || ($grant->status === 'ended' && ($grant->ends_at === null || $grant->ends_at->isFuture()))) {
+                return false;
+            }
+            if ($this->capacity($item->product_id)->lockForUpdate()->first() === null) {
+                return false;
+            }
+            $reservation = $this->reservation($item)->lockForUpdate()->first();
+            if ($reservation === null || $reservation->status !== 'converted') {
+                return false;
+            }
+            if ((int) $reservation->product_id !== $item->product_id || (int) $reservation->quantity !== $item->quantity) {
+                throw new LogicException('Capacity reservation facts are inconsistent.');
+            }
+            $changed = $this->capacity($item->product_id)->where('used', '>=', $item->quantity)->update([
+                'used' => DB::raw('used - '.(int) $item->quantity),
+                'updated_at' => now(),
+            ]);
+            if ($changed !== 1) {
+                throw new LogicException('Capacity reservation counters are inconsistent.');
+            }
+            $this->reservation($item)->update(['status' => 'ended', 'updated_at' => now()]);
 
             return true;
         }, 3);
