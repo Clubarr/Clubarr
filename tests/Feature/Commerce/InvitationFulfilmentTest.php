@@ -208,6 +208,7 @@ class InvitationFulfilmentTest extends TestCase
         $this->assertNotNull($invite->sent_at);
         $this->assertNotNull($invite->claim_token_hash);
     }
+
     public function test_refunded_or_held_paid_invitation_cannot_start_provisioning(): void
     {
         $item = $this->item('invitation');
