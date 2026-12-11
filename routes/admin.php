@@ -418,6 +418,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/commerce/reconciliation', [CommerceReconciliationController::class, 'index'])->name('studio.commerce.reconciliation');
             Route::get('/commerce/webhooks', [CommerceWebhooksController::class, 'index'])->name('studio.commerce.webhooks');
             Route::post('/commerce/webhooks/{event}/replay', [CommerceWebhooksController::class, 'replay'])->whereNumber('event')->middleware([RequireRecentAuthentication::class, 'throttle:30,1'])->name('studio.commerce.webhooks.replay');
+            Route::post('/commerce/reconciliation/disputes/{dispute}/action', [CommerceReconciliationController::class, 'disputeAction'])->whereNumber('dispute')->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.reconciliation.dispute-action');
             Route::post('/commerce/reconciliation/{item}/resolve', [CommerceReconciliationController::class, 'resolve'])->middleware([RequireRecentAuthentication::class, 'throttle:30,1'])->name('studio.commerce.reconciliation.resolve');
             Route::get('/commerce/settings/tax', [CommerceTaxController::class, 'index'])->name('studio.commerce.settings.tax');
             Route::get('/commerce/settings/legal', [CommerceLegalController::class, 'index'])->name('studio.commerce.settings.legal');
