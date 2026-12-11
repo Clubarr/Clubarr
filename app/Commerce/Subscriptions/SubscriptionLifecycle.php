@@ -57,6 +57,7 @@ final class SubscriptionLifecycle
     /** Applies the provider's current state (fresh fetch). */
     public function apply(Subscription $subscription): void
     {
+        $subscription->refresh();
         $account = $subscription->gatewayAccount;
         $gateway = $this->gateways->get($account->gateway);
         if (! $gateway instanceof SubscriptionGateway || $subscription->provider_subscription_ref === null) {
@@ -72,6 +73,16 @@ final class SubscriptionLifecycle
 
         DB::transaction(function () use ($subscription, $remote): void {
             $locked = Subscription::query()->lockForUpdate()->findOrFail($subscription->id);
+            // A concurrent refresh may have committed while provider I/O was in flight.
+            // Never assign a newer local version to an older observation.
+            if ($locked->status_version !== $subscription->status_version
+                || $locked->provider_subscription_ref !== $subscription->provider_subscription_ref
+                || ($locked->current_period_end !== null && $remote->periodEnd !== null
+                    && $remote->periodEnd->lessThan($locked->current_period_end))) {
+                Audit::log('commerce.subscription.stale_observation', $locked, ['subscription' => $locked->public_id]);
+
+                return;
+            }
             $locked->fill([
                 // Stripe: the Checkout session reference becomes the subscription reference once it exists.
                 'provider_subscription_ref' => $remote->providerRef,

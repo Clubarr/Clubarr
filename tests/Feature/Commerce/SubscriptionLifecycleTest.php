@@ -140,4 +140,31 @@ class SubscriptionLifecycleTest extends TestCase
         $this->assertDatabaseCount('commerce_payments', 0);
         $this->assertNull($sub->fresh()->last_payment_id);
     }
+
+    public function test_an_older_provider_observation_never_rewinds_the_subscription_or_paid_period(): void
+    {
+        [$sub] = app(SubscriptionLifecycle::class)->start($this->order, 'https://x/r', 'https://x/c');
+        $ref = (string) $sub->provider_subscription_ref;
+        $key = 'commerce:fake:sub:'.$ref;
+        FakeGateway::activateSubscription($ref);
+        app(SubscriptionLifecycle::class)->apply($sub->fresh());
+        $old = cache()->get($key);
+        FakeGateway::renewSubscription($ref, true);
+        app(SubscriptionLifecycle::class)->apply($sub->fresh());
+        $new = $sub->fresh();
+        $version = $new->status_version;
+        $end = $new->current_period_end;
+        $paymentId = $new->last_payment_id;
+        cache()->put($key, ['status' => 'past_due'] + $old, 3600);
+
+        app(SubscriptionLifecycle::class)->apply($new);
+        $fresh = $sub->fresh();
+        $this->assertSame('active', $fresh->status);
+        $this->assertTrue($fresh->current_period_end->eq($end));
+        $this->assertSame($version, $fresh->status_version);
+        $this->assertSame($paymentId, $fresh->last_payment_id);
+        $this->assertCount(2, $this->events(SubscriptionEvents::PERIOD_PAID));
+        $this->assertDatabaseCount('commerce_payments', 2);
+        $this->assertTrue(AuditLog::query()->where('action', 'commerce.subscription.stale_observation')->exists());
+    }
 }
