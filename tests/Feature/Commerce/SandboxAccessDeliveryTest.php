@@ -9,6 +9,7 @@ use App\Commerce\Fulfilment\FulfilmentDispatcher;
 use App\Commerce\Fulfilment\FulfilmentRegistry;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Membership\Entitlement;
 use App\Commerce\Membership\FulfilAccessOrder;
 use App\Commerce\Orders\Order;
 use App\Commerce\Support\Outbox;
@@ -90,6 +91,27 @@ class SandboxAccessDeliveryTest extends TestCase
         $this->assertDatabaseHas('member_entitlements', ['user_id' => $member->id, 'source' => 'order', 'source_ref' => (string) $order->items()->firstOrFail()->id]);
         $this->assertSame(1, (int) DB::table('commerce_capacity')->value('used'));
         $this->assertSame(AccountStatus::Active, $member->serverAccounts()->firstOrFail()->status);
+    }
+
+    public function test_only_a_terminated_linked_access_grant_can_release_converted_capacity(): void
+    {
+        $member = $this->member(now()->addDays(10));
+        $order = $this->order($member);
+        $this->settle($order);
+        app(FulfilAccessOrder::class)->run($order->public_id);
+        $item = $order->items()->sole();
+        $capacity = app(CapacityReservations::class);
+        $this->assertFalse($capacity->endConvertedAccess($item));
+        $this->assertDatabaseHas('commerce_capacity', ['product_id' => $item->product_id, 'used' => 1]);
+        Entitlement::query()->where('source', 'order')->where('source_ref', (string) $item->id)->sole()
+            ->update(['status' => 'revoked', 'ended_reason' => 'verified_refund']);
+        $this->assertTrue($capacity->endConvertedAccess($item));
+        $this->assertFalse($capacity->endConvertedAccess($item));
+        $this->assertFalse($capacity->convert($item));
+        $this->assertFalse($capacity->reserve($item, now()->addHour()));
+        $this->assertDatabaseHas('commerce_capacity', ['product_id' => $item->product_id, 'used' => 0, 'reserved' => 0]);
+        $this->assertDatabaseHas('commerce_capacity_reservations', ['order_item_id' => $item->id, 'status' => 'ended']);
+        $this->assertDatabaseHas('member_entitlements', ['user_id' => $member->id, 'source' => 'legacy', 'status' => 'active']);
     }
 
     public function test_pending_order_is_never_delivered(): void
