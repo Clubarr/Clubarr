@@ -18,7 +18,8 @@ use InvalidArgumentException;
 
 /**
  * Internal one-time sandbox order creation. No public routes or money movement.
- * Subscriptions, gifts, zero-total orders and real gateways remain unavailable in this slice.
+ * The separate internal R6 path supports explicitly opted-in zero-total access claims.
+ * Subscriptions, gifts and real gateways remain unavailable here.
  */
 final class CheckoutOrders
 {
@@ -38,6 +39,26 @@ final class CheckoutOrders
     /** @param array<string, string> $accepted */
     public function create(User $buyer, string $priceId, int $quantity, string $accountId, array $accepted, string $requestKey, ?string $ip = null, ?string $promotionCode = null): Order
     {
+        return $this->createOrder($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip, $promotionCode, false);
+    }
+
+    /**
+     * Internal R6 claim path, only used in ZeroTotalFulfilment's atomic transaction.
+     *
+     * @param  array<string, string>  $accepted
+     */
+    public function createZeroTotal(User $buyer, string $priceId, array $accepted, string $requestKey, ?string $ip, string $promotionCode): Order
+    {
+        if (! config('clubarr.commerce_zero_total') || DB::transactionLevel() < 1) {
+            throw new InvalidArgumentException('Zero-total claims are unavailable.');
+        }
+
+        return $this->createOrder($buyer, $priceId, 1, null, $accepted, $requestKey, $ip, $promotionCode, true);
+    }
+
+    /** @param array<string, string> $accepted */
+    private function createOrder(User $buyer, string $priceId, int $quantity, ?string $accountId, array $accepted, string $requestKey, ?string $ip, ?string $promotionCode, bool $zeroTotal): Order
+    {
         if ($quantity < 1 || $quantity > 1000 || $requestKey === '' || strlen($requestKey) > 190) {
             throw new InvalidArgumentException('Invalid quantity or request key.');
         }
@@ -47,7 +68,7 @@ final class CheckoutOrders
             throw new InvalidArgumentException(Promotions::REFUSAL);
         }
 
-        return DB::transaction(function () use ($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip, $promotionCode): Order {
+        return DB::transaction(function () use ($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip, $promotionCode, $zeroTotal): Order {
             // Serialize purchase creation with tax settings, and re-read actual settings, not a stale cache.
             $enabled = DB::table('settings')->where('key', 'commerce_enabled')->lockForUpdate()->value('value');
             $open = DB::table('settings')->where('key', 'commerce_storefront_open')->lockForUpdate()->value('value');
@@ -59,20 +80,21 @@ final class CheckoutOrders
             if (($reason = self::accountBlockReason($member)) !== null) {
                 throw new InvalidArgumentException($reason);
             }
-            $account = GatewayAccount::query()->where('public_id', $accountId)->lockForUpdate()->first();
-            if ($account === null || ! $account->enabled || $account->gateway !== 'fake' || $account->environment !== 'sandbox'
-                || ! in_array($account->gateway, $this->gateways->available(), true)) {
+            $account = $zeroTotal ? null : GatewayAccount::query()->where('public_id', $accountId)->lockForUpdate()->first();
+            if (! $zeroTotal && ($account === null || ! $account->enabled || $account->gateway !== 'fake' || $account->environment !== 'sandbox'
+                || ! in_array($account->gateway, $this->gateways->available(), true))) {
                 throw new InvalidArgumentException('No supported sandbox gateway is available.');
             }
             $key = hash('sha256', $member->id.':'.$requestKey);
             $existing = Order::query()->where('idempotency_key', $key)->first();
             if ($existing !== null) {
                 $item = $existing->items()->firstOrFail();
-                if ($existing->user_id !== $member->id || $existing->gateway_account_id !== $account->id
+                if ($existing->user_id !== $member->id || $existing->gateway_account_id !== $account?->id
+                    || $existing->payment_source !== ($zeroTotal ? 'none' : 'gateway')
                     || $item->quantity !== $quantity || ($existing->snapshot['price']['public_id'] ?? null) !== $priceId
                     || ($existing->snapshot['promotion']['code'] ?? null) !== $promotionCode
-                    || ! in_array($existing->status, ['pending', 'requires_action'], true)
-                    || $existing->expires_at === null || $existing->expires_at->isPast()) {
+                    || ($zeroTotal ? $existing->status !== 'fulfilled_without_payment' : (! in_array($existing->status, ['pending', 'requires_action'], true)
+                        || $existing->expires_at === null || $existing->expires_at->isPast()))) {
                     throw new InvalidArgumentException('This request key cannot be reused.');
                 }
 
@@ -86,7 +108,8 @@ final class CheckoutOrders
             $product = Product::query()->lockForUpdate()->findOrFail($price->product_id);
             if (! $product->active || $product->archived_at !== null || $product->visible === 'hidden'
                 || ! in_array($product->kind, ['access', 'credits'], true)
-                || ($product->kind !== 'credits' && $quantity !== 1)) {
+                || ($product->kind !== 'credits' && $quantity !== 1)
+                || ($zeroTotal && ($product->kind !== 'access' || $price->interval !== null || $price->trial_days > 0))) {
                 throw new InvalidArgumentException('Product is not available in this checkout.');
             }
             $price->setRelation('product', $product);
@@ -97,22 +120,22 @@ final class CheckoutOrders
             }
             $versions = $this->consents->current(lock: true);
             $promotions = app(Promotions::class);
-            $promotion = $promotionCode === null ? null : $promotions->evaluate($promotionCode, $price, $quantity, $member, lock: true);
+            $promotion = $promotionCode === null ? null : $promotions->evaluate($promotionCode, $price, $quantity, $member, lock: true, zeroTotal: $zeroTotal);
             $quote = PriceQuote::calculate($price, $quantity, $promotion === null ? Money::of(0, $price->currency) : $promotion->discount, $profile->country, now()->toDateString(), $this->taxRates);
             $snapshot = $price->snapshot();
             if ($promotion !== null) {
                 $snapshot['promotion'] = $promotion->snapshot;
             }
-            if (! GatewayCurrencies::supports($account, $quote->total, true)) {
+            if ($zeroTotal ? ($promotion === null || $quote->total->minor !== 0) : ! GatewayCurrencies::supports($account, $quote->total, true)) {
                 throw new InvalidArgumentException('The gateway cannot accept this amount or currency.');
             }
 
             $order = Order::query()->create([
-                'user_id' => $member->id, 'status' => 'pending', 'payment_source' => 'gateway',
+                'user_id' => $member->id, 'status' => 'pending', 'payment_source' => $zeroTotal ? 'none' : 'gateway',
                 'billing_snapshot' => $profile->snapshot(), 'tax_snapshot' => $quote->taxSnapshot, 'snapshot' => $snapshot,
                 'currency' => $quote->total->currency, 'subtotal_minor' => $quote->subtotal->minor,
                 'discount_minor' => $quote->discount->minor, 'tax_minor' => $quote->tax?->minor, 'total_minor' => $quote->total->minor,
-                'gateway_account_id' => $account->id, 'idempotency_key' => $key, 'expires_at' => now()->addHour(),
+                'gateway_account_id' => $account?->id, 'idempotency_key' => $key, 'expires_at' => now()->addHour(),
             ]);
             $order->items()->create(['product_id' => $product->id, 'price_id' => $price->id, 'quantity' => $quantity,
                 'unit_minor' => $price->amount_minor, 'kind' => $product->kind]);

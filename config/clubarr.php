@@ -30,6 +30,7 @@ return [
     // F8 invitation and gift delivery. Off until the shared fulfilment dispatcher is merged and verified.
     'commerce_invitation_fulfilment' => (bool) env('CLUBARR_COMMERCE_INVITATION_FULFILMENT', false),
 
+    'commerce_zero_total' => (bool) env('CLUBARR_COMMERCE_ZERO_TOTAL', false),
     'commerce_capacity' => (bool) env('CLUBARR_COMMERCE_CAPACITY', false),
     // F5-7 plan changes at renewal; off until entitlement, capacity, F9 and sandbox tests pass (Clubarr-dev #27).
     'commerce_plan_changes' => (bool) env('CLUBARR_COMMERCE_PLAN_CHANGES', false),
