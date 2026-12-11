@@ -376,5 +376,8 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame(1, DB::table('commerce_reconciliation_items')->where('order_id', $order->id)->where('kind', 'late_capture')->count());
         $this->assertDatabaseCount('member_entitlements', 0);
         $this->assertDatabaseHas('commerce_capacity', ['reserved' => 0, 'used' => 0]);
+        $this->assertSame('attention', \App\Commerce\Orders\OrderStatusView::for($order->fresh())['state']);
+        $this->assertNotEmpty(app(\App\Commerce\CommerceMode::class)->obligations());
+        $this->assertNotNull(\App\Commerce\Orders\FinancialDeletion::reason($this->member));
     }
 }
