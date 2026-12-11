@@ -3,6 +3,7 @@
 namespace App\Commerce\Fulfilment;
 
 use App\Commerce\Capacity\CapacityReservations;
+use App\Commerce\Checkout\HostedSandboxPolicy;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderItem;
@@ -28,14 +29,24 @@ final class FulfilmentDispatcher
             return;
         }
         $account = $candidate->gatewayAccount;
+        $hosted = HostedSandboxPolicy::hosted($candidate);
         if ($candidate->status !== 'paid' || $candidate->paid_at === null || $candidate->user_id === null
             || $candidate->payment_source !== 'gateway' || $candidate->checkout_ref === null || $candidate->legal_hold
-            || $account === null || $account->gateway !== 'fake' || $account->environment !== 'sandbox') {
+            || $account === null || ($hosted ? $account->gateway !== 'stripe' : $account->gateway !== 'fake') || $account->environment !== 'sandbox') {
             throw new InvalidArgumentException('This order is not a settled sandbox purchase eligible for delivery.');
         }
 
-        // Provider I/O is outside database locks. Stripe and PayPal are deliberately not activated yet.
-        $payment = $this->gateways->get('fake')->fetchPayment($account, $candidate->checkout_ref);
+        // Only a pinned, explicitly designated sandbox member may receive a local extension.
+        if ($hosted) {
+            if (! HostedSandboxPolicy::memberAllowed($candidate->buyer)) {
+                throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
+            }
+            HostedSandboxPolicy::assertOrder($candidate);
+        }
+        $payment = $this->gateways->get($account->gateway)->fetchPayment($account, $candidate->checkout_ref);
+        if ($hosted && ! HostedSandboxPolicy::matches($candidate, $payment)) {
+            throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
+        }
         if ($payment->status !== 'succeeded' || $payment->environment !== 'sandbox'
             || $payment->providerRef !== $candidate->checkout_ref || $payment->orderReference !== $candidate->public_id
             || ($account->merchant_ref !== null && $payment->merchantRef !== $account->merchant_ref)
@@ -43,7 +54,7 @@ final class FulfilmentDispatcher
             throw new InvalidArgumentException('The settled sandbox payment could not be verified.');
         }
 
-        $failure = DB::transaction(function () use ($candidate): ?string {
+        $failure = DB::transaction(function () use ($candidate, $hosted, $payment): ?string {
             $enabled = DB::table('settings')->where('key', 'commerce_enabled')->lockForUpdate()->value('value');
             if ($enabled !== '1') {
                 throw new InvalidArgumentException('Commerce fulfilment is unavailable.');
@@ -57,6 +68,15 @@ final class FulfilmentDispatcher
                 || $order->gateway_account_id !== $candidate->gateway_account_id || $order->checkout_ref !== $candidate->checkout_ref
                 || $order->legal_hold) {
                 throw new InvalidArgumentException('The order changed before delivery.');
+            }
+            if ($hosted && (! HostedSandboxPolicy::memberAllowed($member)
+                || ! HostedSandboxPolicy::matches($order, $payment)
+                || $order->gatewayAccount->gateway !== 'stripe' || $order->gatewayAccount->environment !== 'sandbox'
+                || $order->gatewayAccount->merchant_ref !== $payment->merchantRef
+                || ! DB::table('commerce_payments')->where('order_id', $order->id)
+                    ->where('gateway_account_id', $order->gateway_account_id)->where('provider_payment_ref', $order->checkout_ref)
+                    ->where('status', 'succeeded')->where('amount_minor', $order->total_minor)->where('currency', $order->currency)->exists())) {
+                throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
             }
             $items = $order->items()->lockForUpdate()->get();
             if ($items->count() !== 1) {

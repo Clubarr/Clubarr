@@ -61,6 +61,13 @@ final class CommerceMode
             }
         }
 
+        if (Schema::hasTable('commerce_reconciliation_items')) {
+            $late = DB::table('commerce_reconciliation_items')->where('kind', 'late_capture')->where('review_status', 'open')->count();
+            if ($late > 0) {
+                $obligations[] = __('Unresolved late payments: :count', ['count' => $late]);
+            }
+        }
+
         return $obligations;
     }
 }
