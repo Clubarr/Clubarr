@@ -14,6 +14,7 @@ use App\Plugins\Semver;
 use App\Services\Audit;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -369,5 +370,87 @@ class PluginEngineTest extends TestCase
         $this->manager()->uninstall($again->fresh(), true);
         $this->assertFalse(Schema::hasTable('hello_greetings'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'plugin.uninstalled']);
+    }
+
+    public function test_sdk_two_is_additive_and_existing_sdk_one_plugins_are_still_supported(): void
+    {
+        $this->assertSame('1', Manifest::fromArray(json_decode($this->manifest(), true))->data['sdk']);
+        $this->assertSame('2', Manifest::fromArray(json_decode($this->manifest(['sdk' => '2']), true))->data['sdk']);
+        $this->expectException(InvalidPlugin::class);
+        Manifest::fromArray(json_decode($this->manifest(['sdk' => '3']), true));
+    }
+
+    public function test_lifecycle_guard_blocks_disabling_and_uninstalling_with_outstanding_work(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(extra: '$x->lifecycleGuard(fn () => ! \\Illuminate\\Support\\Facades\\DB::table("hello_greetings")->exists());',
+            override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'lifecycle']]), 'upload', null, true);
+        $this->manager()->enable($plugin);
+        DB::table('hello_greetings')->insert(['id' => 1]);
+
+        foreach (['disable', 'uninstall'] as $action) {
+            try {
+                $this->manager()->{$action}($plugin->fresh());
+                $this->fail('allowed '.$action.' with outstanding work');
+            } catch (InvalidPlugin $e) {
+                $this->assertStringContainsString('outstanding', $e->getMessage());
+            }
+            $this->assertSame('enabled', $plugin->fresh()->state);
+            $this->assertFileExists(Plugins::dir($plugin->id).'/plugin.json');
+        }
+
+        DB::table('hello_greetings')->delete();
+        $this->manager()->disable($plugin->fresh());
+        $this->assertSame('disabled', $plugin->fresh()->state);
+        $this->manager()->enable($plugin->fresh());
+        $this->assertNotNull(app(Extensions::class)->lifecycleGuardFor($plugin->id));
+        $this->manager()->disable($plugin->fresh());
+        try {
+            $this->manager()->uninstall($plugin->fresh(), true);
+            $this->fail('allowed deletion of protected data');
+        } catch (InvalidPlugin) {
+            $this->assertTrue(Schema::hasTable('hello_greetings'));
+        }
+        $this->manager()->uninstall($plugin->fresh());
+        $this->assertDatabaseMissing('plugins', ['id' => $plugin->id]);
+        $this->assertTrue(Schema::hasTable('hello_greetings'));
+    }
+
+    public function test_lifecycle_protection_fails_closed_in_recovery_and_cannot_be_removed_by_an_update(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(extra: '$x->lifecycleGuard(fn () => true);',
+            override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'lifecycle']]), 'upload', null, true);
+        $this->manager()->enable($plugin);
+        config(['plugins.safe_mode' => true]);
+        try {
+            $this->manager()->disable($plugin->fresh());
+            $this->fail('allowed shutdown without running the guard');
+        } catch (InvalidPlugin) {
+            $this->assertSame('enabled', $plugin->fresh()->state);
+        }
+        config(['plugins.safe_mode' => false]);
+        try {
+            $this->manager()->install($this->helloPackage('1.1.0'), 'upload', null, true);
+            $this->fail('allowed update to remove lifecycle protection');
+        } catch (InvalidPlugin) {
+            $this->assertSame('1.0.0', $plugin->fresh()->version);
+        }
+    }
+
+    public function test_declared_lifecycle_guard_is_required_before_enable(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(override: ['sdk' => '2',
+            'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'lifecycle']]), 'upload', null, true);
+        try {
+            $this->manager()->enable($plugin);
+            $this->fail('enabled a protected plugin without its guard');
+        } catch (\RuntimeException) {
+            $this->assertSame('disabled', $plugin->fresh()->state);
+        }
+    }
+
+    public function test_sdk_one_cannot_declare_sdk_two_lifecycle_permission(): void
+    {
+        $this->expectException(InvalidPlugin::class);
+        Manifest::fromArray(json_decode($this->manifest(['permissions' => ['lifecycle']]), true));
     }
 }

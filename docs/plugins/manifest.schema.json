@@ -58,7 +58,7 @@
       "description": "Version constraint: ^ ~ >= <= > < = * and || (pre-release suffixes of Clubarr are ignored)"
     },
     "sdk": {
-      "const": "1"
+      "enum": ["1", "2"]
     },
     "requires": {
       "type": "object",
@@ -84,7 +84,8 @@
           "security",
           "database",
           "http",
-          "integrations"
+          "integrations",
+          "lifecycle"
         ]
       }
     },
@@ -267,6 +268,13 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "required": ["permissions"],
+        "properties": {"permissions": {"contains": {"const": "lifecycle"}}}
+      },
+      "then": {"properties": {"type": {"const": "extension"}, "sdk": {"const": "2"}}}
+    },
     {
       "if": {
         "properties": {

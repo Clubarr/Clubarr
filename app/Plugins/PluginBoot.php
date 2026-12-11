@@ -63,6 +63,9 @@ final class PluginBoot
             }
             $context = new PluginContext($plugin, $manifest);
             $this->extensions->for($context, fn (Extensions $x) => (new $class($context))->register($x));
+            if (in_array('lifecycle', $manifest->permissions(), true) && $this->extensions->lifecycleGuardFor($plugin->id) === null) {
+                throw new RuntimeException('A protected plugin must register its lifecycle guard.');
+            }
             $this->booted[$plugin->id] = true;
         } catch (Throwable $e) {
             $this->extensions->forgetPlugin($plugin->id);

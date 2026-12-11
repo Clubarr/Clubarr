@@ -26,6 +26,7 @@ final class Manifest
         'database' => 'Create its own database tables',
         'http' => 'Call outside services',
         'integrations' => 'Register external integration adapters',
+        'lifecycle' => 'Protect plugin shutdown and retain its data',
     ];
 
     /** Design tokens a theme may set, and what each value must look like. */
@@ -82,7 +83,7 @@ final class Manifest
         if (! is_string($data['clubarr'] ?? null) || ! Semver::validConstraint($data['clubarr'])) {
             $errors[] = __('"clubarr" must say which Clubarr versions it works with, like ">=0.35".');
         }
-        if ((string) ($data['sdk'] ?? '') !== (string) config('plugins.sdk')) {
+        if (! in_array((string) ($data['sdk'] ?? ''), (array) config('plugins.supported_sdks', [config('plugins.sdk')]), true)) {
             $errors[] = __('This plugin is for SDK :sdk; Clubarr offers SDK :ours.', ['sdk' => (string) ($data['sdk'] ?? '?'), 'ours' => config('plugins.sdk')]);
         }
         foreach ((array) ($data['requires'] ?? []) as $id => $constraint) {
@@ -93,6 +94,9 @@ final class Manifest
         $permissions = (array) ($data['permissions'] ?? []);
         if (array_diff($permissions, array_keys(self::PERMISSIONS)) !== []) {
             $errors[] = __('Unknown permissions: :list.', ['list' => implode(', ', array_diff($permissions, array_keys(self::PERMISSIONS)))]);
+        }
+        if (in_array('lifecycle', $permissions, true) && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
+            $errors[] = __('Lifecycle protection requires an SDK 2 extension.');
         }
         foreach (['description' => 500, 'author' => 120, 'license' => 40] as $key => $max) {
             if (isset($data[$key]) && ! $str($key, $max)) {
