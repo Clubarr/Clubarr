@@ -22,7 +22,7 @@ final class ExpireCommerceOrders extends Command
         Order::query()->whereIn('status', ['pending', 'requires_action'])->where('expires_at', '<=', now())->orderBy('id')->limit(200)->get()
             ->each(function (Order $order) use ($settle, $capacity): void {
                 try {
-                    if ($order->checkout_ref !== null && $settle->settle($order) !== $order->status) {
+                    if ($order->checkout_ref !== null && $settle->settle($order, forExpiry: true) !== $order->status) {
                         return;
                     }
                 } catch (Throwable $e) {

@@ -24,6 +24,8 @@ return [
     'commerce_fake_gateway' => (bool) env('CLUBARR_COMMERCE_FAKE_GATEWAY', false),
 
     // Only on a dedicated development installation with test members.
+    'commerce_provider_sandbox_checkout' => (bool) env('CLUBARR_COMMERCE_PROVIDER_SANDBOX_CHECKOUT', false),
+    'commerce_sandbox_test_member_email' => env('CLUBARR_COMMERCE_SANDBOX_TEST_MEMBER_EMAIL', ''),
     'commerce_access_preflight' => (bool) env('CLUBARR_COMMERCE_ACCESS_PREFLIGHT', false),
     'commerce_sandbox_fulfilment' => (bool) env('CLUBARR_COMMERCE_SANDBOX_FULFILMENT', false),
 

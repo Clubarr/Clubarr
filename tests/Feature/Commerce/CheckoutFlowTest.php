@@ -5,12 +5,16 @@ namespace Tests\Feature\Commerce;
 use App\Commerce\Capacity\CapacityReservations;
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
+use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Invoices\SellerProfile;
 use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
+use App\Commerce\Orders\FinancialDeletion;
 use App\Commerce\Orders\Order;
+use App\Commerce\Orders\OrderStatusView;
 use App\Commerce\Payments\SandboxRefunds;
 use App\Commerce\Support\Money;
 use App\Commerce\Support\Outbox;
@@ -309,5 +313,75 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame(AccountStatus::Active, $serverAccount->fresh()->status);
         $this->assertSame('test-member', $serverAccount->fresh()->remote_id);
         Http::assertNothingSent();
+    }
+
+    public function test_mismatched_failed_observation_does_not_release_capacity_or_close_order(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        cache()->put("commerce:fake:payment:{$order->checkout_ref}", [
+            'status' => 'failed', 'amount' => 12500, 'currency' => 'DKK', 'order' => 'unrelated-order', 'refunded' => 0,
+        ], 600);
+
+        $this->get("/store/return/{$order->public_id}")->assertOk();
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_capacity', ['reserved' => 1, 'used' => 0]);
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->assertTrue(AuditLog::query()->where('action', 'commerce.order.payment_mismatch')->exists());
+    }
+
+    public function test_wrong_currency_cancellation_cannot_close_a_pending_order(): void
+    {
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        cache()->put("commerce:fake:payment:{$order->checkout_ref}", [
+            'status' => 'canceled', 'amount' => 12500, 'currency' => 'EUR', 'order' => $order->public_id, 'refunded' => 0,
+        ], 600);
+
+        $this->get("/store/return/{$order->public_id}")->assertOk();
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertDatabaseCount('commerce_payments', 0);
+    }
+
+    public function test_expiration_waits_when_the_provider_identity_cannot_be_verified(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        cache()->put("commerce:fake:payment:{$order->checkout_ref}", [
+            'status' => 'pending', 'amount' => 12500, 'currency' => 'DKK', 'order' => 'another-order', 'refunded' => 0,
+        ], 10800);
+        $this->travel(2)->hours();
+        $this->artisan('clubarr:commerce-expire-orders')->assertSuccessful();
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_capacity', ['reserved' => 1, 'used' => 0]);
+    }
+
+    public function test_verified_late_capture_after_expiry_opens_one_review_without_granting_access(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        $this->travel(2)->hours();
+        $this->artisan('clubarr:commerce-expire-orders')->assertSuccessful();
+        $this->assertSame('expired', $order->fresh()->status);
+        FakeGateway::complete($order->checkout_ref, 'succeeded');
+        app(SettleCheckout::class)->settle($order->fresh());
+        app(SettleCheckout::class)->settle($order->fresh());
+
+        $this->assertSame('expired', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'amount_minor' => 12500]);
+        $this->assertDatabaseHas('commerce_reconciliation_items', ['order_id' => $order->id, 'kind' => 'late_capture', 'review_status' => 'open']);
+        $this->assertSame(1, DB::table('commerce_reconciliation_items')->where('order_id', $order->id)->where('kind', 'late_capture')->count());
+        $this->assertDatabaseCount('member_entitlements', 0);
+        $this->assertDatabaseHas('commerce_capacity', ['reserved' => 0, 'used' => 0]);
+        $this->assertSame('attention', OrderStatusView::for($order->fresh())['state']);
+        $this->assertNotEmpty(app(CommerceMode::class)->obligations());
+        $this->assertNotNull(FinancialDeletion::reason($this->member));
     }
 }

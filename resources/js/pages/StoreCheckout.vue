@@ -12,9 +12,10 @@ const props = defineProps({
     product: Object, priceId: String, subtotal: String, total: String, currency: String, tax: String, taxMode: String, taxKnown: Boolean, taxLabel: String, countries: Array,
     needsProfile: Boolean, profile: Object, documents: Array, legalReady: Boolean, requestKey: String, canBuy: Boolean, purchaseBlockReason: String, testCenterUrl: String,
     promotionsAvailable: { type: Boolean, default: false },
+    hostedSandboxAccounts: { type: Array, default: () => [] },
 });
 const page = usePage();
-const accepted = useForm({ accepted: {}, request_key: props.requestKey, promotion_code: '', claim_without_payment: false });
+const accepted = useForm({ accepted: {}, request_key: props.requestKey, promotion_code: '', claim_without_payment: false, sandbox_account: '' });
 // Promotion code: a server preview (nothing reserved); the code is applied for real when the order is created.
 const promo = ref({ code: '', applied: null, error: '', busy: false });
 const promotionInput = ref(null);
@@ -39,6 +40,7 @@ async function applyCode() {
             promo.value.applied = result;
             accepted.promotion_code = result.code;
             accepted.claim_without_payment = result.claimWithoutPayment === true;
+            if (accepted.claim_without_payment) accepted.sandbox_account = '';
         }
     } catch {
         promo.value.error = t('Could not connect. Check your connection and try again.');
@@ -66,7 +68,7 @@ const allAccepted = computed(() => props.documents.every(d => accepted.accepted[
 function toggle(doc, on) { accepted.accepted = { ...accepted.accepted, [doc.document]: on ? doc.hash : undefined }; }
 function pay() {
     if (!props.canBuy || accepted.processing || promo.value.busy) return;
-    accepted.transform(data => ({ ...data, accepted: Object.fromEntries(Object.entries(data.accepted).filter(([, v]) => v)) }))
+    accepted.transform(data => ({ ...data, sandbox_account: data.sandbox_account || null, accepted: Object.fromEntries(Object.entries(data.accepted).filter(([, v]) => v)) }))
         .post(`/store/checkout/${props.priceId}`, {
             preserveScroll: true,
             onError: async errors => {
@@ -129,6 +131,15 @@ function pay() {
                 <p v-if="promotionError" id="co-code-error" class="mx-error" role="alert">{{ promotionError }}</p>
                 <p v-if="taxMode === 'exclusive' && !taxKnown && !needsProfile" class="mx-error" role="alert">{{ t('Tax cannot be calculated for your billing country. Contact staff before buying.') }}</p>
             </MxSection>
+        <div v-if="hostedSandboxAccounts.length && !accepted.claim_without_payment" class="mx-card">
+            <label class="mx-field"><span>{{ t('Sandbox payment gateway') }}</span>
+                <select v-model="accepted.sandbox_account" :disabled="accepted.processing">
+                    <option value="">{{ t('FakeGateway') }}</option>
+                    <option v-for="account in hostedSandboxAccounts" :key="account.id" :value="account.id">Stripe · {{ account.label }}</option>
+                </select>
+            </label>
+            <p class="mx-hint">{{ t('Only the configured test member can use hosted sandbox checkout. No real money is charged.') }}</p>
+        </div>
         <p v-if="accepted.errors.checkout" class="mx-error" role="alert">{{ accepted.errors.checkout }}</p>
         <div class="mx-head-actions">
             <Link class="mx-btn" href="/store">{{ t('Back') }}</Link>
