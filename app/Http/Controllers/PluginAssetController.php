@@ -21,8 +21,9 @@ final class PluginAssetController
         abort_if($digest === null, 404);
         $folder = Plugins::dir($plugin->id).'/assets';
         $path = $folder.'/'.$asset;
+        $root = realpath(Plugins::path());
         $real = realpath($path);
-        abort_unless($real !== false && $real === realpath(Plugins::dir($plugin->id)).'/assets/'.$asset && ! is_link($path) && is_file($real), 404);
+        abort_unless($root !== false && $real !== false && $real === $root.'/'.$plugin->id.'/assets/'.$asset && ! is_link($path) && is_file($real), 404);
         $size = filesize($real);
         abort_if($size === false || $size > RasterAsset::MAX_BYTES, 404);
         $bytes = file_get_contents($real, false, null, 0, RasterAsset::MAX_BYTES + 1);
