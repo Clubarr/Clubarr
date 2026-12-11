@@ -28,6 +28,7 @@ final class Manifest
         'integrations' => 'Register external integration adapters',
         'lifecycle' => 'Protect plugin shutdown and retain its data',
         'pages' => 'Register authenticated plugin pages',
+        'assets' => 'Serve signed raster images from the plugin',
     ];
 
     /** Design tokens a theme may set, and what each value must look like. */
@@ -53,6 +54,17 @@ final class Manifest
 
     /** @param array<string, mixed> $data */
     private function __construct(public readonly array $data) {}
+
+    public static function assetName(string $name): bool
+    {
+        return preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}\.(png|jpg|jpeg|webp)$/D', $name) === 1;
+    }
+
+    /** @return array<string, string> */
+    public function assets(): array
+    {
+        return $this->data['assets'] ?? [];
+    }
 
     public static function fromFile(string $file): self
     {
@@ -96,8 +108,19 @@ final class Manifest
         if (array_diff($permissions, array_keys(self::PERMISSIONS)) !== []) {
             $errors[] = __('Unknown permissions: :list.', ['list' => implode(', ', array_diff($permissions, array_keys(self::PERMISSIONS)))]);
         }
-        if (array_intersect(['lifecycle', 'pages'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
-            $errors[] = __('Lifecycle protection and pages require an SDK 2 extension.');
+        if (array_intersect(['lifecycle', 'pages', 'assets'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
+            $errors[] = __('Lifecycle protection, pages and assets require an SDK 2 extension.');
+        }
+        $assets = $data['assets'] ?? [];
+        if (! is_array($assets) || count($assets) > 100 || ($assets !== [] && ! in_array('assets', $permissions, true))) {
+            $errors[] = __('Assets must be declared with the assets permission.');
+        } else {
+            foreach ($assets as $name => $digest) {
+                if (! is_string($name) || ! self::assetName($name) || ! is_string($digest) || ! preg_match('/^[a-f0-9]{64}$/D', $digest)) {
+                    $errors[] = __('Assets must map raster image names to SHA-256 digests.');
+                    break;
+                }
+            }
         }
         foreach (['description' => 500, 'author' => 120, 'license' => 40] as $key => $max) {
             if (isset($data[$key]) && ! $str($key, $max)) {
