@@ -318,3 +318,8 @@ Cinema 1.1.0 opts in using `"motion": "atmospheric"`. Other themes can choose th
 ## Marketplace V2 compatibility
 
 The catalogue and installer continue to use SDK 1 and the existing registry format. Declare the Clubarr version range accurately. An incompatible registry version is rejected before downloading; the downloaded manifest, checksum, signature and dependency checks remain authoritative. The marketplace's selected-version trust confirmation is not a sandbox or permission expansion. See the V2 verification plan and [integration SDK](integration-sdk.md).
+
+
+### Signed raster assets (SDK 2)
+
+Extensions declaring `assets` can list a map of image filenames to lowercase SHA-256 digests in their manifest's `assets` object. Place the matching files under `assets/` in the package. Only PNG, JPEG and WebP files up to 2 MB and 4096 pixels per dimension are accepted. Verified, enabled extensions expose these static images to authenticated active accounts at `/plugin-assets/{vendor}/{name}/{filename}`. Recovery mode, missing files and digest mismatches fail closed. Do not include private records or secrets in assets. JavaScript, CSS, SVG and HTML are not supported by this contract.
