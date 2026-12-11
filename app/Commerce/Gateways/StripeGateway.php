@@ -107,6 +107,11 @@ final class StripeGateway implements CustomerPortalGateway, DisputeActionsGatewa
 
     public function fetchPayment(GatewayAccount $account, string $providerRef): PaymentSnapshot
     {
+        return $this->observePayment($account, $providerRef);
+    }
+
+    public function observePayment(GatewayAccount $account, string $providerRef): PaymentSnapshot
+    {
         $session = $this->client($account)->checkout->sessions->retrieve($providerRef);
         $status = match (true) {
             $session->payment_status === 'paid' => 'succeeded',

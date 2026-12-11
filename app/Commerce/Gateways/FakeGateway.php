@@ -87,6 +87,11 @@ final class FakeGateway implements Gateway, PlanChangeGateway, SubscriptionGatew
 
     public function fetchPayment(GatewayAccount $account, string $providerRef): PaymentSnapshot
     {
+        return $this->observePayment($account, $providerRef);
+    }
+
+    public function observePayment(GatewayAccount $account, string $providerRef): PaymentSnapshot
+    {
         $p = Cache::get('commerce:fake:payment:'.$providerRef) ?? throw new RuntimeException('Unknown fake payment.');
 
         return new PaymentSnapshot($providerRef, $p['status'], Money::of($p['amount'], $p['currency']), $p['order'], 'fake-merchant', 'sandbox');
