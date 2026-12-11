@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\CommerceWebhookController;
 use App\Http\Controllers\Api\IntegrationWebhookController;
 use App\Http\Controllers\Api\PluginApiController;
+use App\Http\Controllers\Api\PluginWebhookController;
 use App\Http\Controllers\Api\V1Controller;
 use App\Http\Controllers\Api\WebhooksApiController;
 use App\Http\Controllers\DiscordInteractionsController;
@@ -33,4 +34,7 @@ Route::post('/discord/interactions', DiscordInteractionsController::class)->midd
 
 // Inbound integration notifications: separate per-provider bearer secrets, not Clubarr API keys.
 Route::post('/commerce/webhooks/{gateway}/{account}', CommerceWebhookController::class)->whereIn('gateway', ['stripe', 'paypal', 'fake'])->whereUlid('account')->middleware('throttle:120,1');
+Route::post('/plugin-webhooks/{vendor}/{name}/{endpoint}', PluginWebhookController::class)
+    ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'endpoint' => '[a-z0-9][a-z0-9-]{0,59}'])
+    ->middleware('throttle:120,1,plugin-webhooks');
 Route::post('/integrations/{provider}/webhook', IntegrationWebhookController::class)->whereIn('provider', ['seerr', 'sonarr', 'radarr'])->middleware('throttle:30,1');
