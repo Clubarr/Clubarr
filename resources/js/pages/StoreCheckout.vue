@@ -10,7 +10,7 @@ import { t } from '../support/i18n.js';
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
     product: Object, priceId: String, subtotal: String, total: String, currency: String, tax: String, taxMode: String, taxKnown: Boolean, taxLabel: String, countries: Array,
-    needsProfile: Boolean, profile: Object, documents: Array, legalReady: Boolean, requestKey: String, canBuy: Boolean, purchaseBlockReason: String,
+    needsProfile: Boolean, profile: Object, documents: Array, legalReady: Boolean, requestKey: String, canBuy: Boolean, purchaseBlockReason: String, testCenterUrl: String,
     promotionsAvailable: { type: Boolean, default: false },
 });
 const page = usePage();
@@ -86,6 +86,7 @@ function pay() {
         <header class="mx-head"><div class="mx-head-text"><h1>{{ product.name }}</h1><p v-if="product.description">{{ product.description }}</p></div></header>
         <MxNotice v-if="page.flash?.status" tone="ok" :title="page.flash.status" role="status" />
         <MxNotice v-if="!canBuy" tone="warn" :title="purchaseBlockReason" />
+        <div v-if="testCenterUrl" class="mx-head-actions"><Link class="mx-btn mx-btn-primary" :href="testCenterUrl">{{ t('Test Center') }}</Link></div>
 
         <div class="co-grid">
             <div class="co-main">
