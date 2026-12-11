@@ -75,7 +75,7 @@ const groupState = group => {
         </div>
 
         <Panel title="Permission matrix" :icon="KeyRound" description="A tick means the role has the permission" flush>
-            <div class="cx-table-wrap">
+            <div class="cx-table-wrap" role="region" tabindex="0" aria-label="Role permissions">
                 <table>
                     <thead>
                         <tr><th scope="col">Permission</th><th v-for="role in roles" :key="role.key" scope="col" style="text-align: center" :title="role.name">{{ shortName(role.name) }}</th></tr>

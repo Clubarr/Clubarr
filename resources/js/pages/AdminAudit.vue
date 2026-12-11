@@ -68,7 +68,7 @@ const tone = action => (/(failed|denied|removed|deleted|revoked|disabled|restore
 
         <Panel :title="`${number(total)} ${total === 1 ? 'entry' : 'entries'}`" :icon="ListChecks" flush>
             <template #actions><label class="cx-check"><input v-model="showIp" type="checkbox"> Show IP addresses</label></template>
-            <div v-if="entries.data.length" class="cx-table-wrap">
+            <div v-if="entries.data.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Audit entries">
                 <table>
                     <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Details</th><th v-if="showIp" scope="col">IP address</th></tr></thead>
                     <tbody>
