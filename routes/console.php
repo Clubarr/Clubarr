@@ -36,6 +36,7 @@ Schedule::command('queue:prune-failed --hours=720')->daily();
 Schedule::command('auth:clear-resets')->hourly();
 Schedule::command('clubarr:plugin-updates')->dailyAt('04:40')->withoutOverlapping();
 Schedule::command('clubarr:plugin-webhooks')->everyMinute()->withoutOverlapping();
+Schedule::command('clubarr:plugin-effects')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:webhooks')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:security-cleanup')->dailyAt('03:50')->withoutOverlapping();
 Schedule::command('clubarr:enforce-policies')->everyMinute()->withoutOverlapping(5);

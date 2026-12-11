@@ -198,4 +198,40 @@ class PluginWebhookInboxTest extends TestCase
         $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'received', 'attempts' => 1]);
         $this->assertDatabaseCount('plugin_effect_outbox', 0);
     }
+
+    public function test_failed_local_receipt_can_be_requeued_by_operator_without_losing_identity(): void
+    {
+        $this->installWebhook(handler: '$x->webhookHandler("test", fn ($receipt) => null);');
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        DB::table('plugin_webhook_inbox')->update(['status' => 'failed', 'attempts' => 5, 'last_error' => 'handler_failed']);
+        $id = DB::table('plugin_webhook_inbox')->value('id');
+        $this->artisan('clubarr:plugin-webhook-retry', ['plugin' => 'acme/hello', 'receipt' => $id])->assertSuccessful();
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['id' => $id, 'status' => 'received', 'attempts' => 0]);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['id' => $id, 'status' => 'processed']);
+        $this->artisan('clubarr:plugin-webhook-retry', ['plugin' => 'acme/hello', 'receipt' => $id])->assertFailed();
+    }
+
+    public function test_effect_dispatcher_runs_once_and_preserves_ambiguous_results_for_review(): void
+    {
+        $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { $receipt->deferEffect("provision", "order-42"); $receipt->deferEffect("uncertain", "order-43"); }); $x->effectHandler("provision", function ($effect) { \\App\\Models\\User::factory()->create(["name" => $effect->key]); }); $x->effectHandler("uncertain", function ($effect) { throw new \\RuntimeException("private details"); });');
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->artisan('clubarr:plugin-effects')->assertSuccessful();
+        $this->artisan('clubarr:plugin-effects')->assertSuccessful();
+        $this->assertDatabaseHas('plugin_effect_outbox', ['kind' => 'provision', 'status' => 'done']);
+        $this->assertDatabaseHas('plugin_effect_outbox', ['kind' => 'uncertain', 'status' => 'review']);
+        $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_expired_effect_claim_is_never_automatically_replayed(): void
+    {
+        $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { $receipt->deferEffect("provision", "order-42"); }); $x->effectHandler("provision", function ($effect) { \\App\\Models\\User::factory()->create(); });');
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        DB::table('plugin_effect_outbox')->update(['status' => 'running', 'updated_at' => now()->subMinutes(20)]);
+        $this->artisan('clubarr:plugin-effects')->assertSuccessful();
+        $this->assertDatabaseHas('plugin_effect_outbox', ['status' => 'review']);
+        $this->assertDatabaseCount('users', 1);
+    }
 }
