@@ -4,6 +4,8 @@ namespace App\Commerce;
 
 use App\Commerce\Orders\Order;
 use App\Services\SiteSettings;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * The operating mode (architecture §3.0). "Off" means never configured; "disabled" means an
@@ -51,6 +53,14 @@ final class CommerceMode
     {
         $open = Order::query()->whereIn('status', Order::OPEN_STATUSES)->count();
 
-        return $open > 0 ? [__('Open orders: :count', ['count' => $open])] : [];
+        $obligations = $open > 0 ? [__('Open orders: :count', ['count' => $open])] : [];
+        if (Schema::hasTable('commerce_refunds')) {
+            $pending = DB::table('commerce_refunds')->where('status', 'pending')->count();
+            if ($pending > 0) {
+                $obligations[] = __('Unresolved refunds: :count', ['count' => $pending]);
+            }
+        }
+
+        return $obligations;
     }
 }

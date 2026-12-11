@@ -5,12 +5,15 @@ namespace App\Providers;
 use App\Automation\Catalogue;
 use App\Automation\Registry;
 use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Disputes\DisputeConsequences;
 use App\Commerce\Disputes\DisputeEvents;
+use App\Commerce\Disputes\DisputeLedger;
 use App\Commerce\Fulfilment\FulfilmentDispatcher;
 use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
 use App\Commerce\Invitations\GiftClaimMailer;
 use App\Commerce\Invoices\Invoices;
+use App\Commerce\Membership\RefundAccessConsequences;
 use App\Commerce\Orders\Order;
 use App\Commerce\Payments\SandboxRefunds;
 use App\Commerce\Subscriptions\DeletionCancellations;
@@ -125,11 +128,18 @@ class AppServiceProvider extends ServiceProvider
             app(WebhookHandlers::class)->register($type, $settleFromWebhook);
         }
 
+        app(Outbox::class)->handle(DisputeConsequences::KIND,
+            fn (array $payload) => app(DisputeConsequences::class)->apply((int) $payload['dispute'], (int) $payload['revision']));
+        app(Outbox::class)->handle(DisputeEvents::CHANGED,
+            fn (array $payload) => app(DisputeLedger::class)->ingest($payload));
+
         // F8 gift claim mail, durable and retried (GiftClaimMailer).
         app(Outbox::class)->handle(RenewalReminders::KIND,
             fn (array $payload) => app(RenewalReminders::class)->deliver((int) $payload['subscription'], (int) $payload['period_end']));
         app(Outbox::class)->handle(DeletionCancellations::KIND,
             fn (array $payload) => app(DeletionCancellations::class)->handle((int) $payload['subscription']));
+        app(Outbox::class)->handle(RefundAccessConsequences::KIND,
+            fn (array $payload) => app(RefundAccessConsequences::class)->apply((int) $payload['refund']));
         app(Outbox::class)->handle(SandboxRefunds::NOTE_KIND,
             fn (array $payload) => app(SandboxRefunds::class)->issueCreditNote((int) $payload['refund']));
         app(Outbox::class)->handle(Invoices::ORDER_KIND, function (array $payload): void {

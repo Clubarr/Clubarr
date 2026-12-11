@@ -6,6 +6,7 @@ use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Invoices\Invoice;
 use App\Commerce\Invoices\Invoices;
+use App\Commerce\Membership\RefundAccessConsequences;
 use App\Commerce\Orders\Order;
 use App\Commerce\Support\Money;
 use App\Commerce\Support\Outbox;
@@ -18,7 +19,7 @@ use RuntimeException;
 /**
  * Internal sandbox-only refund experiment. No public/admin route yet.
  * Reserve before provider I/O; an uncertain result remains pending for review, never retried automatically.
- * Order and entitlement transitions are deliberately not activated in this slice.
+ * Verified refunds update order status; an opt-in access policy processes full refunds separately.
  */
 final class SandboxRefunds
 {
@@ -36,7 +37,7 @@ final class SandboxRefunds
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
             $account = $locked->gatewayAccount;
             if ($enabled !== '1' || ! $staff->is_admin || $staff->disabled_at !== null
-                || $locked->payment_source !== 'gateway' || $locked->status !== 'fulfilled'
+                || $locked->payment_source !== 'gateway' || ! in_array($locked->status, ['fulfilled', 'partially_refunded', 'refunded'], true)
                 || ($locked->snapshot['product']['kind'] ?? null) === 'subscription'
                 || $account === null || $account->gateway !== 'fake' || $account->environment !== 'sandbox'
                 || ! $account->enabled || $locked->checkout_ref === null || $locked->currency !== $amount->currency) {
@@ -64,7 +65,7 @@ final class SandboxRefunds
 
                 return [(int) $existing->id, false, (string) $payment->provider_payment_ref, (int) $payment->amount_minor, $account->id, 0, $key];
             }
-            if (! in_array($payment->status, ['succeeded', 'partially_refunded'], true)
+            if ($locked->status === 'refunded' || ! in_array($payment->status, ['succeeded', 'partially_refunded'], true)
                 || DB::table('commerce_refunds')->where('payment_id', $payment->id)->where('status', 'pending')->exists()) {
                 throw new InvalidArgumentException('Payment is not refundable or needs review.');
             }
@@ -113,6 +114,7 @@ final class SandboxRefunds
         }
 
         DB::transaction(function () use ($id, $result, $status, $order): void {
+            $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
             $refund = DB::table('commerce_refunds')->where('id', $id)->lockForUpdate()->first();
             if ($refund === null || $refund->status !== 'pending') {
                 throw new RuntimeException('Refund reservation changed; review required.');
@@ -124,6 +126,12 @@ final class SandboxRefunds
             DB::table('commerce_payments')->where('id', $refund->payment_id)->update([
                 'status' => $status, 'raw_status' => $status, 'last_fetched_at' => now(), 'updated_at' => now(),
             ]);
+            if (in_array($locked->status, ['fulfilled', 'partially_refunded'], true)) {
+                $locked->update(['status' => $status]);
+            }
+            if ($status === 'refunded' && config('clubarr.commerce_sandbox_refund_access')) {
+                app(Outbox::class)->add(RefundAccessConsequences::KIND, RefundAccessConsequences::KIND.':'.$id, ['refund' => $id]);
+            }
             app(Outbox::class)->add(self::NOTE_KIND, self::NOTE_KIND.':'.$id, ['refund' => $id]);
             Audit::log('commerce.sandbox_refund_recorded', $order, ['refund' => $id, 'amount_minor' => $result->amount->minor, 'currency' => $result->amount->currency]);
         }, 3);

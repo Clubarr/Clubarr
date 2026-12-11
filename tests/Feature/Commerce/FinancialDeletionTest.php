@@ -75,6 +75,25 @@ class FinancialDeletionTest extends TestCase
         $this->assertSame($order->gateway_account_id, $stored->gateway_account_id);
     }
 
+    public function test_terminal_zero_total_order_keeps_nonfinancial_facts_without_billing_identity(): void
+    {
+        $buyer = User::factory()->create();
+        $order = Order::query()->create([
+            'user_id' => $buyer->id, 'status' => 'fulfilled_without_payment', 'payment_source' => 'none',
+            'billing_snapshot' => ['name' => 'Private Buyer'], 'tax_snapshot' => ['mode' => 'none'],
+            'snapshot' => ['product' => ['name' => 'Access']], 'currency' => 'DKK',
+            'subtotal_minor' => 1000, 'discount_minor' => 1000, 'tax_minor' => 0, 'total_minor' => 0,
+            'idempotency_key' => (string) Str::uuid(), 'fulfilled_at' => now(),
+        ]);
+
+        $buyer->delete();
+        $this->assertDatabaseMissing('users', ['id' => $buyer->id]);
+        $this->assertNull($order->fresh()->user_id);
+        $this->assertSame(['anonymized' => true], $order->fresh()->billing_snapshot);
+        $this->assertSame('fulfilled_without_payment', $order->fresh()->status);
+        $this->assertSame(0, $order->fresh()->total_minor);
+    }
+
     public function test_non_commerce_member_can_still_be_deleted(): void
     {
         $buyer = User::factory()->create();

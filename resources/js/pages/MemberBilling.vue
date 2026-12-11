@@ -12,6 +12,7 @@ import { t } from '../support/i18n.js';
 import { every, statusLabel } from '../support/subscriptions.js';
 
 defineProps({ site: Object, viewer: Object, urls: Object, current: String, orders: Array, profile: Object, countries: Array,
+    paymentHistory: { type: Object, default: () => ({ payments: [], refunds: [] }) },
     subscriptions: { type: Array, default: () => [] }, documents: { type: Array, default: () => [] }, cancelReasons: { type: Array, default: () => [] } });
 const page = usePage().props;
 const date = iso => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
@@ -106,6 +107,25 @@ function confirmCancel() {
                     <span class="bill-amount">{{ o.total }} {{ o.currency }}</span>
                     <span class="bill-status" :class="`is-${o.status.tone}`">{{ o.status.label }}</span>
                     <Link class="mx-btn mx-btn-small" :href="o.url" :aria-label="`${t('Details')}: ${o.product}`">{{ t('Details') }}</Link>
+                </li>
+            </ul>
+        </MxSection>
+        <MxSection :title="t('Payment history')" :intro="t('Recorded payments and confirmed refunds only. Provider history may be incomplete. The latest 100 of each are shown; download billing data for all recorded entries.')">
+            <p v-if="!paymentHistory.payments.length && !paymentHistory.refunds.length" class="mx-hint">{{ t('No recorded payments or refunds.') }}</p>
+            <ul v-else class="bill-list">
+                <li v-for="(p, index) in paymentHistory.payments" :key="'payment-'+index" class="mx-card bill-row">
+                    <div class="bill-main">
+                        <strong>{{ t('Recorded payment') }} · {{ p.environment === 'sandbox' ? t('Test mode') : t('Payment') }}</strong>
+                        <span class="mx-hint">{{ date(p.recordedAt) }} · {{ t('Order') }} <code>{{ p.order.slice(-8) }}</code></span>
+                        <span v-if="p.periodStart && p.periodEnd" class="mx-hint">{{ date(p.periodStart) }} – {{ date(p.periodEnd) }}</span>
+                        <span class="mx-hint">{{ t('Confirmed refunds') }}: {{ p.refunded }} {{ p.currency }}</span>
+                    </div>
+                    <span class="bill-amount">{{ p.amount }} {{ p.currency }}</span>
+                </li>
+                <li v-for="(r, index) in paymentHistory.refunds" :key="'refund-'+index" class="mx-card bill-row">
+                    <div class="bill-main"><strong>{{ t('Confirmed refund') }} · {{ r.environment === 'sandbox' ? t('Test mode') : t('Payment') }}</strong>
+                        <span class="mx-hint">{{ date(r.confirmedAt) }} · {{ t('Order') }} <code>{{ r.order.slice(-8) }}</code></span></div>
+                    <span class="bill-amount">{{ r.amount }} {{ r.currency }}</span>
                 </li>
             </ul>
         </MxSection>
