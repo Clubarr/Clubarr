@@ -2,13 +2,16 @@
 
 namespace Tests\Feature\Commerce;
 
+use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Gateways\Data\CheckoutRequest;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Gateways\InvalidWebhook;
 use App\Commerce\Orders\Order;
+use App\Commerce\Payments\CaptureRecoveryEffects;
 use App\Commerce\Support\Money;
 use App\Models\User;
+use App\Plugins\Sdk\EffectIntent;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -258,5 +261,83 @@ class PayPalGatewayTest extends TestCase
             Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
         }
         $this->assertDatabaseCount('commerce_payments', 0);
+    }
+
+    public function test_read_only_payment_observation_never_captures_an_approved_paypal_order(): void
+    {
+        $account = $this->account();
+        $this->orderStatus = 'APPROVED';
+        $payment = app(GatewayRegistry::class)->get('paypal')->observePayment($account, 'PPORDER1');
+
+        $this->assertSame('pending', $payment->status);
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+    }
+
+    public function test_expired_paypal_order_is_never_captured_by_settlement_or_reconciliation(): void
+    {
+        $account = $this->account();
+        $account->update(['merchant_ref' => 'MERCHANT1', 'enabled' => true]);
+        $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'expired',
+            'payment_source' => 'gateway', 'gateway_account_id' => $account->id, 'checkout_ref' => 'PPORDER1',
+            'currency' => 'DKK', 'subtotal_minor' => 12500, 'discount_minor' => 0, 'total_minor' => 12500,
+            'idempotency_key' => hash('sha256', 'expired-paypal'), 'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => []]);
+        $this->reference = $order->public_id;
+        $this->orderStatus = 'APPROVED';
+
+        $this->assertSame('expired', app(SettleCheckout::class)->settle($order));
+        $this->artisan('clubarr:commerce-reconcile')->assertSuccessful();
+
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->assertDatabaseHas('commerce_orders', ['id' => $order->id, 'status' => 'expired']);
+    }
+
+    public function test_late_paypal_capture_is_recorded_for_review_without_automatic_grant(): void
+    {
+        $account = $this->account();
+        $account->update(['merchant_ref' => 'MERCHANT1', 'enabled' => true]);
+        $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'expired',
+            'payment_source' => 'gateway', 'gateway_account_id' => $account->id, 'checkout_ref' => 'PPORDER1',
+            'currency' => 'DKK', 'subtotal_minor' => 12500, 'discount_minor' => 0, 'total_minor' => 12500,
+            'idempotency_key' => hash('sha256', 'late-paypal'), 'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => []]);
+        $this->reference = $order->public_id;
+        $this->orderStatus = 'COMPLETED';
+        $this->captureStatus = 'COMPLETED';
+
+        $this->artisan('clubarr:commerce-reconcile')->assertSuccessful();
+        $this->artisan('clubarr:commerce-reconcile')->assertSuccessful();
+
+        $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'status' => 'succeeded', 'amount_minor' => 12500]);
+        $this->assertDatabaseCount('commerce_payments', 1);
+        $this->assertDatabaseHas('commerce_reconciliation_items', ['order_id' => $order->id, 'kind' => 'late_capture', 'review_status' => 'open']);
+        $this->assertDatabaseHas('commerce_orders', ['id' => $order->id, 'status' => 'expired']);
+        $this->assertDatabaseMissing('commerce_outbox', ['kind' => 'commerce.fulfil']);
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+    }
+
+    public function test_sdk_capture_reconciliation_requires_exact_paypal_payment_and_local_ledger(): void
+    {
+        $account = $this->account();
+        $account->update(['merchant_ref' => 'MERCHANT1', 'enabled' => true]);
+        $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'pending',
+            'payment_source' => 'gateway', 'gateway_account_id' => $account->id, 'checkout_ref' => 'PPORDER1',
+            'currency' => 'DKK', 'subtotal_minor' => 12500, 'discount_minor' => 0, 'total_minor' => 12500,
+            'idempotency_key' => hash('sha256', 'paypal-sdk-recovery'), 'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => []]);
+        $this->reference = $order->public_id;
+        $effect = new EffectIntent(str_repeat('a', 64), 'capture-recorded', 'order-'.$order->id);
+        $recovery = app(CaptureRecoveryEffects::class);
+        $this->orderStatus = 'APPROVED';
+        $this->assertFalse($recovery->confirmed($effect));
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->orderStatus = 'COMPLETED';
+        $this->captureStatus = 'COMPLETED';
+        $this->assertFalse($recovery->confirmed($effect));
+        $this->assertSame('paid', app(SettleCheckout::class)->settle($order));
+        $this->assertTrue($recovery->confirmed($effect));
+
+        DB::table('commerce_payment_transaction_refs')->where('type', 'paypal_capture')->delete();
+        $this->assertFalse($recovery->confirmed($effect));
+        $this->assertDatabaseCount('commerce_payments', 1);
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
     }
 }

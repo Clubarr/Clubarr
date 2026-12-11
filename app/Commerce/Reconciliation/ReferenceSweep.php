@@ -75,7 +75,7 @@ final class ReferenceSweep
                 continue;
             }
             try {
-                $payment = $this->gateways->get($account->gateway)->fetchPayment($account, (string) $order->checkout_ref);
+                $payment = $this->gateways->get($account->gateway)->observePayment($account, (string) $order->checkout_ref);
                 $after = $this->settle->settle($order);
             } catch (Throwable $e) {
                 report($e);
@@ -97,8 +97,8 @@ final class ReferenceSweep
     /** Recover a capture that arrived after local expiry without creating a grant or repeating a charge. */
     private function latePayments(GatewayAccount $account): void
     {
-        // PayPal fetchPayment may capture an approved order; this sweep must be read-only at the provider.
-        if ($account->environment !== 'sandbox' || ! in_array($account->gateway, ['fake', 'stripe'], true)
+        // Terminal settlement uses observePayment for every supported gateway.
+        if ($account->environment !== 'sandbox' || ! in_array($account->gateway, ['fake', 'stripe', 'paypal'], true)
             || ReconciliationRun::query()->where('gateway_account_id', $account->id)->where('scope', 'late_sweep')
                 ->where('status', 'completed')->where('finished_at', '>', now()->subHours(23))->exists()) {
             return;
@@ -135,7 +135,7 @@ final class ReferenceSweep
             ->whereNotNull('checkout_ref')->where('paid_at', '>=', now()->subDays(self::PAID_WINDOW_DAYS))->orderBy('id')->limit(self::LIMIT * 5)->get();
         foreach ($orders as $order) {
             try {
-                $payment = $this->gateways->get($account->gateway)->fetchPayment($account, (string) $order->checkout_ref);
+                $payment = $this->gateways->get($account->gateway)->observePayment($account, (string) $order->checkout_ref);
             } catch (Throwable $e) {
                 report($e);
                 $counts['errors']++;
@@ -143,7 +143,10 @@ final class ReferenceSweep
                 continue;
             }
             $counts['checked']++;
-            $differs = $payment->status !== 'succeeded' || $payment->amount->currency !== $order->currency || $payment->amount->minor < $order->total_minor;
+            $differs = $payment->status !== 'succeeded' || $payment->providerRef !== $order->checkout_ref
+                || $payment->orderReference !== $order->public_id || $payment->environment !== $account->environment
+                || ($account->merchant_ref !== null && $payment->merchantRef !== $account->merchant_ref)
+                || $payment->amount->currency !== $order->currency || $payment->amount->minor < $order->total_minor;
             if ($differs && ! ReconciliationItem::query()->where('order_id', $order->id)->where('review_status', 'open')->exists()) {
                 $counts['mismatch']++;
                 $this->record($run, $order, 'payment_check', 'mismatch', [

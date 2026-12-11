@@ -42,7 +42,11 @@ final class SettleCheckout
         if (HostedSandboxPolicy::hosted($order)) {
             HostedSandboxPolicy::assertOrder($order);
         }
-        $payment = $this->gateways->get($account->gateway)->fetchPayment($account, $order->checkout_ref);
+        $gateway = $this->gateways->get($account->gateway);
+        // Terminal orders are financial observations only: never initiate a new capture.
+        $payment = in_array($order->status, ['expired', 'failed'], true)
+            ? $gateway->observePayment($account, $order->checkout_ref)
+            : $gateway->fetchPayment($account, $order->checkout_ref);
 
         if (HostedSandboxPolicy::hosted($order) && ! HostedSandboxPolicy::matches($order, $payment)) {
             Audit::log('commerce.order.payment_mismatch', $order, ['order' => $order->public_id]);

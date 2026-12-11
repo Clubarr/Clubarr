@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Plugins;
 
+use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Orders\Order;
 use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\InvalidPlugin;
@@ -10,7 +13,10 @@ use App\Plugins\Plugins;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use Stripe\ApiRequestor;
+use Tests\Feature\Commerce\FakeStripeApi;
 use Tests\TestCase;
 
 class PluginWebhookInboxTest extends TestCase
@@ -291,5 +297,105 @@ class PluginWebhookInboxTest extends TestCase
         $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => 'other/plugin', 'effect' => $unknown])->assertFailed();
         $this->artisan('clubarr:plugin-effects')->assertSuccessful();
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_stripe_capture_effect_only_resolves_after_the_existing_writer_records_the_capture(): void
+    {
+        $api = new FakeStripeApi;
+        ApiRequestor::setHttpClient($api);
+        try {
+            $account = GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => 'S', 'enabled' => true,
+                'credentials' => ['secret_key' => 'sk_test_51abcdefghijklmnop'], 'merchant_ref' => 'acct_test_123']);
+            $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'pending', 'payment_source' => 'gateway',
+                'gateway_account_id' => $account->id, 'checkout_ref' => 'cs_test_1', 'currency' => 'DKK', 'subtotal_minor' => 12500,
+                'discount_minor' => 0, 'total_minor' => 12500, 'idempotency_key' => hash('sha256', 'stripe-sdk-recovery'),
+                'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => []]);
+            $api->session = ['payment_status' => 'paid', 'status' => 'complete', 'client_reference_id' => $order->public_id];
+            $plugin = $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { $receipt->deferEffect("capture-recorded", "order-'.$order->id.'"); }); app(\App\Commerce\Payments\CaptureRecoveryEffects::class)->register($x);');
+            $this->deliver('{"id":"evt_capture"}')->assertStatus(202);
+            $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+            $this->artisan('clubarr:plugin-effects')->assertSuccessful();
+            $this->assertDatabaseHas('plugin_effect_outbox', ['kind' => 'capture-recorded', 'status' => 'review']);
+            $this->assertDatabaseCount('commerce_payments', 0);
+            $id = DB::table('plugin_effect_outbox')->value('id');
+            $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => $plugin->id, 'effect' => $id])->assertFailed();
+
+            $this->assertSame('paid', app(SettleCheckout::class)->settle($order));
+            $this->artisan('clubarr:plugin-effect-reconcile', ['plugin' => $plugin->id, 'effect' => $id])->assertSuccessful();
+            $this->assertDatabaseHas('plugin_effect_outbox', ['id' => $id, 'status' => 'done']);
+            $this->assertDatabaseCount('commerce_payments', 1);
+            $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'amount_minor' => 12500, 'currency' => 'DKK']);
+            $this->assertSame([], array_values(array_filter($api->calls(), fn ($call) => ! str_starts_with($call, 'GET '))));
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+    }
+
+    public function test_stripe_sdk_ingress_authenticates_the_account_and_stages_only_the_matching_order(): void
+    {
+        $secret = 'whsec_fixturesecret123456789';
+        $account = GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => 'S', 'enabled' => true,
+            'credentials' => ['secret_key' => 'sk_test_51abcdefghijklmnop'], 'webhook_secret' => $secret, 'merchant_ref' => 'acct_test_123']);
+        $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'pending', 'payment_source' => 'gateway',
+            'gateway_account_id' => $account->id, 'checkout_ref' => 'cs_test_1', 'currency' => 'DKK', 'subtotal_minor' => 12500,
+            'discount_minor' => 0, 'total_minor' => 12500, 'idempotency_key' => hash('sha256', 'stripe-sdk-ingress'),
+            'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => []]);
+        $this->installWebhook(handler: 'app(\App\Commerce\Payments\CaptureWebhookIngress::class)->register($x, '.$account->id.');');
+        $url = '/api/plugin-webhooks/acme/hello/stripe-'.strtolower($account->public_id);
+        $body = json_encode(['id' => 'evt_sdk_capture', 'object' => 'event', 'type' => 'checkout.session.completed', 'livemode' => false,
+            'data' => ['object' => ['id' => 'cs_test_1', 'object' => 'checkout.session', 'amount_total' => 1]]]);
+        $time = now()->getTimestamp();
+        $signature = 't='.$time.',v1='.hash_hmac('sha256', $time.'.'.$body, $secret);
+
+        $this->call('POST', $url, [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_STRIPE_SIGNATURE' => 'invalid'], $body)->assertStatus(400);
+        $this->assertDatabaseCount('plugin_webhook_inbox', 0);
+        $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_STRIPE_SIGNATURE' => $signature];
+        $this->call('POST', $url, [], [], [], $headers, $body)->assertStatus(202);
+        $this->call('POST', $url, [], [], [], $headers, $body)->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+
+        $this->assertDatabaseCount('plugin_webhook_inbox', 1);
+        $this->assertDatabaseCount('plugin_effect_outbox', 1);
+        $this->assertDatabaseHas('plugin_effect_outbox', ['kind' => 'capture-recorded', 'reference' => 'order-'.$order->id, 'status' => 'pending']);
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->assertDatabaseHas('commerce_orders', ['id' => $order->id, 'status' => 'pending']);
+    }
+
+    public function test_paypal_sdk_ingress_rejects_bad_signatures_and_does_not_stage_another_accounts_order(): void
+    {
+        $account = GatewayAccount::query()->create(['gateway' => 'paypal', 'environment' => 'sandbox', 'label' => 'P', 'enabled' => true,
+            'credentials' => ['client_id' => 'client_fixture', 'client_secret' => 'secret_fixture', 'webhook_id' => 'WEBHOOK1'], 'merchant_ref' => 'MERCHANT1']);
+        $other = GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => 'Other', 'enabled' => true,
+            'credentials' => ['secret_key' => 'sk_test_51abcdefghijklmnop'], 'merchant_ref' => 'acct_other']);
+        $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'pending', 'payment_source' => 'gateway',
+            'gateway_account_id' => $other->id, 'checkout_ref' => 'PPORDER1', 'currency' => 'DKK', 'subtotal_minor' => 12500,
+            'discount_minor' => 0, 'total_minor' => 12500, 'idempotency_key' => hash('sha256', 'paypal-sdk-ingress'),
+            'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => []]);
+        $valid = false;
+        Http::preventStrayRequests();
+        Http::fake(function ($request) use (&$valid) {
+            return match (parse_url($request->url(), PHP_URL_PATH)) {
+                '/v1/oauth2/token' => Http::response(['access_token' => 'fixture-token', 'expires_in' => 32400]),
+                '/v1/notifications/verify-webhook-signature' => Http::response(['verification_status' => $valid ? 'SUCCESS' : 'FAILURE']),
+                default => Http::response([], 500),
+            };
+        });
+        $this->installWebhook(handler: 'app(\App\Commerce\Payments\CaptureWebhookIngress::class)->register($x, '.$account->id.');');
+        $url = '/api/plugin-webhooks/acme/hello/paypal-'.strtolower($account->public_id);
+        $body = json_encode(['id' => 'WH-SDK-1', 'event_type' => 'PAYMENT.CAPTURE.COMPLETED',
+            'resource' => ['id' => 'CAP1', 'supplementary_data' => ['related_ids' => ['order_id' => 'PPORDER1']]]]);
+        $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_PAYPAL_TRANSMISSION_ID' => 'T1', 'HTTP_PAYPAL_TRANSMISSION_TIME' => now()->toIso8601String(),
+            'HTTP_PAYPAL_TRANSMISSION_SIG' => 'sig', 'HTTP_PAYPAL_CERT_URL' => 'https://api.sandbox.paypal.com/cert.pem', 'HTTP_PAYPAL_AUTH_ALGO' => 'SHA256withRSA'];
+        $this->call('POST', $url, [], [], [], $headers, $body)->assertStatus(400);
+        $this->assertDatabaseCount('plugin_webhook_inbox', 0);
+        $valid = true;
+        $this->call('POST', $url, [], [], [], $headers, $body)->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'received', 'attempts' => 1]);
+        $this->assertDatabaseCount('plugin_effect_outbox', 0);
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->assertDatabaseHas('commerce_orders', ['id' => $order->id, 'status' => 'pending']);
+        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/capture'));
     }
 }

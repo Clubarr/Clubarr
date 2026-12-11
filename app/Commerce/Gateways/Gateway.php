@@ -31,7 +31,11 @@ interface Gateway
     /** @throws InvalidWebhook when the signature, timestamp or body is not valid */
     public function verifyWebhook(GatewayAccount $account, Request $request): VerifiedEvent;
 
+    /** Checkout settlement may capture a buyer-approved payment. Never use for read-only recovery. */
     public function fetchPayment(GatewayAccount $account, string $providerRef): PaymentSnapshot;
+
+    /** Observe existing provider state; never capture, refund, cancel or create a payment. */
+    public function observePayment(GatewayAccount $account, string $providerRef): PaymentSnapshot;
 
     /** Idempotent per key. */
     public function refund(GatewayAccount $account, string $providerPaymentRef, Money $amount, string $idempotencyKey): RefundSnapshot;
