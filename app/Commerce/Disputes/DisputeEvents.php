@@ -21,6 +21,9 @@ final class DisputeEvents
 {
     public const CHANGED = 'commerce.dispute_changed';
 
+    /** Whether the last refresh() published a new snapshot (false: fetched fine, nothing changed). */
+    public bool $published = false;
+
     public function __construct(private readonly GatewayRegistry $gateways, private readonly Outbox $outbox) {}
 
     public function refresh(GatewayAccount $account, string $providerDisputeRef): DisputeSnapshot
@@ -34,7 +37,7 @@ final class DisputeEvents
             throw new RuntimeException('A dispute from another environment never changes this account.');
         }
         $fingerprint = $snapshot->fingerprint($account->id);
-        DB::transaction(fn () => $this->outbox->add(self::CHANGED, self::CHANGED.':'.$fingerprint, [
+        $this->published = DB::transaction(fn () => $this->outbox->add(self::CHANGED, self::CHANGED.':'.$fingerprint, [
             'account' => $account->public_id, 'merchant' => $account->merchant_ref, 'dispute' => $snapshot->providerRef,
             'payment_refs' => array_map(fn (TransactionRef $r) => $r->toArray(), $snapshot->paymentRefs), 'order' => $snapshot->orderReference,
             'status' => $snapshot->status, 'amount_minor' => $snapshot->amount->minor, 'currency' => $snapshot->amount->currency, 'reason' => $snapshot->reason,

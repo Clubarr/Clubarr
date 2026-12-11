@@ -6,6 +6,7 @@ use App\Automation\Catalogue;
 use App\Automation\Registry;
 use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Disputes\DisputeEvents;
+use App\Commerce\Disputes\DisputeLedger;
 use App\Commerce\Fulfilment\FulfilmentDispatcher;
 use App\Commerce\Gateways\WebhookEvent;
 use App\Commerce\Gateways\WebhookHandlers;
@@ -125,6 +126,9 @@ class AppServiceProvider extends ServiceProvider
             'CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.DECLINED'] as $type) {
             app(WebhookHandlers::class)->register($type, $settleFromWebhook);
         }
+
+        app(Outbox::class)->handle(DisputeEvents::CHANGED,
+            fn (array $payload) => app(DisputeLedger::class)->ingest($payload));
 
         // F8 gift claim mail, durable and retried (GiftClaimMailer).
         app(Outbox::class)->handle(RenewalReminders::KIND,
