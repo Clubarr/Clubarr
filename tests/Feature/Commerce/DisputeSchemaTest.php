@@ -12,9 +12,9 @@ class DisputeSchemaTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function account(string $label): GatewayAccount
+    private function account(string $label, string $gateway = 'stripe'): GatewayAccount
     {
-        return GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => $label, 'enabled' => false]);
+        return GatewayAccount::query()->create(['gateway' => $gateway, 'environment' => 'sandbox', 'label' => $label, 'enabled' => false]);
     }
 
     private function row(GatewayAccount $account): array
@@ -30,7 +30,7 @@ class DisputeSchemaTest extends TestCase
     public function test_unmatched_disputes_are_retained_without_a_payment_or_member_and_scoped_to_account(): void
     {
         $first = $this->account('First');
-        $second = $this->account('Second');
+        $second = $this->account('Second', 'paypal');
         DB::table('commerce_disputes')->insert($this->row($first));
         DB::table('commerce_disputes')->insert($this->row($second));
         $this->assertDatabaseCount('commerce_disputes', 2);
