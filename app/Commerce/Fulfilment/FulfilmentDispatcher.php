@@ -71,6 +71,7 @@ final class FulfilmentDispatcher
             }
             if ($hosted && (! HostedSandboxPolicy::memberAllowed($member)
                 || ! HostedSandboxPolicy::matches($order, $payment)
+                || $order->gatewayAccount->gateway !== 'stripe' || $order->gatewayAccount->environment !== 'sandbox'
                 || $order->gatewayAccount->merchant_ref !== $payment->merchantRef
                 || ! DB::table('commerce_payments')->where('order_id', $order->id)
                     ->where('gateway_account_id', $order->gateway_account_id)->where('provider_payment_ref', $order->checkout_ref)
