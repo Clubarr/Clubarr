@@ -191,6 +191,7 @@ async function toggleFavorite(item) {
 const collapsed = ref(false);
 const drawer = ref(false);
 const menu = ref(false);
+const accountMenuTrigger = ref(null);
 const palette = ref(false);
 const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAccountTheme('admin', page);
 
@@ -206,6 +207,12 @@ function onKey(event) {
         drawer.value = false;
         menu.value = false;
     }
+}
+function closeAccountMenu(event) {
+    if (!menu.value) return;
+    event.stopPropagation();
+    menu.value = false;
+    accountMenuTrigger.value?.focus();
 }
 function closeMenu(event) {
     if (!event.target.closest?.('.cx-menu')) menu.value = false;
@@ -283,19 +290,19 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                         <component :is="theme === 'dark' ? Sun : Moon" :size="18" />
                     </button>
                     <small v-if="themeFailed" role="alert">Could not save your theme preference. Try again.</small>
-                    <div class="cx-menu">
-                        <button type="button" class="cx-menu-trigger" :aria-label="t(':initials :name :role account menu', { initials: initials(viewer.name), name: viewer.name, role: viewerRole })" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu">
+                    <div class="cx-menu" @keydown.esc="closeAccountMenu">
+                        <button ref="accountMenuTrigger" type="button" class="cx-menu-trigger" :aria-label="t(':initials :name :role account menu', { initials: initials(viewer.name), name: viewer.name, role: viewerRole })" aria-controls="cx-account-menu" :aria-expanded="menu" @click="menu = !menu">
                             <span class="cx-avatar" aria-hidden="true">{{ initials(viewer.name) }}</span>
                             <span class="cx-menu-who"><span>{{ viewer.name }}</span><small>{{ viewerRole }}</small></span>
                         </button>
-                        <div v-if="menu" class="cx-popover" role="menu">
-                            <Link role="menuitem" :href="urls.account"><UserRound :size="16" aria-hidden="true" /> My account</Link>
-                            <Link role="menuitem" :href="urls.home"><ArrowDownLeft :size="16" aria-hidden="true" /> Member view</Link>
-                            <Link v-if="urls.roles" role="menuitem" :href="urls.roles"><ShieldCheck :size="16" aria-hidden="true" /> Roles &amp; permissions</Link>
+                        <div v-show="menu" id="cx-account-menu" class="cx-popover">
+                            <Link :href="urls.account"><UserRound :size="16" aria-hidden="true" /> My account</Link>
+                            <Link :href="urls.home"><ArrowDownLeft :size="16" aria-hidden="true" /> Member view</Link>
+                            <Link v-if="urls.roles" :href="urls.roles"><ShieldCheck :size="16" aria-hidden="true" /> Roles &amp; permissions</Link>
                             <hr>
                             <form :action="urls.logout" method="post">
                                 <input type="hidden" name="_token" :value="page.props.csrfToken">
-                                <button role="menuitem"><LogOut :size="16" aria-hidden="true" /> Sign out</button>
+                                <button><LogOut :size="16" aria-hidden="true" /> Sign out</button>
                             </form>
                         </div>
                     </div>
