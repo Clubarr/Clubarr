@@ -99,7 +99,7 @@ final class ReferenceSweep
     {
         // PayPal fetchPayment may capture an approved order; this sweep must be read-only at the provider.
         if ($account->environment !== 'sandbox' || ! in_array($account->gateway, ['fake', 'stripe'], true)
-            || ReconciliationRun::query()->where('gateway_account_id', $account->id)->where('scope', 'late_payment_sweep')
+            || ReconciliationRun::query()->where('gateway_account_id', $account->id)->where('scope', 'late_sweep')
                 ->where('status', 'completed')->where('finished_at', '>', now()->subHours(23))->exists()) {
             return;
         }
@@ -112,7 +112,7 @@ final class ReferenceSweep
         if ($orders->isEmpty()) {
             return;
         }
-        $run = $this->start($account, 'late_payment_sweep');
+        $run = $this->start($account, 'late_sweep');
         $counts = ['checked' => 0, 'mismatch' => 0, 'errors' => 0];
         foreach ($orders as $order) {
             try {
