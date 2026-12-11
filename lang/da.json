@@ -3186,5 +3186,12 @@
     "The storefront is requested open. Check the storefront readiness before inviting members.": "Butikken er indstillet til at være åben. Kontrollér klargøringen, før medlemmer inviteres.",
     "The storefront is requested open. Check readiness before accepting purchases.": "Butikken er indstillet til at være åben. Kontrollér klargøringen før køb.",
     "Preview of the store card. After saving a draft, continue directly to its first price.": "Forhåndsvisning af produktkortet. Efter kladden er gemt, fortsætter du direkte til den første pris.",
-    "Copy the selected link manually.": "Kopiér det markerede link manuelt."
+    "Copy the selected link manually.": "Kopiér det markerede link manuelt.",
+    "Configuration is not release approval. Sandbox testing and legal review are separate.": "Opsætning er ikke en godkendelse til udgivelse. Sandbox-test og juridisk gennemgang er særskilte.",
+    "Manual review": "Manuel gennemgang",
+    "Not checked": "Ikke kontrolleret",
+    ":done of :total configuration checks complete": ":done af :total opsætningstjek gennemført",
+    "Configuration progress": "Opsætningsstatus",
+    "Next recommended step": "Anbefalet næste trin",
+    "Continue setup": "Fortsæt opsætning"
 }
