@@ -145,4 +145,36 @@ class AdminTestCenterTest extends TestCase
         $this->assertDatabaseCount('commerce_payments', 0);
         $this->assertDatabaseCount('member_entitlements', 0);
     }
+
+    public function test_fake_refund_scenario_verifies_capture_and_refund_without_financial_records(): void
+    {
+        $this->actingAs($this->admin)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
+            ->post('/admin/commerce/settings/test-center/start', [
+                'price' => $this->price->public_id, 'account' => $this->account->public_id,
+                'outcome' => 'refunded', 'confirmed' => true,
+            ])->assertRedirect('/admin/commerce/settings/test-center')->assertSessionHasNoErrors();
+        $this->get('/admin/commerce/settings/test-center')->assertInertia(fn (Assert $page) => $page
+            ->where('result.status', 'refunded')->where('result.amount', '12.34')
+            ->where('result.steps', ['succeeded', 'refunded'])->missing('result.provider_ref'));
+        foreach (['commerce_orders', 'commerce_payments', 'commerce_refunds', 'commerce_invoices', 'member_entitlements'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
+    public function test_fake_subscription_scenario_verifies_renewal_failure_and_cancellation_without_member_records(): void
+    {
+        $product = Product::query()->forceCreate(['kind' => 'subscription', 'name' => 'Monthly diagnostic', 'active' => true, 'visible' => 'members']);
+        $price = $product->prices()->create(['currency' => 'DKK', 'amount_minor' => 1234, 'tax_mode' => 'none', 'interval' => 'month', 'interval_count' => 1, 'active' => true]);
+        $this->actingAs($this->admin)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()]);
+        $this->get('/admin/commerce/settings/test-center')->assertInertia(fn (Assert $page) => $page->where('subscriptionPrices.0.id', $price->public_id));
+        $this->post('/admin/commerce/settings/test-center/start', [
+            'price' => $price->public_id, 'account' => $this->account->public_id, 'outcome' => 'subscription', 'confirmed' => true,
+        ])->assertRedirect('/admin/commerce/settings/test-center')->assertSessionHasNoErrors();
+        $this->get('/admin/commerce/settings/test-center')->assertInertia(fn (Assert $page) => $page
+            ->where('result.status', 'canceled')->where('result.steps', ['active', 'renewed', 'past_due', 'canceled']));
+        foreach (['commerce_orders', 'commerce_payments', 'commerce_subscriptions', 'commerce_invoices', 'member_entitlements'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $this->assertDatabaseCount('users', 1);
+    }
 }
