@@ -118,10 +118,13 @@ class StoreUxTest extends TestCase
         $this->product('access', 10, ['name' => 'Too cheap']);
 
         $this->actingAs($this->admin)->get('/store')->assertOk()->assertInertia(fn ($page) => $page->where('canBuy', false)
-            ->where('notForSale', fn ($items) => collect($items)->pluck('reasons.0.code')->sort()->values()->all() === ['gateway', 'no_price', 'unsupported_kind']));
+            ->where('testCenterUrl', '/admin/commerce/settings/test-center')->where('notForSale', fn ($items) => collect($items)->pluck('reasons.0.code')->sort()->values()->all() === ['gateway', 'no_price', 'unsupported_kind']));
 
         $price = Price::query()->where('amount_minor', 12_500)->firstOrFail();
-        $this->get("/store/checkout/{$price->public_id}")->assertOk()->assertInertia(fn ($page) => $page->component('StoreCheckout')->where('canBuy', false));
+        $this->get("/store/checkout/{$price->public_id}")->assertOk()->assertInertia(fn ($page) => $page->component('StoreCheckout')->where('canBuy', false)->where('testCenterUrl', '/admin/commerce/settings/test-center'));
+        $this->actingAs($this->member)->get('/store')->assertInertia(fn ($page) => $page->where('testCenterUrl', null));
+        config(['clubarr.commerce_fake_gateway' => false]);
+        $this->actingAs($this->admin)->get('/store')->assertInertia(fn ($page) => $page->where('testCenterUrl', null));
     }
 
     public function test_a_direct_link_to_an_unsellable_price_explains_the_reason(): void

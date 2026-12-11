@@ -5,13 +5,14 @@ import MxNotice from '../components/member/MxNotice.vue';
 import MxSection from '../components/member/MxSection.vue';
 import { t } from '../support/i18n.js';
 
-defineProps({ site: Object, viewer: Object, urls: Object, current: String, product: Object, compare: Array, canBuy: Boolean });
+defineProps({ site: Object, viewer: Object, urls: Object, current: String, product: Object, compare: Array, canBuy: Boolean, testCenterUrl: String });
 </script>
 
 <template>
     <AppShell :title="product.name" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <nav class="mx-hint sp-crumbs" :aria-label="t('Breadcrumb')"><Link :href="urls.store">{{ t('Store') }}</Link> / {{ product.name }}</nav>
         <MxNotice v-if="!canBuy" tone="info" :title="t('Preview: staff accounts cannot buy. Members see the products below.')" />
+        <div v-if="testCenterUrl" class="mx-head-actions"><Link class="mx-btn mx-btn-primary" :href="testCenterUrl">{{ t('Test Center') }}</Link></div>
         <article class="sp-hero mx-card">
             <img v-if="product.image" :src="product.image" alt="" class="sp-image" loading="lazy">
             <div class="sp-body">

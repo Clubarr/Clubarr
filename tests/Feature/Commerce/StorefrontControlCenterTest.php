@@ -48,7 +48,7 @@ class StorefrontControlCenterTest extends TestCase
     public function test_closed_shop_has_setup_diagnostics_without_opening_it(): void
     {
         $this->get(self::URL)->assertOk()->assertInertia(fn ($page) => $page->component('CommerceStorefront')
-            ->where('state', 'closed')->where('requestedOpen', false)
+            ->where('state', 'closed')->where('requestedOpen', false)->where('testCenterUrl', '/admin/commerce/settings/test-center')
             ->where('checks.gateway.ready', false)->where('checks.legal.ready', false)
             ->where('counts.checkoutReady', 0)->where('counts.conditionalDelivery', 0));
         $this->assertSame('0', app(SiteSettings::class)->get('commerce_storefront_open'));
@@ -87,7 +87,7 @@ class StorefrontControlCenterTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true, 'admin_role' => 'commerce-reader']));
         $this->get(self::URL)->assertOk()->assertInertia(fn ($page) => $page
             ->where('checks.commerce.url', null)->where('checks.gateway.url', null)->where('checks.legal.url', null)
-            ->where('checks.products.url', '/admin/commerce/products')->where('settingsUrl', null));
+            ->where('checks.products.url', '/admin/commerce/products')->where('settingsUrl', null)->where('testCenterUrl', null));
         $this->postJson(self::URL, ['open' => true])->assertForbidden();
     }
 

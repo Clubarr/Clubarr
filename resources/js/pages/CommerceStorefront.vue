@@ -12,7 +12,7 @@ import StatusBadge from '../components/admin/StatusBadge.vue';
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, state: String, requestedOpen: Boolean,
     reasons: Array, currency: String, paymentMode: String, counts: Object, checks: Object,
-    settingsUrl: String, productsUrl: String, storeUrl: String,
+    settingsUrl: String, productsUrl: String, storeUrl: String, testCenterUrl: String,
 });
 const states = {
     off: ['off', 'Off'], closed: ['off', 'Closed'], unconfigured: ['warn', 'Needs setup'], open: ['ok', 'Open for checkout'],
@@ -31,6 +31,7 @@ const items = computed(() => [
 <template>
     <AppShell :title="t('Storefront')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <PageHeader eyebrow="Commerce" :title="t('Storefront')" :description="t('Manage storefront readiness and understand what members can access.')">
+            <Link v-if="testCenterUrl" :href="testCenterUrl" class="cx-btn">{{ t('Test Center') }}</Link>
             <Link v-if="settingsUrl" :href="settingsUrl" class="cx-btn">{{ t('Commerce settings') }}</Link>
             <Link v-if="storeUrl" :href="storeUrl" class="cx-btn is-primary"><ExternalLink :size="16" aria-hidden="true" />{{ t('View current storefront') }}</Link>
         </PageHeader>
