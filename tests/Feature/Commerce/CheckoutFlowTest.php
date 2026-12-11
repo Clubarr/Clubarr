@@ -310,4 +310,35 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame('test-member', $serverAccount->fresh()->remote_id);
         Http::assertNothingSent();
     }
+
+    public function test_mismatched_failed_observation_does_not_release_capacity_or_close_order(): void
+    {
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        cache()->put("commerce:fake:payment:{$order->checkout_ref}", [
+            'status' => 'failed', 'amount' => 12500, 'currency' => 'DKK', 'order' => 'unrelated-order', 'refunded' => 0,
+        ], 600);
+
+        $this->get("/store/return/{$order->public_id}")->assertOk();
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_capacity', ['reserved' => 1, 'used' => 0]);
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->assertTrue(AuditLog::query()->where('action', 'commerce.order.payment_mismatch')->exists());
+    }
+
+    public function test_wrong_currency_cancellation_cannot_close_a_pending_order(): void
+    {
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        cache()->put("commerce:fake:payment:{$order->checkout_ref}", [
+            'status' => 'canceled', 'amount' => 12500, 'currency' => 'EUR', 'order' => $order->public_id, 'refunded' => 0,
+        ], 600);
+
+        $this->get("/store/return/{$order->public_id}")->assertOk();
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertDatabaseCount('commerce_payments', 0);
+    }
 }
