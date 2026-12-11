@@ -2,6 +2,7 @@
 
 namespace App\Commerce\Invitations;
 
+use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderItem;
 use App\Models\Invitation;
 use App\Models\User;
@@ -69,9 +70,35 @@ final class PaidInvitations
         }
     }
 
-    /** Who may redeem a paid or gift invitation. Ordinary invitations are not affected. */
-    public static function assertMayRedeem(Invitation $invitation, ?User $existing, ?array $newAccount): void
+    /** Read current financial state, never trust the stale invitation or the browser. */
+    public static function purchaseAllowsClaim(Invitation $invitation, bool $lock = false): bool
     {
+        if (! in_array($invitation->source, ['paid', 'gift'], true)) {
+            return true;
+        }
+        $item = $invitation->orderItem()->first();
+        if ($item === null) {
+            return false;
+        }
+        $query = Order::query()->whereKey($item->order_id);
+        $order = ($lock ? $query->lockForUpdate() : $query)->first();
+        if ($order === null || $order->paid_at === null || $order->legal_hold
+            || ! in_array($order->status, ['paid', 'fulfilled'], true)
+            || $item->kind !== ($invitation->source === 'paid' ? 'invitation' : 'gift_invitation')) {
+            return false;
+        }
+
+        return ! DB::table('commerce_refunds as r')->join('commerce_payments as p', 'p.id', '=', 'r.payment_id')
+            ->where('p.order_id', $order->id)->whereIn('r.status', ['pending', 'succeeded'])->exists()
+            && ! DB::table('commerce_payments')->where('order_id', $order->id)->whereIn('status', ['disputed', 'refunded', 'partially_refunded'])->exists();
+    }
+
+    /** Who may redeem a paid or gift invitation. Ordinary invitations are not affected. */
+    public static function assertMayRedeem(Invitation $invitation, ?User $existing, ?array $newAccount, bool $lock = false): void
+    {
+        if (! self::purchaseAllowsClaim($invitation, $lock)) {
+            throw new InvitationProblem(__('This purchase needs a payment review before access can be set up.'));
+        }
         if ($invitation->source === 'paid' && ($existing === null || $existing->id !== $invitation->bound_user_id)) {
             throw new InvitationProblem(__('This invitation was bought for another account. Sign in with that account to use it.'));
         }
