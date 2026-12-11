@@ -53,12 +53,12 @@ final class StoreController
         $products = [];
         $notForSale = [];
         if ($store['state'] === 'open') {
-            $query = Product::query()->with('line')->whereNull('archived_at')->where('active', true)->whereIn('visible', ['public', 'members'])
+            $query = Product::query()->with($this->storefrontRelations($store['currency']))->whereNull('archived_at')->where('active', true)->whereIn('visible', ['public', 'members'])
                 ->orderByDesc('featured')->orderBy('product_line_id')->orderBy('rank')->orderBy('sort')->orderBy('name');
             foreach ($query->get() as $product) {
-                $reasons = $availability->reasons($product, $store['currency'], $store['account']);
+                $reasons = $availability->reasons($product, $store['currency'], $store['account'], $product->prices);
                 if ($reasons === []) {
-                    $prices = $availability->sellable($product->prices()->where('active', true)->where('currency', $store['currency'])->orderBy('amount_minor')->get(), $store['account']);
+                    $prices = $availability->sellable($product->prices, $store['account']);
                     $products[] = $this->card($product, $prices);
                 } elseif ($admin) {
                     $notForSale[] = ['name' => $product->name, 'kind' => ProductAvailability::kindLabel($product->kind), 'reasons' => $reasons];
@@ -84,23 +84,29 @@ final class StoreController
         if ($store['state'] !== 'open') {
             return to_route('filament.app.store.index')->with('problem', __('The store is not open right now.'));
         }
-        $model = Product::query()->with('line')->where('public_id', $product)->firstOrFail();
-        $sellable = fn (Product $p): ?array => $availability->reasons($p, $store['currency'], $store['account']) === []
-            ? $this->card($p, $availability->sellable($p->prices()->where('active', true)->where('currency', $store['currency'])->orderBy('amount_minor')->get(), $store['account']))
+        $model = Product::query()->with($this->storefrontRelations($store['currency']))->where('public_id', $product)->firstOrFail();
+        $sellable = fn (Product $p): ?array => $availability->reasons($p, $store['currency'], $store['account'], $p->prices) === []
+            ? $this->card($p, $availability->sellable($p->prices, $store['account']))
             : null;
         $card = $sellable($model);
         if ($card === null || $card['prices'] === []) {
-            $reasons = $availability->reasons($model, $store['currency'], $store['account']);
+            $reasons = $availability->reasons($model, $store['currency'], $store['account'], $model->prices);
 
             return to_route('filament.app.store.index')->with('problem', $reasons[0]['message'] ?? __('This product is not available.'));
         }
-        $compare = $model->product_line_id === null ? [] : Product::query()->with('line')->where('product_line_id', $model->product_line_id)
+        $compare = $model->product_line_id === null ? [] : Product::query()->with($this->storefrontRelations($store['currency']))->where('product_line_id', $model->product_line_id)
             ->whereNull('archived_at')->where('active', true)->whereIn('visible', ['public', 'members'])->orderBy('rank')->orderBy('name')->get()
-            ->map($sellable)->filter(fn ($c) => $c !== null && $c['prices'] !== [])->values()->all();
+            ->map(fn (Product $plan) => $plan->is($model) ? $card : $sellable($plan))->filter(fn ($c) => $c !== null && $c['prices'] !== [])->values()->all();
 
         return Inertia::render('StoreProduct', StudioLayout::for($request->user(), 'store') + [
             'product' => $card, 'compare' => count($compare) > 1 ? $compare : [], 'canBuy' => ! $request->user()->is_admin,
         ]);
+    }
+
+    /** @return array<int|string, mixed> */
+    private function storefrontRelations(string $currency): array
+    {
+        return ['line', 'prices' => fn ($query) => $query->where('active', true)->where('currency', $currency)->orderBy('amount_minor')];
     }
 
     public function show(Request $request, string $price, ConsentVersions $consents, TaxRates $taxRates, ProductAvailability $availability): Response|RedirectResponse

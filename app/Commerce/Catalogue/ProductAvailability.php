@@ -26,9 +26,10 @@ final class ProductAvailability
     }
 
     /**
+     * @param  Collection<int, Price>|null  $prices  Active prices in the requested currency, if already loaded.
      * @return list<array{code: string, message: string}>
      */
-    public function reasons(Product $product, ?string $currency = null, ?GatewayAccount $account = null): array
+    public function reasons(Product $product, ?string $currency = null, ?GatewayAccount $account = null, ?Collection $prices = null): array
     {
         $reasons = [];
         if ($product->archived_at !== null) {
@@ -45,7 +46,7 @@ final class ProductAvailability
             $reasons[] = $this->reason('no_delivery', __(':type purchases cannot be delivered yet.', ['type' => self::kindLabel($product->kind)]));
         }
         if ($product->exists && $currency !== null) {
-            $prices = $product->prices()->where('active', true)->where('currency', $currency)->get();
+            $prices ??= $product->prices()->where('active', true)->where('currency', $currency)->get();
             if ($prices->isEmpty()) {
                 $reasons[] = $this->reason('no_price', __('Add an active price in :currency.', ['currency' => $currency]));
             } elseif ($this->sellable($prices, $account)->isEmpty()) {
