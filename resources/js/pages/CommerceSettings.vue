@@ -3,6 +3,7 @@ import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { ArrowRight, CreditCard, FileText, Package, Settings, Store, TestTube2 } from 'lucide-vue-next';
 import { t } from '../support/i18n.js';
+import { copyInvitationLink } from '../support/clipboard.js';
 import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
@@ -21,7 +22,7 @@ const confirmedAt = ref(props.reauthenticated ? Date.now() : 0);
 
 const modes = {
     off: ['Off', 'Commerce has never been turned on. Nothing is sold and members see nothing.'],
-    active: ['Active', 'The storefront is open and members can buy.'],
+    active: ['Active', 'The storefront is requested open. Check the storefront readiness before inviting members.'],
     storefront_closed: ['Storefront closed', 'No new purchases. Existing orders, renewals, refunds and documents are still handled.'],
     disabled: ['Turned off', 'Commerce is off. Earlier documents stay available.'],
 };
@@ -41,6 +42,8 @@ const setupSteps = [
 const steps = computed(() => setupSteps.filter(step => props.setupLinks[step.key]));
 const addOpen = ref(false);
 const detailsOpen = ref(null);
+const copyResult = ref(null);
+const webhookInput = ref(null);
 
 // Sensitive actions ask for a fresh confirmation first; the server checks the same window.
 let pending = null;
@@ -63,7 +66,12 @@ watch(() => props.section, () => { addOpen.value = false; detailsOpen.value = nu
 function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways', { preserveScroll: true, onSuccess: () => { addOpen.value = false; gatewayForm.reset('label', 'secret_key', 'webhook_secret', 'client_id', 'client_secret', 'webhook_id'); } })); }
 function testGateway(a) { router.post(`/admin/commerce/gateways/${a.id}/test`, {}, { preserveScroll: true }); }
 function toggleGateway(a) { guarded(() => router.post(`/admin/commerce/gateways/${a.id}/enabled`, { enabled: !a.enabled }, { preserveScroll: true })); }
-function copy(text) { navigator.clipboard?.writeText(text); }
+async function copy(account) {
+    const id = account.id;
+    const input = Array.isArray(webhookInput.value) ? webhookInput.value[0] : webhookInput.value;
+    const ok = await copyInvitationLink(account.webhookUrl, input);
+    if (detailsOpen.value === id) copyResult.value = ok ? 'copied' : 'manual';
+}
 // Rotation: the previous secret (or PayPal webhook id) keeps verifying for 24 hours.
 const rotating = ref(null);
 const rotateForm = useForm({ value: '' });
@@ -140,11 +148,12 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
                     <strong>{{ a.label }}</strong> · {{ t(gatewayNames[a.gateway] ?? a.gateway) }} · {{ t(a.environment) }}
                     · <span class="cx-badge">{{ a.enabled ? t('Enabled') : t('Disabled') }}</span>
                 </p>
-                <button type="button" class="cx-btn" :aria-expanded="detailsOpen === a.id" :aria-controls="'gateway-details-' + a.id" @click="detailsOpen = detailsOpen === a.id ? null : a.id; rotating = null; rotateForm.reset()">{{ t('Webhook settings') }}</button>
+                <button type="button" class="cx-btn" :aria-expanded="detailsOpen === a.id" :aria-controls="'gateway-details-' + a.id" @click="detailsOpen = detailsOpen === a.id ? null : a.id; rotating = null; rotateForm.reset(); copyResult = null">{{ t('Webhook settings') }}</button>
                 <div v-if="detailsOpen === a.id" :id="'gateway-details-' + a.id" class="cx-settings-fields">
                 <p class="cx-hint commerce-webhook">
-                    {{ t('Webhook URL') }}: <code>{{ a.webhookUrl }}</code>
-                    <button type="button" class="cx-btn" @click="copy(a.webhookUrl)">{{ t('Copy') }}</button>
+                    <label class="cx-field"><span>{{ t('Webhook URL') }}</span><input ref="webhookInput" :value="a.webhookUrl" readonly /></label>
+                    <button type="button" class="cx-btn" @click="copy(a)">{{ t('Copy') }}</button>
+                    <small v-if="copyResult" role="status">{{ copyResult === 'copied' ? t('Copied') : t('Copy the selected link manually.') }}</small>
                     <button v-if="a.gateway === 'stripe' || a.gateway === 'paypal'" type="button" class="cx-btn" @click="rotating = rotating === a.id ? null : a.id">{{ a.gateway === 'stripe' ? t('Change signing secret') : t('Change webhook ID') }}</button>
                 </p>
                 <form v-if="rotating === a.id" class="cx-settings-fields" @submit.prevent="rotate(a)">
