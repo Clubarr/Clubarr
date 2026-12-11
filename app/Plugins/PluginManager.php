@@ -122,8 +122,12 @@ final class PluginManager
         if ($dependents->isNotEmpty()) {
             throw new InvalidPlugin([__('Disable :list first; they need this plugin.', ['list' => $dependents->pluck('id')->implode(', ')])]);
         }
-        $this->assertCanStop($plugin);
-        $plugin->forceFill(['state' => Plugin::DISABLED])->save();
+        DB::transaction(function () use ($plugin): void {
+            $current = Plugin::query()->lockForUpdate()->findOrFail($plugin->id);
+            $this->assertCanStop($current);
+            $current->forceFill(['state' => Plugin::DISABLED])->save();
+        });
+        $plugin->refresh();
         app(PluginBoot::class)->forget($plugin->id);
         Plugins::forget();
         self::refreshCode();
