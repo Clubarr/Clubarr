@@ -11,6 +11,7 @@ use App\Models\SitePage;
 use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class StorePresentationTest extends TestCase
@@ -79,6 +80,35 @@ class StorePresentationTest extends TestCase
         $this->actingAs($this->member)->get("/store/{$basic->public_id}")->assertOk()->assertInertia(fn ($page) => $page->component('StoreProduct')
             ->where('product.name', 'Basic')->where('product.description', 'One screen')->where('product.prices.0.amount', '125.00')
             ->has('compare', 2)->where('compare.0.name', 'Basic')->where('compare.1.name', 'Premium')->where('compare.1.prices.0.amount', '199.00'));
+    }
+
+    public function test_store_and_comparison_batch_price_queries_without_exposing_other_prices(): void
+    {
+        $line = ProductLine::query()->create(['name' => 'Plans']);
+        $basic = $this->product(['name' => 'Basic', 'product_line_id' => $line->id, 'rank' => 1]);
+        $basic->prices()->create(['currency' => 'EUR', 'amount_minor' => 1, 'tax_mode' => 'inclusive', 'access_days' => 30]);
+        $basic->prices()->create(['currency' => 'DKK', 'amount_minor' => 1, 'active' => false, 'tax_mode' => 'inclusive', 'access_days' => 30]);
+        $basic->prices()->create(['currency' => 'DKK', 'amount_minor' => 10, 'tax_mode' => 'inclusive', 'access_days' => 30]);
+
+        for ($rank = 2; $rank <= 22; $rank++) {
+            $this->product(['name' => "Plan {$rank}", 'product_line_id' => $line->id, 'rank' => $rank]);
+        }
+
+        $this->actingAs($this->member);
+        foreach (['/store' => 'products', "/store/{$basic->public_id}" => 'compare'] as $url => $list) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            try {
+                $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->has($list, 22)
+                    ->where("{$list}.0.name", 'Basic')->has("{$list}.0.prices", 1)
+                    ->where("{$list}.0.prices.0.amount", '125.00'));
+                $priceQueries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'commerce_prices'));
+                $this->assertLessThanOrEqual(2, $priceQueries->count(), $url);
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+        }
     }
 
     public function test_detail_of_an_unsellable_product_redirects_with_the_reason(): void
