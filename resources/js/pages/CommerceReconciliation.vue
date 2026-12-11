@@ -85,16 +85,19 @@ const date = iso => (iso ? new Date(iso).toLocaleString() : '');
         <PageHeader eyebrow="Commerce" title="Review queue" description="Payments where the gateway and Clubarr disagree. Nothing here changes an order or access by itself; fix the cause at the gateway, then record what you did." />
         <Notice />
         <Panel :title="t('Open cases')">
-            <p v-if="!items.length" class="cx-hint" role="status">{{ t('No open cases. The reconciliation checks every waiting payment and, daily, the paid ones of the last 35 days.') }}</p>
-            <div v-else class="cx-table-wrap">
+            <p v-if="!items.length" class="cx-hint" role="status">{{ t('No open cases. Reconciliation checks waiting and recently settled payments and searches for late captures where supported.') }}</p>
+            <div v-else class="cx-table-wrap" tabindex="0" role="region" :aria-label="t('Open cases')">
                 <table class="cx-table">
                     <thead><tr><th>{{ t('Order') }}</th><th>{{ t('Finding') }}</th><th>{{ t('Clubarr') }}</th><th>{{ t('Gateway') }}</th><th>{{ t('Found') }}</th><th /></tr></thead>
                     <tbody>
                         <tr v-for="item in items" :key="item.id">
                             <td><code>{{ item.order ? item.order.slice(-10) : '—' }}</code><div class="cx-hint">{{ item.total }} {{ item.currency }}</div></td>
-                            <td>{{ t(findings[item.finding] ?? item.finding) }}</td>
+                            <td>
+                                {{ item.kind === 'late_capture' ? t('Payment received after order expiry or failure') : t(findings[item.finding] ?? item.finding) }}
+                                <p v-if="item.kind === 'late_capture'" class="cx-hint">{{ t('Payment must be reconciled before this case can be closed. No access was granted.') }}</p>
+                            </td>
                             <td>{{ item.localStatus }}</td>
-                            <td>{{ item.details?.provider_status }}<span v-if="item.details?.provider_amount_minor !== undefined" class="cx-hint"> · {{ (item.details.provider_amount_minor / 100).toFixed(2) }} {{ item.details.provider_currency }}</span></td>
+                            <td>{{ item.details?.provider_status }}<span v-if="item.providerAmount !== null" class="cx-hint"> · {{ item.providerAmount }} {{ item.details.provider_currency }}</span></td>
                             <td class="cx-hint">{{ date(item.createdAt) }}</td>
                             <td><button v-if="canResolve && item.resolvable" type="button" class="cx-btn" @click="open = item.id; form.reset()">{{ t('Close case') }}</button></td>
                         </tr>
