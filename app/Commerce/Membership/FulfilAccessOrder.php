@@ -6,7 +6,6 @@ use App\Commerce\Fulfilment\FulfilmentDispatcher;
 use App\Commerce\Fulfilment\FulfilmentHandler;
 use App\Commerce\Fulfilment\FulfilmentReview;
 use App\Commerce\Orders\OrderItem;
-use App\Enums\AccountStatus;
 use App\Services\MemberAdmin;
 
 /** F2 sandbox-only, extension-only delivery; no remote provisioning or general entitlement synchronizer. */
@@ -62,10 +61,7 @@ final class FulfilAccessOrder implements FulfilmentHandler
             || $item->recipient_email !== null || $item->recipient_user_id !== null) {
             throw new FulfilmentReview('unsupported_product');
         }
-        if ($member === null || $member->is_admin || $member->disabled_at !== null || $member->self_paused_at !== null
-            || $member->email_verified_at === null || $member->access_expires_at === null || $member->hasAccessExpired()
-            || ! $member->serverAccounts()->where('status', AccountStatus::Active)->whereNotNull('remote_id')
-                ->whereHas('mediaServer', fn ($query) => $query->where('is_enabled', true))->exists()) {
+        if ($member === null || ! AccessDeliveryEligibility::eligible($member)) {
             throw new FulfilmentReview('member_requires_provisioning_review');
         }
 
