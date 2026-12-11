@@ -9,9 +9,14 @@ use App\Commerce\Fulfilment\FulfilmentDispatcher;
 use App\Commerce\Fulfilment\FulfilmentRegistry;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Invoices\Invoices;
+use App\Commerce\Invoices\SellerProfile;
 use App\Commerce\Membership\Entitlement;
 use App\Commerce\Membership\FulfilAccessOrder;
+use App\Commerce\Membership\RefundAccessConsequences;
 use App\Commerce\Orders\Order;
+use App\Commerce\Payments\SandboxRefunds;
+use App\Commerce\Support\Money;
 use App\Commerce\Support\Outbox;
 use App\Enums\AccountStatus;
 use App\Models\MediaServer;
@@ -112,6 +117,50 @@ class SandboxAccessDeliveryTest extends TestCase
         $this->assertDatabaseHas('commerce_capacity', ['product_id' => $item->product_id, 'used' => 0, 'reserved' => 0]);
         $this->assertDatabaseHas('commerce_capacity_reservations', ['order_item_id' => $item->id, 'status' => 'ended']);
         $this->assertDatabaseHas('member_entitlements', ['user_id' => $member->id, 'source' => 'legacy', 'status' => 'active']);
+    }
+
+    public function test_full_verified_refund_ends_only_the_linked_grant_and_releases_capacity(): void
+    {
+        config(['clubarr.commerce_sandbox_refund_access' => true]);
+        $end = now()->addDays(10)->startOfSecond();
+        $member = $this->member($end);
+        $admin = User::factory()->create(['is_admin' => true]);
+        SellerProfile::query()->create(['legal_name' => 'Test', 'address' => 'A', 'country' => 'DK', 'receipt_prefix' => 'RF', 'active_from' => now()->subDay()]);
+        $order = $this->order($member);
+        $this->settle($order);
+        app(FulfilAccessOrder::class)->run($order->public_id);
+        $order->refresh();
+        app(Invoices::class)->issueReceipt($order);
+        $refund = app(SandboxRefunds::class)->refund($order, Money::of(1000, 'DKK'), 'full-refund', $admin);
+        app(RefundAccessConsequences::class)->apply($refund);
+        app(RefundAccessConsequences::class)->apply($refund);
+        $this->assertSame('refunded', $order->fresh()->status);
+        $this->assertTrue($member->fresh()->access_expires_at->eq($end));
+        $this->assertDatabaseHas('member_entitlements', ['user_id' => $member->id, 'source' => 'legacy', 'status' => 'active']);
+        $this->assertDatabaseHas('member_entitlements', ['user_id' => $member->id, 'source' => 'order', 'status' => 'revoked']);
+        $this->assertDatabaseHas('commerce_capacity', ['used' => 0, 'reserved' => 0]);
+        $this->assertSame(AccountStatus::Active, $member->serverAccounts()->firstOrFail()->status);
+    }
+
+    public function test_refund_does_not_shorten_a_manually_changed_access_date(): void
+    {
+        config(['clubarr.commerce_sandbox_refund_access' => true]);
+        $member = $this->member(now()->addDays(10)->startOfSecond());
+        $admin = User::factory()->create(['is_admin' => true]);
+        SellerProfile::query()->create(['legal_name' => 'Test', 'address' => 'A', 'country' => 'DK', 'receipt_prefix' => 'RF', 'active_from' => now()->subDay()]);
+        $order = $this->order($member);
+        $this->settle($order);
+        app(FulfilAccessOrder::class)->run($order->public_id);
+        $order->refresh();
+        app(Invoices::class)->issueReceipt($order);
+        $manual = now()->addDays(100)->startOfSecond();
+        $member->fresh()->forceFill(['access_expires_at' => $manual])->save();
+        $refund = app(SandboxRefunds::class)->refund($order, Money::of(1000, 'DKK'), 'manual-refund', $admin);
+        app(RefundAccessConsequences::class)->apply($refund);
+        $this->assertTrue($member->fresh()->access_expires_at->eq($manual));
+        $this->assertDatabaseHas('member_entitlements', ['user_id' => $member->id, 'source' => 'order', 'status' => 'active']);
+        $this->assertDatabaseHas('commerce_capacity', ['used' => 1]);
+        $this->assertDatabaseHas('commerce_reconciliation_items', ['kind' => 'refund_access', 'review_status' => 'open']);
     }
 
     public function test_pending_order_is_never_delivered(): void
