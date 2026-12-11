@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Commerce\Catalogue\Catalogue;
+use App\Commerce\Checkout\AdminSetupProgress;
 use App\Commerce\Checkout\AdminTestPurchase;
 use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\GatewayAccount;
@@ -28,9 +29,12 @@ final class CommerceSettingsController
     {
         $section = $request->routeIs('filament.admin.studio.commerce.settings.gateways') ? 'gateways' : 'general';
         $links = AdminNavigation::links($request->user());
+        $progress = app(AdminSetupProgress::class)->inspect($links, $mode, $settings);
 
         return Inertia::render('CommerceSettings', StudioLayout::for($request->user(), $section === 'gateways' ? 'commerce-gateways' : 'commerce-settings') + [
             'section' => $section,
+            'setupStatus' => $progress['status'],
+            'nextSetupKey' => $progress['next'],
             'setupLinks' => array_intersect_key($links, array_flip(['commerce-settings', 'commerce-gateways', 'commerce-tax', 'commerce-legal', 'commerce-documents', 'commerce-products', 'commerce-capacity', 'commerce-storefront', 'commerce-test-center'])),
             'mode' => $mode->mode(),
             'storefrontUrl' => AdminRole::can($request->user(), Permission::COMMERCE_VIEW) ? route('filament.admin.studio.commerce.storefront.show', [], false) : null,
