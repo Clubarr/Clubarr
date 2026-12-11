@@ -6,11 +6,13 @@ use App\Commerce\Gateways\Data\Capabilities;
 use App\Commerce\Gateways\Data\CheckoutRequest;
 use App\Commerce\Gateways\Data\CheckoutStart;
 use App\Commerce\Gateways\Data\ConnectionResult;
+use App\Commerce\Gateways\Data\DisputeSnapshot;
 use App\Commerce\Gateways\Data\PaymentSnapshot;
 use App\Commerce\Gateways\Data\RefundSnapshot;
 use App\Commerce\Gateways\Data\SubscriptionPayment;
 use App\Commerce\Gateways\Data\SubscriptionRequest;
 use App\Commerce\Gateways\Data\SubscriptionSnapshot;
+use App\Commerce\Gateways\Data\TransactionRef;
 use App\Commerce\Gateways\Data\VerifiedEvent;
 use App\Commerce\Support\Currencies;
 use App\Commerce\Support\Money;
@@ -28,7 +30,7 @@ use RuntimeException;
  * Sandbox host only, so no real money moves. Orders v2 with intent CAPTURE: the buyer approves at PayPal,
  * then the server captures (idempotent PayPal-Request-Id). Webhooks are verified by PayPal's postback.
  */
-final class PayPalGateway implements Gateway, SubscriptionGateway
+final class PayPalGateway implements DisputeGateway, Gateway, SubscriptionGateway
 {
     private const API = 'https://api-m.sandbox.paypal.com';
 
@@ -140,8 +142,35 @@ final class PayPalGateway implements Gateway, SubscriptionGateway
         $fee = $status === 'succeeded' && is_array($paypalFee) && isset($paypalFee['value'], $paypalFee['currency_code'])
             ? Money::fromDecimal((string) $paypalFee['value'], (string) $paypalFee['currency_code']) : null;
 
+        $refs = $status === 'succeeded' && is_string($capture['id'] ?? null) ? [new TransactionRef('paypal_capture', $capture['id'])] : [];
+
         return new PaymentSnapshot($providerRef, $status, Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code']),
-            $unit['reference_id'] ?? null, $unit['payee']['merchant_id'] ?? null, 'sandbox', $fee);
+            $unit['reference_id'] ?? null, $unit['payee']['merchant_id'] ?? null, 'sandbox', $fee, $refs);
+    }
+
+    /** PayPal Customer Disputes v1, fresh (Clubarr-dev #46). Unknown states or outcomes become "unknown" (review). */
+    public function fetchDispute(GatewayAccount $account, string $providerDisputeRef): DisputeSnapshot
+    {
+        $d = $this->json($this->api($account)->get('/v1/customer/disputes/'.rawurlencode($providerDisputeRef)), 'read the PayPal dispute');
+        $status = match ((string) ($d['status'] ?? '')) {
+            'OPEN', 'WAITING_FOR_SELLER_RESPONSE' => 'needs_response',
+            'UNDER_REVIEW', 'WAITING_FOR_BUYER_RESPONSE' => 'under_review',
+            'RESOLVED' => match ((string) ($d['dispute_outcome']['outcome_code'] ?? '')) {
+                'RESOLVED_SELLER_FAVOUR' => 'won', 'RESOLVED_BUYER_FAVOUR' => 'lost', 'CANCELED_BY_BUYER' => 'closed', default => 'unknown',
+            },
+            default => 'unknown',
+        };
+        $refs = [];
+        foreach ((array) ($d['disputed_transactions'] ?? []) as $tx) {
+            if (is_array($tx) && is_string($tx['seller_transaction_id'] ?? null) && $tx['seller_transaction_id'] !== '') {
+                $refs[] = new TransactionRef('paypal_capture', $tx['seller_transaction_id']);
+            }
+        }
+        $amount = $d['dispute_amount'] ?? ['currency_code' => 'XXX', 'value' => '0'];
+
+        return new DisputeSnapshot((string) ($d['dispute_id'] ?? $providerDisputeRef), $status, Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code']),
+            isset($d['reason']) ? (string) $d['reason'] : null, isset($d['seller_response_due_date']) ? Carbon::parse($d['seller_response_due_date']) : null,
+            isset($d['update_time']) ? Carbon::parse($d['update_time']) : null, $refs, null, 'sandbox');
     }
 
     public function refund(GatewayAccount $account, string $providerPaymentRef, Money $amount, string $idempotencyKey): RefundSnapshot

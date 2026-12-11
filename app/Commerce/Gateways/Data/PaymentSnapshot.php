@@ -19,5 +19,7 @@ final readonly class PaymentSnapshot
         public string $environment,
         /** The provider's processing fee when it reports one (in its own, possibly settlement, currency); never inferred. */
         public ?Money $fee = null,
+        /** @var list<TransactionRef> typed provider ids behind this payment, from the same verified fetch (disputes #46) */
+        public array $transactionRefs = [],
     ) {}
 }
