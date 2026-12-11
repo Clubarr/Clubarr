@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Automation\Catalogue;
 use App\Automation\Registry;
 use App\Commerce\Checkout\SettleCheckout;
+use App\Commerce\Disputes\DisputeConsequences;
 use App\Commerce\Disputes\DisputeEvents;
 use App\Commerce\Disputes\DisputeLedger;
 use App\Commerce\Fulfilment\FulfilmentDispatcher;
@@ -127,6 +128,8 @@ class AppServiceProvider extends ServiceProvider
             app(WebhookHandlers::class)->register($type, $settleFromWebhook);
         }
 
+        app(Outbox::class)->handle(DisputeConsequences::KIND,
+            fn (array $payload) => app(DisputeConsequences::class)->apply((int) $payload['dispute'], (int) $payload['revision']));
         app(Outbox::class)->handle(DisputeEvents::CHANGED,
             fn (array $payload) => app(DisputeLedger::class)->ingest($payload));
 
