@@ -13,6 +13,7 @@ use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -44,7 +45,8 @@ final class CommerceOrdersController
             'usesTwoFactor' => $request->user()->app_authentication_secret !== null,
             'orders' => $query->latest('id')->paginate(30)->through(fn (Order $order) => [
                 'id' => $order->public_id,
-                'refundUrl' => $canRefund && self::refundable($order) ? route('filament.admin.studio.commerce.orders.refund', $order) : null,
+                'refundUrl' => $canRefund && self::refundable($order) && $order->status !== 'refunded' ? route('filament.admin.studio.commerce.orders.refund', $order) : null,
+                'refundRequestKey' => $canRefund ? (string) Str::uuid() : null,
                 'billingUrl' => $canReveal ? route('filament.admin.studio.commerce.orders.billing', $order) : null,
                 'buyer' => self::maskedBuyer($order->buyer),
                 'product' => (string) ($order->snapshot['product']['name'] ?? ''),
