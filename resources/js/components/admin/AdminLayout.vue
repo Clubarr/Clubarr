@@ -11,6 +11,7 @@ import { activeAdminPage, favoritePages, openAdminGroup } from '../../support/ad
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
 const page = usePage();
+const viewerRole = computed(() => (props.viewer?.role ?? 'Admin').replace(/\s*\(.*\)$/, ''));
 const badges = inject('navigationBadges', ref({}));
 
 // Every link appears only when the server gave its address, and it gives an
@@ -283,9 +284,9 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                     </button>
                     <small v-if="themeFailed" role="alert">Could not save your theme preference. Try again.</small>
                     <div class="cx-menu">
-                        <button type="button" class="cx-menu-trigger" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu">
+                        <button type="button" class="cx-menu-trigger" :aria-label="t(':name, :role, account menu', { name: viewer.name, role: viewerRole })" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu">
                             <span class="cx-avatar" aria-hidden="true">{{ initials(viewer.name) }}</span>
-                            <span class="cx-menu-who"><span>{{ viewer.name }}</span><small>{{ (viewer.role ?? 'Admin').replace(/\s*\(.*\)$/, '') }}</small></span>
+                            <span class="cx-menu-who"><span>{{ viewer.name }}</span><small>{{ viewerRole }}</small></span>
                         </button>
                         <div v-if="menu" class="cx-popover" role="menu">
                             <Link role="menuitem" :href="urls.account"><UserRound :size="16" aria-hidden="true" /> My account</Link>

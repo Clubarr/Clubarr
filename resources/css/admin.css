@@ -232,7 +232,7 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx .button.primary, .cx-btn.is-primary { background: var(--cx-accent); border-color: var(--cx-accent); color: var(--cx-on-accent); }
 .cx .button.primary:hover, .cx-btn.is-primary:hover { background: var(--cx-accent-ink); border-color: var(--cx-accent-ink); }
 .cx .button.secondary { background: var(--cx-surface); border-color: var(--cx-line-strong); color: var(--cx-text); }
-.cx-btn.is-danger { background: var(--cx-fail); border-color: var(--cx-fail); color: #fff; }
+.cx-btn.is-danger { background: var(--cx-fail-soft); border-color: var(--cx-fail); color: var(--cx-fail); }
 .cx-btn.is-ghost { border-color: transparent; background: transparent; color: var(--cx-muted); }
 .cx-btn.is-ghost:hover { color: var(--cx-text); background: var(--cx-surface-2); }
 .cx-btn.is-sm, .cx .row-actions .button { min-height: 1.85rem; padding: .2rem .6rem; font-size: .78rem; }
