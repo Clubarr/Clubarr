@@ -3130,5 +3130,6 @@
     "week": "uge",
     "month": "måned",
     "year": "år",
-    "Past due": "Forfalden"
+    "Past due": "Forfalden",
+    "Unresolved late payments: :count": "Uafklarede forsinkede betalinger: :count"
 }
