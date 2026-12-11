@@ -37,10 +37,27 @@ final class FulfilAccessOrder implements FulfilmentHandler
     /** Called only by the dispatcher inside its verified, locked delivery transaction. */
     public function fulfil(OrderItem $item): void
     {
+        $this->extend($item, 'order');
+    }
+
+    /** Internal zero-total path; caller must have authorised the claim and converted capacity. */
+    public function fulfilZeroTotal(OrderItem $item): void
+    {
+        $order = $item->order;
+        if (! config('clubarr.commerce_zero_total') || $order->payment_source !== 'none'
+            || $order->status !== 'pending' || $order->total_minor !== 0 || $order->gateway_account_id !== null
+            || $order->paid_at !== null || $order->checkout_ref !== null) {
+            throw new FulfilmentReview('unsupported_product');
+        }
+        $this->extend($item, 'zero_total');
+    }
+
+    private function extend(OrderItem $item, string $source): void
+    {
         $order = $item->order;
         $member = $order->buyer;
         $days = $order->snapshot['price']['access_days'] ?? null;
-        if (! $this->capable() || $item->kind !== 'access' || $item->quantity !== 1
+        if (($source === 'order' && ! $this->capable()) || $item->kind !== 'access' || $item->quantity !== 1
             || ! is_int($days) || $days < 1 || $days > 3650
             || $item->recipient_email !== null || $item->recipient_user_id !== null) {
             throw new FulfilmentReview('unsupported_product');
@@ -53,7 +70,7 @@ final class FulfilAccessOrder implements FulfilmentHandler
         }
 
         // Do not repair inconsistent historical grants or silently grant unlimited access.
-        if (Entitlement::query()->where('source', 'order')->where('source_ref', (string) $item->id)->exists()) {
+        if (Entitlement::query()->where('source', $source)->where('source_ref', (string) $item->id)->exists()) {
             throw new FulfilmentReview('existing_grant_requires_review');
         }
         $this->legacy->capture($member);
@@ -65,7 +82,7 @@ final class FulfilAccessOrder implements FulfilmentHandler
         $end->addDays($days);
 
         Entitlement::query()->create([
-            'user_id' => $member->id, 'source' => 'order', 'source_ref' => (string) $item->id,
+            'user_id' => $member->id, 'source' => $source, 'source_ref' => (string) $item->id,
             'starts_at' => now(), 'ends_at' => $end, 'status' => 'active',
         ]);
         // Only extend the local date. Do not enable disabled remote accounts or

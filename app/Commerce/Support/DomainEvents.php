@@ -13,7 +13,7 @@ use InvalidArgumentException;
 final class DomainEvents
 {
     public const EVENTS = [
-        'commerce.order_paid', 'commerce.order_failed', 'commerce.fulfilled', 'commerce.fulfilment_failed',
+        'commerce.order_paid', 'commerce.zero_total_fulfilled', 'commerce.order_failed', 'commerce.fulfilled', 'commerce.fulfilment_failed',
         'commerce.subscription_started', 'commerce.subscription_renewed', 'commerce.subscription_payment_failed', 'commerce.subscription_canceled',
         'commerce.access_expired', 'commerce.credits_purchased', 'commerce.credits_consumed', 'commerce.invitation_purchased',
         'commerce.invitation_redeemed', 'commerce.refunded', 'commerce.dispute_opened', 'commerce.dispute_closed',
