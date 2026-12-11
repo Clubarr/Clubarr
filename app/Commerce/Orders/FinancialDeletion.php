@@ -27,10 +27,30 @@ final class FinancialDeletion
             return __('Account deletion needs a Commerce review because financial obligations or protected records remain.');
         }
 
+        if (Schema::hasTable('commerce_refunds') && DB::table('commerce_refunds as r')
+            ->join('commerce_payments as p', 'p.id', '=', 'r.payment_id')
+            ->whereIn('p.order_id', self::orders($user)->select('id'))
+            ->where('r.status', 'pending')->exists()) {
+            return __('Account deletion needs a Commerce review because financial obligations or protected records remain.');
+        }
+
         $blocked = self::orders($user)->where(function ($query) {
             $query->where('legal_hold', true)->orWhereNotIn('status', self::TERMINAL)
-                ->orWhere('payment_source', '!=', 'gateway')
-                ->orWhereDoesntHave('gatewayAccount', fn ($account) => $account->where('gateway', 'fake')->where('environment', 'sandbox'));
+                ->orWhere(function ($source) {
+                    $source->whereNot(fn ($gateway) => $gateway->where('payment_source', 'gateway')
+                        ->whereHas('gatewayAccount', fn ($account) => $account->where('gateway', 'fake')->where('environment', 'sandbox')))
+                        ->whereNot(function ($free) {
+                            $free->where('payment_source', 'none')->where('status', 'fulfilled_without_payment')
+                                ->where('total_minor', 0)->whereNull('gateway_account_id')->whereNull('checkout_ref')->whereNull('paid_at');
+                            if (Schema::hasTable('commerce_invoices')) {
+                                $free->whereDoesntHave('documents');
+                            }
+                            if (Schema::hasTable('commerce_payments')) {
+                                $free->whereNotExists(fn ($payment) => $payment->selectRaw('1')->from('commerce_payments')
+                                    ->whereColumn('commerce_payments.order_id', 'commerce_orders.id'));
+                            }
+                        });
+                });
         })->exists();
 
         return $blocked ? __('Account deletion needs a Commerce review because financial obligations or protected records remain.') : null;

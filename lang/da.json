@@ -3049,5 +3049,6 @@
     "Code :code applied.": "Koden :code er brugt.",
     "Discount (:code)": "Rabat (:code)",
     "Discount code": "Rabatkode",
-    "This code is not valid.": "Koden er ikke gyldig."
+    "This code is not valid.": "Koden er ikke gyldig.",
+    "Unresolved refunds: :count": "Uafklarede tilbagebetalinger: :count"
 }
