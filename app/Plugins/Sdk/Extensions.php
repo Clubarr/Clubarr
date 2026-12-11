@@ -16,6 +16,9 @@ final class Extensions
 {
     private ?PluginContext $current = null;
 
+    /** @var array<string, Closure(): bool> */
+    private array $lifecycleGuards = [];
+
     /** @var array<string, array{plugin: string, adapter: IntegrationAdapter}> */
     private array $integrations = [];
 
@@ -64,6 +67,23 @@ final class Extensions
         } finally {
             $this->current = null;
         }
+    }
+
+    /** SDK 2: read-only check for explicit shutdown. False or failure blocks the operation. */
+    public function lifecycleGuard(Closure $check): void
+    {
+        $this->need('lifecycle');
+        $id = $this->plugin();
+        if (isset($this->lifecycleGuards[$id])) {
+            throw new RuntimeException('Duplicate lifecycle guard.');
+        }
+        $this->lifecycleGuards[$id] = $check;
+    }
+
+    /** @return (Closure(): bool)|null */
+    public function lifecycleGuardFor(string $id): ?Closure
+    {
+        return $this->lifecycleGuards[$id] ?? null;
     }
 
     public function workflowNode(Node $node): void
@@ -256,6 +276,7 @@ final class Extensions
     /** Takes away everything one plugin added (it failed, or was turned off). */
     public function forgetPlugin(string $plugin): void
     {
+        unset($this->lifecycleGuards[$plugin]);
         $keep = fn (array $item) => $item['plugin'] !== $plugin;
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
