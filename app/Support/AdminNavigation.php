@@ -19,6 +19,7 @@ final class AdminNavigation
         'member-groups' => 'groups',
         'invitations' => 'invitations',
         'commerce-settings' => 'commerce.settings',
+        'commerce-test-center' => 'commerce.settings.test-center',
         'commerce-storefront' => 'commerce.storefront.show',
         'commerce-products' => 'commerce.products',
         'commerce-reconciliation' => 'commerce.reconciliation',
@@ -98,6 +99,9 @@ final class AdminNavigation
         $commerce = app(CommerceMode::class)->enabled();
         foreach (self::ROUTES as $key => $short) {
             if (! $commerce && str_starts_with($key, 'commerce-') && $key !== 'commerce-settings') {
+                continue;
+            }
+            if ($key === 'commerce-test-center' && ! config('clubarr.commerce_fake_gateway')) {
                 continue;
             }
             $name = 'filament.admin.studio.'.$short;
