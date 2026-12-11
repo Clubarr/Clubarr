@@ -73,7 +73,12 @@ final class SettleCheckout
             }
             // The payment remains a financial fact even if capacity cannot be converted.
             $account = $order->gatewayAccount;
-            if ($account->gateway === 'fake' || ($account->environment === 'sandbox'
+            $hosted = HostedSandboxPolicy::hosted($order);
+            if ($hosted && ($account->gateway !== 'stripe' || $account->environment !== 'sandbox'
+                || $account->merchant_ref !== $payment->merchantRef || ! HostedSandboxPolicy::matches($order, $payment))) {
+                throw new \InvalidArgumentException('Cannot settle a hosted sandbox payment after an account identity change.');
+            }
+            if ($hosted || $account->gateway === 'fake' || ($account->environment === 'sandbox'
                 && in_array($account->gateway, ['stripe', 'paypal'], true)
                 && $account->merchant_ref !== null && $account->merchant_ref !== ''
                 && $payment->transactionRefs !== [] && $payment->amount->minor === $order->total_minor)) {
