@@ -15,6 +15,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 
 /** PayPal adapter (Orders v2, sandbox only) against faked HTTP: no network, no money. */
@@ -50,8 +51,7 @@ class PayPalGatewayTest extends TestCase
 
             return match (true) {
                 $path === '/v1/oauth2/token' => Http::response(['access_token' => 'A21-token', 'expires_in' => 32400, 'app_id' => 'APP-80W']),
-                $path === '/v2/checkout/orders' => Http::response(['id' => 'PPORDER1', 'status' => 'PAYER_ACTION_REQUIRED',
-                    'links' => [['rel' => 'payer-action', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=PPORDER1']]], 201),
+                $path === '/v2/checkout/orders' => $this->created($request),
                 $path === '/v2/checkout/orders/PPORDER1/capture' => $this->captured(),
                 $path === '/v2/checkout/orders/PPORDER1' => Http::response($this->order()),
                 $path === '/v2/payments/captures/CAP1/refund' => Http::response(['id' => 'REF1', 'status' => 'COMPLETED', 'amount' => ['value' => '25.00', 'currency_code' => 'DKK']], 201),
@@ -59,6 +59,16 @@ class PayPalGatewayTest extends TestCase
                 default => Http::response(['name' => 'NOT_FAKED', 'path' => $path], 404),
             };
         });
+    }
+
+    private function created(HttpRequest $request)
+    {
+        if (str_starts_with((string) $request['purchase_units'][0]['reference_id'], 'merchant-probe:')) {
+            $this->reference = $request['purchase_units'][0]['reference_id'];
+        }
+
+        return Http::response(['id' => 'PPORDER1', 'status' => 'PAYER_ACTION_REQUIRED',
+            'links' => [['rel' => 'payer-action', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=PPORDER1']]], 201);
     }
 
     private function order(): array
@@ -200,6 +210,23 @@ class PayPalGatewayTest extends TestCase
         $this->assertSame('pending', $order->fresh()->status);
     }
 
+    public function test_opt_in_merchant_probe_pins_payee_without_capturing_or_approving(): void
+    {
+        config(['clubarr.commerce_paypal_merchant_probe' => true]);
+        $account = $this->account();
+        $this->post("/admin/commerce/gateways/{$account->public_id}/test")->assertSessionHasNoErrors();
+        $this->assertSame('MERCHANT1', $account->fresh()->merchant_ref);
+        $this->assertTrue($account->fresh()->last_test_ok);
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+        $this->assertDatabaseCount('commerce_orders', 0);
+        $this->assertDatabaseCount('commerce_payments', 0);
+
+        $this->merchant = 'OTHER_MERCHANT';
+        $this->post("/admin/commerce/gateways/{$account->public_id}/test")->assertSessionHasNoErrors();
+        $this->assertSame('MERCHANT1', $account->fresh()->merchant_ref);
+        $this->assertFalse($account->fresh()->last_test_ok);
+    }
+
     public function test_pinned_merchant_mismatch_is_rejected_before_capture(): void
     {
         $account = $this->account();
@@ -210,7 +237,7 @@ class PayPalGatewayTest extends TestCase
         try {
             app(GatewayRegistry::class)->get('paypal')->fetchPayment($account, 'PPORDER1');
             $this->fail('A mismatched merchant must not be captured.');
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
             Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
         }
     }
@@ -227,7 +254,7 @@ class PayPalGatewayTest extends TestCase
         try {
             app(GatewayRegistry::class)->get('paypal')->fetchPayment($account, 'PPORDER1');
             $this->fail('An unrelated order must not be captured.');
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
             Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
         }
         $this->assertDatabaseCount('commerce_payments', 0);
