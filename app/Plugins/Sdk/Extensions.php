@@ -16,6 +16,9 @@ final class Extensions
 {
     private ?PluginContext $current = null;
 
+    /** @var array<string, array{plugin: string, title: string, permission: ?string, content: Closure}> */
+    private array $pages = [];
+
     /** @var array<string, Closure(): bool> */
     private array $lifecycleGuards = [];
 
@@ -84,6 +87,29 @@ final class Extensions
     public function lifecycleGuardFor(string $id): ?Closure
     {
         return $this->lifecycleGuards[$id] ?? null;
+    }
+
+    /** Read-only page rendered by the core shell. Admin pages require a known permission. */
+    public function page(string $area, string $key, string $title, Closure $content, ?string $permission = null): void
+    {
+        $this->need('pages');
+        if (! in_array($area, ['admin', 'member'], true) || ! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key)
+            || trim($title) === '' || mb_strlen($title) > 120
+            || ($area === 'admin' && ! in_array($permission, Permission::all(), true))
+            || ($area === 'member' && $permission !== null)) {
+            throw new RuntimeException('Invalid plugin page registration.');
+        }
+        $id = $area.':'.$this->key($key);
+        if (isset($this->pages[$id])) {
+            throw new RuntimeException('Duplicate plugin page.');
+        }
+        $this->pages[$id] = ['plugin' => $this->plugin(), 'title' => $title, 'permission' => $permission, 'content' => $content];
+    }
+
+    /** @return array{plugin: string, title: string, permission: ?string, content: Closure}|null */
+    public function pageFor(string $area, string $plugin, string $key): ?array
+    {
+        return $this->pages[$area.':'.$plugin.':'.$key] ?? null;
     }
 
     public function workflowNode(Node $node): void
@@ -278,6 +304,7 @@ final class Extensions
     {
         unset($this->lifecycleGuards[$plugin]);
         $keep = fn (array $item) => $item['plugin'] !== $plugin;
+        $this->pages = array_filter($this->pages, $keep);
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
         $this->integrations = array_filter($this->integrations, $keep);
