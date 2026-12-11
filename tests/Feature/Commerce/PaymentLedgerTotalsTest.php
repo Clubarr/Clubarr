@@ -99,10 +99,14 @@ class PaymentLedgerTotalsTest extends TestCase
         $this->assertFalse($totals['complete']);
         $this->assertSame(10000, $totals['currencies']['DKK']['captured']);
         $this->assertSame(300, $totals['currencies']['DKK']['fees']);
+        $this->assertSame(['captured' => 10000, 'payments' => 1, 'fees' => 300], $totals['gateways']['DKK']['stripe']);
         $this->assertNull($totals['currencies']['DKK']['net']);
 
         $this->capture('fake-missing-fee', 'DKK', 500);
-        $row = app(PaymentLedgerTotals::class)->totals(now()->subDay(), now()->addDay())['currencies']['DKK'];
+        $split = app(PaymentLedgerTotals::class)->totals(now()->subDay(), now()->addDay());
+        $row = $split['currencies']['DKK'];
+        $this->assertSame(['captured' => 500, 'payments' => 1, 'fees' => null], $split['gateways']['DKK']['fake']);
+        $this->assertSame(300, $split['gateways']['DKK']['stripe']['fees']);
         $this->assertSame(10500, $row['captured']);
         $this->assertNull($row['fees'], 'a partial sum is not a complete fee total');
     }
