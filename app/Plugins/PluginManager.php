@@ -58,7 +58,7 @@ final class PluginManager
                     throw new InvalidPlugin([__('A verified protected plugin requires a verified update.')]);
                 }
                 if ($existing->state !== Plugin::DISABLED
-                    || DB::table('plugin_webhook_inbox')->where('plugin_id', $existing->id)->where('status', '!=', 'processed')->exists()) {
+                    || $this->hasOutstandingPluginWork($existing)) {
                     throw new InvalidPlugin([__('Drain outstanding work and disable the protected plugin before updating it.')]);
                 }
             }
@@ -176,6 +176,12 @@ final class PluginManager
         return in_array('lifecycle', (array) ($plugin->manifest['permissions'] ?? []), true);
     }
 
+    private function hasOutstandingPluginWork(Plugin $plugin): bool
+    {
+        return DB::table('plugin_webhook_inbox')->where('plugin_id', $plugin->id)->where('status', '!=', 'processed')->exists()
+            || DB::table('plugin_effect_outbox')->where('plugin_id', $plugin->id)->where('status', '!=', 'done')->exists();
+    }
+
     private function assertCanStop(Plugin $plugin): void
     {
         if (! $this->protectedLifecycle($plugin) || $plugin->state === Plugin::DISABLED) {
@@ -192,7 +198,7 @@ final class PluginManager
             // A missing or broken check is never permission to stop financial processing.
             throw new InvalidPlugin([__('The plugin lifecycle guard is unavailable. Restore the plugin before stopping it.')]);
         }
-        if (! $allowed || DB::table('plugin_webhook_inbox')->where('plugin_id', $plugin->id)->where('status', '!=', 'processed')->exists()) {
+        if (! $allowed || $this->hasOutstandingPluginWork($plugin)) {
             throw new InvalidPlugin([__('The plugin has outstanding work or could not verify a safe shutdown.')]);
         }
     }
