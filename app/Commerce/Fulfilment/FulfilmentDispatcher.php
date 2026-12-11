@@ -32,7 +32,7 @@ final class FulfilmentDispatcher
         $hosted = HostedSandboxPolicy::hosted($candidate);
         if ($candidate->status !== 'paid' || $candidate->paid_at === null || $candidate->user_id === null
             || $candidate->payment_source !== 'gateway' || $candidate->checkout_ref === null || $candidate->legal_hold
-            || $account === null || ($hosted ? $account->gateway !== 'stripe' : $account->gateway !== 'fake') || $account->environment !== 'sandbox') {
+            || $account === null || ($hosted ? ! in_array($account->gateway, ['stripe', 'paypal'], true) : $account->gateway !== 'fake') || $account->environment !== 'sandbox') {
             throw new InvalidArgumentException('This order is not a settled sandbox purchase eligible for delivery.');
         }
 
@@ -71,7 +71,7 @@ final class FulfilmentDispatcher
             }
             if ($hosted && (! HostedSandboxPolicy::memberAllowed($member)
                 || ! HostedSandboxPolicy::matches($order, $payment)
-                || $order->gatewayAccount->gateway !== 'stripe' || $order->gatewayAccount->environment !== 'sandbox'
+                || ! in_array($order->gatewayAccount->gateway, ['stripe', 'paypal'], true) || $order->gatewayAccount->environment !== 'sandbox'
                 || $order->gatewayAccount->merchant_ref !== $payment->merchantRef
                 || ! DB::table('commerce_payments')->where('order_id', $order->id)
                     ->where('gateway_account_id', $order->gateway_account_id)->where('provider_payment_ref', $order->checkout_ref)
