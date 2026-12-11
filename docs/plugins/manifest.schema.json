@@ -90,7 +90,8 @@
           "integrations",
           "lifecycle",
           "pages",
-          "page.actions"
+          "page.actions",
+          "webhooks"
         ]
       }
     },
@@ -284,7 +285,8 @@
               "enum": [
                 "lifecycle",
                 "pages",
-                "page.actions"
+                "page.actions",
+                "webhooks"
               ]
             }
           }
@@ -362,6 +364,29 @@
           "permissions": {
             "contains": {
               "const": "pages"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "webhooks"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "lifecycle"
             }
           }
         }
