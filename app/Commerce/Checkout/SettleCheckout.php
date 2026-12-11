@@ -39,11 +39,12 @@ final class SettleCheckout
         $account = $order->gatewayAccount;
         $payment = $this->gateways->get($account->gateway)->fetchPayment($account, $order->checkout_ref);
 
-        $matches = $payment->orderReference === $order->public_id && $payment->environment === $account->environment
+        $matches = $payment->providerRef === $order->checkout_ref
+            && $payment->orderReference === $order->public_id && $payment->environment === $account->environment
             && ($account->merchant_ref === null || $payment->merchantRef === $account->merchant_ref)
             && $payment->amount->currency === $order->currency && $payment->amount->minor >= $order->total_minor;
 
-        if ($payment->status === 'succeeded' && ! $matches) {
+        if (in_array($payment->status, ['succeeded', 'failed', 'canceled'], true) && ! $matches) {
             Audit::log('commerce.order.payment_mismatch', $order, ['order' => $order->public_id, 'currency' => $payment->amount->currency, 'amount_minor' => $payment->amount->minor]);
 
             return $order->status;
