@@ -7,17 +7,26 @@ use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Invoices\SellerProfile;
 use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Orders\Order;
+use App\Commerce\Payments\SandboxRefunds;
+use App\Commerce\Support\Money;
+use App\Commerce\Support\Outbox;
 use App\Commerce\Support\OutboxItem;
+use App\Enums\AccountStatus;
+use App\Enums\ServerType;
 use App\Models\AuditLog;
+use App\Models\MediaServer;
 use App\Models\SitePage;
 use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CheckoutFlowTest extends TestCase
@@ -247,5 +256,58 @@ class CheckoutFlowTest extends TestCase
         $this->artisan('clubarr:commerce-expire-orders')->assertSuccessful();
         $this->assertSame('expired', Order::query()->value('status'));
         $this->assertSame(0, (int) DB::table('commerce_capacity')->value('reserved'));
+    }
+
+    /** @return array<string, array{ServerType}> */
+    public static function supportedMediaServers(): array
+    {
+        $cases = [];
+        foreach (ServerType::cases() as $type) {
+            $cases[$type->value] = [$type];
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('supportedMediaServers')]
+    public function test_complete_checkout_receipt_membership_extension_and_full_refund_without_remote_writes(ServerType $type): void
+    {
+        config(['clubarr.commerce_sandbox_refund_access' => true]);
+        Http::preventStrayRequests();
+        $end = now()->addDays(10)->startOfSecond();
+        $this->member->forceFill(['access_expires_at' => $end])->save();
+        $server = MediaServer::query()->create(['type' => $type, 'name' => 'Sandbox server', 'url' => 'http://example.test', 'api_key' => 'test-only']);
+        $serverAccount = $this->member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => 'test-member', 'status' => AccountStatus::Active]);
+        SellerProfile::query()->create(['legal_name' => 'Test seller', 'address' => 'Test address', 'country' => 'DK', 'receipt_prefix' => 'TEST', 'active_from' => now()->subDay()]);
+        app(CapacityReservations::class)->setLimit($this->price->product, 1);
+
+        $this->profile();
+        $this->checkout()->assertRedirect();
+        $order = Order::query()->sole();
+        $this->assertSame('pending', $order->status);
+        $this->assertSame(3, DB::table('commerce_consents')->where('order_id', $order->id)->count());
+        $this->post("/store/fake-pay/{$order->checkout_ref}", ['outcome' => 'succeeded'])->assertRedirect();
+        app(Outbox::class)->runDue();
+
+        $order->refresh();
+        $this->assertSame('fulfilled', $order->status);
+        $this->assertDatabaseHas('commerce_payments', ['order_id' => $order->id, 'status' => 'succeeded', 'amount_minor' => 12500]);
+        $this->assertDatabaseHas('commerce_invoices', ['order_id' => $order->id, 'kind' => 'receipt', 'status' => 'issued', 'gross_minor' => 12500]);
+        $this->assertTrue($this->member->fresh()->access_expires_at->eq($end->copy()->addDays(30)));
+        $this->assertDatabaseHas('commerce_capacity', ['used' => 1, 'reserved' => 0]);
+
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+        $refundId = app(SandboxRefunds::class)->refund($order, Money::of(12500, 'DKK'), 'e2e-refund', $admin);
+        app(Outbox::class)->runDue();
+        $this->assertSame('refunded', $order->fresh()->status);
+        $this->assertDatabaseHas('commerce_refunds', ['id' => $refundId, 'status' => 'succeeded', 'amount_minor' => 12500]);
+        $this->assertDatabaseHas('commerce_credit_notes', ['gross_minor' => 12500, 'currency' => 'DKK']);
+        $this->assertTrue($this->member->fresh()->access_expires_at->eq($end));
+        $this->assertDatabaseHas('member_entitlements', ['user_id' => $this->member->id, 'source' => 'legacy', 'status' => 'active']);
+        $this->assertDatabaseHas('member_entitlements', ['user_id' => $this->member->id, 'source' => 'order', 'status' => 'revoked']);
+        $this->assertDatabaseHas('commerce_capacity', ['used' => 0, 'reserved' => 0]);
+        $this->assertSame(AccountStatus::Active, $serverAccount->fresh()->status);
+        $this->assertSame('test-member', $serverAccount->fresh()->remote_id);
+        Http::assertNothingSent();
     }
 }
