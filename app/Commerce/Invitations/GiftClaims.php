@@ -34,13 +34,14 @@ final class GiftClaims
         return trim((string) $invitation->orderItem?->recipient_email);
     }
 
-    /** invalid | claimed | expired | sign_in | verify | wrong_account | ready */
+    /** invalid | claimed | expired | unavailable | sign_in | verify | wrong_account | ready */
     public function state(?Invitation $invitation, ?User $user): string
     {
         return match (true) {
             $invitation === null => 'invalid',
             $invitation->claimed_at !== null || $invitation->uses >= max(1, (int) $invitation->max_uses) => 'claimed',
             $invitation->revoked_at !== null || ($invitation->expires_at !== null && $invitation->expires_at->isPast()) => 'expired',
+            ! PaidInvitations::purchaseAllowsClaim($invitation) => 'unavailable',
             $user === null => 'sign_in',
             ! hash_equals((string) $invitation->recipient_email_hash, PaidInvitations::emailHash((string) $user->email)) => 'wrong_account',
             $user->email_verified_at === null => 'verify',
