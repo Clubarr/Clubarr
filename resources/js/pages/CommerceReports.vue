@@ -72,6 +72,16 @@ const revenue = [['gross', 'Gross'], ['provider_orders', 'One-time, payment prov
                     <dt>{{ t('Fees') }}</dt><dd>{{ money(r.fees, currency) }}</dd>
                     <dt>{{ t('Net') }}</dt><dd>—</dd>
                 </dl>
+                <div class="rp-grid rp-gateways">
+                    <section v-for="(facts, gateway) in ledger?.gateways?.[currency] ?? {}" :key="gateway">
+                        <h4>{{ ({fake: 'FakeGateway', stripe: 'Stripe', paypal: 'PayPal'})[gateway] ?? gateway }}</h4>
+                        <dl class="rp-dl">
+                            <dt>{{ t('Recorded captures') }}</dt><dd>{{ money(facts.captured, currency) }}</dd>
+                            <dt>{{ t('Payments') }}</dt><dd>{{ facts.payments }}</dd>
+                            <dt>{{ t('Fees') }}</dt><dd>{{ money(facts.fees, currency) }}</dd>
+                        </dl>
+                    </section>
+                </div>
             </section>
         </Panel>
     </AppShell>
@@ -79,11 +89,14 @@ const revenue = [['gross', 'Gross'], ['provider_orders', 'One-time, payment prov
 
 <style scoped>
 .rp-range { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
-.rp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.5rem; }
+.rp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1.5rem; }
 .rp-grid h3 { font-size: .95rem; margin: 0 0 .5rem; }
 .rp-grid h4 { font-size: .85rem; margin: .9rem 0 .3rem; }
 .rp-dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem 1rem; margin: 0 0 .5rem; }
 .rp-dl dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
 .rp-list { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
 .rp-export { float: right; }
+.rp-gateways { margin-block: 1rem; }
+.rp-gateways > section { min-width: 0; border: 1px solid var(--cx-line); border-radius: .6rem; padding: .85rem; }
+.rp-dl dt, .rp-dl dd { overflow-wrap: anywhere; }
 </style>
