@@ -23,6 +23,7 @@ final class Plugins
         return self::path().'/'.$id;
     }
 
+    /** @phpstan-impure Recovery flag may change on disk between calls. */
     public static function safeMode(): bool
     {
         return (bool) config('plugins.safe_mode') || is_file(self::path().'/.safe-mode');
