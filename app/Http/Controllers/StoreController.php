@@ -264,7 +264,7 @@ final class StoreController
         $subtotal = $model->money();
 
         return response()->json([
-            'claimWithoutPayment' => $free, 'code' => $promotion->snapshot['code'], 'discount' => $promotion->discount->decimal(), 'subtotal' => ($quote === null ? $subtotal : $quote->subtotal)->decimal(),
+            ...($free ? ['claimWithoutPayment' => true] : []), 'code' => $promotion->snapshot['code'], 'discount' => $promotion->discount->decimal(), 'subtotal' => ($quote === null ? $subtotal : $quote->subtotal)->decimal(),
             'tax' => $quote?->tax?->decimal(), 'total' => ($quote === null ? $subtotal->minus($promotion->discount) : $quote->total)->decimal(), 'currency' => $model->currency,
         ]);
     }
