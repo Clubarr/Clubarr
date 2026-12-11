@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Services\Audit;
@@ -10,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Commerce → Settings → Gateways (commerce.gateways; changes need reauthentication, §7.3). */
 final class CommerceGatewaysController
@@ -97,7 +99,16 @@ final class CommerceGatewaysController
 
     public function enabled(Request $request, GatewayAccount $account): RedirectResponse
     {
-        $account->forceFill(['enabled' => (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled']])->save();
+        $enabled = (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
+        $account = DB::transaction(function () use ($account, $enabled): GatewayAccount {
+            $locked = GatewayAccount::query()->lockForUpdate()->findOrFail($account->id);
+            if (! $enabled && $locked->enabled && app(CommerceMode::class)->obligations($locked->id) !== []) {
+                throw ValidationException::withMessages(['enabled' => __('Commerce still has open obligations. Close them first.')]);
+            }
+            $locked->forceFill(['enabled' => $enabled])->save();
+
+            return $locked;
+        });
         Audit::log('commerce.gateway.'.($account->enabled ? 'enabled' : 'disabled'), $account);
 
         return back()->with('status', $account->enabled ? __('Gateway enabled.') : __('Gateway disabled.'));
