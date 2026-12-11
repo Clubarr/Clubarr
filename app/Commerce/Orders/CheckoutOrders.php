@@ -126,7 +126,7 @@ final class CheckoutOrders
             if ($promotion !== null) {
                 $snapshot['promotion'] = $promotion->snapshot;
             }
-            if ($zeroTotal ? ($promotion === null || $quote->total->minor !== 0) : ($account === null || ! GatewayCurrencies::supports($account, $quote->total, true))) {
+            if ($zeroTotal ? ($promotion === null || $quote->total->minor !== 0) : ! GatewayCurrencies::supports($account, $quote->total, true)) {
                 throw new InvalidArgumentException('The gateway cannot accept this amount or currency.');
             }
 
