@@ -124,7 +124,7 @@ final class PluginManager
         }
         $this->assertCanStop($plugin);
         $plugin->forceFill(['state' => Plugin::DISABLED])->save();
-        app(Extensions::class)->forgetPlugin($plugin->id);
+        app(PluginBoot::class)->forget($plugin->id);
         Plugins::forget();
         self::refreshCode();
         Audit::log('plugin.disabled', null, ['plugin' => $plugin->id]);
