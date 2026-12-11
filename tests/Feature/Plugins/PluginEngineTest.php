@@ -400,6 +400,9 @@ class PluginEngineTest extends TestCase
         \Illuminate\Support\Facades\DB::table('hello_greetings')->delete();
         $this->manager()->disable($plugin->fresh());
         $this->assertSame('disabled', $plugin->fresh()->state);
+        $this->manager()->enable($plugin->fresh());
+        $this->assertNotNull(app(Extensions::class)->lifecycleGuardFor($plugin->id));
+        $this->manager()->disable($plugin->fresh());
         try {
             $this->manager()->uninstall($plugin->fresh(), true);
             $this->fail('allowed deletion of protected data');
