@@ -32,7 +32,9 @@ return [
 
     'commerce_zero_total' => (bool) env('CLUBARR_COMMERCE_ZERO_TOTAL', false),
     'commerce_sandbox_dispute_access' => (bool) env('CLUBARR_COMMERCE_SANDBOX_DISPUTE_ACCESS', false),
+    'commerce_sandbox_admin_refunds' => (bool) env('CLUBARR_COMMERCE_SANDBOX_ADMIN_REFUNDS', false),
     'commerce_sandbox_refund_access' => (bool) env('CLUBARR_COMMERCE_SANDBOX_REFUND_ACCESS', false),
+    'commerce_sandbox_dispute_actions' => (bool) env('CLUBARR_COMMERCE_SANDBOX_DISPUTE_ACTIONS', false),
     'commerce_capacity' => (bool) env('CLUBARR_COMMERCE_CAPACITY', false),
     // F5-7 plan changes at renewal; off until entitlement, capacity, F9 and sandbox tests pass (Clubarr-dev #27).
     'commerce_plan_changes' => (bool) env('CLUBARR_COMMERCE_PLAN_CHANGES', false),

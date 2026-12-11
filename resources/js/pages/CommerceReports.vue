@@ -6,7 +6,7 @@ import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, report: Object, period: Object, canExport: Boolean, exponentsByCurrency: Object });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, report: Object, ledger: Object, period: Object, canExport: Boolean, exponentsByCurrency: Object });
 const range = reactive({ ...props.period });
 const apply = () => router.get('/admin/commerce/reports', range, { preserveState: true, replace: true });
 const money = (minor, currency) => (minor === null || minor === undefined ? '—' : (minor / 10 ** (props.exponentsByCurrency[currency] ?? 2)).toFixed(props.exponentsByCurrency[currency] ?? 2));
@@ -36,7 +36,7 @@ const revenue = [['gross', 'Gross'], ['provider_orders', 'One-time, payment prov
                             <dt>{{ t(label) }}</dt><dd>{{ money(r[key], currency) }}</dd>
                         </template>
                     </dl>
-                    <p class="cx-hint">{{ t('Refunds, disputes, fees and net appear once the payment ledger is in place.') }}</p>
+                    <p class="cx-hint">{{ t('Complete provider totals, fees and net are not verified yet.') }}</p>
                 </section>
                 <section>
                     <h3>{{ t('Subscriptions') }}</h3>
@@ -57,6 +57,22 @@ const revenue = [['gross', 'Gross'], ['provider_orders', 'One-time, payment prov
                     <ul class="rp-list"><li v-for="p in r.promotions" :key="p.name">{{ p.name }}: {{ t(':n uses, :discount discount, :revenue revenue', { n: p.uses, discount: money(p.discount, currency), revenue: money(p.revenue, currency) }) }}</li></ul>
                 </section>
             </div>
+        </Panel>
+        <Panel :title="t('Recorded sandbox ledger')">
+            <p class="cx-hint">{{ t('Incomplete test data only. Do not add these amounts to the order totals above. Dates reflect local recording and confirmation; pending refunds are counted across all dates.') }}</p>
+            <p v-if="!Object.keys(ledger?.currencies ?? {}).length" class="cx-hint">{{ t('No recorded sandbox payments or refunds.') }}</p>
+            <section v-for="(r, currency) in ledger?.currencies ?? {}" :key="currency">
+                <h3>{{ currency }}</h3>
+                <a v-if="canExport && !report.currencies[currency]" class="cx-btn" :href="exportUrl(currency)">{{ t('Download CSV') }}</a>
+                <dl class="rp-dl">
+                    <dt>{{ t('Recorded captures') }}</dt><dd>{{ money(r.captured, currency) }}</dd>
+                    <dt>{{ t('Confirmed refunds') }}</dt><dd>{{ money(r.refunds, currency) }}</dd>
+                    <dt>{{ t('Payments') }}</dt><dd>{{ r.payments }}</dd>
+                    <dt>{{ t('Unresolved refunds') }}</dt><dd>{{ r.pending_refunds }}</dd>
+                    <dt>{{ t('Fees') }}</dt><dd>—</dd>
+                    <dt>{{ t('Net') }}</dt><dd>—</dd>
+                </dl>
+            </section>
         </Panel>
     </AppShell>
 </template>

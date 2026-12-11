@@ -95,6 +95,24 @@ class SandboxRefundsTest extends TestCase
         $this->assertSame(10000, cache()->get('commerce:fake:payment:fake_1')['refunded']);
     }
 
+    public function test_admin_refund_endpoint_requires_confirmation_and_fresh_authentication(): void
+    {
+        config(['clubarr.commerce_sandbox_admin_refunds' => true]);
+        $url = '/admin/commerce/orders/'.$this->order->public_id.'/refund';
+        $body = ['amount' => '40.00', 'request_key' => 'admin-refund', 'confirmed' => true];
+        $this->actingAs($this->admin)->postJson($url, $body)->assertStatus(423);
+        $this->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
+            ->postJson($url, array_replace($body, ['confirmed' => false]))->assertUnprocessable();
+        $this->assertDatabaseCount('commerce_refunds', 0);
+        $this->postJson($url, $body)->assertOk()->assertJson(['status' => 'succeeded']);
+        $this->postJson($url, $body)->assertOk();
+        $this->assertDatabaseCount('commerce_refunds', 1);
+        $this->assertSame('partially_refunded', $this->order->fresh()->status);
+        $this->actingAs(User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']))
+            ->postJson($url, $body)->assertForbidden();
+        $this->actingAs(User::factory()->create())->postJson($url, $body)->assertForbidden();
+    }
+
     public function test_member_cannot_start_a_refund(): void
     {
         $this->expectException(InvalidArgumentException::class);

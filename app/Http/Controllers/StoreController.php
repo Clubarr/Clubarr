@@ -8,6 +8,7 @@ use App\Commerce\Catalogue\ProductAvailability;
 use App\Commerce\Checkout\SettleCheckout;
 use App\Commerce\Checkout\StartCheckout;
 use App\Commerce\Checkout\StoreAvailability;
+use App\Commerce\Checkout\ZeroTotalFulfilment;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayRegistry;
 use App\Commerce\Orders\BillingProfile;
@@ -194,12 +195,20 @@ final class StoreController
         }
         $currency = $model->currency;
         $data = $request->validate(['accepted' => ['required', 'array', 'max:10'], 'accepted.*' => ['string', 'size:64'], 'request_key' => ['required', 'string', 'max:64'],
-            'promotion_code' => ['nullable', 'string', 'max:40']]);
+            'promotion_code' => ['nullable', 'string', 'max:40'], 'claim_without_payment' => ['sometimes', 'boolean']]);
         $code = trim((string) ($data['promotion_code'] ?? '')) ?: null;
         if ($code !== null && ! self::promotionCheckAllowed($request)) {
             throw ValidationException::withMessages(['promotion_code' => __('Too many attempts. Wait a minute and try again.')]);
         }
         try {
+            if ($data['claim_without_payment'] ?? false) {
+                if (! config('clubarr.commerce_zero_total') || $code === null) {
+                    throw new InvalidArgumentException(Promotions::REFUSAL);
+                }
+                $order = app(ZeroTotalFulfilment::class)->claim($request->user(), $price, $data['accepted'], $data['request_key'], $code, $request->ip());
+
+                return to_route('filament.app.store.return', $order);
+            }
             $order = $this->checkout->start($request->user(), $price, 1, $data['accepted'], $data['request_key'], $request->ip(), $currency, $code);
         } catch (InvalidArgumentException $e) {
             // R10: an invalid code gets the same generic message, shown at the code field.
@@ -229,17 +238,33 @@ final class StoreController
         if ($problem !== null || mb_strlen($code) > 40 || preg_match('/^[A-Z0-9_-]{3,40}$/', PromotionCode::normalise($code)) !== 1) {
             return $refusal;
         }
+        $free = false;
         try {
             $promotion = app(Promotions::class)->evaluate($code, $model, 1, $member);
         } catch (InvalidArgumentException) {
-            return $refusal;
+            if (! config('clubarr.commerce_zero_total') || CheckoutOrders::accountBlockReason($member) !== null) {
+                return $refusal;
+            }
+            try {
+                $promotion = app(Promotions::class)->evaluate($code, $model, 1, $member, zeroTotal: true);
+                $free = true;
+            } catch (InvalidArgumentException) {
+                return $refusal;
+            }
         }
         $profile = BillingProfile::query()->where('user_id', $member->id)->first();
-        $quote = $profile === null ? null : PriceQuote::calculate($model, 1, $promotion->discount, $profile->country, now()->toDateString(), $taxRates);
+        try {
+            $quote = $profile === null ? null : PriceQuote::calculate($model, 1, $promotion->discount, $profile->country, now()->toDateString(), $taxRates);
+        } catch (InvalidArgumentException) {
+            return $refusal;
+        }
+        if ($free && ($quote === null || $quote->total->minor !== 0)) {
+            return $refusal;
+        }
         $subtotal = $model->money();
 
         return response()->json([
-            'code' => $promotion->snapshot['code'], 'discount' => $promotion->discount->decimal(), 'subtotal' => ($quote === null ? $subtotal : $quote->subtotal)->decimal(),
+            ...($free ? ['claimWithoutPayment' => true] : []), 'code' => $promotion->snapshot['code'], 'discount' => $promotion->discount->decimal(), 'subtotal' => ($quote === null ? $subtotal : $quote->subtotal)->decimal(),
             'tax' => $quote?->tax?->decimal(), 'total' => ($quote === null ? $subtotal->minus($promotion->discount) : $quote->total)->decimal(), 'currency' => $model->currency,
         ]);
     }

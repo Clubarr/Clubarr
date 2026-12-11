@@ -6,6 +6,7 @@ use App\Commerce\Capacity\CapacityReservations;
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
 use App\Commerce\Checkout\ZeroTotalFulfilment;
+use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\ConsentVersions;
 use App\Commerce\Promotions\Promotion;
@@ -70,6 +71,27 @@ class ZeroTotalFulfilmentTest extends TestCase
         $this->assertDatabaseHas('commerce_capacity', ['used' => 1, 'reserved' => 0]);
         $this->assertDatabaseHas('commerce_promotion_redemptions', ['status' => 'redeemed']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'commerce.zero_total_fulfilled']);
+    }
+
+    public function test_checkout_claims_explicitly_without_payment_and_never_falls_back_to_paid_checkout(): void
+    {
+        config(['clubarr.commerce_fake_gateway' => true, 'clubarr.commerce_sandbox_fulfilment' => true]);
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        User::factory()->create(['is_admin' => true]);
+        $account = GatewayAccount::query()->create(['gateway' => 'fake', 'environment' => 'sandbox', 'label' => 'Test', 'enabled' => true, 'credentials' => [], 'webhook_secret' => 'whsec_x1234567890', 'merchant_ref' => 'fake-merchant']);
+        $account->currencies()->create(['currency' => 'DKK', 'exponent' => 2, 'min_amount_minor' => 50, 'one_time' => true]);
+        $url = '/store/checkout/'.$this->price->public_id;
+        $this->actingAs($this->member)->postJson($url.'/promotion', ['code' => 'FREE100'])
+            ->assertOk()->assertJson(['total' => '0.00', 'claimWithoutPayment' => true]);
+        $body = ['accepted' => $this->versions(), 'request_key' => 'free-checkout', 'promotion_code' => 'FREE100', 'claim_without_payment' => true];
+        $this->promotion->update(['value' => 50]);
+        $this->post($url, $body)->assertSessionHasErrors('promotion_code');
+        $this->assertDatabaseCount('commerce_orders', 0);
+        $this->promotion->update(['value' => 100]);
+        $this->post($url, $body)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('commerce_orders', ['status' => 'fulfilled_without_payment', 'payment_source' => 'none', 'total_minor' => 0]);
+        $this->assertDatabaseCount('commerce_payments', 0);
+        $this->assertDatabaseCount('commerce_invoices', 0);
     }
 
     public function test_invalid_claims_leave_no_order_or_grant(): void
