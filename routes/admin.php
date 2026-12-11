@@ -60,6 +60,7 @@ use App\Http\Controllers\CommerceTestCenterController;
 use App\Http\Controllers\CommerceWebhooksController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PluginPageController;
 use App\Http\Controllers\ReauthenticateController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StudioConnectionsController;
@@ -90,6 +91,9 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
 
         Route::middleware([RequireAdminTwoFactor::class, AuthorizeAdminRoute::class])->group(function () {
             Route::get('/', [AdminDashboardController::class, 'show'])->name('studio.overview');
+            Route::get('/plugin-pages/{vendor}/{name}/{page}', [PluginPageController::class, 'admin'])
+                ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}'])
+                ->middleware('throttle:60,1,admin-plugin-pages')->name('studio.plugin-pages');
             Route::post('/dashboard/preferences', AdminDashboardPreferencesController::class)->middleware('throttle:30,1,admin-dashboard-preferences')->name('studio.dashboard.preferences');
             Route::get('/search', [AdminDashboardController::class, 'search'])->middleware('throttle:60,1,admin-search')->name('studio.search');
             Route::get('/system', [AdminSystemHealthController::class, 'show'])->name('studio.system');
