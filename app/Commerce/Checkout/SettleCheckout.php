@@ -37,7 +37,15 @@ final class SettleCheckout
             return $order->status;
         }
         $account = $order->gatewayAccount;
+        if (HostedSandboxPolicy::hosted($order)) {
+            HostedSandboxPolicy::assertOrder($order);
+        }
         $payment = $this->gateways->get($account->gateway)->fetchPayment($account, $order->checkout_ref);
+
+        if (HostedSandboxPolicy::hosted($order) && ! HostedSandboxPolicy::matches($order, $payment)) {
+            Audit::log('commerce.order.payment_mismatch', $order, ['order' => $order->public_id]);
+            throw new \InvalidArgumentException('Cannot settle a hosted sandbox payment with a mismatched identity.');
+        }
 
         $matches = $payment->orderReference === $order->public_id && $payment->environment === $account->environment
             && ($account->merchant_ref === null || $payment->merchantRef === $account->merchant_ref)
