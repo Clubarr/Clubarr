@@ -174,6 +174,24 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
                 ->withBody('{}', 'application/json')->post("/v2/checkout/orders/{$ref}/capture"), 'capture the PayPal order');
             $this->assertPinnedPayee($account, $order);
         }
+
+        return $this->paymentSnapshot($providerRef, $order);
+    }
+
+    public function observePayment(GatewayAccount $account, string $providerRef): PaymentSnapshot
+    {
+        $order = $this->json($this->api($account)->get('/v2/checkout/orders/'.rawurlencode($providerRef)), 'read the PayPal order');
+        $this->assertPinnedPayee($account, $order);
+
+        return $this->paymentSnapshot($providerRef, $order);
+    }
+
+    /** @param array<string, mixed> $order */
+    private function paymentSnapshot(string $providerRef, array $order): PaymentSnapshot
+    {
+        if (($order['id'] ?? null) !== $providerRef || count($order['purchase_units'] ?? []) !== 1) {
+            throw new RuntimeException('PayPal payment identity mismatch.');
+        }
         $unit = $order['purchase_units'][0] ?? [];
         $capture = $unit['payments']['captures'][0] ?? null;
         $amount = $capture['amount'] ?? $unit['amount'] ?? ['currency_code' => 'XXX', 'value' => '0'];
@@ -211,7 +229,8 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
         }
         $unit = $remote['purchase_units'][0] ?? [];
         $amount = $unit['amount'] ?? [];
-        if (($remote['id'] ?? null) !== $providerRef || count($remote['purchase_units'] ?? []) !== 1
+        if (! in_array($local->status, ['pending', 'requires_action'], true) || $local->payment_source !== 'gateway'
+            || ($remote['id'] ?? null) !== $providerRef || count($remote['purchase_units'] ?? []) !== 1
             || ($unit['reference_id'] ?? null) !== $local->public_id
             || ! isset($amount['value'], $amount['currency_code'])
             || ! Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code'])->equals($local->totalMoney())) {
