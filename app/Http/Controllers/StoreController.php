@@ -11,6 +11,7 @@ use App\Commerce\Checkout\StoreAvailability;
 use App\Commerce\Checkout\ZeroTotalFulfilment;
 use App\Commerce\Gateways\FakeGateway;
 use App\Commerce\Gateways\GatewayRegistry;
+use App\Commerce\Membership\AccessDeliveryEligibility;
 use App\Commerce\Orders\BillingProfile;
 use App\Commerce\Orders\CheckoutOrders;
 use App\Commerce\Orders\ConsentVersions;
@@ -137,7 +138,8 @@ final class StoreController
         }
         $documents = collect($consents->current())->map(fn (array $v, string $doc) => ['document' => $doc, 'title' => $v['title'], 'slug' => $v['slug'], 'hash' => $v['hash']])->values();
 
-        $accountBlock = CheckoutOrders::accountBlockReason($request->user());
+        $accountBlock = CheckoutOrders::accountBlockReason($request->user())
+            ?? AccessDeliveryEligibility::purchaseBlockReason($request->user(), $model->product->kind);
 
         return Inertia::render('StoreCheckout', StudioLayout::for($request->user(), 'store') + [
             'product' => ['name' => $model->product->name, 'description' => $model->product->description, 'kind' => $model->product->kind, 'access_days' => $model->access_days],

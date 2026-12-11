@@ -24,6 +24,7 @@ return [
     'commerce_fake_gateway' => (bool) env('CLUBARR_COMMERCE_FAKE_GATEWAY', false),
 
     // Only on a dedicated development installation with test members.
+    'commerce_access_preflight' => (bool) env('CLUBARR_COMMERCE_ACCESS_PREFLIGHT', false),
     'commerce_sandbox_fulfilment' => (bool) env('CLUBARR_COMMERCE_SANDBOX_FULFILMENT', false),
 
     // Optional capacity configuration. Existing limits remain enforced even when this is off.
