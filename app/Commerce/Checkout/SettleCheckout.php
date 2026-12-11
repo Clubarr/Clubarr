@@ -93,7 +93,7 @@ final class SettleCheckout
                 return;
             }
             $run = ReconciliationRun::query()->create(['gateway_account_id' => $account->id, 'kind' => 'reference',
-                'scope' => 'payments', 'status' => 'completed', 'started_at' => now(), 'finished_at' => now(),
+                'scope' => 'late_capture', 'status' => 'completed', 'started_at' => now(), 'finished_at' => now(),
                 'counts' => ['checked' => 1, 'mismatch' => 1]]);
             ReconciliationItem::query()->create(['run_id' => $run->id, 'order_id' => $locked->id,
                 'provider_ref' => $locked->checkout_ref, 'kind' => 'late_capture', 'finding' => 'mismatch',
