@@ -17,5 +17,7 @@ final readonly class PaymentSnapshot
         public ?string $orderReference,
         public ?string $merchantRef,
         public string $environment,
+        /** The provider's processing fee when it reports one (in its own, possibly settlement, currency); never inferred. */
+        public ?Money $fee = null,
     ) {}
 }

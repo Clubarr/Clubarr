@@ -136,8 +136,12 @@ final class PayPalGateway implements Gateway, SubscriptionGateway
             default => 'pending',
         };
 
+        $paypalFee = $capture['seller_receivable_breakdown']['paypal_fee'] ?? null; // PayPal's own fee on the capture; never inferred
+        $fee = $status === 'succeeded' && is_array($paypalFee) && isset($paypalFee['value'], $paypalFee['currency_code'])
+            ? Money::fromDecimal((string) $paypalFee['value'], (string) $paypalFee['currency_code']) : null;
+
         return new PaymentSnapshot($providerRef, $status, Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code']),
-            $unit['reference_id'] ?? null, $unit['payee']['merchant_id'] ?? null, 'sandbox');
+            $unit['reference_id'] ?? null, $unit['payee']['merchant_id'] ?? null, 'sandbox', $fee);
     }
 
     public function refund(GatewayAccount $account, string $providerPaymentRef, Money $amount, string $idempotencyKey): RefundSnapshot
