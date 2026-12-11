@@ -19,6 +19,9 @@ final class Extensions
     /** @var array<string, array{plugin: string, title: string, permission: ?string, content: Closure}> */
     private array $pages = [];
 
+    /** @var array<string, array{plugin: string, verify: Closure}> */
+    private array $webhooks = [];
+
     /** @var array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
     private array $pageActions = [];
 
@@ -154,6 +157,23 @@ final class Extensions
         }
 
         return $actions;
+    }
+
+    /** Read-only provider-specific signature verifier returning a stable event identity or null. */
+    public function webhook(string $key, Closure $verify): void
+    {
+        $this->need('webhooks');
+        $this->need('lifecycle');
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key) || isset($this->webhooks[$this->key($key)])) {
+            throw new RuntimeException('Invalid or duplicate plugin webhook.');
+        }
+        $this->webhooks[$this->key($key)] = ['plugin' => $this->plugin(), 'verify' => $verify];
+    }
+
+    /** @return array{plugin: string, verify: Closure}|null */
+    public function webhookFor(string $plugin, string $key): ?array
+    {
+        return $this->webhooks[$plugin.':'.$key] ?? null;
     }
 
     public function workflowNode(Node $node): void
@@ -349,6 +369,7 @@ final class Extensions
         unset($this->lifecycleGuards[$plugin]);
         $keep = fn (array $item) => $item['plugin'] !== $plugin;
         $this->pages = array_filter($this->pages, $keep);
+        $this->webhooks = array_filter($this->webhooks, $keep);
         $this->pageActions = array_filter($this->pageActions, $keep);
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
