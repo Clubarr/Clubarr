@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Commerce\CommerceMode;
+use App\Commerce\Payments\PaymentLedgerTotals;
 use App\Commerce\Reports\CommerceReports;
 use App\Commerce\Support\Currencies;
 use App\Services\Audit;
@@ -24,10 +25,11 @@ final class CommerceReportsController
         [$from, $to] = $this->period($request);
 
         $report = $reports->summary($from, $to);
+        $ledger = app(PaymentLedgerTotals::class)->totals($from, $to);
 
         return Inertia::render('CommerceReports', StudioLayout::for($request->user(), 'commerce-reports') + [
-            'report' => $report,
-            'exponentsByCurrency' => collect(array_keys($report['currencies']))->mapWithKeys(fn (string $c) => [$c => Currencies::exponent($c)]),
+            'report' => $report, 'ledger' => $ledger,
+            'exponentsByCurrency' => collect(array_unique(array_merge(array_keys($report['currencies']), array_keys($ledger['currencies']))))->mapWithKeys(fn (string $c) => [$c => Currencies::exponent($c)]),
             'period' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'canExport' => AdminRole::can($request->user(), Permission::COMMERCE_EXPORT),
         ]);
@@ -39,11 +41,13 @@ final class CommerceReportsController
         $currency = (string) $request->validate(['currency' => ['required', 'string', 'regex:/^[A-Z]{3}$/']])['currency'];
         [$from, $to] = $this->period($request);
         $row = $reports->summary($from, $to)['currencies'][$currency] ?? [];
+        $ledger = app(PaymentLedgerTotals::class)->totals($from, $to);
+        $recorded = $ledger['currencies'][$currency] ?? null;
         $exponent = Currencies::exponent($currency);
         $money = fn (?int $minor) => $minor === null ? '' : number_format($minor / (10 ** $exponent), $exponent, '.', '');
         Audit::log('commerce.report.exported', null, ['currency' => $currency, 'from' => $from->toDateString(), 'to' => $to->toDateString()]);
 
-        return response()->streamDownload(function () use ($row, $money, $currency): void {
+        return response()->streamDownload(function () use ($row, $money, $currency, $recorded): void {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['metric', 'value', 'currency'], escape: '');
             foreach (['gross', 'provider_orders', 'manual_orders', 'subscription_periods', 'refunds', 'disputes', 'fees', 'net', 'mrr'] as $key) {
@@ -57,6 +61,13 @@ final class CommerceReportsController
             }
             foreach ($row['promotions'] ?? [] as $p) {
                 fputcsv($out, ['promotion:'.self::safe($p['name']).':discount', $money($p['discount']), $currency], escape: '');
+            }
+            fputcsv($out, ['sandbox_ledger_complete', 'false', ''], escape: '');
+            if ($recorded !== null) {
+                fputcsv($out, ['sandbox_recorded_captured', $money($recorded['captured']), $currency], escape: '');
+                fputcsv($out, ['sandbox_recorded_refunds', $money($recorded['refunds']), $currency], escape: '');
+                fputcsv($out, ['sandbox_recorded_payments', (string) $recorded['payments'], ''], escape: '');
+                fputcsv($out, ['sandbox_pending_refunds', (string) $recorded['pending_refunds'], ''], escape: '');
             }
             fclose($out);
         }, "clubarr-commerce-{$currency}-".now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
