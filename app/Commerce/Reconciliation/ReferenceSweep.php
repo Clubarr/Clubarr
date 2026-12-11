@@ -44,6 +44,7 @@ final class ReferenceSweep
         app(DeletionCancellations::class)->reviewFailed(); // R8: cancellations that ran out of retries
         foreach (GatewayAccount::query()->where('enabled', true)->whereIn('gateway', $this->gateways->available())->get() as $account) {
             $this->pending($account);
+            $this->latePayments($account);
             if ($this->gateways->get($account->gateway) instanceof SubscriptionGateway && ! ReconciliationRun::query()->where('gateway_account_id', $account->id)
                 ->where('scope', 'subscription')->where('status', 'completed')->where('finished_at', '>', now()->subMinutes(55))->exists()) {
                 $this->subscriptions($account);
@@ -89,6 +90,39 @@ final class ReferenceSweep
                 'local_before' => $order->status, 'local_after' => $after, 'provider_status' => $payment->status,
                 'provider_amount_minor' => $payment->amount->minor, 'provider_currency' => $payment->amount->currency,
             ], $stuck);
+        }
+        $this->finish($run, $counts);
+    }
+
+    /** Recover a capture that arrived after local expiry without creating a grant or repeating a charge. */
+    private function latePayments(GatewayAccount $account): void
+    {
+        // PayPal fetchPayment may capture an approved order; this sweep must be read-only at the provider.
+        if ($account->environment !== 'sandbox' || ! in_array($account->gateway, ['fake', 'stripe'], true)
+            || ReconciliationRun::query()->where('gateway_account_id', $account->id)->where('scope', 'late_payment_sweep')
+                ->where('status', 'completed')->where('finished_at', '>', now()->subHours(23))->exists()) {
+            return;
+        }
+        $orders = Order::query()->where('gateway_account_id', $account->id)->where('payment_source', 'gateway')
+            ->whereIn('status', ['expired', 'failed'])->whereNotNull('checkout_ref')
+            ->where('created_at', '>=', now()->subDays(7))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('commerce_reconciliation_items')
+                ->whereColumn('commerce_reconciliation_items.order_id', 'commerce_orders.id')->where('kind', 'late_capture'))
+            ->orderBy('id')->limit(self::LIMIT)->get();
+        if ($orders->isEmpty()) {
+            return;
+        }
+        $run = $this->start($account, 'late_payment_sweep');
+        $counts = ['checked' => 0, 'mismatch' => 0, 'errors' => 0];
+        foreach ($orders as $order) {
+            try {
+                $this->settle->settle($order);
+                $counts['checked']++;
+                $counts['mismatch'] += (int) ReconciliationItem::query()->where('order_id', $order->id)->where('kind', 'late_capture')->exists();
+            } catch (Throwable $e) {
+                report($e);
+                $counts['errors']++;
+            }
         }
         $this->finish($run, $counts);
     }
