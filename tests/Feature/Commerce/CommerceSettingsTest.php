@@ -2,8 +2,13 @@
 
 namespace Tests\Feature\Commerce;
 
+use App\Commerce\Catalogue\Product;
 use App\Commerce\CommerceMode;
+use App\Commerce\Gateways\GatewayAccount;
+use App\Commerce\Invoices\SellerProfile;
+use App\Commerce\Orders\ConsentVersions;
 use App\Models\AuditLog;
+use App\Models\SitePage;
 use App\Models\StaffRole;
 use App\Models\User;
 use App\Services\SiteSettings;
@@ -143,5 +148,46 @@ class CommerceSettingsTest extends TestCase
             'favorites' => ['commerce-products', 'commerce-gateways', 'commerce-promotions'],
             'closed' => ['commerce', 'commerce-billing', 'commerce-setup'],
         ])->assertOk()->assertJsonPath('closed', ['commerce', 'commerce-billing', 'commerce-setup']);
+    }
+
+    public function test_setup_progress_distinguishes_configuration_from_release_acceptance(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/commerce/settings')->assertInertia(fn ($p) => $p
+            ->where('setupStatus.commerce-settings', 'missing')->missing('setupStatus.commerce-products')
+            ->where('nextSetupKey', 'commerce-settings'));
+
+        app(SiteSettings::class)->set(['commerce_enabled' => '1', 'commerce_currency' => 'DKK']);
+        $this->get('/admin/commerce/settings')->assertInertia(fn ($p) => $p
+            ->where('setupStatus.commerce-settings', 'configured')->where('setupStatus.commerce-gateways', 'missing')
+            ->where('nextSetupKey', 'commerce-gateways'));
+
+        $account = GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => 'Stripe test',
+            'enabled' => true, 'last_test_ok' => true, 'last_test_at' => now(), 'merchant_ref' => 'acct_test', 'credentials' => ['secret_key' => 'never-expose-me']]);
+        $account->currencies()->create(['currency' => 'DKK', 'exponent' => 2, 'min_amount_minor' => 50, 'one_time' => true]);
+        $this->get('/admin/commerce/settings')->assertDontSee('never-expose-me')->assertInertia(fn ($p) => $p
+            ->where('setupStatus.commerce-gateways', 'configured')->where('nextSetupKey', 'commerce-legal'));
+
+        foreach (ConsentVersions::DOCUMENTS as $document) {
+            $page = SitePage::query()->create(['title' => $document, 'slug' => $document, 'body' => 'Test text.', 'published' => true]);
+            app(SiteSettings::class)->set(['commerce_legal_'.$document.'_page' => (string) $page->id]);
+        }
+        SellerProfile::query()->create(['legal_name' => 'Test seller', 'address' => 'Test address', 'country' => 'DK',
+            'receipt_prefix' => 'TEST', 'active_from' => now()->subDay()]);
+        $product = Product::query()->forceCreate(['name' => 'Access', 'kind' => 'access', 'active' => true, 'visible' => 'members']);
+        $product->prices()->create(['currency' => 'DKK', 'amount_minor' => 1000, 'tax_mode' => 'inclusive', 'access_days' => 30]);
+        $this->get('/admin/commerce/settings')->assertInertia(fn ($p) => $p
+            ->where('setupStatus.commerce-legal', 'configured')->where('setupStatus.commerce-documents', 'configured')
+            ->where('setupStatus.commerce-products', 'configured')->where('setupStatus.commerce-tax', 'review')
+            ->where('setupStatus.commerce-storefront', 'review')->where('nextSetupKey', 'commerce-tax'));
+        $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
+    }
+
+    public function test_setup_does_not_expose_status_of_pages_outside_the_staff_permissions(): void
+    {
+        app(SiteSettings::class)->set(['commerce_enabled' => '1', 'commerce_currency' => 'DKK']);
+        StaffRole::query()->forceCreate(['key' => 'setup-only', 'name' => 'Setup only', 'permissions' => [Permission::COMMERCE_GATEWAYS]]);
+        $staff = User::factory()->create(['is_admin' => true, 'admin_role' => 'setup-only']);
+        $this->actingAs($staff)->get('/admin/commerce/settings')->assertInertia(fn ($p) => $p
+            ->missing('setupStatus.commerce-products')->missing('setupStatus.commerce-capacity')->missing('setupStatus.commerce-storefront'));
     }
 }

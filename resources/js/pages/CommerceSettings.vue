@@ -8,11 +8,13 @@ import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import Notice from '../components/admin/Notice.vue';
+import StatusBadge from '../components/admin/StatusBadge.vue';
 import ReauthDialog from '../components/admin/ReauthDialog.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
     section: { type: String, default: 'general' }, setupLinks: { type: Object, default: () => ({}) },
+    setupStatus: { type: Object, default: () => ({}) }, nextSetupKey: String,
     storefrontUrl: String, mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, gateways: Array, availableGateways: Array, reauthenticated: Boolean, testPurchaseAvailable: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
 });
 const page = usePage();
@@ -40,6 +42,10 @@ const setupSteps = [
     { key: 'commerce-storefront', title: 'Storefront', detail: 'Review readiness and preview the shop.', icon: Store },
 ];
 const steps = computed(() => setupSteps.filter(step => props.setupLinks[step.key]));
+const nextStep = computed(() => steps.value.find(step => step.key === props.nextSetupKey));
+const requiredSteps = computed(() => steps.value.filter(step => ['configured', 'missing'].includes(props.setupStatus[step.key])));
+const configuredCount = computed(() => requiredSteps.value.filter(step => props.setupStatus[step.key] === 'configured').length);
+const setupBadge = state => ({ configured: ['ok', 'Configured'], missing: ['warn', 'Needs setup'], review: ['info', 'Manual review'] }[state] ?? ['off', 'Not checked']);
 const addOpen = ref(false);
 const detailsOpen = ref(null);
 const copyResult = ref(null);
@@ -85,6 +91,7 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
         </PageHeader>
         <Notice />
         <p v-if="page.flash.problem" class="cx-error" role="alert">{{ page.flash.problem }}</p>
+        <p v-if="page.props.errors?.enabled" class="cx-error" role="alert">{{ page.props.errors.enabled }}</p>
 
         <nav class="commerce-settings-nav" :aria-label="t('Commerce setup')">
             <Link v-if="setupLinks['commerce-settings']" :href="setupLinks['commerce-settings']" :aria-current="section === 'general' ? 'page' : undefined" class="cx-btn">{{ t('General settings') }}</Link>
@@ -100,7 +107,7 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
             </ul>
         </Panel>
 
-        <form class="cx-settings-layout" @submit.prevent="save">
+        <form id="commerce-general-form" class="cx-settings-layout" @submit.prevent="save">
             <Panel :title="t('General & storefront')" :description="t('Start here, then configure the payment providers and product catalogue.')">
                 <div class="cx-settings-fields">
                     <label class="cx-check">
@@ -126,13 +133,22 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
             </div>
         </form>
 
-        <Panel :title="t('Setup checklist')" :description="t('Open each section in order. Setup links do not activate the storefront.')">
+        <Panel :title="t('Setup checklist')" :description="t('Configuration is not release approval. Sandbox testing and legal review are separate.')">
+            <div v-if="requiredSteps.length" class="commerce-progress">
+                <strong>{{ t(':done of :total configuration checks complete', { done: configuredCount, total: requiredSteps.length }) }}</strong>
+                <progress :value="configuredCount" :max="requiredSteps.length" :aria-label="t('Configuration progress')" />
+            </div>
+            <div v-if="nextStep" class="commerce-next">
+                <span><small>{{ t('Next recommended step') }}</small><strong>{{ t(nextStep.title) }}</strong></span>
+                <a v-if="nextStep.key === 'commerce-settings'" href="#commerce-general-form" class="cx-btn is-primary">{{ t('Continue setup') }}</a>
+                <Link v-else :href="setupLinks[nextStep.key]" class="cx-btn is-primary">{{ t('Continue setup') }} <ArrowRight :size="16" aria-hidden="true" /></Link>
+            </div>
             <ol class="commerce-setup-list">
                 <li v-for="(step, index) in steps" :key="step.key">
                     <Link :href="setupLinks[step.key]" class="commerce-setup-card">
                         <span class="commerce-setup-number">{{ index + 1 }}</span>
                         <component :is="step.icon" :size="20" aria-hidden="true" />
-                        <span class="commerce-setup-text"><strong>{{ t(step.title) }}</strong><small>{{ t(step.detail) }}</small></span>
+                        <span class="commerce-setup-text"><strong>{{ t(step.title) }}</strong><small>{{ t(step.detail) }}</small><StatusBadge :status="setupBadge(setupStatus[step.key])[0]" :label="t(setupBadge(setupStatus[step.key])[1])" /></span>
                         <ArrowRight :size="18" aria-hidden="true" />
                     </Link>
                 </li>
@@ -232,6 +248,11 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
 </template>
 
 <style scoped>
+.commerce-progress { display: grid; gap: .5rem; margin-block: .5rem 1rem; }
+.commerce-progress progress { width: 100%; accent-color: var(--cx-accent); }
+.commerce-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; border: 1px solid var(--cx-line); border-radius: .65rem; padding: 1rem; margin-block: 0 1rem; }
+.commerce-next > span { display: grid; gap: .25rem; }
+.commerce-setup-text .cx-status { justify-self: start; }
 .commerce-settings-nav { display: flex; flex-wrap: wrap; gap: .5rem; }
 .commerce-settings-nav [aria-current="page"] { color: var(--cx-text); border-color: var(--cx-accent); }
 .commerce-setup-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .65rem; list-style: none; padding: 0; margin: 0; }
