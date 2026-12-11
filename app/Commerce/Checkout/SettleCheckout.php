@@ -64,7 +64,11 @@ final class SettleCheckout
                 return $order->status;
             }
             // The payment remains a financial fact even if capacity cannot be converted.
-            if ($order->gatewayAccount->gateway === 'fake') {
+            $account = $order->gatewayAccount;
+            if ($account->gateway === 'fake' || ($account->environment === 'sandbox'
+                && in_array($account->gateway, ['stripe', 'paypal'], true)
+                && $account->merchant_ref !== null && $account->merchant_ref !== ''
+                && $payment->transactionRefs !== [] && $payment->amount->minor === $order->total_minor)) {
                 app(PaymentLedger::class)->recordCapture($order, $payment);
             }
             foreach ($order->items as $item) {
