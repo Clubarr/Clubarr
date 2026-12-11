@@ -70,6 +70,9 @@ final class StartCheckout
         }
         HostedSandboxPolicy::assertMerchant($account, (string) $account->merchant_ref);
         $order = $this->reserve($buyer, $priceId, 1, $accepted, $requestKey, $ip, $account, $promotionCode, true);
+        if (! HostedSandboxPolicy::accountAllowed($order->gatewayAccount) || ! HostedSandboxPolicy::memberAllowed($order->buyer)) {
+            throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
+        }
         HostedSandboxPolicy::assertOrder($order);
         try {
             $start = $this->createAtGateway($order);
