@@ -127,6 +127,10 @@ class CommerceSettingsTest extends TestCase
             ->where('section', 'general')->where('setupLinks.commerce-gateways', '/admin/commerce/settings/gateways'));
         $this->get('/admin/commerce/settings/gateways')->assertOk()->assertInertia(fn ($p) => $p
             ->component('CommerceSettings')->where('section', 'gateways')->where('current', 'commerce-gateways'));
+    }
+
+    public function test_unrelated_staff_cannot_access_the_gateway_settings_page(): void
+    {
         $operator = User::factory()->create(['is_admin' => true, 'admin_role' => AdminRole::OPERATOR]);
         $this->assertArrayNotHasKey('commerce-gateways', AdminNavigation::links($operator));
         $this->actingAs($operator)->get('/admin/commerce/settings/gateways')->assertForbidden();
