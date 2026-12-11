@@ -56,6 +56,7 @@ use App\Http\Controllers\CommerceSettingsController;
 use App\Http\Controllers\CommerceStorefrontController;
 use App\Http\Controllers\CommerceSubscriptionsController;
 use App\Http\Controllers\CommerceTaxController;
+use App\Http\Controllers\CommerceTestCenterController;
 use App\Http\Controllers\CommerceWebhooksController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\PasswordResetController;
@@ -381,6 +382,9 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/commerce/settings', [CommerceSettingsController::class, 'show'])->name('studio.commerce.settings');
             Route::post('/commerce/settings', [CommerceSettingsController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.save');
             Route::post('/commerce/settings/test-purchase', [CommerceSettingsController::class, 'testPurchase'])->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.settings.test-purchase');
+            Route::get('/commerce/settings/test-center', [CommerceTestCenterController::class, 'show'])->name('studio.commerce.settings.test-center');
+            Route::post('/commerce/settings/test-center/start', [CommerceTestCenterController::class, 'start'])->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.settings.test-center.start');
+            Route::post('/commerce/settings/test-center/verify', [CommerceTestCenterController::class, 'verify'])->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.settings.test-center.verify');
             Route::get('/commerce/products', [CommerceCatalogueController::class, 'index'])->name('studio.commerce.products');
             Route::get('/commerce/promotions', [CommercePromotionsController::class, 'index'])->name('studio.commerce.promotions');
             Route::post('/commerce/promotions', [CommercePromotionsController::class, 'store'])->middleware('throttle:30,1')->name('studio.commerce.promotions.store');
