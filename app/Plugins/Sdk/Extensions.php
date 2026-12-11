@@ -115,7 +115,7 @@ final class Extensions
         return $this->pages[$area.':'.$plugin.':'.$key] ?? null;
     }
 
-    /** @param list<array{name: string, label: string, required?: bool}> $fields */
+    /** @param list<mixed> $fields */
     public function pageAction(string $area, string $page, string $key, string $label, array $fields, Closure $handler, ?string $permission = null): void
     {
         $this->need('pages');
@@ -128,7 +128,7 @@ final class Extensions
         }
         $normalized = [];
         foreach ($fields as $field) {
-            if (! is_string($field['name'] ?? null) || ! preg_match('/^[a-z][a-z0-9_]{0,40}$/D', $field['name'])
+            if (! is_array($field) || ! is_string($field['name'] ?? null) || ! preg_match('/^[a-z][a-z0-9_]{0,40}$/D', $field['name'])
                 || ! is_string($field['label'] ?? null) || trim($field['label']) === '' || mb_strlen($field['label']) > 120
                 || array_key_exists($field['name'], $normalized) || ! is_bool($field['required'] ?? false)) {
                 throw new RuntimeException('Invalid plugin page action field.');
