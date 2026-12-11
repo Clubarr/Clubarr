@@ -207,7 +207,8 @@ final class ReferenceSweep
             return;
         }
         $run = $this->start($account, 'disputes');
-        $counts = ['checked' => 0, 'stale' => 0, 'errors' => 0];
+        // "unchanged" (fetched, identical snapshot, deduped) is a successful fetch and never an error (Clubarr-dev #49).
+        $counts = ['checked' => 0, 'changed' => 0, 'unchanged' => 0, 'stale' => 0, 'errors' => 0];
         $open = DB::table('commerce_disputes')->where('gateway_account_id', $account->id)->whereIn('status', ['needs_response', 'under_review', 'unknown'])
             ->orderBy('id')->limit(self::LIMIT)->get(['id', 'provider_dispute_ref', 'status', 'created_at']);
         foreach ($open as $dispute) {
@@ -221,8 +222,10 @@ final class ReferenceSweep
                 continue;
             }
             try {
-                app(DisputeEvents::class)->refresh($account, (string) $dispute->provider_dispute_ref);
+                $events = app(DisputeEvents::class);
+                $events->refresh($account, (string) $dispute->provider_dispute_ref);
                 $counts['checked']++;
+                $counts[$events->published ? 'changed' : 'unchanged']++;
             } catch (Throwable $e) {
                 report($e);
                 $counts['errors']++;

@@ -55,7 +55,13 @@ class DisputeSweepTest extends TestCase
         $this->assertSame(1, count(array_filter($this->api->calls(), fn ($c) => $c === 'GET /v1/disputes/dp_test_1')));
         $this->assertNotContains('GET /v1/disputes/dp_closed', $this->api->calls(), 'finished disputes are not fetched');
         $this->assertSame(1, OutboxItem::query()->where('kind', DisputeEvents::CHANGED)->count());
-        $this->assertSame(['checked' => 1, 'stale' => 0, 'errors' => 0], array_intersect_key(ReconciliationRun::query()->where('scope', 'disputes')->sole()->counts, ['checked' => 0, 'stale' => 0, 'errors' => 0]));
+        $this->assertSame(['checked' => 1, 'changed' => 1, 'unchanged' => 0, 'stale' => 0, 'errors' => 0], ReconciliationRun::query()->where('scope', 'disputes')->sole()->counts);
+
+        // Next day, the provider reports the same state: a successful fetch that publishes nothing, never an error.
+        $this->travel(1)->days();
+        $this->artisan('clubarr:commerce-reconcile');
+        $this->assertSame(['checked' => 1, 'changed' => 0, 'unchanged' => 1, 'stale' => 0, 'errors' => 0], ReconciliationRun::query()->where('scope', 'disputes')->latest('id')->first()->counts);
+        $this->assertSame(1, OutboxItem::query()->where('kind', DisputeEvents::CHANGED)->count());
     }
 
     public function test_after_35_days_an_open_dispute_becomes_one_review_case_instead_of_a_fetch(): void
