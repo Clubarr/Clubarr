@@ -3102,5 +3102,19 @@
     "Discount (:code)": "Rabat (:code)",
     "Discount code": "Rabatkode",
     "This code is not valid.": "Koden er ikke gyldig.",
-    "Unresolved refunds: :count": "Uafklarede tilbagebetalinger: :count"
+    "Unresolved refunds: :count": "Uafklarede tilbagebetalinger: :count",
+    "Test Center": "Testcenter",
+    "Test sandbox payments against an existing product without changing member access.": "Test sandboxbetalinger med et eksisterende produkt uden at ændre medlemmers adgang.",
+    "Sandbox checkout": "Sandbox-køb",
+    "Only the stored base price is tested. Tax, orders, invoices and membership delivery are not tested here.": "Kun den gemte grundpris testes. Moms, ordrer, fakturaer og levering af medlemskab testes ikke her.",
+    "Add an active one-time product price in the shop currency.": "Tilføj en aktiv engangspris i butikkens valuta.",
+    "Enable a sandbox gateway that supports the shop currency.": "Aktivér en sandbox-gateway, der understøtter butikkens valuta.",
+    "I confirm this is a sandbox payment test, not a member purchase.": "Jeg bekræfter, at dette er en sandboxbetalingstest og ikke et medlemskøb.",
+    "Last test result": "Seneste testresultat",
+    "No order or membership was created. Verify the provider result after returning from checkout.": "Der er ikke oprettet en ordre eller et medlemskab. Verificér udbyderens resultat efter tilbagevenden fra betaling.",
+    "Verify sandbox payment": "Verificér sandboxbetaling",
+    "Full purchase flow": "Komplet købsforløb",
+    "End-to-end order, invoice, subscription and delivery tests still require a dedicated test installation and member account. They are not enabled in this diagnostic.": "Test af hele forløbet med ordre, faktura, abonnement og levering kræver fortsat en separat testinstallation og medlemskonto. De er ikke aktiveret i denne test.",
+    "The sandbox payment could not be verified. No Clubarr order was created.": "Sandboxbetalingen kunne ikke verificeres. Der blev ikke oprettet en Clubarr-ordre.",
+    "Choose an expected outcome.": "Vælg et forventet resultat."
 }
