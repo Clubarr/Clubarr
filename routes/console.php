@@ -4,11 +4,7 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('clubarr:check-requests')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:workflows')->everyMinute()->withoutOverlapping();
-Schedule::command('clubarr:commerce-outbox')->everyMinute()->withoutOverlapping();
-Schedule::command('clubarr:commerce-expire-capacity')->everyMinute()->withoutOverlapping();
-Schedule::command('clubarr:commerce-expire-orders')->everyMinute()->withoutOverlapping();
-Schedule::command('clubarr:commerce-renewal-reminders')->hourly()->withoutOverlapping();
-Schedule::command('clubarr:commerce-reconcile')->everyTenMinutes()->withoutOverlapping(30);
+require __DIR__.'/commerce/console.php';
 Schedule::command('clubarr:collect-activity')->everyThirtySeconds()->withoutOverlapping(5);
 Schedule::command('clubarr:tracearr-events')->everyMinute()->withoutOverlapping(2)->runInBackground();
 Schedule::command('clubarr:silo-events')->everyMinute()->withoutOverlapping(2)->runInBackground();
