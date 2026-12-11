@@ -26,7 +26,9 @@ use App\Commerce\Tax\TaxRates;
 use App\Models\Invitation;
 use App\Models\SiteImage;
 use App\Services\InvitationMaker;
+use App\Support\AdminRole;
 use App\Support\Countries;
+use App\Support\Permission;
 use App\Support\StudioLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -45,6 +47,13 @@ use Throwable;
 final class StoreController
 {
     public function __construct(private readonly StoreAvailability $store, private readonly StartCheckout $checkout) {}
+
+    private function testCenterUrl(Request $request): ?string
+    {
+        return config('clubarr.commerce_fake_gateway') && $request->user()->is_admin
+            && AdminRole::can($request->user(), Permission::COMMERCE_GATEWAYS)
+            ? route('filament.admin.studio.commerce.settings.test-center', [], false) : null;
+    }
 
     public function index(Request $request, ProductAvailability $availability): Response
     {
@@ -73,6 +82,7 @@ final class StoreController
             'reasons' => $admin ? $store['reasons'] : [],
             'products' => $products, 'notForSale' => $notForSale,
             'categories' => array_values(array_unique(array_filter(array_column($products, 'category')))),
+            'testCenterUrl' => $this->testCenterUrl($request),
             'canBuy' => ! $admin, 'sandbox' => $store['account']?->environment === 'sandbox',
         ]);
     }
@@ -100,6 +110,7 @@ final class StoreController
             ->map(fn (Product $plan) => $plan->is($model) ? $card : $sellable($plan))->filter(fn ($c) => $c !== null && $c['prices'] !== [])->values()->all();
 
         return Inertia::render('StoreProduct', StudioLayout::for($request->user(), 'store') + [
+            'testCenterUrl' => $this->testCenterUrl($request),
             'product' => $card, 'compare' => count($compare) > 1 ? $compare : [], 'canBuy' => ! $request->user()->is_admin,
         ]);
     }
@@ -142,6 +153,7 @@ final class StoreController
             'countries' => Countries::options(),
             'documents' => $documents, 'legalReady' => $documents->isNotEmpty(),
             'requestKey' => (string) Str::uuid(),
+            'testCenterUrl' => $this->testCenterUrl($request),
             'canBuy' => $accountBlock === null,
             'purchaseBlockReason' => $accountBlock === null ? null : __($accountBlock),
         ]);
