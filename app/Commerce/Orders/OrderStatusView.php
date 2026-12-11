@@ -2,6 +2,8 @@
 
 namespace App\Commerce\Orders;
 
+use App\Commerce\Reconciliation\ReconciliationItem;
+
 /**
  * What a member sees for an order: payment and delivery kept apart, in plain words.
  * Read-only presentation; it never changes an order.
@@ -26,7 +28,7 @@ final class OrderStatusView
         if ($state === 'processing' && $order->items()->where('fulfilment_status', 'fulfilment_failed')->exists()) {
             $state = 'attention';
         }
-        if (in_array($state, ['expired', 'failed'], true) && \App\Commerce\Reconciliation\ReconciliationItem::query()
+        if (in_array($state, ['expired', 'failed'], true) && ReconciliationItem::query()
             ->where('order_id', $order->id)->where('kind', 'late_capture')->where('review_status', 'open')->exists()) {
             $state = 'attention';
         }
