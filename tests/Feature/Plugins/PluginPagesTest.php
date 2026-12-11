@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Plugins;
 
+use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\PluginManager;
+use App\Plugins\Plugins;
 use App\Services\SiteSettings;
 use App\Support\AdminRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,11 +24,12 @@ class PluginPagesTest extends TestCase
 
     protected function tearDown(): void
     {
+        Plugins::forget();
         $this->tearDownPluginFolder();
         parent::tearDown();
     }
 
-    private function installPages(): \App\Models\Plugin
+    private function installPages(): Plugin
     {
         $plugin = app(PluginManager::class)->install($this->helloPackage(extra: '$x->page("admin", "overview", "Plugin overview", fn ($user) => ["text" => "Private admin content", "items" => [["label" => "Viewer", "value" => $user->name]]], "commerce.view"); $x->page("member", "overview", "Member overview", fn ($user) => ["text" => $user->name]);',
             override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'pages']]), 'upload', null, true);
@@ -54,6 +57,7 @@ class PluginPagesTest extends TestCase
     public function test_member_page_is_scoped_and_unavailable_after_disable(): void
     {
         $plugin = $this->installPages();
+        User::factory()->create(['is_admin' => true]);
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($member)->get('/plugin-pages/acme/hello/overview')->assertOk()->assertInertia(fn ($p) => $p
             ->component('PluginPage')->where('area', 'member')->where('content.text', $member->name));
@@ -65,6 +69,7 @@ class PluginPagesTest extends TestCase
     public function test_recovery_mode_blocks_registered_plugin_page(): void
     {
         $this->installPages();
+        User::factory()->create(['is_admin' => true]);
         config(['plugins.safe_mode' => true]);
         $this->actingAs(User::factory()->create())->get('/plugin-pages/acme/hello/overview')->assertNotFound();
     }
