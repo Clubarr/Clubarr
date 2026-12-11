@@ -118,4 +118,26 @@ class CommerceSettingsTest extends TestCase
         $this->assertSame(CommerceMode::DISABLED, app(CommerceMode::class)->mode());
         $this->assertSame([], app(CommerceMode::class)->obligations());
     }
+
+    public function test_payment_gateways_have_their_own_permission_checked_page_even_before_commerce_is_enabled(): void
+    {
+        $links = AdminNavigation::links($this->admin);
+        $this->assertSame('/admin/commerce/settings/gateways', $links['commerce-gateways']);
+        $this->actingAs($this->admin)->get('/admin/commerce/settings')->assertInertia(fn ($p) => $p
+            ->where('section', 'general')->where('setupLinks.commerce-gateways', '/admin/commerce/settings/gateways'));
+        $this->get('/admin/commerce/settings/gateways')->assertOk()->assertInertia(fn ($p) => $p
+            ->component('CommerceSettings')->where('section', 'gateways')->where('current', 'commerce-gateways'));
+        $operator = User::factory()->create(['is_admin' => true, 'admin_role' => AdminRole::OPERATOR]);
+        $this->assertArrayNotHasKey('commerce-gateways', AdminNavigation::links($operator));
+        $this->actingAs($operator)->get('/admin/commerce/settings/gateways')->assertForbidden();
+    }
+
+    public function test_commerce_navigation_preferences_allow_catalogue_billing_and_setup_groups(): void
+    {
+        app(SiteSettings::class)->set(['commerce_enabled' => '1', 'commerce_currency' => 'DKK']);
+        $this->actingAs($this->admin)->postJson('/admin/navigation/preferences', [
+            'favorites' => ['commerce-products', 'commerce-gateways', 'commerce-promotions'],
+            'closed' => ['commerce', 'commerce-billing', 'commerce-setup'],
+        ])->assertOk()->assertJsonPath('closed', ['commerce', 'commerce-billing', 'commerce-setup']);
+    }
 }
