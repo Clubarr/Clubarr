@@ -22,6 +22,9 @@ final class Extensions
     /** @var array<string, array{plugin: string, verify: Closure}> */
     private array $webhooks = [];
 
+    /** @var array<string, array{plugin: string, handler: Closure}> */
+    private array $webhookHandlers = [];
+
     /** @var array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
     private array $pageActions = [];
 
@@ -174,6 +177,24 @@ final class Extensions
     public function webhookFor(string $plugin, string $key): ?array
     {
         return $this->webhooks[$plugin.':'.$key] ?? null;
+    }
+
+    /** A local transactional consumer. External side effects must use a separate durable outbox. */
+    public function webhookHandler(string $key, Closure $handler): void
+    {
+        $this->need('webhooks');
+        $this->need('lifecycle');
+        $id = $this->key($key);
+        if (! isset($this->webhooks[$id]) || isset($this->webhookHandlers[$id])) {
+            throw new RuntimeException('Invalid or duplicate plugin webhook handler.');
+        }
+        $this->webhookHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler];
+    }
+
+    /** @return array{plugin: string, handler: Closure}|null */
+    public function webhookHandlerFor(string $plugin, string $key): ?array
+    {
+        return $this->webhookHandlers[$plugin.':'.$key] ?? null;
     }
 
     public function workflowNode(Node $node): void
@@ -370,6 +391,7 @@ final class Extensions
         $keep = fn (array $item) => $item['plugin'] !== $plugin;
         $this->pages = array_filter($this->pages, $keep);
         $this->webhooks = array_filter($this->webhooks, $keep);
+        $this->webhookHandlers = array_filter($this->webhookHandlers, $keep);
         $this->pageActions = array_filter($this->pageActions, $keep);
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
