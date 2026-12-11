@@ -365,8 +365,8 @@ class PluginWebhookInboxTest extends TestCase
     {
         $account = GatewayAccount::query()->create(['gateway' => 'paypal', 'environment' => 'sandbox', 'label' => 'P', 'enabled' => true,
             'credentials' => ['client_id' => 'client_fixture', 'client_secret' => 'secret_fixture', 'webhook_id' => 'WEBHOOK1'], 'merchant_ref' => 'MERCHANT1']);
-        $other = GatewayAccount::query()->create(['gateway' => 'paypal', 'environment' => 'sandbox', 'label' => 'Other', 'enabled' => true,
-            'credentials' => ['client_id' => 'client_other', 'client_secret' => 'secret_other', 'webhook_id' => 'WEBHOOK2'], 'merchant_ref' => 'MERCHANT2']);
+        $other = GatewayAccount::query()->create(['gateway' => 'stripe', 'environment' => 'sandbox', 'label' => 'Other', 'enabled' => true,
+            'credentials' => ['secret_key' => 'sk_test_51abcdefghijklmnop'], 'merchant_ref' => 'acct_other']);
         $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'pending', 'payment_source' => 'gateway',
             'gateway_account_id' => $other->id, 'checkout_ref' => 'PPORDER1', 'currency' => 'DKK', 'subtotal_minor' => 12500,
             'discount_minor' => 0, 'total_minor' => 12500, 'idempotency_key' => hash('sha256', 'paypal-sdk-ingress'),
