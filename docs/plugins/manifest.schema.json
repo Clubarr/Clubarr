@@ -91,6 +91,7 @@
           "lifecycle",
           "pages",
           "page.actions",
+          "assets",
           "webhooks"
         ]
       }
@@ -271,6 +272,17 @@
           }
         }
       ]
+    },
+    "assets": {
+      "type": "object",
+      "maxProperties": 100,
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}\\.(png|jpg|jpeg|webp)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
     }
   },
   "allOf": [
@@ -286,6 +298,7 @@
                 "lifecycle",
                 "pages",
                 "page.actions",
+                "assets",
                 "webhooks"
               ]
             }
@@ -364,6 +377,30 @@
           "permissions": {
             "contains": {
               "const": "pages"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "assets"
+        ],
+        "properties": {
+          "assets": {
+            "minProperties": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "assets"
             }
           }
         }
