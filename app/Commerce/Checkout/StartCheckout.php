@@ -79,12 +79,16 @@ final class StartCheckout
         } catch (\Throwable) {
             throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
         }
-        HostedSandboxPolicy::assertRedirect($start->redirectUrl, $start->providerRef);
+        HostedSandboxPolicy::assertRedirect($start->redirectUrl, $start->providerRef, $account->gateway);
         Order::query()->whereKey($order->id)->whereNull('checkout_ref')->whereIn('status', ['pending', 'requires_action'])
             ->update(['checkout_ref' => $start->providerRef]);
         $order->refresh();
         if ($order->checkout_ref !== $start->providerRef || ! in_array($order->status, ['pending', 'requires_action'], true)) {
             throw new InvalidArgumentException(HostedSandboxPolicy::REFUSAL);
+        }
+
+        if ($account->gateway === 'paypal') {
+            HostedSandboxPolicy::assertOrder($order);
         }
 
         return $start;

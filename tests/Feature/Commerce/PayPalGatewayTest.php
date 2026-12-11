@@ -259,4 +259,18 @@ class PayPalGatewayTest extends TestCase
         }
         $this->assertDatabaseCount('commerce_payments', 0);
     }
+
+    public function test_approved_expired_order_is_observed_but_never_captured(): void
+    {
+        $account = $this->account();
+        $order = Order::query()->create(['user_id' => User::factory()->create()->id, 'status' => 'expired', 'payment_source' => 'gateway', 'currency' => 'DKK',
+            'subtotal_minor' => 12_500, 'discount_minor' => 0, 'total_minor' => 12_500, 'gateway_account_id' => $account->id, 'checkout_ref' => 'PPORDER1',
+            'idempotency_key' => hash('sha256', 'expired-paypal'), 'snapshot' => [], 'billing_snapshot' => [], 'tax_snapshot' => [], 'expires_at' => now()->subMinute()]);
+        $this->reference = $order->public_id;
+        $this->orderStatus = 'APPROVED';
+
+        $this->assertSame('pending', app(GatewayRegistry::class)->get('paypal')->fetchPayment($account, 'PPORDER1')->status);
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/capture'));
+        $this->assertSame('expired', $order->fresh()->status);
+    }
 }

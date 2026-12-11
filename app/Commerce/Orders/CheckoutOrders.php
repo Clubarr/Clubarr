@@ -136,7 +136,7 @@ final class CheckoutOrders
             $quote = PriceQuote::calculate($price, $quantity, $promotion === null ? Money::of(0, $price->currency) : $promotion->discount, $profile->country, now()->toDateString(), $this->taxRates);
             $snapshot = $price->snapshot();
             if ($hostedSandbox && $account !== null) {
-                $snapshot['hosted_sandbox'] = ['account' => $account->public_id, 'merchant' => $account->merchant_ref];
+                $snapshot['hosted_sandbox'] = ['account' => $account->public_id, 'gateway' => $account->gateway, 'merchant' => $account->merchant_ref];
             }
             if ($promotion !== null) {
                 $snapshot['promotion'] = $promotion->snapshot;

@@ -135,7 +135,7 @@ function pay() {
             <label class="mx-field"><span>{{ t('Sandbox payment gateway') }}</span>
                 <select v-model="accepted.sandbox_account" :disabled="accepted.processing">
                     <option value="">{{ t('FakeGateway') }}</option>
-                    <option v-for="account in hostedSandboxAccounts" :key="account.id" :value="account.id">Stripe · {{ account.label }}</option>
+                    <option v-for="account in hostedSandboxAccounts" :key="account.id" :value="account.id">{{ account.gateway === 'paypal' ? 'PayPal' : 'Stripe' }} · {{ account.label }}</option>
                 </select>
             </label>
             <p class="mx-hint">{{ t('Only the configured test member can use hosted sandbox checkout. No real money is charged.') }}</p>
