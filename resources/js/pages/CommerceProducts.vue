@@ -111,7 +111,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
         <Panel :title="t('Storefront')">
             <p>
                 <strong class="cx-badge">{{ storefrontOpen ? t('Open') : t('Closed') }}</strong>
-                {{ storefrontOpen ? t('Members can buy.') : t('No new purchases. Existing orders and renewals are still handled.') }}
+                {{ storefrontOpen ? t('The storefront is requested open. Check readiness before accepting purchases.') : t('No new purchases. Existing orders and renewals are still handled.') }}
                 <span class="cx-hint"> · {{ t('Shop currency') }}: {{ currency }}<template v-if="currencyLocked"> ({{ t('locked') }})</template></span>
             </p>
             <button v-if="canEdit" type="button" class="cx-btn" @click="toggleStorefront">{{ storefrontOpen ? t('Close storefront') : t('Open storefront') }}</button>
@@ -176,7 +176,7 @@ function toggleStorefront() { router.post(`${base}/storefront`, { open: !props.s
                         <label class="cx-field"><span>{{ t('Limit per member (optional)') }}</span><input v-model.number="productForm.max_per_member" type="number" min="1" max="1000"></label>
                     </div>
                     <div v-show="step === 4" class="cx-settings-fields">
-                        <p class="cx-hint">{{ t('Preview of the store card. Prices are added after saving and cannot be changed later.') }}</p>
+                        <p class="cx-hint">{{ t('Preview of the store card. After saving a draft, continue directly to its first price.') }}</p>
                         <article class="pb-preview">
                             <p class="cx-hint">{{ t(kindLabels[productForm.kind]) }}<template v-if="productForm.category"> · {{ productForm.category }}</template></p>
                             <strong>{{ productForm.name || t('Untitled product') }}</strong>
