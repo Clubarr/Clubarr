@@ -19,6 +19,9 @@ final class Extensions
     /** @var array<string, array{plugin: string, title: string, permission: ?string, content: Closure}> */
     private array $pages = [];
 
+    /** @var array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
+    private array $pageActions = [];
+
     /** @var array<string, Closure(): bool> */
     private array $lifecycleGuards = [];
 
@@ -110,6 +113,47 @@ final class Extensions
     public function pageFor(string $area, string $plugin, string $key): ?array
     {
         return $this->pages[$area.':'.$plugin.':'.$key] ?? null;
+    }
+
+    /** @param list<array{name: string, label: string, required?: bool}> $fields */
+    public function pageAction(string $area, string $page, string $key, string $label, array $fields, Closure $handler, ?string $permission = null): void
+    {
+        $this->need('pages');
+        $this->need('page.actions');
+        if ($this->pageFor($area, $this->plugin(), $page) === null || ! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key)
+            || trim($label) === '' || mb_strlen($label) > 120 || count($fields) > 20
+            || ($area === 'admin' && ! in_array($permission, Permission::all(), true))
+            || ($area === 'member' && $permission !== null)) {
+            throw new RuntimeException('Invalid plugin page action.');
+        }
+        $normalized = [];
+        foreach ($fields as $field) {
+            if (! is_string($field['name'] ?? null) || ! preg_match('/^[a-z][a-z0-9_]{0,40}$/D', $field['name'])
+                || ! is_string($field['label'] ?? null) || trim($field['label']) === '' || mb_strlen($field['label']) > 120
+                || array_key_exists($field['name'], $normalized) || ! is_bool($field['required'] ?? false)) {
+                throw new RuntimeException('Invalid plugin page action field.');
+            }
+            $normalized[$field['name']] = ['name' => $field['name'], 'label' => $field['label'], 'required' => $field['required'] ?? false];
+        }
+        $id = $area.':'.$this->key($page).':'.$key;
+        if (isset($this->pageActions[$id])) {
+            throw new RuntimeException('Duplicate plugin page action.');
+        }
+        $this->pageActions[$id] = ['plugin' => $this->plugin(), 'area' => $area, 'page' => $page, 'key' => $key, 'label' => $label,
+            'fields' => array_values($normalized), 'permission' => $permission, 'handler' => $handler];
+    }
+
+    /** @return array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
+    public function pageActionsFor(string $area, string $plugin, string $page): array
+    {
+        $actions = [];
+        foreach ($this->pageActions as $action) {
+            if ($action['area'] === $area && $action['plugin'] === $plugin && $action['page'] === $page) {
+                $actions[$action['key']] = $action;
+            }
+        }
+
+        return $actions;
     }
 
     public function workflowNode(Node $node): void
@@ -305,6 +349,7 @@ final class Extensions
         unset($this->lifecycleGuards[$plugin]);
         $keep = fn (array $item) => $item['plugin'] !== $plugin;
         $this->pages = array_filter($this->pages, $keep);
+        $this->pageActions = array_filter($this->pageActions, $keep);
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
         $this->integrations = array_filter($this->integrations, $keep);
