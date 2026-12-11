@@ -9,7 +9,7 @@ use App\Models\User;
 /** Built-in navigation identifiers, using the same permission map as the routes. */
 final class AdminNavigation
 {
-    public const GROUPS = ['people', 'commerce', 'media', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
+    public const GROUPS = ['people', 'commerce', 'commerce-billing', 'commerce-setup', 'media', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
 
     private const DEFAULT_CLOSED = self::GROUPS;
 
@@ -19,6 +19,8 @@ final class AdminNavigation
         'member-groups' => 'groups',
         'invitations' => 'invitations',
         'commerce-settings' => 'commerce.settings',
+        'commerce-gateways' => 'commerce.settings.gateways',
+        'commerce-promotions' => 'commerce.promotions',
         'commerce-test-center' => 'commerce.settings.test-center',
         'commerce-storefront' => 'commerce.storefront.show',
         'commerce-products' => 'commerce.products',
@@ -98,7 +100,7 @@ final class AdminNavigation
         // Commerce pages appear once Commerce is on; its settings stay reachable to turn it on.
         $commerce = app(CommerceMode::class)->enabled();
         foreach (self::ROUTES as $key => $short) {
-            if (! $commerce && str_starts_with($key, 'commerce-') && $key !== 'commerce-settings') {
+            if (! $commerce && str_starts_with($key, 'commerce-') && ! in_array($key, ['commerce-settings', 'commerce-gateways'], true)) {
                 continue;
             }
             if ($key === 'commerce-test-center' && ! config('clubarr.commerce_fake_gateway')) {

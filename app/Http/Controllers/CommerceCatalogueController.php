@@ -42,6 +42,7 @@ final class CommerceCatalogueController
             'currencyLocked' => $catalogue->currencyLocked(),
             'storefrontOpen' => $this->mode->purchasesAllowed(),
             'canEdit' => AdminRole::can($request->user(), Permission::COMMERCE_CATALOGUE),
+            'newProductId' => AdminRole::can($request->user(), Permission::COMMERCE_CATALOGUE) ? $request->session()->get('commerce_new_product') : null,
             'lines' => ProductLine::query()->orderBy('sort')->orderBy('name')->get(['id', 'name', 'sort', 'archived_at'])
                 ->map(fn (ProductLine $l) => ['id' => $l->id, 'name' => $l->name, 'sort' => $l->sort, 'archived' => $l->archived_at !== null]),
             'products' => Product::query()->with(['prices' => fn ($q) => $q->latest('id')])->orderByRaw('archived_at is not null')->orderBy('sort')->orderBy('name')->get()
@@ -84,7 +85,7 @@ final class CommerceCatalogueController
         $product->save();
         Audit::log('commerce.product.created', $product, ['kind' => $product->kind]);
 
-        return back()->with('status', __('Product created.'));
+        return back()->with('status', __('Product created.'))->with('commerce_new_product', $product->public_id);
     }
 
     public function updateProduct(Request $request, Product $product): RedirectResponse

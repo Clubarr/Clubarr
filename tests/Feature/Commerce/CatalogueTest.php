@@ -210,4 +210,20 @@ class CatalogueTest extends TestCase
         $this->post("/admin/commerce/prices/{$price->public_id}/deactivate");
         $this->assertNull($catalogue->purchasablePrice($price->public_id), 'inactive price');
     }
+
+    public function test_new_draft_continues_to_price_setup_without_opening_the_shop(): void
+    {
+        $product = $this->product(['active' => false]);
+        $this->assertFalse($product->active);
+        $this->get('/admin/commerce/products')->assertOk()->assertInertia(fn ($p) => $p
+            ->where('newProductId', $product->public_id)
+            ->where('storefrontOpen', false)->where('products.0.active', false)->has('products.0.prices', 0));
+
+        $this->post("/admin/commerce/products/{$product->public_id}/prices", [
+            'amount' => '125', 'tax_mode' => 'inclusive', 'access_days' => 30,
+        ])->assertSessionHasNoErrors();
+        $this->assertFalse($product->fresh()->active);
+        $this->assertSame(12500, $product->prices()->sole()->amount_minor);
+        $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
+    }
 }

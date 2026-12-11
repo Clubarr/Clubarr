@@ -380,6 +380,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/backups/restore', [AdminSettingsController::class, 'restoreBackup'])->middleware('throttle:3,1,admin-backup-restore')->name('studio.backup.restore');
             Route::post('/reauthenticate', ReauthenticateController::class)->middleware('throttle:10,1,admin-reauthenticate')->name('studio.reauthenticate');
             Route::get('/commerce/settings', [CommerceSettingsController::class, 'show'])->name('studio.commerce.settings');
+            Route::get('/commerce/settings/gateways', [CommerceSettingsController::class, 'show'])->name('studio.commerce.settings.gateways');
             Route::post('/commerce/settings', [CommerceSettingsController::class, 'save'])->middleware(RequireRecentAuthentication::class)->name('studio.commerce.settings.save');
             Route::post('/commerce/settings/test-purchase', [CommerceSettingsController::class, 'testPurchase'])->middleware([RequireRecentAuthentication::class, 'throttle:10,1'])->name('studio.commerce.settings.test-purchase');
             Route::get('/commerce/settings/test-center', [CommerceTestCenterController::class, 'show'])->name('studio.commerce.settings.test-center');

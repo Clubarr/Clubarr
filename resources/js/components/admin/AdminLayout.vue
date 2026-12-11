@@ -33,21 +33,27 @@ const groups = computed(() => {
             { key: 'wizard', label: 'Onboarding', icon: ListChecks, url: nav.wizard },
             { key: 'wizard-bundles', label: 'Onboarding bundles', icon: Inbox, url: nav['wizard-bundles'] },
         ] },
-        { group: 'Commerce', items: [
+        { group: 'Commerce', label: 'Catalogue', items: [
             { key: 'commerce-storefront', label: 'Storefront', icon: Store, url: nav['commerce-storefront'] },
             { key: 'commerce-products', label: 'Products', icon: Package, url: nav['commerce-products'] },
+            { key: 'commerce-promotions', label: 'Promotions', icon: Ticket, url: nav['commerce-promotions'] },
+            { key: 'commerce-capacity', label: 'Capacity', icon: Package, url: nav['commerce-capacity'] },
+        ] },
+        { group: 'Commerce billing', label: 'Commerce billing', items: [
             { key: 'commerce-orders', label: 'Orders', icon: Inbox, url: nav['commerce-orders'] },
+            { key: 'commerce-subscriptions', label: 'Subscriptions', icon: Repeat, url: nav['commerce-subscriptions'] },
             { key: 'commerce-documents-list', label: 'Documents', icon: FileText, url: nav['commerce-documents-list'] },
             { key: 'commerce-reports', label: 'Reports', icon: ChartColumn, url: nav['commerce-reports'] },
-            { key: 'commerce-subscriptions', label: 'Subscriptions', icon: Repeat, url: nav['commerce-subscriptions'] },
             { key: 'commerce-reconciliation', label: 'Review queue', icon: ListChecks, url: nav['commerce-reconciliation'] },
-            { key: 'commerce-webhooks', label: 'Webhook inbox', icon: Webhook, url: nav['commerce-webhooks'] },
-            { key: 'commerce-test-center', label: 'Test Center', icon: ListChecks, url: nav['commerce-test-center'] },
-            { key: 'commerce-settings', label: 'Commerce settings', icon: Store, url: nav['commerce-settings'] },
+        ] },
+        { group: 'Commerce setup', label: 'Commerce setup', items: [
+            { key: 'commerce-settings', label: 'General settings', icon: Settings, url: nav['commerce-settings'] },
+            { key: 'commerce-gateways', label: 'Payment gateways', icon: Plug, url: nav['commerce-gateways'] },
             { key: 'commerce-tax', label: 'Tax settings', icon: FileText, url: nav['commerce-tax'] },
             { key: 'commerce-legal', label: 'Legal pages', icon: FileText, url: nav['commerce-legal'] },
             { key: 'commerce-documents', label: 'Seller & documents', icon: FileText, url: nav['commerce-documents'] },
-            { key: 'commerce-capacity', label: 'Capacity', icon: Package, url: nav['commerce-capacity'] },
+            { key: 'commerce-test-center', label: 'Test Center', icon: ListChecks, url: nav['commerce-test-center'] },
+            { key: 'commerce-webhooks', label: 'Webhook inbox', icon: Webhook, url: nav['commerce-webhooks'] },
         ] },
         { group: 'Media', items: [
             { key: 'servers', label: 'Media servers', icon: Server, url: u.servers },
@@ -119,6 +125,7 @@ const groups = computed(() => {
         id: g.group?.toLowerCase().replaceAll(' ', '-') ?? 'top',
         items: g.items.map(i => ({
             ...i,
+            label: i.key.startsWith('commerce-') ? t(i.label) : i.label,
             // The authoritative map applies the exact same permissions as the route.
             url: page.props.adminNavigation && !i.key.startsWith('plugin:')
                 ? (nav[i.key] && i.key === 'admin-tickets' ? i.url || nav[i.key] : nav[i.key])
@@ -255,7 +262,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                     <button v-if="group.group" type="button" class="cx-nav-group cx-nav-group-toggle" :class="{ 'is-active': groupActive(group) }"
                         :aria-expanded="groupOpen(group)" :aria-controls="'cx-nav-' + group.id"
                         :disabled="navigationSaving || !page.props.adminNavigation?.saveUrl" @click="toggleGroup(group)">
-                        <span>{{ group.group }}<span v-if="!groupOpen(group) && groupHasWaiting(group)" class="cx-nav-count" aria-label="Contains waiting items">•</span></span><component :is="groupOpen(group) ? ChevronDown : ChevronRight" :size="15" aria-hidden="true" />
+                        <span>{{ t(group.label ?? group.group) }}<span v-if="!groupOpen(group) && groupHasWaiting(group)" class="cx-nav-count" aria-label="Contains waiting items">•</span></span><component :is="groupOpen(group) ? ChevronDown : ChevronRight" :size="15" aria-hidden="true" />
                     </button>
                     <div v-show="groupOpen(group)" :id="'cx-nav-' + group.id" class="cx-nav-items">
                         <AdminNavItem v-for="item in group.items" :key="item.key" :item="item" :active="item.key === activeNav"
