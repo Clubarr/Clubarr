@@ -107,12 +107,13 @@ class MemberBillingTest extends TestCase
             ->where('paymentHistory.complete', false)->has('paymentHistory.payments', 1)
             ->where('paymentHistory.payments.0.order', $own->public_id)
             ->where('paymentHistory.payments.0.amount', '125.00')->where('paymentHistory.payments.0.refunded', '25.00')
-            ->where('paymentHistory.payments.0.environment', 'sandbox')->missing('paymentHistory.payments.0.provider_payment_ref')
-            ->has('paymentHistory.refunds', 1)->where('paymentHistory.refunds.0.amount', '25.00'));
+            ->where('paymentHistory.payments.0.gateway', 'fake')->where('paymentHistory.payments.0.environment', 'sandbox')->missing('paymentHistory.payments.0.provider_payment_ref')
+            ->has('paymentHistory.refunds', 1)->where('paymentHistory.refunds.0.gateway', 'fake')->where('paymentHistory.refunds.0.amount', '25.00'));
         $export = $this->get('/my-billing/export')->assertOk()->json();
         $this->assertCount(1, $export['payment_history']['payments']);
         $this->assertCount(1, $export['payment_history']['refunds']);
         $this->assertFalse($export['payment_history']['complete']);
+        $this->assertSame('fake', $export['payment_history']['payments'][0]['gateway']);
         $this->assertStringNotContainsString('private_capture_', json_encode($export));
         $this->assertStringNotContainsString('private_refund', json_encode($export));
         $this->assertStringNotContainsString($foreign->public_id, json_encode($export));
