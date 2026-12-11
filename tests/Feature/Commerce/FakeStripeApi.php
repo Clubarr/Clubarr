@@ -38,6 +38,8 @@ final class FakeStripeApi implements ClientInterface
                 'url' => 'https://billing.stripe.com/p/session/test_1'],
             $path === '/v1/payment_intents/pi_1' => ['id' => 'pi_1', 'object' => 'payment_intent', 'latest_charge' => ['id' => 'ch_1', 'object' => 'charge',
                 'balance_transaction' => $this->balanceTransaction ?? ['id' => 'txn_1', 'object' => 'balance_transaction', 'fee' => 412, 'currency' => 'dkk']]],
+            $path === '/v1/disputes/dp_test_1/close' && strtoupper($method) === 'POST' => $this->disputeBody(['status' => 'lost']),
+            $path === '/v1/disputes/dp_test_1' && strtoupper($method) === 'POST' => $this->disputeBody(['status' => 'under_review']),
             $path === '/v1/disputes/dp_test_1' => $this->dispute + ['id' => 'dp_test_1', 'object' => 'dispute', 'status' => 'needs_response', 'amount' => 4_900, 'currency' => 'dkk',
                 'reason' => 'fraudulent', 'charge' => 'ch_1', 'payment_intent' => 'pi_1', 'livemode' => false, 'metadata' => [], 'evidence_details' => ['due_by' => 1_790_000_000]],
             $path === '/v1/refunds' => ['id' => 're_1', 'object' => 'refund', 'status' => 'succeeded', 'amount' => (int) ($params['amount'] ?? 0), 'currency' => 'dkk'],
@@ -58,6 +60,26 @@ final class FakeStripeApi implements ClientInterface
             'items' => ['object' => 'list', 'data' => [['id' => 'si_1', 'object' => 'subscription_item', 'current_period_start' => $start, 'current_period_end' => $start + 2_592_000]]],
             'latest_invoice' => ['id' => 'in_test_1', 'object' => 'invoice', 'status' => 'paid', 'amount_paid' => 4_900, 'currency' => 'dkk',
                 'lines' => ['object' => 'list', 'data' => [['object' => 'line_item', 'period' => ['start' => $start, 'end' => $start + 2_592_000]]]]]];
+    }
+
+    /** @param array<string, mixed> $change @return array<string, mixed> */
+    private function disputeBody(array $change): array
+    {
+        $this->dispute = $change + $this->dispute;
+
+        return $this->dispute + ['id' => 'dp_test_1', 'object' => 'dispute', 'amount' => 4_900, 'currency' => 'dkk', 'livemode' => false];
+    }
+
+    /** @return ?array{call: string, params: array<string, mixed>, headers: array<int, string>} the first request with this call */
+    public function first(string $call): ?array
+    {
+        foreach ($this->requests as $request) {
+            if ($request['call'] === $call) {
+                return $request;
+            }
+        }
+
+        return null;
     }
 
     /** @return list<string> */
