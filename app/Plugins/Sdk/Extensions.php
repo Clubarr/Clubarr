@@ -25,6 +25,9 @@ final class Extensions
     /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string}> */
     private array $webhookHandlers = [];
 
+    /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string}> */
+    private array $effectHandlers = [];
+
     /** @var array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
     private array $pageActions = [];
 
@@ -196,6 +199,25 @@ final class Extensions
     public function webhookHandlerFor(string $plugin, string $key): ?array
     {
         return $this->webhookHandlers[$plugin.':'.$key] ?? null;
+    }
+
+    /** Register a post-commit effect handler. A normal return means verified completion. */
+    public function effectHandler(string $kind, Closure $handler): void
+    {
+        $this->need('webhooks');
+        $this->need('lifecycle');
+        $id = $this->key($kind);
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $kind) || isset($this->effectHandlers[$id])) {
+            throw new RuntimeException('Invalid or duplicate effect handler.');
+        }
+        $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
+        $this->effectHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'version' => $context->version(), 'checksum' => $context->record->checksum];
+    }
+
+    /** @return array{plugin: string, handler: Closure, version: string, checksum: ?string}|null */
+    public function effectHandlerFor(string $plugin, string $kind): ?array
+    {
+        return $this->effectHandlers[$plugin.':'.$kind] ?? null;
     }
 
     public function workflowNode(Node $node): void
@@ -393,6 +415,7 @@ final class Extensions
         $this->pages = array_filter($this->pages, $keep);
         $this->webhooks = array_filter($this->webhooks, $keep);
         $this->webhookHandlers = array_filter($this->webhookHandlers, $keep);
+        $this->effectHandlers = array_filter($this->effectHandlers, $keep);
         $this->pageActions = array_filter($this->pageActions, $keep);
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
