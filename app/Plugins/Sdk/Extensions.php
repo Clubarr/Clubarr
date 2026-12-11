@@ -22,7 +22,7 @@ final class Extensions
     /** @var array<string, array{plugin: string, verify: Closure}> */
     private array $webhooks = [];
 
-    /** @var array<string, array{plugin: string, handler: Closure}> */
+    /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string}> */
     private array $webhookHandlers = [];
 
     /** @var array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
@@ -188,10 +188,11 @@ final class Extensions
         if (! isset($this->webhooks[$id]) || isset($this->webhookHandlers[$id])) {
             throw new RuntimeException('Invalid or duplicate plugin webhook handler.');
         }
-        $this->webhookHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler];
+        $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
+        $this->webhookHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'version' => $context->version(), 'checksum' => $context->record->checksum];
     }
 
-    /** @return array{plugin: string, handler: Closure}|null */
+    /** @return array{plugin: string, handler: Closure, version: string, checksum: ?string}|null */
     public function webhookHandlerFor(string $plugin, string $key): ?array
     {
         return $this->webhookHandlers[$plugin.':'.$key] ?? null;
