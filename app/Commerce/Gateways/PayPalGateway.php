@@ -15,6 +15,7 @@ use App\Commerce\Gateways\Data\SubscriptionRequest;
 use App\Commerce\Gateways\Data\SubscriptionSnapshot;
 use App\Commerce\Gateways\Data\TransactionRef;
 use App\Commerce\Gateways\Data\VerifiedEvent;
+use App\Commerce\Orders\Order;
 use App\Commerce\Support\Currencies;
 use App\Commerce\Support\Money;
 use Illuminate\Http\Client\PendingRequest;
@@ -24,6 +25,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -56,7 +58,47 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
             return new ConnectionResult(false, null, 'sandbox', $e->getMessage());
         }
 
+        if (config('clubarr.commerce_paypal_merchant_probe')) {
+            try {
+                $merchant = $this->probeMerchant($account);
+            } catch (RuntimeException) {
+                return new ConnectionResult(false, null, 'sandbox', __('PayPal sandbox merchant could not be verified.'));
+            }
+
+            return new ConnectionResult(true, $merchant, 'sandbox', __('PayPal sandbox merchant verified without payment.'));
+        }
+
         return new ConnectionResult(true, null, 'sandbox', __('PayPal sandbox reachable. No money moves.'));
+    }
+
+    /** Explicit admin-only connection test: create an unapproved sandbox order, then read the actual payee. */
+    private function probeMerchant(GatewayAccount $account): string
+    {
+        if ($account->environment !== 'sandbox') {
+            throw new RuntimeException('Sandbox only.');
+        }
+        $reference = 'merchant-probe:'.Str::ulid();
+        $amount = Money::of(100, 'USD');
+        $created = $this->json($this->api($account)->withHeaders(['PayPal-Request-Id' => $reference])->post('/v2/checkout/orders', [
+            'intent' => 'CAPTURE',
+            'purchase_units' => [['reference_id' => $reference, 'amount' => ['currency_code' => $amount->currency, 'value' => $amount->decimal()]]],
+        ]), 'create a merchant probe');
+        $id = $created['id'] ?? null;
+        if (! is_string($id) || ! preg_match('/^[A-Z0-9]{1,36}$/D', $id)) {
+            throw new RuntimeException('Invalid PayPal probe reference.');
+        }
+        $details = $this->json($this->api($account)->get('/v2/checkout/orders/'.rawurlencode($id)), 'read the merchant probe');
+        $unit = $details['purchase_units'][0] ?? [];
+        $merchant = $unit['payee']['merchant_id'] ?? null;
+        if (($details['id'] ?? null) !== $id || ! in_array($details['status'] ?? null, ['CREATED', 'PAYER_ACTION_REQUIRED'], true)
+            || count($details['purchase_units'] ?? []) !== 1 || ($unit['reference_id'] ?? null) !== $reference
+            || ($unit['amount']['currency_code'] ?? null) !== 'USD' || ($unit['amount']['value'] ?? null) !== '1.00'
+            || ! is_string($merchant) || ! preg_match('/^[A-Z0-9]{1,64}$/D', $merchant)
+            || ($account->merchant_ref !== null && $account->merchant_ref !== $merchant)) {
+            throw new RuntimeException('PayPal merchant identity was not verified.');
+        }
+
+        return $merchant;
     }
 
     public function createCheckout(GatewayAccount $account, CheckoutRequest $request): CheckoutStart
@@ -125,9 +167,12 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
     {
         $ref = rawurlencode($providerRef);
         $order = $this->json($this->api($account)->get("/v2/checkout/orders/{$ref}"), 'read the PayPal order');
+        $this->assertPinnedPayee($account, $order);
         if (($order['status'] ?? '') === 'APPROVED') {
+            $this->assertLocalOrderBeforeCapture($account, $providerRef, $order);
             $order = $this->json($this->api($account)->withHeaders(['PayPal-Request-Id' => 'capture:'.$providerRef])
                 ->withBody('{}', 'application/json')->post("/v2/checkout/orders/{$ref}/capture"), 'capture the PayPal order');
+            $this->assertPinnedPayee($account, $order);
         }
         $unit = $order['purchase_units'][0] ?? [];
         $capture = $unit['payments']['captures'][0] ?? null;
@@ -147,6 +192,31 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
 
         return new PaymentSnapshot($providerRef, $status, Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code']),
             $unit['reference_id'] ?? null, $unit['payee']['merchant_id'] ?? null, 'sandbox', $fee, $refs);
+    }
+
+    /** @param array<string, mixed> $remote */
+    private function assertPinnedPayee(GatewayAccount $account, array $remote): void
+    {
+        if ($account->merchant_ref !== null && ($remote['purchase_units'][0]['payee']['merchant_id'] ?? null) !== $account->merchant_ref) {
+            throw new RuntimeException('PayPal payee does not match the pinned merchant.');
+        }
+    }
+
+    /** @param array<string, mixed> $remote */
+    private function assertLocalOrderBeforeCapture(GatewayAccount $account, string $providerRef, array $remote): void
+    {
+        $local = Order::query()->where('gateway_account_id', $account->id)->where('checkout_ref', $providerRef)->first();
+        if ($local === null) {
+            return; // Isolated provider diagnostics also use this adapter, without a Clubarr order.
+        }
+        $unit = $remote['purchase_units'][0] ?? [];
+        $amount = $unit['amount'] ?? [];
+        if (($remote['id'] ?? null) !== $providerRef || count($remote['purchase_units'] ?? []) !== 1
+            || ($unit['reference_id'] ?? null) !== $local->public_id
+            || ! isset($amount['value'], $amount['currency_code'])
+            || ! Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code'])->equals($local->totalMoney())) {
+            throw new RuntimeException('PayPal order does not match the local checkout.');
+        }
     }
 
     /** Accepting the claim (the buyer is refunded by PayPal). PayPal-Request-Id makes a retry of the same key safe. */
