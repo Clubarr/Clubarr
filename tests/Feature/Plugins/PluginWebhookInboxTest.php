@@ -33,9 +33,9 @@ class PluginWebhookInboxTest extends TestCase
         parent::tearDown();
     }
 
-    private function installWebhook(bool $signed = true): Plugin
+    private function installWebhook(bool $signed = true, string $handler = ''): Plugin
     {
-        $zip = $this->helloPackage(extra: '$x->lifecycleGuard(fn () => true); $x->webhook("test", function ($request) { if (! hash_equals(hash_hmac("sha256", $request->getContent(), "fixture-secret"), (string) $request->header("X-Test-Signature"))) { return null; } return json_decode($request->getContent(), true)["id"] ?? null; });',
+        $zip = $this->helloPackage(extra: '$x->lifecycleGuard(fn () => true); $x->webhook("test", function ($request) { if (! hash_equals(hash_hmac("sha256", $request->getContent(), "fixture-secret"), (string) $request->header("X-Test-Signature"))) { return null; } return json_decode($request->getContent(), true)["id"] ?? null; }); '.$handler,
             override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'lifecycle', 'webhooks']]);
         $keys = sodium_crypto_sign_keypair();
         config(['plugins.trusted_keys' => [base64_encode(sodium_crypto_sign_publickey($keys))]]);
@@ -92,5 +92,46 @@ class PluginWebhookInboxTest extends TestCase
         $this->deliver('{"id":"evt_1"}')->assertStatus(202);
         $this->expectException(InvalidPlugin::class);
         app(PluginManager::class)->disable($plugin->fresh());
+    }
+
+    public function test_worker_commits_local_changes_once_and_releases_shutdown_guard(): void
+    {
+        $plugin = $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { \Illuminate\Support\Facades\DB::table("hello_greetings")->insert(["id" => 1]); });');
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->assertDatabaseCount('hello_greetings', 1);
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'processed', 'attempts' => 1]);
+        app(PluginManager::class)->disable($plugin->fresh());
+        $this->assertSame(Plugin::DISABLED, $plugin->fresh()->state);
+    }
+
+    public function test_worker_rolls_back_failed_local_writes_and_backs_off(): void
+    {
+        $this->installWebhook(handler: '$x->webhookHandler("test", function ($receipt) { \Illuminate\Support\Facades\DB::table("hello_greetings")->insert(["id" => 1]); throw new \RuntimeException("private payload"); });');
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->assertDatabaseCount('hello_greetings', 0);
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'received', 'attempts' => 1]);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['attempts' => 1]);
+        foreach ([2, 4, 8, 16] as $minutes) {
+            $this->travel($minutes)->minutes();
+            $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        }
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'failed', 'attempts' => 5]);
+        $this->assertDatabaseCount('hello_greetings', 0);
+    }
+
+    public function test_worker_keeps_pending_receipts_in_recovery_and_without_handler(): void
+    {
+        $this->installWebhook();
+        $this->deliver('{"id":"evt_1"}')->assertStatus(202);
+        config(['plugins.safe_mode' => true]);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        config(['plugins.safe_mode' => false]);
+        $this->artisan('clubarr:plugin-webhooks')->assertSuccessful();
+        $this->assertDatabaseHas('plugin_webhook_inbox', ['status' => 'received', 'attempts' => 0]);
+        $this->assertDatabaseCount('hello_greetings', 0);
     }
 }
