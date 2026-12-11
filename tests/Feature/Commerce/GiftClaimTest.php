@@ -131,4 +131,13 @@ class GiftClaimTest extends TestCase
         }
         $this->get('/claim/'.str_repeat('z', 48))->assertStatus(429);
     }
+    public function test_refunded_gift_cannot_be_claimed_even_by_verified_recipient(): void
+    {
+        $recipient = User::factory()->create(['email' => 'friend@example.com', 'email_verified_at' => now()]);
+        $this->gift->orderItem->order->update(['status' => 'refunded']);
+        $this->actingAs($recipient)->get("/claim/{$this->token}")->assertInertia(fn ($p) => $p->where('state', 'unavailable'));
+        $this->post("/claim/{$this->token}")->assertSessionHasErrors('claim');
+        $this->assertFalse($recipient->serverAccounts()->exists());
+        $this->assertSame(0, $this->gift->fresh()->uses);
+    }
 }
