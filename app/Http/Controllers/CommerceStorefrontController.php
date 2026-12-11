@@ -86,6 +86,8 @@ final class CommerceStorefrontController
                 // the shared delivery-capability policy before real payments.
                 'delivery' => ['ready' => false, 'url' => null],
             ],
+            'testCenterUrl' => $enabled && $settingsUrl !== null && config('clubarr.commerce_fake_gateway')
+                ? route('filament.admin.studio.commerce.settings.test-center', [], false) : null,
             'settingsUrl' => $settingsUrl,
             'productsUrl' => $productsUrl,
             'storeUrl' => $enabled ? route('filament.app.store.index', [], false) : null,
