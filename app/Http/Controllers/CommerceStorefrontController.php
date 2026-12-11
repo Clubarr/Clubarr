@@ -79,7 +79,7 @@ final class CommerceStorefrontController
             'checks' => [
                 'commerce' => ['ready' => $enabled, 'url' => $settingsUrl],
                 'currency' => ['ready' => $currencyReady, 'url' => $settingsUrl],
-                'gateway' => ['ready' => $account !== null, 'url' => $settingsUrl],
+                'gateway' => ['ready' => $account !== null, 'url' => $settingsUrl !== null ? route('filament.admin.studio.commerce.settings.gateways', [], false) : null],
                 'legal' => ['ready' => $legalReady, 'url' => $legalUrl],
                 'products' => ['ready' => $checkoutReady > 0, 'url' => $productsUrl],
                 // F2/F7/F8 must replace this development-only limitation with
