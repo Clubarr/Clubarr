@@ -35,8 +35,11 @@ class PluginWebhookInboxTest extends TestCase
 
     private function installWebhook(bool $signed = true): Plugin
     {
-        $zip = $this->helloPackage(extra: '$x->lifecycleGuard(fn () => true); $x->webhook("test", function ($request) { if (! hash_equals(hash_hmac("sha256", $request->getContent(), "fixture-secret"), (string) $request->header("X-Test-Signature"))) { return null; } return json_decode($request->getContent(), true)["id"] ?? null; });',
-            override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'lifecycle', 'webhooks']]);
+        $registration = '$x->lifecycleGuard(fn () => true); $x->webhook("test", function ($request) { if (! hash_equals(hash_hmac("sha256", $request->getContent(), "fixture-secret"), (string) $request->header("X-Test-Signature"))) { return null; } return json_decode($request->getContent(), true)["id"] ?? null; });';
+        $zip = $this->zip([
+            'plugin.json' => $this->manifest(['sdk' => '2', 'permissions' => ['lifecycle', 'webhooks']]),
+            'src/HelloPlugin.php' => "<?php namespace {$this->ns}; class HelloPlugin extends \\App\\Plugins\\Sdk\\Plugin { public function register(\\App\\Plugins\\Sdk\\Extensions \$x): void { {$registration} } }",
+        ]);
         $keys = sodium_crypto_sign_keypair();
         config(['plugins.trusted_keys' => [base64_encode(sodium_crypto_sign_publickey($keys))]]);
         $signature = $signed ? base64_encode(sodium_crypto_sign_detached(hash_file('sha256', $zip), sodium_crypto_sign_secretkey($keys))) : null;
