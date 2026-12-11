@@ -1,6 +1,7 @@
 <script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { ArrowRight, CreditCard, FileText, Package, Settings, Store, TestTube2 } from 'lucide-vue-next';
 import { t } from '../support/i18n.js';
 import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
@@ -10,6 +11,7 @@ import ReauthDialog from '../components/admin/ReauthDialog.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
+    section: { type: String, default: 'general' }, setupLinks: { type: Object, default: () => ({}) },
     storefrontUrl: String, mode: String, obligations: Array, values: Object, currencies: Array, currencyLocked: Boolean, gateways: Array, availableGateways: Array, reauthenticated: Boolean, testPurchaseAvailable: Boolean, saveUrl: String, reauthUrl: String, usesTwoFactor: Boolean,
 });
 const page = usePage();
@@ -24,6 +26,21 @@ const modes = {
     disabled: ['Turned off', 'Commerce is off. Earlier documents stay available.'],
 };
 const status = computed(() => modes[props.mode] ?? modes.off);
+const sectionTitle = computed(() => props.section === 'gateways' ? 'Payment gateways' : 'General settings');
+const setupSteps = [
+    { key: 'commerce-settings', title: 'General settings', detail: 'Enable Commerce and choose a currency.', icon: Settings },
+    { key: 'commerce-gateways', title: 'Payment gateways', detail: 'Connect and verify your payment providers.', icon: CreditCard },
+    { key: 'commerce-legal', title: 'Legal pages', detail: 'Choose terms, privacy and refund policies.', icon: FileText },
+    { key: 'commerce-tax', title: 'Tax settings', detail: 'Configure tax rates.', icon: FileText },
+    { key: 'commerce-documents', title: 'Seller & documents', detail: 'Configure seller details and document numbering.', icon: FileText },
+    { key: 'commerce-products', title: 'Products', detail: 'Create products, prices and access periods.', icon: Package },
+    { key: 'commerce-capacity', title: 'Capacity', detail: 'Set availability limits for products.', icon: Package },
+    { key: 'commerce-test-center', title: 'Test Center', detail: 'Verify sandbox payments before release.', icon: TestTube2 },
+    { key: 'commerce-storefront', title: 'Storefront', detail: 'Review readiness and preview the shop.', icon: Store },
+];
+const steps = computed(() => setupSteps.filter(step => props.setupLinks[step.key]));
+const addOpen = ref(false);
+const detailsOpen = ref(null);
 
 // Sensitive actions ask for a fresh confirmation first; the server checks the same window.
 let pending = null;
@@ -40,7 +57,10 @@ function testPurchase() { guarded(() => testPurchaseForm.post('/admin/commerce/s
 const gatewayNames = { fake: 'Test gateway (no real money)', stripe: 'Stripe (test mode)', paypal: 'PayPal (sandbox)' };
 const gatewayForm = useForm({ gateway: props.availableGateways[0] ?? '', label: '', secret_key: '', webhook_secret: '', client_id: '', client_secret: '', webhook_id: '' });
 const addable = computed(() => props.availableGateways.filter(g => !props.gateways.some(a => a.gateway === g)));
-function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways', { preserveScroll: true, onSuccess: () => gatewayForm.reset('label', 'secret_key', 'webhook_secret', 'client_id', 'client_secret', 'webhook_id') })); }
+watch(addable, choices => { if (!choices.includes(gatewayForm.gateway)) gatewayForm.gateway = choices[0] ?? ''; }, { immediate: true });
+watch(() => gatewayForm.gateway, () => gatewayForm.reset('secret_key', 'webhook_secret', 'client_id', 'client_secret', 'webhook_id'));
+watch(() => props.section, () => { addOpen.value = false; detailsOpen.value = null; rotating.value = null; gatewayForm.clearErrors(); gatewayForm.reset('label', 'secret_key', 'webhook_secret', 'client_id', 'client_secret', 'webhook_id'); rotateForm.reset(); });
+function addGateway() { guarded(() => gatewayForm.post('/admin/commerce/gateways', { preserveScroll: true, onSuccess: () => { addOpen.value = false; gatewayForm.reset('label', 'secret_key', 'webhook_secret', 'client_id', 'client_secret', 'webhook_id'); } })); }
 function testGateway(a) { router.post(`/admin/commerce/gateways/${a.id}/test`, {}, { preserveScroll: true }); }
 function toggleGateway(a) { guarded(() => router.post(`/admin/commerce/gateways/${a.id}/enabled`, { enabled: !a.enabled }, { preserveScroll: true })); }
 function copy(text) { navigator.clipboard?.writeText(text); }
@@ -51,13 +71,20 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
 </script>
 
 <template>
-    <AppShell title="Commerce settings" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <PageHeader eyebrow="Commerce" :title="t('Commerce settings')" :description="t('Turn Commerce on and choose the shop currency.')">
+    <AppShell :title="t(sectionTitle)" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <PageHeader eyebrow="Commerce" :title="t(sectionTitle)" :description="t(section === 'gateways' ? 'Configure sandbox payment accounts in one place.' : 'Configure your shop in the following order.')">
             <Link v-if="storefrontUrl" :href="storefrontUrl" class="cx-btn">{{ t('Storefront') }}</Link>
         </PageHeader>
         <Notice />
         <p v-if="page.flash.problem" class="cx-error" role="alert">{{ page.flash.problem }}</p>
 
+        <nav class="commerce-settings-nav" :aria-label="t('Commerce setup')">
+            <Link v-if="setupLinks['commerce-settings']" :href="setupLinks['commerce-settings']" :aria-current="section === 'general' ? 'page' : undefined" class="cx-btn">{{ t('General settings') }}</Link>
+            <Link v-if="setupLinks['commerce-gateways']" :href="setupLinks['commerce-gateways']" :aria-current="section === 'gateways' ? 'page' : undefined" class="cx-btn">{{ t('Payment gateways') }}</Link>
+            <Link v-for="step in steps.filter(s => ['commerce-tax', 'commerce-legal', 'commerce-documents'].includes(s.key))" :key="step.key" :href="setupLinks[step.key]" class="cx-btn">{{ t(step.title) }}</Link>
+        </nav>
+
+        <template v-if="section === 'general'">
         <Panel :title="t('Status')">
             <p><strong class="cx-badge" :data-mode="mode">{{ t(status[0]) }}</strong> {{ t(status[1]) }}</p>
             <ul v-if="obligations.length" class="cx-list">
@@ -66,7 +93,7 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
         </Panel>
 
         <form class="cx-settings-layout" @submit.prevent="save">
-            <Panel :title="t('General & storefront')" :description="t('Payment gateways, tax and seller details follow in the next steps of 1.1.')">
+            <Panel :title="t('General & storefront')" :description="t('Start here, then configure the payment providers and product catalogue.')">
                 <div class="cx-settings-fields">
                     <label class="cx-check">
                         <input v-model="form.commerce_enabled" type="checkbox" :disabled="form.processing"> {{ t('Turn on Commerce') }}
@@ -91,14 +118,31 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
             </div>
         </form>
 
-        <Panel :title="t('Gateways')" :description="t('Payment accounts in sandbox mode. Stripe accepts test-mode keys only and PayPal the sandbox only; checkout through them opens when delivery supports it.')">
+        <Panel :title="t('Setup checklist')" :description="t('Open each section in order. Setup links do not activate the storefront.')">
+            <ol class="commerce-setup-list">
+                <li v-for="(step, index) in steps" :key="step.key">
+                    <Link :href="setupLinks[step.key]" class="commerce-setup-card">
+                        <span class="commerce-setup-number">{{ index + 1 }}</span>
+                        <component :is="step.icon" :size="20" aria-hidden="true" />
+                        <span class="commerce-setup-text"><strong>{{ t(step.title) }}</strong><small>{{ t(step.detail) }}</small></span>
+                        <ArrowRight :size="18" aria-hidden="true" />
+                    </Link>
+                </li>
+            </ol>
+        </Panel>
+        </template>
+
+        <template v-else>
+        <Panel :title="t('Payment gateways')" :description="t('Payment accounts in sandbox mode. Stripe accepts test-mode keys only and PayPal the sandbox only; checkout through them opens when delivery supports it.')">
             <p v-if="!gateways.length && !availableGateways.length" class="cx-hint">{{ t('No gateway can be added on this installation yet.') }}</p>
-            <div v-for="a in gateways" :key="a.id" class="cx-settings-fields">
+            <article v-for="a in gateways" :key="a.id" class="commerce-gateway-card">
                 <p>
                     <strong>{{ a.label }}</strong> · {{ t(gatewayNames[a.gateway] ?? a.gateway) }} · {{ t(a.environment) }}
                     · <span class="cx-badge">{{ a.enabled ? t('Enabled') : t('Disabled') }}</span>
                 </p>
-                <p class="cx-hint">
+                <button type="button" class="cx-btn" :aria-expanded="detailsOpen === a.id" :aria-controls="'gateway-details-' + a.id" @click="detailsOpen = detailsOpen === a.id ? null : a.id; rotating = null; rotateForm.reset()">{{ t('Webhook settings') }}</button>
+                <div v-if="detailsOpen === a.id" :id="'gateway-details-' + a.id" class="cx-settings-fields">
+                <p class="cx-hint commerce-webhook">
                     {{ t('Webhook URL') }}: <code>{{ a.webhookUrl }}</code>
                     <button type="button" class="cx-btn" @click="copy(a.webhookUrl)">{{ t('Copy') }}</button>
                     <button v-if="a.gateway === 'stripe' || a.gateway === 'paypal'" type="button" class="cx-btn" @click="rotating = rotating === a.id ? null : a.id">{{ a.gateway === 'stripe' ? t('Change signing secret') : t('Change webhook ID') }}</button>
@@ -110,6 +154,7 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
                     <small v-if="rotateForm.errors.value" class="cx-error">{{ rotateForm.errors.value }}</small>
                     <div><button class="cx-btn is-primary" :disabled="rotateForm.processing">{{ t('Save') }}</button></div>
                 </form>
+                </div>
                 <p class="cx-hint">
                     {{ t('Last connection test') }}: {{ a.lastTestAt ? (a.lastTestOk ? t('OK') : t('Failed')) + ' · ' + new Date(a.lastTestAt).toLocaleString() : t('never') }}
                     <template v-if="a.merchantRef"> · {{ t('Account') }} {{ a.merchantRef }}</template>
@@ -119,8 +164,9 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
                     <button type="button" class="cx-btn" @click="testGateway(a)">{{ t('Test connection') }}</button>
                     <button type="button" class="cx-btn" @click="toggleGateway(a)">{{ a.enabled ? t('Disable') : t('Enable') }}</button>
                 </div>
-            </div>
-            <form v-if="addable.length" class="cx-settings-fields" @submit.prevent="addGateway">
+            </article>
+            <button v-if="addable.length && !addOpen" type="button" class="cx-btn is-primary" @click="addOpen = true">{{ t('Add gateway') }}</button>
+            <form v-if="addable.length && addOpen" class="cx-settings-fields commerce-gateway-card" @submit.prevent="addGateway">
                 <label class="cx-field"><span>{{ t('Gateway') }}</span>
                     <select v-model="gatewayForm.gateway"><option v-for="g in addable" :key="g" :value="g">{{ t(gatewayNames[g] ?? g) }}</option></select>
                     <small v-if="gatewayForm.errors.gateway" class="cx-error">{{ gatewayForm.errors.gateway }}</small>
@@ -145,10 +191,16 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
                         <small class="cx-hint">{{ t('PayPal Developer → Apps & Credentials (Sandbox) → your app → Webhooks. Add the webhook URL shown after saving and paste its ID here.') }}</small>
                         <small v-if="gatewayForm.errors.webhook_id" class="cx-error">{{ gatewayForm.errors.webhook_id }}</small></label>
                 </template>
-                <div class="cx-settings-actions"><button class="cx-btn is-primary" :disabled="gatewayForm.processing">{{ t('Add gateway') }}</button></div>
+                <div class="cx-settings-actions">
+                    <button type="button" class="cx-btn" :disabled="gatewayForm.processing" @click="addOpen = false; gatewayForm.reset('label', 'secret_key', 'webhook_secret', 'client_id', 'client_secret', 'webhook_id'); gatewayForm.clearErrors()">{{ t('Cancel') }}</button>
+                    <button class="cx-btn is-primary" :disabled="gatewayForm.processing">{{ t('Add gateway') }}</button>
+                </div>
             </form>
         </Panel>
 
+        <Panel v-if="setupLinks['commerce-test-center']" :title="t('Test Center')" :description="t('Run isolated payment diagnostics with an existing product. No live payments.')">
+            <Link :href="setupLinks['commerce-test-center']" class="cx-btn">{{ t('Open Test Center') }}</Link>
+        </Panel>
         <Panel v-if="testPurchaseAvailable" :title="t('Isolated test purchase')" :description="t('Simulate a FakeGateway payment without creating an order, receipt or member access.')">
             <form class="cx-settings-fields" @submit.prevent="testPurchase">
                 <label class="cx-field">
@@ -164,6 +216,24 @@ function rotate(a) { guarded(() => rotateForm.post(`/admin/commerce/gateways/${a
             </form>
         </Panel>
 
+        </template>
+
         <ReauthDialog :open="asking" :url="reauthUrl" :two-factor="usesTwoFactor" @confirmed="confirmed" @close="asking = false" />
     </AppShell>
 </template>
+
+<style scoped>
+.commerce-settings-nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+.commerce-settings-nav [aria-current="page"] { color: var(--cx-text); border-color: var(--cx-accent); }
+.commerce-setup-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .65rem; list-style: none; padding: 0; margin: 0; }
+.commerce-setup-card { display: flex; align-items: center; gap: .75rem; min-width: 0; min-height: 4.5rem; border: 1px solid var(--cx-line); border-radius: .65rem; padding: .8rem; color: inherit; text-decoration: none; }
+.commerce-setup-card:hover { border-color: var(--cx-accent); }
+.commerce-setup-card > svg { flex-shrink: 0; }
+.commerce-setup-number { font-variant-numeric: tabular-nums; opacity: .7; }
+.commerce-setup-text { display: grid; gap: .25rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.commerce-setup-text small { font-size: .82rem; opacity: .8; }
+.commerce-gateway-card { display: grid; gap: .8rem; padding: 1rem; border: 1px solid var(--cx-line); border-radius: .65rem; margin-block: .8rem; min-width: 0; }
+.commerce-gateway-card p { margin: 0; }
+.commerce-webhook code { overflow-wrap: anywhere; }
+.commerce-gateway-card > .cx-btn { justify-self: start; }
+</style>
