@@ -168,11 +168,21 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
         $ref = rawurlencode($providerRef);
         $order = $this->json($this->api($account)->get("/v2/checkout/orders/{$ref}"), 'read the PayPal order');
         $this->assertPinnedPayee($account, $order);
-        if (($order['status'] ?? '') === 'APPROVED') {
-            $this->assertLocalOrderBeforeCapture($account, $providerRef, $order);
-            $order = $this->json($this->api($account)->withHeaders(['PayPal-Request-Id' => 'capture:'.$providerRef])
+        $local = Order::query()->where('gateway_account_id', $account->id)->where('checkout_ref', $providerRef)->first();
+        if ($local !== null && isset($local->snapshot['hosted_sandbox'])) {
+            $this->assertHostedIdentity($account, $local, $order);
+        }
+        if (($order['status'] ?? '') === 'APPROVED' && $this->mayCapture($local, $providerRef, $order)) {
+            $order = $this->json($this->api($account)->withHeaders(['PayPal-Request-Id' => 'capture:'.$providerRef, 'Prefer' => 'return=representation'])
                 ->withBody('{}', 'application/json')->post("/v2/checkout/orders/{$ref}/capture"), 'capture the PayPal order');
+            // A capture response may be minimal. Read the actual order instead of inferring payee identity.
+            if ($account->merchant_ref !== null && ! isset($order['purchase_units'][0]['payee']['merchant_id'])) {
+                $order = $this->json($this->api($account)->get("/v2/checkout/orders/{$ref}"), 'read the captured PayPal order');
+            }
             $this->assertPinnedPayee($account, $order);
+            if ($local !== null && isset($local->snapshot['hosted_sandbox'])) {
+                $this->assertHostedIdentity($account, $local, $order);
+            }
         }
         $unit = $order['purchase_units'][0] ?? [];
         $capture = $unit['payments']['captures'][0] ?? null;
@@ -203,11 +213,10 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
     }
 
     /** @param array<string, mixed> $remote */
-    private function assertLocalOrderBeforeCapture(GatewayAccount $account, string $providerRef, array $remote): void
+    private function mayCapture(?Order $local, string $providerRef, array $remote): bool
     {
-        $local = Order::query()->where('gateway_account_id', $account->id)->where('checkout_ref', $providerRef)->first();
         if ($local === null) {
-            return; // Isolated provider diagnostics also use this adapter, without a Clubarr order.
+            return true; // Isolated provider diagnostics also use this adapter, without a Clubarr order.
         }
         $unit = $remote['purchase_units'][0] ?? [];
         $amount = $unit['amount'] ?? [];
@@ -216,6 +225,37 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
             || ! isset($amount['value'], $amount['currency_code'])
             || ! Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code'])->equals($local->totalMoney())) {
             throw new RuntimeException('PayPal order does not match the local checkout.');
+        }
+
+        return in_array($local->status, ['pending', 'requires_action'], true)
+            && ! $local->legal_hold && $local->expires_at !== null && $local->expires_at->isFuture();
+    }
+
+    /** Read-only check of the actual order against the immutable merchant pin, before redirect or capture. */
+    public function assertHostedOrder(GatewayAccount $account, Order $order): void
+    {
+        if ($order->checkout_ref === null) {
+            throw new RuntimeException('Missing PayPal hosted order reference.');
+        }
+        $remote = $this->json($this->api($account)->get('/v2/checkout/orders/'.rawurlencode($order->checkout_ref)), 'read the hosted PayPal order');
+        $this->assertHostedIdentity($account, $order, $remote);
+    }
+
+    /** @param array<string, mixed> $remote */
+    private function assertHostedIdentity(GatewayAccount $account, Order $order, array $remote): void
+    {
+        $pin = $order->snapshot['hosted_sandbox'] ?? null;
+        $unit = $remote['purchase_units'][0] ?? [];
+        $amount = $unit['amount'] ?? [];
+        if ($account->gateway !== 'paypal' || $account->environment !== 'sandbox' || ! is_array($pin)
+            || ($pin['gateway'] ?? null) !== 'paypal' || ($pin['account'] ?? null) !== $account->public_id
+            || ! is_string($pin['merchant'] ?? null) || $pin['merchant'] === '' || $account->merchant_ref !== $pin['merchant']
+            || ($unit['payee']['merchant_id'] ?? null) !== $pin['merchant']
+            || ($remote['id'] ?? null) !== $order->checkout_ref || count($remote['purchase_units'] ?? []) !== 1
+            || ($unit['reference_id'] ?? null) !== $order->public_id || ! isset($amount['value'], $amount['currency_code'])
+            || ! Money::fromDecimal((string) $amount['value'], (string) $amount['currency_code'])->equals($order->totalMoney())
+            || count($unit['payments']['captures'] ?? []) > 1) {
+            throw new RuntimeException('PayPal hosted order identity does not match.');
         }
     }
 
