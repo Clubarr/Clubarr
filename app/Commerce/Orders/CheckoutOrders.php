@@ -18,7 +18,8 @@ use InvalidArgumentException;
 
 /**
  * Internal one-time sandbox order creation. No public routes or money movement.
- * Subscriptions, gifts, zero-total orders and real gateways remain unavailable in this slice.
+ * The separate internal R6 path supports explicitly opted-in zero-total access claims.
+ * Subscriptions, gifts and real gateways remain unavailable here.
  */
 final class CheckoutOrders
 {
@@ -41,7 +42,11 @@ final class CheckoutOrders
         return $this->createOrder($buyer, $priceId, $quantity, $accountId, $accepted, $requestKey, $ip, $promotionCode, false);
     }
 
-    /** Internal R6 claim path, only used in ZeroTotalFulfilment's atomic transaction. */
+    /**
+     * Internal R6 claim path, only used in ZeroTotalFulfilment's atomic transaction.
+     *
+     * @param  array<string, string>  $accepted
+     */
     public function createZeroTotal(User $buyer, string $priceId, array $accepted, string $requestKey, ?string $ip, string $promotionCode): Order
     {
         if (! config('clubarr.commerce_zero_total') || DB::transactionLevel() < 1) {
