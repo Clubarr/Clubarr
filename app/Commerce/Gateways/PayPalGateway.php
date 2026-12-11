@@ -174,6 +174,7 @@ final class PayPalGateway implements DisputeActionsGateway, DisputeGateway, Gate
                 ->withBody('{}', 'application/json')->post("/v2/checkout/orders/{$ref}/capture"), 'capture the PayPal order');
             $this->assertPinnedPayee($account, $order);
         }
+
         return $this->paymentSnapshot($providerRef, $order);
     }
 
