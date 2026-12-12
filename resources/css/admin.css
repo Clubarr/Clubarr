@@ -305,7 +305,9 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx-dialog::backdrop { background: rgb(10 12 18 / 45%); }
 .cx-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.15rem .4rem; }
 .cx-dialog-body { display: grid; gap: .85rem; padding: .4rem 1.15rem 1rem; color: var(--cx-muted); }
-.cx-dialog-foot { display: flex; justify-content: flex-end; gap: .5rem; padding: .8rem 1.15rem; border-top: 1px solid var(--cx-line); background: var(--cx-surface-2); border-radius: 0 0 12px 12px; }
+.cx-dialog-head h2, .cx-dialog-body { min-width: 0; overflow-wrap: anywhere; }
+.cx-dialog-foot .cx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cx-dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: .8rem 1.15rem; border-top: 1px solid var(--cx-line); background: var(--cx-surface-2); border-radius: 0 0 12px 12px; }
 .cx-palette { width: min(calc(100% - 2rem), 38rem); margin-top: 12vh; }
 .cx-palette-input { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; border-bottom: 1px solid var(--cx-line); color: var(--cx-faint); }
 .cx-palette-input input { flex: 1; min-height: 2rem !important; border: 0 !important; outline: 0 !important; padding: 0 !important; background: transparent !important; font-size: 1rem !important; }
