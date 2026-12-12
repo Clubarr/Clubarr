@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Commerce\Orders\OrderItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -43,13 +42,6 @@ use Illuminate\Support\Str;
  * @property int|null $member_group_id
  * @property int|null $wizard_bundle_id
  * @property int|null $created_by
- * @property string $source manual|paid|gift|…
- * @property int|null $order_item_id
- * @property int|null $bound_user_id
- * @property string|null $recipient_email_hash
- * @property int|null $claimed_by
- * @property Carbon|null $claimed_at
- * @property string|null $delivery
  * @property Carbon|null $revoked_at
  * @property-read Collection<int, MediaServer> $mediaServers
  */
@@ -78,7 +70,6 @@ class Invitation extends Model
             'seerr_access' => 'boolean',
             'sent_at' => 'datetime',
             'reminded_at' => 'datetime',
-            'claimed_at' => 'datetime',
             'reminder_link' => 'encrypted',
             'pending_code' => 'encrypted',
             'code_secret' => 'encrypted',
@@ -232,15 +223,5 @@ class Invitation extends Model
         $ids = is_string($raw) ? json_decode($raw, true) : $raw;
 
         return is_array($ids) && $ids !== [] ? array_values(array_map('strval', $ids)) : null;
-    }
-
-    /**
-     * The order item a paid or gift invitation was bought with.
-     *
-     * @return BelongsTo<OrderItem, $this>
-     */
-    public function orderItem(): BelongsTo
-    {
-        return $this->belongsTo(OrderItem::class);
     }
 }

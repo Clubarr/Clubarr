@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use App\Commerce\CommerceAdmin;
-
 /**
  * What a staff member may do in the admin area. A full admin may do all of
  * it; every other admin has a role (AdminRole) with a list of these. Routes
@@ -67,29 +65,6 @@ final class Permission
 
     public const PLUGINS = 'plugins.manage';
 
-    /** Commerce (architecture §7.3). Full admins only by default; never part of a built-in role. */
-    public const COMMERCE_VIEW = 'commerce.view';
-
-    public const COMMERCE_REPORTS = 'commerce.reports';
-
-    public const COMMERCE_SENSITIVE = 'commerce.sensitive_data';
-
-    public const COMMERCE_EXPORT = 'commerce.export';
-
-    public const COMMERCE_LEGAL_HOLD = 'commerce.legal_hold';
-
-    public const COMMERCE_CATALOGUE = 'commerce.catalogue';
-
-    public const COMMERCE_SUBSCRIPTIONS = 'commerce.subscriptions';
-
-    public const COMMERCE_REFUNDS = 'commerce.refunds';
-
-    public const COMMERCE_MANUAL_PAYMENTS = 'commerce.manual_payments';
-
-    public const COMMERCE_CAPACITY = 'commerce.capacity';
-
-    public const COMMERCE_GATEWAYS = 'commerce.gateways';
-
     /**
      * Every permission, by group, with what it allows (shown when a role is edited).
      *
@@ -133,7 +108,6 @@ final class Permission
                 self::WEBSITE => __('Front page, pages, pictures and appearance'),
                 self::ADMINS => __('Give other staff a role (never more than one\'s own)'),
             ],
-            __('Commerce') => CommerceAdmin::labels(),
         ];
     }
 
