@@ -330,7 +330,9 @@ final class AdminPluginsController
         foreach (glob(base_path('plugins/*/*/plugin.json')) ?: [] as $file) {
             try {
                 $manifest = Manifest::fromFile($file);
-                $found[$manifest->id()] = $manifest;
+                if (! PluginManager::retired($manifest->id())) {
+                    $found[$manifest->id()] = $manifest;
+                }
             } catch (Throwable) {
                 // A broken bundled manifest is a bug in Clubarr; the test suite checks them.
             }
