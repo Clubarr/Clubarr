@@ -31,7 +31,7 @@ class PluginPagesTest extends TestCase
 
     private function installPages(): Plugin
     {
-        $plugin = app(PluginManager::class)->install($this->helloPackage(extra: '$x->page("admin", "overview", "Plugin overview", fn ($user) => ["text" => "Private admin content", "items" => [["label" => "Viewer", "value" => $user->name]]], "commerce.view"); $x->page("member", "overview", "Member overview", fn ($user) => ["text" => $user->name]);',
+        $plugin = app(PluginManager::class)->install($this->helloPackage(extra: '$x->page("admin", "overview", "Plugin overview", fn ($user) => ["text" => "Private admin content", "items" => [["label" => "Viewer", "value" => $user->name]]], "members.view"); $x->page("member", "overview", "Member overview", fn ($user) => ["text" => $user->name]);',
             override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'pages']]), 'upload', null, true);
         app(PluginManager::class)->enable($plugin);
 
@@ -76,7 +76,7 @@ class PluginPagesTest extends TestCase
 
     private function installActions(): Plugin
     {
-        $plugin = app(PluginManager::class)->install($this->helloPackage(extra: '$x->page("admin", "settings", "Settings", fn ($user) => ["text" => "Settings"], "commerce.view"); $x->pageAction("admin", "settings", "save", "Save", [["name" => "label", "label" => "Label", "required" => true]], function ($user, $data) { \Illuminate\Support\Facades\DB::table("hello_greetings")->insert(["id" => 1]); }, "commerce.catalogue");', override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'pages', 'page.actions']]), 'upload', null, true);
+        $plugin = app(PluginManager::class)->install($this->helloPackage(extra: '$x->page("admin", "settings", "Settings", fn ($user) => ["text" => "Settings"], "members.view"); $x->pageAction("admin", "settings", "save", "Save", [["name" => "label", "label" => "Label", "required" => true]], function ($user, $data) { \Illuminate\Support\Facades\DB::table("hello_greetings")->insert(["id" => 1]); }, "members.manage");', override: ['sdk' => '2', 'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'pages', 'page.actions']]), 'upload', null, true);
         app(PluginManager::class)->enable($plugin);
 
         return $plugin;
