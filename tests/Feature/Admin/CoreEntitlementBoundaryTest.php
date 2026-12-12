@@ -1,8 +1,7 @@
 <?php
 
-namespace Tests\Feature\Commerce;
+namespace Tests\Feature\Admin;
 
-use App\Commerce\Membership\Entitlement;
 use App\Models\MemberEntitlement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,7 +25,7 @@ class CoreEntitlementBoundaryTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('member_entitlements', ['id' => $grant->id, 'source_ref' => 'core-test']);
-        $this->assertSame($grant->id, Entitlement::query()->findOrFail($grant->id)->id);
+        $this->assertSame($grant->id, MemberEntitlement::query()->findOrFail($grant->id)->id);
         $this->assertTrue($member->fresh()->access_expires_at->eq($original));
     }
 }

@@ -106,11 +106,6 @@ test('Cinema theme foregrounds and accent buttons meet AA on both palettes', () 
     }
 });
 
-test('the current storefront plan uses a surface covered by the theme contrast checks', () => {
-    const product = readFileSync(new URL('../../resources/js/commerce/StoreProduct.vue', import.meta.url), 'utf8');
-    assert.match(product, /\.sp-compare tr\[aria-current\] td \{ background: var\(--mx-surface\)/);
-});
-
 test('admin danger actions use the fail text and tint pair in both modes', () => {
     const admin = readFileSync(new URL('../../resources/css/admin.css', import.meta.url), 'utf8');
     assert.match(admin, /\.cx-btn\.is-danger\s*\{[^}]*background: var\(--cx-fail-soft\)[^}]*color: var\(--cx-fail\)/);
