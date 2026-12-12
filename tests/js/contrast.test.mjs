@@ -107,7 +107,7 @@ test('Cinema theme foregrounds and accent buttons meet AA on both palettes', () 
 });
 
 test('the current storefront plan uses a surface covered by the theme contrast checks', () => {
-    const product = readFileSync(new URL('../../resources/js/pages/StoreProduct.vue', import.meta.url), 'utf8');
+    const product = readFileSync(new URL('../../resources/js/commerce/StoreProduct.vue', import.meta.url), 'utf8');
     assert.match(product, /\.sp-compare tr\[aria-current\] td \{ background: var\(--mx-surface\)/);
 });
 
@@ -129,5 +129,16 @@ test('theme entry motion keeps actionable text opaque', () => {
         const rule = source.match(new RegExp(`@keyframes ${keyframe} \\{[\\s\\S]*?^\\}`, 'm'))?.[0];
         assert.ok(rule);
         assert.doesNotMatch(rule, /opacity:/);
+    }
+});
+
+test('admin secondary text meets AA on all neutral surfaces in both themes', () => {
+    const css = readFileSync(new URL('../../resources/css/admin.css', import.meta.url), 'utf8');
+    const colors = token => [...css.matchAll(new RegExp(`--cx-${token}:\\s*(#[0-9a-f]{6})`, 'g'))].map(match => hex(match[1]));
+    for (const token of ['bg', 'surface', 'surface-2', 'surface-3']) {
+        for (const [index, color] of colors('faint').entries()) {
+            const contrast = ratio(color, colors(token)[index]);
+            assert.ok(contrast >= 4.5, `${token} theme ${index}: ${contrast.toFixed(2)}`);
+        }
     }
 });

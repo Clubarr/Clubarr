@@ -11,7 +11,7 @@ const pages = {
 
 for (const [page, label] of Object.entries(pages)) {
     test(`${page} gives its table scroll area a name and a keyboard stop`, () => {
-        const source = readFileSync(new URL(`../../resources/js/pages/${page}.vue`, import.meta.url), 'utf8');
+        const source = readFileSync(new URL(`../../resources/js/commerce/${page}.vue`, import.meta.url), 'utf8');
         assert.match(source, new RegExp(`class="cx-table-wrap" role="region" tabindex="0" :aria-label="t\\('${label}'\\)"`));
     });
 }

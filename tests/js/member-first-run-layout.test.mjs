@@ -45,3 +45,11 @@ test('request access keeps all existing gated actions in one member action group
     assert.match(css, /\.member-request-actions\s*\{[^}]*justify-content:\s*flex-start/);
     assert.match(css, /\.mx-empty--compact\s*\{[^}]*grid-template-columns:/);
 });
+
+test('long retry labels wrap inside the member notice', () => {
+    const css = source('resources/css/member.css');
+    const rule = css.match(/\.mx-notice-actions \.mx-btn\s*\{([^}]+)\}/)?.[1] ?? '';
+    assert.match(rule, /max-width:\s*100%/);
+    assert.match(rule, /white-space:\s*normal/);
+    assert.match(rule, /overflow-wrap:\s*anywhere/);
+});

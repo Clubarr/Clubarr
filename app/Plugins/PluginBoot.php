@@ -55,8 +55,13 @@ final class PluginBoot
             throw new RuntimeException('Recovery mode is on: plugin code does not run.');
         }
         try {
-            $manifest = $plugin->manifest();
-            $this->autoload($plugin->id, (array) $manifest->data['autoload']);
+            if ($plugin->usesBundledCommerce()) {
+                $manifest = Manifest::fromFile(base_path('plugins/clubarr/commerce/plugin.json'));
+                require_once base_path('plugins/clubarr/commerce/src/CommercePlugin.php');
+            } else {
+                $manifest = $plugin->manifest();
+                $this->autoload($plugin->id, (array) $manifest->data['autoload']);
+            }
             $class = $manifest->data['provider'];
             if (! class_exists($class) || ! is_subclass_of($class, PluginProvider::class)) {
                 throw new RuntimeException($class.' was not found in the plugin, or does not extend '.PluginProvider::class.'.');

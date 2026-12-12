@@ -39,9 +39,10 @@ const hint = computed(() => ({
 </template>
 
 <style scoped>
-.mx-server { display: grid; gap: .7rem; align-content: start; border-top: 3px solid var(--mx-line); }
+.mx-server { min-width: 0; overflow-wrap: anywhere; display: grid; gap: .7rem; align-content: start; border-top: 3px solid var(--mx-line); }
 .mx-server.is-active { border-top-color: var(--mx-accent-text); }
-.mx-server-actions .mx-btn { min-height: 2.75rem; white-space: normal; }
+.mx-server-actions .mx-btn { min-height: 2.75rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; }
+.mx-server-actions .mx-btn svg { flex: none; }
 .mx-server-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
 .mx-server-name { display: grid; min-width: 0; }
 .mx-server-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .2rem; }

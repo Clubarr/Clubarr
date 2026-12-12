@@ -182,3 +182,18 @@ test('disabled features do not add navigation links', async () => {
     assert.doesNotMatch(html, /href="\/requests"|href="\/wishes"|href="\/my-stats"/);
     assert.deepEqual(currentLinks(html), ['/find', '/find']);
 });
+
+test('mobile tabs use short Danish labels while desktop keeps full navigation', async () => {
+    setTranslations({ Access: 'Adgang', Club: 'Klub', Community: 'Fællesskab', 'My access': 'Min adgang' }, 'da');
+    try {
+        const html = await render(MemberLayout, { title: 'Hjem', site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls, current: 'club', badges: {} });
+        const [desktop, mobile] = html.split('<nav class="mx-tabbar"');
+        assert.match(desktop, /Min adgang/);
+        assert.match(desktop, /Fællesskab/);
+        assert.match(mobile, />Adgang</);
+        assert.match(mobile, />Klub</);
+        assert.match(mobile, /aria-current="page"/);
+    } finally {
+        setTranslations({}, 'en');
+    }
+});

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import CommerceProducts from '../../resources/js/pages/CommerceProducts.vue';
+import CommerceProducts from '../../resources/js/commerce/CommerceProducts.vue';
 import { render } from './stubs.mjs';
 
 test('product tabs name their panels and leave Promotions in the page navigation', async () => {

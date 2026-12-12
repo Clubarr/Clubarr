@@ -104,6 +104,9 @@ final class CommerceSettingsController
         if ($enable) {
             $changes['commerce_currency'] = (string) $data['commerce_currency'];
         }
+        if ($mode->setupPluginActive()) {
+            $changes['internal_commerce_plugin_setup'] = '1';
+        }
         $before = $mode->mode();
         $settings->set($changes);
         Audit::log('commerce.settings.changed', null, ['from' => $before, 'to' => $mode->mode(), 'currency' => $changes['commerce_currency'] ?? null]);

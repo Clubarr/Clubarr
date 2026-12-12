@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Plugins\Plugins;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Carbon;
@@ -43,6 +44,15 @@ class Backups
         'users' => ['app_authentication_secret', 'app_authentication_recovery_codes'],
         'invitations' => ['reminder_link', 'pending_code', 'code_secret', 'pending_email'],
         'sent_mails' => ['html', 'text'],
+        'plugins' => ['config'],
+        'commerce_gateway_accounts' => ['credentials', 'webhook_secret', 'previous_webhook_secret'],
+        'commerce_webhook_events' => ['payload'],
+        'commerce_billing_profiles' => ['name', 'company', 'address', 'vat_id'],
+        'commerce_orders' => ['billing_snapshot'],
+        'commerce_order_items' => ['recipient_email'],
+        'commerce_invoices' => ['buyer_snapshot'],
+        'commerce_credit_notes' => ['buyer_snapshot'],
+        'commerce_subscriptions' => ['cancel_comment'],
     ];
 
     private const REQUIRED_TABLES = ['users', 'settings', 'media_servers', 'invitations', 'migrations'];
@@ -517,6 +527,7 @@ class Backups
         DB::reconnect();
         Artisan::call('migrate', ['--force' => true]); // an older backup gets this version's tables
         Cache::flush();
+        Plugins::forget();
         app(SiteSettings::class)->forget();
     }
 
@@ -564,7 +575,11 @@ class Backups
             $available = $pdo->query("PRAGMA table_info({$table})")->fetchAll(PDO::FETCH_ASSOC);
             foreach (array_intersect($columns, array_column($available, 'name')) as $column) {
                 foreach ($pdo->query("SELECT id, {$column} AS v FROM {$table} WHERE {$column} IS NOT NULL")->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                    $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?")->execute([$redo($row['v']), $row['id']]);
+                    $value = $redo($row['v']);
+                    if ($value === null && ($table === 'plugins' || str_starts_with($table, 'commerce_'))) {
+                        throw new RuntimeException(__('The backup contains unreadable plugin or billing data. Restore stopped before replacing the database.'));
+                    }
+                    $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?")->execute([$value, $row['id']]);
                 }
             }
         }

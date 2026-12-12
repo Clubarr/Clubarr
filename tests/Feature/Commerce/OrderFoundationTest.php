@@ -7,19 +7,24 @@ use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Orders\Order;
 use App\Commerce\Orders\OrderItem;
+use App\Models\Plugin;
 use App\Models\StaffRole;
 use App\Models\User;
+use App\Plugins\PluginBoot;
+use App\Plugins\PluginManager;
+use App\Plugins\Plugins;
 use App\Services\SiteSettings;
 use App\Support\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
+use Tests\Feature\Plugins\BuildsPlugins;
 use Tests\TestCase;
 
 class OrderFoundationTest extends TestCase
 {
-    use RefreshDatabase;
+    use BuildsPlugins, RefreshDatabase;
 
     private function order(array $attributes = []): Order
     {
@@ -42,6 +47,40 @@ class OrderFoundationTest extends TestCase
         ]);
 
         return $order;
+    }
+
+    public function test_adoption_and_reinstallation_keep_completed_orders_and_never_reopen_the_store(): void
+    {
+        $this->usePluginFolder();
+        try {
+            $order = $this->order(['status' => 'fulfilled']);
+            $original = $order->getRawOriginal('billing_snapshot');
+            $settings = app(SiteSettings::class);
+            $settings->set(['commerce_enabled' => '0', 'commerce_currency' => 'DKK', 'commerce_storefront_open' => '0']);
+            $migration = require database_path('migrations/2027_06_26_000100_adopt_bundled_commerce.php');
+            $migration->up();
+            $migration->up();
+            $settings->forget();
+            Plugins::forget();
+            app(PluginBoot::class)->bootAll();
+            $plugin = Plugin::query()->findOrFail('clubarr/commerce');
+            $this->assertTrue(app(CommerceMode::class)->setupPluginActive());
+            $this->assertSame(CommerceMode::DISABLED, app(CommerceMode::class)->mode());
+            $manager = app(PluginManager::class);
+            $manager->disable($plugin);
+            $manager->uninstall($plugin);
+            $migration->up();
+            $this->assertDatabaseMissing('plugins', ['id' => 'clubarr/commerce']);
+            $this->assertFalse(app(CommerceMode::class)->setupVisible());
+            $manager->enable($manager->installBundled('clubarr/commerce'));
+            $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
+            $this->assertSame('DKK', $settings->get('commerce_currency'));
+            $this->assertSame($original, $order->fresh()->getRawOriginal('billing_snapshot'));
+            $this->assertSame(10000, $order->fresh()->totalMoney()->minor);
+            $this->assertSame('private-recipient@example.com', $order->items()->sole()->recipient_email);
+        } finally {
+            $this->tearDownPluginFolder();
+        }
     }
 
     public function test_order_snapshots_and_amounts_survive_catalogue_changes(): void

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Commerce\CommerceAdmin;
 use App\Commerce\CommerceMode;
 use App\Http\Middleware\AuthorizeAdminRoute;
 use App\Models\User;
@@ -18,22 +19,7 @@ final class AdminNavigation
         'members' => 'members',
         'member-groups' => 'groups',
         'invitations' => 'invitations',
-        'commerce-settings' => 'commerce.settings',
-        'commerce-gateways' => 'commerce.settings.gateways',
-        'commerce-promotions' => 'commerce.promotions',
-        'commerce-test-center' => 'commerce.settings.test-center',
-        'commerce-storefront' => 'commerce.storefront.show',
-        'commerce-products' => 'commerce.products',
-        'commerce-reconciliation' => 'commerce.reconciliation',
-        'commerce-webhooks' => 'commerce.webhooks',
-        'commerce-orders' => 'commerce.orders',
-        'commerce-reports' => 'commerce.reports',
-        'commerce-documents-list' => 'commerce.documents',
-        'commerce-subscriptions' => 'commerce.subscriptions',
-        'commerce-tax' => 'commerce.settings.tax',
-        'commerce-legal' => 'commerce.settings.legal',
-        'commerce-documents' => 'commerce.settings.documents',
-        'commerce-capacity' => 'commerce.capacity',
+        ...CommerceAdmin::LINKS,
         'admin-applications' => 'applications',
         'admin-waitlist' => 'waitlist',
         'admin-tickets' => 'tickets',
@@ -97,11 +83,14 @@ final class AdminNavigation
         }
 
         $links = [];
-        // Commerce pages appear once Commerce is on; its settings stay reachable to turn it on.
-        $commerce = app(CommerceMode::class)->enabled();
+        $mode = app(CommerceMode::class);
+        $commerce = $mode->enabled();
+        $setup = $mode->setupVisible();
         foreach (self::ROUTES as $key => $short) {
-            if (! $commerce && str_starts_with($key, 'commerce-') && ! in_array($key, ['commerce-settings', 'commerce-gateways'], true)) {
-                continue;
+            if (! $commerce && str_starts_with($key, 'commerce-')) {
+                if (! $setup || ! in_array($key, ['commerce-settings', 'commerce-gateways'], true)) {
+                    continue;
+                }
             }
             if ($key === 'commerce-test-center' && ! config('clubarr.commerce_fake_gateway')) {
                 continue;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Commerce\CommerceAdmin;
 use App\Models\User;
 use App\Support\AdminRole;
 use App\Support\Permission;
@@ -39,36 +40,7 @@ final class AuthorizeAdminRoute
         'search' => self::ANY,
 
         'reauthenticate' => self::ANY,
-        'commerce.settings' => Permission::COMMERCE_GATEWAYS,
-        'commerce.settings.*' => Permission::COMMERCE_GATEWAYS,
-        'commerce.products' => Permission::COMMERCE_VIEW,
-        'commerce.promotions' => Permission::COMMERCE_VIEW,
-        'commerce.promotions.*' => Permission::COMMERCE_CATALOGUE,
-        'commerce.orders' => Permission::COMMERCE_VIEW,
-        'commerce.documents' => Permission::COMMERCE_VIEW,
-        'commerce.reports' => Permission::COMMERCE_REPORTS,
-        'commerce.reports.export' => Permission::COMMERCE_EXPORT,
-        'commerce.documents.show' => Permission::COMMERCE_VIEW,
-        'commerce.documents.pdf' => Permission::COMMERCE_VIEW,
-        'commerce.documents.credit-note' => Permission::COMMERCE_VIEW,
-        'commerce.documents.legal-hold' => Permission::COMMERCE_LEGAL_HOLD,
-        'commerce.subscriptions' => Permission::COMMERCE_VIEW,
-        'commerce.subscriptions.show' => Permission::COMMERCE_VIEW,
-        'commerce.subscriptions.*' => Permission::COMMERCE_SUBSCRIPTIONS,
-        'commerce.orders.billing' => Permission::COMMERCE_SENSITIVE,
-        'commerce.orders.refund' => Permission::COMMERCE_REFUNDS,
-        'commerce.capacity' => Permission::COMMERCE_CAPACITY,
-        'commerce.capacity.*' => Permission::COMMERCE_CAPACITY,
-        'commerce.products.*' => Permission::COMMERCE_CATALOGUE,
-        'commerce.product-lines.*' => Permission::COMMERCE_CATALOGUE,
-        'commerce.prices.*' => Permission::COMMERCE_CATALOGUE,
-        'commerce.storefront' => Permission::COMMERCE_CATALOGUE,
-        'commerce.reconciliation' => Permission::COMMERCE_VIEW,
-        'commerce.webhooks' => Permission::COMMERCE_GATEWAYS,
-        'commerce.webhooks.*' => Permission::COMMERCE_GATEWAYS,
-        'commerce.reconciliation.*' => Permission::COMMERCE_REFUNDS,
-        'commerce.storefront.show' => Permission::COMMERCE_VIEW,
-        'commerce.gateways.*' => Permission::COMMERCE_GATEWAYS,
+        ...CommerceAdmin::PERMISSIONS,
         'members' => Permission::MEMBERS_VIEW,
         'members.detail' => Permission::MEMBERS_VIEW,
         'members.legacy' => Permission::MEMBERS_VIEW,
