@@ -5,6 +5,7 @@ import { computed, reactive, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
+import MarketplaceState from '../components/admin/MarketplaceState.vue';
 import Notice from '../components/admin/Notice.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
@@ -120,8 +121,8 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                                 <small>{{ e.author }}<template v-if="e.sourceName"> · {{ e.sourceName }}</template></small>
                                 <span class="cx-chips">
                                     <StatusBadge v-if="e.update" status="info" :label="t('Update available')" />
-                                    <StatusBadge v-else-if="e.installed" status="ok" :label="t('Installed')" />
-                                    <StatusBadge v-if="e.type === 'theme' && e.installedState" :status="e.installedState === 'enabled' ? 'ok' : 'off'" :label="e.installedState === 'enabled' ? t('Enabled') : t('Not enabled')" />
+                                    <StatusBadge v-else-if="e.installed && !e.installedState" status="info" :label="t('Installed')" />
+                                    <MarketplaceState :state="e.installedState" />
                                     <StatusBadge :status="chosen(e)?.compatible ? 'ok' : 'fail'" :label="chosen(e)?.compatible ? t('Works with this Clubarr') : t('Not compatible with this Clubarr')" />
                                 </span>
                                 <label class="cx-field">{{ t('Version') }}
@@ -129,15 +130,15 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                                         <option v-for="v in e.versions" :key="v.version" :value="v.version">{{ v.version }}{{ v.version === e.latest ? ' ' + t('(latest)') : '' }}</option>
                                     </select>
                                 </label>
-                                <template v-if="chosen(e) && !chosen(e).verified">
+                                <template v-if="!installedVersion(e) && chosen(e) && !chosen(e).verified">
                                     <p class="cx-hint">{{ t('This version has no valid signature from a trusted publisher.') }}</p>
                                     <label class="cx-check"><input v-model="trust[approval(e)]" type="checkbox"> {{ t('I trust this author. Install it even if it is unverified.') }}</label>
                                 </template>
                                 <div class="cx-actions">
-                                    <button type="button" class="cx-btn is-primary is-sm" :disabled="!canInstall(e) || !!installing" @click="askInstall(e)">
+                                    <button v-if="!installedVersion(e) || !e.installedUrl" type="button" class="cx-btn is-primary is-sm" :disabled="!canInstall(e) || !!installing" @click="askInstall(e)">
                                         <Download :size="14" aria-hidden="true" /> {{ installing === key(e) ? t('Installing…') : installLabel(e) }}<span class="sr-only"> {{ e.name }}</span>
                                     </button>
-                                    <Link v-if="e.installedUrl" class="cx-btn is-sm" :href="e.installedUrl">{{ t('Manage plugin') }}</Link>
+                                    <Link v-if="e.installedUrl" class="cx-btn is-sm" :class="{ 'is-primary': installedVersion(e) }" :href="e.installedUrl">{{ t('Manage plugin') }}<span class="sr-only"> {{ e.name }}</span></Link>
                                     <a v-if="safe(e.homepage)" class="cx-link" :href="safe(e.homepage)" target="_blank" rel="noopener noreferrer">{{ t('Documentation') }}<span class="sr-only"> {{ e.name }}</span></a>
                                     <a v-if="safe(e.repository)" class="cx-link" :href="safe(e.repository)" target="_blank" rel="noopener noreferrer">{{ t('Source code') }}<span class="sr-only"> {{ e.name }}</span></a>
                                 </div>
