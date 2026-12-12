@@ -51,6 +51,12 @@ class CommerceSettingsTest extends TestCase
 
     public function test_fresh_setup_navigation_follows_plugin_activation(): void
     {
+        $this->actingAs($this->admin);
+        $this->get('/admin/commerce/settings')->assertNotFound();
+        $this->get('/admin/commerce/settings/gateways')->assertNotFound();
+        $this->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
+            ->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])->assertNotFound();
+        $this->assertSame(CommerceMode::OFF, app(CommerceMode::class)->mode());
         $manager = app(PluginManager::class);
         $links = fn () => array_filter(array_keys(AdminNavigation::links($this->admin)), fn ($key) => str_starts_with($key, 'commerce-'));
         $this->assertSame([], $links());
@@ -60,6 +66,7 @@ class CommerceSettingsTest extends TestCase
         $this->assertEqualsCanonicalizing(['commerce-settings', 'commerce-gateways'], array_values($links()));
         $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
         $manager->disable($plugin);
+        $this->get('/admin/commerce/settings')->assertNotFound();
         $this->assertSame([], $links());
     }
 
@@ -90,6 +97,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_a_custom_role_can_be_given_the_gateway_permission(): void
     {
+        $this->enableSetup();
         StaffRole::query()->forceCreate(['key' => 'shop', 'name' => 'Shop', 'permissions' => [Permission::COMMERCE_GATEWAYS]]);
         $staff = User::factory()->create(['is_admin' => true, 'admin_role' => 'shop']);
         $this->actingAs($staff)->get('/admin/commerce/settings')->assertOk();
@@ -97,6 +105,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_enabling_needs_recent_reauthentication_enforced_by_the_server(): void
     {
+        $this->enableSetup();
         $this->actingAs($this->admin)->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])
             ->assertStatus(423)->assertJson(['reauthenticate' => true]);
         $this->assertSame(CommerceMode::OFF, app(CommerceMode::class)->mode());
@@ -127,6 +136,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_a_closed_storefront_keeps_commerce_active_but_blocks_purchases(): void
     {
+        $this->enableSetup();
         $this->actingAs($this->admin)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
             ->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'EUR'])
             ->assertSessionHasNoErrors();
@@ -136,6 +146,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_enabling_requires_a_supported_shop_currency(): void
     {
+        $this->enableSetup();
         $this->actingAs($this->admin)->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
             ->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'XYZ'])
             ->assertSessionHasErrors('commerce_currency');

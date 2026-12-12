@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import danish from '../../lang/da.json' with { type: 'json' };
-import StoreCheckout from '../../resources/js/pages/StoreCheckout.vue';
+import StoreCheckout from '../../resources/js/commerce/StoreCheckout.vue';
 import { setTranslations } from '../../resources/js/support/i18n.js';
 import { render } from './stubs.mjs';
 

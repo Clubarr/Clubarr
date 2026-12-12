@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import CommerceSettings from '../../resources/js/pages/CommerceSettings.vue';
-import CommerceProducts from '../../resources/js/pages/CommerceProducts.vue';
+import CommerceSettings from '../../resources/js/commerce/CommerceSettings.vue';
+import CommerceProducts from '../../resources/js/commerce/CommerceProducts.vue';
 import { render } from './stubs.mjs';
 import { activeAdminPage, openAdminGroup } from '../../resources/js/support/adminNavigation.js';
 

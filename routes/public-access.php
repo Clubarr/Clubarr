@@ -35,7 +35,7 @@ Route::middleware(['auth.session', ApplySiteLocale::class, HandleInertiaRequests
 
         return response($logo['body'], 200, ['Content-Type' => $logo['type'], 'Cache-Control' => 'public, max-age=604800', 'X-Content-Type-Options' => 'nosniff']);
     })->name('logo');
-    require __DIR__.'/commerce/public-access.php';
+    require base_path('plugins/clubarr/commerce/routes/public-access.php');
     Route::post('/join/find', [JoinController::class, 'find'])->middleware('throttle:20,1,join-find')->name('join.find');
     Route::prefix('join')->where(['code' => '[A-Za-z0-9\-]{1,80}'])->group(function () {
         Route::get('/{code?}', [JoinController::class, 'show'])->middleware('throttle:20,1,join-lookup')->name('join');

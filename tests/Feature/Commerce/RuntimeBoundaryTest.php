@@ -4,6 +4,7 @@ namespace Tests\Feature\Commerce;
 
 use App\Commerce\CommerceServiceProvider;
 use App\Commerce\Gateways\WebhookHandlers;
+use App\Commerce\RequireCommerce;
 use App\Commerce\Support\Outbox;
 use App\Http\Middleware\AuthorizeAdminRoute;
 use App\Http\Middleware\EnsureActiveMember;
@@ -33,7 +34,7 @@ class RuntimeBoundaryTest extends TestCase
         $this->assertNotNull($admin);
         $this->assertSame('admin/commerce/orders/{order}/refund', $admin->uri());
         $this->assertSame(['POST'], $admin->methods());
-        foreach (['auth', RequireAdminTwoFactor::class, AuthorizeAdminRoute::class, RequireRecentAuthentication::class] as $middleware) {
+        foreach (['auth', RequireAdminTwoFactor::class, AuthorizeAdminRoute::class, RequireRecentAuthentication::class, RequireCommerce::class] as $middleware) {
             $this->assertContains($middleware, $admin->gatherMiddleware());
         }
         $member = $routes->getByName('filament.app.store.start');

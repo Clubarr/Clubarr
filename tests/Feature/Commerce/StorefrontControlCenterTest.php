@@ -72,10 +72,10 @@ class StorefrontControlCenterTest extends TestCase
         $this->get(self::URL)->assertInertia(fn ($page) => $page->where('counts.checkoutReady', 2)->where('counts.saleReady', 1)->where('counts.conditionalDelivery', 1)->where('checks.delivery.ready', false));
     }
 
-    public function test_off_and_unconfigured_states_are_visible_to_authorized_admins(): void
+    public function test_uninstalled_storefront_is_hidden_and_configured_stores_keep_diagnostics(): void
     {
         app(SiteSettings::class)->set(['commerce_enabled' => '', 'commerce_storefront_open' => '0']);
-        $this->get(self::URL)->assertOk()->assertInertia(fn ($page) => $page->where('state', 'off')->where('checks.commerce.ready', false));
+        $this->get(self::URL)->assertNotFound();
 
         app(SiteSettings::class)->set(['commerce_enabled' => '1', 'commerce_storefront_open' => '1']);
         $this->get(self::URL)->assertOk()->assertInertia(fn ($page) => $page->where('state', 'unconfigured')->where('requestedOpen', true));

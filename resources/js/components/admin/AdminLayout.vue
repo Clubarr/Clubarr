@@ -1,10 +1,11 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Github, Bell, ChevronDown, ChevronRight, FileText, Globe, Image, Mail, Megaphone, Newspaper, Palette, Star, Trophy, Wrench, Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Repeat, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Package, Sparkles, Store, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
+import { Github, Bell, ChevronDown, ChevronRight, FileText, Globe, Image, Mail, Megaphone, Newspaper, Palette, Star, Trophy, Wrench, Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { initials } from '../../support/format.js';
 import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
+import { commerceGroups } from '../../commerce/navigation.js';
 import CommandPalette from './CommandPalette.vue';
 import AdminNavItem from './AdminNavItem.vue';
 import { activeAdminPage, favoritePages, openAdminGroup } from '../../support/adminNavigation.js';
@@ -33,28 +34,7 @@ const groups = computed(() => {
             { key: 'wizard', label: 'Onboarding', icon: ListChecks, url: nav.wizard },
             { key: 'wizard-bundles', label: 'Onboarding bundles', icon: Inbox, url: nav['wizard-bundles'] },
         ] },
-        { group: 'Commerce', label: 'Catalogue', items: [
-            { key: 'commerce-storefront', label: 'Storefront', icon: Store, url: nav['commerce-storefront'] },
-            { key: 'commerce-products', label: 'Products', icon: Package, url: nav['commerce-products'] },
-            { key: 'commerce-promotions', label: 'Promotions', icon: Ticket, url: nav['commerce-promotions'] },
-            { key: 'commerce-capacity', label: 'Capacity', icon: Package, url: nav['commerce-capacity'] },
-        ] },
-        { group: 'Commerce billing', label: 'Commerce billing', items: [
-            { key: 'commerce-orders', label: 'Orders', icon: Inbox, url: nav['commerce-orders'] },
-            { key: 'commerce-subscriptions', label: 'Subscriptions', icon: Repeat, url: nav['commerce-subscriptions'] },
-            { key: 'commerce-documents-list', label: 'Documents', icon: FileText, url: nav['commerce-documents-list'] },
-            { key: 'commerce-reports', label: 'Reports', icon: ChartColumn, url: nav['commerce-reports'] },
-            { key: 'commerce-reconciliation', label: 'Review queue', icon: ListChecks, url: nav['commerce-reconciliation'] },
-        ] },
-        { group: 'Commerce setup', label: 'Commerce setup', items: [
-            { key: 'commerce-settings', label: 'General settings', icon: Settings, url: nav['commerce-settings'] },
-            { key: 'commerce-gateways', label: 'Payment gateways', icon: Plug, url: nav['commerce-gateways'] },
-            { key: 'commerce-tax', label: 'Tax settings', icon: FileText, url: nav['commerce-tax'] },
-            { key: 'commerce-legal', label: 'Legal pages', icon: FileText, url: nav['commerce-legal'] },
-            { key: 'commerce-documents', label: 'Seller & documents', icon: FileText, url: nav['commerce-documents'] },
-            { key: 'commerce-test-center', label: 'Test Center', icon: ListChecks, url: nav['commerce-test-center'] },
-            { key: 'commerce-webhooks', label: 'Webhook inbox', icon: Webhook, url: nav['commerce-webhooks'] },
-        ] },
+        ...commerceGroups(nav),
         { group: 'Media', items: [
             { key: 'servers', label: 'Media servers', icon: Server, url: u.servers },
             { key: 'unmanaged-users', label: 'Unmanaged users', icon: Users, url: u.unmanagedUsers },

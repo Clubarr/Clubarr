@@ -1,9 +1,9 @@
 {
     "id": "clubarr/commerce",
     "name": "Commerce",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "type": "extension",
-    "description": "Show Commerce setup in the admin menu. Configure payments separately. Disable Commerce in General settings before stopping this extension.",
+    "description": "Manage products, subscriptions, orders and payment gateways. Configure payments separately. Disable Commerce in General settings before stopping this extension.",
     "author": "Clubarr",
     "license": "AGPL-3.0-or-later",
     "clubarr": ">=1.1",

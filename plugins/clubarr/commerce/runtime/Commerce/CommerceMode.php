@@ -57,7 +57,8 @@ final class CommerceMode
 
     public function purchasesAllowed(): bool
     {
-        return $this->mode() === self::ACTIVE;
+        return $this->mode() === self::ACTIVE
+            && ($this->settings->get('internal_commerce_plugin_setup') !== '1' || $this->setupPluginActive());
     }
 
     /**

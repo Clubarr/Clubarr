@@ -84,6 +84,11 @@ final class PluginManager
         $archive = new \ZipArchive;
         $archive->open($zip, \ZipArchive::OVERWRITE);
         foreach (File::allFiles($source) as $file) {
+            // Commerce keeps serialized queue class names and cached routes bound to the
+            // image. Only the SDK entry point is installed into writable plugin storage.
+            if ($id === 'clubarr/commerce' && in_array(explode('/', $file->getRelativePathname())[0], ['runtime', 'routes'], true)) {
+                continue;
+            }
             $archive->addFile($file->getPathname(), $file->getRelativePathname());
         }
         $archive->close();

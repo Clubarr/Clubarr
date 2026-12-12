@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('clubarr:check-requests')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:workflows')->everyMinute()->withoutOverlapping();
-require __DIR__.'/commerce/console.php';
+require base_path('plugins/clubarr/commerce/routes/console.php');
 Schedule::command('clubarr:collect-activity')->everyThirtySeconds()->withoutOverlapping(5);
 Schedule::command('clubarr:tracearr-events')->everyMinute()->withoutOverlapping(2)->runInBackground();
 Schedule::command('clubarr:silo-events')->everyMinute()->withoutOverlapping(2)->runInBackground();

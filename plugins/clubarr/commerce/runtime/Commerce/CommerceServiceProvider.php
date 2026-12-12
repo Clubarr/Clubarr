@@ -20,6 +20,12 @@ use App\Commerce\Subscriptions\Subscription;
 use App\Commerce\Subscriptions\SubscriptionLifecycle;
 use App\Commerce\Support\Money;
 use App\Commerce\Support\Outbox;
+use App\Console\Commands\CommerceSandboxMatrix;
+use App\Console\Commands\ExpireCommerceCapacity;
+use App\Console\Commands\ExpireCommerceOrders;
+use App\Console\Commands\ReconcileCommerce;
+use App\Console\Commands\RunCommerceOutbox;
+use App\Console\Commands\SendRenewalReminders;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\ServiceProvider;
 
@@ -28,12 +34,28 @@ final class CommerceServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(WebhookHandlers::class);
-        $this->app->singleton(Outbox::class);
+        $this->app->singleton(WebhookHandlers::class, fn () => $this->webhooks());
+        $this->app->singleton(Outbox::class, fn () => $this->outbox());
     }
 
     public function boot(): void
     {
+        config()->push('inertia.pages.paths', resource_path('js/commerce'));
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                CommerceSandboxMatrix::class,
+                ExpireCommerceCapacity::class,
+                ExpireCommerceOrders::class,
+                ReconcileCommerce::class,
+                RunCommerceOutbox::class,
+                SendRenewalReminders::class,
+            ]);
+        }
+    }
+
+    private function webhooks(): WebhookHandlers
+    {
+        $handlers = new WebhookHandlers;
         // Gateway payment webhooks settle the order from a fresh provider fetch (revision 4 §6.2).
         $settleFromWebhook = function (WebhookEvent $event): void {
             // FakeGateway sends data.ref; Stripe sends the Checkout Session as data.object.
@@ -79,41 +101,49 @@ final class CommerceServiceProvider extends ServiceProvider
         };
         foreach (['charge.dispute.created', 'charge.dispute.updated', 'charge.dispute.closed', 'charge.dispute.funds_withdrawn', 'charge.dispute.funds_reinstated',
             'CUSTOMER.DISPUTE.CREATED', 'CUSTOMER.DISPUTE.UPDATED', 'CUSTOMER.DISPUTE.RESOLVED'] as $type) {
-            app(WebhookHandlers::class)->register($type, $disputeFromWebhook);
+            $handlers->register($type, $disputeFromWebhook);
         }
         foreach (['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed',
             'BILLING.SUBSCRIPTION.ACTIVATED', 'BILLING.SUBSCRIPTION.UPDATED', 'BILLING.SUBSCRIPTION.CANCELLED', 'BILLING.SUBSCRIPTION.SUSPENDED',
             'BILLING.SUBSCRIPTION.EXPIRED', 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', 'PAYMENT.SALE.COMPLETED'] as $type) {
-            app(WebhookHandlers::class)->register($type, $subscriptionFromWebhook);
+            $handlers->register($type, $subscriptionFromWebhook);
         }
         foreach (['payment.succeeded', 'payment.failed', 'payment.canceled', 'checkout.session.completed', 'checkout.session.async_payment_succeeded',
             'checkout.session.async_payment_failed', 'checkout.session.expired',
             'CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.DECLINED'] as $type) {
-            app(WebhookHandlers::class)->register($type, $settleFromWebhook);
+            $handlers->register($type, $settleFromWebhook);
         }
 
-        app(Outbox::class)->handle(DisputeConsequences::KIND,
+        return $handlers;
+    }
+
+    private function outbox(): Outbox
+    {
+        $outbox = new Outbox;
+        $outbox->handle(DisputeConsequences::KIND,
             fn (array $payload) => app(DisputeConsequences::class)->apply((int) $payload['dispute'], (int) $payload['revision']));
-        app(Outbox::class)->handle(DisputeEvents::CHANGED,
+        $outbox->handle(DisputeEvents::CHANGED,
             fn (array $payload) => app(DisputeLedger::class)->ingest($payload));
 
         // F8 gift claim mail, durable and retried (GiftClaimMailer).
-        app(Outbox::class)->handle(RenewalReminders::KIND,
+        $outbox->handle(RenewalReminders::KIND,
             fn (array $payload) => app(RenewalReminders::class)->deliver((int) $payload['subscription'], (int) $payload['period_end']));
-        app(Outbox::class)->handle(DeletionCancellations::KIND,
+        $outbox->handle(DeletionCancellations::KIND,
             fn (array $payload) => app(DeletionCancellations::class)->handle((int) $payload['subscription']));
-        app(Outbox::class)->handle(RefundAccessConsequences::KIND,
+        $outbox->handle(RefundAccessConsequences::KIND,
             fn (array $payload) => app(RefundAccessConsequences::class)->apply((int) $payload['refund']));
-        app(Outbox::class)->handle(SandboxRefunds::NOTE_KIND,
+        $outbox->handle(SandboxRefunds::NOTE_KIND,
             fn (array $payload) => app(SandboxRefunds::class)->issueCreditNote((int) $payload['refund']));
-        app(Outbox::class)->handle(Invoices::ORDER_KIND, function (array $payload): void {
+        $outbox->handle(Invoices::ORDER_KIND, function (array $payload): void {
             app(Invoices::class)->issueReceipt(Order::query()->where('public_id', $payload['order'])->firstOrFail());
         });
-        app(Outbox::class)->handle(Invoices::PERIOD_KIND, function (array $payload): void {
+        $outbox->handle(Invoices::PERIOD_KIND, function (array $payload): void {
             app(Invoices::class)->issuePeriodReceipt(Subscription::query()->findOrFail($payload['subscription']), (string) $payload['payment_ref'],
                 Money::of((int) $payload['amount_minor'], (string) $payload['currency']), Carbon::parse($payload['period_start']), Carbon::parse($payload['period_end']));
         });
-        app(Outbox::class)->handle('commerce.gift_claim_mail', fn (array $payload) => app(GiftClaimMailer::class)->deliver((int) $payload['invitation']));
-        app(Outbox::class)->handle('commerce.fulfil', fn (array $payload) => app(FulfilmentDispatcher::class)->run((string) $payload['order']));
+        $outbox->handle('commerce.gift_claim_mail', fn (array $payload) => app(GiftClaimMailer::class)->deliver((int) $payload['invitation']));
+        $outbox->handle('commerce.fulfil', fn (array $payload) => app(FulfilmentDispatcher::class)->run((string) $payload['order']));
+
+        return $outbox;
     }
 }

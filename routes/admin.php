@@ -1,5 +1,6 @@
 <?php
 
+use App\Commerce\RequireCommerce;
 use App\Http\Controllers\AdminAccessAutomationController;
 use App\Http\Controllers\AdminAdmissionsController;
 use App\Http\Controllers\AdminAlertCenterController;
@@ -368,7 +369,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/backups/download', [AdminSettingsController::class, 'downloadBackup'])->middleware('throttle:3,1,admin-backup-download')->name('studio.backup.download');
             Route::post('/backups/restore', [AdminSettingsController::class, 'restoreBackup'])->middleware('throttle:3,1,admin-backup-restore')->name('studio.backup.restore');
             Route::post('/reauthenticate', ReauthenticateController::class)->middleware('throttle:10,1,admin-reauthenticate')->name('studio.reauthenticate');
-            require __DIR__.'/commerce/admin.php';
+            Route::middleware(RequireCommerce::class)->group(base_path('plugins/clubarr/commerce/routes/admin.php'));
             Route::get('/mail', [AdminMailController::class, 'show'])->name('studio.mail');
             Route::post('/mail', [AdminMailController::class, 'save'])->middleware('throttle:10,1,admin-mail')->name('studio.mail.save');
             Route::get('/mail-texts', [AdminMailController::class, 'texts'])->name('studio.mail-texts');
