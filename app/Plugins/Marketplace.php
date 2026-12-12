@@ -138,6 +138,9 @@ final class Marketplace
             } catch (Throwable) {
                 continue;
             }
+            if (PluginManager::retired($m->id())) {
+                continue;
+            }
             $entries[] = $this->decorate(['source' => 'bundled', 'sourceName' => __('Shipped with Clubarr'), 'official' => true, 'id' => $m->id(), 'name' => $m->data['name'],
                 'type' => $m->type(), 'description' => $m->data['description'] ?? null, 'author' => $m->data['author'] ?? null,
                 'categories' => [match ($m->type()) {
@@ -149,6 +152,9 @@ final class Marketplace
         foreach (self::registries() as $url) {
             $index = $this->index($url);
             foreach ($index['plugins'] as $entry) {
+                if (PluginManager::retired($entry['id'])) {
+                    continue;
+                }
                 $entries[] = $this->decorate($entry + ['source' => $url, 'sourceName' => $index['name'], 'official' => false], $installed->get($entry['id']));
             }
         }
@@ -233,6 +239,9 @@ final class Marketplace
     /** Downloads a registry version (https, limited, SHA-256 checked) and installs it. */
     public function install(string $source, string $id, string $version, bool $trusted, ?User $by): Plugin
     {
+        if (PluginManager::retired($id)) {
+            throw new InvalidPlugin([__('This plugin is no longer available for installation.')]);
+        }
         if ($source === 'bundled') {
             return app(PluginManager::class)->installBundled($id, $by, $version);
         }
