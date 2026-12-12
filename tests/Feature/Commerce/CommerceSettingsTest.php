@@ -57,7 +57,7 @@ class CommerceSettingsTest extends TestCase
         $plugin = $manager->installBundled('clubarr/commerce', $this->admin);
         $this->assertSame([], $links());
         $manager->enable($plugin);
-        $this->assertEqualsCanonicalizing(['commerce-settings', 'commerce-gateways'], $links());
+        $this->assertEqualsCanonicalizing(['commerce-settings', 'commerce-gateways'], array_values($links()));
         $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
         $manager->disable($plugin);
         $this->assertSame([], $links());

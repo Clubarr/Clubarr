@@ -3,6 +3,8 @@
 namespace App\Commerce;
 
 use App\Commerce\Orders\Order;
+use App\Plugins\Plugins;
+use App\Plugins\Sdk\Extensions;
 use App\Services\SiteSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -36,6 +38,21 @@ final class CommerceMode
     public function enabled(): bool
     {
         return in_array($this->mode(), [self::ACTIVE, self::STOREFRONT_CLOSED], true);
+    }
+
+    public function setupPluginActive(): bool
+    {
+        return ! Plugins::safeMode()
+            && Plugins::enabled('extension')->contains('id', 'clubarr/commerce')
+            && app(Extensions::class)->lifecycleGuardFor('clubarr/commerce') !== null;
+    }
+
+    public function setupVisible(): bool
+    {
+        // Preserve access for stores configured before the optional extension existed.
+        return $this->enabled()
+            || ($this->mode() === self::DISABLED && $this->settings->get('internal_commerce_plugin_setup') !== '1')
+            || $this->setupPluginActive();
     }
 
     public function purchasesAllowed(): bool
