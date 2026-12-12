@@ -19,7 +19,7 @@
     --cx-line-strong: #c9ced8;
     --cx-text: #151821;
     --cx-muted: #5a6273;
-    --cx-faint: #646c7d;
+    --cx-faint: #606878;
     --cx-accent: #5b45e0;
     --cx-accent-ink: #4a35c9;
     --cx-accent-soft: #eeebfd;
@@ -53,7 +53,7 @@
     --cx-line-strong: #3a4150;
     --cx-text: #e9ebf0;
     --cx-muted: #a2a9b8;
-    --cx-faint: #868d9c;
+    --cx-faint: #949bac;
     --cx-accent: #9b8cff;
     --cx-accent-ink: #b4a9ff;
     --cx-accent-soft: #2a2550;
@@ -366,9 +366,10 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
     .cx-list > li { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .cx *, .cx *::before { transition: none !important; animation: none !important; }
+    .cx *, .cx *::before, .cx *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 @media (forced-colors: active) {
+    .cx :focus-visible { outline-color: Highlight; }
     .cx-status, .cx-nav-link[aria-current="page"] { border: 1px solid CanvasText; }
 }
 
