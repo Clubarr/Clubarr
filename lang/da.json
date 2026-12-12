@@ -3193,5 +3193,21 @@
     ":done of :total configuration checks complete": ":done af :total opsætningstjek gennemført",
     "Configuration progress": "Opsætningsstatus",
     "Next recommended step": "Anbefalet næste trin",
-    "Continue setup": "Fortsæt opsætning"
+    "Continue setup": "Fortsæt opsætning",
+    "Add favorite: :page": "Tilføj favorit: :page",
+    "Remove favorite: :page": "Fjern favorit: :page",
+    ":count waiting": ":count venter",
+    "opens in a new tab": "åbner i en ny fane",
+    "Open navigation": "Åbn menu",
+    "Close navigation": "Luk menu",
+    "Admin navigation": "Administrationsmenu",
+    "Favorites": "Favoritter",
+    "Member view": "Medlemsvisning",
+    "Expand sidebar": "Udvid sidepanel",
+    "Collapse sidebar": "Skjul sidepanel",
+    "Search members, pages…": "Søg i medlemmer og sider…",
+    "Control center": "Kontrolcenter",
+    "People": "Personer",
+    "Use light mode": "Brug lyst tema",
+    "Use dark mode": "Brug mørkt tema"
 }

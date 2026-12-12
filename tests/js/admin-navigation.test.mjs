@@ -50,3 +50,18 @@ test('pin is a separate accessible button and only the primary occurrence marks 
     assert.match(duplicate, /data-active="true"/);
     assert.doesNotMatch(await render(AdminNavItem, { item, canPin: false }), /<button/);
 });
+
+test('Danish pin and queue labels include the page name and exact count', async () => {
+    const { setTranslations } = await import('../../resources/js/support/i18n.js');
+    const { readFile } = await import('node:fs/promises');
+    setTranslations(JSON.parse(await readFile('lang/da.json', 'utf8')), 'da');
+    try {
+        const item = { ...pages[3], label: 'Mail', icon: Mail };
+        const html = await render(AdminNavItem, { item, canPin: true, badge: 101 });
+        assert.match(html, /aria-label="Tilføj favorit: Mail"/);
+        assert.match(html, /aria-label="101 venter"/);
+        assert.match(await render(AdminNavItem, { item, canPin: true, pinned: true }), /Fjern favorit: Mail/);
+    } finally {
+        setTranslations({}, 'en');
+    }
+});

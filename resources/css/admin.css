@@ -351,8 +351,8 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 }
 @media (max-width: 900px) {
     .cx, .cx.is-collapsed { grid-template-columns: minmax(0, 1fr); }
-    .cx-sidebar { position: fixed; inset: 0 auto 0 0; width: min(85vw, 17rem); transform: translateX(-100%); box-shadow: var(--cx-shadow); transition: transform .18s ease; }
-    .cx.is-drawer-open .cx-sidebar { transform: none; }
+    .cx-sidebar { position: fixed; inset: 0 auto 0 0; width: min(85vw, 17rem); height: 100dvh; visibility: hidden; transform: translateX(-100%); box-shadow: var(--cx-shadow); transition: transform .18s ease; }
+    .cx.is-drawer-open .cx-sidebar { visibility: visible; transform: none; }
     .cx.is-collapsed .cx-nav-group, .cx.is-collapsed .cx-nav-label, .cx.is-collapsed .cx-brand-text { position: static; width: auto; height: auto; clip-path: none; }
     .cx.is-collapsed .cx-nav-link { justify-content: flex-start; }
     .cx-scrim { position: fixed; inset: 0; z-index: 25; background: rgb(10 12 18 / 45%); }
