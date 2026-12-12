@@ -22,7 +22,7 @@ use Throwable;
  */
 final class PluginManager
 {
-    /** Retired first-party payment packages are retained only for legacy recovery. */
+    /** Prevent installation of retired first-party payment packages. */
     public static function retired(string $id): bool
     {
         return in_array($id, ['clubarr/commerce', 'clubarr/commerce-preview', 'clubarr/commerce-runtime-candidate'], true);

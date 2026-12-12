@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\User;
 use App\Support\AdminNavigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -66,4 +67,11 @@ class StandaloneRuntimeTest extends TestCase
         }
     }
 
+    public function test_read_only_preflight_reports_clean_standalone_schema(): void
+    {
+        $this->assertSame(0, Artisan::call('clubarr:commerce-retirement-check', ['--json' => true]));
+        $report = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue($report['can_remove_runtime']);
+        $this->assertSame([], $report['commerce_tables']);
+    }
 }

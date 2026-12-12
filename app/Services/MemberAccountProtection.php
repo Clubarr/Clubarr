@@ -5,9 +5,8 @@ namespace App\Services;
 use App\Models\User;
 
 /**
- * The standalone account lifecycle has no payment dependency. The legacy
- * provider overrides this protection until its historical data is retired.
- * Do not remove that provider before completing the retirement preflight.
+ * The standalone account lifecycle has no payment dependency. This core
+ * boundary keeps account protection separate from media-server provisioning.
  */
 class MemberAccountProtection
 {
