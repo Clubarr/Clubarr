@@ -39,6 +39,8 @@ docker pull -q "$RELEASED"
 docker run -d --name clubarr-old -e APP_URL=http://localhost:8080 -v "$OLD_CONFIG:/config" "$RELEASED" >/dev/null
 wait_healthy clubarr-old
 artisan clubarr-old tinker --execute="App\Models\User::create(['name' => 'Kept', 'email' => 'kept@example.com', 'password' => 'Member-pass-1234']);"
+# Simulate a legacy store with checkout closed, using only the disposable upgrade volume.
+artisan clubarr-old tinker --execute="foreach (['commerce_enabled' => '1', 'commerce_storefront_open' => '0', 'commerce_currency' => 'DKK'] as \$key => \$value) { DB::table('settings')->updateOrInsert(['key' => \$key], ['value' => \$value]); }"
 # Compare key fingerprints internally, never print the key or fingerprint.
 old_key="$(inside clubarr-old 'sha256sum /config/app.key | cut -d " " -f 1')"
 [ -n "$old_key" ] || fail "the released image has no key fingerprint"
@@ -128,6 +130,8 @@ fi
 [ "$(backup_count clubarr-new)" = "$expected_backups" ] || fail "a restart without an update changed the backup count"
 [ "$(inside clubarr-new 'sha256sum /config/app.key | cut -d " " -f 1')" = "$old_key" ] || fail "the encryption key changed during restart"
 
+[ "$(artisan clubarr-new tinker --execute="echo (int) (app(App\Commerce\CommerceMode::class)->setupPluginActive() && app(App\Commerce\CommerceMode::class)->mode() === 'storefront_closed' && app(App\Services\SiteSettings::class)->get('commerce_currency') === 'DKK');")" = "1" ] || fail "legacy Commerce settings or activation lost on upgrade"
+
 echo "== 5. Fresh install with PUID 99 / PGID 100 (Unraid)"
 docker run -d --name clubarr-fresh -e APP_URL=http://localhost:8081 -e PUID=99 -e PGID=100 -v "$NEW_CONFIG:/config" "$IMAGE" >/dev/null
 wait_healthy clubarr-fresh
@@ -136,6 +140,8 @@ docker logs clubarr-fresh 2>&1 | grep -i "setup token" >/dev/null || fail "no se
 [ "$(inside clubarr-fresh "stat -c '%u:%g' /config/clubarr.sqlite")" = "99:100" ] || fail "the database is not owned by 99:100"
 [ "$(inside clubarr-fresh "stat -c '%a' /config/app.key")" = "600" ] || fail "app.key is readable by others"
 [ -z "$(inside clubarr-fresh 'ls /config/backups 2>/dev/null')" ] || fail "a new installation made a backup"
+
+[ "$(artisan clubarr-fresh tinker --execute="echo (int) (! App\Models\Plugin::whereKey('clubarr/commerce')->exists() && ! app(App\Commerce\CommerceMode::class)->setupVisible());")" = "1" ] || fail "fresh installation unexpectedly exposes Commerce"
 
 echo "== 6. Existing SQLite database without its encryption key must not start"
 # Only the disposable fresh installation above is used.

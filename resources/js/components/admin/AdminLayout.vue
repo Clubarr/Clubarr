@@ -105,7 +105,7 @@ const groups = computed(() => {
         id: g.group?.toLowerCase().replaceAll(' ', '-') ?? 'top',
         items: g.items.map(i => ({
             ...i,
-            label: i.key.startsWith('commerce-') ? t(i.label) : i.label,
+            label: i.key.startsWith('plugin:') ? i.label : t(i.label),
             // The authoritative map applies the exact same permissions as the route.
             url: page.props.adminNavigation && !i.key.startsWith('plugin:')
                 ? (nav[i.key] && i.key === 'admin-tickets' ? i.url || nav[i.key] : nav[i.key])
@@ -178,6 +178,16 @@ async function toggleFavorite(item) {
 
 const collapsed = ref(false);
 const drawer = ref(false);
+const drawerTrigger = ref(null);
+const drawerClose = ref(null);
+let mobile;
+function resetDrawer() {
+    if (!mobile.matches) drawer.value = false;
+}
+watch(drawer, open => {
+    if (open) drawerClose.value?.focus();
+    else if (mobile?.matches && !palette.value) drawerTrigger.value?.focus();
+}, { flush: 'post' });
 const menu = ref(false);
 const accountMenuTrigger = ref(null);
 const palette = ref(false);
@@ -190,6 +200,7 @@ function toggleCollapsed() {
 function onKey(event) {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        drawer.value = false;
         palette.value = !palette.value;
     } else if (event.key === 'Escape') {
         drawer.value = false;
@@ -208,11 +219,14 @@ function closeMenu(event) {
 let stopNavigate;
 onMounted(() => {
     try { collapsed.value = localStorage.getItem('cx-sidebar') === 'collapsed'; } catch { /* private mode */ }
+    mobile = window.matchMedia('(max-width: 900px)');
+    mobile.addEventListener('change', resetDrawer);
     window.addEventListener('keydown', onKey);
     document.addEventListener('click', closeMenu);
     stopNavigate = router.on('navigate', () => { drawer.value = false; menu.value = false; });
 });
 onUnmounted(() => {
+    mobile?.removeEventListener('change', resetDrawer);
     window.removeEventListener('keydown', onKey);
     document.removeEventListener('click', closeMenu);
     stopNavigate?.();
@@ -225,15 +239,18 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
     <a class="skip" href="#content">Skip to content</a>
     <div class="cx" :class="{ 'is-collapsed': collapsed, 'is-drawer-open': drawer }">
         <aside id="cx-sidebar" class="cx-sidebar" aria-label="Admin">
+            <button ref="drawerClose" type="button" class="cx-icon-btn cx-mobile-only" :aria-label="t('Close navigation')" @click="drawer = false">
+                <X :size="19" aria-hidden="true" />
+            </button>
             <Link class="cx-brand" :href="urls.overview">
                 <img v-if="site.logo" :src="site.logo" alt="">
                 <span v-else class="cx-brand-mark"><Clapperboard :size="18" /></span>
-                <span class="cx-brand-text"><span>{{ site.name }}</span><small>Control center</small></span>
+                <span class="cx-brand-text"><span>{{ site.name }}</span><small>{{ t('Control center') }}</small></span>
             </Link>
-            <nav class="cx-nav" aria-label="Admin navigation">
+            <nav class="cx-nav" :aria-label="t('Admin navigation')">
                 <p v-if="navigationError" class="cx-nav-error" role="alert">Could not save navigation. Try again.</p>
-                <div v-if="pinned.length" class="cx-nav-section" aria-label="Favorites">
-                    <p class="cx-nav-group cx-favorites-heading"><Star :size="13" aria-hidden="true" /> Favorites</p>
+                <div v-if="pinned.length" class="cx-nav-section" :aria-label="t('Favorites')">
+                    <p class="cx-nav-group cx-favorites-heading"><Star :size="13" aria-hidden="true" /> {{ t('Favorites') }}</p>
                     <AdminNavItem v-for="item in pinned" :key="item.key" :item="item" :active="item.key === activeNav"
                         :current-page="item.key === activeNav" :pinned="true" :can-pin="true" :saving="navigationSaving"
                         :badge="badges[item.badge ?? item.key]" :collapsed="collapsed" @pin="toggleFavorite(item)" />
@@ -254,27 +271,27 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                 </div>
             </nav>
             <div class="cx-sidebar-foot">
-                <Link class="cx-nav-link" :href="urls.home" :title="collapsed ? 'Member view' : undefined">
-                    <ArrowDownLeft :size="18" aria-hidden="true" /><span class="cx-nav-label">Member view</span>
+                <Link class="cx-nav-link" :href="urls.home" :title="collapsed ? t('Member view') : undefined">
+                    <ArrowDownLeft :size="18" aria-hidden="true" /><span class="cx-nav-label">{{ t('Member view') }}</span>
                 </Link>
                 <button type="button" class="cx-nav-link cx-desktop-only" style="border: 0; background: none; cursor: pointer; font: inherit; width: 100%"
                     :aria-expanded="!collapsed" aria-controls="cx-sidebar" @click="toggleCollapsed">
                     <component :is="collapsed ? ChevronsRight : ChevronsLeft" :size="18" aria-hidden="true" />
-                    <span class="cx-nav-label">{{ collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}</span>
+                    <span class="cx-nav-label">{{ collapsed ? t('Expand sidebar') : t('Collapse sidebar') }}</span>
                 </button>
             </div>
         </aside>
         <div v-if="drawer" class="cx-scrim" aria-hidden="true" @click="drawer = false" />
-        <div class="cx-main">
+        <div class="cx-main" :inert="drawer">
             <header class="cx-topbar">
-                <button type="button" class="cx-icon-btn cx-mobile-only" aria-label="Open navigation" aria-controls="cx-sidebar" :aria-expanded="drawer" @click="drawer = !drawer">
+                <button type="button" class="cx-icon-btn cx-mobile-only" ref="drawerTrigger" :aria-label="t('Open navigation')" aria-controls="cx-sidebar" :aria-expanded="drawer" @click="drawer = !drawer">
                     <component :is="drawer ? X : Menu" :size="19" />
                 </button>
                 <button v-if="urls.adminSearch" type="button" class="cx-search-trigger" aria-haspopup="dialog" @click="palette = true">
-                    <Search :size="16" aria-hidden="true" /><span>Search members, pages…</span><kbd class="cx-kbd">{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
+                    <Search :size="16" aria-hidden="true" /><span>{{ t('Search members, pages…') }}</span><kbd class="cx-kbd">{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
                 </button>
                 <div class="cx-topbar-end">
-                    <button type="button" class="cx-icon-btn" :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
+                    <button type="button" class="cx-icon-btn" :aria-label="theme === 'dark' ? t('Use light mode') : t('Use dark mode')" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
                         <component :is="theme === 'dark' ? Sun : Moon" :size="18" />
                     </button>
                     <small v-if="themeFailed" role="alert">Could not save your theme preference. Try again.</small>
@@ -285,7 +302,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                         </button>
                         <div v-show="menu" id="cx-account-menu" class="cx-popover">
                             <Link :href="urls.account"><UserRound :size="16" aria-hidden="true" /> My account</Link>
-                            <Link :href="urls.home"><ArrowDownLeft :size="16" aria-hidden="true" /> Member view</Link>
+                            <Link :href="urls.home"><ArrowDownLeft :size="16" aria-hidden="true" /> {{ t('Member view') }}</Link>
                             <Link v-if="urls.roles" :href="urls.roles"><ShieldCheck :size="16" aria-hidden="true" /> Roles &amp; permissions</Link>
                             <hr>
                             <form :action="urls.logout" method="post">

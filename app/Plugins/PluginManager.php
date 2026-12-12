@@ -119,7 +119,7 @@ final class PluginManager
 
     private function enableUnlocked(Plugin $plugin): void
     {
-        if (! is_file(Plugins::dir($plugin->id).'/plugin.json')) {
+        if (! $plugin->usesBundledCommerce() && ! is_file(Plugins::dir($plugin->id).'/plugin.json')) {
             throw new InvalidPlugin([__('The plugin files are missing. Restore or reinstall the plugin before enabling it.')]);
         }
         $manifest = $plugin->manifest();
@@ -132,7 +132,9 @@ final class PluginManager
                 throw new InvalidPlugin([__('Enable :id :version first.', ['id' => $id, 'version' => $constraint])]);
             }
         }
-        $this->migrate($plugin);
+        if (! $plugin->usesBundledCommerce()) {
+            $this->migrate($plugin);
+        }
         // Try it once now: a plugin that can't start is not switched on.
         app(PluginBoot::class)->bootOne($plugin->fresh() ?? $plugin, throw: true);
         $plugin->forceFill(['state' => Plugin::ENABLED, 'error' => null, 'failed_at' => null])->save();
@@ -370,6 +372,9 @@ final class PluginManager
         $backup = Plugins::path().'/.rollback/'.$plugin->id.'-'.$plugin->version.'-'.Str::random(16);
         File::ensureDirectoryExists(dirname($backup), 0750);
         $previous = $plugin->only(['version', 'name', 'manifest', 'checksum', 'verified', 'source', 'type']);
+        if ($plugin->usesBundledCommerce() && ! file_exists($target) && ! is_link($target)) {
+            File::ensureDirectoryExists($target, 0750);
+        }
         if (! File::moveDirectory($target, $backup)) {
             throw new InvalidPlugin([__('Could not back up the installed plugin. The update was not started.')]);
         }

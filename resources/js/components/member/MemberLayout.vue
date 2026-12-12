@@ -16,9 +16,9 @@ const active = computed(() => SECTION[props.current] ?? props.current);
 const primaryNav = computed(() => [
     { key: 'home', label: t('Home'), icon: House, url: props.urls.home },
     { key: 'discover', label: t('Discover'), icon: Compass, url: props.urls.requests, badge: 'requests' },
-    { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access, badge: 'access' },
+    { key: 'access', label: t('My access'), tabLabel: t('Access'), icon: Ticket, url: props.urls.access, badge: 'access' },
     { key: 'store', label: t('Store'), icon: ShoppingBag, url: props.urls.store },
-    { key: 'club', label: t('Community'), icon: Users, url: props.urls.club, badge: 'club' },
+    { key: 'club', label: t('Community'), tabLabel: t('Club'), icon: Users, url: props.urls.club, badge: 'club' },
     { key: 'help', label: t('Help'), icon: CircleHelp, url: props.badges?.helpLink ?? props.urls.help, badge: 'help' },
 ].filter(item => item.url));
 
@@ -141,7 +141,7 @@ onUnmounted(() => {
         <nav class="mx-tabbar" :aria-label="t('Main navigation')" :style="{ '--mx-tabs': tabs.length }">
             <Link v-for="item in tabs" :key="item.key" :href="item.url" class="mx-tab" :aria-current="item.key === active ? 'page' : undefined">
                 <component :is="item.icon" :size="21" aria-hidden="true" />
-                <span>{{ item.label }}</span>
+                <span>{{ item.tabLabel ?? item.label }}</span>
                 <span v-if="item.badge && count(item.badge)" class="mx-count"><span class="mx-sr">{{ t('New:') }} </span>{{ count(item.badge) }}</span>
             </Link>
         </nav>

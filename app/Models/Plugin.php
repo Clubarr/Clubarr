@@ -45,6 +45,13 @@ class Plugin extends Model
         return ['verified' => 'boolean', 'manifest' => 'array', 'config' => 'encrypted:array', 'failed_at' => 'datetime'];
     }
 
+    /** Bundled Commerce is tied to the image, including after a database-only restore. */
+    public function usesBundledCommerce(): bool
+    {
+        return $this->id === 'clubarr/commerce' && $this->source === 'bundled' && $this->verified
+            && $this->version === '0.2.0';
+    }
+
     public function runtimeFingerprint(): string
     {
         return hash('sha256', json_encode([$this->version, $this->checksum, $this->getRawOriginal('config')], JSON_THROW_ON_ERROR));
