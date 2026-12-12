@@ -12,6 +12,7 @@ use App\Commerce\Gateways\WebhookHandlers;
 use App\Commerce\Invitations\GiftClaimMailer;
 use App\Commerce\Invoices\Invoices;
 use App\Commerce\Membership\RefundAccessConsequences;
+use App\Commerce\Orders\LegacyMemberAccountProtection;
 use App\Commerce\Orders\Order;
 use App\Commerce\Payments\SandboxRefunds;
 use App\Commerce\Subscriptions\DeletionCancellations;
@@ -26,6 +27,7 @@ use App\Console\Commands\ExpireCommerceOrders;
 use App\Console\Commands\ReconcileCommerce;
 use App\Console\Commands\RunCommerceOutbox;
 use App\Console\Commands\SendRenewalReminders;
+use App\Services\MemberAccountProtection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\ServiceProvider;
 
@@ -34,6 +36,7 @@ final class CommerceServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(MemberAccountProtection::class, LegacyMemberAccountProtection::class);
         $this->app->singleton(WebhookHandlers::class, fn () => $this->webhooks());
         $this->app->singleton(Outbox::class, fn () => $this->outbox());
     }
