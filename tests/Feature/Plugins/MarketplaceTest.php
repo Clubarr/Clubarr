@@ -166,15 +166,10 @@ class MarketplaceTest extends TestCase
         $this->assertDatabaseHas('plugins', ['id' => 'acme/hello', 'version' => '0.9.0']);
     }
 
-    public function test_commerce_marketplace_install_and_safe_removal(): void
+    public function test_retired_legacy_commerce_can_be_safely_removed(): void
     {
-        $page = $this->actingAs($this->admin)->studio('/admin/plugins/marketplace', 'AdminMarketplace');
-        $entries = $this->studio('/admin/plugins/marketplace', 'AdminMarketplace', 'entries');
-        $entry = collect($entries->json('props.entries'))->firstWhere('id', 'clubarr/commerce');
-        $this->assertSame('bundled', $entry['source']);
-        $this->post($page->json('props.urls.install'), [
-            'id' => $entry['id'], 'source' => $entry['source'], 'version' => $entry['versions'][0]['version'],
-        ])->assertSessionHasNoErrors();
+        $this->legacyCommercePlugin();
+        $this->actingAs($this->admin);
         $this->assertDatabaseHas('plugins', ['id' => 'clubarr/commerce', 'state' => 'disabled', 'verified' => true]);
         $plugin = '/admin/plugins/clubarr/commerce';
         $this->post($plugin.'/enable')->assertSessionHasNoErrors();

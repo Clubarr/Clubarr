@@ -48,10 +48,10 @@ class CommerceSettingsTest extends TestCase
     private function enableSetup(): void
     {
         $manager = app(PluginManager::class);
-        $manager->enable($manager->installBundled('clubarr/commerce', $this->admin));
+        $manager->enable($this->legacyCommercePlugin());
     }
 
-    public function test_fresh_setup_navigation_follows_plugin_activation(): void
+    public function test_legacy_setup_navigation_follows_plugin_activation(): void
     {
         $this->actingAs($this->admin);
         $this->get('/admin/commerce/settings')->assertNotFound();
@@ -62,7 +62,7 @@ class CommerceSettingsTest extends TestCase
         $manager = app(PluginManager::class);
         $links = fn () => array_filter(array_keys(AdminNavigation::links($this->admin)), fn ($key) => str_starts_with($key, 'commerce-'));
         $this->assertSame([], $links());
-        $plugin = $manager->installBundled('clubarr/commerce', $this->admin);
+        $plugin = $this->legacyCommercePlugin();
         $this->assertSame([], $links());
         $manager->enable($plugin);
         $this->assertEqualsCanonicalizing(['commerce-settings', 'commerce-gateways'], array_values($links()));
