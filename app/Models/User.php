@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Commerce\Orders\FinancialDeletion;
 use App\Enums\AccountStatus;
+use App\Services\MemberAccountProtection;
 use App\Support\Languages;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -193,7 +193,7 @@ class User extends Authenticatable implements HasLocalePreference
 
         return $this->getConnection()->transaction(function () {
             self::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
-            FinancialDeletion::anonymize($this);
+            app(MemberAccountProtection::class)->beforeDelete($this);
 
             return parent::delete();
         });

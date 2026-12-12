@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use App\Commerce\Orders\DeletionHold;
-use App\Commerce\Orders\FinancialDeletion;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +30,7 @@ class MemberAdmin
     {
         $enabled = DB::transaction(function () use ($user): bool {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
-            if (app(DeletionHold::class)->pending($locked)) {
+            if (app(MemberAccountProtection::class)->pending($locked)) {
                 return false;
             }
             $locked->forceFill(['disabled_at' => null, 'inactive_paused_at' => null, 'inactive_warned_at' => null])->save();
@@ -40,7 +38,7 @@ class MemberAdmin
             return true;
         }, 3);
         if (! $enabled) {
-            return [__('Account deletion needs a Commerce review because financial obligations or protected records remain.')];
+            return [app(MemberAccountProtection::class)->holdReason()];
         }
         $user->refresh();
         Audit::log('member.enabled', $user);
@@ -72,7 +70,7 @@ class MemberAdmin
     /** Removes the member's users everywhere and then the member; kept when a server failed. @return list<string> */
     public function remove(User $user): array
     {
-        if (($reason = FinancialDeletion::reason($user)) !== null) {
+        if (($reason = app(MemberAccountProtection::class)->reason($user)) !== null) {
             return [$reason];
         }
         $failed = $this->access->removeAll($user);

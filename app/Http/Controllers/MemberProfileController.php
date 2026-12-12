@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Commerce\Orders\FinancialDeletion;
 use App\Enums\AccountStatus;
 use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\ExtraUser;
@@ -15,6 +14,7 @@ use App\Services\AccessManager;
 use App\Services\Audit;
 use App\Services\DiscordSync;
 use App\Services\FamilyUsers;
+use App\Services\MemberAccountProtection;
 use App\Services\MemberHistory;
 use App\Services\MemberInbox;
 use App\Services\Requests as MediaRequests;
@@ -311,7 +311,7 @@ final class MemberProfileController
     {
         abort_if($member->is_admin, 403);
         $request->validate(['password' => ['required', 'current_password']]);
-        if (($reason = FinancialDeletion::reason($member)) !== null) {
+        if (($reason = app(MemberAccountProtection::class)->reason($member)) !== null) {
             throw ValidationException::withMessages(['action' => $reason]);
         }
         if (app(AccessManager::class)->removeAll($member) !== []) {
