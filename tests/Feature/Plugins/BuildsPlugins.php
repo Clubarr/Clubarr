@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Plugins;
 
+use App\Models\Plugin;
+use App\Plugins\Manifest;
 use App\Plugins\Plugins;
 use Illuminate\Support\Facades\File;
 use ZipArchive;
@@ -26,6 +28,23 @@ trait BuildsPlugins
     {
         Plugins::forget();
         File::deleteDirectory($this->pluginsPath);
+    }
+
+    /** Represent a database restored from an earlier version, not a new installation. */
+    protected function legacyCommercePlugin(): Plugin
+    {
+        $manifest = Manifest::fromFile(base_path('plugins/clubarr/commerce/plugin.json'));
+
+        return Plugin::query()->create([
+            'id' => $manifest->id(),
+            'name' => $manifest->data['name'],
+            'version' => $manifest->version(),
+            'manifest' => $manifest->data,
+            'type' => $manifest->type(),
+            'source' => 'bundled',
+            'verified' => true,
+            'state' => Plugin::DISABLED,
+        ]);
     }
 
     /** @param array<string, string> $files path => contents */

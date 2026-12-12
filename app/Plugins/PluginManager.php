@@ -22,6 +22,12 @@ use Throwable;
  */
 final class PluginManager
 {
+    /** Retired first-party payment packages are retained only for legacy recovery. */
+    public static function retired(string $id): bool
+    {
+        return in_array($id, ['clubarr/commerce', 'clubarr/commerce-preview', 'clubarr/commerce-runtime-candidate'], true);
+    }
+
     /**
      * Installs (or updates) from a zip.
      *
@@ -38,6 +44,9 @@ final class PluginManager
                     throw new InvalidPlugin([$source === 'bundled'
                         ? __('The bundled plugin or version has changed. Refresh the marketplace and try again. Nothing was installed.')
                         : __('The package is a different plugin or version than the registry said. Nothing was installed.')]);
+                }
+                if (self::retired($manifest->id())) {
+                    throw new InvalidPlugin([__('This plugin is no longer available for installation.')]);
                 }
                 $verified = $source === 'bundled' || Trust::verify($package['checksum'], $signature);
                 if (! $verified && ! $trusted) {
@@ -76,6 +85,9 @@ final class PluginManager
     /** Installs one of the plugins shipped with Clubarr (in plugins/ of the code). */
     public function installBundled(string $id, ?User $by = null, ?string $expectedVersion = null): Plugin
     {
+        if (self::retired($id)) {
+            throw new InvalidPlugin([__('This plugin is no longer available for installation.')]);
+        }
         $source = self::bundledPath($id);
         if ($source === null) {
             throw new InvalidPlugin([__('That plugin is not shipped with Clubarr.')]);

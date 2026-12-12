@@ -10,6 +10,7 @@ use App\Commerce\Orders\OrderItem;
 use App\Models\Plugin;
 use App\Models\StaffRole;
 use App\Models\User;
+use App\Plugins\InvalidPlugin;
 use App\Plugins\PluginBoot;
 use App\Plugins\PluginManager;
 use App\Plugins\Plugins;
@@ -49,7 +50,7 @@ class OrderFoundationTest extends TestCase
         return $order;
     }
 
-    public function test_adoption_and_reinstallation_keep_completed_orders_and_never_reopen_the_store(): void
+    public function test_adoption_and_retired_reinstallation_keep_completed_orders_and_never_reopen_the_store(): void
     {
         $this->usePluginFolder();
         try {
@@ -72,7 +73,12 @@ class OrderFoundationTest extends TestCase
             $migration->up();
             $this->assertDatabaseMissing('plugins', ['id' => 'clubarr/commerce']);
             $this->assertFalse(app(CommerceMode::class)->setupVisible());
-            $manager->enable($manager->installBundled('clubarr/commerce'));
+            try {
+                $manager->installBundled('clubarr/commerce');
+                $this->fail('Retired Commerce must not be reinstalled.');
+            } catch (InvalidPlugin) {
+                $this->assertDatabaseMissing('plugins', ['id' => 'clubarr/commerce']);
+            }
             $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
             $this->assertSame('DKK', $settings->get('commerce_currency'));
             $this->assertSame($original, $order->fresh()->getRawOriginal('billing_snapshot'));
