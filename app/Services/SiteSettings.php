@@ -22,15 +22,6 @@ class SiteSettings
 
     public const DEFAULTS = [
         'site_name' => 'Clubarr',
-        // Commerce (1.1): '' never configured (off), '1' on, '0' turned off. Storefront open '1'/'0'. One ISO 4217 shop currency.
-        'commerce_enabled' => '',
-        'commerce_storefront_open' => '0',
-        'commerce_currency' => '',
-        'commerce_cancel_reasons' => '',
-        'commerce_document_retention_years' => '5', // F9: issued documents are kept at least this long (C6) // R11: one label per line; empty uses the built-in list
-        'commerce_legal_terms_page' => '',
-        'commerce_legal_refund_page' => '',
-        'commerce_legal_privacy_page' => '',
         // Accent colour (#rrggbb; empty = violet).
         'brand_color' => '',
         'locale' => 'en',

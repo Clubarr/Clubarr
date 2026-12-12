@@ -5,7 +5,6 @@ import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { initials } from '../../support/format.js';
 import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
-import { commerceGroups } from '../../commerce/navigation.js';
 import CommandPalette from './CommandPalette.vue';
 import AdminNavItem from './AdminNavItem.vue';
 import { activeAdminPage, favoritePages, openAdminGroup } from '../../support/adminNavigation.js';
@@ -34,7 +33,6 @@ const groups = computed(() => {
             { key: 'wizard', label: 'Onboarding', icon: ListChecks, url: nav.wizard },
             { key: 'wizard-bundles', label: 'Onboarding bundles', icon: Inbox, url: nav['wizard-bundles'] },
         ] },
-        ...commerceGroups(nav),
         { group: 'Media', items: [
             { key: 'servers', label: 'Media servers', icon: Server, url: u.servers },
             { key: 'unmanaged-users', label: 'Unmanaged users', icon: Users, url: u.unmanagedUsers },

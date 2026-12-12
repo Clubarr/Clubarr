@@ -20,29 +20,6 @@ return [
     // Opt-in safe-read circuit breaker and shared provider cooldowns.
     'integration_resilience' => (bool) env('CLUBARR_INTEGRATION_RESILIENCE', false),
 
-    // Commerce test gateway (no real money). Development and test installations only.
-    'commerce_fake_gateway' => (bool) env('CLUBARR_COMMERCE_FAKE_GATEWAY', false),
-
-    // Only on a dedicated development installation with test members.
-    'commerce_paypal_merchant_probe' => (bool) env('CLUBARR_COMMERCE_PAYPAL_MERCHANT_PROBE', false),
-    'commerce_provider_sandbox_checkout' => (bool) env('CLUBARR_COMMERCE_PROVIDER_SANDBOX_CHECKOUT', false),
-    'commerce_sandbox_test_member_email' => env('CLUBARR_COMMERCE_SANDBOX_TEST_MEMBER_EMAIL', ''),
-    'commerce_access_preflight' => (bool) env('CLUBARR_COMMERCE_ACCESS_PREFLIGHT', false),
-    'commerce_sandbox_fulfilment' => (bool) env('CLUBARR_COMMERCE_SANDBOX_FULFILMENT', false),
-
-    // Optional capacity configuration. Existing limits remain enforced even when this is off.
-    // F8 invitation and gift delivery. Off until the shared fulfilment dispatcher is merged and verified.
-    'commerce_invitation_fulfilment' => (bool) env('CLUBARR_COMMERCE_INVITATION_FULFILMENT', false),
-
-    'commerce_zero_total' => (bool) env('CLUBARR_COMMERCE_ZERO_TOTAL', false),
-    'commerce_sandbox_dispute_access' => (bool) env('CLUBARR_COMMERCE_SANDBOX_DISPUTE_ACCESS', false),
-    'commerce_sandbox_admin_refunds' => (bool) env('CLUBARR_COMMERCE_SANDBOX_ADMIN_REFUNDS', false),
-    'commerce_sandbox_refund_access' => (bool) env('CLUBARR_COMMERCE_SANDBOX_REFUND_ACCESS', false),
-    'commerce_sandbox_dispute_actions' => (bool) env('CLUBARR_COMMERCE_SANDBOX_DISPUTE_ACTIONS', false),
-    'commerce_capacity' => (bool) env('CLUBARR_COMMERCE_CAPACITY', false),
-    // F5-7 plan changes at renewal; off until entitlement, capacity, F9 and sandbox tests pass (Clubarr-dev #27).
-    'commerce_plan_changes' => (bool) env('CLUBARR_COMMERCE_PLAN_CHANGES', false),
-
     // Dedicated inbound webhook secrets. Empty or invalid means disabled.
     'inbound_webhooks' => [
         'seerr' => env('CLUBARR_WEBHOOK_SEERR_SECRET', ''),
