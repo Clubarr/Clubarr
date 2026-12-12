@@ -11,7 +11,6 @@ use App\Models\MediaServer;
 use App\Models\PlaySession;
 use App\Models\Plugin;
 use App\Models\User;
-use App\Plugins\InvalidPlugin;
 use App\Plugins\Manifest;
 use App\Plugins\PluginManager;
 use App\Plugins\Plugins;
@@ -60,16 +59,6 @@ class OfficialPluginsTest extends TestCase
             $manifest = Manifest::fromFile($file);
             $this->assertTrue($manifest->compatible(), $manifest->id().' is not compatible');
             $this->assertSame($manifest->id(), basename(dirname($file, 2)).'/'.basename(dirname($file)), 'folder matches the id');
-            if ($manifest->id() === 'clubarr/commerce') {
-                try {
-                    $this->on($manifest->id());
-                    $this->fail('Retired Commerce must not be installed.');
-                } catch (InvalidPlugin) {
-                    $this->assertDatabaseMissing('plugins', ['id' => $manifest->id()]);
-                }
-
-                continue;
-            }
             $plugin = $this->on($manifest->id());
             $this->assertSame(['enabled', true], [$plugin->state, $plugin->verified], $manifest->id().' (shipped plugins count as verified)');
         }

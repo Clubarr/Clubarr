@@ -12,7 +12,6 @@ const danish = JSON.parse(readFileSync(join(root, 'lang/da.json'), 'utf8'));
 
 // Member pages move to the new look one by one; each one that has is listed here.
 export const MEMBER_PAGES = ['MemberHome', 'MemberProfile', 'MemberStart', 'Join', 'PublicRegistration', 'SignIn', 'PasswordReset', 'ClaimAccount', 'WaitlistReturn', 'MemberRequests', 'MemberStats', 'MemberClub', 'MemberWishes', 'MemberHelp', 'MemberDevices', 'MemberInvitations', 'MemberLibrary', 'MemberAccess', 'MemberSecurity'];
-const COMMERCE_PAGES = ['Store', 'StoreProduct', 'StoreCheckout', 'StoreReturn', 'StoreFakePay', 'MemberBilling', 'GiftClaim'];
 
 function files(dir) {
     return readdirSync(dir).flatMap(name => {
@@ -35,7 +34,7 @@ function texts() {
     const security = [...['AdminSecurity', 'AdminSecurityMember', 'AdminSecurityHistory', 'AdminSecuritySettings', 'AdminPolicies'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
         join(root, 'resources/js/components/admin/SecurityNav.vue'), join(root, 'resources/js/support/security.js')];
     const maintenance = ['AdminSystemHealth', 'AdminJobs', 'AdminBackups', 'AdminAudit', 'AdminMaintenance'].map(page => join(root, 'resources/js/pages', `${page}.vue`));
-    const sources = [...automation, ...insights, ...plugins, ...security, ...maintenance, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters', 'communityV2'].map(name => join(root, `resources/js/support/${name}.js`)), ...COMMERCE_PAGES.map(page => join(root, 'resources/js/commerce', page + '.vue')), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
+    const sources = [...automation, ...insights, ...plugins, ...security, ...maintenance, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters', 'communityV2'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
     const found = new Map();
     // t('…'), tc('…') and mark('…'), single-quoted, with escaped quotes allowed.
     const call = /\b(?:t|tc|mark)\(\s*'((?:[^'\\]|\\.)*)'/g;

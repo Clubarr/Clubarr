@@ -2,15 +2,13 @@
 
 namespace App\Support;
 
-use App\Commerce\CommerceAdmin;
-use App\Commerce\CommerceMode;
 use App\Http\Middleware\AuthorizeAdminRoute;
 use App\Models\User;
 
 /** Built-in navigation identifiers, using the same permission map as the routes. */
 final class AdminNavigation
 {
-    public const GROUPS = ['people', 'commerce', 'commerce-billing', 'commerce-setup', 'media', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
+    public const GROUPS = ['people', 'media', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
 
     private const DEFAULT_CLOSED = self::GROUPS;
 
@@ -19,7 +17,6 @@ final class AdminNavigation
         'members' => 'members',
         'member-groups' => 'groups',
         'invitations' => 'invitations',
-        ...CommerceAdmin::LINKS,
         'admin-applications' => 'applications',
         'admin-waitlist' => 'waitlist',
         'admin-tickets' => 'tickets',
@@ -83,18 +80,7 @@ final class AdminNavigation
         }
 
         $links = [];
-        $mode = app(CommerceMode::class);
-        $commerce = $mode->enabled();
-        $setup = $mode->setupVisible();
         foreach (self::ROUTES as $key => $short) {
-            if (! $commerce && str_starts_with($key, 'commerce-')) {
-                if (! $setup || ! in_array($key, ['commerce-settings', 'commerce-gateways'], true)) {
-                    continue;
-                }
-            }
-            if ($key === 'commerce-test-center' && ! config('clubarr.commerce_fake_gateway')) {
-                continue;
-            }
             $name = 'filament.admin.studio.'.$short;
             $permission = AuthorizeAdminRoute::permissionFor($name);
             $allowed = match ($permission) {

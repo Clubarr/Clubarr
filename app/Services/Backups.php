@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Plugins\Plugins;
 use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Database\SQLiteConnection;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -45,14 +46,6 @@ class Backups
         'invitations' => ['reminder_link', 'pending_code', 'code_secret', 'pending_email'],
         'sent_mails' => ['html', 'text'],
         'plugins' => ['config'],
-        'commerce_gateway_accounts' => ['credentials', 'webhook_secret', 'previous_webhook_secret'],
-        'commerce_webhook_events' => ['payload'],
-        'commerce_billing_profiles' => ['name', 'company', 'address', 'vat_id'],
-        'commerce_orders' => ['billing_snapshot'],
-        'commerce_order_items' => ['recipient_email'],
-        'commerce_invoices' => ['buyer_snapshot'],
-        'commerce_credit_notes' => ['buyer_snapshot'],
-        'commerce_subscriptions' => ['cancel_comment'],
     ];
 
     private const REQUIRED_TABLES = ['users', 'settings', 'media_servers', 'invitations', 'migrations'];
@@ -490,6 +483,7 @@ class Backups
     {
         try {
             $pdo = $this->open($tmp);
+            app(CommerceRetirementGuard::class)->assertSafe(new SQLiteConnection($pdo));
             if ($key !== null && $key !== $this->currentKey()) {
                 $this->reencrypt($pdo, new Encrypter($key, (string) config('app.cipher')));
             }
@@ -576,8 +570,8 @@ class Backups
             foreach (array_intersect($columns, array_column($available, 'name')) as $column) {
                 foreach ($pdo->query("SELECT id, {$column} AS v FROM {$table} WHERE {$column} IS NOT NULL")->fetchAll(PDO::FETCH_ASSOC) as $row) {
                     $value = $redo($row['v']);
-                    if ($value === null && ($table === 'plugins' || str_starts_with($table, 'commerce_'))) {
-                        throw new RuntimeException(__('The backup contains unreadable plugin or billing data. Restore stopped before replacing the database.'));
+                    if ($value === null && $table === 'plugins') {
+                        throw new RuntimeException(__('The backup contains unreadable plugin data. Restore stopped before replacing the database.'));
                     }
                     $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?")->execute([$value, $row['id']]);
                 }

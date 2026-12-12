@@ -257,6 +257,12 @@ Remove API keys, passwords and private member data from logs and screenshots.
 
 For vulnerabilities, follow the private reporting process in [SECURITY.md](SECURITY.md).
 
+## Upgrading from a Commerce development build
+
+Clubarr is a standalone member and media administration application. The experimental Commerce payment runtime was retired before the 1.1 stable release; no Paywarr installation is required.
+
+Before upgrading a development database that used Commerce, keep the previous image and a verified backup (including the encryption key). On that image, use the read-only `php artisan clubarr:commerce-retirement-check --json` command to inspect legacy data. The upgrade refuses to remove financial records, configured Commerce settings, retired plugin records, pending or failed legacy jobs, or linked access grants/invitations. Do not manually delete records to bypass the check. Keep the previous image/database available for recovery and reconcile or archive those records separately. Older backups with legacy financial data must be restored in the compatible previous version, not into the new standalone version. Existing ordinary members, invitations, access dates, nonfinancial grants and generic plugin SDK data are retained.
+
 ## License
 
 Clubarr is licensed under [AGPL-3.0-or-later](LICENSE). Clubarr provides native integrations with Plex, Jellyfin, Emby and Silo. See [Third-party notices](THIRD_PARTY_NOTICES.md) for attribution and license information.

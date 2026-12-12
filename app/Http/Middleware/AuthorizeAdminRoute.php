@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Commerce\CommerceAdmin;
 use App\Models\User;
 use App\Support\AdminRole;
 use App\Support\Permission;
@@ -40,7 +39,6 @@ final class AuthorizeAdminRoute
         'search' => self::ANY,
 
         'reauthenticate' => self::ANY,
-        ...CommerceAdmin::PERMISSIONS,
         'members' => Permission::MEMBERS_VIEW,
         'members.detail' => Permission::MEMBERS_VIEW,
         'members.legacy' => Permission::MEMBERS_VIEW,

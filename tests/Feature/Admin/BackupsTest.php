@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Commerce\Gateways\GatewayAccount;
-use App\Commerce\Orders\BillingProfile;
 use App\Enums\ServerType;
 use App\Models\Invitation;
 use App\Models\MediaServer;
@@ -84,9 +82,6 @@ class BackupsTest extends TestCase
         app(SiteSettings::class)->set(['seerr_api_key' => 'seerr-secret', 'site_name' => 'Waffles']);
         User::create(['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'x']);
 
-        BillingProfile::query()->create(['user_id' => User::where('email', 'anna@example.com')->sole()->id, 'name' => 'Anna', 'country' => 'DK', 'address' => ['city' => 'Aarhus']]);
-        GatewayAccount::query()->create(['gateway' => 'fake', 'environment' => 'sandbox', 'label' => 'Fixture',
-            'credentials' => ['key' => 'synthetic-key'], 'webhook_secret' => 'test-hook', 'previous_webhook_secret' => 'old-hook']);
         $file = app(Backups::class)->export('correct horse battery');
         $this->assertStringNotContainsString('server-key-123', $file);
         // The email includes a character that cannot occur in the base64 envelope.
@@ -107,11 +102,6 @@ class BackupsTest extends TestCase
 
         app(Backups::class)->restoreFile($file, 'correct horse battery');
 
-        $this->assertSame(['city' => 'Aarhus'], BillingProfile::sole()->address);
-        $this->assertSame('Anna', BillingProfile::sole()->name);
-        $this->assertSame(['key' => 'synthetic-key'], GatewayAccount::sole()->credentials);
-        $this->assertSame('test-hook', GatewayAccount::sole()->webhook_secret);
-        $this->assertSame('old-hook', GatewayAccount::sole()->previous_webhook_secret);
         $this->assertSame('Waffles', app(SiteSettings::class)->get('site_name'));
         $this->assertSame('server-key-123', MediaServer::sole()->api_key); // readable with this key
         $this->assertSame('radarr-backup-key', MediaServer::sole()->request_settings['movie']['key']);
@@ -122,21 +112,23 @@ class BackupsTest extends TestCase
         $this->assertNotEquals($server->getRawOriginal('api_key'), DB::table('media_servers')->value('api_key'));
     }
 
-    public function test_unreadable_commerce_secrets_abort_before_replacing_the_live_database(): void
+    public function test_legacy_financial_backup_is_refused_before_replacing_the_live_database(): void
     {
         $this->useKey(str_repeat('a', 32));
-        $gateway = GatewayAccount::query()->create(['gateway' => 'fake', 'environment' => 'sandbox', 'label' => 'Fixture']);
-        DB::table('commerce_gateway_accounts')->where('id', $gateway->id)->update(['credentials' => 'invalid']);
+        DB::statement('CREATE TABLE commerce_legacy_fixture (id INTEGER PRIMARY KEY, payload TEXT)');
+        DB::table('commerce_legacy_fixture')->insert(['id' => 1, 'payload' => 'historical private record']);
         $file = app(Backups::class)->export('test password');
+        DB::statement('DROP TABLE commerce_legacy_fixture');
         $this->useKey(str_repeat('b', 32));
         app(SiteSettings::class)->set(['site_name' => 'Live']);
         try {
             app(Backups::class)->restoreFile($file, 'test password');
             $this->fail('Restore should have stopped.');
         } catch (RuntimeException $error) {
-            $this->assertStringContainsString('unreadable plugin or billing data', $error->getMessage());
+            $this->assertStringContainsString('Legacy Commerce data', $error->getMessage());
         }
         $this->assertSame('Live', DB::table('settings')->where('key', 'site_name')->value('value'));
+        $this->assertFalse(DB::getSchemaBuilder()->hasTable('commerce_legacy_fixture'));
     }
 
     public function test_an_older_downloaded_backup_gains_the_new_request_settings_column_after_restore(): void

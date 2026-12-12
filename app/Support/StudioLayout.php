@@ -3,9 +3,6 @@
 namespace App\Support;
 
 use App\Analytics\MemberLiveSessions;
-use App\Commerce\Checkout\StoreAvailability;
-use App\Commerce\CommerceMode;
-use App\Http\Controllers\MemberBillingController;
 use App\Models\User;
 use App\Plugins\Sdk\Extensions;
 use App\Services\Branding;
@@ -71,8 +68,6 @@ final class StudioLayout
                 'adminSearch' => $staff ? route('filament.admin.studio.search') : null,
                 'find' => route('filament.app.studio.find'),
                 'access' => route('filament.app.studio.access'),
-                'billing' => MemberBillingController::visible($user) ? route('filament.app.studio.billing') : null,
-                'store' => app(CommerceMode::class)->purchasesAllowed() && app(StoreAvailability::class)->open() ? route('filament.app.store.index') : null,
                 'start' => route('filament.app.studio.start'),
                 'requests' => route('filament.app.studio.requests'),
                 'adminStatistics' => AdminRole::can($user, Permission::STATISTICS) ? route('filament.admin.studio.statistics') : null,
