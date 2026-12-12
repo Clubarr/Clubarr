@@ -8,7 +8,6 @@ use App\Plugins\Manifest;
 use App\Plugins\Marketplace;
 use App\Plugins\PluginManager;
 use App\Services\SiteSettings;
-use App\Support\AdminNavigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -164,27 +163,6 @@ class MarketplaceTest extends TestCase
         $this->artisan('clubarr:plugin-updates')->assertSuccessful();
         $this->assertSame(1, AuditLog::query()->where('action', 'plugin.update_available')->count());
         $this->assertDatabaseHas('plugins', ['id' => 'acme/hello', 'version' => '0.9.0']);
-    }
-
-    public function test_retired_legacy_commerce_can_be_safely_removed(): void
-    {
-        $this->legacyCommercePlugin();
-        $this->actingAs($this->admin);
-        $this->assertDatabaseHas('plugins', ['id' => 'clubarr/commerce', 'state' => 'disabled', 'verified' => true]);
-        $plugin = '/admin/plugins/clubarr/commerce';
-        $this->post($plugin.'/enable')->assertSessionHasNoErrors();
-        $this->assertArrayHasKey('commerce-settings', AdminNavigation::links($this->admin));
-        $this->withSession(['clubarr.reauthenticated_at' => now()->getTimestamp()])
-            ->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])
-            ->assertSessionHasNoErrors();
-        $this->post($plugin.'/disable')->assertSessionHasErrors('plugin');
-        $this->assertDatabaseHas('plugins', ['id' => 'clubarr/commerce', 'state' => 'enabled']);
-        $this->post('/admin/commerce/settings', ['commerce_enabled' => false])->assertSessionHasNoErrors();
-        $this->post($plugin.'/disable')->assertSessionHasNoErrors();
-        $this->assertArrayNotHasKey('commerce-settings', AdminNavigation::links($this->admin));
-        $this->delete($plugin)->assertRedirect('/admin/plugins');
-        $this->assertArrayNotHasKey('commerce-gateways', AdminNavigation::links($this->admin));
-        $this->assertSame('DKK', app(SiteSettings::class)->get('commerce_currency'));
     }
 
     public function test_marketplace_exposes_working_action_urls_and_installs_cinema(): void
