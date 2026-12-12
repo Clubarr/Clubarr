@@ -11,27 +11,56 @@ use App\Models\AuditLog;
 use App\Models\SitePage;
 use App\Models\StaffRole;
 use App\Models\User;
+use App\Plugins\PluginManager;
 use App\Services\SiteSettings;
 use App\Support\AdminNavigation;
 use App\Support\AdminRole;
 use App\Support\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PragmaRX\Google2FA\Google2FA;
+use Tests\Feature\Plugins\BuildsPlugins;
 use Tests\TestCase;
 
 class CommerceSettingsTest extends TestCase
 {
-    use RefreshDatabase;
+    use BuildsPlugins, RefreshDatabase;
 
     private User $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usePluginFolder();
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         $this->admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin-pass-1234']);
         $this->admin->is_admin = true;
         $this->admin->save();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownPluginFolder();
+        parent::tearDown();
+    }
+
+    private function enableSetup(): void
+    {
+        $manager = app(PluginManager::class);
+        $manager->enable($manager->installBundled('clubarr/commerce', $this->admin));
+    }
+
+    public function test_fresh_setup_navigation_follows_plugin_activation(): void
+    {
+        $manager = app(PluginManager::class);
+        $links = fn () => array_filter(array_keys(AdminNavigation::links($this->admin)), fn ($key) => str_starts_with($key, 'commerce-'));
+        $this->assertSame([], $links());
+        $plugin = $manager->installBundled('clubarr/commerce', $this->admin);
+        $this->assertSame([], $links());
+        $manager->enable($plugin);
+        $this->assertEqualsCanonicalizing(['commerce-settings', 'commerce-gateways'], $links());
+        $this->assertFalse(app(CommerceMode::class)->purchasesAllowed());
+        $manager->disable($plugin);
+        $this->assertSame([], $links());
     }
 
     public function test_commerce_is_off_by_default_and_no_storefront_exists(): void
@@ -42,6 +71,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_full_admin_sees_the_settings_link_and_page(): void
     {
+        $this->enableSetup();
         $this->assertArrayHasKey('commerce-settings', AdminNavigation::links($this->admin));
         $this->actingAs($this->admin)->get('/admin/commerce/settings')->assertOk()
             ->assertInertia(fn ($page) => $page->component('CommerceSettings')->where('mode', CommerceMode::OFF));
@@ -126,6 +156,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_payment_gateways_have_their_own_permission_checked_page_even_before_commerce_is_enabled(): void
     {
+        $this->enableSetup();
         $links = AdminNavigation::links($this->admin);
         $this->assertSame('/admin/commerce/settings/gateways', $links['commerce-gateways']);
         $this->actingAs($this->admin)->get('/admin/commerce/settings')->assertInertia(fn ($p) => $p
@@ -152,6 +183,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_setup_progress_distinguishes_configuration_from_release_acceptance(): void
     {
+        $this->enableSetup();
         $this->actingAs($this->admin)->get('/admin/commerce/settings')->assertInertia(fn ($p) => $p
             ->where('setupStatus.commerce-settings', 'missing')->missing('setupStatus.commerce-products')
             ->where('nextSetupKey', 'commerce-settings'));

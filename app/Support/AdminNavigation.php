@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Commerce\CommerceMode;
 use App\Http\Middleware\AuthorizeAdminRoute;
 use App\Models\User;
+use App\Plugins\Plugins;
+use App\Plugins\Sdk\Extensions;
 
 /** Built-in navigation identifiers, using the same permission map as the routes. */
 final class AdminNavigation
@@ -97,11 +99,17 @@ final class AdminNavigation
         }
 
         $links = [];
-        // Commerce pages appear once Commerce is on; its settings stay reachable to turn it on.
-        $commerce = app(CommerceMode::class)->enabled();
+        $mode = app(CommerceMode::class);
+        $commerce = $mode->enabled();
+        // Keep configured installations manageable during the transition to the plugin.
+        $setup = $mode->mode() !== CommerceMode::OFF
+            || (! Plugins::safeMode() && Plugins::enabled('extension')->contains('id', 'clubarr/commerce')
+                && app(Extensions::class)->lifecycleGuardFor('clubarr/commerce') !== null);
         foreach (self::ROUTES as $key => $short) {
-            if (! $commerce && str_starts_with($key, 'commerce-') && ! in_array($key, ['commerce-settings', 'commerce-gateways'], true)) {
-                continue;
+            if (! $commerce && str_starts_with($key, 'commerce-')) {
+                if (! $setup || ! in_array($key, ['commerce-settings', 'commerce-gateways'], true)) {
+                    continue;
+                }
             }
             if ($key === 'commerce-test-center' && ! config('clubarr.commerce_fake_gateway')) {
                 continue;
