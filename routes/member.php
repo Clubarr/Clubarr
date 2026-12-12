@@ -66,7 +66,6 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             Route::post('/recover', [MemberTwoFactorController::class, 'recover'])->name('recover');
         });
         Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
-        require base_path('plugins/clubarr/commerce/routes/member.php');
         Route::post('/my-access/{account}/check', [MemberAccessController::class, 'check'])->middleware('throttle:4,1,studio-access-check')->name('studio.access.check');
         Route::post('/my-access/{account}/password', [MemberAccessController::class, 'password'])->middleware('throttle:5,60,studio-access-password')->name('studio.access.password');
         Route::post('/my-access/{account}/claim', [MemberAccessController::class, 'claim'])->middleware('throttle:3,60,studio-access-claim')->name('studio.access.claim');
