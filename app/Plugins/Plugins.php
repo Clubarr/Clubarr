@@ -34,7 +34,7 @@ final class Plugins
     {
         if (self::$enabled === null) {
             try {
-                self::$enabled = Schema::hasTable('plugins') ? Plugin::query()->where('state', Plugin::ENABLED)->orderBy('id')->get() : collect();
+                self::$enabled = Schema::hasTable('plugins') ? Plugin::query()->where('state', Plugin::ENABLED)->orderBy('id')->get()->reject(fn (Plugin $plugin) => PluginManager::retired($plugin->id))->values() : collect();
             } catch (Throwable) {
                 self::$enabled = collect(); // no database yet (setup, migrations)
             }

@@ -44,6 +44,14 @@ final class PluginBoot
 
     public function bootOne(Plugin $plugin, bool $throw = false): void
     {
+        // Do not execute or mutate retired plugin records before the migration guard.
+        if (PluginManager::retired($plugin->id)) {
+            if ($throw) {
+                throw new RuntimeException('This plugin has been retired.');
+            }
+
+            return;
+        }
         if (isset($this->booted[$plugin->id]) || $plugin->type !== 'extension') {
             if ($plugin->type === 'language') {
                 $this->language($plugin);
@@ -55,9 +63,6 @@ final class PluginBoot
             throw new RuntimeException('Recovery mode is on: plugin code does not run.');
         }
         try {
-            if (PluginManager::retired($plugin->id)) {
-                throw new RuntimeException('This plugin has been retired.');
-            }
             $manifest = $plugin->manifest();
             $this->autoload($plugin->id, (array) $manifest->data['autoload']);
             $class = $manifest->data['provider'];

@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Plugins;
 
+use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\InvalidPlugin;
 use App\Plugins\Marketplace;
+use App\Plugins\PluginBoot;
 use App\Plugins\PluginManager;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,5 +74,19 @@ class RetiredCommerceTest extends TestCase
             ->assertSessionHasErrors('plugin');
 
         $this->assertDatabaseMissing('plugins', ['id' => 'clubarr/commerce']);
+    }
+
+    public function test_retired_plugin_records_are_not_mutated_during_startup(): void
+    {
+        $plugin = Plugin::query()->create([
+            'id' => 'clubarr/commerce', 'name' => 'Legacy Commerce', 'version' => '0.2.0',
+            'type' => 'extension', 'source' => 'bundled', 'verified' => true,
+            'state' => Plugin::ENABLED, 'manifest' => [],
+        ]);
+
+        app(PluginBoot::class)->bootOne($plugin);
+
+        $this->assertSame(Plugin::ENABLED, $plugin->fresh()->state);
+        $this->assertDatabaseMissing('plugin_errors', ['plugin_id' => $plugin->id]);
     }
 }
