@@ -40,6 +40,8 @@ final class CommerceServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Keep historical financial migrations available even when Commerce is disabled.
+        $this->loadMigrationsFrom(base_path('plugins/clubarr/commerce/database/migrations'));
         config()->push('inertia.pages.paths', resource_path('js/commerce'));
         if ($this->app->runningInConsole()) {
             $this->commands([
