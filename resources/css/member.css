@@ -227,6 +227,7 @@ img.mx-brand-mark { background: transparent; }
 .mx-notice > svg { flex: none; margin-top: .15rem; }
 .mx-notice-body { display: grid; gap: .25rem; flex: 1; min-width: 0; }
 .mx-notice-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .35rem; }
+.mx-notice-actions .mx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; }
 .mx-notice.is-warn { border-left-color: var(--mx-warn); } .mx-notice.is-warn > svg { color: var(--mx-warn); }
 .mx-notice.is-fail { border-left-color: var(--mx-fail); } .mx-notice.is-fail > svg { color: var(--mx-fail); }
 .mx-notice.is-ok { border-left-color: var(--mx-ok); } .mx-notice.is-ok > svg { color: var(--mx-ok); }
