@@ -59,6 +59,14 @@ class CheckoutOrdersTest extends TestCase
         return app(CheckoutOrders::class)->create($this->buyer, $this->priceId, $quantity, $this->account->public_id, $versions, $key ?? (string) Str::uuid(), '192.0.2.1', promotionCode: $promotionCode);
     }
 
+    public function test_plugin_managed_checkout_requires_the_extension_even_when_settings_are_open(): void
+    {
+        app(SiteSettings::class)->set(['internal_commerce_plugin_setup' => '1']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The storefront is closed.');
+        $this->create($this->versions());
+    }
+
     public function test_order_is_priced_and_created_with_consents_in_one_transaction(): void
     {
         $versions = $this->versions();

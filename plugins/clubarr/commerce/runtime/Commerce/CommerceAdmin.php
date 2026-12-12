@@ -57,4 +57,22 @@ final class CommerceAdmin
         'commerce.storefront.show' => Permission::COMMERCE_VIEW,
         'commerce.gateways.*' => Permission::COMMERCE_GATEWAYS,
     ];
+
+    /** @return array<string, string> */
+    public static function labels(): array
+    {
+        return [
+            Permission::COMMERCE_VIEW => __('See commerce overview, orders, subscriptions and documents (personal data masked)'),
+            Permission::COMMERCE_REPORTS => __('Financial reports (totals only)'),
+            Permission::COMMERCE_SENSITIVE => __('See unmasked billing details (every view is audited)'),
+            Permission::COMMERCE_EXPORT => __('Export financial data'),
+            Permission::COMMERCE_LEGAL_HOLD => __('Place or release legal holds'),
+            Permission::COMMERCE_CATALOGUE => __('Products, prices, promotions and the storefront'),
+            Permission::COMMERCE_SUBSCRIPTIONS => __('Change and cancel subscriptions'),
+            Permission::COMMERCE_REFUNDS => __('Refunds, credit notes and disputes'),
+            Permission::COMMERCE_MANUAL_PAYMENTS => __('Record manual payments'),
+            Permission::COMMERCE_CAPACITY => __('Capacity limits'),
+            Permission::COMMERCE_GATEWAYS => __('Payment gateways, currency, tax, seller details and turning Commerce on or off'),
+        ];
+    }
 }

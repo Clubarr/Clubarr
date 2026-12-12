@@ -5,6 +5,7 @@ namespace App\Commerce\Orders;
 use App\Commerce\Catalogue\Price;
 use App\Commerce\Catalogue\Product;
 use App\Commerce\Checkout\HostedSandboxPolicy;
+use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Gateways\GatewayCurrencies;
 use App\Commerce\Gateways\GatewayRegistry;
@@ -81,7 +82,8 @@ final class CheckoutOrders
             $enabled = DB::table('settings')->where('key', 'commerce_enabled')->lockForUpdate()->value('value');
             $open = DB::table('settings')->where('key', 'commerce_storefront_open')->lockForUpdate()->value('value');
             $currency = DB::table('settings')->where('key', 'commerce_currency')->lockForUpdate()->value('value');
-            if ($enabled !== '1' || $open !== '1') {
+            $managed = DB::table('settings')->where('key', 'internal_commerce_plugin_setup')->lockForUpdate()->value('value');
+            if ($enabled !== '1' || $open !== '1' || ($managed === '1' && ! app(CommerceMode::class)->setupPluginActive())) {
                 throw new InvalidArgumentException('The storefront is closed.');
             }
             $member = User::query()->lockForUpdate()->findOrFail($buyer->id);

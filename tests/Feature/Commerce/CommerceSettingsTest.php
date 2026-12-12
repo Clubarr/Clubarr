@@ -7,6 +7,7 @@ use App\Commerce\CommerceMode;
 use App\Commerce\Gateways\GatewayAccount;
 use App\Commerce\Invoices\SellerProfile;
 use App\Commerce\Orders\ConsentVersions;
+use App\Commerce\Support\Outbox;
 use App\Models\AuditLog;
 use App\Models\SitePage;
 use App\Models\StaffRole;
@@ -16,6 +17,7 @@ use App\Services\SiteSettings;
 use App\Support\AdminNavigation;
 use App\Support\AdminRole;
 use App\Support\Permission;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Feature\Plugins\BuildsPlugins;
@@ -70,6 +72,19 @@ class CommerceSettingsTest extends TestCase
         $this->assertSame([], $links());
     }
 
+    public function test_pending_work_blocks_shutdown_and_fresh_installs_skip_scheduled_work(): void
+    {
+        $event = collect(app(Schedule::class)->events())->first(fn ($item) => str_contains((string) $item->command, 'clubarr:commerce-outbox'));
+        $this->assertNotNull($event);
+        $this->assertFalse($event->filtersPass($this->app));
+        $this->enableSetup();
+        $this->assertTrue($event->filtersPass($this->app));
+        app(Outbox::class)->add('commerce.test', 'test-key', []);
+        $this->actingAs($this->admin)->post('/admin/plugins/clubarr/commerce/disable')->assertSessionHasErrors('plugin');
+        $this->assertDatabaseHas('plugins', ['id' => 'clubarr/commerce', 'state' => 'enabled']);
+        $this->assertDatabaseHas('commerce_outbox', ['key' => 'test-key', 'status' => 'pending']);
+    }
+
     public function test_commerce_is_off_by_default_and_no_storefront_exists(): void
     {
         $this->assertSame(CommerceMode::OFF, app(CommerceMode::class)->mode());
@@ -93,6 +108,19 @@ class CommerceSettingsTest extends TestCase
         $staff = User::factory()->create(['is_admin' => true, 'admin_role' => AdminRole::OPERATOR]);
         $this->assertArrayNotHasKey('commerce-settings', AdminNavigation::links($staff));
         $this->actingAs($staff)->get('/admin/commerce/settings')->assertForbidden();
+    }
+
+    public function test_hidden_commerce_grants_are_preserved_but_cannot_be_added(): void
+    {
+        $role = StaffRole::query()->create(['name' => 'Shop', 'permissions' => [Permission::COMMERCE_GATEWAYS]]);
+        $this->actingAs($this->admin)->studio('/admin/roles', 'AdminRoles')->assertJsonMissing(['key' => Permission::COMMERCE_GATEWAYS]);
+        $this->post('/admin/roles', ['name' => 'New shop', 'permissions' => [Permission::COMMERCE_GATEWAYS]])
+            ->assertSessionHasErrors('permissions.0');
+        $this->post('/admin/roles/'.$role->id, ['name' => 'Edited', 'permissions' => [Permission::SUPPORT]])
+            ->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing([Permission::COMMERCE_GATEWAYS, Permission::SUPPORT], $role->fresh()->permissions);
+        $this->enableSetup();
+        $this->studio('/admin/roles', 'AdminRoles')->assertJsonFragment(['key' => Permission::COMMERCE_GATEWAYS]);
     }
 
     public function test_a_custom_role_can_be_given_the_gateway_permission(): void
@@ -122,6 +150,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_an_account_with_two_factor_must_use_the_code_not_the_password(): void
     {
+        $this->enableSetup();
         $this->admin->forceFill(['app_authentication_secret' => app(Google2FA::class)->generateSecretKey()])->save();
         $this->actingAs($this->admin)->post('/admin/reauthenticate', ['password' => 'Admin-pass-1234'])->assertSessionHasErrors('code');
         $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])->assertStatus(423);
@@ -129,6 +158,7 @@ class CommerceSettingsTest extends TestCase
 
     public function test_reauthentication_expires_after_ten_minutes(): void
     {
+        $this->enableSetup();
         $this->actingAs($this->admin)->post('/admin/reauthenticate', ['password' => 'Admin-pass-1234']);
         $this->travel(11)->minutes();
         $this->post('/admin/commerce/settings', ['commerce_enabled' => true, 'commerce_currency' => 'DKK'])->assertStatus(423);

@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Commerce\CommerceAdmin;
+
 /**
  * What a staff member may do in the admin area. A full admin may do all of
  * it; every other admin has a role (AdminRole) with a list of these. Routes
@@ -131,19 +133,7 @@ final class Permission
                 self::WEBSITE => __('Front page, pages, pictures and appearance'),
                 self::ADMINS => __('Give other staff a role (never more than one\'s own)'),
             ],
-            __('Commerce') => [
-                self::COMMERCE_VIEW => __('See commerce overview, orders, subscriptions and documents (personal data masked)'),
-                self::COMMERCE_REPORTS => __('Financial reports (totals only)'),
-                self::COMMERCE_SENSITIVE => __('See unmasked billing details (every view is audited)'),
-                self::COMMERCE_EXPORT => __('Export financial data'),
-                self::COMMERCE_LEGAL_HOLD => __('Place or release legal holds'),
-                self::COMMERCE_CATALOGUE => __('Products, prices, promotions and the storefront'),
-                self::COMMERCE_SUBSCRIPTIONS => __('Change and cancel subscriptions'),
-                self::COMMERCE_REFUNDS => __('Refunds, credit notes and disputes'),
-                self::COMMERCE_MANUAL_PAYMENTS => __('Record manual payments'),
-                self::COMMERCE_CAPACITY => __('Capacity limits'),
-                self::COMMERCE_GATEWAYS => __('Payment gateways, currency, tax, seller details and turning Commerce on or off'),
-            ],
+            __('Commerce') => CommerceAdmin::labels(),
         ];
     }
 
