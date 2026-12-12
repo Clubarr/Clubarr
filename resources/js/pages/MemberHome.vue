@@ -216,16 +216,21 @@ const quickActions = computed(() => [
 <style scoped>
 .portal-hero { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; gap: clamp(1.25rem, 3vw, 2.5rem); padding: clamp(1.25rem, 4vw, 3rem); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: linear-gradient(120deg, var(--mx-surface) 10%, color-mix(in srgb, var(--mx-accent-text) 9%, var(--mx-surface)) 100%); }
 .portal-hero::before { content: ''; pointer-events: none; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at 90% 5%, color-mix(in srgb, var(--mx-accent-text) 15%, transparent), transparent 60%); }
-.portal-hero-content { min-width: 0; display: grid; gap: .75rem; align-content: start; }
+.portal-hero-content { grid-template-columns: minmax(0, 1fr); min-width: 0; display: grid; gap: .75rem; align-content: start; }
 .portal-eyebrow { font-size: .75rem; letter-spacing: .12em; font-weight: 700; text-transform: uppercase; color: var(--mx-accent-text); overflow-wrap: anywhere; }
 .portal-hero h1 { font-size: clamp(1.9rem, 4.5vw, 3.5rem); line-height: 1.1; letter-spacing: -.035em; margin: 0; overflow-wrap: anywhere; color: var(--mx-text); }
 .portal-hero p { color: var(--mx-text); margin: 0; max-width: 42ch; }
 .portal-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
-.portal-hero-actions .mx-btn { min-height: 2.75rem; white-space: normal; }
+.portal-hero-actions .mx-btn { min-height: 2.75rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; }
 .portal-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .portal-overview > div { background: var(--mx-surface); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); padding: .8rem .65rem; display: grid; gap: .25rem; min-width: 0; }
 .portal-overview strong { font-size: clamp(1.4rem, 3vw, 2.15rem); font-variant-numeric: tabular-nums; color: var(--mx-text); }
 .portal-overview span { font-size: .78rem; color: var(--mx-text); overflow-wrap: anywhere; }
+.portal-hero-actions .mx-btn svg, .home-top .mx-btn svg { flex: none; }
+@media (max-width: 420px) {
+    .portal-overview { grid-template-columns: minmax(0, 1fr); }
+    .portal-overview > div { grid-template-columns: 2rem 1fr; align-items: center; padding: .35rem .65rem; }
+}
 @media (max-width: 860px) { .portal-hero { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) { .home-action { transition: transform 160ms ease, border-color 160ms ease; } .home-action:hover { transform: translateY(-2px); } }
 :global([data-theme-motion="off"]) .home-action { transition: none; transform: none; }
@@ -241,6 +246,8 @@ const quickActions = computed(() => [
 .home-requests { margin: 0; padding: 0; list-style: none; }
 .home-icon-title { display: flex; align-items: center; gap: .5rem; }
 .home-icon-title svg { color: var(--mx-accent-text); }
+.home-top :deep(.mx-ticket-main) { overflow-wrap: anywhere; }
+.home-top :deep(.mx-ticket-actions .mx-btn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; min-height: 2.75rem; }
 .home-pre { white-space: pre-line; }
 @media (max-width: 860px) { .home-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 540px) {
@@ -248,7 +255,6 @@ const quickActions = computed(() => [
     .home-top :deep(.mx-ticket-stub) { display: flex; justify-content: flex-start; align-items: baseline; gap: .5rem; min-width: 0; padding: .8rem 1.25rem; border-left: 0; border-top: 2px dashed color-mix(in srgb, currentColor 45%, transparent); }
     .home-top :deep(.mx-ticket-stub strong) { font-size: 1.5rem; }
     .home-top :deep(.mx-ticket-actions) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
-    .home-top :deep(.mx-ticket-actions .mx-btn) { white-space: normal; text-align: center; min-height: 2.75rem; }
     .home-actions { gap: .5rem; }
     .home-action { min-height: 2.9rem; padding: .5rem .65rem; font-size: .875rem; }
 }

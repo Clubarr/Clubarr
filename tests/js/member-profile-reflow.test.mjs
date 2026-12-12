@@ -11,3 +11,13 @@ test('the profile request status can wrap inside its card', () => {
     assert.match(rule, /overflow-wrap:\s*anywhere/);
     assert.match(page, /@media \(forced-colors: active\) \{\s*\.acc-request-status \{ color: CanvasText; background: Canvas; \}/);
 });
+
+test('long watch links can break in the hero, membership ticket and server tile', () => {
+    const home = readFileSync(new URL('../../resources/js/pages/MemberHome.vue', import.meta.url), 'utf8');
+    const tile = readFileSync(new URL('../../resources/js/components/member/ServerTile.vue', import.meta.url), 'utf8');
+    for (const [source, selector] of [[home, '.portal-hero-actions .mx-btn'], [home, '.home-top :deep(.mx-ticket-actions .mx-btn)'], [tile, '.mx-server-actions .mx-btn']]) {
+        const rule = source.split(selector + ' {')[1]?.split('}')[0] ?? '';
+        assert.match(rule, /overflow-wrap: anywhere/);
+        assert.match(rule, /white-space: normal/);
+    }
+});
