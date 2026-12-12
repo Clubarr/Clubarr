@@ -171,6 +171,8 @@ html:has(.cx), body:has(.cx) { background: var(--cx-bg); }
 .cx-panel-head p { color: var(--cx-muted); font-size: .8rem; }
 .cx-panel-body { padding: 1rem; }
 .cx-panel-body.is-flush { padding: 0; }
+.cx-panel-body > .cx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.cx-panel-body > .cx-btn > svg { flex: none; }
 .cx-panel-foot { padding: .65rem 1rem; border-top: 1px solid var(--cx-line); color: var(--cx-muted); font-size: .8rem; }
 .cx-grid { display: grid; gap: 1rem; }
 .cx-grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
@@ -247,7 +249,7 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx input::placeholder, .cx textarea::placeholder { color: var(--cx-faint); }
 .cx input[type=checkbox], .cx input[type=radio] { accent-color: var(--cx-accent); width: 1rem; height: 1rem; }
 .cx-field { display: grid; gap: .3rem; font-size: .84rem; font-weight: 560; min-width: 0; }
-.cx-field small, .cx-hint { color: var(--cx-muted); font-weight: 400; font-size: .78rem; }
+.cx-field small, .cx-hint { overflow-wrap: anywhere; color: var(--cx-muted); font-weight: 400; font-size: .78rem; }
 .cx-check { display: flex; align-items: flex-start; gap: .55rem; font-size: .85rem; }
 .cx-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .85rem; }
 .cx-error, .cx .errors { color: var(--cx-fail); font-size: .8rem; }

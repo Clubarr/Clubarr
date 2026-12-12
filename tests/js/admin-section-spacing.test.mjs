@@ -16,3 +16,9 @@ test('wrapped admin pages retain the same vertical section spacing as the admin 
     assert.match(rule[1], /gap:\s*1\.25rem\s*;/);
     assert.match(rule[1], /min-width:\s*0\s*;/);
 });
+
+test('panel actions and installation paths can wrap at narrow widths', () => {
+    const css = source('resources/css/admin.css');
+    assert.match(css, /\.cx-hint\s*\{[^}]*overflow-wrap: anywhere/);
+    assert.match(css, /\.cx-panel-body > \.cx-btn\s*\{[^}]*max-width: 100%[^}]*white-space: normal/);
+});
