@@ -152,6 +152,34 @@ class ThemeEngineV2Test extends TestCase
         $this->assertSame(3, Theme::engine('member'));
     }
 
+    public function test_bundled_v3_themes_resolve_independently_and_recover_without_mutating_selections(): void
+    {
+        $manager = app(PluginManager::class);
+        $cinema = $manager->installBundled('clubarr/theme-cinema');
+        $nordic = $manager->installBundled('clubarr/theme-nordic');
+        $manager->enable($cinema);
+        $manager->enable($nordic);
+        $settings = app(SiteSettings::class);
+        $settings->set(['theme_admin_plugin' => $nordic->id, 'theme_member_plugin' => $cinema->id, 'theme_public_plugin' => 'inherit']);
+
+        foreach (Theme::SCOPES as $scope) {
+            $this->assertSame(3, Theme::engine($scope));
+        }
+        $this->assertSame('filled', Theme::buttonStyle('member', 'dark'));
+        $this->assertSame('outlined', Theme::buttonStyle('admin', 'dark'));
+        $css = (string) Theme::pluginCss();
+        $this->assertMatchesRegularExpression('/data-cx-theme="dark"[^}]+--v3-gap:0.375rem/', $css);
+        $this->assertMatchesRegularExpression('/data-mx-theme="dark"[^}]+--v3-gap:1rem/', $css);
+        $this->assertStringContainsString('--v3-layout-member-hero-columns:minmax(0, 1fr) minmax(0, 1fr)', $css);
+
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('', Theme::pluginCss());
+        $this->assertSame($cinema->id, Theme::selection('member'));
+        config(['plugins.safe_mode' => false]);
+        $this->assertSame(3, Theme::engine('member'));
+        $this->assertSame('filled', Theme::buttonStyle('public', 'dark'));
+    }
+
     private function manifest(array $theme = []): array
     {
         return ['id' => 'acme/cinema', 'name' => 'Cinema', 'version' => '1.0.0', 'type' => 'theme', 'clubarr' => '>=0.35', 'sdk' => '1',
