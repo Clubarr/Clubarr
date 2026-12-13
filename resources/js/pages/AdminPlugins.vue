@@ -17,7 +17,7 @@ import { filterInstalled, installedCounts } from '../support/pluginMarketplaceV2
 
 const props = defineProps({ uploadLimitMb: Number,
     site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
-    permissions: Object, themes: Array, activeTheme: String, themeSelections: Object, themeEffects: Object, themeIntensity: String, themeButtonStyles: Object, widgets: Array, widgetLayout: Object,
+    permissions: Object, themes: Array, activeTheme: String, themeStudioDraft: String, themeSelections: Object, themeEffects: Object, themeIntensity: String, themeButtonStyles: Object, widgets: Array, widgetLayout: Object,
 });
 const busy = ref(false);
 const act = (url, data = {}) => {
@@ -212,8 +212,8 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 </div>
             </Panel>
 
-            <Panel :title="t('Theme Studio draft')" :description="t('Customize and preview a temporary V3 draft.')">
-                <ThemeStudioDraft />
+            <Panel :title="t('Theme Studio draft')" :description="t('Customize, save and preview a V3 draft without activating it.')">
+                <ThemeStudioDraft :saved-draft="themeStudioDraft" :save-url="urls.themeDraft" />
             </Panel>
 
             <Panel :title="t('Dashboard widgets')" :description="t('Cards that plugins add to the overview. Reorder or hide them.')" :icon="LayoutDashboard" flush>
