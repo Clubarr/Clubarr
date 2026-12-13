@@ -48,8 +48,4 @@ function remove(entry) {
     </AppShell>
 </template>
 
-<style scoped>
-.newsletter { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem; border-bottom: 1px solid var(--line); padding-block: .7rem; overflow-wrap: anywhere; }
-.newsletter h2 { font-size: 1.1rem; margin: 0; }
-.newsletter p { margin: .25rem 0 0; }
-</style>
+<style scoped src="../../theme/pages/AdminNewsletters.css"></style>
