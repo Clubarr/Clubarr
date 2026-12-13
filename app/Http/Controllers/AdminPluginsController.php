@@ -60,6 +60,7 @@ final class AdminPluginsController
                 'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
             'activeTheme' => Theme::plugin()?->id,
             'themeStudioDraft' => ThemeStudio::savedDraft(),
+            'themeStudioSources' => $this->studioSources($installed, $bundled),
             'themeSelections' => collect(Theme::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => Theme::selection($scope)])->all(),
             'themeIntensity' => Theme::motionIntensity(),
             'themeButtonStyles' => ['member' => Theme::buttonStyleOverride('member'), 'public' => Theme::buttonStyleOverride('public')],
@@ -67,6 +68,35 @@ final class AdminPluginsController
             'widgets' => app(Widgets::class)->available(),
             'widgetLayout' => Widgets::layout(),
         ]);
+    }
+
+    /**
+     * @param  iterable<Plugin>  $installed
+     * @param  array<string, Manifest>  $bundled
+     * @return list<array{id: string, name: string, version: string, draft: string}>
+     */
+    private function studioSources(iterable $installed, array $bundled): array
+    {
+        $sources = [];
+        $seen = [];
+        foreach ($installed as $plugin) {
+            $seen[$plugin->id] = true;
+            $draft = ThemeStudio::draftFromManifest($plugin->manifest);
+            if ($draft !== null) {
+                $sources[] = ['id' => $plugin->id, 'name' => $plugin->name, 'version' => $plugin->version, 'draft' => $draft];
+            }
+        }
+        foreach ($bundled as $id => $manifest) {
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $draft = ThemeStudio::draftFromManifest($manifest->data);
+            if ($draft !== null) {
+                $sources[] = ['id' => $manifest->id(), 'name' => (string) $manifest->data['name'], 'version' => $manifest->version(), 'draft' => $draft];
+            }
+        }
+
+        return $sources;
     }
 
     public function saveThemeDraft(Request $request): RedirectResponse
