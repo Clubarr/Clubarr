@@ -36,7 +36,7 @@ function inspectScript(source, line, report, file, expression = false) {
                 for (const spec of node.specifiers) {
                     if (spec.type !== 'ImportSpecifier' || spec.imported.name !== spec.local.name) continue;
                     const name = spec.local.name;
-                    const module = ['fieldRows', 'newsletterRows', 'sitePageRows', 'maintenanceRows'].includes(name) ? 'geometry.js' : 'measurements.js';
+                    const module = ['fieldRows', 'newsletterRows', 'sitePageRows', 'maintenanceRows', 'memberNoteRows'].includes(name) ? 'geometry.js' : 'measurements.js';
                     if (path === resolve('resources/theme', module)) imports.add(name);
                 }
             }
@@ -103,7 +103,7 @@ function geometry(component, key, value) {
 }
 
 // Migrated pages are explicitly registered and may reference only their matching scoped engine CSS.
-const migratedPages = new Set(['AdminAlertSettings.vue', 'AdminDiscordSettings.vue', 'AdminMailLog.vue', 'AdminApiKeys.vue', 'AdminHome.vue', 'MemberHome.vue', 'AdminNewsletters.vue', 'AdminRequestDetail.vue', 'AdminRequestQueue.vue', 'AdminSitePages.vue', 'AdminSitePictures.vue', 'ClaimAccount.vue', 'PasswordReset.vue', 'PluginPage.vue', 'UnmanagedUsers.vue', 'AdminAlertCenter.vue', 'AdminMailSettings.vue', 'AdminNewsletter.vue', 'AdminSitePage.vue', 'AdminMaintenance.vue']);
+const migratedPages = new Set(['AdminAlertSettings.vue', 'AdminDiscordSettings.vue', 'AdminMailLog.vue', 'AdminApiKeys.vue', 'AdminHome.vue', 'MemberHome.vue', 'AdminNewsletters.vue', 'AdminRequestDetail.vue', 'AdminRequestQueue.vue', 'AdminSitePages.vue', 'AdminSitePictures.vue', 'ClaimAccount.vue', 'PasswordReset.vue', 'PluginPage.vue', 'UnmanagedUsers.vue', 'AdminAlertCenter.vue', 'AdminMailSettings.vue', 'AdminNewsletter.vue', 'AdminSitePage.vue', 'AdminMaintenance.vue', 'MemberAccess.vue', 'MemberProfile.vue', 'MemberDevices.vue', 'MemberInvitations.vue', 'MemberSecurity.vue', 'MemberClub.vue']);
 
 function inspectVue(file, source, report) {
     const { descriptor, errors } = parse(source, { filename: file });
@@ -151,7 +151,7 @@ function inspectVue(file, source, report) {
             if (attr.name === 'html' && !(attr.exp?.content === 'qr' && ['InvitationShare.vue','member/MxInvitationShare.vue','member/TwoFactorPanel.vue'].includes(component))) flag('raw markup');
             if (key === 'class' && utilities.test(value) && !(component === 'member/requests/DiscoverRails.vue' && value === "{ 'discover-grid': layout === 'grid' }")) flag('visual utility');
             if (node.tag === 'textarea' && /^(rows|cols)$/i.test(key)) {
-                const pageRows = { 'resources/js/pages/AdminNewsletter.vue': 'newsletterRows', 'resources/js/pages/AdminSitePage.vue': 'sitePageRows', 'resources/js/pages/AdminMaintenance.vue': 'maintenanceRows' };
+                const pageRows = { 'resources/js/pages/AdminNewsletter.vue': 'newsletterRows', 'resources/js/pages/AdminSitePage.vue': 'sitePageRows', 'resources/js/pages/AdminMaintenance.vue': 'maintenanceRows', 'resources/js/pages/MemberAccess.vue': 'memberNoteRows', 'resources/js/pages/MemberInvitations.vue': 'memberNoteRows' };
                 const expectedRows = Object.hasOwn(pageRows, file) ? pageRows[file] : 'fieldRows';
                 if (!(binding && key === 'rows' && value === expectedRows && helpers.has(value))) flag('field geometry');
             }
