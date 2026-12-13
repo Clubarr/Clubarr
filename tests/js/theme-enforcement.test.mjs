@@ -166,3 +166,18 @@ test('alert, mail and editor pages retire their local visual findings', () => {
     assert.ok(inspect('resources/js/pages/AdminNewsletter.vue', '<template><textarea :rows="newsletterRows" /></template>').length);
     assert.ok(inspect('resources/js/pages/Example.vue', '<script setup>import { newsletterRows } from "../../theme/geometry.js";</script><template><textarea :rows="newsletterRows" /></template>').length);
 });
+
+test('member account, access, security and community pages have no grandfathered presentation', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ['MemberAccess', 'MemberProfile', 'MemberDevices', 'MemberInvitations', 'MemberSecurity', 'MemberClub']) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+        const css = readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8');
+        assert.match(css, /var\(--v3-/);
+    }
+    const security = readFileSync(new URL('../../resources/theme/pages/MemberSecurity.css', import.meta.url), 'utf8');
+    assert.match(security, /min-height:\s*max\(2.75rem, var\(--mx-button-height\)\)/);
+    assert.ok(inspect('resources/js/pages/MemberAccess.vue', '<template><textarea :rows="memberNoteRows" /></template>').length);
+});
