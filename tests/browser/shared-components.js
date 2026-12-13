@@ -75,7 +75,7 @@ async function mount(scope, mode, name) {
     } else {
         check(get('[role=alert]') && get('[role=switch]').disabled, 'feedback and switch');
         check(style('.mx-empty > svg').width === (preset?.['empty-icon'] ?? '28px'), 'empty icon');
-        if (name === 'custom') check(style('.mx-empty > svg').strokeWidth === '2.5', 'custom icon stroke');
+        if (name === 'custom') check(parseFloat(style('.mx-empty > svg').strokeWidth) === 2.5, 'custom icon stroke');
         check(style('.join-stage-icon').display === 'grid', 'scoped CSS');
         const first = get('#tab-first');
         first.focus();
