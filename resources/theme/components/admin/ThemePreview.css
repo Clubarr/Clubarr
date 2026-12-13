@@ -59,3 +59,5 @@
 .tp-sample-charts :deep(.cx-list-aside) { color: var(--tp-muted); }
 
 .tp-cta svg { width: var(--tp-button-icon-size); height: var(--tp-button-icon-size); flex: none; }
+
+.tp-stage { --v3-success-glyph-circle: initial; --v3-success-glyph-plain: initial; --v3-warning-glyph-circle: initial; --v3-warning-glyph-plain: initial; --v3-error-glyph-circle: initial; --v3-error-glyph-plain: initial; }
