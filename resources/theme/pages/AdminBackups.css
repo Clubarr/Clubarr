@@ -1,0 +1,11 @@
+.backup-metric { font-size: 1.25rem; }
+
+.backup-row-actions { flex-wrap: nowrap; justify-content: flex-end; }
+
+.backup-fields { border: 0; padding: 0; margin: 0; }
+
+.backup-preview-space { margin-top: 1rem; }
+
+.backup-detail-label { position: static; background: none; text-transform: none; letter-spacing: 0; font-size: .84rem; color: var(--cx-text); font-weight: 500; }
+
+.backup-error-space { margin-top: .8rem; }
