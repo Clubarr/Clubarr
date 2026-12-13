@@ -41,7 +41,7 @@ function save(action) {
                         <summary>{{ t('Preview with sample data') }}</summary>
                         <p class="cx-hint">{{ t('Preview only. No message is sent.') }}</p>
                         <strong>{{ previewMail(form[group.fields[0].id], group.fields[0].placeholder, group.previewVars) }}</strong>
-                        <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ previewMail(form[group.fields[1].id], group.fields[1].placeholder, group.previewVars) }}</p>
+                        <p class="mail-preview-body">{{ previewMail(form[group.fields[1].id], group.fields[1].placeholder, group.previewVars) }}</p>
                     </details>
                     <button v-if="group.action" class="cx-btn" type="button" :disabled="form.processing" @click="save(group.action)">
                         {{ group.action === 'smtp' ? 'Save and send me a test mail' : 'Save and test mailbox' }}
@@ -54,3 +54,5 @@ function save(action) {
 </template>
 
 
+
+<style scoped src="../../theme/pages/AdminMailSettings.css"></style>
