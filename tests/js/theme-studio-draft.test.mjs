@@ -85,3 +85,20 @@ test('a V3 theme manifest can be imported as data without identity or executable
         { ...manifest, theme: { ...theme, effects: { motion: 'url(unsafe)' } } },
     ]) assert.throws(() => importStudioManifest(JSON.stringify(bad)));
 });
+
+test('an invalid saved draft is announced at the top of Studio, in English and Danish', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('../../resources/js/components/admin/ThemeStudioDraft.vue', import.meta.url), 'utf8');
+    const danish = JSON.parse(readFileSync(new URL('../../lang/da.json', import.meta.url), 'utf8'));
+    const text = 'Your saved theme draft is no longer valid and was not loaded. The editor shows a new draft; saving replaces the old one.';
+    const notice = source.indexOf('v-if="savedDraftInvalid"');
+    assert.ok(notice > 0, 'the notice is rendered');
+    assert.match(source.slice(notice, source.indexOf('</p>', notice)), /role="alert"/);
+    // On a phone the editor and preview are several screens tall: the notice must come before the first control.
+    assert.ok(notice < source.indexOf('class="studio-controls"'), 'notice precedes the Studio controls');
+    assert.ok(source.includes("t('" + text + "')"));
+    for (const english of [text, 'The theme could not be exported. Check the name and version.']) {
+        assert.equal(typeof danish[english], 'string', english);
+        assert.notEqual(danish[english], '');
+    }
+});

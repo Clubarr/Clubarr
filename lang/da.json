@@ -3287,5 +3287,7 @@
     "Theme draft or plugin manifest JSON": "Temaudkast eller plugin-manifest (JSON)",
     "Import V3 plugin manifest": "Importér V3-plugin-manifest",
     "Dialog preview": "Dialogvisning",
-    "No entries": "Ingen poster"
+    "No entries": "Ingen poster",
+    "The theme could not be exported. Check the name and version.": "Temaet kunne ikke eksporteres. Kontrollér navn og version.",
+    "Your saved theme draft is no longer valid and was not loaded. The editor shows a new draft; saving replaces the old one.": "Dit gemte temaudkast er ikke længere gyldigt og blev ikke indlæst. Editoren viser et nyt udkast; når du gemmer, erstattes det gamle."
 }

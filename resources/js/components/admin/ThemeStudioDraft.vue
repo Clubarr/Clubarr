@@ -114,6 +114,7 @@ function importDraft() {
 <template>
     <div class="studio-draft">
         <p class="cx-hint">{{ t('Edit and save a shared draft. Saving does not install or activate a theme.') }}</p>
+        <p v-if="savedDraftInvalid" class="cx-error" role="alert">{{ t('Your saved theme draft is no longer valid and was not loaded. The editor shows a new draft; saving replaces the old one.') }}</p>
         <div v-if="sources.length" class="studio-controls">
             <label class="cx-field">{{ t('Copy a V3 theme') }}
                 <select v-model="sourceId">
@@ -178,7 +179,6 @@ function importDraft() {
             </form>
         </details>
         <p v-if="exportErrors.export || exportErrors.slug || exportErrors.name || exportErrors.version" class="cx-error" role="alert">{{ exportErrors.export || exportErrors.slug || exportErrors.name || exportErrors.version }}</p>
-        <p v-if="savedDraftInvalid" class="cx-error" role="alert">{{ t('Your saved theme draft is no longer valid and was not loaded. The editor shows a new draft; saving replaces the old one.') }}</p>
         <p v-if="form.errors.draft" class="cx-error" role="alert">{{ form.errors.draft }}</p>
         <p v-if="message" :class="error ? 'cx-error' : 'cx-hint'" role="status">{{ message }}</p>
     </div>
