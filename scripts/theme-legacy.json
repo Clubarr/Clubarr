@@ -61,7 +61,7 @@
   },
   "resources/js/pages/AdminFrontPage.vue": {
     "count": 4,
-    "digest": "7325f45381b4a2337c5332f5e79c2a9577b4d0c981ce4fb3604853385bd2770c"
+    "digest": "adc63537d20f5b7bebe9e0852ace7a75e671285cd3fe8395317ccf025d7e3d80"
   },
   "resources/js/pages/AdminHome.vue": {
     "count": 6,
@@ -72,8 +72,8 @@
     "digest": "c52147aba50c3406f5e348458c6e16957acb9b1014a296e7b39a5072ff620e9d"
   },
   "resources/js/pages/AdminJobs.vue": {
-    "count": 14,
-    "digest": "c6d3f62ad73cd5f1941bf57e13cad1c33ca33971deb9d91aaa0d447c6a4c8f92"
+    "count": 15,
+    "digest": "9b0696230885d07b146b89175988e56b5fa380933c640de48e7167fd45b870f7"
   },
   "resources/js/pages/AdminLanguages.vue": {
     "count": 8,
@@ -120,16 +120,16 @@
     "digest": "c291c81e64abc96f436bb57c8132498133b54ef660b3aaca7bd4359f39ac3bd7"
   },
   "resources/js/pages/AdminOnboarding.vue": {
-    "count": 10,
-    "digest": "b2bebab922e1a8ee5e72f35f2859eb28bf8f7a432660eeee09647cde8050828c"
+    "count": 12,
+    "digest": "dc7b69caa74e7a530981cf86dae37d8f7f748e57259a2b1e8ea5766a0cea6c1c"
   },
   "resources/js/pages/AdminPlugin.vue": {
     "count": 8,
     "digest": "42ab1345fd587810c8a63d64020583d95039b8e08e1d94da652e684c2ce37b3d"
   },
   "resources/js/pages/AdminPlugins.vue": {
-    "count": 14,
-    "digest": "2289545ec52517af1cbecbbc216e95866e89a797c6eab79dcdbc814ac4146947"
+    "count": 24,
+    "digest": "dc9982dd33d50990c4baaf8626dc6f60e7bf008d287cb4c926cc83480a45f9c0"
   },
   "resources/js/pages/AdminPolicies.vue": {
     "count": 19,

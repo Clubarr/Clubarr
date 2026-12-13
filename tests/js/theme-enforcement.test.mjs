@@ -54,3 +54,17 @@ test('navigation resolves only registered icon roles', () => {
     assert.equal(themedIcon('member', '__proto__'), Info);
     assert.equal(themedIcon('constructor', 'anything'), Info);
 });
+
+test('inspect computed access, event handlers and nested Vue expressions', () => {
+    const file = 'resources/js/components/Example.vue';
+    for (const expression of [
+        '<button @click="el[\'style\'].color = value" />',
+        '<button @click="el?.[\'setAttribute\']?.(\'style\', value)" />',
+        '<span>{{ el[`style`].color }}</span>',
+        '<span :data-info="matchMedia(query).matches" />',
+        '<span v-for="row in el.style.items" />',
+        '<span v-if="el.setAttributeNS(null, \'fill\', color)" />',
+    ]) assert.ok(inspect(file, '<template>' + expression + '</template>').length, expression);
+    assert.deepEqual(inspect(file, '<template><button @click="select(); close()" :title="label" /></template>'), []);
+    assert.ok(inspect('resources/views/components/x.blade.php', "{{ $attributes->merge(['style' => $value]) }}").length);
+});

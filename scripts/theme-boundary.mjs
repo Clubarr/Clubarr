@@ -16,9 +16,16 @@ const engine = new Set([
     'public/css/themes/streaming.css', 'public/js/clubarr-motion.js',
 ]);
 
-function inspectScript(source, line, report, file) {
+function propertyName(node) {
+    if (!node.computed) return node.property?.name;
+    const key = node.property;
+    if (key.type === 'TemplateLiteral' && !key.expressions.length) return key.quasis[0].value.cooked;
+    return key.value;
+}
+
+function inspectScript(source, line, report, file, expression = false) {
     const plugins = /[jt]sx$/.test(file) ? ['typescript', 'jsx'] : ['typescript'];
-    const ast = babelParse(source, { sourceType: 'module', plugins });
+    const ast = babelParse(source, { sourceType: 'module', plugins, allowReturnOutsideFunction: expression });
     const imports = new Set();
     walk(ast, {
         enter(node, parent) {
@@ -28,7 +35,9 @@ function inspectScript(source, line, report, file) {
                     if (spec.type === 'ImportSpecifier' && spec.imported.name === spec.local.name) imports.add(spec.local.name);
                 }
             }
-            if (node.type === 'CallExpression' && node.callee.property?.name === 'matchMedia'
+            const callee = ['CallExpression', 'OptionalCallExpression'].includes(node.type) && node.callee;
+            const call = callee && (callee.name ?? propertyName(callee));
+            if (call === 'matchMedia'
                 && !(file.endsWith('/admin/AdminLayout.vue') && node.arguments[0]?.name === 'adminDrawer' && source.includes("import { adminDrawer } from '../../../theme/geometry.js'"))
                 && !/^\((?:prefers-color-scheme|prefers-reduced-motion|forced-colors):/.test(node.arguments[0]?.value)) flag('local breakpoint');
             if (node.type === 'JSXAttribute' && visualAttr.test(node.name.name)) flag('JSX appearance');
@@ -42,13 +51,13 @@ function inspectScript(source, line, report, file) {
                 flag('visual property');
             }
             if (node.type === 'MemberExpression' || node.type === 'OptionalMemberExpression') {
-                const prop = node.computed ? node.property.value : node.property.name;
+                const prop = propertyName(node);
                 if (['style','cssText','insertRule','addRule','setProperty','adoptedStyleSheets','animate'].includes(prop)) flag('runtime styling');
             }
-            if (node.type === 'CallExpression' && ['setAttribute','createElement'].includes(node.callee.property?.name)
-                && visualAttr.test(node.arguments[0]?.value)) flag('DOM styling');
+            if ((['setAttribute', 'createElement'].includes(call) && visualAttr.test(node.arguments[0]?.value))
+                || (['setAttributeNS', 'createElementNS'].includes(call) && visualAttr.test(node.arguments[1]?.value))) flag('DOM styling');
             if (node.type === 'StringLiteral' || node.type === 'TemplateElement') {
-                const value = node.value.cooked ?? node.value;
+                const value = node.value.cooked ?? node.value.raw ?? node.value;
                 if (/lucide-vue-next|\.(?:css|scss|less|sass)(?:\?|$)/i.test(value)) flag('visual dependency');
                 if (literal.test(value) || (node.type === 'TemplateElement' && /^(?:px|rem|em|vw|vh)\b/.test(value))) flag('visual literal');
             }
@@ -106,15 +115,24 @@ function inspectVue(file, source, report) {
         if (block.src) report('external script', block.loc.start.line, block.src);
         for (const name of inspectScript(block.content, block.loc.start.line, report, file)) helpers.add(name);
     }
+    function inspectExpression(exp, statements = false) {
+        const code = exp.content;
+        if (!code.trim() || /^[a-zA-Z_$][\w$]*$/.test(code)) return;
+        inspectScript(statements ? code : '(' + code + ')', exp.loc.start.line, report, file, true);
+    }
     function visit(node) {
-        if (node.type === 5 && /\.style\b|setProperty\(/.test(node.content?.content)) report('runtime styling', node.loc.start.line, node.loc.source);
+        if (node.type === 5) inspectExpression(node.content);
         if (node.tag === 'style' || node.tag === 'link') report('stylesheet element', node.loc.start.line, node.loc.source);
         for (const attr of node.props ?? []) {
             const flag = reason => report(reason, attr.loc.start.line, attr.loc.source);
             const binding = attr.name === 'bind';
             const key = binding ? attr.arg?.content : attr.name;
             const value = binding ? attr.exp?.content : attr.value?.content;
-            if (attr.exp && /\.style\b|setProperty\s*\(|setAttribute\s*\(\s*['"]style|\.animate\s*\(/.test(attr.exp.content)) flag('inline runtime styling');
+            if (attr.forParseResult?.source) inspectExpression(attr.forParseResult.source);
+            if (attr.arg && !attr.arg.isStatic) inspectExpression(attr.arg);
+            if (attr.exp && ['bind', 'on', 'show', 'if', 'else-if', 'model'].includes(attr.name)) {
+                inspectExpression(attr.exp, attr.name === 'on');
+            }
             if (binding && ((!attr.arg && spreads.get(component) !== value) || (attr.arg && !attr.arg.isStatic))) flag('unreviewed spread or dynamic attribute');
             if (attr.name === 'html' && !(attr.exp?.content === 'qr' && ['InvitationShare.vue','member/MxInvitationShare.vue','member/TwoFactorPanel.vue'].includes(component))) flag('raw markup');
             if (key === 'class' && utilities.test(value) && !(component === 'member/requests/DiscoverRails.vue' && value === "{ 'discover-grid': layout === 'grid' }")) flag('visual utility');
@@ -148,7 +166,7 @@ export function inspect(file, source) {
                 // A temporary offscreen copy target cannot take up document space.
                 text = text.replace(String.raw`a.style.position = \'fixed\'; a.style.opacity = \'0\';`, '');
             }
-            if (literal.test(text) || /\b(?:fill|stroke|width|height|bgcolor|align)\s*=\s*["']|\.style\.|\bclass=["'][^"']*(?:bg-|p-\d)/i.test(text))
+            if (literal.test(text) || /['"]style['"]\s*=>|\[\s*['"]style['"]\s*\]\s*=(?!=)|\b(?:setProperty|insertRule)\s*\(/i.test(text) || /\b(?:fill|stroke|width|height|bgcolor|align)\s*=\s*["']|\.style\.|\bclass=["'][^"']*(?:bg-|p-\d)/i.test(text))
                 report('server presentation', i + 1, text);
         });
     } else report('unowned stylesheet', 1, file);
