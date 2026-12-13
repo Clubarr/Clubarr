@@ -260,12 +260,14 @@ export function createEffectsRefresh({ request, apply }) {
             if (pending) return;
             const controller = new AbortController();
             pending = controller;
+            const timeout = setTimeout(() => controller.abort(), 15000);
             try {
                 const snapshot = await request(controller.signal);
                 if (pending === controller && !controller.signal.aborted && Array.isArray(snapshot?.effects)) apply(snapshot.effects);
             } catch {
                 // Keep the last working configuration during a temporary failure.
             } finally {
+                clearTimeout(timeout);
                 if (pending === controller) pending = null;
             }
         },
@@ -288,7 +290,7 @@ export function startPortalEffectsSync(url) {
         apply: effects => setPortalEffects(effects, accountPreference),
     });
     const check = () => { if (!document.hidden) refresh.run(); };
-    const storage = event => { if (event.key === effectsRevision) check(); };
+    const storage = event => { if (event.key === effectsRevision) { refresh.cancel(); check(); } };
     const visibility = () => { if (document.hidden) refresh.cancel(); else check(); };
     const timer = setInterval(check, 30000);
     window.addEventListener('storage', storage);
