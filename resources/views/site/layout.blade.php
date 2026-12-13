@@ -1,6 +1,6 @@
 {{-- The public pages (front page and the admin's own pages). Everything typed by the admin is escaped or safe Markdown. --}}
-@php($pc = \App\Services\Theme::pageColors())
-@php($display = \App\Services\Theme::displayFont())
+@php($pc = \App\Services\Theme::pageColors('public'))
+@php($display = \App\Services\Theme::displayFont('public'))
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -12,26 +12,25 @@
     <title>@yield('title', $site)</title>
     <link rel="icon" href="{{ $icon }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ urlencode(strtolower(str_replace(' ', '-', $font))) }}:400,600,800&display=swap">
+    <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ urlencode(strtolower(str_replace(' ', '-', $font))) }}:400,500,600,700,800&display=swap">
     @if ($display)<link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ urlencode(strtolower(str_replace(' ', '-', $display))) }}:600,700,800&display=swap">@endif
+    <link rel="stylesheet" href="{{ \App\Services\Theme::memberTokensStylesheet() }}">
     <style>
         :root {
-            --accent: {{ $color }}; --on-accent: {{ \App\Services\Theme::onAccentHex() }};
-            --bg: var(--mx-bg, #f2f1f6); --card: var(--mx-surface, #ffffff);
-            --raised: var(--mx-raised, #f7f6fa); --line: var(--mx-line, #dcd9e4);
-            --text: var(--mx-text, #1c1923); --muted: var(--mx-muted, #59536a);
-            --radius: var(--mx-radius, 14px); --accent-text: var(--mx-accent-text, color-mix(in oklab, var(--accent) 58%, #000));
-            --ok: #13703d; --warn: #965200; --fail: #b0241a;
-            --site-font: var(--member-font, '{{ $font }}', system-ui, sans-serif);
-            --display: {!! $display ? "'".e($display)."', " : '' !!}var(--site-font);
+            --accent: {{ $color }}; --on-accent: {{ \App\Services\Theme::onAccentHex($color) }};
+            --member-font: '{{ $font }}', ui-sans-serif, system-ui, sans-serif;
+            @if ($display)
+            --cb-font-display: '{{ $display }}';
+            @endif
+            --bg: var(--mx-bg); --card: var(--mx-surface);
+            --raised: var(--mx-raised); --line: var(--mx-line);
+            --text: var(--mx-text); --muted: var(--mx-muted);
+            --radius: var(--mx-radius); --accent-text: var(--mx-accent-text);
+            --ok: var(--mx-ok); --warn: var(--mx-warn); --fail: var(--mx-fail);
+            --site-font: var(--mx-font); --display: var(--mx-display);
             color-scheme: light;
         }
         :root[data-mx-theme="dark"] {
-            --bg: var(--mx-bg, #16131b); --card: var(--mx-surface, #1f1b25);
-            --raised: var(--mx-raised, #27222f); --line: var(--mx-line, #332d3c);
-            --text: var(--mx-text, #f2eee8); --muted: var(--mx-muted, #b3abbd);
-            --accent-text: var(--mx-accent-text, color-mix(in oklab, var(--accent) 50%, #fff));
-            --ok: #5fd193; --warn: #f2b750; --fail: #ff8a7d;
             color-scheme: dark;
         }
         * { box-sizing: border-box; }
