@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { effectBudget, visualPreset, previewOptions } from '../../resources/theme/visual-effects.js';
+import { effectBudget, visualPreset, previewOptions, effectsAllowed } from '../../resources/theme/visual-effects.js';
 
 test('extreme has more particles than subtle and remains bounded', () => {
     assert.ok(effectBudget('extreme', 100, false) > effectBudget('subtle', 100, false));
@@ -21,4 +21,17 @@ test('preview configuration is bounded and ignores invalid presets and values', 
     });
     assert.equal(previewOptions({ decorations: 'no', wind: 'no' }).decorations, false);
     assert.equal(previewOptions({ decorations: 'no', wind: 'no' }).wind, false);
+});
+
+test('explicit account preferences take precedence over a guest preference', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => 'off' } });
+    try {
+        assert.equal(effectsAllowed(), false);
+        assert.equal(effectsAllowed(true), true);
+        assert.equal(effectsAllowed(false), false);
+    } finally {
+        if (original) Object.defineProperty(globalThis, 'localStorage', original);
+        else delete globalThis.localStorage;
+    }
 });
