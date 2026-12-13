@@ -431,3 +431,22 @@ Blade components delegate visual measurements to ThemeSurfaces. Server-generated
 ### Chart geometry in V3
 
 The selected component preset also controls the shared chart donut proportions, corner geometry, line and marker sizes, bar width and area opacity. Chart data and units remain independent of appearance. The chart renderer reads the same scoped `--v3-*` values emitted by Theme Engine, constrains numeric values and retains legacy defaults when no preset is selected. Plugins choose trusted presets; they cannot supply arbitrary ECharts options or CSS. This covers the shared ECharts option builders, not all server-rendered charts or complete page layouts.
+
+### Individual V3 component tokens
+
+Engine 3 themes may override the shipped component preset, or configure individual values without selecting a preset. Values are independently selected for light and dark modes and apply only to the selected surface. The shared registry at `resources/theme/component-tokens.json` lists the complete allowed values; the manifest schema mirrors it. Unknown keys and unlisted values are rejected. Explicit component values take precedence over a preset regardless of manifest key order. Existing explicit palette/action tokens retain their established precedence. No raw selectors, arbitrary CSS expressions or plugin code are accepted.
+
+Example (inside the dark token object):
+
+```json
+{
+  "component-preset": "compact",
+  "component-gap": "1rem",
+  "component-padding": "1.5rem",
+  "component-corner-radius": "12px",
+  "component-empty-icon": "36px",
+  "chart-line-width": "3"
+}
+```
+
+The component values cover spacing, corners, icon size/stroke, skeletons, row/control padding, headings, dialogs, shadows, status shapes and the shared chart geometry. This is a safe, composable initial contract, not unrestricted CSS or the complete page-layout migration. Invalid stored themes retain the existing recovery and fallback behavior.
