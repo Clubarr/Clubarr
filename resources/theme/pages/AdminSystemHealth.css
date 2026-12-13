@@ -1,0 +1,4 @@
+.health-disk-summary { margin-bottom: var(--v3-gap, .5rem); }
+.health-disk-details { margin-top: var(--v3-gap, .8rem); }
+.health-panel-details { border-top: 1px solid var(--cx-line); }
+.health-scheduler-hint { margin-top: var(--v3-gap, .6rem); }
