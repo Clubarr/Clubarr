@@ -3255,5 +3255,19 @@
     "Save draft": "Gem kladde",
     "Customize, save and preview a V3 draft without activating it.": "Tilpas, gem og forhåndsvis en V3-kladde uden at aktivere den.",
     "Palette and typography": "Farvepalet og typografi",
-    "Buttons and geometry": "Knapper og dimensioner"
+    "Buttons and geometry": "Knapper og dimensioner",
+    "Preview width": "Forhåndsvisningens bredde",
+    "Available width": "Tilgængelig bredde",
+    "Phone": "Telefon",
+    "Desktop": "Computer",
+    "Flat colour contrast": "Kontrast mellem ensfarvede flader",
+    "Normal text target: 4.5:1. These checks do not cover images, gradients, focus or the live page.": "Mål for normal tekst: 4,5:1. Kontrollen omfatter ikke billeder, farveovergange, fokus eller den faktiske side.",
+    "Page text": "Sidetekst",
+    "Card text": "Korttekst",
+    "Muted text": "Nedtonet tekst",
+    "Accent text": "Accenttekst",
+    "Primary button": "Primær knap",
+    "Secondary button": "Sekundær knap",
+    "Pass": "Bestået",
+    "Review": "Gennemgå"
 }
