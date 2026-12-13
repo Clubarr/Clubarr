@@ -1,0 +1,224 @@
+const presets = {
+    christmas: { kind: 'snow', colors: ['#f5fbff', '#d2eaff', '#a8d9ff', '#fff0c1'], ambient: ['#1b67af', '#edb342', '#008b65'] },
+    'new-year': { kind: 'burst', colors: ['#ffda67', '#ff489a', '#b978ff', '#35dfff', '#6affbb'], ambient: ['#5b28a5', '#e4a734', '#1d77bb'] },
+    halloween: { kind: 'bat', colors: ['#9b69e6', '#ff8a28', '#614088', '#ffd188'], ambient: ['#51248c', '#d96b18', '#331b54'] },
+    spring: { kind: 'petal', colors: ['#ffc4df', '#f082bd', '#fff0f8', '#b7e5a0'], ambient: ['#c667ac', '#8aca7c', '#ffc2e4'] },
+    easter: { kind: 'egg', colors: ['#f2a0d4', '#a2d9fb', '#ffe6a4', '#c4e7a5'], ambient: ['#e1a3d8', '#83b9e8', '#f9d775'] },
+    summer: { kind: 'spark', colors: ['#fff0a0', '#ffd062', '#fff9dc', '#a9eaff'], ambient: ['#ed9a2c', '#f8ce59', '#2aa7c7'] },
+    autumn: { kind: 'leaf', colors: ['#d86632', '#e4a02e', '#f2bf57', '#a64730'], ambient: ['#ce6320', '#dba231', '#994629'] },
+    valentine: { kind: 'heart', colors: ['#ff739e', '#ffbccf', '#df3d70', '#ffe0e8'], ambient: ['#c12a69', '#e782a5', '#ad4d9d'] },
+    invitation: { kind: 'burst', colors: ['#ffda67', '#ff489a', '#b978ff', '#35dfff', '#6affbb', '#ff853f'], ambient: ['#762dd2', '#e5b338', '#d92b88'] },
+};
+
+export function visualPreset(name) {
+    return Object.hasOwn(presets, name) ? presets[name] : null;
+}
+
+export function effectBudget(intensity, density = 85, compact = false) {
+    const cap = ({ subtle: 65, celebration: 155, extreme: 320 })[intensity] ?? 155;
+    const value = Number(density);
+    return Math.max(12, Math.round(cap * Math.min(100, Math.max(10, Number.isFinite(value) ? value : 85)) / 100 * (compact ? .55 : 1)));
+}
+
+const clamp = (value, fallback, min = 0) => {
+    const n = value === '' || value == null ? fallback : Number(value);
+    return Math.max(min, Math.min(100, Number.isFinite(n) ? n : fallback));
+};
+export function previewOptions(config = {}) {
+    return {
+        preset: visualPreset(config.preset) ? config.preset : 'christmas',
+        intensity: ['subtle', 'celebration', 'extreme'].includes(config.intensity) ? config.intensity : 'extreme',
+        density: clamp(config.density, 85, 10), speed: clamp(config.speed, 65, 10),
+        glow: clamp(config.glow, 90), depth: clamp(config.depth, 100),
+        decorations: ![false, 'no'].includes(config.decorations),
+        wind: ![false, 'no'].includes(config.wind),
+    };
+}
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const choose = a => a[Math.floor(Math.random() * a.length)];
+
+export function mountVisualEffects(host, options = [], { celebration = false } = {}) {
+    const configs = options.filter(x => x && visualPreset(x.preset)).slice(0, 3).map(previewOptions);
+    if (!configs.length || typeof window === 'undefined') return () => {};
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const canvas = document.createElement('canvas');
+    canvas.className = 'clubarr-visual-effects';
+    canvas.setAttribute('aria-hidden', 'true');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return () => {};
+    host.append(canvas);
+    let w = 0, h = 0, frame = 0, last = 0, elapsed = 0, nextBurst = 0, stopped = false;
+    let particles = [];
+    let quality = 1, slowFrames = 0;
+    const resize = () => {
+        const bounds = host === document.body ? { width: window.innerWidth, height: window.innerHeight } : host.getBoundingClientRect();
+        w = Math.max(1, bounds.width); h = Math.max(1, bounds.height);
+        const ratio = Math.min(window.devicePixelRatio || 1, 1.75);
+        canvas.width = Math.ceil(w * ratio); canvas.height = Math.ceil(h * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+    observer?.observe(host);
+    window.addEventListener('resize', resize);
+    resize();
+    const make = (config, burst = false, x = rand(0, w), y = rand(-h, 0)) => {
+        const preset = visualPreset(config.preset), z = 1 - rand(0, .8) * config.depth / 100, a = rand(0, Math.PI * 2), v = rand(45, 230);
+        const speed = Number(config.speed) || 65;
+        const scale = .4 + Math.max(10, Math.min(100, speed)) / 100;
+        return { config, kind: burst ? 'firework' : preset.kind === 'burst' ? 'confetti' : preset.kind,
+            x, y, z, size: rand(2, 9) * z + 1, angle: rand(0, Math.PI * 2), spin: rand(-2, 2),
+            vx: burst ? Math.cos(a) * v : rand(-12, 12) * scale, vy: burst ? Math.sin(a) * v : rand(18, 68) * z * scale,
+            color: choose(preset.colors), life: burst ? rand(.8, 2.2) : Infinity, max: burst ? 2.2 : Infinity };
+    };
+    function burst(config, x, y, count) {
+        for (let i = 0; i < count; i++) particles.push(make(config, true, x, y));
+    }
+    function ambient(config) {
+        const preset = visualPreset(config.preset), strong = config.intensity === 'extreme';
+        const opacity = (celebration ? .20 : strong ? .085 : .035) * config.glow / 100;
+        for (let i = 0; i < preset.ambient.length; i++) {
+            const x = w * (.15 + i * .35) + Math.sin(elapsed * .45 + i) * w * .08;
+            const y = h * (.10 + .14 * (i % 2));
+            const r = Math.max(w, h) * .55;
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, preset.ambient[i]); g.addColorStop(1, 'transparent');
+            ctx.globalAlpha = opacity; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        }
+        ctx.globalAlpha = 1;
+        if (config.decorations && config.preset === 'christmas' && config.intensity !== 'subtle') {
+            ctx.lineWidth = 1; ctx.strokeStyle = '#778b79'; ctx.beginPath();
+            ctx.moveTo(0, 7); ctx.quadraticCurveTo(w / 2, 42, w, 7); ctx.stroke();
+            const count = Math.max(8, Math.floor(w / 32));
+            for (let i = 0; i < count; i++) {
+                const f = i / (count - 1), x = f * w, y = 7 + 70 * f * (1 - f);
+                const color = ['#ffcc64', '#ff526e', '#70efbb', '#7edcff'][i % 4];
+                ctx.globalAlpha = .65 + Math.sin(elapsed * 1.2 + i * 1.7) * .18;
+                ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.fillStyle = color;
+                ctx.beginPath(); ctx.ellipse(x, y + 5, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+        }
+    }
+    function draw(p) {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
+        ctx.fillStyle = p.color; ctx.strokeStyle = p.color;
+        const s = p.size;
+        ctx.globalAlpha = Math.min(.95, p.z + .25) * (Number.isFinite(p.life) ? Math.min(1, p.life / .35) : 1);
+        if (p.kind === 'firework') {
+            ctx.rotate(Math.atan2(p.vy, p.vx) - p.angle);
+            ctx.shadowBlur = 7; ctx.shadowColor = p.color;
+            ctx.fillRect(-s * 2.2, -s * .16, s * 2.5, Math.max(1, s * .32));
+        } else if (p.kind === 'snow') {
+            if (s > 6 && p.z > .7) {
+                ctx.lineWidth = .8;
+                for (let i = 0; i < 6; i++) {
+                    ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -s);
+                    ctx.moveTo(0, -s * .65); ctx.lineTo(s * .32, -s * .9);
+                    ctx.moveTo(0, -s * .65); ctx.lineTo(-s * .32, -s * .9); ctx.stroke();
+                }
+            } else {
+                ctx.beginPath(); ctx.arc(0, 0, s * .42, 0, Math.PI * 2); ctx.fill();
+            }
+        } else if (p.kind === 'bat') {
+            ctx.scale(s / 6, s / 6);
+            const flap = Math.sin(elapsed * 8 + p.z * 20) * 3;
+            ctx.beginPath(); ctx.moveTo(0, 2); ctx.quadraticCurveTo(-3, -5 - flap, -10, -3);
+            ctx.quadraticCurveTo(-8, 2, -5, 1); ctx.quadraticCurveTo(-3, 4, 0, 2);
+            ctx.quadraticCurveTo(3, 4, 5, 1); ctx.quadraticCurveTo(8, 2, 10, -3);
+            ctx.quadraticCurveTo(3, -5 - flap, 0, 2); ctx.fill();
+        } else if (p.kind === 'heart') {
+            ctx.beginPath(); ctx.moveTo(0, s); ctx.bezierCurveTo(-2*s, -s*.4, -s, -2*s, 0, -s*.5);
+            ctx.bezierCurveTo(s, -2*s, 2*s, -s*.4, 0, s); ctx.fill();
+        } else if (p.kind === 'leaf' || p.kind === 'petal' || p.kind === 'egg') {
+            ctx.beginPath(); ctx.ellipse(0, 0, s * .62, s * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+            if (p.kind === 'leaf') { ctx.strokeStyle = '#713a20'; ctx.lineWidth = .65; ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(0,s); ctx.stroke(); }
+            if (p.kind === 'egg') { ctx.strokeStyle = '#fff8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-s*.5,0); ctx.lineTo(s*.5,0); ctx.stroke(); }
+        } else if (p.kind === 'spark') {
+            ctx.shadowBlur = 9; ctx.shadowColor = p.color; ctx.beginPath(); ctx.arc(0,0,s*.4,0,Math.PI*2); ctx.fill();
+        } else {
+            ctx.fillRect(-s / 2, -s / 4, s, s / 2);
+        }
+        ctx.restore();
+    }
+    function tick(now) {
+        frame = 0;
+        if (stopped || motion.matches || document.hidden) return;
+        if (!celebration && document.querySelector('dialog.clubarr-celebration[open]')) {
+            ctx.clearRect(0,0,w,h); last = 0; frame = requestAnimationFrame(tick); return;
+        }
+        const raw = last ? (now - last) / 1000 : .016;
+        last = now;
+        if (raw > .045) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1);
+        if (slowFrames > 25) { quality = Math.max(.45, quality * .8); slowFrames = 0; }
+        const dt = Math.min(.04, raw); elapsed += dt;
+        ctx.clearRect(0,0,w,h);
+        for (const config of configs) ambient(config);
+        const budget = Math.floor(Math.max(...configs.map(c => effectBudget(c.intensity,c.density,w < 650))) * quality);
+        particles = particles.filter(p => p.life > 0 && p.y < h + 40 && p.x > -80 && p.x < w + 80);
+        if (particles.length > budget) particles.length = budget;
+        const activeBursts = configs.filter(c => visualPreset(c.preset).kind === 'burst');
+        if (activeBursts.length && elapsed >= nextBurst && (!celebration || elapsed < 12)) {
+            const count = Math.max(1, Math.floor(budget * .30 / activeBursts.length));
+            const reserve = count * activeBursts.length;
+            particles = particles.slice(0, Math.max(0, budget - reserve));
+            for (const c of activeBursts) burst(c, w * rand(.15,.85), h * rand(.12,.45), count);
+            nextBurst = elapsed + (celebration ? .95 : 3.2);
+        }
+        for (let i = particles.length; i < budget; i++) {
+            const c = configs[i % configs.length];
+            particles.push(make(c, false, rand(0,w), elapsed < .1 ? rand(0,h) : rand(-60,-8)));
+        }
+        for (const p of particles) {
+            const wind = p.config.wind ? Math.sin(elapsed * .85 + p.z * 4) * 22 : 0;
+            p.x += (p.vx + (p.kind === 'firework' ? 0 : wind)) * dt;
+            p.y += p.vy * dt; p.angle += p.spin * dt; p.life -= dt;
+            if (p.kind === 'firework') { p.vy += 70 * dt; p.vx *= .994; }
+            draw(p);
+        }
+        frame = requestAnimationFrame(tick);
+    }
+    function sync() {
+        if (frame) cancelAnimationFrame(frame);
+        frame = 0; last = 0;
+        ctx.clearRect(0,0,w,h);
+        if (!stopped && !motion.matches && !document.hidden) frame = requestAnimationFrame(tick);
+    }
+    document.addEventListener('visibilitychange', sync);
+    motion.addEventListener('change', sync);
+    sync();
+    return () => {
+        stopped = true;
+        if (frame) cancelAnimationFrame(frame);
+        observer?.disconnect(); window.removeEventListener('resize', resize);
+        document.removeEventListener('visibilitychange', sync); motion.removeEventListener('change', sync);
+        canvas.remove(); particles = [];
+    };
+}
+
+let portalStop = () => {};
+let previous = '';
+let currentEffects = [];
+let accountPreference;
+let browserPreference = true;
+const preferenceKey = 'clubarr-visual-effects';
+export function effectsAllowed(account) {
+    if (typeof account === 'boolean') return account;
+    try { return (localStorage.getItem(preferenceKey) ?? (browserPreference ? 'on' : 'off')) !== 'off'; }
+    catch { return browserPreference; }
+}
+export function setBrowserEffects(enabled) {
+    browserPreference = enabled;
+    try { localStorage.setItem(preferenceKey, enabled ? 'on' : 'off'); } catch { /* private browsing */ }
+    setPortalEffects(currentEffects, accountPreference);
+    window.dispatchEvent(new Event('clubarr:visual-effects'));
+}
+export function setPortalEffects(effects, account) {
+    currentEffects = Array.isArray(effects) ? effects : [];
+    accountPreference = account;
+    const data = effectsAllowed(account) ? currentEffects : [];
+    const key = JSON.stringify(data);
+    if (key === previous) return;
+    previous = key; portalStop();
+    portalStop = mountVisualEffects(document.body, data);
+}

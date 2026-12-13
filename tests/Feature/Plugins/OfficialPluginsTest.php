@@ -12,11 +12,13 @@ use App\Models\PlaySession;
 use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\Manifest;
+use App\Plugins\PluginBoot;
 use App\Plugins\PluginManager;
 use App\Plugins\Plugins;
 use App\Services\Audit;
 use App\Services\SiteSettings;
 use App\Services\Theme;
+use App\Services\VisualEffects;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -62,6 +64,25 @@ class OfficialPluginsTest extends TestCase
             $plugin = $this->on($manifest->id());
             $this->assertSame(['enabled', true], [$plugin->state, $plugin->verified], $manifest->id().' (shipped plugins count as verified)');
         }
+    }
+
+    public function test_seasons_is_an_optional_visual_extension_and_recovery_disables_it(): void
+    {
+        $this->assertSame([], VisualEffects::forSurface('public'));
+        $plugin = $this->on('clubarr/seasons');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'intensity' => 'extreme']);
+        app(PluginBoot::class)->forget($plugin->id);
+        Plugins::forget();
+
+        $effects = VisualEffects::forSurface('public');
+        $this->assertSame('christmas', $effects[0]['preset']);
+        $this->assertSame('extreme', $effects[0]['intensity']);
+        $this->assertSame([], VisualEffects::forSurface('admin'));
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame([], VisualEffects::forSurface('public'));
+        config(['plugins.safe_mode' => false]);
+        app(PluginManager::class)->disable($plugin);
+        $this->assertSame([], VisualEffects::forSurface('public'));
     }
 
     public function test_cinema_is_an_optional_member_theme_that_preserves_the_admin_theme(): void

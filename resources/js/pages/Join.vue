@@ -7,9 +7,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import MxJoinProgress from '../components/member/MxJoinProgress.vue';
 import PublicShell from '../components/PublicShell.vue';
+import InvitationCelebration from '../components/InvitationCelebration.vue';
 import { t, tc } from '../support/i18n.js';
 
-const props = defineProps({ invitation: Object, posters: Array, problem: String, waitlistUrl: String, renewUrl: String, codeUrl: String, loginUrl: String });
+const props = defineProps({ celebration: Object, invitation: Object, posters: Array, problem: String, waitlistUrl: String, renewUrl: String, codeUrl: String, loginUrl: String });
 const page = usePage();
 const cover = ref(props.invitation && !props.invitation.confirmOwn && (props.invitation.plex?.pending || props.invitation.plex?.name) ? props.invitation.guides.length + 1 : 0);
 const stageHeading = ref(null);
@@ -112,6 +113,7 @@ onUnmounted(stopPlex);
 
 <template>
     <PublicShell :title="invitation ? t('You’re invited!') : t('Join with an invitation')" wide>
+        <InvitationCelebration v-if="invitation && celebration && !invitation.confirmOwn && cover === 0" :celebration="celebration" />
         <template v-if="!invitation">
             <div aria-live="polite">
                 <MxNotice v-if="problem" tone="warn">{{ problem }}</MxNotice>

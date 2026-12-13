@@ -16,6 +16,9 @@ final class Extensions
 {
     private ?PluginContext $current = null;
 
+    /** @var array<string, array{plugin: string, resolve: Closure}> */
+    private array $visualEffects = [];
+
     /** @var array<string, array{plugin: string, title: string, permission: ?string, content: Closure}> */
     private array $pages = [];
 
@@ -430,12 +433,29 @@ final class Extensions
         return $this->apiRoutes;
     }
 
+    /** Register a data-only visual effect resolver for public, member or admin surfaces. */
+    public function visualEffect(string $key, Closure $resolve): void
+    {
+        $this->need('visual.effects');
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key) || isset($this->visualEffects[$this->key($key)])) {
+            throw new RuntimeException('Invalid or duplicate visual effect.');
+        }
+        $this->visualEffects[$this->key($key)] = ['plugin' => $this->plugin(), 'resolve' => $resolve];
+    }
+
+    /** @return array<string, array{plugin: string, resolve: Closure}> */
+    public function visualEffects(): array
+    {
+        return $this->visualEffects;
+    }
+
     /** Takes away everything one plugin added (it failed, or was turned off). */
     public function forgetPlugin(string $plugin): void
     {
         unset($this->lifecycleGuards[$plugin]);
         $keep = fn (array $item) => $item['plugin'] !== $plugin;
         $this->pages = array_filter($this->pages, $keep);
+        $this->visualEffects = array_filter($this->visualEffects, $keep);
         $this->webhooks = array_filter($this->webhooks, $keep);
         $this->webhookHandlers = array_filter($this->webhookHandlers, $keep);
         $this->effectHandlers = array_filter($this->effectHandlers, $keep);

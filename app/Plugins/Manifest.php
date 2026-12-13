@@ -32,6 +32,7 @@ final class Manifest
         'assets' => 'Serve signed raster images from the plugin',
         'page.actions' => 'Run authenticated plugin page actions',
         'webhooks' => 'Receive verified external webhook events',
+        'visual.effects' => 'Register portal visual effects',
     ];
 
     /** Design tokens a theme may set, and what each value must look like. */
@@ -114,7 +115,7 @@ final class Manifest
         if (array_diff($permissions, array_keys(self::PERMISSIONS)) !== []) {
             $errors[] = __('Unknown permissions: :list.', ['list' => implode(', ', array_diff($permissions, array_keys(self::PERMISSIONS)))]);
         }
-        if (array_intersect(['lifecycle', 'pages', 'assets', 'page.actions', 'webhooks'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
+        if (array_intersect(['lifecycle', 'pages', 'assets', 'page.actions', 'webhooks', 'visual.effects'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
             $errors[] = __('Lifecycle protection, pages and assets require an SDK 2 extension.');
         }
         if (in_array('webhooks', $permissions, true) && ! in_array('lifecycle', $permissions, true)) {

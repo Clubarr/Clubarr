@@ -1,0 +1,15 @@
+.clubarr-visual-effects {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 60;
+    pointer-events: none;
+}
+.clubarr-celebration .clubarr-visual-effects {
+    position: absolute;
+    z-index: 2;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+    .clubarr-visual-effects { display: none; }
+}

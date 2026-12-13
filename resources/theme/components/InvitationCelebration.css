@@ -1,0 +1,54 @@
+.clubarr-celebration {
+    position: fixed; inset: 0; margin: 0; width: 100%; max-width: none; height: 100%; max-height: none;
+    border: 0; padding: 1.25rem; overflow: auto; isolation: isolate;
+    color: #fff7ed; background: #10091d; font-family: inherit;
+    --celebration-gold: var(--mx-accent, #ffc76b);
+}
+.clubarr-celebration[open] { display: grid; place-items: center; }
+.clubarr-celebration::backdrop { background: #090610; }
+.celebration-aurora, .celebration-rays { position: fixed; inset: -70%; pointer-events: none; z-index: -1; }
+.celebration-aurora { background: conic-gradient(from 25deg, #f7258550, #6d28d970, #00b8ff65, #ffd35f50, #f7258550); filter: blur(80px); animation: celebration-spin 22s linear infinite; }
+.celebration-rays { background: repeating-conic-gradient(transparent 0deg 12deg, #ffe29826 13deg 22deg, transparent 23deg 30deg); animation: celebration-spin 50s linear infinite; }
+.celebration-card {
+    position: relative; z-index: 3; box-sizing: border-box; width: min(100%, 30rem);
+    padding: clamp(1.25rem, 5vw, 2.5rem); border: 1px solid var(--celebration-gold);
+    border-radius: 1.75rem; text-align: center;
+    background: linear-gradient(145deg, #2d1847f5, #180e27fa 55%, #3b2519f5);
+    box-shadow: 0 0 50px #ffc34b60, 0 0 100px #a33eff50;
+    animation: celebration-reveal .85s cubic-bezier(.15,.8,.25,1.1) both, celebration-glow 4s ease-in-out infinite;
+}
+.celebration-skip { display: block; margin: 0 0 .75rem auto; color: #fff7ed; background: #291c3c; }
+.celebration-emblem {
+    display: grid; place-items: center; margin: 0 auto 1.5rem; width: 5.5rem; height: 5.5rem;
+    border-radius: 50%; background: linear-gradient(145deg,#fff1ad,#ffb323); color: #583001;
+    font-size: 3rem; box-shadow: 0 0 35px #ffbd3977; animation: celebration-float 3s ease-in-out infinite;
+}
+.celebration-emblem img { width: 75%; height: 75%; object-fit: contain; }
+.celebration-eyebrow { font-size: .75rem; letter-spacing: .16em; text-transform: uppercase; color: #ffe1a0; font-weight: 800; }
+.celebration-card h2 {
+    margin: .6rem 0; font-size: clamp(2.2rem, 8vw, 3.6rem); font-weight: 950; line-height: 1.04;
+    text-transform: uppercase; overflow-wrap: anywhere;
+    color: #ffdf87; background: linear-gradient(100deg,#ffbd35,#fff6c1,#f9a7ff,#ffbd35);
+    background-size: 250% 100%; background-clip: text; -webkit-text-fill-color: transparent;
+    animation: celebration-shimmer 5s linear infinite;
+}
+.celebration-welcome { font-size: clamp(1.25rem, 4vw, 1.6rem); font-weight: 750; color: #fff7ed; overflow-wrap: anywhere; }
+.celebration-description { color: #e9ddeb; line-height: 1.6; overflow-wrap: anywhere; }
+.celebration-unlocked { color: #a6f7ce; background: #214f39; border: 1px solid #60efad55; border-radius: 999px; padding: .5rem 1rem; width: fit-content; margin: 1.25rem auto; font-size: .8rem; font-weight: 750; }
+.celebration-continue { width: 100%; min-height: 3rem; position: relative; overflow: hidden; color: #281407; background: linear-gradient(100deg,#ffb52e,#fff3a4,#ffc341); font-weight: 850; border: 0; box-shadow: 0 0 24px #ffbe4255; }
+.celebration-continue::after { content: ''; pointer-events: none; position: absolute; inset: -25% auto -25% -70%; width: 45%; background: linear-gradient(90deg,transparent,#ffffff9c,transparent); transform: skewX(-25deg); animation: celebration-sweep 4s infinite; }
+.celebration-card button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.clubarr-celebration[data-celebration-intensity="subtle"] .celebration-rays { display: none; }
+.clubarr-celebration[data-celebration-intensity="subtle"] .celebration-aurora { opacity: .4; }
+@keyframes celebration-spin { to { transform: rotate(360deg); } }
+@keyframes celebration-reveal { from { opacity: 0; transform: scale(.85) translateY(20px); } to { opacity: 1; transform: none; } }
+@keyframes celebration-shimmer { to { background-position: 250% 0; } }
+@keyframes celebration-float { 50% { transform: translateY(-7px); } }
+@keyframes celebration-glow { 50% { box-shadow: 0 0 65px #ffc34b80, 0 0 100px #a33eff70; } }
+@keyframes celebration-sweep { 0%, 20% { left: -70%; } 75%, 100% { left: 130%; } }
+.clubarr-celebration[data-celebration-motion="off"] *, .clubarr-celebration[data-celebration-motion="off"] *::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+    .clubarr-celebration *, .clubarr-celebration *::after { animation: none !important; }
+    .celebration-aurora, .celebration-rays { display: none; }
+    .celebration-card h2 { background: none; -webkit-text-fill-color: currentColor; }
+}

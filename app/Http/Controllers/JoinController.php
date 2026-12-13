@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Applications;
 use App\Services\Audit;
 use App\Services\ExistingUsers;
+use App\Services\InvitationCelebration;
 use App\Services\InvitationProblem;
 use App\Services\InvitationProgress;
 use App\Services\NewOnServers;
@@ -59,6 +60,8 @@ final class JoinController
 
         return Inertia::render('Join', [
             'invitation' => $details,
+            'celebration' => $details !== null && ! $details['confirmOwn']
+                ? InvitationCelebration::for($invitation) : null,
             'posters' => $details !== null ? Inertia::defer(fn () => $this->posters($invitation)) : [],
             'problem' => $problem,
             'waitlistUrl' => $waitlist ? route('filament.app.waitlist') : null,

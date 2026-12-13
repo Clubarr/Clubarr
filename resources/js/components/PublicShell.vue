@@ -2,12 +2,24 @@
 import { brandMark } from '../../theme/geometry.js';
 import { Head, usePage } from '@inertiajs/vue3';
 import { Clapperboard, Moon, Sun } from '../../theme/icons.js';
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { effectsAllowed, setBrowserEffects } from '../../theme/visual-effects.js';
 import { t } from '../support/i18n.js';
 import { useAccountTheme } from '../support/accountTheme.js';
 
 defineProps({ title: String, wide: Boolean, showcase: Boolean });
 const page = usePage();
+const guestEffects = ref(true);
+function syncGuestEffects() { guestEffects.value = effectsAllowed(); }
+onMounted(() => {
+    syncGuestEffects();
+    window.addEventListener('clubarr:visual-effects', syncGuestEffects);
+});
+onUnmounted(() => window.removeEventListener('clubarr:visual-effects', syncGuestEffects));
+function toggleGuestEffects() {
+    guestEffects.value = !effectsAllowed();
+    setBrowserEffects(guestEffects.value);
+}
 const brand = computed(() => page.props.branding ?? { name: 'Clubarr', logo: null });
 
 const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAccountTheme('member', page);
@@ -25,6 +37,7 @@ const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAcco
                     <span class="portal-brand-name">{{ brand.name }}</span>
                 </a>
                 <div class="portal-actions">
+                    <button v-if="!page.props.themePreferences?.saveUrl && (page.props.visualEffects?.length || page.props.celebration)" type="button" class="mx-btn mx-btn-small" :aria-pressed="guestEffects" @click="toggleGuestEffects">{{ t('Visual effects') }}</button>
                     <button type="button" class="mx-icon-btn portal-theme-toggle" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
                         <Moon v-if="theme !== 'dark'" data-icon-role="navigation" aria-hidden="true" /><Sun v-else data-icon-role="navigation" aria-hidden="true" />
                     </button>

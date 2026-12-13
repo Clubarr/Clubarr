@@ -22,6 +22,7 @@ const props = defineProps({
     watchStats: Object, requestAccess: Object, notifications: Object, sso: Object,
 });
 const page = usePage();
+const effects = useForm({ visual_effects: page.props.themePreferences?.visualEffects !== false });
 
 const TABS = ['overview', 'profile', 'security', 'settings', 'membership'];
 const tabs = computed(() => [
@@ -195,6 +196,14 @@ const notice = computed(() => props.notice || page.flash?.notice);
                         <option v-for="(name, code) in page.props.locales" :key="code" :value="code" :lang="code">{{ name }}</option>
                     </select>
                 </label>
+            </section>
+            <section class="mx-card acc-card" aria-labelledby="acc-visual-effects">
+                <h2 id="acc-visual-effects">{{ t('Visual effects') }}</h2>
+                <p class="mx-muted">{{ t('Choose whether to see seasonal decorations and invitation celebrations on your account.') }}</p>
+                <form v-if="page.props.themePreferences?.saveUrl" class="acc-toggles" @submit.prevent="effects.post(page.props.themePreferences.saveUrl, { preserveScroll: true, onSuccess: () => effects.defaults() })">
+                    <MxToggle v-model="effects.visual_effects" :label="t('Show visual effects')" />
+                    <div><button class="mx-btn mx-btn-small" :disabled="effects.processing || !effects.isDirty">{{ t('Save') }}</button></div>
+                </form>
             </section>
             <MemberInbox :notifications="notifications" />
             <section class="mx-card" aria-labelledby="acc-notify">

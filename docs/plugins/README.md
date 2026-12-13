@@ -109,6 +109,18 @@ as text, not markup. This slice does not support form submissions, custom
 JavaScript assets, arbitrary routes or inbound webhooks. Trusted PHP remains
 unsandboxed.
 
+### Visual effects (SDK 2)
+
+An extension declaring `visual.effects` can register a namespaced visual layer, resolved per public, member or admin surface. The shared Theme Engine renderer currently supports the Christmas, New Year, Halloween, Spring, Easter, Summer, Autumn and Valentine presets, with three intensities and bounded particle density and speed. Return null to suppress a layer. No raw scripts, markup or secrets are sent to the browser.
+
+```php
+$x->visualEffect('festive', fn (string $surface) => $surface === 'public' ? [
+    'preset' => 'christmas', 'intensity' => 'extreme', 'density' => 85, 'speed' => 65,
+] : null);
+```
+
+The optional bundled Seasons extension is a consumer of this contract. Its configuration is independent of the selected theme. The renderer pauses in hidden tabs and reduced-motion mode, caps combined particle work, and stops when the plugin is disabled on the next navigation/reload. Invitation celebrations take priority over ambient layers. This is the first visual extension contract, not arbitrary plugin-authored JavaScript or a general component runtime. Custom effect primitives, calendar overrides and live administrative preview remain follow-up work.
+
 ## Writing a plugin
 
 A plugin is a folder `vendor/name/` with `plugin.json` at its root; zip the
