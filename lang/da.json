@@ -3285,5 +3285,7 @@
     "Choose a theme": "Vælg et tema",
     "Replace current draft with theme": "Erstat aktuelt udkast med tema",
     "Theme draft or plugin manifest JSON": "Temaudkast eller plugin-manifest (JSON)",
-    "Import V3 plugin manifest": "Importér V3-plugin-manifest"
+    "Import V3 plugin manifest": "Importér V3-plugin-manifest",
+    "Dialog preview": "Dialogvisning",
+    "No entries": "Ingen poster"
 }
