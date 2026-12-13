@@ -36,7 +36,7 @@ function inspectScript(source, line, report, file, expression = false) {
                 for (const spec of node.specifiers) {
                     if (spec.type !== 'ImportSpecifier' || spec.imported.name !== spec.local.name) continue;
                     const name = spec.local.name;
-                    const module = ['fieldRows', 'newsletterRows', 'sitePageRows', 'maintenanceRows', 'memberNoteRows'].includes(name) ? 'geometry.js' : 'measurements.js';
+                    const module = ['clubPosterWidth', 'fieldRows', 'newsletterRows', 'sitePageRows', 'maintenanceRows', 'memberNoteRows'].includes(name) ? 'geometry.js' : 'measurements.js';
                     if (path === resolve('resources/theme', module)) imports.add(name);
                 }
             }
@@ -160,6 +160,7 @@ function inspectVue(file, source, report) {
                 if (component === 'admin/ThemePreview.vue' && value === 'styles' && script.includes('const styles = computed(() => previewStyle(')) continue;
                 if (measured.get(component)?.includes(value) && helpers.has(value.split('(')[0])) continue;
             }
+            if (binding && file === 'resources/js/pages/MemberClub.vue' && node.tag === 'MxPoster' && key === 'width' && value === 'clubPosterWidth' && helpers.has(value)) continue;
             if (binding && geometry(component, key, value) && file.startsWith('resources/js/components/')) continue;
             flag('presentation attribute');
         }
