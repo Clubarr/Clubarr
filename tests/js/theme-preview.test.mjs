@@ -84,3 +84,17 @@ test('Studio exposes preview width and contrast diagnostics without applying the
     assert.match(html, /Flat colour contrast/);
     assert.doesNotMatch(html, />Apply theme</);
 });
+
+test('Studio effects preview resolves navigation and wide layout but admin remains unaffected', () => {
+    const theme = { engine: 3, effects: { glow: 'strong', motion: 'atmospheric', navigation: 'pill', layout: 'wide' } };
+    const options = previewOptions();
+    const member = previewStyle(theme, 'dark', options, 'member');
+    assert.equal(member['--tp-nav-radius'], '999px');
+    assert.equal(member['--tp-layout-max'], '90rem');
+    assert.equal(member['--tp-motion'], 'tp-reveal');
+    const admin = previewStyle(theme, 'dark', options, 'admin');
+    assert.equal(admin['--tp-nav-radius'], '0px');
+    assert.equal(admin['--tp-layout-max'], '72rem');
+    assert.equal(admin['--tp-motion'], 'none');
+    assert.equal(previewStyle(theme, 'dark', options, 'member', null, false)['--tp-motion'], 'none');
+});
