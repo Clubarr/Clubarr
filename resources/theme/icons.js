@@ -29,7 +29,7 @@ export {
     Activity, AlertTriangle, ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight,
     BarChart3, Bell, BellRing, BookOpen, CalendarDays, ChartColumn, ChartLine, Check,
     CheckCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleAlert,
-    CircleCheck, CircleHelp, CirclePlay, Clapperboard, ClipboardList, Clock, Clock3, Compass,
+    CircleCheck, CircleHelp, CirclePlay, CircleX, Clapperboard, ClipboardList, Clock, Clock3, Compass,
     Copy, CornerDownLeft, Database, DatabaseBackup, Download, Eye, FileChartColumn, FileText, Film,
     FlaskConical, Gauge, Gift, Github, Globe, HeartPulse, House, Image,
     Inbox, Info, KeyRound, Languages, LayoutDashboard, LayoutGrid, Link2, List,
