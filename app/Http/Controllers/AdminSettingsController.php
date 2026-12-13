@@ -203,7 +203,7 @@ final class AdminSettingsController
             'invites' => [
                 $group('Invitation page', [
                     $toggle('invite_celebration', 'Celebrate valid invitations'),
-                    $select('invite_celebration_intensity', 'Celebration intensity', ['subtle' => __('Subtle'), 'celebration' => __('Celebration'), 'extreme' => __('Extreme')], ['required', Rule::in(['subtle', 'celebration', 'extreme'])]),
+                    $select('invite_celebration_intensity', 'Celebration intensity', ['subtle' => __('Subtle'), 'celebration' => __('Celebration'), 'extreme' => __('Extreme')], ['sometimes', 'required', Rule::in(['subtle', 'celebration', 'extreme'])]),
                     $text('invite_celebration_text', 'Celebration message', 500, 'textarea'),
                     $text('invite_welcome', 'Welcome text', 3000, 'textarea', 'Shown on the first step of every invitation.'),
                     $toggle('link_existing', 'Allow members to link an existing Jellyfin or Emby account'),
