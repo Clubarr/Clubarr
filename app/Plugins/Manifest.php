@@ -265,7 +265,7 @@ final class Manifest
 
     private static function pixelRange(string $value, int $min, int $max): bool
     {
-        return preg_match('/^\d{2}px$/D', $value) === 1 && (int) $value >= $min && (int) $value <= $max;
+        return preg_match('/^[1-9]\d?px$/D', $value) === 1 && (int) $value >= $min && (int) $value <= $max;
     }
 
     /** @param array<mixed> $fields @return list<string> */
