@@ -36,7 +36,7 @@ function inspectScript(source, line, report, file, expression = false) {
                 for (const spec of node.specifiers) {
                     if (spec.type !== 'ImportSpecifier' || spec.imported.name !== spec.local.name) continue;
                     const name = spec.local.name;
-                    const module = ['jobsChartHeight', 'policyMemberRows', 'registrationAnswerRows', 'registrationMessageRows', 'livePosterSize', 'stylesheetRows', 'invitationShortRows', 'ticketReplyRows', 'serverHealthChartHeight', 'announcementRows', 'adminNoteRows', 'wishPosterWidth', 'wishChoiceWidth', 'wishSelectedWidth', 'clubPosterWidth', 'fieldRows', 'newsletterRows', 'sitePageRows', 'maintenanceRows', 'memberNoteRows', 'wishNoteRows', 'memberStatsHeatmapHeight'].includes(name) ? 'geometry.js' : 'measurements.js';
+                    const module = name === 'swatchColor' ? 'swatch.js' : ['jobsChartHeight', 'policyMemberRows', 'registrationAnswerRows', 'registrationMessageRows', 'livePosterSize', 'stylesheetRows', 'invitationShortRows', 'ticketReplyRows', 'serverHealthChartHeight', 'announcementRows', 'adminNoteRows', 'wishPosterWidth', 'wishChoiceWidth', 'wishSelectedWidth', 'clubPosterWidth', 'fieldRows', 'newsletterRows', 'sitePageRows', 'maintenanceRows', 'memberNoteRows', 'wishNoteRows', 'memberStatsHeatmapHeight'].includes(name) ? 'geometry.js' : 'measurements.js';
                     if (path === resolve('resources/theme', module)) imports.add(name);
                 }
             }
@@ -74,6 +74,8 @@ function inspectScript(source, line, report, file, expression = false) {
 // Expressions are deliberately small and closed. The helpers own units, clamping
 // and property names. Arbitrary objects, style spreads and dynamic keys fail.
 const measured = new Map([
+    ['admin/ThemeColorSwatch.vue', ['swatchColor(value)']],
+    ['../pages/MemberStart.vue', ['meter(o.percent)']],
     ['../pages/AdminManagement.vue', ['column(week.total / peak * 100)', 'column(week.joined / peak * 100)']],
     ['../pages/AdminStatistics.vue', ['column(value / chart.max * 100)']],
     ['../pages/MemberStats.vue', ['memberStatColumn(bar.hours, max)', 'memberStatMeter(item.hours, topHours)']],
@@ -106,7 +108,7 @@ function geometry(component, key, value) {
 }
 
 // Migrated pages are explicitly registered and may reference only their matching scoped engine CSS.
-const migratedPages = new Set(['AdminAlertSettings.vue', 'AdminDiscordSettings.vue', 'AdminMailLog.vue', 'AdminApiKeys.vue', 'AdminHome.vue', 'MemberHome.vue', 'AdminNewsletters.vue', 'AdminRequestDetail.vue', 'AdminRequestQueue.vue', 'AdminSitePages.vue', 'AdminSitePictures.vue', 'ClaimAccount.vue', 'PasswordReset.vue', 'PluginPage.vue', 'UnmanagedUsers.vue', 'AdminAlertCenter.vue', 'AdminMailSettings.vue', 'AdminNewsletter.vue', 'AdminSitePage.vue', 'AdminMaintenance.vue', 'MemberAccess.vue', 'MemberProfile.vue', 'MemberDevices.vue', 'MemberInvitations.vue', 'MemberSecurity.vue', 'MemberClub.vue', 'MemberStats.vue', 'MemberLibrary.vue', 'MemberWishes.vue', 'AdminMemberAnalytics.vue', 'AdminRequestAnalytics.vue', 'AdminAnnouncements.vue', 'AdminCommunity.vue', 'AdminDecisions.vue', 'AdminAnalytics.vue', 'AdminAutomationAnalytics.vue', 'AdminChecks.vue', 'AdminAdmissions.vue', 'AdminAudit.vue', 'AdminInvitation.vue', 'AdminLanguages.vue', 'AdminLiveActivity.vue', 'AdminMemberActivity.vue', 'AdminSecurityHistory.vue', 'AdminSecuritySettings.vue', 'AdminServerHealth.vue', 'AdminSystemHealth.vue', 'AdminTicket.vue', 'AdminTickets.vue', 'Directory.vue', 'GuestConversation.vue', 'MediaServerDashboard.vue', 'ServerLibraries.vue', 'SignIn.vue', 'AdminStatistics.vue', 'IntegrationSettings.vue', 'AdminAccessAutomation.vue', 'AdminReports.vue', 'AdminSecurity.vue', 'AdminSecurityMember.vue', 'AdminWebsiteLook.vue', 'AdminPlugin.vue', 'MediaServerSettings.vue', 'ServerUsers.vue', 'MediaServers.vue', 'AdminAutomation.vue', 'AdminBackups.vue', 'AdminJobs.vue', 'AdminManagement.vue', 'AdminMarketplace.vue', 'AdminMember.vue', 'AdminPolicies.vue', 'AdminRoles.vue', 'AdminWebhooks.vue', 'AdminWorkflowRun.vue', 'Invitations.vue', 'PublicRegistration.vue']);
+const migratedPages = new Set(['AdminAlertSettings.vue', 'AdminDiscordSettings.vue', 'AdminMailLog.vue', 'AdminApiKeys.vue', 'AdminHome.vue', 'MemberHome.vue', 'AdminNewsletters.vue', 'AdminRequestDetail.vue', 'AdminRequestQueue.vue', 'AdminSitePages.vue', 'AdminSitePictures.vue', 'ClaimAccount.vue', 'PasswordReset.vue', 'PluginPage.vue', 'UnmanagedUsers.vue', 'AdminAlertCenter.vue', 'AdminMailSettings.vue', 'AdminNewsletter.vue', 'AdminSitePage.vue', 'AdminMaintenance.vue', 'MemberAccess.vue', 'MemberProfile.vue', 'MemberDevices.vue', 'MemberInvitations.vue', 'MemberSecurity.vue', 'MemberClub.vue', 'MemberStats.vue', 'MemberLibrary.vue', 'MemberWishes.vue', 'AdminMemberAnalytics.vue', 'AdminRequestAnalytics.vue', 'AdminAnnouncements.vue', 'AdminCommunity.vue', 'AdminDecisions.vue', 'AdminAnalytics.vue', 'AdminAutomationAnalytics.vue', 'AdminChecks.vue', 'AdminAdmissions.vue', 'AdminAudit.vue', 'AdminInvitation.vue', 'AdminLanguages.vue', 'AdminLiveActivity.vue', 'AdminMemberActivity.vue', 'AdminSecurityHistory.vue', 'AdminSecuritySettings.vue', 'AdminServerHealth.vue', 'AdminSystemHealth.vue', 'AdminTicket.vue', 'AdminTickets.vue', 'Directory.vue', 'GuestConversation.vue', 'MediaServerDashboard.vue', 'ServerLibraries.vue', 'SignIn.vue', 'AdminStatistics.vue', 'IntegrationSettings.vue', 'AdminAccessAutomation.vue', 'AdminReports.vue', 'AdminSecurity.vue', 'AdminSecurityMember.vue', 'AdminWebsiteLook.vue', 'AdminPlugin.vue', 'MediaServerSettings.vue', 'ServerUsers.vue', 'MediaServers.vue', 'AdminAutomation.vue', 'AdminBackups.vue', 'AdminJobs.vue', 'AdminManagement.vue', 'AdminMarketplace.vue', 'AdminMember.vue', 'AdminPolicies.vue', 'AdminRoles.vue', 'AdminWebhooks.vue', 'AdminWorkflowRun.vue', 'Invitations.vue', 'PublicRegistration.vue', 'AdminFrontPage.vue', 'AdminOnboarding.vue', 'AdminPlugins.vue', 'AdminWorkflowBuilder.vue', 'Join.vue', 'MemberHelp.vue', 'MemberStart.vue']);
 
 function inspectVue(file, source, report) {
     const { descriptor, errors } = parse(source, { filename: file });
@@ -119,7 +121,7 @@ function inspectVue(file, source, report) {
         const expected = isMigratedPage
             ? resolve('resources/theme/pages', page.replace(/\.vue$/, '.css'))
             : resolve('resources/theme/components', component.replace(/\.vue$/, '.css'));
-        const scoped = isMigratedPage || !unscoped.has(component);
+        const scoped = isMigratedPage ? page !== 'AdminWorkflowBuilder.vue' : !unscoped.has(component);
         if ((isMigratedPage && Object.keys(style.attrs).some(key => !['scoped', 'src'].includes(key)))
             || Boolean(style.scoped) !== scoped || !style.src || style.content.trim()
             || (!isComponent && !isMigratedPage) || resolve(dirname(file), style.src) !== expected) {
@@ -140,6 +142,11 @@ function inspectVue(file, source, report) {
     function visit(node) {
         if (node.type === 5) inspectExpression(node.content);
         if (node.tag === 'style' || node.tag === 'link') report('stylesheet element', node.loc.start.line, node.loc.source);
+        if (node.tag === 'GuideContent') {
+            const allowed = ['Join.vue', 'MemberHelp.vue', 'MemberStart.vue'].some(name => file === 'resources/js/pages/' + name);
+            const source = node.props?.find(attr => attr.name === 'bind' && attr.arg?.content === 'sanitized-html');
+            if (!allowed || source?.exp?.content !== 'guide.html') report('unreviewed guide markup source', node.loc.start.line, node.loc.source);
+        }
         for (const attr of node.props ?? []) {
             const flag = reason => report(reason, attr.loc.start.line, attr.loc.source);
             const binding = attr.name === 'bind';
@@ -151,10 +158,11 @@ function inspectVue(file, source, report) {
                 inspectExpression(attr.exp, attr.name === 'on');
             }
             if (binding && ((!attr.arg && spreads.get(component) !== value) || (attr.arg && !attr.arg.isStatic))) flag('unreviewed spread or dynamic attribute');
-            if (attr.name === 'html' && !(attr.exp?.content === 'qr' && ['InvitationShare.vue','member/MxInvitationShare.vue','member/TwoFactorPanel.vue'].includes(component))) flag('raw markup');
+            const guideMarkup = file === 'resources/js/components/member/GuideContent.vue' && node.tag === 'div' && attr.exp?.content === 'sanitizedHtml';
+            if (attr.name === 'html' && !guideMarkup && !(attr.exp?.content === 'qr' && ['InvitationShare.vue','member/MxInvitationShare.vue','member/TwoFactorPanel.vue'].includes(component))) flag('raw markup');
             if (key === 'class' && utilities.test(value) && !(component === 'member/requests/DiscoverRails.vue' && value === "{ 'discover-grid': layout === 'grid' }")) flag('visual utility');
             if (node.tag === 'textarea' && /^(rows|cols)$/i.test(key)) {
-                const pageRows = { 'resources/js/pages/AdminNewsletter.vue': 'newsletterRows', 'resources/js/pages/AdminSitePage.vue': 'sitePageRows', 'resources/js/pages/AdminMaintenance.vue': 'maintenanceRows', 'resources/js/pages/MemberAccess.vue': 'memberNoteRows', 'resources/js/pages/MemberInvitations.vue': 'memberNoteRows', 'resources/js/pages/MemberWishes.vue': 'wishNoteRows', 'resources/js/pages/AdminAnnouncements.vue': 'announcementRows', 'resources/js/pages/AdminCommunity.vue': 'adminNoteRows', 'resources/js/pages/AdminDecisions.vue': 'adminNoteRows', 'resources/js/pages/AdminAdmissions.vue': 'adminNoteRows', 'resources/js/pages/AdminInvitation.vue': ['invitationShortRows', 'adminNoteRows'], 'resources/js/pages/AdminTicket.vue': 'ticketReplyRows', 'resources/js/pages/Directory.vue': 'ticketReplyRows', 'resources/js/pages/AdminSecurity.vue': 'adminNoteRows', 'resources/js/pages/AdminWebsiteLook.vue': 'stylesheetRows', 'resources/js/pages/AdminMember.vue': 'adminNoteRows', 'resources/js/pages/AdminPolicies.vue': 'adminNoteRows', 'resources/js/pages/Invitations.vue': ['invitationShortRows', 'ticketReplyRows'], 'resources/js/pages/PublicRegistration.vue': ['registrationAnswerRows', 'registrationMessageRows'] };
+                const pageRows = { 'resources/js/pages/AdminNewsletter.vue': 'newsletterRows', 'resources/js/pages/AdminSitePage.vue': 'sitePageRows', 'resources/js/pages/AdminMaintenance.vue': 'maintenanceRows', 'resources/js/pages/MemberAccess.vue': 'memberNoteRows', 'resources/js/pages/MemberInvitations.vue': 'memberNoteRows', 'resources/js/pages/MemberWishes.vue': 'wishNoteRows', 'resources/js/pages/AdminAnnouncements.vue': 'announcementRows', 'resources/js/pages/AdminCommunity.vue': 'adminNoteRows', 'resources/js/pages/AdminDecisions.vue': 'adminNoteRows', 'resources/js/pages/AdminAdmissions.vue': 'adminNoteRows', 'resources/js/pages/AdminInvitation.vue': ['invitationShortRows', 'adminNoteRows'], 'resources/js/pages/AdminTicket.vue': 'ticketReplyRows', 'resources/js/pages/Directory.vue': 'ticketReplyRows', 'resources/js/pages/AdminSecurity.vue': 'adminNoteRows', 'resources/js/pages/AdminWebsiteLook.vue': 'stylesheetRows', 'resources/js/pages/AdminMember.vue': 'adminNoteRows', 'resources/js/pages/AdminPolicies.vue': 'adminNoteRows', 'resources/js/pages/Invitations.vue': ['invitationShortRows', 'ticketReplyRows'], 'resources/js/pages/PublicRegistration.vue': ['registrationAnswerRows', 'registrationMessageRows'], 'resources/js/pages/AdminFrontPage.vue': ['adminNoteRows', 'announcementRows'], 'resources/js/pages/AdminOnboarding.vue': 'announcementRows', 'resources/js/pages/Join.vue': 'invitationShortRows', 'resources/js/pages/MemberHelp.vue': ['memberNoteRows', 'fieldRows'] };
                 const expectedRows = Object.hasOwn(pageRows, file) ? pageRows[file] : 'fieldRows';
                 if (!(binding && key === 'rows' && (Array.isArray(expectedRows) ? expectedRows.includes(value) : value === expectedRows) && helpers.has(value))) flag('field geometry');
             }
