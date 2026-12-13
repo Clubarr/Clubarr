@@ -38,3 +38,13 @@ test('request navigation has a dedicated group and uses permission-filtered tabs
     assert.match(tabs, /analytics-requests/);
     assert.equal(shell.match(/key: 'analytics-requests'/g)?.length, 1);
 });
+
+test('request analytics renders one section navigation and plugin sections have stable anchors', () => {
+    const requests = read('resources/js/pages/AdminRequestAnalytics.vue');
+    assert.equal(requests.match(/<RequestNav\s/g)?.length, 1);
+    const plugins = read('resources/js/pages/AdminPlugins.vue');
+    for (const id of ['installed-plugins', 'official-plugins', 'plugin-upload', 'plugin-themes', 'theme-studio', 'plugin-widgets', 'plugin-recovery']) {
+        assert.match(plugins, new RegExp('id="' + id + '"'));
+    }
+    assert.match(plugins, /<SectionLinks /);
+});
