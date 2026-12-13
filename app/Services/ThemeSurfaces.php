@@ -125,7 +125,7 @@ final class ThemeSurfaces
     {
         $accent = is_string($accent) && preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : Theme::accentHex();
         $style = match ($role) {
-            'button' => 'background-color:'.$accent.';border:solid '.$accent.';border-width:10px 22px;border-radius:'.(Theme::current() === 'foyer' ? '4px' : '10px').';color:'.Theme::onAccentHex().';font-weight:600',
+            'button' => 'background-color:'.$accent.';border:solid '.$accent.';border-width:10px 22px;border-radius:'.(Theme::current() === 'foyer' ? '4px' : '10px').';color:'.Theme::onAccentHex($accent).';font-weight:600',
             'header' => 'padding:24px 0;text-align:center',
             'brand-link' => 'display:inline-block;text-decoration:none',
             'brand-logo' => 'max-height:44px;max-width:220px;border:0',
@@ -147,7 +147,7 @@ final class ThemeSurfaces
     {
         $accent = preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : Theme::accentHex();
         $foyer = Theme::current() === 'foyer';
-        $on = Theme::onAccentHex();
+        $on = Theme::onAccentHex($accent);
         $system = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
         $sans = "'Instrument Sans',".$system;
         $display = "'Bricolage Grotesque',".$sans;
