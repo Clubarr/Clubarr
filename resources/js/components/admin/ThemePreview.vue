@@ -1,6 +1,6 @@
 <script setup>
 import { defaults } from '../../../theme/geometry.js';
-import { Film, Moon, Sun, Play, RotateCcw, Palette, CheckCircle2 } from '../../../theme/icons.js';
+import { Film, Moon, Sun, Play, RotateCcw, Palette, CheckCircle2, StatusGlyph } from '../../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { t } from '../../support/i18n.js';
@@ -91,8 +91,9 @@ function apply() {
                         <label>{{ t('Status') }}<select disabled><option>{{ t('Active') }}</option></select></label>
                     </div>
                     <div class="tp-sample-status">
-                        <span><CheckCircle2 data-icon-role="feedback" aria-hidden="true" /> {{ t('Active') }}</span>
-                        <span><Film data-icon-role="metadata" aria-hidden="true" /> {{ t('Pending') }}</span>
+                        <span><StatusGlyph role="check" data-icon-role="feedback" /> {{ t('Active') }}</span>
+                        <span><StatusGlyph role="warn" data-icon-role="feedback" /> {{ t('Pending') }}</span>
+                        <span><StatusGlyph role="fail" data-icon-role="feedback" /> {{ t('Not working') }}</span>
                     </div>
                     <div class="tp-sample-layout">
                         <div class="tp-card" v-for="i in 3" :key="i"><b>{{ t('Overview') }} {{ i }}</b><small>{{ t('Sample content') }}</small></div>
