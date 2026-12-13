@@ -6,7 +6,7 @@ import { babelParse, parse, walk } from 'vue/compiler-sfc';
 
 const literal = /#[a-f\d]{3,8}\b|\b\d*\.?\d+(?:px|rem|em|vh|vw|dvh|vmin|vmax|fr|deg|pt|ch)\b|\b(?:rgba?|hsla?|color-mix|var|linear-gradient|radial-gradient|clamp)\s*\(|<style\b|@style\s*\(|<link\b[^>]*stylesheet|\bstyle\s*=(?!=)|@(?:media|keyframes)\b/i;
 const visualProperty = /^(?:style|cssText|background\w*|color|border\w*|outline\w*|boxShadow|font\w*|textShadow|opacity|padding\w*|margin\w*|animation\w*|transition\w*|transform|itemStyle|lineStyle|stroke|fill|gap|gridTemplate\w*|zIndex|backdropFilter|--.+)$/;
-const visualAttr = /^(?:style|size|width|height|color|bgcolor|align|fill|stroke|stroke-width|border|cellspacing|cellpadding|face|background|opacity|transform|font-size|font-weight|box-shadow|radius)$/i;
+const visualAttr = /^(?:style|size|width|height|color|bgcolor|align|fill|stroke|stroke-(?:width|linecap|linejoin|opacity|dasharray|dashoffset)|fill-opacity|text-anchor|dominant-baseline|vector-effect|paint-order|border|cellspacing|cellpadding|face|background|opacity|transform|font-size|font-weight|box-shadow|radius)$/i;
 const utilities = /(?:^|[\s'"])(?:[\w-]+:)*(?:bg-|text-(?:red|blue|gray|white|black|sm|xs|lg|xl|\[)|[mp][xytrbl]?-(?:\d|\[)|rounded(?:-|\b)|shadow(?:-|\b)|(?:w|h|gap|grid-cols)-(?:\d|\[)|(?:flex|grid|absolute|relative|fixed|hidden|italic|underline)\b)/;
 export const legacy = /^(?:resources\/js\/pages\/|resources\/views\/(?!components\/))/;
 const engine = new Set([
@@ -30,9 +30,13 @@ function inspectScript(source, line, report, file, expression = false) {
     walk(ast, {
         enter(node, parent) {
             const flag = reason => report(reason, line + node.loc.start.line - 1, source.slice(node.start, node.end));
-            if (node.type === 'ImportDeclaration' && resolve(dirname(file), node.source.value) === resolve('resources/theme/measurements.js')) {
+            if (node.type === 'ImportDeclaration') {
+                const path = resolve(dirname(file), node.source.value);
                 for (const spec of node.specifiers) {
-                    if (spec.type === 'ImportSpecifier' && spec.imported.name === spec.local.name) imports.add(spec.local.name);
+                    if (spec.type !== 'ImportSpecifier' || spec.imported.name !== spec.local.name) continue;
+                    const name = spec.local.name;
+                    const module = name === 'fieldRows' ? 'geometry.js' : 'measurements.js';
+                    if (path === resolve('resources/theme', module)) imports.add(name);
                 }
             }
             const callee = ['CallExpression', 'OptionalCallExpression'].includes(node.type) && node.callee;
@@ -136,6 +140,9 @@ function inspectVue(file, source, report) {
             if (binding && ((!attr.arg && spreads.get(component) !== value) || (attr.arg && !attr.arg.isStatic))) flag('unreviewed spread or dynamic attribute');
             if (attr.name === 'html' && !(attr.exp?.content === 'qr' && ['InvitationShare.vue','member/MxInvitationShare.vue','member/TwoFactorPanel.vue'].includes(component))) flag('raw markup');
             if (key === 'class' && utilities.test(value) && !(component === 'member/requests/DiscoverRails.vue' && value === "{ 'discover-grid': layout === 'grid' }")) flag('visual utility');
+            if (node.tag === 'textarea' && /^(rows|cols)$/i.test(key)) {
+                if (!(binding && key === 'rows' && value === 'fieldRows' && helpers.has(value))) flag('field geometry');
+            }
             if (!visualAttr.test(key)) continue;
             if (binding && key === 'style') {
                 if (component === 'admin/ThemePreview.vue' && value === 'styles' && script.includes('const styles = computed(() => previewStyle(')) continue;

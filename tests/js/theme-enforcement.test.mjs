@@ -18,6 +18,8 @@ test('reject local CSS, inline overrides, library icons, runtime styling and dis
         '<div style="padding: 1rem" />', '<div :style="computedStyle" />',
         '<div v-bind:style="{}" />', '<div v-bind="bag" />', '<div :[key]="value" />',
         '<div class="mx-card bg-blue-500" />', '<button @click="el.style.color = color" />',
+        '<svg><text text-anchor="end" /></svg>', '<svg stroke-linecap="round" />',
+        '<textarea rows="4" />', '<textarea :rows="fieldRows" />', '<textarea cols="40" />',
         '<svg fill="red" />', '<Icon :size="18" />', '<div v-html="html" />',
         '<div><input width="18" /></div>', '<span :style="meter(percent)" />',
     ]) assert.ok(inspect(file, template(markup)).length, markup);

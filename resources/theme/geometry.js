@@ -1,3 +1,4 @@
+export const fieldRows = 4;
 export const brandMark = { width: 34, height: 34 };
 export const poster = {
     analyticsSize: 'md',

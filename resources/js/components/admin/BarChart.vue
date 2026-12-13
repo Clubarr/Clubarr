@@ -48,11 +48,11 @@ const tip = computed(() => {
             <g aria-hidden="true">
                 <template v-for="tick in ticks" :key="tick">
                     <line class="cx-grid-line" :x1="pad.left" :x2="W - pad.right" :y1="y(tick)" :y2="y(tick)" />
-                    <text :x="pad.left - barFrame.labelOffset" :y="y(tick) + barFrame.baseline" text-anchor="end">{{ number(tick) }}</text>
+                    <text :x="pad.left - barFrame.labelOffset" :y="y(tick) + barFrame.baseline" class="cx-axis-value">{{ number(tick) }}</text>
                 </template>
                 <g v-for="bar in bars" :key="bar.i" class="cx-bar-group">
                     <path v-for="part in bar.parts" :key="part.key" class="cx-bar" :class="part.tone ? `is-${part.tone}` : null" :d="part.d" />
-                    <text v-if="bar.i % labelEvery === 0" :x="bar.cx" :y="height - barFrame.inset" text-anchor="middle">{{ bar.label }}</text>
+                    <text v-if="bar.i % labelEvery === 0" :x="bar.cx" :y="height - barFrame.inset" class="cx-axis-category">{{ bar.label }}</text>
                     <rect class="cx-bar-hit" :x="bar.cx - slot / 2" :y="pad.top" :width="slot" :height="plotH" @mouseenter="active = bar.i" />
                 </g>
             </g>

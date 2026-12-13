@@ -1,3 +1,5 @@
+import BarChart from '../../resources/js/components/admin/BarChart.vue';
+import AdminSettingFields from '../../resources/js/components/AdminSettingFields.vue';
 import { createApp, h, nextTick, ref } from 'vue';
 import '../../resources/theme/index.js';
 import presets from '../../resources/theme/presets.json';
@@ -41,6 +43,8 @@ async function mount(scope, mode, name) {
                             h(StatusBadge, { status: 'ok', label: 'Ready' }),
                             h(Meter, { value: 37, label: 'Capacity' }), h(Skeleton),
                         ]),
+                        h(BarChart, { title: 'Usage', data: [{ label: 'Day', values: { value: 3 } }] }),
+                        h(AdminSettingFields, { fields: [{ type: 'textarea', id: 'notes', label: 'Notes' }], form: { notes: '', errors: {} } }),
                         h(ConfirmDialog, { ...modal, danger: true, acknowledge: 'I understand' }),
                     ] : [
                         h(MxStatus, { status: 'ok', label: 'Ready' }),
@@ -60,6 +64,8 @@ async function mount(scope, mode, name) {
     const status = get(admin ? '.cx-status' : '.mx-status');
     check(status.textContent.includes('Ready') && status.querySelector('svg[aria-hidden=true]'), 'status label and decorative icon');
     if (admin) {
+        check(style('.cx-axis-value').textAnchor === 'end' && style('.cx-axis-category').textAnchor === 'middle', 'axis alignment');
+        check(get('#notes').rows === 4 && get('#notes').labels[0].textContent === 'Notes', 'textarea geometry and label');
         check(style('.cx-panel-body').paddingLeft === (preset ? parseFloat(preset.padding) * 16 : 16) + 'px', 'panel padding');
         check(get('[role=meter]').ariaValueNow === '37' && get('.cx-meter span').style.width === '37%', 'meter');
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) check(style('.cx-skeleton').animationName === 'none', 'reduced motion');

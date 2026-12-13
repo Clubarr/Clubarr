@@ -4,8 +4,8 @@
     "digest": "39f10106fea1855b21d7540c39e0df6fc9f301b9b0cd059e1ee1148752abb090"
   },
   "resources/js/pages/AdminAdmissions.vue": {
-    "count": 3,
-    "digest": "5150a9b4c1b2143116bc5eae80fe5610ed760dfd6452500f71bb03e5daaf0d80"
+    "count": 4,
+    "digest": "6d057145d77eaeff25416f8abbbe08c8050529bfc64dc8a877c7bffccd668d62"
   },
   "resources/js/pages/AdminAlertCenter.vue": {
     "count": 10,
@@ -20,8 +20,8 @@
     "digest": "acae35e4f7e01843f2ddaffa394cb5d1bbe660de1a4f2a8b6a7965aec7231c05"
   },
   "resources/js/pages/AdminAnnouncements.vue": {
-    "count": 1,
-    "digest": "5a6e6c17d28971a19ff3ac76a130918dd3334d8c2a26066428e479da99faa12c"
+    "count": 2,
+    "digest": "fc4a21bb2a20d6ea9fc2a24b9fc45c5b1ebebec0966249338201f74040a80b26"
   },
   "resources/js/pages/AdminApiKeys.vue": {
     "count": 1,
@@ -48,28 +48,28 @@
     "digest": "97a21be44256e493250a94beee017522fefa24e2610b1d172c3a13038cf1c6cd"
   },
   "resources/js/pages/AdminCommunity.vue": {
-    "count": 1,
-    "digest": "072d153363b83a89a9c1fdb9bedf36b1ae66748a0a162c81753e7fc7d4ccab31"
+    "count": 2,
+    "digest": "5a8e42a23dc286ff7472e6db59d1857108038eb90fbea2c270d8e66d644ef935"
   },
   "resources/js/pages/AdminDecisions.vue": {
-    "count": 1,
-    "digest": "fa78fe8fb478aa17327da4af658c44b4fb0c2f571f4857b3810acb6bf6a30f3c"
+    "count": 2,
+    "digest": "b41ce81dee89acef16e5c5c73ad8ae7179215a0e304f90218c84c8c3eceef328"
   },
   "resources/js/pages/AdminDiscordSettings.vue": {
     "count": 1,
     "digest": "7d9431a7214a046aa71fc85f254b4eee096e1b290df0fe6570af26356a587f13"
   },
   "resources/js/pages/AdminFrontPage.vue": {
-    "count": 4,
-    "digest": "adc63537d20f5b7bebe9e0852ace7a75e671285cd3fe8395317ccf025d7e3d80"
+    "count": 7,
+    "digest": "8154c5e7109da9cde13049b5c1d1bc8a721fd578d23d535a2dfbf3121b5fcac9"
   },
   "resources/js/pages/AdminHome.vue": {
     "count": 6,
     "digest": "01b34dbc4fbf2896d7bf9890693e96a211a142a854037838bc61cf0c82fe68d5"
   },
   "resources/js/pages/AdminInvitation.vue": {
-    "count": 3,
-    "digest": "c52147aba50c3406f5e348458c6e16957acb9b1014a296e7b39a5072ff620e9d"
+    "count": 5,
+    "digest": "d9be4e385ea3f92deab33f3e955e158a960e0f8526a5838460ce9c9c7f174b17"
   },
   "resources/js/pages/AdminJobs.vue": {
     "count": 15,
@@ -92,20 +92,20 @@
     "digest": "98f1e461ebc69367f5e2f88c9481386c0d362745582cbae98513c4b955e0c818"
   },
   "resources/js/pages/AdminMaintenance.vue": {
-    "count": 1,
-    "digest": "5b3f7c6974e44a0c6b33939f6f49ed688ad4a2696145343a1eeee765175c996a"
+    "count": 2,
+    "digest": "d49ebaf50c04df44c98006a265306106e5061b424dbd69c25ddb872d5762acd7"
   },
   "resources/js/pages/AdminManagement.vue": {
     "count": 11,
     "digest": "6ed018fb0ab20e701e9bbe150e1729014feb97c52aa2ed6fa8533357ae37c6b4"
   },
   "resources/js/pages/AdminMarketplace.vue": {
-    "count": 13,
-    "digest": "27bbf35a2bcdde135659844071bb4bee06fd282b3c9be1ef8226a18bfd4406e0"
+    "count": 15,
+    "digest": "1b0a0019508684df3973b6c5c9a6599130ff8dffb03665c204ba55887f00c482"
   },
   "resources/js/pages/AdminMember.vue": {
-    "count": 8,
-    "digest": "9d447430f2d1c9f39c35255d3641b19293fafed1c6dc3e76ca5486454067295d"
+    "count": 9,
+    "digest": "e73d5a1588aa753e9b7e6063fec277446f535229e157417922bf62a022883273"
   },
   "resources/js/pages/AdminMemberActivity.vue": {
     "count": 4,
@@ -115,25 +115,29 @@
     "count": 1,
     "digest": "fa3e8375b6cda426690cc1222c8c32e49236e96595b15b115da872984d08ce11"
   },
+  "resources/js/pages/AdminNewsletter.vue": {
+    "count": 1,
+    "digest": "8623d1c548c16dff726ff952096c5be3688b24fbfe5402e54d5cab8d52ed6e20"
+  },
   "resources/js/pages/AdminNewsletters.vue": {
     "count": 1,
     "digest": "c291c81e64abc96f436bb57c8132498133b54ef660b3aaca7bd4359f39ac3bd7"
   },
   "resources/js/pages/AdminOnboarding.vue": {
-    "count": 12,
-    "digest": "dc7b69caa74e7a530981cf86dae37d8f7f748e57259a2b1e8ea5766a0cea6c1c"
+    "count": 13,
+    "digest": "0b7e7a667037deca134b881d473283400c1e838f13a491ba95392d3058a38341"
   },
   "resources/js/pages/AdminPlugin.vue": {
-    "count": 8,
-    "digest": "42ab1345fd587810c8a63d64020583d95039b8e08e1d94da652e684c2ce37b3d"
+    "count": 9,
+    "digest": "db866ea830200b6faead9190d5c27e3af60799d768f8b5ed5d69d0c5311ad24e"
   },
   "resources/js/pages/AdminPlugins.vue": {
     "count": 24,
     "digest": "dc9982dd33d50990c4baaf8626dc6f60e7bf008d287cb4c926cc83480a45f9c0"
   },
   "resources/js/pages/AdminPolicies.vue": {
-    "count": 19,
-    "digest": "1cb7a7ccf31dfb20c317a120d85625ede6aee38eda5afed005ae0b2689c6ec17"
+    "count": 21,
+    "digest": "632ad8991316aaec94f8fff74328390e76f7694df76d3ed63e52a203d0c6c213"
   },
   "resources/js/pages/AdminReports.vue": {
     "count": 9,
@@ -156,8 +160,8 @@
     "digest": "b58d8f93980353d0b21171683050ec7b7b41498ab3f7c084a4dadabb99944219"
   },
   "resources/js/pages/AdminSecurity.vue": {
-    "count": 8,
-    "digest": "632e0fe2c6a6714247e500c9a838385ec0f50a44f986a0806be0a5819f6adb2c"
+    "count": 9,
+    "digest": "9325cd3e4ff8b4767b52f2bcf2fb7d1c5b9ea238ab944ae95b879522983ffeb5"
   },
   "resources/js/pages/AdminSecurityHistory.vue": {
     "count": 3,
@@ -174,6 +178,10 @@
   "resources/js/pages/AdminServerHealth.vue": {
     "count": 8,
     "digest": "94f37aadd0d8805f8f50ae46caf53317dd302af6585add15abee8522c411be01"
+  },
+  "resources/js/pages/AdminSitePage.vue": {
+    "count": 1,
+    "digest": "7461e0ae0ae8fb3cd0ebb983e1432601efb06cc228c974bbc8fc57ca6e19be21"
   },
   "resources/js/pages/AdminSitePages.vue": {
     "count": 1,
@@ -192,8 +200,8 @@
     "digest": "6984920711034579c95f2cbaac9a1a68d21dd781199a59a6b577e50b93114831"
   },
   "resources/js/pages/AdminTicket.vue": {
-    "count": 5,
-    "digest": "e89c19fa01238bccf91f11defa99d168644beb0381923df3564085715e99002e"
+    "count": 6,
+    "digest": "e9076db7f9eb130be5b9ad350a02d52df98379eb27e8e67e0ca466a8ef863cf2"
   },
   "resources/js/pages/AdminTickets.vue": {
     "count": 4,
@@ -204,8 +212,8 @@
     "digest": "b7813fe6f75a82046084d10869ef48604ab1ecaa85f977cadc4ec362a3119a64"
   },
   "resources/js/pages/AdminWebsiteLook.vue": {
-    "count": 6,
-    "digest": "c05f3049065ca75bc8752d7bf06c3aed09c19969e867f693adfe885396afd5b5"
+    "count": 7,
+    "digest": "cf7298a56f2572c793d8e1c50cd3ba38b847390db3691c4289b785a614285c4e"
   },
   "resources/js/pages/AdminWorkflowBuilder.vue": {
     "count": 21,
@@ -220,24 +228,24 @@
     "digest": "77020c3ba8479d6f47ecd8545fcac5926b557e70f3eac3c0d82c3568fb19b756"
   },
   "resources/js/pages/Directory.vue": {
-    "count": 7,
-    "digest": "497e06d59cce18de51008aadfb566d69100dcd96ae9286aa68aec3ecc14bd682"
+    "count": 8,
+    "digest": "20c3a8c4581b8081a70a8c772811817754fcccb1b5fdcd6bd171566a42d79dea"
   },
   "resources/js/pages/GuestConversation.vue": {
-    "count": 1,
-    "digest": "55d8ca7cddd9f471b2ad0b31eaa4ed5f29373055b4d5cf0e7dc1ae7c8ad6419c"
+    "count": 2,
+    "digest": "9990dc0e8bf30b9b3397229d303da973c87ec29ee81d2ab045e918b03ccc3ae8"
   },
   "resources/js/pages/IntegrationSettings.vue": {
     "count": 2,
     "digest": "6b91442384aab0643aca3c7f347f91bdd126556d900e2ff23fbe7be0cfa92f8b"
   },
   "resources/js/pages/Invitations.vue": {
-    "count": 10,
-    "digest": "717d422a9074801e0ed796a89528e17ed6d2e7a519aa29f6ba04219b08e94513"
+    "count": 13,
+    "digest": "f16eb6a0bc04d58728c80822b1e9a937a8a795a1c09896d6125028347f27fe2b"
   },
   "resources/js/pages/Join.vue": {
-    "count": 10,
-    "digest": "3816162cf6a8cb6b7ea0e1c9c400b434f98b5d7285ccda4185c438758d3900ae"
+    "count": 11,
+    "digest": "293bc04b700eeebc4c42147533c2c5679df743633fa45765369fcab3d71656d7"
   },
   "resources/js/pages/MediaServerDashboard.vue": {
     "count": 4,
@@ -252,28 +260,28 @@
     "digest": "f5078bbc3b1eedd6877358d0535f29616c76e3499d7f4acd1ae0e7c45efb24d3"
   },
   "resources/js/pages/MemberAccess.vue": {
-    "count": 6,
-    "digest": "d58632feec846826fe6e16935c54799fe7969a5d4aac5159f8b8dca9424c9477"
+    "count": 7,
+    "digest": "95794f0645b9a398f7ce9ec1589cac36265028184ff59bb553ff541f00ebb5d0"
   },
   "resources/js/pages/MemberClub.vue": {
-    "count": 5,
-    "digest": "4d1a36d1139bdfbf803c6447f1aea46b7b1d94137e06512dac417e6529769f87"
+    "count": 6,
+    "digest": "c7dc86215eba2e7976b39464cfeda709a0a7f266146cfbf2b56fc6bc8ee57183"
   },
   "resources/js/pages/MemberDevices.vue": {
     "count": 6,
     "digest": "8c22197b291cf75eaebab55679e12c73d315d58e6e01774098c57d5491290e3f"
   },
   "resources/js/pages/MemberHelp.vue": {
-    "count": 6,
-    "digest": "adc78c73d460c16ead0eb9759148903406cdc1bd049e9df322299dd45121f5b0"
+    "count": 8,
+    "digest": "c97a9857eb9ffb94bd00ec306c9377f0274442006e24aa7a14f8e66fb8815b4e"
   },
   "resources/js/pages/MemberHome.vue": {
     "count": 10,
     "digest": "6d5fb4e7342e6382a743e88fa7f97022771e662c55864ae239e0cc6c98941932"
   },
   "resources/js/pages/MemberInvitations.vue": {
-    "count": 4,
-    "digest": "f3cc14a55f4b15cdf70ac11b30e626925dca599f34e912405d1f4ac7c36f06b0"
+    "count": 5,
+    "digest": "68c92daf2dd5aa5d457a17d7b18c356521fe91d049aec4d9ac9cd22699adbc43"
   },
   "resources/js/pages/MemberLibrary.vue": {
     "count": 9,
@@ -296,8 +304,8 @@
     "digest": "b86588f7a9946b48b8b0b3ea9b124b2f17a75dbb3c46c1f91b9fcda891885b7d"
   },
   "resources/js/pages/MemberWishes.vue": {
-    "count": 10,
-    "digest": "38194a45d47a165fe6f4b5065349a1b4cedb80718159c3ae60f772b610fb4792"
+    "count": 11,
+    "digest": "3070e67c4870d4c98ce7b50245d37da9dbddcc5a687f880cd52bfd85c3f17d90"
   },
   "resources/js/pages/PasswordReset.vue": {
     "count": 1,
@@ -308,8 +316,8 @@
     "digest": "6b9db8c4e0848c583521131c168a31b115d5dc32bbf5e78adad8c76d785f64c7"
   },
   "resources/js/pages/PublicRegistration.vue": {
-    "count": 8,
-    "digest": "59d5e1ac220908f050928317e1e2d1f0968a254eb3d78bbbb04064716326688b"
+    "count": 10,
+    "digest": "23a7a088992fa237ee9bf8201dbeaa5ad100c66e9e0e5be8810dd63a78279c04"
   },
   "resources/js/pages/ServerLibraries.vue": {
     "count": 5,
