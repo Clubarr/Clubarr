@@ -251,3 +251,9 @@
     .cx .cx-tab[aria-current="page"] { outline: 1px solid Highlight; }
     .cx .cx-meter > span { background-image: none !important; }
 }
+
+.cx-section-links { display: flex; flex-wrap: wrap; gap: .45rem; padding: .65rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); background: var(--cx-surface); }
+.cx-section-links > a { white-space: normal; text-align: center; min-height: 2.5rem; }
+.cx-panel[id] { scroll-margin-top: 4.5rem; }
+.cx-panel:target { outline: 2px solid var(--cx-accent); outline-offset: 3px; }
+@media (max-width: 600px) { .cx-section-links > a { flex: 1 1 8rem; } }
