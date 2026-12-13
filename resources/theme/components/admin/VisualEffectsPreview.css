@@ -1,0 +1,12 @@
+.visual-preview { display: grid; gap: 1rem; }
+.visual-preview-stage {
+    position: relative; isolation: isolate; overflow: hidden; min-height: 16rem;
+    display: grid; place-items: center; padding: 1rem; border-radius: var(--cx-radius, 1rem);
+    background: radial-gradient(ellipse at 30% 10%, #355076, #121b2c 60%, #09101a);
+    color: #f2f7ff;
+}
+.visual-preview-card {
+    position: relative; z-index: 1; text-align: center; padding: 1.5rem;
+    border-radius: 1rem; background: #101927e8; border: 1px solid #a6c4e850;
+}
+.visual-preview-stage :deep(.clubarr-visual-effects) { position: absolute; z-index: 2; }
