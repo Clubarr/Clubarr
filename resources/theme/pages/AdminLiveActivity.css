@@ -1,0 +1,6 @@
+.ms-live-scope { align-items: flex-end; margin-bottom: var(--v3-gap, .75rem); }
+.ms-live-scope .cx-field { flex: 1 1 10rem; }
+.ca-session.is-stale { border-style: dashed; }
+.cx-filters { flex-wrap: wrap; }
+.cx-filters input[type=search] { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) { .ms-live-scope .cx-field { flex: 1 1 100%; } .cx-filters > select, .cx-filters > input[type=search] { width: 100%; } }
