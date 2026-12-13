@@ -3,44 +3,8 @@
     "count": 14,
     "digest": "2334b4f53089ffb3a7ea78fc3a68b439e771f521fe136d00bd7b4a53446366ae"
   },
-  "resources/views/landing.blade.php": {
-    "count": 1,
-    "digest": "73f6fb0dbe61119c3462487fe70c1aa3f53f9b759e637db5614f6e6860c8d131"
-  },
   "resources/views/mail/invitation.blade.php": {
     "count": 25,
     "digest": "81a893eb16bca6fc02718bd9a96d9287369c61c5dcf730bf777a490f0345b940"
-  },
-  "resources/views/newsletter-unsubscribe.blade.php": {
-    "count": 7,
-    "digest": "9801db1548945cd1a1a6c55432fc7843c7906097434027fc8d5832d8493b0272"
-  },
-  "resources/views/plex-return.blade.php": {
-    "count": 3,
-    "digest": "77f77d4c1e886aa0a10df70cd2e61bf2e72218591a3d86cf754398e7332630f9"
-  },
-  "resources/views/site/cinema-mark.blade.php": {
-    "count": 1,
-    "digest": "313f321c3d9cd1f9747544683b267e6d806c4e292408c704f3efcc26a4068e96"
-  },
-  "resources/views/site/layout.blade.php": {
-    "count": 159,
-    "digest": "2602f11146b5f4337c824b8877b8d94ef248c0c219cb98785e894ec461dbe35c"
-  },
-  "resources/views/site/page.blade.php": {
-    "count": 2,
-    "digest": "942db1b1ef43a9e1f83e6870018383d4ad227e0725b7223b3b4d1d563ba7815e"
-  },
-  "resources/views/status.blade.php": {
-    "count": 15,
-    "digest": "020f5f3dfe0305f7359168eb4a9e81d8fae7d481539b01fd3da8eb170ab220c0"
-  },
-  "resources/views/vendor/mail/html/button.blade.php": {
-    "count": 3,
-    "digest": "a1c79c727f89ca4869c7e04cae3ed11df12c5ce12ed4935f43ac7fe33920abaa"
-  },
-  "resources/views/vendor/mail/html/message.blade.php": {
-    "count": 6,
-    "digest": "d4f77eb955f24a3b66b41682575da2b929ddaff3865290adc1d96727f7918cae"
   }
 }
