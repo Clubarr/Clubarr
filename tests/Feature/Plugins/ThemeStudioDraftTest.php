@@ -26,7 +26,7 @@ class ThemeStudioDraftTest extends TestCase
         $this->assertEquals(json_decode($draft), json_decode($stored));
         $this->assertStringContainsString('"dark":{}', $stored);
         $this->assertSame($before, (string) Theme::pluginCss());
-        $this->get('/admin/plugins')->assertOk()->assertInertia(fn ($page) => $page->component('AdminPlugins')->where('themeStudioDraft', $stored));
+        $this->studio('/admin/plugins', 'AdminPlugins')->assertJsonPath('props.themeStudioDraft', $stored);
     }
 
     public function test_invalid_drafts_do_not_replace_saved_data_or_activate_a_theme(): void
