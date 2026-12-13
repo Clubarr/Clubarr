@@ -464,6 +464,21 @@
                           "required": [
                             "layout-workflow-config-width"
                           ]
+                        },
+                        {
+                          "required": [
+                            "component-status-success-glyph"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "component-status-warning-glyph"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "component-status-error-glyph"
+                          ]
                         }
                       ]
                     }
@@ -659,6 +674,21 @@
                         {
                           "required": [
                             "layout-workflow-config-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "component-status-success-glyph"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "component-status-warning-glyph"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "component-status-error-glyph"
                           ]
                         }
                       ]
@@ -1364,6 +1394,24 @@
             "16rem",
             "20rem",
             "24rem"
+          ]
+        },
+        "component-status-success-glyph": {
+          "enum": [
+            "circle",
+            "plain"
+          ]
+        },
+        "component-status-warning-glyph": {
+          "enum": [
+            "circle",
+            "plain"
+          ]
+        },
+        "component-status-error-glyph": {
+          "enum": [
+            "circle",
+            "plain"
           ]
         }
       }
