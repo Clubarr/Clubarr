@@ -265,6 +265,10 @@ final class Manifest
             return $engine === ThemeContract::VERSION && ThemeContract::preset($value) !== [];
         }
 
+        if (array_key_exists($name, ThemeContract::componentTokens())) {
+            return ThemeContract::validComponentToken($name, $value, $engine);
+        }
+
         return is_string($value) && match (self::THEME_TOKENS[$name] ?? null) {
             'color' => preg_match('/^#[0-9a-fA-F]{6}$/D', $value) === 1,
             'radius' => preg_match('/^\d{1,2}px$/D', $value) === 1,
