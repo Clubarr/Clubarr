@@ -7,6 +7,7 @@ import EmptyState from '../components/admin/EmptyState.vue';
 import Meter from '../components/admin/Meter.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
+import RequestNav from '../components/admin/RequestNav.vue';
 import AnalyticsNav from '../components/analytics/AnalyticsNav.vue';
 import Donut from '../components/analytics/Donut.vue';
 import Kpi from '../components/analytics/Kpi.vue';
@@ -30,6 +31,7 @@ const avg = v => (v === null ? null : t(':hours h', { hours: new Intl.NumberForm
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Insights')" :title="t('Request analytics')" :description="t('What members ask for and how fast it arrives.')" />
             <AnalyticsNav :urls="urls" :current="current" />
+            <RequestNav :urls="urls" :current="current" />
             <PeriodBar :period="period" :ranges="ranges" :url="urls.analyticsRequests" />
 
             <Deferred data="summary">
