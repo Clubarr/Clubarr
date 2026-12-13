@@ -129,6 +129,12 @@ async function studio() {
     await nextTick();
     check(style('.tp-body').gap === '16px' && style('.tp-stage').borderTopLeftRadius === '16px', 'live preview of imported draft');
     check(style('.tp-sample-status [data-theme-glyph="success"][data-glyph-variant="circle"]').display === 'none' && style('.tp-sample-status [data-theme-glyph="success"][data-glyph-variant="plain"]').display !== 'none', 'live glyph preview');
+    const width = get('.tp-width-select');
+    width.value = 'phone';
+    width.dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    check(get('.tp-stage').getAttribute('data-preview-width') === 'phone' && get('.tp-stage').getBoundingClientRect().width <= 375.1, 'phone width preview');
+    check(get('.tp-contrast') && get('.tp-contrast').textContent.includes('4.5'), 'contrast diagnostics');
     click('Export draft');
     await nextTick();
     check(JSON.parse(input.value).tokens.light['component-gap'] === '1rem', 'export');
