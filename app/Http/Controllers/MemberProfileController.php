@@ -168,6 +168,12 @@ final class MemberProfileController
     {
         /** @var User $member */
         $member = $request->user();
+        if ($request->has('visual_effects')) {
+            $data = $request->validate(['visual_effects' => ['required', 'boolean'], 'scope' => ['prohibited'], 'mode' => ['prohibited']]);
+            $member->forceFill(['visual_effects' => (bool) $data['visual_effects']])->save();
+
+            return back();
+        }
         $data = $request->validate([
             'scope' => ['required', 'string', Rule::in(['member', 'admin'])],
             'mode' => ['required', 'string', Rule::in(['light', 'dark'])],
