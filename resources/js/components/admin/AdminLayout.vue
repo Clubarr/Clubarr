@@ -45,7 +45,7 @@ const groups = computed(() => {
         { group: 'Requests', items: [
             { key: 'request-settings', label: 'Request settings', icon: themedIcon('admin', 'request-settings'), url: u.requestSettings },
             { key: 'request-queue', label: 'Request queue', icon: themedIcon('admin', 'request-queue'), url: u.requestQueue, badge: 'request-settings' },
-            { key: 'analytics-requests', label: 'Request analytics', icon: themedIcon('admin', 'analytics-requests'), url: u.analyticsRequests },
+            { key: 'analytics-requests', label: 'Request analytics', icon: themedIcon('admin', 'analytics-requests'), url: nav['analytics-requests'] },
         ] },
         { group: 'Insights', items: [
             { key: 'admin-statistics', label: 'Statistics', icon: themedIcon('admin', 'admin-statistics'), url: u.adminStatistics },
@@ -53,7 +53,6 @@ const groups = computed(() => {
             { key: 'analytics-live', label: 'Live activity', icon: themedIcon('admin', 'analytics-live'), url: u.live },
             { key: 'analytics-servers', label: 'Server health', icon: themedIcon('admin', 'analytics-servers'), url: u.analyticsServers },
             { key: 'analytics-members', label: 'Member analytics', icon: themedIcon('admin', 'analytics-members'), url: nav['analytics-members'] },
-            { key: 'analytics-requests', label: 'Request analytics', icon: themedIcon('admin', 'analytics-requests'), url: nav['analytics-requests'] },
             { key: 'analytics-automation', label: 'Automation analytics', icon: themedIcon('admin', 'analytics-automation'), url: nav['analytics-automation'] },
             { key: 'alert-center', label: 'Alert center', icon: themedIcon('admin', 'alert-center'), url: u.alertCenter },
             { key: 'reports', label: 'Reports', icon: themedIcon('admin', 'reports'), url: u.reports },
