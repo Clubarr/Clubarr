@@ -45,10 +45,11 @@ let chart;
 let observer;
 let themeObserver;
 let media;
+let disposed = false;
 const motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 function draw() {
-    if (!echarts || !box.value) return;
+    if (disposed || !echarts || !box.value) return;
     chart ??= echarts.init(box.value, null, { renderer: 'svg' });
     const p = palette(box.value, props.prefix);
     const option = typeof props.option === 'function' ? props.option(p) : props.option;
@@ -60,10 +61,11 @@ onMounted(async () => {
     try {
         echarts = await load();
     } catch {
-        failed.value = true;
+        if (!disposed) failed.value = true;
 
         return;
     }
+    if (disposed || !box.value) return;
     draw();
     observer = new ResizeObserver(() => chart?.resize());
     observer.observe(box.value);
@@ -76,6 +78,7 @@ onMounted(async () => {
 });
 watch(() => [props.option, props.table], draw, { deep: true });
 onBeforeUnmount(() => {
+    disposed = true;
     observer?.disconnect();
     themeObserver?.disconnect();
     motion?.removeEventListener?.('change', draw);
