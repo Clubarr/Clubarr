@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { inspect, inventory, snapshot, violations } from '../../scripts/theme-boundary.mjs';
+import { inspect, inventory, snapshot, violations, legacyAdditions } from '../../scripts/theme-boundary.mjs';
 import { themedIcon } from '../../resources/theme/roles.js';
 import { Info, Ticket } from '../../resources/theme/icons.js';
 
@@ -113,4 +113,30 @@ test('dashboard pages have no grandfathered appearance and use theme-owned respo
     const member = readFileSync(new URL('../../resources/theme/pages/MemberHome.css', import.meta.url), 'utf8');
     assert.match(member, /--v3-layout-member-hero-columns/);
     assert.match(member, /--v3-layout-member-action-columns/);
+});
+
+test('migrated pages cannot regain legacy exemptions even with a matching fingerprint', () => {
+    const file = 'resources/js/pages/MemberHome.vue';
+    const rows = inspect(file, '<template><div style="color:red" /></template>');
+    assert.ok(violations(rows, snapshot(rows)).length);
+    assert.ok(violations([], { [file]: { count: 1, digest: 'stale' } }).length);
+});
+
+test('legacy findings may only be removed, not exchanged or duplicated', () => {
+    const file = 'resources/js/pages/Example.vue';
+    const original = inspect(file, '<template><div style="color:red" /><div style="padding:1rem" /></template>');
+    const reduced = inspect(file, '<template><div style="padding:1rem" /></template>');
+    const exchanged = inspect(file, '<template><div style="color:blue" /></template>');
+    assert.deepEqual(legacyAdditions(reduced, original), []);
+    assert.deepEqual(legacyAdditions(original.map(row => ({ ...row, line: row.line + 1 })), original), []);
+    assert.ok(legacyAdditions(exchanged, original).length);
+    assert.ok(legacyAdditions([...original, original[0]], original).length);
+    assert.ok(legacyAdditions(reduced.map(row => ({ ...row, file: file.replace('Example', 'Other') })), original).length);
+});
+
+test('migrated page styles cannot add unsupported compiler options', () => {
+    const file = 'resources/js/pages/MemberHome.vue';
+    for (const attrs of ['module', 'lang="scss"', 'custom="x"']) {
+        assert.ok(inspect(file, '<template><div /></template><style scoped src="../../theme/pages/MemberHome.css" ' + attrs + '></style>').length);
+    }
 });
