@@ -10,9 +10,10 @@ import { previewOptions, applyPayload } from '../../support/themePreview.js';
 const props = defineProps({
     theme: { type: Object, required: true },
     name: String, id: String, version: String, enabled: Boolean, compatible: Boolean,
-    settings: { type: Object, default: () => ({}) }, applyUrl: String, compact: Boolean,
+    settings: { type: Object, default: () => ({}) }, applyUrl: String, compact: Boolean, previewOnly: Boolean, fixedMode: String,
 });
-const mode = ref(defaults.previewMode);
+const mode = ref(props.fixedMode ?? defaults.previewMode);
+watch(() => props.fixedMode, value => { if (value === 'light' || value === 'dark') mode.value = value; });
 const scope = ref('member');
 const options = ref(previewOptions(props.settings));
 const saveEffects = ref(false);
@@ -23,7 +24,7 @@ const expanded = ref(!props.compact);
 const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles));
 const supported = computed(() => [2, 3].includes(props.theme.engine) && scope.value !== 'admin');
 const active = computed(() => props.enabled && props.settings.active?.[scope.value] === props.id);
-const canApply = computed(() => props.enabled && props.compatible && !props.settings.safeMode && !!props.applyUrl);
+const canApply = computed(() => !props.previewOnly && props.enabled && props.compatible && !props.settings.safeMode && !!props.applyUrl);
 const controls = [
     { key: 'glow', label: t('Ambient glow') },
     { key: 'glass', label: t('Glass effects') },
@@ -55,7 +56,7 @@ function apply() {
     <div class="tp">
         <div class="tp-toolbar">
             <strong><Palette data-icon-role="inline" aria-hidden="true" /> {{ t('Theme preview') }}</strong>
-            <div class="cx-actions">
+            <div v-if="!fixedMode" class="cx-actions">
                 <button type="button" class="cx-btn is-sm" :aria-pressed="mode === 'light'" @click="mode = 'light'"><Sun data-icon-role="hint" aria-hidden="true" /> {{ t('Light') }}</button>
                 <button type="button" class="cx-btn is-sm" :aria-pressed="mode === 'dark'" @click="mode = 'dark'"><Moon data-icon-role="hint" aria-hidden="true" /> {{ t('Dark') }}</button>
             </div>
@@ -74,10 +75,10 @@ function apply() {
                 </div>
             </div>
         </div>
-        <p class="cx-hint">{{ t('Illustrative preview, not a live page. No settings change until you apply.') }}</p>
+        <p class="cx-hint">{{ previewOnly ? t('Draft preview. No settings are saved.') : t('Illustrative preview, not a live page. No settings change until you apply.') }}</p>
         <button v-if="compact" type="button" class="cx-btn is-sm" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? t('Hide preview controls') : t('Customize preview') }}</button>
         <div v-if="expanded" class="tp-controls">
-            <label class="cx-field">{{ t('Preview and apply to') }}
+            <label class="cx-field">{{ previewOnly ? t('Preview area') : t('Preview and apply to') }}
                 <select v-model="scope"><option value="member">{{ t('Member theme') }}</option><option value="public">{{ t('Public website theme') }}</option><option value="admin">{{ t('Admin theme') }}</option></select>
             </label>
             <template v-if="supported">
@@ -94,10 +95,10 @@ function apply() {
             </template>
             <p v-if="settings.brandAccent" class="cx-hint">{{ t('Your custom brand colour overrides the theme accent.') }}</p>
             <p v-if="active" class="cx-hint" role="status">{{ t('Active for this area') }}</p>
-            <p v-if="!canApply && !settings.safeMode" class="cx-hint">{{ t('Install and enable this exact theme version to apply it.') }}</p>
+            <p v-if="!previewOnly && !canApply && !settings.safeMode" class="cx-hint">{{ t('Install and enable this exact theme version to apply it.') }}</p>
             <p v-if="settings.safeMode" class="cx-hint">{{ t('Recovery mode is on.') }}</p>
             <p v-if="error" class="cx-error" role="alert">{{ error }}</p>
-            <button type="button" class="cx-btn is-primary" :disabled="!canApply || applying" @click="apply">{{ applying ? t('Applying theme…') : t('Apply theme') }}</button>
+            <button v-if="!previewOnly" type="button" class="cx-btn is-primary" :disabled="!canApply || applying" @click="apply">{{ applying ? t('Applying theme…') : t('Apply theme') }}</button>
         </div>
     </div>
 </template>
