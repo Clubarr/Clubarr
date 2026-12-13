@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { inspect, inventory, snapshot, violations } from '../../scripts/theme-boundary.mjs';
+import { themedIcon } from '../../resources/theme/roles.js';
+import { Info, Ticket } from '../../resources/theme/icons.js';
+
+test('Core cannot introduce presentation outside Theme Engine', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    const errors = violations(inventory(), baseline);
+    assert.deepEqual(errors, [], errors.slice(0, 20).join('\n'));
+});
+
+test('reject local CSS, inline overrides, library icons, runtime styling and disguised bindings', () => {
+    const file = 'resources/js/components/Example.vue';
+    const template = markup => '<template>' + markup + '</template>';
+    for (const markup of [
+        '<div style="padding: 1rem" />', '<div :style="computedStyle" />',
+        '<div v-bind:style="{}" />', '<div v-bind="bag" />', '<div :[key]="value" />',
+        '<div class="mx-card bg-blue-500" />', '<button @click="el.style.color = color" />',
+        '<svg fill="red" />', '<Icon :size="18" />', '<div v-html="html" />',
+        '<div><input width="18" /></div>', '<span :style="meter(percent)" />',
+    ]) assert.ok(inspect(file, template(markup)).length, markup);
+    for (const block of [
+        '<style>.x {color:red}</style>', '<style scoped src="./bad.css"></style>',
+        '<style scoped src="../../theme/components/Other.css"></style>',
+        '<style scoped>.a { margin: var(--local) }</style>',
+    ]) assert.ok(inspect(file, template('<div />') + block).length, block);
+    for (const code of [
+        "import './override.css'", "import { Plus } from 'lucide-vue-next'",
+        "const s = { color: 'red' }", "el['style'].display = 'flex'", "el.style.setProperty('--x', value)",
+        "el.setAttribute('style', css)", "window.matchMedia('(max-width: 800px)')",
+        "const color = '#ff00aa'", 'const size = `${value}px`', 'el.animate(frames, opts)',
+    ]) assert.ok(inspect(file, '<script setup>' + code + '</script>').length, code);
+    assert.ok(inspect('resources/css/new.css', '.x {}').length);
+    assert.ok(inspect('resources/views/components/x.blade.php', '<div style="{{ $value }}">').length);
+    assert.ok(inspect('app/Services/Test.php', 'return "<style>.x{color:red}</style>";').length);
+    assert.deepEqual(inspect(file, template('<button :aria-busy="loading" :disabled="loading" class="mx-btn" />')), []);
+});
+
+test('legacy findings are file-specific and cannot be exchanged for new ones', () => {
+    const file = 'resources/js/pages/Example.vue';
+    const source = '<template><p style="color:red">Text</p></template>';
+    const baseline = snapshot(inspect(file, source));
+    assert.deepEqual(violations(inspect(file, source.replace('Text', 'Label')), baseline), []);
+    assert.deepEqual(violations(inspect(file, source.replace(' style="color:red"', '')), baseline), []);
+    assert.ok(violations(inspect(file, source.replace('red', 'blue')), baseline).length);
+    assert.ok(violations(inspect(file.replace('Example', 'Other'), source), baseline).length);
+    assert.ok(violations(inspect(file.replace('pages', 'components'), source), baseline).length);
+});
+
+test('navigation resolves only registered icon roles', () => {
+    assert.equal(themedIcon('member', 'access'), Ticket);
+    assert.equal(themedIcon('member', '__proto__'), Info);
+    assert.equal(themedIcon('constructor', 'anything'), Info);
+});

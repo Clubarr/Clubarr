@@ -1,4 +1,5 @@
 <script setup>
+import { defaults } from '../../../theme/geometry.js';
 import { Film, Moon, Sun, Play, RotateCcw, Palette, CheckCircle2 } from '../../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
@@ -11,7 +12,7 @@ const props = defineProps({
     name: String, id: String, version: String, enabled: Boolean, compatible: Boolean,
     settings: { type: Object, default: () => ({}) }, applyUrl: String, compact: Boolean,
 });
-const mode = ref('dark');
+const mode = ref(defaults.previewMode);
 const scope = ref('member');
 const options = ref(previewOptions(props.settings));
 const saveEffects = ref(false);

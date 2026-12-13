@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "theme:check": "node scripts/theme-boundary.mjs",
     "build": "vite build",
     "dev": "vite",
     "test": "node --import ./tests/js/register.mjs --test 'tests/js/*.test.mjs'"

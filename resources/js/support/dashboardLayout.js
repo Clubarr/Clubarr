@@ -1,12 +1,14 @@
+import { defaults } from '../../theme/geometry.js';
+
 // Only registered widgets can participate in the dashboard layout.
 // Permission filtering affects presentation, never server authorization.
 export const dashboardWidgets = Object.freeze([
-    { id: 'metrics', label: 'Key figures', size: 'wide', fields: ['memberships', 'admissions', 'requests', 'backups'] },
-    { id: 'operations', label: 'Attention & system', size: 'wide', fields: [] },
-    { id: 'trends', label: 'Growth & trends', size: 'wide', fields: ['growth', 'requests', 'jobs'] },
-    { id: 'plugins', label: 'From plugins', size: 'wide', fields: ['pluginWidgets'] },
-    { id: 'media', label: 'Servers & streaming', size: 'wide', fields: ['servers', 'liveDataUrl'] },
-    { id: 'members', label: 'Upcoming & recent activity', size: 'wide', fields: ['memberships', 'activity'] },
+    { id: 'metrics', label: 'Key figures', size: defaults.widgetSize, fields: ['memberships', 'admissions', 'requests', 'backups'] },
+    { id: 'operations', label: 'Attention & system', size: defaults.widgetSize, fields: [] },
+    { id: 'trends', label: 'Growth & trends', size: defaults.widgetSize, fields: ['growth', 'requests', 'jobs'] },
+    { id: 'plugins', label: 'From plugins', size: defaults.widgetSize, fields: ['pluginWidgets'] },
+    { id: 'media', label: 'Servers & streaming', size: defaults.widgetSize, fields: ['servers', 'liveDataUrl'] },
+    { id: 'members', label: 'Upcoming & recent activity', size: defaults.widgetSize, fields: ['memberships', 'activity'] },
 ]);
 const byId = new Map(dashboardWidgets.map(widget => [widget.id, widget]));
 const sizes = new Set(['half', 'wide']);

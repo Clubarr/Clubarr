@@ -1,6 +1,7 @@
 <script setup>
+import { themedIcon } from '../../../theme/roles.js';
+import { CornerDownLeft, Search } from '../../../theme/icons.js';
 import { router } from '@inertiajs/vue3';
-import { CornerDownLeft, FileText, MessagesSquare, Search, Server, Ticket, UserRound } from '../../../theme/icons.js';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { searchAdminPages } from '../../support/adminNavigation.js';
 
@@ -17,15 +18,14 @@ const query = ref('');
 const remote = ref([]);
 const loading = ref(false);
 const selected = ref(0);
-const icons = { member: UserRound, invitation: Ticket, server: Server, ticket: MessagesSquare };
 const sections = { member: 'Members', invitation: 'Invitations', server: 'Media servers', ticket: 'Support' };
 
 const pageResults = computed(() => {
     const q = query.value.trim().toLowerCase();
     const list = searchAdminPages(props.pages, q);
-    return (q ? list : list.slice(0, 12)).map(p => ({ type: 'page', label: p.label, detail: p.group, url: p.url, icon: p.icon ?? FileText }));
+    return (q ? list : list.slice(0, 12)).map(p => ({ type: 'page', label: p.label, detail: p.group, url: p.url, icon: p.icon ?? themedIcon('command', 'page') }));
 });
-const results = computed(() => [...pageResults.value, ...remote.value.map(r => ({ ...r, icon: icons[r.type] ?? FileText }))]);
+const results = computed(() => [...pageResults.value, ...remote.value.map(r => ({ ...r, icon: themedIcon('command', r.type) }))]);
 const grouped = computed(() => {
     const out = [];
     results.value.forEach((item, index) => {

@@ -1,8 +1,9 @@
 <script setup>
+import { themedIcon } from '../../../theme/roles.js';
+import { Clapperboard, LogOut, Moon, Settings, Sun } from '../../../theme/icons.js';
 import { tabCount } from '../../../theme/measurements.js';
 import { brandMark } from '../../../theme/geometry.js';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Settings, ShieldCheck, Sun, Ticket, UserRound, Users } from '../../../theme/icons.js';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
@@ -16,16 +17,16 @@ const SECTION = { home: 'home', requests: 'discover', find: 'library', access: '
 const active = computed(() => SECTION[props.current] ?? props.current);
 
 const primaryNav = computed(() => [
-    { key: 'home', label: t('Home'), icon: House, url: props.urls.home },
-    { key: 'discover', label: t('Discover'), icon: Compass, url: props.urls.requests, badge: 'requests' },
-    { key: 'access', label: t('My access'), tabLabel: t('Access'), icon: Ticket, url: props.urls.access, badge: 'access' },
-    { key: 'club', label: t('Community'), tabLabel: t('Club'), icon: Users, url: props.urls.club, badge: 'club' },
-    { key: 'help', label: t('Help'), icon: CircleHelp, url: props.badges?.helpLink ?? props.urls.help, badge: 'help' },
+    { key: 'home', label: t('Home'), icon: themedIcon('member', 'home'), url: props.urls.home },
+    { key: 'discover', label: t('Discover'), icon: themedIcon('member', 'discover'), url: props.urls.requests, badge: 'requests' },
+    { key: 'access', label: t('My access'), tabLabel: t('Access'), icon: themedIcon('member', 'access'), url: props.urls.access, badge: 'access' },
+    { key: 'club', label: t('Community'), tabLabel: t('Club'), icon: themedIcon('member', 'club'), url: props.urls.club, badge: 'club' },
+    { key: 'help', label: t('Help'), icon: themedIcon('member', 'help'), url: props.badges?.helpLink ?? props.urls.help, badge: 'help' },
 ].filter(item => item.url));
 
 const secondaryNav = computed(() => [
-    { key: 'library', label: t('Library'), icon: Search, url: portalVisible(props.site?.portal, 'library') ? props.urls.find : null },
-    { key: 'stats', label: t('Statistics'), icon: BarChart3, url: portalVisible(props.site?.portal, 'statistics') ? props.urls.stats : null },
+    { key: 'library', label: t('Library'), icon: themedIcon('member', 'library'), url: portalVisible(props.site?.portal, 'library') ? props.urls.find : null },
+    { key: 'stats', label: t('Statistics'), icon: themedIcon('member', 'stats'), url: portalVisible(props.site?.portal, 'statistics') ? props.urls.stats : null },
 ].filter(item => item.url));
 // The bottom tab bar holds at most five items; Store then moves to the account menu on small screens.
 const tabs = computed(() => (primaryNav.value.length > 5 ? primaryNav.value.filter(item => item.key !== 'store') : primaryNav.value));
@@ -36,11 +37,11 @@ const nav = computed(() => [
 ]);
 
 const more = computed(() => [
-    { label: t('My account'), icon: UserRound, url: props.urls.account },
-    props.urls.devices ? { label: t('Devices'), icon: MonitorSmartphone, url: props.urls.devices } : null,
-    props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: ShieldCheck, url: props.urls.mySecurity } : null,
-    props.urls.inviteFriend ? { label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
-    props.viewer?.admin && props.urls.overview ? { label: t('Admin'), icon: PanelsTopLeft, url: props.urls.overview } : null,
+    { label: t('My account'), icon: themedIcon('member', 'account'), url: props.urls.account },
+    props.urls.devices ? { label: t('Devices'), icon: themedIcon('member', 'devices'), url: props.urls.devices } : null,
+    props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: themedIcon('member', 'security'), url: props.urls.mySecurity } : null,
+    props.urls.inviteFriend ? { label: t('Invite a friend'), icon: themedIcon('member', 'invite'), url: props.urls.inviteFriend } : null,
+    props.viewer?.admin && props.urls.overview ? { label: t('Admin'), icon: themedIcon('member', 'admin'), url: props.urls.overview } : null,
 ].filter(item => item?.url));
 
 const initials = computed(() => (props.viewer?.name ?? '').trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase());

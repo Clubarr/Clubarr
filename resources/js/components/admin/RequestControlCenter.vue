@@ -1,7 +1,8 @@
 <script setup>
+import { themedIcon } from '../../../theme/roles.js';
+import { Search } from '../../../theme/icons.js';
 import { meter } from '../../../theme/measurements.js';
 import { Link, router } from '@inertiajs/vue3';
-import { Activity, AlertTriangle, CheckCircle, Clock, List, Search, Send } from '../../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import Panel from './Panel.vue';
 import EmptyState from './EmptyState.vue';
@@ -14,12 +15,12 @@ const filters = ref({ ...props.center.filters });
 const busy = ref(false);
 watch(() => props.center.filters, value => { filters.value = { ...value }; });
 const metrics = computed(() => [
-    { label: 'Total requests', value: props.center.totals.requests, icon: List, status: '' },
-    { label: 'Active Arr requests', value: props.center.totals.active, icon: Clock, status: 'info', filter: 'active' },
-    { label: 'Imported by Arr', value: props.center.totals.available, icon: CheckCircle, status: 'ok', filter: 'available' },
-    { label: 'Needs attention', value: props.center.totals.attention, icon: AlertTriangle, status: 'warn', filter: 'attention' },
-    { label: 'Playback confirmed', value: props.center.totals.ready, icon: Activity, status: 'ok' },
-    { label: 'Sent to Seerr', value: props.center.totals.seerr, icon: Send, status: 'info', filter: 'seerr' },
+    { label: 'Total requests', value: props.center.totals.requests, icon: themedIcon('request', 'total'), status: '' },
+    { label: 'Active Arr requests', value: props.center.totals.active, icon: themedIcon('request', 'active'), status: 'info', filter: 'active' },
+    { label: 'Imported by Arr', value: props.center.totals.available, icon: themedIcon('request', 'imported'), status: 'ok', filter: 'available' },
+    { label: 'Needs attention', value: props.center.totals.attention, icon: themedIcon('request', 'attention'), status: 'warn', filter: 'attention' },
+    { label: 'Playback confirmed', value: props.center.totals.ready, icon: themedIcon('request', 'ready'), status: 'ok' },
+    { label: 'Sent to Seerr', value: props.center.totals.seerr, icon: themedIcon('request', 'seerr'), status: 'info', filter: 'seerr' },
 ]);
 const statusOptions = [
     ['queued', 'Queued'], ['processing', 'Processing'], ['partial', 'Partially imported'], ['available', 'Imported by Arr'],

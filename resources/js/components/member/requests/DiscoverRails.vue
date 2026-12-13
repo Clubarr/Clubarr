@@ -1,4 +1,5 @@
 <script setup>
+import { defaults } from '../../../../theme/geometry.js';
 import { Deferred } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { catalogueAction } from '../../../support/requestAvailability.js';
@@ -12,7 +13,7 @@ import TitleRail from '../TitleRail.vue';
 const props = defineProps({ discover: Object, catalogueContext: { type: Object, default: () => ({ enabled: true, direct: false }) }, searchLink: { type: Function, required: true } });
 const emit = defineEmits(['open']);
 const filter = ref('all');
-const layout = ref('grid');
+const layout = ref(defaults.discoverLayout);
 const filters = computed(() => [['all', t('All titles')], ['movie', t('Films')], ['tv', t('Series')]]);
 const STATE_WORDS = { available: mark('On the server'), partial: mark('Partly available'), processing: mark('Coming'), requested: mark('Requested') };
 const titles = computed(() => discoverTitles(props.discover?.popular?.items, filter.value));

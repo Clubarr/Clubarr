@@ -1,7 +1,8 @@
 <script setup>
+import { themedIcon } from '../../../theme/roles.js';
+import { Activity, Database, HeartPulse, Settings } from '../../../theme/icons.js';
 import { chartHeight } from '../../../theme/geometry.js';
 import { Link } from '@inertiajs/vue3';
-import { Activity, Database, HeartPulse, LayoutDashboard, Settings, Users } from '../../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import MediaServerCard from './MediaServerCard.vue';
 import Panel from './Panel.vue';
@@ -12,11 +13,11 @@ import { dateTime, number } from '../../support/format.js';
 const props = defineProps({ server: Object, libraries: Array, capabilities: Array, health: Object, activity: Object, links: Object });
 const tab = ref('overview');
 const tabs = computed(() => [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'users', label: 'Users', icon: Users },
-    { id: 'libraries', label: 'Libraries', icon: Database },
-    ...(props.server.activityState !== 'restricted' ? [{ id: 'activity', label: 'Activity', icon: Activity }] : []),
-    ...(props.health ? [{ id: 'health', label: 'Health', icon: HeartPulse }] : []),
+    { id: 'overview', label: 'Overview', icon: themedIcon('server', 'overview') },
+    { id: 'users', label: 'Users', icon: themedIcon('server', 'users') },
+    { id: 'libraries', label: 'Libraries', icon: themedIcon('server', 'libraries') },
+    ...(props.server.activityState !== 'restricted' ? [{ id: 'activity', label: 'Activity', icon: themedIcon('server', 'activity') }] : []),
+    ...(props.health ? [{ id: 'health', label: 'Health', icon: themedIcon('server', 'health') }] : []),
 ]);
 watch(tabs, values => { if (!values.some(item => item.id === tab.value)) tab.value = 'overview'; });
 const pct = value => value === null || value === undefined ? '—' : number(value) + '%';

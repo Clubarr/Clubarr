@@ -1,5 +1,6 @@
 <script setup>
-import { Check, BookOpen, Server, UserRound } from '../../../theme/icons.js';
+import { themedIcon } from '../../../theme/roles.js';
+import { Check } from '../../../theme/icons.js';
 import { computed } from 'vue';
 import { t } from '../../support/i18n.js';
 
@@ -7,9 +8,9 @@ const props = defineProps({ current: { type: Number, required: true }, guideCoun
 const total = computed(() => props.guideCount + 2);
 const active = computed(() => props.current === 0 ? 'access' : props.current === total.value - 1 ? 'account' : 'guide');
 const stages = computed(() => [
-    { key: 'access', label: t('Server access'), icon: Server, done: props.current > 0 },
-    ...(props.guideCount ? [{ key: 'guide', label: active.value === 'guide' ? t('Guide :current of :total', { current: props.current, total: props.guideCount }) : t('Guides'), icon: BookOpen, done: active.value === 'account' }] : []),
-    { key: 'account', label: t('Your account'), icon: UserRound, done: false },
+    { key: 'access', label: t('Server access'), icon: themedIcon('onboarding', 'access'), done: props.current > 0 },
+    ...(props.guideCount ? [{ key: 'guide', label: active.value === 'guide' ? t('Guide :current of :total', { current: props.current, total: props.guideCount }) : t('Guides'), icon: themedIcon('onboarding', 'guide'), done: active.value === 'account' }] : []),
+    { key: 'account', label: t('Your account'), icon: themedIcon('onboarding', 'account'), done: false },
 ]);
 </script>
 

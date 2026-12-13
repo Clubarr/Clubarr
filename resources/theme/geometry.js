@@ -15,3 +15,10 @@ export const workflow = {
     zoom: { minZoom: 0.3, maxZoom: 1.6 },
     center: point => ({ x: point.x - 110, y: point.y - 24 }),
 };
+
+export const defaults = Object.freeze({
+    widgetSize: 'wide',
+    discoverLayout: 'grid',
+    previewMode: 'dark',
+    ticketTone: 'accent',
+});

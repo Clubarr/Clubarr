@@ -1,7 +1,8 @@
 <script setup>
+import { themedIcon } from '../../../theme/roles.js';
+import { BellRing, ShieldCheck } from '../../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { BellRing, CircleAlert, ClipboardList, Info, OctagonAlert, ShieldCheck } from '../../../theme/icons.js';
 import Panel from './Panel.vue';
 import EmptyState from './EmptyState.vue';
 import { attentionSummary, filterAttention, attentionLink } from '../../support/dashboardAttention.js';
@@ -15,7 +16,6 @@ const levels = [
     { key: 'warning', label: 'Warning' }, { key: 'task', label: 'To do' },
     { key: 'info', label: 'Info' }, { key: 'other', label: 'Other' },
 ];
-const icons = { critical: OctagonAlert, warning: CircleAlert, task: ClipboardList, info: Info, other: Info };
 const summary = computed(() => attentionSummary(props.rows));
 const matches = computed(() => filterAttention(props.rows, level.value, search.value));
 const shown = computed(() => expanded.value ? matches.value : matches.value.slice(0, 6));
@@ -46,7 +46,7 @@ watch([level, search], () => { expanded.value = false; });
                     <EmptyState v-if="!matches.length" title="No matching items" text="Change the priority or search to see other items." />
                     <ul v-else class="attention-list">
                         <li v-for="(row, index) in shown" :key="index">
-                            <span class="cx-attention-icon" :class="'is-' + row.level"><component :is="icons[row.level] ?? Info" data-icon-role="feedback" aria-hidden="true" /></span>
+                            <span class="cx-attention-icon" :class="'is-' + row.level"><component :is="themedIcon('attention', row.level)" data-icon-role="feedback" aria-hidden="true" /></span>
                             <div class="attention-copy">
                                 <small>{{ label(row.level) }}</small><strong>{{ row.title }}</strong><span>{{ row.detail }}</span>
                                 <component v-if="link(row)" :is="link(row).external ? 'a' : Link" :href="link(row).href" class="cx-btn"

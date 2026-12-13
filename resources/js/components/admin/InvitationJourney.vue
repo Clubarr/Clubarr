@@ -1,13 +1,13 @@
 <script setup>
-import { Mail, Eye, Ticket, CheckCircle } from '../../../theme/icons.js';
+import { themedIcon } from '../../../theme/roles.js';
 import { computed } from 'vue';
 
 const props = defineProps({ invite: { type: Object, required: true } });
 const milestones = computed(() => [
-    { label: 'Delivery', value: props.invite.delivery?.length ? props.invite.delivery.map(item => item.channel).join(' · ') : 'No delivery recorded', icon: Mail, observed: Boolean(props.invite.delivery?.length) },
-    { label: 'Recorded visits', value: props.invite.recordedVisits ?? 0, icon: Eye, observed: (props.invite.recordedVisits ?? 0) > 0 },
-    { label: 'Redemptions', value: props.invite.uses ?? 0, icon: Ticket, observed: (props.invite.uses ?? 0) > 0 },
-    { label: 'Active accounts', value: props.invite.activeAccounts ?? 0, icon: CheckCircle, observed: (props.invite.activeAccounts ?? 0) > 0 },
+    { label: 'Delivery', value: props.invite.delivery?.length ? props.invite.delivery.map(item => item.channel).join(' · ') : 'No delivery recorded', icon: themedIcon('journey', 'delivery'), observed: Boolean(props.invite.delivery?.length) },
+    { label: 'Recorded visits', value: props.invite.recordedVisits ?? 0, icon: themedIcon('journey', 'visits'), observed: (props.invite.recordedVisits ?? 0) > 0 },
+    { label: 'Redemptions', value: props.invite.uses ?? 0, icon: themedIcon('journey', 'redemptions'), observed: (props.invite.uses ?? 0) > 0 },
+    { label: 'Active accounts', value: props.invite.activeAccounts ?? 0, icon: themedIcon('journey', 'accounts'), observed: (props.invite.activeAccounts ?? 0) > 0 },
 ]);
 </script>
 
