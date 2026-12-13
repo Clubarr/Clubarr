@@ -6,7 +6,7 @@ import { router } from '@inertiajs/vue3';
 import { t } from '../../support/i18n.js';
 import Donut from '../analytics/Donut.vue';
 import SeriesChart from '../analytics/SeriesChart.vue';
-import { previewStyle } from '../../../theme/preview.js';
+import { previewStyle, previewContrast } from '../../../theme/preview.js';
 import { previewOptions, applyPayload } from '../../support/themePreview.js';
 
 const props = defineProps({
@@ -17,6 +17,7 @@ const props = defineProps({
 const mode = ref(props.fixedMode ?? defaults.previewMode);
 watch(() => props.fixedMode, value => { if (value === 'light' || value === 'dark') mode.value = value; });
 const scope = ref('member');
+const viewport = ref('auto');
 const options = ref(previewOptions(props.settings));
 const saveEffects = ref(false);
 const replay = ref(0);
@@ -24,6 +25,11 @@ const applying = ref(false);
 const error = ref('');
 const expanded = ref(!props.compact);
 const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles));
+const contrast = computed(() => previewContrast(styles.value));
+const contrastNames = computed(() => ({
+    body: t('Page text'), card: t('Card text'), muted: t('Muted text'), accent: t('Accent text'),
+    primary: t('Primary button'), secondary: t('Secondary button'),
+}));
 const chartRevision = computed(() => JSON.stringify(styles.value));
 const chartLabels = ['1', '2', '3', '4', '5'];
 const chartSeries = computed(() => [
@@ -73,7 +79,13 @@ function apply() {
                 <button type="button" class="cx-btn is-sm" :aria-pressed="mode === 'dark'" @click="mode = 'dark'"><Moon data-icon-role="hint" aria-hidden="true" /> {{ t('Dark') }}</button>
             </div>
         </div>
-        <div :key="replay + ':' + mode + ':' + scope" class="tp-stage" :style="styles" :data-scope="scope" :aria-label="t('Illustrative theme preview')">
+        <label v-if="previewOnly" class="cx-field">{{ t('Preview width') }}
+            <select v-model="viewport" class="tp-width-select">
+                <option value="auto">{{ t('Available width') }}</option><option value="phone">{{ t('Phone') }}</option>
+                <option value="tablet">{{ t('Tablet') }}</option><option value="desktop">{{ t('Desktop') }}</option>
+            </select>
+        </label>
+        <div :key="replay + ':' + mode + ':' + scope" class="tp-stage" :style="styles" :data-scope="scope" :data-preview-width="viewport" :aria-label="t('Illustrative theme preview')">
             <div class="tp-nav"><Film data-icon-role="feedback" aria-hidden="true" /><b>{{ name }}</b><span>{{ t('Preview') }}</span></div>
             <div class="tp-body">
                 <div class="tp-hero">
@@ -104,6 +116,16 @@ function apply() {
                     </div>
                 </template>
             </div>
+        </div>
+        <div v-if="previewOnly" class="tp-contrast">
+            <strong>{{ t('Flat colour contrast') }}</strong>
+            <p class="cx-hint">{{ t('Normal text target: 4.5:1. These checks do not cover images, gradients, focus or the live page.') }}</p>
+            <dl>
+                <div v-for="row in contrast" :key="row.key">
+                    <dt>{{ contrastNames[row.key] }}</dt>
+                    <dd>{{ row.ratio === null ? t('Unavailable') : row.ratio.toFixed(2) + ':1' }} · {{ row.pass ? t('Pass') : t('Review') }}</dd>
+                </div>
+            </dl>
         </div>
         <p class="cx-hint">{{ previewOnly ? t('Draft preview. No settings are saved.') : t('Illustrative preview, not a live page. No settings change until you apply.') }}</p>
         <button v-if="compact" type="button" class="cx-btn is-sm" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? t('Hide preview controls') : t('Customize preview') }}</button>
