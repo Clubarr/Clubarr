@@ -66,23 +66,25 @@ img.portal-brand-mark { background: transparent; }
 .site-public .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
     min-height: max(2.75rem, var(--mx-button-height)); max-width: 100%; padding: .4rem var(--mx-button-padding);
-    border: 1px solid var(--mx-control); border-radius: var(--mx-button-radius);
-    background: var(--mx-surface); color: var(--mx-text);
+    border: 1px solid var(--mx-button-secondary-border); border-radius: var(--mx-button-radius);
+    background: var(--mx-button-secondary-bg); color: var(--mx-button-secondary-text);
     font: inherit; font-size: var(--mx-button-font-size); font-weight: var(--mx-button-weight);
     text-decoration: none; text-align: center; white-space: normal; overflow-wrap: anywhere; cursor: pointer;
 }
 .mx-btn:hover,
-.site-public .btn:hover { filter: none; border-color: var(--mx-text); }
+.site-public .btn:hover { filter: brightness(1.06); border-color: var(--mx-button-secondary-hover-border); }
 .mx-btn-primary,
-.site-public .btn.primary { border-color: transparent; background: var(--mx-accent); color: var(--mx-on-accent); box-shadow: none; }
+.site-public .btn.primary { border-color: var(--mx-button-primary-border); background: var(--mx-button-primary-bg); color: var(--mx-button-primary-text); box-shadow: none; }
 .mx-btn-primary:hover,
-.site-public .btn.primary:hover { border-color: transparent; background: var(--mx-accent); filter: brightness(1.06); }
+.site-public .btn.primary:hover { border-color: var(--mx-button-primary-hover-border); background: var(--mx-button-primary-bg); filter: brightness(1.06); }
 .mx-btn:disabled, .mx-btn[aria-disabled="true"],
 .site-public .btn:disabled { opacity: .55; cursor: not-allowed; }
-.mx-btn-quiet { border-color: transparent; background: transparent; color: var(--mx-accent-text); padding: 0 .6rem; }
-.mx-btn-quiet:hover { border-color: transparent; background: var(--mx-accent-soft); }
+.mx-btn-quiet { border-color: var(--mx-button-quiet-border); background: var(--mx-button-quiet-bg); color: var(--mx-button-quiet-text); padding: .4rem var(--mx-button-quiet-padding); }
+.mx-btn-quiet:hover { border-color: var(--mx-button-quiet-hover-border); background: var(--mx-button-quiet-hover-bg); }
 .mx-btn-danger { border-color: color-mix(in srgb, var(--mx-fail) 45%, transparent); color: var(--mx-fail); background: transparent; }
 .mx-btn-danger:hover { border-color: var(--mx-fail); background: var(--mx-fail-soft); }
+/* Keep disabled actions distinct, independent of the chosen preset. */
+.mx-btn:disabled, .mx-btn[aria-disabled="true"], .site-public .btn:disabled { filter: none; }
 .mx-btn-small { min-height: max(2.75rem, var(--mx-button-height)); padding: .25rem min(.85rem, var(--mx-button-padding)); font-size: min(.875rem, var(--mx-button-font-size)); }
 .mx-btn > svg, .site-public .btn > svg { flex: none; width: var(--mx-button-icon-size); height: var(--mx-button-icon-size); }
 .mx .mx-btn:focus-visible, .site-public .btn:focus-visible { border-radius: var(--mx-button-radius); }
