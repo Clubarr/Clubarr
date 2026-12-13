@@ -59,6 +59,7 @@ final class AdminPluginsController
             'activeTheme' => Theme::plugin()?->id,
             'themeSelections' => collect(Theme::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => Theme::selection($scope)])->all(),
             'themeIntensity' => Theme::motionIntensity(),
+            'themeButtonStyles' => ['member' => Theme::buttonStyleOverride('member'), 'public' => Theme::buttonStyleOverride('public')],
             'themeEffects' => collect(['glow', 'glass', 'motion', 'posters'])->mapWithKeys(fn (string $effect) => [$effect => app(SiteSettings::class)->get('theme_'.$effect) !== '0'])->all(),
             'widgets' => app(Widgets::class)->available(),
             'widgetLayout' => Widgets::layout(),
@@ -101,6 +102,8 @@ final class AdminPluginsController
                 'selections.admin' => ['required', 'string', 'max:83'],
                 'selections.member' => ['required', 'string', 'max:83'],
                 'selections.public' => ['required', 'string', 'max:83'],
+                'buttonStyles' => ['sometimes', 'array:member,public'],
+                'buttonStyles.*' => ['required', 'string', Rule::in(['inherit', ...Theme::BUTTON_STYLES])],
                 'effects' => ['sometimes', 'array:glow,glass,motion,posters'],
                 'effects.*' => ['required', 'boolean'],
                 'intensity' => ['sometimes', 'required', 'string', Rule::in(Theme::MOTION_INTENSITIES)],
@@ -113,6 +116,9 @@ final class AdminPluginsController
                 }
                 $values['theme_'.$scope.'_plugin'] = $id;
             }
+            foreach ($data['buttonStyles'] ?? [] as $scope => $style) {
+                $values['theme_'.$scope.'_button_style'] = $style;
+            }
             foreach ($data['effects'] ?? [] as $effect => $enabled) {
                 $values['theme_'.$effect] = $enabled ? '1' : '0';
             }
@@ -120,7 +126,7 @@ final class AdminPluginsController
                 $values['theme_motion_intensity'] = $data['intensity'];
             }
             app(SiteSettings::class)->set($values);
-            Audit::log('plugin.theme_chosen', null, ['selections' => $data['selections'], 'effects' => $data['effects'] ?? [], 'intensity' => Theme::motionIntensity()]);
+            Audit::log('plugin.theme_chosen', null, ['selections' => $data['selections'], 'effects' => $data['effects'] ?? [], 'intensity' => Theme::motionIntensity(), 'buttonStyles' => $data['buttonStyles'] ?? []]);
 
             return back()->with('success', __('Theme applied.'));
         }
