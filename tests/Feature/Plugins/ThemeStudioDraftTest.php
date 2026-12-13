@@ -3,6 +3,7 @@
 namespace Tests\Feature\Plugins;
 
 use App\Models\User;
+use App\Plugins\Manifest;
 use App\Services\SiteSettings;
 use App\Services\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -76,6 +77,7 @@ class ThemeStudioDraftTest extends TestCase
             $this->assertSame($draft, app(SiteSettings::class)->get('theme_studio_draft'));
         }
     }
+
     public function test_effect_presets_persist_without_activation_and_reject_unknown_values(): void
     {
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
@@ -98,6 +100,6 @@ class ThemeStudioDraftTest extends TestCase
     public function test_editor_effect_registry_matches_manifest_contract(): void
     {
         $registry = json_decode((string) file_get_contents(resource_path('theme/effects.json')), true, 16, JSON_THROW_ON_ERROR);
-        $this->assertSame(\App\Plugins\Manifest::THEME_EFFECTS, $registry);
+        $this->assertSame(Manifest::THEME_EFFECTS, $registry);
     }
 }
