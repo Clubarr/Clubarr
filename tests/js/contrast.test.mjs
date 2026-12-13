@@ -120,7 +120,8 @@ test('admin danger actions use the fail text and tint pair in both modes', () =>
 
 test('theme entry motion keeps actionable text opaque', () => {
     const atmosphere = readFileSync(new URL('../../public/css/motion-atmosphere.css', import.meta.url), 'utf8');
-    for (const [source, keyframe] of [[css, 'mx-theme-enter'], [atmosphere, 'mx-atmosphere-reveal']]) {
+    const member = readFileSync(new URL('../../resources/css/member.css', import.meta.url), 'utf8');
+    for (const [source, keyframe] of [[member, 'mx-theme-enter'], [atmosphere, 'mx-atmosphere-reveal']]) {
         const rule = source.match(new RegExp(`@keyframes ${keyframe} \\{[\\s\\S]*?^\\}`, 'm'))?.[0];
         assert.ok(rule);
         assert.doesNotMatch(rule, /opacity:/);
