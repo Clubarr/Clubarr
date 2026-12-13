@@ -63,13 +63,17 @@ const groups = computed(() => {
             { key: 'challenges', label: 'Challenges', icon: themedIcon('admin', 'challenges'), url: nav.challenges },
             { key: 'announcements', label: 'Announcements', icon: themedIcon('admin', 'announcements'), url: nav.announcements },
         ] },
-        { group: 'Mail', items: [
+        { group: 'Mail', label: 'Communication', items: [
+            { key: 'alerts', label: 'Notification settings', icon: themedIcon('admin', 'alerts'), url: nav.alerts },
             { key: 'mail', label: 'Mail settings', icon: themedIcon('admin', 'mail'), url: nav.mail },
             { key: 'mail-texts', label: 'Mail texts', icon: themedIcon('admin', 'mail-texts'), url: nav['mail-texts'] },
             { key: 'newsletters', label: 'Newsletters', icon: themedIcon('admin', 'newsletters'), url: nav.newsletters },
             { key: 'mail-log', label: 'Mail log', icon: themedIcon('admin', 'mail-log'), url: nav['mail-log'] },
         ] },
-        { group: 'Website', items: [
+        { group: 'Website', label: 'Appearance & plugins', items: [
+            { key: 'plugins', label: 'Plugins', icon: themedIcon('admin', 'plugins'), url: u.plugins },
+            { key: 'marketplace', label: 'Plugin Marketplace', icon: themedIcon('admin', 'marketplace'), url: nav.marketplace },
+            { key: 'languages', label: 'Languages', icon: themedIcon('admin', 'languages'), url: u.languages },
             { key: 'look', label: 'Appearance', icon: themedIcon('admin', 'look'), url: nav.look },
             { key: 'front-page', label: 'Front page', icon: themedIcon('admin', 'front-page'), url: nav['front-page'] },
             { key: 'site-pages', label: 'Pages', icon: themedIcon('admin', 'site-pages'), url: nav['site-pages'] },
@@ -85,15 +89,11 @@ const groups = computed(() => {
         { group: 'Automation', items: [
             { key: 'workflows', label: 'Automation', icon: themedIcon('admin', 'workflows'), url: u.workflows },
             { key: 'access-automation', label: 'Access automation', icon: themedIcon('admin', 'access-automation'), url: nav['access-automation'] },
-            { key: 'plugins', label: 'Plugins', icon: themedIcon('admin', 'plugins'), url: u.plugins },
-            { key: 'marketplace', label: 'Plugin Marketplace', icon: themedIcon('admin', 'marketplace'), url: nav.marketplace },
             { key: 'webhooks', label: 'Webhooks', icon: themedIcon('admin', 'webhooks'), url: u.webhooks },
         ] },
         { group: 'System', items: [
             { key: 'system', label: 'System health', icon: themedIcon('admin', 'system'), url: u.system },
-            { key: 'languages', label: 'Languages', icon: themedIcon('admin', 'languages'), url: u.languages },
             { key: 'jobs', label: 'Jobs & queues', icon: themedIcon('admin', 'jobs'), url: u.jobs },
-            { key: 'alerts', label: 'Notification settings', icon: themedIcon('admin', 'alerts'), url: nav.alerts },
             { key: 'checks', label: 'System checks', icon: themedIcon('admin', 'checks'), url: nav.checks },
             { key: 'backups', label: 'Backups', icon: themedIcon('admin', 'backups'), url: u.backups },
             { key: 'settings', label: 'Settings', icon: themedIcon('admin', 'settings'), url: u.settings },
@@ -115,7 +115,7 @@ const groups = computed(() => {
         })).filter(i => i.url),
     })).filter(g => g.items.length);
 });
-const flat = computed(() => groups.value.flatMap(g => g.items.filter(i => !i.external).map(i => ({ ...i, group: g.group ?? 'Overview' }))));
+const flat = computed(() => groups.value.flatMap(g => g.items.filter(i => !i.external).map(i => ({ ...i, group: g.label ?? g.group ?? 'Overview' }))));
 const activeNav = computed(() => activeAdminPage(flat.value, props.current, page.url));
 const preferences = ref({ favorites: [], closed: [] });
 const navigationSaving = ref(false);
