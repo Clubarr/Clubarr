@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { motionDuration, counterFrame } from '../../resources/js/support/motion.js';
+import { motionDuration, counterFrame } from '../../resources/theme/motion.js';
 
 test('motion intensity only permits built-in finite durations', () => {
     assert.equal(motionDuration('subtle'), 360);

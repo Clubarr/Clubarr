@@ -14,10 +14,4 @@ const tabs = computed(() => communityTabs(props.urls, props.portal));
     </nav>
 </template>
 
-<style scoped>
-.community-tabs { display: flex; flex-wrap: wrap; gap: .4rem; border-bottom: 1px solid var(--mx-line); padding-bottom: .65rem; }
-.community-tab { flex: 0 1 auto; display: flex; align-items: center; justify-content: center; padding: .5rem 1rem; min-height: 2.75rem; border: 1px solid transparent; border-radius: var(--mx-radius-sm); color: var(--mx-text); text-decoration: none; font-weight: 600; }
-.community-tab[aria-current="page"] { color: var(--mx-accent-text); background: var(--mx-accent-soft); border-color: var(--mx-accent); }
-.community-tab:hover { border-color: var(--mx-line); }
-@media (max-width: 600px) { .community-tab { flex: 1 1 7rem; } }
-</style>
+<style scoped src="../../../theme/components/member/CommunityTabs.css"></style>

@@ -77,11 +77,4 @@ const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
     </section>
 </template>
 
-<style scoped>
-.server-filter { min-width: min(100%, 12rem); }
-.filters { display: grid; gap: .5rem; }
-.filter-label { color: var(--mx-muted); font-size: .8rem; font-weight: 600; }
-.filter { display: flex; gap: .4rem; flex-wrap: wrap; }
-.count { font-variant-numeric: tabular-nums; opacity: .75; }
-.entries { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
-</style>
+<style scoped src="../../../../theme/components/member/requests/MyRequests.css"></style>

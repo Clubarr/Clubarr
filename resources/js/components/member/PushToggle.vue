@@ -86,7 +86,4 @@ async function change() {
     </div>
 </template>
 
-<style scoped>
-.push { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; }
-.push-text { display: grid; gap: .15rem; flex: 1 1 16rem; min-width: 0; }
-</style>
+<style scoped src="../../../theme/components/member/PushToggle.css"></style>

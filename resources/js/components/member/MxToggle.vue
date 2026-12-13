@@ -11,7 +11,7 @@ defineEmits(['update:modelValue']);
         <span class="mx-toggle-track" aria-hidden="true" />
         <span :class="hideLabel ? 'mx-sr' : null">
             {{ label }}
-            <span v-if="hint" class="mx-hint" style="display: block">{{ hint }}</span>
+            <span v-if="hint" class="mx-hint">{{ hint }}</span>
         </span>
     </label>
 </template>

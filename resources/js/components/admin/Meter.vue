@@ -1,4 +1,5 @@
 <script setup>
+import { meter } from '../../../theme/measurements.js';
 import { computed } from 'vue';
 
 const props = defineProps({ value: { type: Number, default: 0 }, max: { type: Number, default: 100 }, label: String, warn: Number, fail: Number });
@@ -8,6 +9,6 @@ const tone = computed(() => (props.fail !== undefined && percent.value >= props.
 
 <template>
     <div class="cx-meter" :class="tone" role="meter" :aria-valuenow="Math.round(percent)" aria-valuemin="0" aria-valuemax="100" :aria-label="label">
-        <span :style="{ width: `${percent}%` }" />
+        <span :style="meter(percent)" />
     </div>
 </template>

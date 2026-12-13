@@ -1,5 +1,5 @@
 <script setup>
-import { Copy, QrCode, Share2 } from 'lucide-vue-next';
+import { Copy, QrCode, Share2 } from '../../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import { copyInvitationLink } from '../../support/clipboard.js';
 import { t } from '../../support/i18n.js';
@@ -44,9 +44,9 @@ async function share() {
     <div class="mx-share" aria-live="polite">
         <label class="mx-field"><span>{{ t('Invitation link') }}</span><input ref="input" class="mx-input" :value="link" readonly @focus="$event.target.select()"></label>
         <div class="mx-share-row">
-            <button type="button" class="mx-btn mx-btn-primary" @click="copy"><Copy :size="16" aria-hidden="true" />{{ copied ? t('Copied') : t('Copy link') }}</button>
-            <button v-if="canShare" type="button" class="mx-btn" @click="share"><Share2 :size="16" aria-hidden="true" />{{ t('Share') }}</button>
-            <button type="button" class="mx-btn" :aria-expanded="showQr" @click="showQr = !showQr"><QrCode :size="16" aria-hidden="true" />{{ t('QR code') }}</button>
+            <button type="button" class="mx-btn mx-btn-primary" @click="copy"><Copy data-icon-role="action" aria-hidden="true" />{{ copied ? t('Copied') : t('Copy link') }}</button>
+            <button v-if="canShare" type="button" class="mx-btn" @click="share"><Share2 data-icon-role="action" aria-hidden="true" />{{ t('Share') }}</button>
+            <button type="button" class="mx-btn" :aria-expanded="showQr" @click="showQr = !showQr"><QrCode data-icon-role="action" aria-hidden="true" />{{ t('QR code') }}</button>
         </div>
         <p v-if="manualCopy" role="status" class="mx-muted">{{ t('Could not copy automatically. Copy the selected link manually.') }}</p>
         <div v-if="qr" class="mx-share-qr" role="img" :aria-label="t('Invitation QR code')" v-html="qr"></div>
@@ -54,9 +54,4 @@ async function share() {
     </div>
 </template>
 
-<style scoped>
-.mx-share { display: grid; gap: .75rem; }
-.mx-share-row { display: flex; flex-wrap: wrap; gap: .5rem; }
-.mx-share-qr { width: min(100%, 12rem); padding: .5rem; border-radius: var(--mx-radius-sm); background: #fff; }
-.mx-share-qr :deep(svg) { display: block; width: 100%; }
-</style>
+<style scoped src="../../../theme/components/member/MxInvitationShare.css"></style>

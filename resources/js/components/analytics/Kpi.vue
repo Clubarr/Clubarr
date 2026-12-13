@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-vue-next';
+import { ArrowDownRight, ArrowRight, ArrowUpRight } from '../../../theme/icons.js';
 import { computed } from 'vue';
 import { changePct } from '../../support/analytics.js';
 import { t } from '../../support/i18n.js';
@@ -20,14 +20,14 @@ const good = computed(() => (change.value === 0 ? null : (change.value > 0) !== 
 
 <template>
     <div class="cx-stat" :class="tone ? `is-${tone}` : null">
-        <span class="cx-stat-label"><component :is="icon" v-if="icon" :size="15" aria-hidden="true" />{{ label }}</span>
+        <span class="cx-stat-label"><component :is="icon" v-if="icon" data-icon-role="inline" aria-hidden="true" />{{ label }}</span>
         <strong v-if="!unavailable" class="cx-stat-value">{{ value }}</strong>
         <template v-else>
             <strong class="cx-stat-value ca-na">{{ t('Not available') }}</strong>
             <span v-if="hint" class="cx-stat-detail">{{ hint }}</span>
         </template>
         <span v-if="!unavailable && change !== null" class="ca-delta" :class="good === null ? null : good ? 'is-good' : 'is-bad'">
-            <ArrowUpRight v-if="change > 0" :size="14" aria-hidden="true" /><ArrowDownRight v-else-if="change < 0" :size="14" aria-hidden="true" /><ArrowRight v-else :size="14" aria-hidden="true" />
+            <ArrowUpRight v-if="change > 0" data-icon-role="hint" aria-hidden="true" /><ArrowDownRight v-else-if="change < 0" data-icon-role="hint" aria-hidden="true" /><ArrowRight v-else data-icon-role="hint" aria-hidden="true" />
             {{ t(':percent% vs previous period', { percent: (change > 0 ? '+' : '') + change }) }}
         </span>
         <span v-else-if="!unavailable && detail" class="cx-stat-detail">{{ detail }}</span>

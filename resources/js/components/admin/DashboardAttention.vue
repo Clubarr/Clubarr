@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { BellRing, CircleAlert, ClipboardList, Info, OctagonAlert, ShieldCheck } from 'lucide-vue-next';
+import { BellRing, CircleAlert, ClipboardList, Info, OctagonAlert, ShieldCheck } from '../../../theme/icons.js';
 import Panel from './Panel.vue';
 import EmptyState from './EmptyState.vue';
 import { attentionSummary, filterAttention, attentionLink } from '../../support/dashboardAttention.js';
@@ -46,7 +46,7 @@ watch([level, search], () => { expanded.value = false; });
                     <EmptyState v-if="!matches.length" title="No matching items" text="Change the priority or search to see other items." />
                     <ul v-else class="attention-list">
                         <li v-for="(row, index) in shown" :key="index">
-                            <span class="cx-attention-icon" :class="'is-' + row.level"><component :is="icons[row.level] ?? Info" :size="17" aria-hidden="true" /></span>
+                            <span class="cx-attention-icon" :class="'is-' + row.level"><component :is="icons[row.level] ?? Info" data-icon-role="feedback" aria-hidden="true" /></span>
                             <div class="attention-copy">
                                 <small>{{ label(row.level) }}</small><strong>{{ row.title }}</strong><span>{{ row.detail }}</span>
                                 <component v-if="link(row)" :is="link(row).external ? 'a' : Link" :href="link(row).href" class="cx-btn"
@@ -63,22 +63,4 @@ watch([level, search], () => { expanded.value = false; });
     </Panel>
 </template>
 
-<style scoped>
-.attention-body, .attention-filters { display: grid; gap: .75rem; min-width: 0; }
-.attention-body p { margin: 0; }
-.attention-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: .5rem; }
-.attention-summary > div { display: grid; gap: .25rem; padding: .65rem; border: 1px solid var(--cx-line); border-radius: .6rem; background: var(--cx-surface-2); }
-.attention-summary small, .attention-copy small { color: var(--cx-muted); overflow-wrap: anywhere; }
-.attention-summary strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
-.critical-count { color: var(--cx-fail); }
-.attention-filters input { width: 100%; min-width: 0; min-height: 44px; }
-.attention-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
-.attention-chips button { min-height: 44px; }
-.attention-chips button[aria-pressed="true"] { background: var(--cx-accent-soft); color: var(--cx-accent-ink); border-color: var(--cx-accent); }
-.attention-list { display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
-.attention-list li { display: flex; align-items: flex-start; gap: .65rem; border: 1px solid var(--cx-line); border-radius: .65rem; padding: .75rem; min-width: 0; }
-.attention-list li > span { flex: none; }
-.attention-copy { display: grid; gap: .35rem; min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.attention-copy > span { color: var(--cx-muted); font-size: .82rem; }
-.attention-copy .cx-btn { justify-self: start; min-height: 44px; white-space: normal; text-align: left; }
-</style>
+<style scoped src="../../../theme/components/admin/DashboardAttention.css"></style>

@@ -28,12 +28,4 @@ function markRead(id = null) {
     </section>
 </template>
 
-<style scoped>
-.ni { display:grid; gap:.75rem; min-width:0; }
-.ni-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
-.ni h2, .ni p { margin:0; }
-.ni-note { display:grid; gap:.45rem; border-top:1px solid var(--mx-line); padding-top:.75rem; overflow-wrap:anywhere; }
-.ni-note p { white-space:pre-wrap; }
-.ni .mx-btn { min-height:44px; justify-self:start; }
-.ni-unread { font-size:.8rem; font-weight:600; }
-</style>
+<style scoped src="../../../theme/components/member/MemberInbox.css"></style>

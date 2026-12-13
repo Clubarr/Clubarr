@@ -1,10 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { createApp, h } from 'vue';
-import '../theme/components.css';
-import '../theme/admin-actions.css';
-import '../css/clubarr.css';
-import '../css/admin.css';
-import '../css/member.css';
+import { progress } from '../theme/index.js';
 
 const pages = import.meta.glob('./pages/*.vue');
 
@@ -13,5 +9,5 @@ createInertiaApp({
     setup({ el, App, props, plugin }) {
         createApp({ render: () => h(App, props) }).use(plugin).mount(el);
     },
-    progress: { color: '#b7f36a' },
+    progress,
 });

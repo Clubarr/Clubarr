@@ -14,7 +14,7 @@ test('landing and Inertia load the same member palette before plugin overrides',
     const palette = source('public/css/member-tokens.css');
     assert.match(palette, /:root\s*\{[^}]*--mx-bg:\s*#f2f1f6/);
     assert.match(palette, /:root\[data-mx-theme="dark"\]\s*\{[^}]*--mx-bg:\s*#16131b/);
-    assert.doesNotMatch(source('resources/css/member.css'), /--mx-bg:\s*#[0-9a-f]{6}/i);
+    assert.doesNotMatch(source('resources/theme/member.css'), /--mx-bg:\s*#[0-9a-f]{6}/i);
 });
 
 test('public landing derives semantic colors and typography from the member palette', () => {

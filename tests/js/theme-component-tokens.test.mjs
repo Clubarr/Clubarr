@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { previewStyle, previewOptions } from '../../resources/js/support/themePreview.js';
+import { previewStyle } from '../../resources/theme/preview.js';
+import { previewOptions } from '../../resources/js/support/themePreview.js';
 const source = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 
 test('component tokens retain defaults and preview selected theme geometry', () => {
@@ -34,7 +35,7 @@ test('preview respects theme button presets without changing admin appearance', 
 });
 
 test('link defaults cannot override theme-owned action foregrounds', () => {
-    const css = source('resources/css/member.css');
+    const css = source('resources/theme/member.css');
     assert.match(css, /:where\(\.mx a\)\s*\{\s*color:\s*inherit/);
     assert.doesNotMatch(css, /\.mx :where\(a\)\s*\{\s*color:\s*inherit/);
     assert.match(css, /background:\s*var\(--mx-ticket-accent-button-bg\)/);
@@ -74,4 +75,14 @@ test('admin action geometry and style require explicit V3 opt-in', () => {
     theme.engine = 2;
     assert.notEqual(render()['--tp-primary-bg'], 'transparent');
     assert.equal(render()['--tp-button-radius'], '999px');
+});
+
+test('explicit geometry wins over shared V3 defaults in the target preview', () => {
+    const theme = { engine: 3, tokens: { light: { 'component-preset': 'editorial' } } };
+    const render = () => previewStyle(theme, 'light', previewOptions(), 'public');
+    assert.equal(render()['--tp-radius'], '0px');
+    assert.equal(render()['--tp-card-padding'], '1.5rem');
+    Object.assign(theme.tokens.light, { radius: '9px', 'card-padding': '18px' });
+    assert.equal(render()['--tp-radius'], '9px');
+    assert.equal(render()['--tp-card-padding'], '18px');
 });

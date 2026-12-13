@@ -1,6 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import { ArrowRight } from 'lucide-vue-next';
+import { ArrowRight } from '../../../theme/icons.js';
 import EmptyState from './EmptyState.vue';
 import StatusBadge from './StatusBadge.vue';
 
@@ -15,14 +15,9 @@ const labels = { active: 'Active', pending: 'Pending', disabled: 'Disabled', tem
         <li v-for="row in rows" :key="row.id">
             <div class="ms-reference-name"><strong>{{ row.name }}</strong><span>{{ row.scope === 'all' ? 'All libraries' : 'Restricted selection' }} · {{ labels[row.status || row.kind] || 'Unknown' }}</span></div>
             <StatusBadge v-if="row.missing" status="warn" :label="row.missing + ' missing selections'" />
-            <Link v-if="row.url" :href="row.url" class="cx-btn">{{ type === 'account' ? 'View account' : 'View invitation' }} <ArrowRight :size="15" aria-hidden="true" /></Link>
+            <Link v-if="row.url" :href="row.url" class="cx-btn">{{ type === 'account' ? 'View account' : 'View invitation' }} <ArrowRight data-icon-role="inline" aria-hidden="true" /></Link>
         </li>
     </ul>
 </template>
 
-<style scoped>
-.ms-reference-list { display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
-.ms-reference-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .7rem; border: 1px solid var(--cx-line); border-radius: .55rem; }
-.ms-reference-name { display: grid; gap: .2rem; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
-.ms-reference-name span { color: var(--cx-muted); font-size: .78rem; }
-</style>
+<style scoped src="../../../theme/components/admin/LibraryReferenceList.css"></style>

@@ -58,3 +58,18 @@
     .mx-empty--compact { padding: .9rem; }
     .mx-empty--compact .mx-btn { white-space: normal; text-align: center; }
 }
+
+.mx-toggle .mx-hint, .cx-chart-tip > span { display: block; }
+figure.cx-chart { margin: 0; }
+.cx-search-pending { margin-left: auto; }
+button.cx-nav-link.cx-desktop-only { border: 0; background: none; cursor: pointer; font: inherit; width: 100%; }
+.cx-nav-pin[aria-pressed="true"] > svg { fill: currentColor; }
+.cx-skeleton-block > .cx-skeleton:nth-child(3n+1) { width: 83%; }
+.cx-skeleton-block > .cx-skeleton:nth-child(3n+2) { width: 66%; }
+.cx-skeleton-block > .cx-skeleton:nth-child(3n) { width: 94%; }
+.ca-donut-key .cx-dot { background: var(--cx-chart); }
+.ca-donut-key [data-tone="info"] { background: var(--cx-info); }
+.ca-donut-key [data-tone="ok"] { background: var(--cx-ok); }
+.ca-donut-key [data-tone="warn"] { background: var(--cx-warn); }
+.ca-donut-key [data-tone="fail"] { background: var(--cx-chart-fail); }
+.ca-donut-key [data-tone="off"] { background: var(--cx-off); }

@@ -1,0 +1,8 @@
+.facts-body { display: grid; grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.facts-text { display: grid; gap: .6rem; min-width: 0; }
+.facts-text p { margin: 0; }
+.overview { line-height: 1.55; }
+.state { display: grid; gap: .5rem; justify-items: start; }
+.watch { display: flex; gap: .4rem; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.blocked { color: var(--mx-muted); }
+@media (max-width: 30rem) { .facts-body { grid-template-columns: 1fr; } .facts-body :deep(.mx-poster) { max-width: 7.5rem; } }

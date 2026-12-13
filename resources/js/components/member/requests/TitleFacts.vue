@@ -1,5 +1,6 @@
 <script setup>
-import { Play, Plus } from 'lucide-vue-next';
+import { poster } from '../../../../theme/geometry.js';
+import { Play, Plus } from '../../../../theme/icons.js';
 import { computed } from 'vue';
 import { t } from '../../../support/i18n.js';
 import MxNotice from '../MxNotice.vue';
@@ -36,7 +37,7 @@ const label = computed(() => props.direct && props.detail?.type === 'tv' ? t('Ch
             <template #actions><button class="mx-btn mx-btn-small" type="button" @click="emit('retry')">{{ t('Try again') }}</button></template>
         </MxNotice>
         <div v-else-if="detail" class="facts-body">
-            <MxPoster :src="detail.poster" :title="detail.name" :width="120" />
+            <MxPoster :src="detail.poster" :title="detail.name" :width="poster.detail" />
             <div class="facts-text">
                 <p class="mx-hint">{{ facts }}</p>
                 <p v-if="detail.genres?.length" class="mx-hint">{{ detail.genres.join(' · ') }}</p>
@@ -49,7 +50,7 @@ const label = computed(() => props.direct && props.detail?.type === 'tv' ? t('Ch
                         <ul v-if="watchLinks.length" class="watch" role="list">
                             <li v-for="server in watchLinks" :key="server.id">
                                 <a class="mx-btn mx-btn-primary mx-btn-small" :href="server.watch" target="_blank" rel="noopener noreferrer"
-                                    :aria-label="t('Watch :title on :server', { title: detail.name, server: server.name })"><Play :size="14" aria-hidden="true" />{{ t('Watch on :server', { server: server.name }) }}</a>
+                                    :aria-label="t('Watch :title on :server', { title: detail.name, server: server.name })"><Play data-icon-role="hint" aria-hidden="true" />{{ t('Watch on :server', { server: server.name }) }}</a>
                             </li>
                         </ul>
                     </template>
@@ -60,7 +61,7 @@ const label = computed(() => props.direct && props.detail?.type === 'tv' ? t('Ch
                     <template v-else-if="state === 'requestable'">
                         <MxStatus status="info" :label="t('Not on the server yet')" />
                         <p v-if="blocked" class="blocked">{{ blocked }}</p>
-                        <button v-else class="mx-btn mx-btn-primary" type="button" @click="emit('request')"><Plus :size="16" aria-hidden="true" />{{ label }}</button>
+                        <button v-else class="mx-btn mx-btn-primary" type="button" @click="emit('request')"><Plus data-icon-role="action" aria-hidden="true" />{{ label }}</button>
                     </template>
                     <template v-else>
                         <MxStatus status="unavailable" :label="t('Cannot be requested right now')" />
@@ -72,13 +73,4 @@ const label = computed(() => props.direct && props.detail?.type === 'tv' ? t('Ch
     </div>
 </template>
 
-<style scoped>
-.facts-body { display: grid; grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
-.facts-text { display: grid; gap: .6rem; min-width: 0; }
-.facts-text p { margin: 0; }
-.overview { line-height: 1.55; }
-.state { display: grid; gap: .5rem; justify-items: start; }
-.watch { display: flex; gap: .4rem; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
-.blocked { color: var(--mx-muted); }
-@media (max-width: 30rem) { .facts-body { grid-template-columns: 1fr; } .facts-body :deep(.mx-poster) { max-width: 7.5rem; } }
-</style>
+<style scoped src="../../../../theme/components/member/requests/TitleFacts.css"></style>

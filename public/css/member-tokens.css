@@ -27,8 +27,8 @@
     --mx-off: #5f6472;
     --mx-off-soft: #ebecef;
     --mx-shadow: 0 1px 2px rgb(28 25 35 / 6%), 0 10px 30px rgb(28 25 35 / 12%);
-    --mx-radius: 14px;
-    --mx-radius-sm: 8px;
+    --mx-radius: var(--v3-radius, 14px);
+    --mx-radius-sm: var(--v3-radius, 8px);
     /* Optional plugin component tokens; old themes retain the original geometry. */
     --mx-button-primary-bg: var(--mx-accent);
     --mx-button-primary-text: var(--mx-on-accent);
@@ -56,8 +56,8 @@
     --mx-button-font-size: .9375rem;
     --mx-button-weight: 600;
     --mx-control-radius: var(--mx-radius-sm);
-    --mx-card-padding: clamp(1rem, 2.4vw, 1.4rem);
-    --mx-navigation-radius: 999px;
+    --mx-card-padding: var(--v3-padding, clamp(1rem, 2.4vw, 1.4rem));
+    --mx-navigation-radius: var(--v3-radius, 999px);
     --mx-button-icon-size: 18px;
     --mx-font: var(--member-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     --mx-display: var(--cb-font-display, var(--mx-font));

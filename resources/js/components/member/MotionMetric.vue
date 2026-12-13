@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { counterFrame, motionDuration } from '../../support/motion.js';
+import { counterFrame, motionDuration } from '../../../theme/motion.js';
 
 const props = defineProps({ value: { type: Number, required: true }, format: { type: Function, required: true }, profile: String });
 const target = computed(() => Math.max(0, Math.round(Number.isFinite(props.value) ? props.value : 0)));

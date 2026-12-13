@@ -1,0 +1,7 @@
+.hl-card { display: grid; gap: .5rem; align-content: start; }
+.hl-card h3, .hl-card p { margin: 0; }
+.hl-card .mx-btn { justify-self: start; }
+.hl-progress { width: 100%; height: .5rem; accent-color: var(--mx-accent); }
+.hl-line { flex-wrap: wrap; justify-content: space-between; }
+.hl-split { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+.hl-split .mx-list { padding-block: .25rem; }

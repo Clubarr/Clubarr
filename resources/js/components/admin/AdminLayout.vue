@@ -1,6 +1,7 @@
 <script setup>
+import { adminDrawer } from '../../../theme/geometry.js';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Github, Bell, ChevronDown, ChevronRight, FileText, Globe, Image, Mail, Megaphone, Newspaper, Palette, Star, Trophy, Wrench, Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from 'lucide-vue-next';
+import { Github, Bell, ChevronDown, ChevronRight, FileText, Globe, Image, Mail, Megaphone, Newspaper, Palette, Star, Trophy, Wrench, Activity, ArrowDownLeft, ChartColumn, ChartLine, ChevronsLeft, ChevronsRight, Clapperboard, DatabaseBackup, FileChartColumn, Gauge, HeartPulse, Inbox, KeyRound, Languages, ListChecks, ListTodo, LogOut, Menu, MessagesSquare, Moon, PanelsTopLeft, Plug, Radio, Search, Server, Settings, ShieldAlert, ShieldCheck, Siren, Sparkles, Sun, Ticket, UserRound, Users, Webhook, Workflow, X } from '../../../theme/icons.js';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { initials } from '../../support/format.js';
 import { t } from '../../support/i18n.js';
@@ -217,7 +218,7 @@ function closeMenu(event) {
 let stopNavigate;
 onMounted(() => {
     try { collapsed.value = localStorage.getItem('cx-sidebar') === 'collapsed'; } catch { /* private mode */ }
-    mobile = window.matchMedia('(max-width: 900px)');
+    mobile = window.matchMedia(adminDrawer);
     mobile.addEventListener('change', resetDrawer);
     window.addEventListener('keydown', onKey);
     document.addEventListener('click', closeMenu);
@@ -238,17 +239,17 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
     <div class="cx" :class="{ 'is-collapsed': collapsed, 'is-drawer-open': drawer }">
         <aside id="cx-sidebar" class="cx-sidebar" aria-label="Admin">
             <button ref="drawerClose" type="button" class="cx-icon-btn cx-mobile-only" :aria-label="t('Close navigation')" @click="drawer = false">
-                <X :size="19" aria-hidden="true" />
+                <X data-icon-role="playback" aria-hidden="true" />
             </button>
             <Link class="cx-brand" :href="urls.overview">
                 <img v-if="site.logo" :src="site.logo" alt="">
-                <span v-else class="cx-brand-mark"><Clapperboard :size="18" /></span>
+                <span v-else class="cx-brand-mark"><Clapperboard data-icon-role="navigation" /></span>
                 <span class="cx-brand-text"><span>{{ site.name }}</span><small>{{ t('Control center') }}</small></span>
             </Link>
             <nav class="cx-nav" :aria-label="t('Admin navigation')">
                 <p v-if="navigationError" class="cx-nav-error" role="alert">Could not save navigation. Try again.</p>
                 <div v-if="pinned.length" class="cx-nav-section" :aria-label="t('Favorites')">
-                    <p class="cx-nav-group cx-favorites-heading"><Star :size="13" aria-hidden="true" /> {{ t('Favorites') }}</p>
+                    <p class="cx-nav-group cx-favorites-heading"><Star data-icon-role="metadata" aria-hidden="true" /> {{ t('Favorites') }}</p>
                     <AdminNavItem v-for="item in pinned" :key="item.key" :item="item" :active="item.key === activeNav"
                         :current-page="item.key === activeNav" :pinned="true" :can-pin="true" :saving="navigationSaving"
                         :badge="badges[item.badge ?? item.key]" :collapsed="collapsed" @pin="toggleFavorite(item)" />
@@ -257,7 +258,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                     <button v-if="group.group" type="button" class="cx-nav-group cx-nav-group-toggle" :class="{ 'is-active': groupActive(group) }"
                         :aria-expanded="groupOpen(group)" :aria-controls="'cx-nav-' + group.id"
                         :disabled="navigationSaving || !page.props.adminNavigation?.saveUrl" @click="toggleGroup(group)">
-                        <span>{{ t(group.label ?? group.group) }}<span v-if="!groupOpen(group) && groupHasWaiting(group)" class="cx-nav-count" aria-label="Contains waiting items">•</span></span><component :is="groupOpen(group) ? ChevronDown : ChevronRight" :size="15" aria-hidden="true" />
+                        <span>{{ t(group.label ?? group.group) }}<span v-if="!groupOpen(group) && groupHasWaiting(group)" class="cx-nav-count" aria-label="Contains waiting items">•</span></span><component :is="groupOpen(group) ? ChevronDown : ChevronRight" data-icon-role="inline" aria-hidden="true" />
                     </button>
                     <div v-show="groupOpen(group)" :id="'cx-nav-' + group.id" class="cx-nav-items">
                         <AdminNavItem v-for="item in group.items" :key="item.key" :item="item" :active="item.key === activeNav"
@@ -270,11 +271,11 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
             </nav>
             <div class="cx-sidebar-foot">
                 <Link class="cx-nav-link" :href="urls.home" :title="collapsed ? t('Member view') : undefined">
-                    <ArrowDownLeft :size="18" aria-hidden="true" /><span class="cx-nav-label">{{ t('Member view') }}</span>
+                    <ArrowDownLeft data-icon-role="navigation" aria-hidden="true" /><span class="cx-nav-label">{{ t('Member view') }}</span>
                 </Link>
-                <button type="button" class="cx-nav-link cx-desktop-only" style="border: 0; background: none; cursor: pointer; font: inherit; width: 100%"
+                <button type="button" class="cx-nav-link cx-desktop-only"
                     :aria-expanded="!collapsed" aria-controls="cx-sidebar" @click="toggleCollapsed">
-                    <component :is="collapsed ? ChevronsRight : ChevronsLeft" :size="18" aria-hidden="true" />
+                    <component :is="collapsed ? ChevronsRight : ChevronsLeft" data-icon-role="navigation" aria-hidden="true" />
                     <span class="cx-nav-label">{{ collapsed ? t('Expand sidebar') : t('Collapse sidebar') }}</span>
                 </button>
             </div>
@@ -283,14 +284,14 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
         <div class="cx-main" :inert="drawer">
             <header class="cx-topbar">
                 <button type="button" class="cx-icon-btn cx-mobile-only" ref="drawerTrigger" :aria-label="t('Open navigation')" aria-controls="cx-sidebar" :aria-expanded="drawer" @click="drawer = !drawer">
-                    <component :is="drawer ? X : Menu" :size="19" />
+                    <component :is="drawer ? X : Menu" data-icon-role="playback" />
                 </button>
                 <button v-if="urls.adminSearch" type="button" class="cx-search-trigger" aria-haspopup="dialog" @click="palette = true">
-                    <Search :size="16" aria-hidden="true" /><span>{{ t('Search members, pages…') }}</span><kbd class="cx-kbd">{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
+                    <Search data-icon-role="action" aria-hidden="true" /><span>{{ t('Search members, pages…') }}</span><kbd class="cx-kbd">{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
                 </button>
                 <div class="cx-topbar-end">
                     <button type="button" class="cx-icon-btn" :aria-label="theme === 'dark' ? t('Use light mode') : t('Use dark mode')" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
-                        <component :is="theme === 'dark' ? Sun : Moon" :size="18" />
+                        <component :is="theme === 'dark' ? Sun : Moon" data-icon-role="navigation" />
                     </button>
                     <small v-if="themeFailed" role="alert">Could not save your theme preference. Try again.</small>
                     <div class="cx-menu" @keydown.esc="closeAccountMenu">
@@ -299,13 +300,13 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                             <span class="cx-menu-who"><span>{{ viewer.name }}</span><small>{{ viewerRole }}</small></span>
                         </button>
                         <div v-show="menu" id="cx-account-menu" class="cx-popover">
-                            <Link :href="urls.account"><UserRound :size="16" aria-hidden="true" /> My account</Link>
-                            <Link :href="urls.home"><ArrowDownLeft :size="16" aria-hidden="true" /> {{ t('Member view') }}</Link>
-                            <Link v-if="urls.roles" :href="urls.roles"><ShieldCheck :size="16" aria-hidden="true" /> Roles &amp; permissions</Link>
+                            <Link :href="urls.account"><UserRound data-icon-role="action" aria-hidden="true" /> My account</Link>
+                            <Link :href="urls.home"><ArrowDownLeft data-icon-role="action" aria-hidden="true" /> {{ t('Member view') }}</Link>
+                            <Link v-if="urls.roles" :href="urls.roles"><ShieldCheck data-icon-role="action" aria-hidden="true" /> Roles &amp; permissions</Link>
                             <hr>
                             <form :action="urls.logout" method="post">
                                 <input type="hidden" name="_token" :value="page.props.csrfToken">
-                                <button><LogOut :size="16" aria-hidden="true" /> Sign out</button>
+                                <button><LogOut data-icon-role="action" aria-hidden="true" /> Sign out</button>
                             </form>
                         </div>
                     </div>
@@ -317,7 +318,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
             <footer class="cx-footer">
                 <span>Clubarr {{ site.version }}</span>
                 <a class="cx-footer-source" href="https://github.com/Clubarr/Clubarr" target="_blank" rel="noopener noreferrer">
-                    <Github :size="16" aria-hidden="true" /><span>GitHub</span><span class="sr-only"> — {{ t('Source code') }}</span>
+                    <Github data-icon-role="action" aria-hidden="true" /><span>GitHub</span><span class="sr-only"> — {{ t('Source code') }}</span>
                 </a>
             </footer>
         </div>

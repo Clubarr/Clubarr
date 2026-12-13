@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const rail = readFileSync(new URL('../../resources/js/components/member/TitleRail.vue', import.meta.url), 'utf8');
+const rail = readFileSync(new URL('../../resources/theme/components/member/TitleRail.css', import.meta.url), 'utf8');
 
 test('scrolling poster rails reserve space for the outer focus ring and theme hover lift', () => {
     const rule = rail.match(/\.mx-rail\s*\{([^}]+)\}/)?.[1] ?? '';

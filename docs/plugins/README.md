@@ -413,3 +413,11 @@ The preset controls gap, radius, padding, skeleton height, icon sizes and stroke
 ### Admin actions in V3
 
 A V3 admin theme can set `button-style` and the existing validated button radius, height, padding, font size, weight and icon size tokens per mode. Mixed retains the admin hierarchy. Filled uses the resolved accent and a computed foreground. Outlined uses the accent text or the admin accent ink. Primary, secondary and quiet actions retain their semantic classes. Destructive colors and disabled behavior stay distinct. Member and public overrides do not affect admin actions. Engines 1 and 2 retain the legacy admin styling.
+
+### Shared presentation contract
+
+The Theme Engine entry point is `resources/theme/index.js`. It loads built-in defaults in cascade order. Public and member shells also load the shared `public/css/member-tokens.css` and `portal-chrome.css` before plugin declarations. For Vue components the matching external file under `resources/theme/components` provides the built-in appearance. Vue keeps scoped selectors and lazy loading. A component can reference its own engine stylesheet, never supply its contents.
+
+Both V3 presets define shared spacing, surface geometry, shadows, heading size and weight, control padding, row padding, dialog width, status shape and icon scale. Explicit validated tokens such as radius and member card padding take precedence over preset defaults. Absence of a preset retains the built-in geometry. Control focus, state labels and reduced motion stay mandatory. Icons are static imports from the engine registry. A manifest cannot select a module, image URL, raw SVG or CSS expression.
+
+Chart layouts, palettes, motion, icon roles and geometry are shipped under `resources/theme`. Core supplies data, translated labels, table equivalents, accessible names and interaction. Measurement functions accept finite numbers, constrain percentages and return only known properties. Marketplace preview uses an isolated sample and the same preset data. Site-wide custom CSS is a separate legacy administrator setting.

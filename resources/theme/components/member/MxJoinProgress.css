@@ -1,0 +1,6 @@
+.mx-join-progress { display: grid; gap: .55rem; min-width: 0; }
+.join-stages { display: flex; gap: .35rem; padding: 0; margin: 0; list-style: none; }
+.join-stages li { flex: 1; display: grid; justify-items: center; align-content: start; text-align: center; gap: .4rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); padding: .6rem .25rem; font-size: .75rem; min-width: 0; color: var(--mx-muted); overflow-wrap: anywhere; }
+.join-stages li[aria-current] { border-color: var(--mx-accent); color: var(--mx-text); background: var(--mx-raised); }
+.join-stages li.is-done { color: var(--mx-ok); }
+.join-stage-icon { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--mx-raised); }

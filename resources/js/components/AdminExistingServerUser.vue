@@ -83,6 +83,4 @@ watch([() => props.form.server, reload], async ([id, revision], [previousId, pre
     </section>
 </template>
 
-<style scoped>
-.link-review { display: grid; gap: .35rem; padding: .8rem; border: 1px solid var(--line); border-radius: .65rem; overflow-wrap: anywhere; }
-</style>
+<style scoped src="../../theme/components/AdminExistingServerUser.css"></style>

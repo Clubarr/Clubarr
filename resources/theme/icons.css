@@ -1,0 +1,22 @@
+/* Low specificity keeps component and action icon rules authoritative. */
+:where(svg[data-icon-role]) {
+    width: calc(var(--icon-base) * var(--v3-icon-scale, 1));
+    height: calc(var(--icon-base) * var(--v3-icon-scale, 1));
+    stroke-width: var(--v3-stroke, 2);
+}
+:where([data-icon-role="key"]) { --icon-base: 10px; }
+:where([data-icon-role="badge"]) { --icon-base: 11px; }
+:where([data-icon-role="metadata"]) { --icon-base: 13px; }
+:where([data-icon-role="hint"]) { --icon-base: 14px; }
+:where([data-icon-role="inline"]) { --icon-base: 15px; }
+:where([data-icon-role="action"]) { --icon-base: 16px; }
+:where([data-icon-role="feedback"]) { --icon-base: 17px; }
+:where([data-icon-role="navigation"]) { --icon-base: 18px; }
+:where([data-icon-role="playback"]) { --icon-base: 19px; }
+:where([data-icon-role="heading"]) { --icon-base: 20px; }
+:where([data-icon-role="metric"]) { --icon-base: 21px; }
+:where([data-icon-role="provider"]) { --icon-base: 23px; }
+:where([data-icon-role="entity"]) { --icon-base: 24px; }
+:where([data-icon-role="empty"]) { --icon-base: 26px; }
+:where([data-icon-role="ticket"]) { --icon-base: 28px; }
+:where([data-icon-role="brand"]) { --icon-base: 48px; }

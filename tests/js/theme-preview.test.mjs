@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { previewStyle, previewOptions, applyPayload } from '../../resources/js/support/themePreview.js';
+import { previewStyle } from '../../resources/theme/preview.js';
+import { previewOptions, applyPayload } from '../../resources/js/support/themePreview.js';
 
 test('preview style uses known safe tokens and rejects injected CSS', () => {
     const theme = { engine: 2, tokens: { dark: { background: '#11151b', accent: '#d7b17b', surface: 'url(https://evil.example/)', radius: '12px', font: 'system', arbitrary: '#ffffff' } }, effects: { glow: 'strong', motion: 'atmospheric' } };

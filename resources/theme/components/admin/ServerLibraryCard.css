@@ -1,0 +1,10 @@
+.ms-library-card { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--cx-line); border-radius: .75rem; padding: 1rem; }
+.ms-library-card header { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.ms-library-card header > div { min-width: 0; overflow-wrap: anywhere; }
+.ms-library-card h3 { margin: 0 0 .15rem; }
+.ms-library-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .65rem; background: var(--cx-surface-2); color: var(--cx-accent); flex: none; }
+.ms-library-card header span:not(.ms-library-icon), .ms-library-card dt { color: var(--cx-muted); font-size: .78rem; }
+.ms-library-card dl { display: grid; gap: .45rem; margin: 0; }
+.ms-library-card dl > div { display: flex; justify-content: space-between; gap: .5rem; }
+.ms-library-card dd { margin: 0; font-weight: 650; }
+.ms-library-card .cx-btn { justify-content: space-between; min-height: 2.75rem; }

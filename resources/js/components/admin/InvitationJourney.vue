@@ -1,5 +1,5 @@
 <script setup>
-import { Mail, Eye, Ticket, CheckCircle } from 'lucide-vue-next';
+import { Mail, Eye, Ticket, CheckCircle } from '../../../theme/icons.js';
 import { computed } from 'vue';
 
 const props = defineProps({ invite: { type: Object, required: true } });
@@ -15,7 +15,7 @@ const milestones = computed(() => [
     <div v-if="!invite.template" class="cx-invite-journey" aria-label="Recorded invitation activity">
         <div class="cx-invite-milestones">
             <div v-for="item in milestones" :key="item.label" class="cx-invite-milestone" :class="{ 'is-observed': item.observed }">
-                <span class="cx-hint"><component :is="item.icon" :size="14" aria-hidden="true" />{{ item.label }}</span>
+                <span class="cx-hint"><component :is="item.icon" data-icon-role="hint" aria-hidden="true" />{{ item.label }}</span>
                 <strong>{{ item.value }}</strong>
             </div>
         </div>
@@ -24,13 +24,4 @@ const milestones = computed(() => [
     </div>
 </template>
 
-<style scoped>
-.cx-invite-journey { min-width: 0; display: grid; gap: .45rem; }
-.cx-invite-milestones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
-.cx-invite-milestone { border-top: 3px solid var(--cx-line); background: var(--cx-surface-2); border-radius: .4rem; padding: .5rem; min-width: 0; display: grid; gap: .25rem; overflow-wrap: anywhere; }
-.cx-invite-milestone.is-observed { border-top-color: var(--cx-ok); }
-.cx-invite-milestone .cx-hint { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
-.cx-invite-milestone strong { font-size: .83rem; }
-.cx-invite-waiting { color: var(--cx-warn); font-size: .8rem; font-weight: 600; }
-@media (max-width: 720px) { .cx-invite-milestones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-</style>
+<style scoped src="../../../theme/components/admin/InvitationJourney.css"></style>

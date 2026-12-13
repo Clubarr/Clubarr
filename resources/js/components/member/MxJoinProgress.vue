@@ -1,5 +1,5 @@
 <script setup>
-import { Check, BookOpen, Server, UserRound } from 'lucide-vue-next';
+import { Check, BookOpen, Server, UserRound } from '../../../theme/icons.js';
 import { computed } from 'vue';
 import { t } from '../../support/i18n.js';
 
@@ -18,18 +18,11 @@ const stages = computed(() => [
         <p class="mx-muted mx-small" aria-live="polite">{{ t('Step :current of :total', { current: current + 1, total }) }}</p>
         <ol class="join-stages" :aria-label="t('Progress')">
             <li v-for="stage in stages" :key="stage.key" :aria-current="stage.key === active ? 'step' : undefined" :class="{ 'is-done': stage.done }">
-                <span class="join-stage-icon"><component :is="stage.done ? Check : stage.icon" :size="17" aria-hidden="true" /></span>
+                <span class="join-stage-icon"><component :is="stage.done ? Check : stage.icon" data-icon-role="feedback" aria-hidden="true" /></span>
                 <span>{{ stage.label }}<span v-if="stage.done" class="mx-sr"> · {{ t('Done') }}</span></span>
             </li>
         </ol>
     </div>
 </template>
 
-<style scoped>
-.mx-join-progress { display: grid; gap: .55rem; min-width: 0; }
-.join-stages { display: flex; gap: .35rem; padding: 0; margin: 0; list-style: none; }
-.join-stages li { flex: 1; display: grid; justify-items: center; align-content: start; text-align: center; gap: .4rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); padding: .6rem .25rem; font-size: .75rem; min-width: 0; color: var(--mx-muted); overflow-wrap: anywhere; }
-.join-stages li[aria-current] { border-color: var(--mx-accent); color: var(--mx-text); background: var(--mx-raised); }
-.join-stages li.is-done { color: var(--mx-ok); }
-.join-stage-icon { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--mx-raised); }
-</style>
+<style scoped src="../../../theme/components/member/MxJoinProgress.css"></style>

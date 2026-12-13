@@ -1,6 +1,8 @@
 <script setup>
+import { meter } from '../../../../theme/measurements.js';
+import { poster } from '../../../../theme/geometry.js';
 import { Link } from '@inertiajs/vue3';
-import { Bell, Play } from 'lucide-vue-next';
+import { Bell, Play } from '../../../../theme/icons.js';
 import { computed } from 'vue';
 import { mark, t, tc } from '../../../support/i18n.js';
 import { requestStatus } from '../../../support/requestStatus.js';
@@ -25,13 +27,13 @@ const hasDetails = computed(() => props.detailsAction === 'details');
 <template>
     <li :id="entry.anchor" :tabindex="entry.anchor ? -1 : undefined" class="entry" :class="{ 'is-ready': ['available', 'partial_ready'].includes(entry.status) }">
         <div class="entry-head">
-            <div class="entry-art"><MxPoster :src="entry.poster" :title="entry.title" :width="64" /></div>
+            <div class="entry-art"><MxPoster :src="entry.poster" :title="entry.title" :width="poster.summary" /></div>
             <div class="entry-title">
                 <h3>{{ entry.title }}<template v-if="entry.season != null"> · {{ t('Season :number', { number: entry.season }) }}</template></h3>
                 <p class="mx-hint">{{ entry.server }}<template v-if="entry.year"> · {{ entry.year }}</template></p>
             </div>
             <div class="entry-status">
-                <span v-if="entry.readUrl" class="mx-status is-ok"><Bell :size="14" aria-hidden="true" />{{ t('New') }}</span>
+                <span v-if="entry.readUrl" class="mx-status is-ok"><Bell data-icon-role="hint" aria-hidden="true" />{{ t('New') }}</span>
                 <MxStatus :status="status.status" :label="status.label" />
             </div>
         </div>
@@ -40,7 +42,7 @@ const hasDetails = computed(() => props.detailsAction === 'details');
             <template v-if="entry.canVerify">
                 <span v-if="entry.season != null">{{ progress }}</span>
                 <span v-if="entry.fulfilled > entry.playable" class="mx-hint">{{ t(':count imported and waiting for library confirmation', { count: entry.fulfilled - entry.playable }) }}</span>
-                <div v-if="entry.cost > 1" class="mx-meter-track" role="img" :aria-label="progress"><span :style="{ width: percent + '%' }" /></div>
+                <div v-if="entry.cost > 1" class="mx-meter-track" role="img" :aria-label="progress"><span :style="meter(percent)" /></div>
             </template>
             <span v-else-if="entry.fulfilled" class="mx-hint">{{ t(':fulfilled of :cost imported · Check availability on :server', { fulfilled: entry.fulfilled, cost: entry.cost, server: entry.server }) }}</span>
             <span v-if="entry.refund">{{ tc('{1} 1 request returned to your quota|[2,*] :count requests returned to your quota', entry.refund) }}</span>
@@ -58,7 +60,7 @@ const hasDetails = computed(() => props.detailsAction === 'details');
 
         <div v-if="entry.watch || entry.open || entry.readUrl || hasDetails || searchUrl" class="entry-actions">
             <a v-if="entry.watch" class="mx-btn mx-btn-small" :href="entry.watchLink ?? entry.watch" target="_blank" rel="noopener noreferrer">
-                <Play :size="14" aria-hidden="true" />{{ t('Watch on :server', { server: entry.server }) }}
+                <Play data-icon-role="hint" aria-hidden="true" />{{ t('Watch on :server', { server: entry.server }) }}
             </a>
             <a v-else-if="entry.open" class="mx-btn mx-btn-small" :href="entry.open" target="_blank" rel="noopener noreferrer">{{ t('Open :server', { server: entry.server }) }}</a>
             <button v-if="hasDetails" class="mx-btn mx-btn-small" type="button" :aria-label="t('Details for :title', { title: entry.title })" @click="emit('details', entry)">{{ t('Details') }}</button>
@@ -68,20 +70,4 @@ const hasDetails = computed(() => props.detailsAction === 'details');
     </li>
 </template>
 
-<style scoped>
-.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .45rem .8rem; padding: .7rem .85rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); min-width: 0; }
-.entry.is-ready { border-inline-start: 4px solid var(--mx-accent); }
-.entry:target { border-color: var(--mx-accent); }
-.entry-head { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; min-width: 0; grid-column: 1; grid-row: 1; }
-.entry-art { width: 4rem; flex: 0 0 4rem; }
-.entry-title { flex: 1 1 10rem; min-width: 0; }
-.entry-title h3, .entry-title p { margin: 0; overflow-wrap: anywhere; }
-.entry-status { display: flex; gap: .4rem; flex-wrap: wrap; }
-.entry-progress { display: grid; gap: .3rem; grid-column: 1 / -1; }
-.entry-progress:empty { display: none; }
-.entry-episodes { grid-column: 1 / -1; }
-.entry-progress .mx-meter-track { width: min(14rem, 100%); }
-.entry-episodes summary { cursor: pointer; min-height: 1.5rem; color: var(--mx-accent-text); font-size: .875rem; }
-.entry-actions { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; grid-column: 2; grid-row: 1; max-width: 24rem; }
-@media (max-width: 680px) { .entry { grid-template-columns: minmax(0, 1fr); } .entry-actions { grid-column: 1; grid-row: auto; justify-content: flex-start; max-width: none; } }
-</style>
+<style scoped src="../../../../theme/components/member/requests/RequestEntry.css"></style>

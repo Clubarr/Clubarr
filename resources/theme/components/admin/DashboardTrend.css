@@ -1,0 +1,14 @@
+.trend-content { display: grid; gap: .75rem; min-width: 0; }
+.trend-content p { margin: 0; }
+.trend-range { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; }
+.trend-range select, .trend-inspect select { min-height: 44px; max-width: 100%; }
+.trend-total { display: grid; gap: .2rem; }
+.trend-total strong { font-size: clamp(1.7rem, 3vw, 2.2rem); font-variant-numeric: tabular-nums; }
+.trend-comparison { display: grid; gap: .3rem; padding: .7rem; border: 1px solid var(--cx-line); border-radius: .6rem; background: var(--cx-surface-2); color: var(--cx-muted); font-size: .78rem; overflow-wrap: anywhere; }
+.trend-comparison strong { color: var(--cx-text); font-size: 1.1rem; }
+.trend-inspect { display: grid; gap: .5rem; border-top: 1px solid var(--cx-line); padding-top: .65rem; }
+.trend-inspect label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; font-size: .8rem; }
+.trend-inspect dl { margin: 0; display: grid; gap: .35rem; }
+.trend-inspect dl > div { display: flex; justify-content: space-between; gap: .5rem; }
+.trend-inspect dt { color: var(--cx-muted); font-size: .8rem; }
+.trend-inspect dd { margin: 0; font-weight: 650; }

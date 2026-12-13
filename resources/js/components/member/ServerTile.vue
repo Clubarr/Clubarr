@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowUpRight, Play } from 'lucide-vue-next';
+import { ArrowUpRight, Play } from '../../../theme/icons.js';
 import { computed } from 'vue';
 import { t } from '../../support/i18n.js';
 import MxStatus from './MxStatus.vue';
@@ -26,11 +26,11 @@ const hint = computed(() => ({
         <p class="mx-muted mx-small">{{ hint }}</p>
         <div class="mx-server-actions">
             <a v-if="account.watch" class="mx-btn mx-btn-primary mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
-                <Play :size="16" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span>
+                <Play data-icon-role="action" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span>
             </a>
             <a v-else-if="account.status === 'pending' && account.kind === 'plex'" class="mx-btn mx-btn-primary mx-btn-small"
                 href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">
-                {{ t('Open Plex invitations') }}<ArrowUpRight :size="16" aria-hidden="true" />
+                {{ t('Open Plex invitations') }}<ArrowUpRight data-icon-role="action" aria-hidden="true" />
             </a>
             <a v-else-if="account.status === 'pending'" class="mx-btn mx-btn-primary mx-btn-small" :href="account.setup">{{ t('Finish setup') }}</a>
             <a v-else class="mx-btn mx-btn-small" :href="account.setup">{{ t('See details') }}</a>
@@ -38,15 +38,4 @@ const hint = computed(() => ({
     </article>
 </template>
 
-<style scoped>
-.mx-server { min-width: 0; overflow-wrap: anywhere; display: grid; gap: .7rem; align-content: start; border-top: 3px solid var(--mx-line); }
-.mx-server.is-active { border-top-color: var(--mx-accent-text); }
-.mx-server-actions .mx-btn { min-height: max(2.75rem, var(--mx-button-height)); max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); }
-.mx-server-actions .mx-btn svg { flex: none; }
-.mx-server-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-.mx-server-name { display: grid; flex: 1 1 8rem; min-width: 0; }
-.mx-server-name h3 { overflow-wrap: anywhere; }
-.mx-server-head :deep(.mx-status) { flex: 0 1 auto; max-width: 100%; }
-.mx-server-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .2rem; }
-.mx-server.is-unavailable, .mx-server.is-inactive { background: var(--mx-raised); }
-</style>
+<style scoped src="../../../theme/components/member/ServerTile.css"></style>

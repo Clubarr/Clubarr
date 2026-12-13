@@ -1,0 +1,4 @@
+.tf { display: grid; gap: .9rem; }
+.tf-qr { width: min(100%, 12rem); padding: .5rem; border-radius: var(--mx-radius-sm); background: #fff; }
+.tf-qr :deep(svg) { display: block; width: 100%; }
+.tf-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .35rem; margin: .5rem 0 0; padding: 0; list-style: none; }

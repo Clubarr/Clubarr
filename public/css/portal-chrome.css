@@ -89,12 +89,12 @@ img.portal-brand-mark { background: transparent; }
 .mx-btn > svg, .site-public .btn > svg { flex: none; width: var(--mx-button-icon-size); height: var(--mx-button-icon-size); }
 .mx .mx-btn:focus-visible, .site-public .btn:focus-visible { border-radius: var(--mx-button-radius); }
 .mx-card,
-.site-public .card { min-width: 0; padding: var(--mx-card-padding); border: 1px solid var(--mx-line); border-radius: var(--mx-radius); background: var(--mx-surface); }
-.mx-input, .mx select, .mx textarea { width: 100%; min-height: 2.75rem; padding: .55rem .8rem; border: 1px solid var(--mx-control); border-radius: var(--mx-control-radius); background: var(--mx-surface); color: var(--mx-text); font: inherit; }
+.site-public .card { box-shadow: var(--v3-shadow, none); min-width: 0; padding: var(--mx-card-padding); border: 1px solid var(--mx-line); border-radius: var(--mx-radius); background: var(--mx-surface); }
+.mx-input, .mx select, .mx textarea { width: 100%; min-height: 2.75rem; padding: var(--v3-control-padding, .55rem .8rem); border: 1px solid var(--mx-control); border-radius: var(--mx-control-radius); background: var(--mx-surface); color: var(--mx-text); font: inherit; }
 .mx-input:focus-visible, .mx select:focus-visible, .mx textarea:focus-visible { outline: 2px solid var(--mx-accent-text); outline-offset: 0; border-color: transparent; }
 .mx-input[aria-invalid="true"] { border-color: var(--mx-fail); }
 .mx-status,
-.site-public .status-state { display: inline-flex; align-items: center; gap: .35rem; width: fit-content; padding: .2rem .6rem .2rem .45rem; border-radius: 999px; font-size: .8125rem; font-weight: 650; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.site-public .status-state { display: inline-flex; align-items: center; gap: .35rem; width: fit-content; padding: .2rem .6rem .2rem .45rem; border-radius: var(--v3-status-radius, 999px); font-size: .8125rem; font-weight: 650; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .mx-status.is-ok,
 .site-public .status-state.is-up { color: var(--mx-ok); background: var(--mx-ok-soft); }
 .mx-status.is-warn,

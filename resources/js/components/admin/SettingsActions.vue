@@ -1,5 +1,5 @@
 <script setup>
-import { Save } from 'lucide-vue-next';
+import { Save } from '../../../theme/icons.js';
 
 defineProps({ label: { type: String, default: 'Save settings' }, processing: Boolean, disabled: Boolean, errors: Object });
 </script>
@@ -11,7 +11,7 @@ defineProps({ label: { type: String, default: 'Save settings' }, processing: Boo
         </ul>
         <div class="cx-actions">
             <button type="submit" class="cx-btn is-primary" :disabled="processing || disabled" :aria-busy="processing">
-                <Save :size="16" aria-hidden="true" />{{ processing ? 'Saving…' : label }}
+                <Save data-icon-role="action" aria-hidden="true" />{{ processing ? 'Saving…' : label }}
             </button>
             <slot />
         </div>

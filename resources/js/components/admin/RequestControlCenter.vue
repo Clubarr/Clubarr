@@ -1,6 +1,7 @@
 <script setup>
+import { meter } from '../../../theme/measurements.js';
 import { Link, router } from '@inertiajs/vue3';
-import { Activity, AlertTriangle, CheckCircle, Clock, List, Search, Send } from 'lucide-vue-next';
+import { Activity, AlertTriangle, CheckCircle, Clock, List, Search, Send } from '../../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import Panel from './Panel.vue';
 import EmptyState from './EmptyState.vue';
@@ -45,7 +46,7 @@ function selectStatus(status) {
         <p class="cx-hint">Local Clubarr request history, including requests sent from community wishes. Seerr status is external and not checked here. Import is not a guarantee of playback.</p>
         <div class="rc-metrics">
             <div v-for="metric in metrics" :key="metric.label" class="rc-metric" :class="'is-' + metric.status">
-                <component :is="metric.icon" :size="18" aria-hidden="true" />
+                <component :is="metric.icon" data-icon-role="navigation" aria-hidden="true" />
                 <span>{{ metric.label }}</span>
                 <strong>{{ number(metric.value) }}</strong>
             </div>
@@ -55,7 +56,7 @@ function selectStatus(status) {
                 <div class="rc-pipeline">
                     <button v-for="stage in pipeline" :key="stage.key" type="button" class="rc-stage" :disabled="busy" @click="selectStatus(stage.key)">
                         <span>{{ stage.label }}</span><strong>{{ number(stage.count) }}</strong>
-                        <span class="rc-track" aria-hidden="true"><span :class="'stage-' + stage.key" :style="{ width: (center.totals.requests ? stage.count / center.totals.requests * 100 : 0) + '%' }" /></span>
+                        <span class="rc-track" aria-hidden="true"><span :class="'stage-' + stage.key" :style="meter((center.totals.requests ? stage.count / center.totals.requests * 100 : 0))" /></span>
                     </button>
                 </div>
             </Panel>
@@ -87,7 +88,7 @@ function selectStatus(status) {
                 <label class="cx-field">Source<select v-model="filters.source"><option value="">All sources</option><option value="radarr">Radarr</option><option value="sonarr">Sonarr</option><option value="seerr">Seerr</option><option value="unknown">Unknown</option></select></label>
                 <label class="cx-field">Content<select v-model="filters.type"><option value="">All content</option><option value="movie">Movies</option><option value="tv">Series</option></select></label>
                 <label class="cx-field">Origin<select v-model="filters.origin"><option value="">All origins</option><option value="member">Member requests</option><option value="wish">Community wishes</option></select></label>
-                <div class="cx-actions"><button class="cx-btn is-primary" :disabled="busy"><Search :size="16" aria-hidden="true" /> Apply</button><button v-if="hasFilters" type="button" class="cx-btn" :disabled="busy" @click="clear">Clear</button></div>
+                <div class="cx-actions"><button class="cx-btn is-primary" :disabled="busy"><Search data-icon-role="action" aria-hidden="true" /> Apply</button><button v-if="hasFilters" type="button" class="cx-btn" :disabled="busy" @click="clear">Clear</button></div>
             </form>
             <EmptyState v-if="!center.records.data.length" title="No matching requests" text="Try clearing filters or check again when new requests arrive." />
             <div v-else class="rc-list"><RequestSummaryCard v-for="entry in center.records.data" :key="entry.id" :entry="entry" /></div>
@@ -96,28 +97,4 @@ function selectStatus(status) {
     </div>
 </template>
 
-<style scoped>
-.rc-center, .rc-list { display: grid; gap: .75rem; min-width: 0; }
-.rc-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; }
-.rc-metric { display: grid; gap: .3rem; border: 1px solid var(--cx-line); border-radius: .7rem; padding: .85rem; min-width: 0; }
-.rc-metric svg, .rc-metric span { color: var(--cx-muted); }
-.rc-metric span { font-size: .8rem; }
-.rc-metric strong { font-size: 1.65rem; line-height: 1.1; }
-.rc-overview { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: .75rem; }
-.rc-pipeline { display: grid; gap: .55rem; }
-.rc-stage { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; text-align: left; background: transparent; color: inherit; border: 0; padding: .25rem; border-radius: .4rem; cursor: pointer; }
-.rc-stage:hover { background: var(--cx-surface-2); }
-.rc-stage > span:first-child { font-size: .83rem; }
-.rc-track { grid-column: 1 / -1; height: .35rem; border-radius: .4rem; background: var(--cx-surface-2); overflow: hidden; }
-.rc-track > span { display: block; height: 100%; border-radius: inherit; background: var(--cx-accent, #64748b); }
-.rc-track .stage-available { background: #16a34a; }
-.rc-track .stage-expired, .rc-track .stage-partial { background: #d97706; }
-.rc-quota { display: grid; gap: .8rem; margin: 0; }
-.rc-quota > div { display: flex; justify-content: space-between; gap: .65rem; }
-.rc-quota dt { color: var(--cx-muted); font-size: .82rem; }
-.rc-quota dd { margin: 0; font-weight: 650; }
-.rc-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .65rem; margin-bottom: .85rem; }
-.rc-filters .cx-field { flex: 1 1 8rem; min-width: 0; }
-.rc-filters .cx-field:first-child { flex-basis: 13rem; }
-@media (max-width: 700px) { .rc-overview { grid-template-columns: minmax(0, 1fr); } .rc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-</style>
+<style scoped src="../../../theme/components/admin/RequestControlCenter.css"></style>

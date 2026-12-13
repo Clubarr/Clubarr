@@ -1,6 +1,6 @@
 <script setup>
 import { router } from '@inertiajs/vue3';
-import { CornerDownLeft, FileText, MessagesSquare, Search, Server, Ticket, UserRound } from 'lucide-vue-next';
+import { CornerDownLeft, FileText, MessagesSquare, Search, Server, Ticket, UserRound } from '../../../theme/icons.js';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { searchAdminPages } from '../../support/adminNavigation.js';
 
@@ -91,7 +91,7 @@ function move(step) {
 <template>
     <dialog ref="dialog" class="cx-dialog cx-palette" aria-label="Search" @close="emit('close')" @click.self="emit('close')">
         <div class="cx-palette-input">
-            <Search :size="18" aria-hidden="true" />
+            <Search data-icon-role="navigation" aria-hidden="true" />
             <input ref="input" v-model="query" type="search" role="combobox" aria-label="Search" placeholder="Search members, invitations, servers or pages"
                 aria-autocomplete="list" aria-controls="cx-results" :aria-expanded="results.length > 0"
                 :aria-activedescendant="results.length ? `cx-result-${selected}` : undefined"
@@ -102,7 +102,7 @@ function move(step) {
                 <li class="cx-palette-section" role="presentation">{{ group.section }}</li>
                 <li v-for="item in group.items" :id="`cx-result-${item.index}`" :key="`${item.type}-${item.url}`" class="cx-palette-item" role="option"
                     :aria-selected="item.index === selected" @mousemove="selected = item.index" @click="go(item)">
-                    <component :is="item.icon" :size="16" aria-hidden="true" />
+                    <component :is="item.icon" data-icon-role="action" aria-hidden="true" />
                     <span>{{ item.label }}</span>
                     <small v-if="item.detail">{{ item.detail }}</small>
                 </li>
@@ -111,9 +111,9 @@ function move(step) {
         </ul>
         <div class="cx-palette-foot" aria-hidden="true">
             <span><kbd class="cx-kbd">↑</kbd> <kbd class="cx-kbd">↓</kbd> move</span>
-            <span><kbd class="cx-kbd"><CornerDownLeft :size="10" /></kbd> open</span>
+            <span><kbd class="cx-kbd"><CornerDownLeft data-icon-role="key" /></kbd> open</span>
             <span><kbd class="cx-kbd">Esc</kbd> close</span>
-            <span v-if="loading" style="margin-left: auto" role="status">Searching…</span>
+            <span v-if="loading" class="cx-search-pending" role="status">Searching…</span>
         </div>
     </dialog>
 </template>
