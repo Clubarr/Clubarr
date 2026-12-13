@@ -102,3 +102,18 @@ test('individual V3 tokens override presets independently of manifest key order'
     theme.engine = 2;
     assert.equal(render('light')['--v3-chart-line-width'], undefined);
 });
+
+test('individual token registry and manifest schema agree on all allowed values', () => {
+    const registry = JSON.parse(source('resources/theme/component-tokens.json'));
+    const schema = JSON.parse(source('docs/plugins/manifest.schema.json'));
+    const keys = new Set();
+    for (const [name, definition] of Object.entries(registry)) {
+        assert.deepEqual(schema.$defs.tokens.properties[name].enum, definition.values, name);
+        assert.ok(!keys.has(definition.key), definition.key);
+        keys.add(definition.key);
+        for (const mode of ['light', 'dark']) {
+            const deny = schema.properties.theme.allOf[0].then.properties.tokens.properties[mode].not.anyOf;
+            assert.ok(deny.some(rule => rule.required.includes(name)), name + ' legacy guard');
+        }
+    }
+});
