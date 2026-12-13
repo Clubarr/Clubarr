@@ -4,6 +4,7 @@ import { computed, onUnmounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
+import RequestNav from '../components/admin/RequestNav.vue';
 import RequestControlCenter from '../components/admin/RequestControlCenter.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, destinations: Array, recent: Object, center: Object });
@@ -50,6 +51,7 @@ onUnmounted(() => pending?.abort());
             <Link v-if="center.links.settings" :href="center.links.settings" class="cx-btn">Request settings</Link>
             <a href="#download-issues" class="cx-btn">Download issues</a>
         </PageHeader>
+        <RequestNav :urls="urls" :current="current" />
         <RequestControlCenter :center="center" />
         <div class="rc-legacy-tools">
         <section id="download-issues" class="surface section">
