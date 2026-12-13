@@ -4,6 +4,16 @@ const defaults = {
 };
 const fonts = { system: 'system-ui, sans-serif', serif: 'Georgia, serif', rounded: 'ui-rounded, system-ui, sans-serif', mono: 'ui-monospace, monospace' };
 const keys = { background: 'bg', surface: 'surface', raised: 'raised', text: 'text', muted: 'muted', line: 'line', accent: 'accent', 'accent-text': 'accent-text', radius: 'radius', font: 'font' };
+const componentDefaults = {"button-radius":"999px","button-height":"44px","button-padding":"18px","button-font-size":"15px","button-weight":"600","control-radius":"8px","card-padding":"16px","navigation-radius":"999px","button-icon-size":"18px"};
+const componentRanges = {"button-height":[44,64],"button-padding":[8,32],"button-font-size":[14,20],"card-padding":[12,32],"button-icon-size":[16,24]};
+function componentValue(key, value) {
+    if (typeof value !== 'string') return false;
+    if (key === 'button-weight') return ['400', '500', '600', '700'].includes(value);
+    if (key === 'control-radius') return /^\d{1,2}px$/.test(value);
+    if (key === 'button-radius' || key === 'navigation-radius') return /^(?:\d{1,2}|999)px$/.test(value);
+    const range = componentRanges[key];
+    return !!range && /^\d{2}px$/.test(value) && parseInt(value, 10) >= range[0] && parseInt(value, 10) <= range[1];
+}
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const levels = ['subtle', 'balanced', 'immersive'];
 const controls = ['glow', 'glass', 'motion', 'posters'];
@@ -29,6 +39,10 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
     if (!color(theme?.tokens?.[selected]?.accent)) tokens.accent = ({ foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' })[theme?.base] ?? '#7c3aed';
     if (color(brandAccent)) tokens.accent = brandAccent;
     const style = Object.fromEntries(Object.entries(keys).map(([key, name]) => ['--tp-' + name, key === 'font' ? fonts[tokens[key]] : tokens[key]]));
+    for (const [key, fallback] of Object.entries(componentDefaults)) {
+        const value = theme?.tokens?.[selected]?.[key];
+        style['--tp-' + key] = scope !== 'admin' && componentValue(key, value) ? value : fallback;
+    }
     const effects = scope !== 'admin' && theme?.engine === 2 ? theme.effects ?? {} : {};
     const motion = animations && options.motion && ['subtle', 'atmospheric'].includes(effects.motion);
     const atmosphere = motion && effects.motion === 'atmospheric';
