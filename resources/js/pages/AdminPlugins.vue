@@ -114,7 +114,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                     <select v-model="pluginState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="enabled">{{ t('Enabled') }}</option><option value="disabled">{{ t('Disabled') }}</option><option value="failed">{{ t('Failed') }}</option></select>
                     <select v-model="pluginType" :aria-label="t('Type')"><option value="">{{ t('All types') }}</option><option value="extension">{{ t('Extensions') }}</option><option value="theme">{{ t('Themes') }}</option><option value="language">{{ t('Language packs') }}</option></select>
                 </form></template>
-                <ul v-if="visiblePlugins.length" class="cx-list">
+                <ul v-if="visiblePlugins.length" class="cx-list plugin-card-grid">
                     <li v-for="p in visiblePlugins" :key="p.id" class="plugin-installed-row">
                         <div class="cx-list-main">
                             <Link class="cx-link" :href="p.url">{{ p.name }}</Link>
@@ -135,7 +135,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
             </Panel>
 
             <Panel id="official-plugins" :title="t('Shipped with Clubarr')" :description="t('Official plugins that are part of this release.')" :icon="Package" flush>
-                <ul v-if="bundled.length" class="cx-list">
+                <ul v-if="bundled.length" class="cx-list plugin-card-grid">
                     <li v-for="m in bundled" :key="m.id" class="plugin-bundled-row">
                         <div class="cx-list-main">
                             <strong>{{ m.name }}</strong>
