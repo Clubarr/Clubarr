@@ -62,6 +62,16 @@ jobs:
         if: matrix.php == '8.4'
         run: node tests/browser/portal-layout.mjs
 
+      - name: Firefox and WebKit theme fixtures
+        if: matrix.php == '8.4'
+        timeout-minutes: 12
+        run: |
+          npm install --prefix "$RUNNER_TEMP/clubarr-browser" --no-save --package-lock=false --ignore-scripts playwright@1.65.2
+          "$RUNNER_TEMP/clubarr-browser/node_modules/.bin/playwright" install --with-deps firefox webkit
+          export THEME_PLAYWRIGHT_MODULE="$RUNNER_TEMP/clubarr-browser/node_modules/playwright/index.mjs"
+          THEME_BROWSER=firefox node tests/browser/portal-layout.mjs
+          THEME_BROWSER=webkit node tests/browser/portal-layout.mjs
+
       - name: Known vulnerabilities in dependencies
         run: |
           php .github/scripts/audit-exception-guard.php
