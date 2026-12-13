@@ -3,9 +3,13 @@
 namespace App\Services;
 
 use App\Plugins\Manifest;
+use App\Plugins\Semver;
 use Illuminate\Validation\ValidationException;
 use JsonException;
+use RuntimeException;
 use stdClass;
+use Throwable;
+use ZipArchive;
 
 /** A saved design draft is data only. It never participates in theme resolution. */
 final class ThemeStudio
@@ -28,6 +32,59 @@ final class ThemeStudio
 
         app(SiteSettings::class)->set(['theme_studio_draft' => $normalized]);
         Audit::log('theme.studio_draft_saved');
+    }
+
+    /** Create an unsigned data-only package; never install or modify a draft. */
+    public static function exportPackage(string $slug, string $name, string $version): string
+    {
+        $draft = self::savedDraft();
+        if ($draft === null) {
+            throw ValidationException::withMessages(['export' => __('Save a valid theme draft before exporting a package.')]);
+        }
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{1,40}$/D', $slug)) {
+            throw ValidationException::withMessages(['slug' => __('Use a lowercase theme slug with digits or dashes.')]);
+        }
+        if (! Semver::valid($version)) {
+            throw ValidationException::withMessages(['version' => __('The version must be like 1.2.3.')]);
+        }
+
+        $current = preg_replace('/-.*$/', '', (string) config('clubarr.version'));
+        if ($current === null || ! Semver::valid($current)) {
+            throw new RuntimeException('Invalid Clubarr version for theme export.');
+        }
+        $data = [
+            'id' => 'studio/'.$slug,
+            'name' => $name,
+            'version' => $version,
+            'type' => 'theme',
+            'clubarr' => '>='.$current,
+            'sdk' => '1',
+            'theme' => json_decode($draft, false, 16, JSON_THROW_ON_ERROR),
+        ];
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        Manifest::fromArray(json_decode($json, true, 16, JSON_THROW_ON_ERROR));
+
+        $path = tempnam(sys_get_temp_dir(), 'clubarr-theme-');
+        if ($path === false) {
+            throw new RuntimeException('Could not create theme export.');
+        }
+
+        try {
+            $zip = new ZipArchive;
+            if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                throw new RuntimeException('Could not open theme export.');
+            }
+            $added = $zip->addFromString('plugin.json', $json);
+            $closed = $zip->close();
+            if (! $added || ! $closed) {
+                throw new RuntimeException('Could not write theme export.');
+            }
+
+            return $path;
+        } catch (Throwable $e) {
+            @unlink($path);
+            throw $e;
+        }
     }
 
     private static function normalize(string $source): ?string
