@@ -1,3 +1,5 @@
+import { workflow } from '../../theme/geometry.js';
+
 // Client-only editor utilities. Never change the graph's execution semantics.
 const copy = value => JSON.parse(JSON.stringify(value));
 
@@ -66,7 +68,7 @@ export function tidyGraph(graph, catalogue = []) {
     });
     const positions = new Map();
     for (const [level, row] of rows) {
-        row.forEach((id, i) => positions.set(id, { x: 80 + i * 300, y: 80 + level * 200 }));
+        row.forEach((id, i) => positions.set(id, workflow.position(i, level)));
     }
     return { ...graph, nodes: graph.nodes.map(node => ({ ...node, position: positions.get(node.id) })) };
 }

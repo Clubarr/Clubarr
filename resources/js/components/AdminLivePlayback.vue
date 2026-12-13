@@ -1,4 +1,5 @@
 <script setup>
+import { column } from '../../theme/measurements.js';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 const props = defineProps({ url: String });
@@ -111,8 +112,8 @@ onUnmounted(() => {
                 <div class="stack" role="list" aria-label="Recent stream counts">
                     <div v-for="row in chart" :key="row.at" class="slot" role="listitem"
                         :aria-label="`${time(row.at)}: ${row.count} streams, ${row.transcodes} transcoding`" :title="`${time(row.at)} · ${row.count} streams · ${row.transcodes} transcoding`">
-                        <span class="active-bar" :style="{ height: ((row.count - row.transcodes) / peak * 100) + '%' }"></span>
-                        <span class="transcode-bar" :style="{ height: (row.transcodes / peak * 100) + '%' }"></span>
+                        <span class="active-bar" :style="column(((row.count - row.transcodes) / peak * 100))"></span>
+                        <span class="transcode-bar" :style="column((row.transcodes / peak * 100))"></span>
                     </div>
                 </div>
                 <div class="chart-labels muted"><span>{{ time(chart[0].at) }}</span><span>{{ time(chart.at(-1).at) }}</span></div>
@@ -123,7 +124,7 @@ onUnmounted(() => {
                     <div v-for="row in chart" :key="row.at" class="slot" role="listitem"
                         :aria-label="`${time(row.at)} · ${row.bitrate === null ? 'Unavailable' : number.format(row.bitrate) + ' Mbps'}`"
                         :title="`${time(row.at)} · ${row.bitrate === null ? 'Unavailable' : number.format(row.bitrate) + ' Mbps'}`">
-                        <span v-if="row.bitrate !== null" class="bitrate-bar" :style="{ height: (row.bitrate / peakBitrate * 100) + '%' }"></span>
+                        <span v-if="row.bitrate !== null" class="bitrate-bar" :style="column((row.bitrate / peakBitrate * 100))"></span>
                     </div>
                 </div>
                 <div class="chart-labels muted"><span>{{ time(chart[0].at) }}</span><span>{{ time(chart.at(-1).at) }}</span></div>
@@ -146,21 +147,4 @@ onUnmounted(() => {
     </section>
 </template>
 
-<style scoped>
-.live-head, .stream { flex-wrap: wrap; }
-.live-head p { margin: 0; }
-.live-head label { margin: 0; min-width: min(100%, 12rem); }
-.live-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .75rem; }
-.live-numbers dt { color: var(--quiet); font-size: .9rem; }
-.live-numbers dd { margin: .2rem 0 0; font-size: 1.45rem; font-weight: 650; }
-.live-chart, .live-servers { margin-bottom: 1.25rem; }
-.stack { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: .25rem; height: 5rem; border-bottom: 1px solid var(--line); }
-.slot { display: flex; flex-direction: column-reverse; justify-content: flex-start; }
-.active-bar { background: var(--accent); }
-.bitrate-bar { background: var(--accent); min-height: 2px; }
-.transcode-bar { background: #e68777; }
-.legend { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: .35rem; font-size: .8rem; }
-.legend i { display: inline-block; width: .65rem; height: .65rem; margin-right: .25rem; }
-.chart-labels { display: flex; justify-content: space-between; font-size: .8rem; }
-.stream progress { display: block; width: min(100%, 10rem); accent-color: var(--accent); }
-</style>
+<style scoped src="../../theme/components/AdminLivePlayback.css"></style>

@@ -1,0 +1,6 @@
+.wb-field { display: grid; gap: .3rem; }
+.wb-field input[type="text"], .wb-field input[type="number"], .wb-field input[type="time"], .wb-field select, .wb-field textarea { min-height: 2.5rem; width: 100%; }
+.wb-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.wb-fieldset legend { padding: 0; font-size: .84rem; font-weight: 560; margin-bottom: .3rem; }
+.wb-fieldset .cx-check { min-height: 2rem; align-items: center; }
+.wb-req { color: var(--cx-fail); }

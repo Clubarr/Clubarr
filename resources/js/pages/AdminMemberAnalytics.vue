@@ -1,7 +1,7 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { CalendarClock, Clock3, Eye, Film, Percent, Server, TrendingUp, UserCheck, UserMinus, UserPlus, UserRoundX, Users } from 'lucide-vue-next';
+import { CalendarClock, Clock3, Eye, Film, Percent, Server, TrendingUp, UserCheck, UserMinus, UserPlus, UserRoundX, Users } from '../../theme/icons.js';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import PageHeader from '../components/admin/PageHeader.vue';

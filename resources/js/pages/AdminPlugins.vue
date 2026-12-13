@@ -1,6 +1,7 @@
 <script setup>
+import ThemeColorSwatch from '../components/admin/ThemeColorSwatch.vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowDown, ArrowUp, Download, LayoutDashboard, Languages, Package, Palette, ShieldAlert, Store, Upload } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, Download, LayoutDashboard, Languages, Package, Palette, ShieldAlert, Store, Upload } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -10,12 +11,13 @@ import Panel from '../components/admin/Panel.vue';
 import PluginBadges from '../components/admin/PluginBadges.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
+import ThemeStudioDraft from '../components/admin/ThemeStudioDraft.vue';
 import { t } from '../support/i18n.js';
 import { filterInstalled, installedCounts } from '../support/pluginMarketplaceV2.js';
 
 const props = defineProps({ uploadLimitMb: Number,
     site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
-    permissions: Object, themes: Array, activeTheme: String, themeSelections: Object, themeEffects: Object, themeIntensity: String, widgets: Array, widgetLayout: Object,
+    permissions: Object, themes: Array, activeTheme: String, themeStudioDraft: String, themeStudioDraftInvalid: Boolean, themeStudioSources: Array, themeStudioSettings: Object, themeSelections: Object, themeEffects: Object, themeIntensity: String, themeButtonStyles: Object, widgets: Array, widgetLayout: Object,
 });
 const busy = ref(false);
 const act = (url, data = {}) => {
@@ -54,6 +56,7 @@ const themeForm = useForm({
     selections: { admin: 'inherit', member: 'inherit', public: 'inherit', ...props.themeSelections },
     effects: { glow: true, glass: true, motion: true, posters: true, ...props.themeEffects },
     intensity: props.themeIntensity ?? 'balanced',
+    buttonStyles: { member: 'inherit', public: 'inherit', ...props.themeButtonStyles },
 });
 function saveThemes() {
     themeForm.post(props.urls.theme, { preserveScroll: true, onSuccess: () => window.location.reload() });
@@ -83,12 +86,12 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
     <AppShell :title="t('Plugins')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
             <PageHeader :eyebrow="t('System')" :title="t('Plugins')" :description="t('Add features, looks and languages to Clubarr.')">
-                <Link class="cx-btn" :href="urls.marketplace"><Store :size="15" aria-hidden="true" /> {{ t('Marketplace') }}</Link>
-                <Link class="cx-btn" :href="urls.languages"><Languages :size="15" aria-hidden="true" /> {{ t('Languages') }}</Link>
+                <Link class="cx-btn" :href="urls.marketplace"><Store data-icon-role="inline" aria-hidden="true" /> {{ t('Marketplace') }}</Link>
+                <Link class="cx-btn" :href="urls.languages"><Languages data-icon-role="inline" aria-hidden="true" /> {{ t('Languages') }}</Link>
             </PageHeader>
             <Notice />
-            <p v-if="errors.plugin" class="cx-notice is-fail" role="alert"><ShieldAlert :size="17" aria-hidden="true" />{{ errors.plugin }}</p>
-            <p v-if="safeMode" class="cx-notice is-warn" role="status"><ShieldAlert :size="17" aria-hidden="true" />{{ t('Recovery mode is on. No plugin code runs.') }}</p>
+            <p v-if="errors.plugin" class="cx-notice is-fail" role="alert"><ShieldAlert data-icon-role="feedback" aria-hidden="true" />{{ errors.plugin }}</p>
+            <p v-if="safeMode" class="cx-notice is-warn" role="status"><ShieldAlert data-icon-role="feedback" aria-hidden="true" />{{ t('Recovery mode is on. No plugin code runs.') }}</p>
             <TrustedCodeNotice />
 
             <div class="cx-stats">
@@ -101,7 +104,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                     <select v-model="pluginType" :aria-label="t('Type')"><option value="">{{ t('All types') }}</option><option value="extension">{{ t('Extensions') }}</option><option value="theme">{{ t('Themes') }}</option><option value="language">{{ t('Language packs') }}</option></select>
                 </form></template>
                 <ul v-if="visiblePlugins.length" class="cx-list">
-                    <li v-for="p in visiblePlugins" :key="p.id" style="flex-wrap: wrap; align-items: flex-start">
+                    <li v-for="p in visiblePlugins" :key="p.id" class="plugin-installed-row">
                         <div class="cx-list-main">
                             <Link class="cx-link" :href="p.url">{{ p.name }}</Link>
                             <span>{{ p.id }} · {{ t('version :version', { version: p.version }) }}</span>
@@ -111,7 +114,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                             <small v-if="p.error" class="cx-error">{{ p.error }}</small>
                         </div>
                         <div class="cx-actions">
-                            <button v-if="p.update" type="button" class="cx-btn is-sm" :disabled="busy" @click="act(p.update.url, { id: p.id })"><Download :size="14" aria-hidden="true" /> {{ t('Update') }}<span class="sr-only"> {{ p.name }}</span></button>
+                            <button v-if="p.update" type="button" class="cx-btn is-sm" :disabled="busy" @click="act(p.update.url, { id: p.id })"><Download data-icon-role="hint" aria-hidden="true" /> {{ t('Update') }}<span class="sr-only"> {{ p.name }}</span></button>
                             <Link class="cx-btn is-sm" :href="p.url">{{ t('Details') }}<span class="sr-only"> {{ p.name }}</span></Link>
                         </div>
                     </li>
@@ -122,7 +125,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
 
             <Panel :title="t('Shipped with Clubarr')" :description="t('Official plugins that are part of this release.')" :icon="Package" flush>
                 <ul v-if="bundled.length" class="cx-list">
-                    <li v-for="m in bundled" :key="m.id" style="flex-wrap: wrap">
+                    <li v-for="m in bundled" :key="m.id" class="plugin-bundled-row">
                         <div class="cx-list-main">
                             <strong>{{ m.name }}</strong>
                             <span>{{ m.id }} · {{ t('version :version', { version: m.version }) }}</span>
@@ -130,7 +133,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                             <span v-if="m.permissions?.length">{{ t('Asks for:') }} {{ m.permissions.map(k => permissions[k] ?? k).join(', ') }}</span>
                             <PluginBadges :verified="true" :type="m.type" />
                         </div>
-                        <button type="button" class="cx-btn is-sm" :disabled="busy || !m.compatible" @click="act(m.install, { id: m.id })"><Download :size="14" aria-hidden="true" /> {{ t('Install') }}<span class="sr-only"> {{ m.name }}</span></button>
+                        <button type="button" class="cx-btn is-sm" :disabled="busy || !m.compatible" @click="act(m.install, { id: m.id })"><Download data-icon-role="hint" aria-hidden="true" /> {{ t('Install') }}<span class="sr-only"> {{ m.name }}</span></button>
                     </li>
                 </ul>
                 <EmptyState v-else :icon="Package" :title="t('Everything that ships with Clubarr is installed')" />
@@ -169,7 +172,17 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                             <option v-for="theme in themeChoices" :key="theme.id" :value="theme.id">{{ theme.name }}</option>
                         </select>
                     </label>
-                    <fieldset class="cx-field" style="border: 0; padding: 0; margin: 0">
+                    <label v-for="scope in scopes.filter(item => item.key !== 'admin')" :key="scope.key" class="cx-field">
+                        <span>{{ scope.label }} · {{ t('Button style') }}</span>
+                        <select v-model="themeForm.buttonStyles[scope.key]">
+                            <option value="inherit">{{ t('Follow theme') }}</option>
+                            <option value="filled">{{ t('Filled') }}</option>
+                            <option value="outlined">{{ t('Outlined') }}</option>
+                            <option value="mixed">{{ t('Mixed') }}</option>
+                        </select>
+                        <small v-if="themeForm.errors['buttonStyles.' + scope.key]" class="cx-error" role="alert">{{ themeForm.errors['buttonStyles.' + scope.key] }}</small>
+                    </label>
+                    <fieldset class="cx-field plugin-fields">
                         <legend>{{ t('Member and public effects') }}</legend>
                         <p class="cx-hint">{{ t('Effects are used only when the chosen theme supports them.') }}</p>
                         <label v-for="effect in effectOptions" :key="effect.key" class="cx-check">
@@ -193,10 +206,14 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                     <strong>{{ theme.name }}</strong>
                     <ul class="cx-chips" :aria-label="t('Colours of :name', { name: theme.name })">
                         <li v-for="[token, value] in colours(theme.tokens?.light)" :key="token" class="cx-chip">
-                            <span :style="{ display: 'inline-block', width: '.8rem', height: '.8rem', borderRadius: '3px', background: value, border: '1px solid var(--cx-line-strong)' }" aria-hidden="true" /> {{ token }}
+                            <ThemeColorSwatch :value="value" /> {{ token }}
                         </li>
                     </ul>
                 </div>
+            </Panel>
+
+            <Panel :title="t('Theme Studio draft')" :description="t('Customize, save and preview a V3 draft without activating it.')">
+                <ThemeStudioDraft :saved-draft="themeStudioDraft" :saved-draft-invalid="themeStudioDraftInvalid" :save-url="urls.themeDraft" :export-url="urls.themeDraftExport" :sources="themeStudioSources" :settings="themeStudioSettings" :export-errors="errors" />
             </Panel>
 
             <Panel :title="t('Dashboard widgets')" :description="t('Cards that plugins add to the overview. Reorder or hide them.')" :icon="LayoutDashboard" flush>
@@ -205,8 +222,8 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                         <div class="cx-list-main"><strong>{{ byKey[key].label }}</strong><small>{{ byKey[key].plugin }}</small></div>
                         <label class="cx-check"><input v-model="hidden" type="checkbox" :value="key"> {{ t('Hide') }}<span class="sr-only"> {{ byKey[key].label }}</span></label>
                         <div class="cx-actions">
-                            <button type="button" class="cx-icon-btn" :disabled="index === 0" :aria-label="t('Move :name up', { name: byKey[key].label })" @click="move(index, -1)"><ArrowUp :size="16" /></button>
-                            <button type="button" class="cx-icon-btn" :disabled="index === widgetOrder.length - 1" :aria-label="t('Move :name down', { name: byKey[key].label })" @click="move(index, 1)"><ArrowDown :size="16" /></button>
+                            <button type="button" class="cx-icon-btn" :disabled="index === 0" :aria-label="t('Move :name up', { name: byKey[key].label })" @click="move(index, -1)"><ArrowUp data-icon-role="action" /></button>
+                            <button type="button" class="cx-icon-btn" :disabled="index === widgetOrder.length - 1" :aria-label="t('Move :name down', { name: byKey[key].label })" @click="move(index, 1)"><ArrowDown data-icon-role="action" /></button>
                         </div>
                     </li>
                 </ul>
@@ -217,7 +234,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
             <Panel :title="t('Recovery mode')" :icon="ShieldAlert">
                 <p>{{ t('Recovery mode stops all plugin code from running, so you can get back in if a plugin breaks Clubarr. Your plugins and their data are kept.') }}</p>
                 <p v-if="safeModeByEnv" class="cx-hint">{{ t('It is also forced on by the server settings, so it cannot be turned off here.') }}</p>
-                <div class="cx-actions" style="margin-top: .6rem">
+                <div class="cx-actions plugin-action-space">
                     <StatusBadge :status="safeMode ? 'warn' : 'ok'" :label="safeMode ? t('Recovery mode is on') : t('Recovery mode is off')" />
                     <button type="button" class="cx-btn" :disabled="busy || (safeModeByEnv && safeMode)" @click="confirmSafe">{{ safeMode ? t('Turn off recovery mode') : t('Turn on recovery mode') }}</button>
                 </div>
@@ -225,3 +242,5 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
         </div>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminPlugins.css"></style>

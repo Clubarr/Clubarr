@@ -40,6 +40,4 @@ watch(() => props.search, value => { term.value = value; });
     </AppShell>
 </template>
 
-<style scoped>
-.cx-list li { flex-wrap: wrap; overflow-wrap: anywhere; }
-</style>
+<style scoped src="../../theme/pages/AdminSitePages.css"></style>

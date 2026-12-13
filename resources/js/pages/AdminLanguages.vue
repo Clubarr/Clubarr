@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { Download, Languages, Store } from 'lucide-vue-next';
+import { Download, Languages, Store } from '../../theme/icons.js';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -27,7 +27,7 @@ const marketplace = computed(() => (props.urls.plugins ? `${props.urls.plugins.r
     <AppShell :title="t('Languages')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Settings')" :title="t('Languages')" :description="t('Which languages members can choose, and which one Clubarr uses by default.')">
-                <Link v-if="marketplace" class="cx-btn" :href="marketplace"><Store :size="15" aria-hidden="true" /> {{ t('Find language packs') }}</Link>
+                <Link v-if="marketplace" class="cx-btn" :href="marketplace"><Store data-icon-role="inline" aria-hidden="true" /> {{ t('Find language packs') }}</Link>
             </PageHeader>
             <Notice />
             <form @submit.prevent="save">
@@ -42,15 +42,15 @@ const marketplace = computed(() => (props.urls.plugins ? `${props.urls.plugins.r
                                     </td>
                                     <td><strong>{{ l.name }}</strong> <span class="cx-mono">{{ l.code }}</span></td>
                                     <td>{{ t(SOURCES[l.source] ?? l.source) }}</td>
-                                    <td style="min-width: 10rem"><span style="display: flex; align-items: center; gap: .5rem"><Meter :value="l.coverage" :label="t('Translated: :language', { language: l.name })" style="flex: 1" /><span>{{ Math.round(l.coverage * 10) / 10 }}%</span></span></td>
+                                    <td class="language-coverage"><span class="language-meter-row"><Meter :value="l.coverage" :label="t('Translated: :language', { language: l.name })" class="language-meter" /><span>{{ Math.round(l.coverage * 10) / 10 }}%</span></span></td>
                                     <td class="is-num">{{ number(l.members) }}</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                    <p id="site-lock" class="cx-hint" style="padding: 0 1rem">{{ t('The site language cannot be turned off. Choose another site language first.') }}</p>
+                    <p id="site-lock" class="cx-hint language-lock">{{ t('The site language cannot be turned off. Choose another site language first.') }}</p>
                     <template #footer>
-                        <div class="cx-form-grid" style="width: 100%">
+                        <div class="cx-form-grid language-form">
                             <label class="cx-field">{{ t('Site language') }}
                                 <select v-model="form.site"><option v-for="l in options" :key="l.code" :value="l.code">{{ l.name }}</option></select>
                                 <small v-if="form.errors.site" class="cx-error" role="alert">{{ form.errors.site }}</small>
@@ -77,7 +77,7 @@ const marketplace = computed(() => (props.urls.plugins ? `${props.urls.plugins.r
                     </li>
                     <li v-for="b in bundledPacks" :key="b.id">
                         <div class="cx-list-main"><strong>{{ b.name }}</strong><span>{{ b.code }} · {{ t('version :version', { version: b.version }) }} · {{ t('ships with Clubarr') }}</span></div>
-                        <button type="button" class="cx-btn is-sm" :disabled="form.processing" @click="install(b.id)"><Download :size="14" aria-hidden="true" /> {{ t('Install') }}<span class="sr-only"> {{ b.name }}</span></button>
+                        <button type="button" class="cx-btn is-sm" :disabled="form.processing" @click="install(b.id)"><Download data-icon-role="hint" aria-hidden="true" /> {{ t('Install') }}<span class="sr-only"> {{ b.name }}</span></button>
                     </li>
                 </ul>
                 <EmptyState v-else :icon="Languages" :title="t('No language packs installed')" :text="t('Find more in the marketplace.')" />
@@ -85,3 +85,5 @@ const marketplace = computed(() => (props.urls.plugins ? `${props.urls.plugins.r
         </div>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminLanguages.css"></style>

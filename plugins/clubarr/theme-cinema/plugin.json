@@ -1,16 +1,16 @@
 {
     "id": "clubarr/theme-cinema",
     "name": "Cinema",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "type": "theme",
     "description": "A cinematic club atmosphere in charcoal and soft amber, with warm ivory in light mode, animated light, membership-card highlights, staggered entrance motion and poster lift.",
     "author": "Clubarr",
     "license": "MIT",
-    "clubarr": ">=0.35",
+    "clubarr": ">=1.1.0",
     "sdk": "1",
     "theme": {
         "base": "classic",
-        "engine": 2,
+        "engine": 3,
         "tokens": {
             "light": {
                 "accent": "#855122",
@@ -22,7 +22,14 @@
                 "muted": "#59534d",
                 "line": "#d8cfc4",
                 "radius": "12px",
-                "font": "system"
+                "font": "system",
+                "component-preset": "editorial",
+                "button-style": "filled",
+                "component-corner-radius": "12px",
+                "component-shadow": "0 6px 18px rgb(0 0 0 / 12%)",
+                "layout-member-hero-columns": "minmax(0, 1fr) minmax(0, 1fr)",
+                "layout-admin-section-width": "28rem",
+                "layout-member-server-width": "18rem"
             },
             "dark": {
                 "accent": "#d7b17b",
@@ -34,7 +41,14 @@
                 "muted": "#b7b1a8",
                 "line": "#353e49",
                 "radius": "12px",
-                "font": "system"
+                "font": "system",
+                "component-preset": "editorial",
+                "button-style": "filled",
+                "component-corner-radius": "12px",
+                "component-shadow": "0 6px 18px rgb(0 0 0 / 12%)",
+                "layout-member-hero-columns": "minmax(0, 1fr) minmax(0, 1fr)",
+                "layout-admin-section-width": "28rem",
+                "layout-member-server-width": "18rem"
             }
         },
         "effects": {

@@ -1,4 +1,5 @@
 <script setup>
+import { defaults } from '../../../../theme/geometry.js';
 import { Deferred } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { catalogueAction } from '../../../support/requestAvailability.js';
@@ -12,7 +13,7 @@ import TitleRail from '../TitleRail.vue';
 const props = defineProps({ discover: Object, catalogueContext: { type: Object, default: () => ({ enabled: true, direct: false }) }, searchLink: { type: Function, required: true } });
 const emit = defineEmits(['open']);
 const filter = ref('all');
-const layout = ref('grid');
+const layout = ref(defaults.discoverLayout);
 const filters = computed(() => [['all', t('All titles')], ['movie', t('Films')], ['tv', t('Series')]]);
 const STATE_WORDS = { available: mark('On the server'), partial: mark('Partly available'), processing: mark('Coming'), requested: mark('Requested') };
 const titles = computed(() => discoverTitles(props.discover?.popular?.items, filter.value));
@@ -52,13 +53,4 @@ const cards = computed(() => titles.value.map(popular));
     </Deferred>
 </template>
 
-<style scoped>
-.discover-toolbar, .discover-buttons { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
-.discover-toolbar { justify-content: space-between; margin-bottom: .75rem; }
-.discover-grid { display: grid; grid-auto-flow: row; grid-auto-columns: minmax(0, 1fr); align-items: start; scroll-snap-type: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: .8rem; overflow: visible; }
-.discover-grid :deep(li) { min-width: 0; width: auto; }
-.discover-grid :deep(.mx-title-card) { width: 100%; min-width: 0; align-content: start; }
-.discover-grid :deep(.mx-poster) { width: 100%; min-width: 0; aspect-ratio: 2 / 3; }
-.discover-grid :deep(.mx-poster img) { width: 100%; height: 100%; object-fit: cover; }
-@media (max-width: 600px) { .discover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-</style>
+<style scoped src="../../../../theme/components/member/requests/DiscoverRails.css"></style>

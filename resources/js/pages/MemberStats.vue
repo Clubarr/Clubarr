@@ -1,6 +1,8 @@
 <script setup>
+import { memberStatColumn, memberStatMeter } from '../../theme/measurements.js';
+import { memberStatsHeatmapHeight } from '../../theme/geometry.js';
 import { Deferred, Link, router } from '@inertiajs/vue3';
-import { ChartNoAxesColumn, Clock3, Eye, Film, MonitorPlay, Play, Trash2 } from 'lucide-vue-next';
+import { ChartNoAxesColumn, Clock3, Eye, Film, MonitorPlay, Play, Trash2 } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import Heatmap from '../components/analytics/Heatmap.vue';
@@ -82,10 +84,10 @@ function changeServer(event) {
             <template #fallback><MxSkeleton :lines="5" :label="t('Loading your viewing history…')" /></template>
             <MxEmpty v-if="!stats?.plays" compact :icon="ChartNoAxesColumn" :title="t('No viewing history for this period')" :body="t('Try another server or choose a longer period.')" />
             <template v-else>
-                <div class="mx-grid stats-metrics" style="--mx-col: 12rem">
-                    <article class="mx-card stats-metric"><Clock3 :size="20" aria-hidden="true" /><strong>{{ hours(stats.hours) }}</strong><span>{{ t('Watch time') }}</span></article>
-                    <article class="mx-card stats-metric"><Play :size="20" aria-hidden="true" /><strong>{{ number.format(stats.plays) }}</strong><span>{{ t('Plays') }}</span></article>
-                    <article v-if="leadingDevice" class="mx-card stats-metric"><MonitorPlay :size="20" aria-hidden="true" /><strong class="stats-device">{{ leadingDevice }}</strong><span>{{ t('Most used device') }}</span></article>
+                <div class="mx-grid stats-metrics">
+                    <article class="mx-card stats-metric"><Clock3 data-icon-role="heading" aria-hidden="true" /><strong>{{ hours(stats.hours) }}</strong><span>{{ t('Watch time') }}</span></article>
+                    <article class="mx-card stats-metric"><Play data-icon-role="heading" aria-hidden="true" /><strong>{{ number.format(stats.plays) }}</strong><span>{{ t('Plays') }}</span></article>
+                    <article v-if="leadingDevice" class="mx-card stats-metric"><MonitorPlay data-icon-role="heading" aria-hidden="true" /><strong class="stats-device">{{ leadingDevice }}</strong><span>{{ t('Most used device') }}</span></article>
                 </div>
 
                 <MxSection :title="range === 'month' ? t('Watch time by day') : t('Watch time by month')">
@@ -94,7 +96,7 @@ function changeServer(event) {
                         <ol class="stats-bars" :aria-label="range === 'month' ? t('Hours by date') : t('Hours by month')">
                             <li v-for="bar in bars" :key="bar.date" :title="`${bar.label} · ${hours(bar.hours)}`">
                                 <span class="mx-sr">{{ bar.label }}: {{ t(':hours hours', { hours: bar.hours }) }}</span>
-                                <span class="stats-bar" aria-hidden="true" :style="{ height: `${bar.hours ? Math.max(2, bar.hours / max * 100) : 0}%` }"></span>
+                                <span class="stats-bar" aria-hidden="true" :style="memberStatColumn(bar.hours, max)"></span>
                             </li>
                         </ol>
                         <div class="stats-labels mx-small mx-muted" aria-hidden="true"><span>{{ bars[0]?.label }}</span><span>{{ bars.at(-1)?.label }}</span></div>
@@ -109,7 +111,7 @@ function changeServer(event) {
                                 <span class="stats-rank" aria-hidden="true">{{ stats.titles.indexOf(item) + 1 }}</span>
                                 <div class="mx-list-main">
                                     <strong class="mx-truncate">{{ item.title }}</strong>
-                                    <div class="mx-progress" aria-hidden="true"><span :style="{ width: `${Math.max(3, item.hours / topHours * 100)}%` }" /></div>
+                                    <div class="mx-progress" aria-hidden="true"><span :style="memberStatMeter(item.hours, topHours)" /></div>
                                 </div>
                                 <span class="stats-value">{{ hours(item.hours) }}</span>
                             </li>
@@ -147,10 +149,10 @@ function changeServer(event) {
                 <template #fallback><MxSkeleton :lines="4" :label="t('Loading what Clubarr has seen…')" /></template>
                 <MxEmpty v-if="!stored?.totals?.allPlays" compact :icon="Eye" :title="t('Clubarr has not seen any plays yet')" :body="t('Plays show up here after you watch something on one of your servers.')" />
                 <template v-else>
-                    <div class="mx-grid stats-metrics" style="--mx-col: 12rem">
-                        <article class="mx-card stats-metric"><Play :size="20" aria-hidden="true" /><strong>{{ number.format(stored.totals.plays) }}</strong><span>{{ t('Plays') }}</span></article>
-                        <article class="mx-card stats-metric"><Clock3 :size="20" aria-hidden="true" /><strong>{{ stored.totals.hours === null ? '—' : hours(stored.totals.hours) }}</strong><span>{{ t('Watch time') }}</span></article>
-                        <article class="mx-card stats-metric"><Film :size="20" aria-hidden="true" /><strong>{{ number.format(stored.totals.requests) }}</strong><span>{{ t('Requests') }}</span></article>
+                    <div class="mx-grid stats-metrics">
+                        <article class="mx-card stats-metric"><Play data-icon-role="heading" aria-hidden="true" /><strong>{{ number.format(stored.totals.plays) }}</strong><span>{{ t('Plays') }}</span></article>
+                        <article class="mx-card stats-metric"><Clock3 data-icon-role="heading" aria-hidden="true" /><strong>{{ stored.totals.hours === null ? '—' : hours(stored.totals.hours) }}</strong><span>{{ t('Watch time') }}</span></article>
+                        <article class="mx-card stats-metric"><Film data-icon-role="heading" aria-hidden="true" /><strong>{{ number.format(stored.totals.requests) }}</strong><span>{{ t('Requests') }}</span></article>
                     </div>
                     <div class="stats-source-grid">
                         <MxSection :title="t('Recent plays')" :level="3">
@@ -172,12 +174,12 @@ function changeServer(event) {
                             </ul>
                         </MxSection>
                         <MxSection :title="t('When you watch')" :level="3">
-                            <div class="mx-card"><Heatmap :data="stored.heatmap" :label="t('Your plays by weekday and hour')" prefix="mx" :height="220" /></div>
+                            <div class="mx-card"><Heatmap :data="stored.heatmap" :label="t('Your plays by weekday and hour')" prefix="mx" :height="memberStatsHeatmapHeight" /></div>
                         </MxSection>
                     </div>
                 </template>
                 <div v-if="forgetHistoryUrl && stored?.totals?.allPlays" class="stats-forget">
-                    <button type="button" class="mx-btn mx-btn-danger" @click="confirming = true"><Trash2 :size="18" aria-hidden="true" /> {{ t('Delete my stored viewing history') }}</button>
+                    <button type="button" class="mx-btn mx-btn-danger" @click="confirming = true"><Trash2 data-icon-role="navigation" aria-hidden="true" /> {{ t('Delete my stored viewing history') }}</button>
                 </div>
             </Deferred>
         </MxSection>
@@ -192,37 +194,4 @@ function changeServer(event) {
     </AppShell>
 </template>
 
-<style scoped>
-.stats-forget { margin-top: 1rem; }
-.stats-source-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); align-items: start; gap: 1rem; min-width: 0; }
-.stats-source-grid > *, .stats-metrics > * { min-width: 0; }
-.stats-title-search { max-width: 28rem; }
-.stats-stored { border-top: 1px solid var(--mx-line); padding-top: 1.5rem; }
-.stats-source-grid :deep(.mx-list-main) { min-width: 0; }
-.stats-source-grid :deep(.mx-list li) { min-width: 0; }
-.stats-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
-.stats-filters { flex-wrap: wrap; }
-@media (max-width: 480px) { .stats-range { flex-wrap: wrap; } .stats-range button { padding-inline: .7rem; } .stats-server { min-width: 0; } }
-.stats-filters { align-items: flex-end; }
-.stats-server { min-width: 11rem; }
-.stats-range { display: inline-flex; padding: .2rem; border: 1px solid var(--mx-line); border-radius: 999px; background: var(--mx-surface); }
-.stats-range button { min-height: 2.5rem; padding: 0 1rem; border: 0; border-radius: 999px; background: transparent; color: var(--mx-muted); font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; }
-.stats-range button:hover { color: var(--mx-text); }
-.stats-range button[aria-pressed="true"] { background: var(--mx-accent); color: var(--mx-on-accent); }
-.stats-metric { display: grid; gap: .25rem; align-content: start; }
-.stats-metric > svg { color: var(--mx-accent-text); }
-.stats-metric strong { font-family: var(--mx-display); font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.stats-metric span { color: var(--mx-muted); font-size: .875rem; }
-.stats-device { overflow-wrap: anywhere; font-size: 1.5rem !important; }
-.stats-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem .75rem; }
-.stats-scale { display: flex; flex-direction: column; justify-content: space-between; height: 12rem; color: var(--mx-muted); font-size: .75rem; text-align: end; font-variant-numeric: tabular-nums; }
-.stats-bars { display: flex; align-items: stretch; gap: 2px; height: 12rem; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--mx-line-strong); background: linear-gradient(var(--mx-line), var(--mx-line)) center / 100% 1px no-repeat; }
-.stats-bars li { position: relative; display: flex; flex: 1 1 0; align-items: flex-end; min-width: 0; }
-.stats-bar { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--mx-accent); }
-.stats-bars li:hover .stats-bar { filter: brightness(1.15); }
-.stats-labels { grid-column: 2; display: flex; justify-content: space-between; }
-.stats-top { margin: 0; padding-block: .4rem; list-style: none; }
-.stats-rank { flex: none; width: 1.5rem; color: var(--mx-faint); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
-.stats-value { flex: none; color: var(--mx-muted); font-size: .875rem; font-weight: 600; white-space: nowrap; }
-.mx-card.mx-list { padding-block: .4rem; }
-</style>
+<style scoped src="../../theme/pages/MemberStats.css"></style>

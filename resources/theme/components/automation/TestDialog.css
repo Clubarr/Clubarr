@@ -1,0 +1,2 @@
+.wb-members { display: grid; gap: .1rem; max-height: 12rem; overflow: auto; }
+.wb-members .cx-check { min-height: 2.75rem; align-items: center; }

@@ -1,6 +1,7 @@
 <script setup>
+import { fieldRows, clubPosterWidth } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Film, Megaphone, MessageSquare, PenLine, Star, Users, Wrench } from 'lucide-vue-next';
+import { Film, Megaphone, MessageSquare, PenLine, Star, Users, Wrench } from '../../theme/icons.js';
 import { computed, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import CommunityTabs from '../components/member/CommunityTabs.vue';
@@ -61,7 +62,7 @@ function interact(url, data) {
                 <p>{{ t('Talk with other members and follow announcements, movie nights and wishes.') }}</p>
             </div>
             <div class="mx-head-actions">
-                <button v-if="canWrite && communityTab === 'activity'" type="button" class="mx-btn mx-btn-primary" @click="write()"><PenLine :size="18" aria-hidden="true" />{{ t('Write a post') }}</button>
+                <button v-if="canWrite && communityTab === 'activity'" type="button" class="mx-btn mx-btn-primary" @click="write()"><PenLine data-icon-role="navigation" aria-hidden="true" />{{ t('Write a post') }}</button>
             </div>
         </header>
 
@@ -82,8 +83,8 @@ function interact(url, data) {
                 <div v-else class="club-feed">
                     <article v-for="entry in visibleEntries" :id="entry.anchor" :key="entry.key" class="mx-card club-entry">
                         <div class="club-head">
-                            <div v-if="entry.poster" class="club-poster"><MxPoster :src="entry.poster" :title="entry.title ?? entry.author ?? ''" :width="52" /></div>
-                            <span v-else class="club-icon"><component :is="activityIcons[entry.kind] ?? MessageSquare" :size="20" aria-hidden="true" /></span>
+                            <div v-if="entry.poster" class="club-poster"><MxPoster :src="entry.poster" :title="entry.title ?? entry.author ?? ''" :width="clubPosterWidth" /></div>
+                            <span v-else class="club-icon"><component :is="activityIcons[entry.kind] ?? MessageSquare" data-icon-role="heading" aria-hidden="true" /></span>
                             <div class="club-who">
                                 <strong v-if="entry.kind === 'post'">{{ entry.author }}</strong>
                                 <a v-else-if="entry.url" :href="entry.url" class="mx-link">{{ entry.title }}</a>
@@ -134,7 +135,7 @@ function interact(url, data) {
 
         <MxDialog :open="writing" :title="selected ? t('Write a comment') : t('Write a post')" @close="writing = false">
             <form id="club-form" class="mx-form" @submit.prevent="submit">
-                <label class="mx-field"><span>{{ t('Message') }}</span><textarea v-model.trim="form.body" rows="4" :maxlength="selected ? 500 : 1000" required :aria-invalid="form.errors.body ? 'true' : undefined"></textarea></label>
+                <label class="mx-field"><span>{{ t('Message') }}</span><textarea v-model.trim="form.body" :rows="fieldRows" :maxlength="selected ? 500 : 1000" required :aria-invalid="form.errors.body ? 'true' : undefined"></textarea></label>
                 <p v-if="form.errors.body" class="mx-error" role="alert">{{ form.errors.body }}</p>
             </form>
             <template #actions>
@@ -152,23 +153,4 @@ function interact(url, data) {
     </AppShell>
 </template>
 
-<style scoped>
-.club-feed { display: grid; gap: 1rem; }
-.club-entry { display: grid; gap: .85rem; }
-.club-head { display: flex; align-items: center; gap: .85rem; min-width: 0; }
-.club-poster { flex: none; width: 3.25rem; }
-.club-icon { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 12px; background: var(--mx-accent-soft); color: var(--mx-accent-text); }
-.club-who { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; min-width: 0; overflow-wrap: anywhere; }
-.club-date { flex: none; }
-.club-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.club-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.club-react { min-width: 3.25rem; padding: 0 .8rem; }
-.club-react[aria-pressed="true"] { border-color: var(--mx-accent); background: var(--mx-accent-soft); }
-.club-comments { padding-left: 1rem; border-left: 2px solid var(--mx-line); }
-.club-comments > li { align-items: flex-start; flex-wrap: wrap; }
-.club-comments .mx-btn-small { min-height: 2.75rem; }
-.club-entry .mx-btn-small { min-height: 2.75rem; }
-.club-side { display: grid; gap: 1rem; align-content: start; }
-.club-side .mx-card { display: grid; gap: .75rem; justify-items: start; }
-@media (min-width: 1021px) { .club-side { position: sticky; top: calc(var(--mx-bar) + 1rem); } }
-</style>
+<style scoped src="../../theme/pages/MemberClub.css"></style>

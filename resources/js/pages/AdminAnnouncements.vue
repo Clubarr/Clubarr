@@ -1,4 +1,5 @@
 <script setup>
+import { announcementRows } from '../../theme/geometry.js';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -48,7 +49,7 @@ function remove(entry) {
             <form @submit.prevent="send">
                 <h2 id="message-editor">New message</h2>
                 <label>Title<input v-model.trim="form.title" maxlength="120" required></label>
-                <label>Message<textarea v-model.trim="form.body" rows="6" maxlength="4000" required></textarea></label>
+                <label>Message<textarea v-model.trim="form.body" :rows="announcementRows" maxlength="4000" required></textarea></label>
                 <label>Audience<select v-model="form.media_server_id" aria-label="Audience"><option value="">All members</option><option v-for="server in servers" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
                 <fieldset class="server-option">
                     <legend>Delivery channels</legend>
@@ -64,10 +65,4 @@ function remove(entry) {
     </AppShell>
 </template>
 
-<style scoped>
-.message-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
-.entry { min-width: 0; overflow-wrap: anywhere; }
-.entry h2 { font-size: 1rem; margin-bottom: .35rem; }
-.entry p { margin: .25rem 0; }
-.body { white-space: pre-wrap; }
-</style>
+<style scoped src="../../theme/pages/AdminAnnouncements.css"></style>

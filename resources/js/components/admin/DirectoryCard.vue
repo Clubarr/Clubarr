@@ -1,6 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import { ArrowUpRight } from 'lucide-vue-next';
+import { ArrowUpRight } from '../../../theme/icons.js';
 
 defineProps({ record: { type: Object, required: true }, stateLabel: String, showRequests: Boolean, showExpiry: Boolean, bulk: Boolean, selected: Boolean });
 const emit = defineEmits(['toggle']);
@@ -36,20 +36,8 @@ const requestStates = { off: 'Off', inactive: 'Access inactive', blocked: 'Needs
             <div v-if="record.servers?.length" class="wide-fact"><small class="muted">Servers</small><span>{{ record.servers.join(', ') }}</span></div>
             <div v-if="record.groups?.length" class="wide-fact"><small class="muted">Groups</small><span>{{ record.groups.join(', ') }}</span></div>
         </div>
-        <Link v-if="record.manage" class="button secondary manage-link" :href="record.manage" :aria-label="`Manage ${record.name}`">Manage <ArrowUpRight :size="16" aria-hidden="true" /></Link>
+        <Link v-if="record.manage" class="button secondary manage-link" :href="record.manage" :aria-label="`Manage ${record.name}`">Manage <ArrowUpRight data-icon-role="action" aria-hidden="true" /></Link>
     </article>
 </template>
 
-<style scoped>
-.directory-card { min-width: 0; display: grid; gap: .85rem; padding: 1rem; border: 1px solid var(--cx-line, var(--line)); border-radius: .75rem; }
-.card-identity { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-.identity-text { display: grid; gap: .25rem; min-width: 0; }
-.identity-text strong { font-size: 1rem; }
-.identity-text small, .wide-fact span { overflow-wrap: anywhere; }
-.card-identity input { flex: none; width: 1.15rem; height: 1.15rem; margin: .2rem; }
-.card-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .75rem; min-width: 0; }
-.card-facts > div { display: grid; justify-items: start; align-content: start; gap: .25rem; min-width: 0; }
-.wide-fact { grid-column: 1 / -1; }
-.request-summary { display: grid; justify-items: start; gap: .25rem; }
-.manage-link { justify-content: center; min-height: 44px; }
-</style>
+<style scoped src="../../../theme/components/admin/DirectoryCard.css"></style>

@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred } from '@inertiajs/vue3';
-import { Ban, CalendarX, CircleCheck, Clock3, Film, Gauge, Hourglass, Inbox, Send, ThumbsDown, Users } from 'lucide-vue-next';
+import { Ban, CalendarX, CircleCheck, Clock3, Film, Gauge, Hourglass, Inbox, Send, ThumbsDown, Users } from '../../theme/icons.js';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';

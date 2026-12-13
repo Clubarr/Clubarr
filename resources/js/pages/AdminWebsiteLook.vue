@@ -1,4 +1,6 @@
 <script setup>
+import { websiteThemeAccents as themeAccents, websiteLookProps } from '../../theme/website-look.js';
+import { stylesheetRows } from '../../theme/geometry.js';
 import { useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -8,10 +10,8 @@ import Notice from '../components/admin/Notice.vue';
 import SettingsActions from '../components/admin/SettingsActions.vue';
 import AdminWebsiteNav from '../components/AdminWebsiteNav.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, sections: Array, settings: Object, themes: Object,
-    fonts: Array, pictures: Array, logo: String, icon: String, saveUrl: String, assetUrls: Object });
+const props = defineProps(websiteLookProps);
 const form = useForm({ ...props.settings });
-const themeAccents = { foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' };
 const accent = computed(() => /^#[0-9a-f]{6}$/i.test(form.brand_color) ? form.brand_color : themeAccents[form.theme]);
 const uploads = { logo: useForm({ file: null }), icon: useForm({ file: null }) };
 const removal = useForm({});
@@ -73,7 +73,7 @@ function remove(asset) {
             </Panel>
             <Panel title="Custom CSS" class="cx-settings-wide">
                 <div class="cx-settings-fields">
-                    <label class="cx-field">Stylesheet<textarea v-model="form.custom_css" rows="8" maxlength="20000"></textarea></label>
+                    <label class="cx-field">Stylesheet<textarea v-model="form.custom_css" :rows="stylesheetRows" maxlength="20000"></textarea></label>
                 </div>
             </Panel>
             <SettingsActions label="Save appearance" :processing="form.processing" :errors="form.errors" />
@@ -96,9 +96,4 @@ function remove(asset) {
     </AppShell>
 </template>
 
-<style scoped>
-.accent-setting { grid-column: 1 / -1; display: grid; gap: .35rem; justify-items: start; }
-.accent-input { display: grid; grid-template-columns: 2.75rem minmax(0, 10rem); gap: .5rem; }
-.accent-input input[type="color"] { height: 100%; padding: .25rem; cursor: pointer; }
-.asset-grid img { max-width: 100%; max-height: 5rem; object-fit: contain; justify-self: start; }
-</style>
+<style scoped src="../../theme/pages/AdminWebsiteLook.css"></style>

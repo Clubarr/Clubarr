@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { KeyRound, LogIn, MonitorSmartphone } from 'lucide-vue-next';
+import { KeyRound, LogIn, MonitorSmartphone } from '../../theme/icons.js';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxDialog from '../components/member/MxDialog.vue';
@@ -109,7 +109,7 @@ const notice = computed(() => props.notice || page.flash?.notice);
                 <p v-if="summary.groups.length">{{ t('Groups: :groups', { groups: summary.groups.join(', ') }) }}</p>
                 <template #actions><Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
             </MxTicket>
-            <div class="mx-grid" style="--mx-col: 18rem">
+            <div class="mx-grid acc-profile-grid">
                 <section v-if="requestAccess" class="mx-card acc-card" aria-labelledby="acc-requests">
                     <h2 id="acc-requests">{{ t('Requests') }}</h2>
                     <MxStatus class="acc-request-status" :status="requestState[0]" :label="t(requestState[1])" />
@@ -128,7 +128,7 @@ const notice = computed(() => props.notice || page.flash?.notice);
                             <div><dt>{{ t('Last 7 days') }}</dt><dd>{{ t(':hours h', { hours: watchStats.hours7 }) }}</dd></div>
                             <div><dt>{{ t('Last 30 days') }}</dt><dd>{{ t(':hours h', { hours: watchStats.hours30 }) }}</dd></div>
                             <div><dt>{{ t('Plays') }}</dt><dd>{{ watchStats.plays30 }}</dd></div>
-                            <div v-if="watchStats.top" style="grid-column: 1 / -1"><dt>{{ t('Most watched') }}</dt><dd>{{ watchStats.top }}</dd></div>
+                            <div v-if="watchStats.top" class="acc-full-row"><dt>{{ t('Most watched') }}</dt><dd>{{ watchStats.top }}</dd></div>
                         </dl>
                         <p v-else class="mx-muted mx-small">{{ t('No viewing history from your servers yet.') }}</p>
                     </Deferred>
@@ -168,13 +168,13 @@ const notice = computed(() => props.notice || page.flash?.notice);
             <TwoFactorPanel :enabled="account.twoFactor" :security="security" />
             <section v-if="sso" class="mx-card acc-card" aria-labelledby="acc-sso">
                 <div class="mx-section-head">
-                    <h3 id="acc-sso" class="acc-icon-title"><LogIn :size="18" aria-hidden="true" />{{ t('Single sign-on') }}</h3>
+                    <h3 id="acc-sso" class="acc-icon-title"><LogIn data-icon-role="navigation" aria-hidden="true" />{{ t('Single sign-on') }}</h3>
                     <MxStatus :status="sso.linked ? 'active' : 'inactive'" :label="sso.linked ? t('Linked') : t('Not linked')" />
                 </div>
                 <p class="mx-muted">{{ sso.linked ? t('You can sign in with “:label”.', { label: sso.label }) : t('Use “:label” on the sign-in page once with this email address to link it.', { label: sso.label }) }}</p>
             </section>
             <section class="mx-card acc-card" aria-labelledby="acc-devices">
-                <h3 id="acc-devices" class="acc-icon-title"><MonitorSmartphone :size="18" aria-hidden="true" />{{ t('Where you are signed in') }}</h3>
+                <h3 id="acc-devices" class="acc-icon-title"><MonitorSmartphone data-icon-role="navigation" aria-hidden="true" />{{ t('Where you are signed in') }}</h3>
                 <ul v-if="devices.length" class="mx-list">
                     <li v-for="(device, index) in devices" :key="index">
                         <div class="mx-list-main"><strong>{{ device.name }}</strong><span class="mx-muted mx-small">{{ device.ip }}, {{ device.active }}</span></div>
@@ -182,7 +182,7 @@ const notice = computed(() => props.notice || page.flash?.notice);
                     </li>
                 </ul>
                 <p v-else class="mx-muted mx-small">{{ t('No other browsers to show.') }}</p>
-                <div><button class="mx-btn mx-btn-small" type="button" @click="ask('sessions')"><KeyRound :size="16" aria-hidden="true" />{{ t('Sign out everywhere else') }}</button></div>
+                <div><button class="mx-btn mx-btn-small" type="button" @click="ask('sessions')"><KeyRound data-icon-role="action" aria-hidden="true" />{{ t('Sign out everywhere else') }}</button></div>
             </section>
         </div>
 
@@ -303,22 +303,4 @@ const notice = computed(() => props.notice || page.flash?.notice);
     </AppShell>
 </template>
 
-<style scoped>
-.acc-panel { display: grid; gap: 1rem; }
-.acc-card { display: grid; gap: .8rem; align-content: start; }
-.acc-request-status { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.acc-request-status :deep(svg) { flex-shrink: 0; }
-@media (forced-colors: active) {
-    .acc-request-status { color: CanvasText; background: Canvas; }
-}
-.acc-form { max-width: 34rem; }
-.acc-fieldset { display: grid; gap: .6rem; margin: 0; padding: 0; border: 0; }
-.acc-fieldset legend { padding: 0; margin-bottom: .4rem; font-size: .875rem; font-weight: 600; }
-.acc-icon-title { display: flex; align-items: center; gap: .5rem; }
-.acc-icon-title svg { color: var(--mx-accent-text); }
-.acc-row { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; padding-top: .8rem; border-top: 1px solid var(--mx-line); }
-.acc-toggles { display: grid; gap: .9rem; }
-.acc-details summary { cursor: pointer; font-weight: 600; padding: .4rem 0; }
-.acc-details .mx-form { margin-top: .8rem; }
-.acc-danger { border-color: color-mix(in srgb, var(--mx-fail) 35%, var(--mx-line)); }
-</style>
+<style scoped src="../../theme/pages/MemberProfile.css"></style>

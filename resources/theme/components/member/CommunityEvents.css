@@ -1,0 +1,5 @@
+.community-schedule { --mx-col: 20rem; }
+.event-card { display: grid; gap: .65rem; align-content: start; overflow-wrap: anywhere; }
+.event-card h3, .event-card p { margin: 0; }
+.event-card .mx-btn { justify-self: start; }
+.event-card progress { width: 100%; accent-color: var(--mx-accent); }

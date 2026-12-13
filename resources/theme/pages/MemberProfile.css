@@ -1,0 +1,19 @@
+.acc-panel { display: grid; gap: var(--v3-gap, 1rem); }
+.acc-card { display: grid; gap: var(--v3-gap, .8rem); align-content: start; }
+.acc-request-status { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.acc-request-status :deep(svg) { flex-shrink: 0; }
+@media (forced-colors: active) {
+    .acc-request-status { color: CanvasText; background: Canvas; }
+}
+.acc-form { max-width: 34rem; }
+.acc-fieldset { display: grid; gap: var(--v3-gap, .6rem); margin: 0; padding: 0; border: 0; }
+.acc-fieldset legend { padding: 0; margin-bottom: .4rem; font-size: .875rem; font-weight: var(--v3-heading-weight, 600); }
+.acc-icon-title { display: flex; align-items: center; gap: var(--v3-gap, .5rem); }
+.acc-icon-title svg { color: var(--mx-accent-text); }
+.acc-row { display: flex; align-items: center; gap: var(--v3-gap, .75rem 1rem); flex-wrap: wrap; padding-top: .8rem; border-top: 1px solid var(--mx-line); }
+.acc-toggles { display: grid; gap: var(--v3-gap, .9rem); }
+.acc-details summary { cursor: pointer; font-weight: var(--v3-heading-weight, 600); padding: .4rem 0; }
+.acc-details .mx-form { margin-top: .8rem; }
+.acc-danger { border-color: color-mix(in srgb, var(--mx-fail) 35%, var(--mx-line)); }
+.acc-profile-grid { --mx-col: 18rem; }
+.acc-full-row { grid-column: 1 / -1; }

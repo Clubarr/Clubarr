@@ -1,0 +1,9 @@
+.ms-overview { display: grid; gap: var(--v3-gap, 1.2rem); min-width: 0; }
+.ms-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--v3-layout-admin-metric-width, 10rem)), 1fr)); gap: var(--v3-gap, .75rem); }
+.ms-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--v3-layout-admin-section-width, 23rem)), 1fr)); }
+.ms-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--v3-gap, .8rem); }
+.ms-filters { flex: 1 1 28rem; align-items: flex-end; }
+.ms-filters .cx-field { flex: 1 1 8rem; }
+.ms-secondary-links { align-items: flex-end; }
+.ms-result { margin: 0; }
+@media (max-width: 720px) { .ms-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v3-gap, .5rem); } .ms-stats .cx-stat { padding: var(--v3-padding, .65rem); } .ms-stats .cx-stat-value { font-size: 1.45rem; } .ms-filters .cx-field { flex: 1 1 100%; } .ms-filters .cx-btn { flex: 1; } .ms-secondary-links { width: 100%; } .ms-secondary-links .cx-btn { flex: 1; } }

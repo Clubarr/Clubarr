@@ -3,6 +3,7 @@
 namespace App\Plugins;
 
 use App\Services\Theme;
+use App\Services\ThemeContract;
 
 /**
  * A plugin's plugin.json, checked (schema: docs/plugins/manifest.schema.json).
@@ -37,7 +38,7 @@ final class Manifest
     public const THEME_TOKENS = [
         'accent' => 'color', 'accent-text' => 'color', 'background' => 'color', 'surface' => 'color', 'raised' => 'color',
         'text' => 'color', 'muted' => 'color', 'line' => 'color', 'radius' => 'radius', 'font' => 'font',
-        'button-radius' => 'component-radius', 'button-height' => 'button-height', 'button-padding' => 'button-padding',
+        'button-style' => 'button-style', 'button-radius' => 'component-radius', 'button-height' => 'button-height', 'button-padding' => 'button-padding',
         'button-font-size' => 'button-font-size', 'button-weight' => 'button-weight', 'control-radius' => 'radius',
         'card-padding' => 'card-padding', 'navigation-radius' => 'component-radius', 'button-icon-size' => 'button-icon-size',
     ];
@@ -204,6 +205,15 @@ final class Manifest
         return $errors;
     }
 
+    /** Recheck stored theme data before it reaches any surface or preview. */
+    public static function usableTheme(mixed $manifest): bool
+    {
+        return is_array($manifest)
+            && ($manifest['type'] ?? null) === 'theme'
+            && is_array($manifest['theme'] ?? null)
+            && self::checkTheme($manifest) === [];
+    }
+
     /** @param array<string, mixed> $data @return list<string> */
     private static function checkTheme(array $data): array
     {
@@ -212,6 +222,9 @@ final class Manifest
         if (! in_array($theme['base'] ?? null, Theme::THEMES, true)) {
             $errors[] = __('A theme builds on one of Clubarr\'s themes: :list.', ['list' => implode(', ', Theme::THEMES)]);
         }
+        if (array_key_exists('tokens', $theme) && ! is_array($theme['tokens'])) {
+            $errors[] = __('Theme tokens are grouped under "light" and "dark".');
+        }
         foreach ((array) ($theme['tokens'] ?? []) as $mode => $tokens) {
             if (! in_array($mode, ['light', 'dark'], true) || ! is_array($tokens)) {
                 $errors[] = __('Theme tokens are grouped under "light" and "dark".');
@@ -219,18 +232,18 @@ final class Manifest
                 continue;
             }
             foreach ($tokens as $name => $value) {
-                if (! self::validToken((string) $name, $value)) {
+                if (! self::validToken((string) $name, $value, ThemeContract::version($theme['engine'] ?? null))) {
                     $errors[] = __('Theme token ":name" is not allowed or has a wrong value.', ['name' => (string) $name]);
                 }
             }
         }
         $engine = $theme['engine'] ?? 1;
-        if (! in_array($engine, [1, 2], true)) {
+        if (! in_array($engine, [1, 2, ThemeContract::VERSION], true)) {
             $errors[] = __('Unsupported theme engine version.');
         }
         if (array_key_exists('effects', $theme)) {
-            if ($engine !== 2 || ! is_array($theme['effects'])) {
-                $errors[] = __('Theme effects require engine 2 and a preset object.');
+            if (ThemeContract::version($engine) < 2 || ! is_array($theme['effects'])) {
+                $errors[] = __('Theme effects require engine 2 or later and a preset object.');
             } else {
                 foreach ($theme['effects'] as $name => $value) {
                     if (! is_string($value) || ! in_array($value, self::THEME_EFFECTS[$name] ?? [], true)) {
@@ -246,11 +259,20 @@ final class Manifest
         return $errors;
     }
 
-    public static function validToken(string $name, mixed $value): bool
+    public static function validToken(string $name, mixed $value, int $engine = 1): bool
     {
+        if ($name === 'component-preset') {
+            return $engine === ThemeContract::VERSION && ThemeContract::preset($value) !== [];
+        }
+
+        if (array_key_exists($name, ThemeContract::componentTokens())) {
+            return ThemeContract::validComponentToken($name, $value, $engine);
+        }
+
         return is_string($value) && match (self::THEME_TOKENS[$name] ?? null) {
             'color' => preg_match('/^#[0-9a-fA-F]{6}$/D', $value) === 1,
             'radius' => preg_match('/^\d{1,2}px$/D', $value) === 1,
+            'button-style' => in_array($value, ['mixed', 'filled', 'outlined'], true),
             'component-radius' => preg_match('/^(?:\d{1,2}|999)px$/D', $value) === 1,
             'button-height' => self::pixelRange($value, 44, 64),
             'button-padding' => self::pixelRange($value, 8, 32),

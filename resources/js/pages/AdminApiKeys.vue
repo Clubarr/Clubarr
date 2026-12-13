@@ -86,10 +86,4 @@ async function copyToken() {
     </AppShell>
 </template>
 
-<style scoped>
-.new-key { display: block; overflow-wrap: anywhere; user-select: all; margin-block: .75rem; }
-.key-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; border-top: 1px solid var(--line); padding-top: .75rem; overflow-wrap: anywhere; }
-.scope-box { border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; display: grid; gap: .4rem; }
-.key-row h3, .key-row p { margin: 0; }
-.key-row h3 { margin-bottom: .2rem; }
-</style>
+<style scoped src="../../theme/pages/AdminApiKeys.css"></style>

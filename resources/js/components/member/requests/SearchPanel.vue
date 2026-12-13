@@ -1,5 +1,6 @@
 <script setup>
-import { Play, Plus, Search } from 'lucide-vue-next';
+import { poster } from '../../../../theme/geometry.js';
+import { Play, Plus, Search } from '../../../../theme/icons.js';
 import { ref, watch } from 'vue';
 import { t } from '../../../support/i18n.js';
 import { GOOD_STATES, availability, requestLabel, requestState, requestable, titleKey, watchLinks } from '../../../support/requestAvailability.js';
@@ -38,7 +39,7 @@ const typeLabel = title => (title.type === 'tv' ? t('Series') : t('Film'));
             <label class="mx-field search-query" for="catalog-query"><span>{{ t('Title') }}</span>
                 <input id="catalog-query" v-model="query" class="mx-input" type="search" maxlength="100" :placeholder="placeholder()">
             </label>
-            <button class="mx-btn mx-btn-primary" :disabled="searching"><Search :size="16" aria-hidden="true" />{{ t('Search') }}</button>
+            <button class="mx-btn mx-btn-primary" :disabled="searching"><Search data-icon-role="action" aria-hidden="true" />{{ t('Search') }}</button>
         </form>
         <p v-if="created" class="mx-hint" role="status">{{ created }}</p>
         <MxNotice v-if="searchError" tone="fail">{{ searchError }}</MxNotice>
@@ -57,9 +58,9 @@ const typeLabel = title => (title.type === 'tv' ? t('Series') : t('Film'));
             <template #actions><button class="mx-btn mx-btn-small" type="button" @click="emit('retry-catalog')">{{ t('Retry catalogue search') }}</button></template>
         </MxNotice>
         <MxEmpty v-else-if="catalog && !catalog.results.length" :title="t('No matching titles.')" :body="t('Check the spelling, or try a shorter title.')" />
-        <ul v-else-if="catalog" class="mx-grid results" role="list" :aria-label="t('Results')" style="--mx-col: 14rem">
+        <ul v-else-if="catalog" class="mx-grid results" role="list" :aria-label="t('Results')">
             <li v-for="title in catalog.results" :key="titleKey(title)" class="mx-card result">
-                <MxPoster :src="title.poster" :title="title.title" :width="96" />
+                <MxPoster :src="title.poster" :title="title.title" :width="poster.result" />
                 <div class="result-body">
                     <h3>{{ title.title }}</h3>
                     <p class="mx-hint">{{ typeLabel(title) }}<template v-if="title.year"> · {{ title.year }}</template></p>
@@ -68,7 +69,7 @@ const typeLabel = title => (title.type === 'tv' ? t('Series') : t('Film'));
                     <ul v-if="watchLinks(title, ctx()).length" class="watch" role="list">
                         <li v-for="server in watchLinks(title, ctx())" :key="server.id">
                             <a class="mx-btn mx-btn-quiet mx-btn-small" :href="server.watch" target="_blank" rel="noopener noreferrer" :aria-label="t('Watch :title on :server', { title: title.title, server: server.name })">
-                                <Play :size="14" aria-hidden="true" />{{ t('Watch on :server', { server: server.name }) }}
+                                <Play data-icon-role="hint" aria-hidden="true" />{{ t('Watch on :server', { server: server.name }) }}
                             </a>
                         </li>
                     </ul>
@@ -76,7 +77,7 @@ const typeLabel = title => (title.type === 'tv' ? t('Series') : t('Film'));
                         <button class="mx-btn mx-btn-small" type="button" :aria-label="t('Details for :title', { title: title.title })" @click="emit('details', title)">{{ t('Details') }}</button>
                         <button v-if="requestable(title, ctx()) && canRequest && !playbackLoading" class="mx-btn mx-btn-primary mx-btn-small" type="button" :disabled="busy"
                             :aria-label="t('Request :title', { title: title.title })" @click="emit('request', title)">
-                            <Plus :size="14" aria-hidden="true" />{{ requestLabel(title, ctx()) }}
+                            <Plus data-icon-role="hint" aria-hidden="true" />{{ requestLabel(title, ctx()) }}
                         </button>
                     </div>
                 </div>
@@ -85,16 +86,4 @@ const typeLabel = title => (title.type === 'tv' ? t('Series') : t('Film'));
     </MxSection>
 </template>
 
-<style scoped>
-.search-form { display: flex; align-items: end; gap: .6rem; flex-wrap: wrap; }
-.search-types { flex: 0 1 11rem; min-width: 0; }
-.search-query { flex: 1 1 14rem; min-width: 0; }
-.search-form .mx-input, .search-form select { width: 100%; min-width: 0; }
-@media (max-width: 480px) { .search-types, .search-query { flex: 1 1 100%; } .search-form > button { width: 100%; } }
-.result { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .9rem; align-items: start; }
-.result-body { display: grid; gap: .35rem; min-width: 0; }
-.result-body h3 { font-size: 1rem; overflow-wrap: anywhere; }
-.result-body p { margin: 0; }
-.watch { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; }
-.result-actions { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .25rem; }
-</style>
+<style scoped src="../../../../theme/components/member/requests/SearchPanel.css"></style>

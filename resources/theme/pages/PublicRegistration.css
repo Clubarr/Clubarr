@@ -1,0 +1,40 @@
+.registration-layout {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    grid-template-areas: "intro form" "next form";
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(2rem, 6vw, 5rem);
+    row-gap: var(--v3-gap, 2rem);
+    align-items: start;
+}
+.registration-intro { grid-area: intro; display: grid; gap: var(--v3-gap, .85rem); min-width: 0; }
+.registration-intro h1 { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.8rem); max-width: 18ch; }
+.registration-intro p { max-width: 34ch; color: var(--mx-muted); font-size: clamp(1rem, 2vw, 1.125rem); }
+.registration-panel { grid-area: form; padding: var(--v3-padding, clamp(1.15rem, 3.2vw, 2rem)); box-shadow: var(--mx-shadow); }
+.registration-panel h2 { margin-bottom: 1.1rem; }
+.registration-form { gap: var(--v3-gap, 1.15rem); max-width: none; }
+.registration-form fieldset { display: grid; gap: var(--v3-gap, .55rem); }
+.registration-form legend { margin-bottom: .45rem; }
+.server-summary { margin: 0; padding: .7rem .8rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
+.registration-form .access-option { display: flex; gap: var(--v3-gap, .65rem); align-items: baseline; min-height: max(2.75rem, var(--mx-button-height, 2.75rem)); padding: .7rem .8rem; border: 1px solid var(--mx-control); border-radius: var(--mx-radius-sm); background: var(--mx-surface); font-size: .9375rem; cursor: pointer; }
+.access-option > span { min-width: 0; overflow-wrap: anywhere; }
+.access-option span > span { display: block; font-weight: 400; }
+.access-option:has(input:checked) { border-color: var(--mx-accent); background: var(--mx-accent-soft); }
+.access-option input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--mx-accent); }
+.registration-errors { margin: 0; padding-left: 1.1rem; }
+.registration-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; padding-top: .75rem; border-top: 1px solid var(--mx-line); }
+.registration-actions .mx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.registration-next { grid-area: next; min-width: 0; }
+.registration-next ol { display: grid; gap: var(--v3-gap, 1rem); list-style: none; margin: .85rem 0 1.2rem; padding: 0; }
+.registration-next li { display: flex; gap: var(--v3-gap, .8rem); }
+.registration-next li p { margin-top: .2rem; }
+.back-link { display: inline-flex; align-items: center; gap: var(--v3-gap, .3rem); }
+.step-icon, .confirmation-mark { display: grid; flex: none; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: var(--mx-radius-sm); color: var(--mx-accent-text); background: var(--mx-accent-soft); }
+.confirmation-panel { display: grid; gap: var(--v3-gap, 1rem); }
+.confirmation-panel .confirmation-mark { width: 3rem; height: 3rem; }
+.confirmation-panel h2 { margin: 0; }
+.confirmation-panel .mx-btn { justify-self: start; white-space: normal; }
+@media (max-width: 45rem) {
+    .registration-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "form" "next"; row-gap: var(--v3-gap, 1.2rem); }
+    .registration-actions .mx-btn { width: 100%; }
+}

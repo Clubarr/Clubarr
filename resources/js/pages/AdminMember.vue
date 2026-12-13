@@ -1,6 +1,7 @@
 <script setup>
+import { adminNoteRows } from '../../theme/geometry.js';
 import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, ArrowUpRight, Mail, RefreshCw, Server } from 'lucide-vue-next';
+import { ArrowLeft, ArrowUpRight, Mail, RefreshCw, Server } from '../../theme/icons.js';
 import { computed, onMounted, ref, watch } from 'vue';
 import AdminExistingServerUser from '../components/AdminExistingServerUser.vue';
 import AppShell from '../components/AppShell.vue';
@@ -147,7 +148,7 @@ function removeAccess(url, message) {
 <template>
     <AppShell :title="member?.name ?? 'New account'" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
-            <div><Link class="text-link" :href="urls.members"><ArrowLeft :size="16" /> Members</Link><h1>{{ member?.name ?? 'New account' }}</h1></div>
+            <div><Link class="text-link" :href="urls.members"><ArrowLeft data-icon-role="action" /> Members</Link><h1>{{ member?.name ?? 'New account' }}</h1></div>
             <button type="button" class="button secondary" v-if="canEdit && accessUrl" :disabled="access.processing" @click="changeAccess">{{ member.disabled ? 'Enable access' : 'Disable access' }}</button>
         </header>
         <section v-if="profileOverview" class="surface section profile-overview" aria-labelledby="profile-overview-heading">
@@ -182,8 +183,8 @@ function removeAccess(url, message) {
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section v-if="member" class="surface section" aria-labelledby="server-access-heading">
             <div class="section-heading access-heading">
-                <h2 id="server-access-heading"><Server :size="18" aria-hidden="true" /> Access Manager</h2>
-                <a v-if="requestAccess" href="#request-access" class="text-link">Request permission and quota <ArrowUpRight :size="15" aria-hidden="true" /></a>
+                <h2 id="server-access-heading"><Server data-icon-role="navigation" aria-hidden="true" /> Access Manager</h2>
+                <a v-if="requestAccess" href="#request-access" class="text-link">Request permission and quota <ArrowUpRight data-icon-role="inline" aria-hidden="true" /></a>
             </div>
             <p v-if="!accounts.length" class="muted">No server accounts.</p>
             <ul v-else class="server-cards">
@@ -215,13 +216,13 @@ function removeAccess(url, message) {
                     <p v-if="account.accessDifference" class="difference">The account’s enabled status differs between Clubarr and the server.</p>
                     <p v-if="page.flash.serverNotice?.account === account.id" class="server-notice" role="status">{{ page.flash.serverNotice.text }}</p>
                     <div class="server-actions">
-                        <button v-if="canEdit && account.checkUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.checkUrl)"><RefreshCw :size="15" aria-hidden="true" /> {{ selectedAccount === account.id ? 'Working…' : 'Check this server' }}</button>
-                        <button v-if="canEdit && account.remindUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.remindUrl)"><Mail :size="15" aria-hidden="true" /> Email setup reminder</button>
+                        <button v-if="canEdit && account.checkUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.checkUrl)"><RefreshCw data-icon-role="inline" aria-hidden="true" /> {{ selectedAccount === account.id ? 'Working…' : 'Check this server' }}</button>
+                        <button v-if="canEdit && account.remindUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.remindUrl)"><Mail data-icon-role="inline" aria-hidden="true" /> Email setup reminder</button>
                         <button v-if="canEdit && account.replaceUrl" class="button primary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.replaceUrl)">Create new Silo link</button>
                         <button v-if="canEdit && account.applyLibrariesUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.applyLibrariesUrl)">Apply Clubarr libraries to server</button>
                         <button v-if="canEdit && account.copyLibrariesUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.copyLibrariesUrl)">Save server libraries in Clubarr</button>
                         <button v-if="canEdit && account.syncAccessUrl" class="button secondary" type="button" :disabled="serverAction.processing" @click="runServerAction(account, account.syncAccessUrl)">Apply Clubarr access to server</button>
-                        <Link v-if="account.inviteUrl" class="text-link" :href="account.inviteUrl">View invitation <ArrowUpRight :size="15" aria-hidden="true" /></Link>
+                        <Link v-if="account.inviteUrl" class="text-link" :href="account.inviteUrl">View invitation <ArrowUpRight data-icon-role="inline" aria-hidden="true" /></Link>
                     </div>
                     <details v-if="canEdit" class="server-management">
                         <summary>Manage access</summary>
@@ -393,7 +394,7 @@ function removeAccess(url, message) {
                     <label v-if="form.seerr_access">Requests per week<input v-model.number="form.request_limit" type="number" min="0" max="1000" placeholder="Unlimited"></label>
                 </template>
                 <fieldset v-if="groups.length" class="server-option"><legend>Groups</legend><label v-for="group in groups" :key="group.id" class="checkbox-label"><input v-model="form.groups" type="checkbox" :value="group.id"> {{ group.name }}</label></fieldset>
-                <label>Private admin note<textarea v-model="form.admin_note" maxlength="5000" rows="3"></textarea></label>
+                <label>Private admin note<textarea v-model="form.admin_note" maxlength="5000" :rows="adminNoteRows"></textarea></label>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
                 <button class="button primary" :disabled="form.processing || (!member && !!form.server && !form.remote)">{{ member ? 'Save member' : (form.remote ? 'Create member and link access' : 'Create member') }}</button>
                 </fieldset>
@@ -425,41 +426,4 @@ function removeAccess(url, message) {
     </AppShell>
 </template>
 
-<style scoped>
-.migration-guide { display: grid; gap: .55rem; padding: .8rem; border: 1px solid var(--line); border-radius: .65rem; overflow-wrap: anywhere; }
-.migration-guide ol { padding-inline-start: 1.25rem; margin: 0; }
-.lifecycle-grid, .policy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
-.policy-card { border: 1px solid var(--line); border-radius: .75rem; padding: .85rem; overflow-wrap: anywhere; }
-.policy-card h3 { margin: 0; font-size: .95rem; }
-.profile-overview { display: grid; gap: .85rem; }
-.profile-overview h2 { margin: 0; }
-.profile-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
-.profile-metric { display: grid; gap: .35rem; padding: .85rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--base); overflow-wrap: anywhere; }
-.profile-metric strong { font-size: 1.15rem; }
-.profile-account-counts, .profile-nav { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
-.profile-account-counts { font-size: .85rem; }
-.profile-note { font-size: .85rem; margin: 0; }
-.profile-edit-fields { display: grid; gap: .85rem; border: 0; margin: 0; padding: 0; min-width: 0; }
-.access-heading h2 { margin: 0; }
-.server-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: .85rem; margin: 0 0 1rem; padding: 0; list-style: none; }
-.server-card { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--base); padding: 1rem; scroll-margin-top: 1.25rem; }
-.server-card-head, .server-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .65rem; }
-.server-card-head { justify-content: space-between; }
-.server-card-head h3, .server-card-head p, .server-facts dd { overflow-wrap: anywhere; }
-.server-facts { display: grid; gap: .4rem; margin: .8rem 0; }
-.server-facts > div { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: .25rem .6rem; }
-.server-facts dt { color: var(--quiet); font-size: .82rem; }
-.server-facts dd { margin: 0; font-size: .86rem; }
-.server-actions { align-items: center; margin: .75rem 0; }
-.difference, .server-notice { margin-top: .6rem; padding: .6rem .75rem; border-inline-start: 2px solid var(--accent); background: var(--panel); font-size: .86rem; }
-.library-review { display: grid; gap: .35rem; padding: .75rem; border: 1px solid var(--line); border-radius: .6rem; overflow-wrap: anywhere; }
-.server-observation { margin: .55rem 0; font-size: .85rem; }
-.server-observation summary { cursor: pointer; color: var(--quiet); }
-.server-management { padding-top: .7rem; border-top: 1px solid var(--line); }
-.server-management summary { cursor: pointer; color: var(--quiet); font-size: .86rem; }
-.server-management .settings-form, .server-management > button { margin-top: .75rem; }
-@media (max-width: 34rem) {
-    .server-facts > div { grid-template-columns: 1fr; }
-}
-
-</style>
+<style scoped src="../../theme/pages/AdminMember.css"></style>

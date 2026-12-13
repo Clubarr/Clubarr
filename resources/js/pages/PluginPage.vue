@@ -20,11 +20,4 @@ defineProps({ site: Object, viewer: Object, urls: Object, current: String, area:
     </AppShell>
 </template>
 
-<style scoped>
-.plugin-page { min-width: 0; overflow-wrap: anywhere; }
-.plugin-text { white-space: pre-wrap; }
-.plugin-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
-.plugin-items > div { min-width: 0; padding: 1rem; border: 1px solid currentColor; border-radius: .6rem; }
-.plugin-items dt { font-weight: 600; }
-.plugin-items dd { margin: .4rem 0 0; white-space: pre-wrap; }
-</style>
+<style scoped src="../../theme/pages/PluginPage.css"></style>

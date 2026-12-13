@@ -71,6 +71,16 @@ class FoyerThemeTest extends TestCase
         $this->blade('<x-cb.ticket>Welcome</x-cb.ticket>')->assertSee('Until it is ended')->assertDontSee('Use by');
     }
 
+    public function test_shared_measurements_cannot_inject_arbitrary_css(): void
+    {
+        $this->blade('<x-bars :values="$values" height="10px;background:red" />', ['values' => ['one' => 4]])
+            ->assertDontSee('background:red', false)->assertSee('100%', false);
+        $this->blade('<x-cb.meter percent="125" style="position:fixed" />')
+            ->assertDontSee('position:fixed', false)->assertSee('aria-valuenow="100"', false);
+        $this->blade('<x-bars :values="$values" height="8rem" />', ['values' => ['zero' => 0]])
+            ->assertSee('8rem', false);
+    }
+
     public function test_numbers_are_one_strip_in_foyer_and_panels_elsewhere(): void
     {
         $items = [['Plays', 3], ['Hours', 7]];

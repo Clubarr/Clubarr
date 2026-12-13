@@ -107,7 +107,7 @@ test('Cinema theme foregrounds and accent buttons meet AA on both palettes', () 
 });
 
 test('admin danger actions use the fail text and tint pair in both modes', () => {
-    const admin = readFileSync(new URL('../../resources/css/admin.css', import.meta.url), 'utf8');
+    const admin = readFileSync(new URL('../../resources/theme/admin.css', import.meta.url), 'utf8') + readFileSync(new URL('../../resources/theme/admin-actions.css', import.meta.url), 'utf8');
     assert.match(admin, /\.cx-btn\.is-danger\s*\{[^}]*background: var\(--cx-fail-soft\)[^}]*color: var\(--cx-fail\)/);
     const colors = token => [...admin.matchAll(new RegExp(`--cx-${token}:\\s*(#[0-9a-f]{6})`, 'g'))].map(match => hex(match[1]));
     const text = colors('fail');
@@ -120,7 +120,7 @@ test('admin danger actions use the fail text and tint pair in both modes', () =>
 
 test('theme entry motion keeps actionable text opaque', () => {
     const atmosphere = readFileSync(new URL('../../public/css/motion-atmosphere.css', import.meta.url), 'utf8');
-    const member = readFileSync(new URL('../../resources/css/member.css', import.meta.url), 'utf8');
+    const member = readFileSync(new URL('../../resources/theme/member.css', import.meta.url), 'utf8');
     for (const [source, keyframe] of [[member, 'mx-theme-enter'], [atmosphere, 'mx-atmosphere-reveal']]) {
         const rule = source.match(new RegExp(`@keyframes ${keyframe} \\{[\\s\\S]*?^\\}`, 'm'))?.[0];
         assert.ok(rule);
@@ -129,7 +129,7 @@ test('theme entry motion keeps actionable text opaque', () => {
 });
 
 test('admin secondary text meets AA on all neutral surfaces in both themes', () => {
-    const css = readFileSync(new URL('../../resources/css/admin.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../../resources/theme/admin.css', import.meta.url), 'utf8');
     const colors = token => [...css.matchAll(new RegExp(`--cx-${token}:\\s*(#[0-9a-f]{6})`, 'g'))].map(match => hex(match[1]));
     for (const token of ['bg', 'surface', 'surface-2', 'surface-3']) {
         for (const [index, color] of colors('faint').entries()) {

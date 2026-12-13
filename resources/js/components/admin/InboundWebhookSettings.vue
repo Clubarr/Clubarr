@@ -81,18 +81,4 @@ function save() {
     </div>
 </template>
 
-<style scoped>
-.cx-inbound { display: grid; gap: .85rem; min-width: 0; }
-.cx-inbound-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-.cx-inbound-grid .cx-stat { text-align: start; padding: .6rem; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
-.cx-inbound-grid .cx-stat[aria-pressed=true] { outline: 2px solid var(--cx-accent); outline-offset: -2px; }
-.cx-inbound-grid :deep(.cx-status) { max-width: 100%; white-space: normal; padding-inline: .3rem; }
-.cx-inbound-form { display: grid; gap: .75rem; margin-top: 1rem; min-width: 0; }
-.cx-inbound-form input, .cx-inbound-form select { width: 100%; min-width: 0; max-width: 100%; }
-.cx-inbound-form > button { justify-self: start; }
-.cx-inbound-help { margin-top: 1rem; }
-.cx-inbound-help summary { cursor: pointer; }
-.cx-inbound-event { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem; padding-block: .6rem; border-bottom: 1px solid var(--cx-line); overflow-wrap: anywhere; }
-.cx-inbound-event:last-child { border-bottom: 0; }
-@media (max-width: 390px) { .cx-inbound-grid { grid-template-columns: minmax(0, 1fr); } }
-</style>
+<style scoped src="../../../theme/components/admin/InboundWebhookSettings.css"></style>

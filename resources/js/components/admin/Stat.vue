@@ -7,7 +7,7 @@ defineProps({ label: String, value: [Number, String], detail: String, icon: [Obj
 
 <template>
     <component :is="href ? Link : 'div'" class="cx-stat" :class="tone ? `is-${tone}` : null" :href="href">
-        <span class="cx-stat-label"><component :is="icon" v-if="icon" :size="15" aria-hidden="true" />{{ label }}</span>
+        <span class="cx-stat-label"><component :is="icon" v-if="icon" data-icon-role="inline" aria-hidden="true" />{{ label }}</span>
         <strong class="cx-stat-value">{{ typeof value === 'number' ? number(value) : (value ?? '—') }}</strong>
         <span v-if="detail" class="cx-stat-detail">{{ detail }}</span>
     </component>

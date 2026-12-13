@@ -1,14 +1,12 @@
 <script setup>
-import { CircleAlert, CircleCheck, CircleX, Info } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { StatusGlyph } from '../../../theme/icons.js';
 
-const props = defineProps({ tone: { type: String, default: 'info' }, title: String });
-const icon = computed(() => ({ ok: CircleCheck, warn: CircleAlert, fail: CircleX }[props.tone] ?? Info));
+defineProps({ tone: { type: String, default: 'info' }, title: String });
 </script>
 
 <template>
     <div class="mx-notice" :class="`is-${tone}`" :role="tone === 'fail' ? 'alert' : undefined">
-        <component :is="icon" :size="20" aria-hidden="true" />
+        <StatusGlyph :role="tone" />
         <div class="mx-notice-body">
             <strong v-if="title">{{ title }}</strong>
             <div v-if="$slots.default"><slot /></div>

@@ -29,7 +29,7 @@ test('dashboard avoids the duplicate quick access shortcut and keeps access mana
 test('compact text actions share the minimum touch height and headings have breathing room', () => {
     const css = source('public/css/portal-chrome.css');
     assert.match(css, /\.mx-btn-small\s*\{[^}]*min-height:\s*max\(2\.75rem, var\(--mx-button-height\)\)/);
-    const member = source('resources/css/member.css');
+    const member = source('resources/theme/member.css');
     assert.match(member, /\.mx-head-text h1\s*\{[^}]*margin:\s*0/);
     assert.match(member, /\.mx-main :where\(\[id\], :focus-visible\)\s*\{[^}]*scroll-margin-block-start:/);
 });

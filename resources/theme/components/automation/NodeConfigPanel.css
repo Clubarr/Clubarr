@@ -1,0 +1,13 @@
+.wb-config { display: grid; gap: .8rem; align-content: start; }
+.wb-config-head { display: flex; gap: .6rem; align-items: flex-start; }
+.wb-config-head h3 { margin: 0; font-size: 1rem; }
+.wb-config-head p { margin: .15rem 0 0; }
+.wb-errors { margin: 0; padding: .5rem .5rem .5rem 1.5rem; border-radius: var(--cx-radius-sm); background: var(--cx-fail-soft); color: var(--cx-fail); font-size: .82rem; }
+.wb-more { border-top: 1px solid var(--cx-line); padding-top: .5rem; display: grid; gap: .8rem; }
+.wb-more summary { cursor: pointer; font-weight: 650; font-size: .84rem; min-height: 2.75rem; display: flex; align-items: center; }
+.wb-links { display: grid; gap: .6rem; border-top: 1px solid var(--cx-line); padding-top: .7rem; }
+.wb-links h4 { margin: 0; font-size: .86rem; }
+.wb-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.wb-links li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .84rem; }
+.wb-icon44 { width: 2.75rem; height: 2.75rem; }
+.wb-big { min-height: 2.75rem; justify-content: center; }

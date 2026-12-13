@@ -1,0 +1,5 @@
+.sign-in-apply { min-width: 0; border-top: 1px solid var(--mx-line); padding-top: var(--v3-padding, 1rem); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--v3-gap, .6rem); }
+.mx-form > .mx-btn-primary { min-height: max(3rem, var(--mx-button-height)); }
+.sign-in-errors { margin: 0; padding-left: 1.1rem; }
+.media-password summary { min-height: 1.75rem; cursor: pointer; color: var(--mx-muted); font-size: .875rem; }
+.media-password p { margin-top: .45rem; }

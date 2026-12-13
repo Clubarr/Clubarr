@@ -77,8 +77,8 @@ class OfficialPluginsTest extends TestCase
         $this->assertSame($nordic->id, Theme::plugin('admin')?->id);
         $this->assertSame($cinema->id, Theme::plugin('member')?->id);
         $this->assertSame($cinema->id, Theme::plugin('public')?->id);
-        $this->assertSame(2, Theme::engine('member'));
-        $this->assertSame('1.1.0', $cinema->version);
+        $this->assertSame(3, Theme::engine('member'));
+        $this->assertSame(Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->version(), $cinema->version);
         $this->assertSame('balanced', Theme::atmosphere('member'));
         $this->assertNull(Theme::atmosphere('admin'));
         $css = (string) Theme::pluginCss();
@@ -99,17 +99,20 @@ class OfficialPluginsTest extends TestCase
     public function test_updating_cinema_keeps_enabled_state_and_selected_theme(): void
     {
         $manager = app(PluginManager::class);
-        $old = Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->data;
-        $old['version'] = '1.0.0';
-        $old['theme']['effects']['motion'] = 'subtle';
+        $old = Manifest::fromFile(base_path('tests/Fixtures/plugins/cinema-v2.json'))->data;
         $plugin = $manager->install($this->zip(['plugin.json' => json_encode($old)]), 'bundled');
         $manager->enable($plugin);
         app(SiteSettings::class)->set(['theme_member_plugin' => $plugin->id]);
-        $this->assertNull(Theme::atmosphere('member'));
+        $this->assertSame('1.1.0', $plugin->version);
+        $this->assertSame(2, Theme::engine('member'));
+        $this->assertSame('balanced', Theme::atmosphere('member'));
+        $this->assertStringNotContainsString('--v3-', (string) Theme::pluginCss());
 
         $updated = $manager->installBundled($plugin->id, $this->admin);
         Plugins::forget();
-        $this->assertSame('1.1.0', $updated->version);
+        $this->assertSame(Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->version(), $updated->version);
+        $this->assertSame(3, Theme::engine('member'));
+        $this->assertStringContainsString('--v3-gap:1rem', (string) Theme::pluginCss());
         $this->assertSame(Plugin::ENABLED, $updated->state);
         $this->assertSame($plugin->id, Theme::plugin('member')?->id);
         $this->assertSame('balanced', Theme::atmosphere('member'));

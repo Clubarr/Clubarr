@@ -21,10 +21,4 @@ function submit() {
     </form>
 </template>
 
-<style scoped>
-.plugin-action { display: grid; gap: .75rem; margin-top: 1rem; max-width: 40rem; }
-label { display: grid; gap: .4rem; }
-input, button { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: .5rem; padding: .6rem; }
-button { justify-self: start; cursor: pointer; }
-button:disabled { opacity: .6; cursor: default; }
-</style>
+<style scoped src="../../../theme/components/plugins/PluginActionForm.css"></style>

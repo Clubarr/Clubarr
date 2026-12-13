@@ -15,7 +15,7 @@ function attendance(event) {
 
 <template>
     <MxSection :title="t('Movie nights and challenges')">
-        <div v-if="data.events.length || data.challenges.length" class="mx-grid" style="--mx-col: 20rem">
+        <div v-if="data.events.length || data.challenges.length" class="mx-grid community-schedule">
             <article v-for="event in data.events" :key="'event-' + event.id" class="mx-card event-card">
                 <h3>{{ t('Movie night: :title', { title: event.title }) }}</h3>
                 <p class="mx-muted mx-small">{{ event.date }}<template v-if="event.server"> · {{ event.server }}</template></p>
@@ -36,9 +36,4 @@ function attendance(event) {
     </MxSection>
 </template>
 
-<style scoped>
-.event-card { display: grid; gap: .65rem; align-content: start; overflow-wrap: anywhere; }
-.event-card h3, .event-card p { margin: 0; }
-.event-card .mx-btn { justify-self: start; }
-.event-card progress { width: 100%; accent-color: var(--mx-accent); }
-</style>
+<style scoped src="../../../theme/components/member/CommunityEvents.css"></style>

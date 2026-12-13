@@ -376,3 +376,95 @@ The shared public/member components have semantic actions, not a mandatory visua
 Example: `"light": {"button-radius":"0px","button-height":"48px","button-padding":"20px","button-weight":"700"}`.
 
 These tokens affect shared member/public components only, not admin controls. Public inherits the member selection unless explicitly configured otherwise. Omitted values use the core fallback; switching or disabling a plugin removes its overrides. Core retains the accessible minimum touch height, readable contrast defaults, keyboard focus and reduced-motion behavior. Existing effect presets continue to control motion, glow, glass and navigation. Compact and contextual controls may have smaller typography/padding. Arbitrary CSS or code is not allowed in plugin manifests. Marketplace preview illustrates the button shape and typography and card padding; it is not a full live rendering.
+
+### Button appearance presets
+
+Set `"button-style": "filled"`, `"outlined"` or `"mixed"` in either mode's token object. Mixed is the backwards-compatible default: primary filled, secondary outlined and quiet transparent. Filled uses the theme accent fill and contrast foreground for ordinary primary, secondary and quiet actions; outlined uses the contrast-adjusted accent text and border. Danger, status, navigation and disabled behavior stay distinct; ticket actions on an accent background use a contrast boundary. Admin → Plugins → Theme supports an explicit member/public style override, or Follow theme to return to the plugin's own per-mode values. A public surface following the member theme also follows its override unless a public override is specified. Recovery mode uses mixed. Overrides persist until reset to Follow theme; they do not mutate a plugin manifest. Admin controls are not affected.
+
+## Theme Engine V3 component presets (initial contract)
+
+Set `theme.engine` to `3` and keep SDK `1`. The following fragment belongs inside a theme manifest. Engines 1 and 2 retain their existing defaults and cannot opt into this token. Engine 3 retains the V2 effect controls and accepts the existing palette and action tokens.
+
+```json
+{
+  "theme": {
+    "engine": 3,
+    "base": "classic",
+    "tokens": {
+      "light": { "component-preset": "editorial" },
+      "dark": { "component-preset": "compact" }
+    }
+  }
+}
+```
+
+The selection order is explicit surface selection, then inheritance (public follows member, member and admin follow the legacy shared selection). An explicit default stops inheritance. Each mode resolves independently. A missing preset uses the shipped component CSS. Disabled plugins and plugin safe mode also use those defaults. Existing settings and theme files need no rewrite.
+
+| Contract layer | Responsibility |
+| --- | --- |
+| Semantic components | Status labels, action intent, busy and alert roles, keyboard behavior and permissions |
+| Manifest and ThemeContract | Validate version and preset names at install and again before rendering |
+| Theme service | Select the active surface, resolve mode tokens and emit scoped declarations |
+| resources/theme/presets.json | Trusted geometry shared with Marketplace preview. Compact uses tighter spacing and rounded corners. Editorial uses larger icons, more space and square corners. |
+| resources/theme/components.css and icons.js | Defaults for notices, skeletons, empty states, navigation badges and shared status icons, including motion constraints |
+
+The preset controls gap, radius, padding, skeleton height, icon sizes and stroke where consumed. Compact first-run layout has separate spacing. CSS variable names are internal. Plugins cannot supply declarations, selectors, SVG, module paths or executable code through this contract. New values require a registry entry, schema changes and validation tests. Page layouts, responsive navigation, remaining shared controls and Studio are pending. Marketplace shows a sample of the selected preset.
+
+### Admin actions in V3
+
+A V3 admin theme can set `button-style` and the existing validated button radius, height, padding, font size, weight and icon size tokens per mode. Mixed retains the admin hierarchy. Filled uses the resolved accent and a computed foreground. Outlined uses the accent text or the admin accent ink. Primary, secondary and quiet actions retain their semantic classes. Destructive colors and disabled behavior stay distinct. Member and public overrides do not affect admin actions. Engines 1 and 2 retain the legacy admin styling.
+
+### Shared presentation contract
+
+The Theme Engine entry point is `resources/theme/index.js`. It loads built-in defaults in cascade order. Public and member shells also load the shared `public/css/member-tokens.css` and `portal-chrome.css` before plugin declarations. For Vue components the matching external file under `resources/theme/components` provides the built-in appearance. Vue keeps scoped selectors and lazy loading. A component can reference its own engine stylesheet, never supply its contents.
+
+Both V3 presets define shared spacing, surface geometry, shadows, heading size and weight, control padding, row padding, dialog width, status shape and icon scale. Explicit validated tokens such as radius and member card padding take precedence over preset defaults. Absence of a preset retains the built-in geometry. Control focus, state labels and reduced motion stay mandatory. Icons are static imports from the engine registry. A manifest cannot select a module, image URL, raw SVG or CSS expression.
+
+Chart layouts, palettes, motion, icon roles and geometry are shipped under `resources/theme`. Core supplies data, translated labels, table equivalents, accessible names and interaction. Measurement functions accept finite numbers, constrain percentages and return only known properties. Marketplace preview uses an isolated sample and the same preset data. Site-wide custom CSS is a separate legacy administrator setting.
+
+### Recovery and server-rendered components
+
+Safe mode suppresses both plugin CSS and the site administrator's legacy custom CSS. It preserves the settings so they can be inspected or cleared before leaving recovery. Theme selection and Marketplace preview recheck stored theme data. Invalid themes fall back as a unit without applying partially valid tokens. Fixing or replacing the manifest restores the selected scope.
+
+Blade components delegate visual measurements to ThemeSurfaces. Server-generated charts accept a bounded legacy CSS length in px, rem, em or percent. Other values use the engine default. Meter percentages are clamped, and shared components discard forwarded style attributes. Core retains visibility checks and URL generation for background images.
+
+### Chart geometry in V3
+
+The selected component preset also controls the shared chart donut proportions, corner geometry, line and marker sizes, bar width and area opacity. Chart data and units remain independent of appearance. The chart renderer reads the same scoped `--v3-*` values emitted by Theme Engine, constrains numeric values and retains legacy defaults when no preset is selected. Plugins choose trusted presets; they cannot supply arbitrary ECharts options or CSS. This covers the shared ECharts option builders, not all server-rendered charts or complete page layouts.
+
+### Individual V3 component tokens
+
+Engine 3 themes may override the shipped component preset, or configure individual values without selecting a preset. Values are independently selected for light and dark modes and apply only to the selected surface. The shared registry at `resources/theme/component-tokens.json` lists the complete allowed values; the manifest schema mirrors it. Unknown keys and unlisted values are rejected. Explicit component values take precedence over a preset regardless of manifest key order. Existing explicit palette/action tokens retain their established precedence. No raw selectors, arbitrary CSS expressions or plugin code are accepted.
+
+Example (inside the dark token object):
+
+```json
+{
+  "component-preset": "compact",
+  "component-gap": "1rem",
+  "component-padding": "1.5rem",
+  "component-corner-radius": "12px",
+  "component-empty-icon": "36px",
+  "chart-line-width": "3"
+}
+```
+
+The component values cover spacing, corners, icon size/stroke, skeletons, row/control padding, headings, dialogs, shadows, status shapes and the shared chart geometry. This is a safe, composable initial contract, not unrestricted CSS or the complete page-layout migration. Invalid stored themes retain the existing recovery and fallback behavior.
+
+### Responsive dashboard layout (V3, initial page contract)
+
+The Admin and Member dashboards now consume additional validated layout tokens from the same component registry. Admin controls `layout-admin-section-width` and `layout-admin-metric-width`. Member controls `layout-member-hero-columns`, `layout-member-action-columns` and `layout-member-server-width`. For example, `"layout-member-hero-columns": "minmax(0, 1fr)"` stacks the hero on wide screens; `"layout-admin-metric-width": "14rem"` selects wider metric cards. Narrow-screen collapse, overflow constraints and minimum accessible action heights remain mandatory. These are bounded layout choices; not arbitrary grid declarations. The existing per-user dashboard widget order and visibility remain unchanged. The Marketplace sample does not yet render full dashboard layouts.
+
+### Theme Studio draft (initial phase 5)
+
+Admin Plugins includes a temporary V3 draft editor for the component and dashboard registry, base theme, preset and button style. Light and dark tokens are independent. Inherit default removes the explicit token. The draft is previewed using the existing illustrative renderer; not all layout/chart choices appear in that sample. Export and import exchange a bounded JSON theme fragment (engine, base, light and dark tokens only), not an installable plugin ZIP or full manifest. The editor rejects unsupported keys, values and modes. No server write, plugin install, activation or save operation is performed. Reset clears the draft. Persistent versioned drafts, real-page preview, complete token coverage and server-side validation are later phase 5 work.
+
+## Bundled V3 theme migration
+
+Cinema 1.2.0 and Nordic 1.1.0 require Clubarr >=1.1.0 and use theme engine 3 with SDK 1. Cinema retains its existing warm palette and atmosphere effects, selects editorial components and filled actions. Nordic retains its fjord palette, uses compact components and outlined actions. Their original manifest colors and base are preserved. The new versions opt into the validated component and layout registry; no theme supplies executable code or arbitrary CSS.
+
+An existing installed V1 or V2 manifest remains supported; upgrading Clubarr alone is not an instruction to rewrite that installed manifest or its preferences. Review the Marketplace update, then select or update the theme through the normal plugin lifecycle. Scope selections, explicit administrator button preferences and recovery remain independent. Existing administrator overrides may change the resolved action style; select Follow theme to use the manifest choice. V3 settings cannot be used on older engines. These versions are draft migration candidates until the full release gate passes.
+
+### One-way visual migration gate
+
+Migrated page registrations prohibit both current findings and stale grandfathered baseline entries. A pull request must also pass the legacy declaration multiset comparison against its exact base commit: deletions are allowed after updating the snapshot, but adding, duplicating, substituting or moving a legacy declaration to a different file is not. Scoped page CSS may reference only the corresponding registered engine file with standard scoped/src attributes. The gate is a static ownership guard, not a proof of complete visual flexibility or runtime cascade coverage. Engine changes and changes to the guard itself still need review.

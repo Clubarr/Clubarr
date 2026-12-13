@@ -93,7 +93,7 @@
                     <div class="status-grid">
                         @foreach ($d['servers'] as $server)
                             <article class="row">
-                                <span class="status-name"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>{{ $server['name'] }}</span>
+                                <span class="status-name">{{ \App\Services\ThemeSurfaces::fragment('server-mark') }}{{ $server['name'] }}</span>
                                 <span class="status-state is-{{ $server['state'] }}"><span class="dot {{ $server['state'] }}" aria-hidden="true"></span>{{ match ($server['state']) { 'up' => __('Online'), 'maintenance' => __('Maintenance'), default => __('Not answering') } }}</span>
                             </article>
                         @endforeach

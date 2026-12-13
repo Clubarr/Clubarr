@@ -1,6 +1,7 @@
 <script setup>
+import { registrationAnswerRows, registrationMessageRows } from '../../theme/geometry.js';
 import { useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, ArrowRight, Check, ClipboardList, Mail, Ticket } from 'lucide-vue-next';
+import { ArrowLeft, ArrowRight, Check, ClipboardList, Mail, Ticket } from '../../theme/icons.js';
 import { computed, nextTick, ref, watch } from 'vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import PublicShell from '../components/PublicShell.vue';
@@ -71,12 +72,12 @@ function send() {
                 </header>
 
                 <section v-if="done" class="mx-card registration-panel confirmation-panel" aria-live="polite">
-                    <span class="confirmation-mark" aria-hidden="true"><Check :size="27" /></span>
+                    <span class="confirmation-mark" aria-hidden="true"><Check data-icon-role="confirmation" /></span>
                     <h2 ref="confirmation" tabindex="-1">{{ application ? t('Application received') : returning ? t('Request received') : t('You’re on the waiting list') }}</h2>
                     <p v-if="returning">{{ t('If your account is eligible, the club will contact you about the next available place.') }}</p>
                     <p v-else-if="mailEnabled">{{ application ? t('The club will review your application. Check your inbox for a reply or invitation.') : t('Watch your inbox for an invitation when a spot opens.') }}</p>
                     <p v-else>{{ application ? t('The club has your details and can review your application.') : t('The club has your details and can contact you when there’s space.') }}</p>
-                    <a class="mx-btn" href="/"><ArrowLeft :size="17" aria-hidden="true" /> {{ t('Back to :site', { site: page.props.branding.name }) }}</a>
+                    <a class="mx-btn" href="/"><ArrowLeft data-icon-role="feedback" aria-hidden="true" /> {{ t('Back to :site', { site: page.props.branding.name }) }}</a>
                 </section>
 
                 <section v-else class="mx-card registration-panel">
@@ -125,14 +126,14 @@ function send() {
                         </fieldset>
                         <div v-for="(question, index) in questions" :key="index" class="mx-field">
                             <label :for="'registration-answer-' + index">{{ question }}</label>
-                            <textarea :id="'registration-answer-' + index" v-model.trim="form.answers[index]" rows="2" required maxlength="1000"
+                            <textarea :id="'registration-answer-' + index" v-model.trim="form.answers[index]" :rows="registrationAnswerRows" required maxlength="1000"
                                 :aria-invalid="form.errors['answers.' + index] ? true : undefined"
                                 :aria-describedby="form.errors['answers.' + index] ? 'answer-error-' + index : undefined"></textarea>
                             <p v-if="form.errors['answers.' + index]" :id="'answer-error-' + index" class="mx-error" role="alert">{{ form.errors['answers.' + index] }}</p>
                         </div>
                         <div v-if="application" class="mx-field">
                             <label for="registration-message">{{ t('Message to the club') }} <span class="mx-muted">{{ t('optional') }}</span></label>
-                            <textarea id="registration-message" v-model.trim="form.message" rows="3" maxlength="1000"
+                            <textarea id="registration-message" v-model.trim="form.message" :rows="registrationMessageRows" maxlength="1000"
                                 :aria-invalid="form.errors.message ? true : undefined" :aria-describedby="form.errors.message ? 'message-error' : undefined"></textarea>
                             <p v-if="form.errors.message" id="message-error" class="mx-error" role="alert">{{ form.errors.message }}</p>
                         </div>
@@ -142,7 +143,7 @@ function send() {
                         <div class="registration-actions">
                             <button class="mx-btn mx-btn-primary" :disabled="form.processing">
                                 {{ form.processing ? t('Sending…') : application ? t('Send application') : returning ? t('Request access') : t('Join the waiting list') }}
-                                <ArrowRight :size="18" aria-hidden="true" />
+                                <ArrowRight data-icon-role="navigation" aria-hidden="true" />
                             </button>
                             <a class="mx-link" :href="signInUrl">{{ t('Already a member? Sign in') }}</a>
                             <a v-if="!application && !returning" class="mx-link" :href="storeUrl + '?return=1'">{{ t('Request access again') }}</a>
@@ -154,65 +155,24 @@ function send() {
                     <h2 id="registration-next">{{ t('What happens next?') }}</h2>
                     <ol>
                         <li>
-                            <span class="step-icon"><ClipboardList :size="17" aria-hidden="true" /></span>
+                            <span class="step-icon"><ClipboardList data-icon-role="feedback" aria-hidden="true" /></span>
                             <div><strong>{{ application ? t('The club reviews your application') : t('You wait for a spot') }}</strong>
                                 <p class="mx-muted">{{ application ? t('An admin checks your request and the access you’ve selected.') : t('The club invites people as capacity becomes available.') }}</p>
                             </div>
                         </li>
                         <li>
-                            <span class="step-icon"><component :is="mailEnabled ? Mail : Ticket" :size="17" aria-hidden="true" /></span>
+                            <span class="step-icon"><component :is="mailEnabled ? Mail : Ticket" data-icon-role="feedback" aria-hidden="true" /></span>
                             <div><strong>{{ mailEnabled ? t('Look out for an invitation email') : t('The club can share an invitation') }}</strong>
                                 <p v-if="application" class="mx-muted">{{ t('Once approved, use your invitation to set up access.') }}</p>
                                 <p v-else class="mx-muted">{{ t('Use your invitation within :hours hours of receiving it.', { hours }) }}</p>
                             </div>
                         </li>
                     </ol>
-                    <a v-if="!done" class="mx-link back-link" href="/"><ArrowLeft :size="15" aria-hidden="true" /> {{ t('Back to :site', { site: page.props.branding.name }) }}</a>
+                    <a v-if="!done" class="mx-link back-link" href="/"><ArrowLeft data-icon-role="inline" aria-hidden="true" /> {{ t('Back to :site', { site: page.props.branding.name }) }}</a>
                 </aside>
             </div>
         </template>
     </PublicShell>
 </template>
 
-<style scoped>
-.registration-layout {
-    display: grid;
-    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
-    grid-template-areas: "intro form" "next form";
-    grid-template-rows: auto 1fr;
-    column-gap: clamp(2rem, 6vw, 5rem);
-    row-gap: 2rem;
-    align-items: start;
-}
-.registration-intro { grid-area: intro; display: grid; gap: .85rem; min-width: 0; }
-.registration-intro h1 { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.8rem); max-width: 18ch; }
-.registration-intro p { max-width: 34ch; color: var(--mx-muted); font-size: clamp(1rem, 2vw, 1.125rem); }
-.registration-panel { grid-area: form; padding: clamp(1.15rem, 3.2vw, 2rem); box-shadow: var(--mx-shadow); }
-.registration-panel h2 { margin-bottom: 1.1rem; }
-.registration-form { gap: 1.15rem; max-width: none; }
-.registration-form fieldset { display: grid; gap: .55rem; }
-.registration-form legend { margin-bottom: .45rem; }
-.server-summary { margin: 0; padding: .7rem .8rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
-.registration-form .access-option { display: flex; gap: .65rem; align-items: baseline; min-height: 2.75rem; padding: .7rem .8rem; border: 1px solid var(--mx-control); border-radius: var(--mx-radius-sm); background: var(--mx-surface); font-size: .9375rem; cursor: pointer; }
-.access-option > span { min-width: 0; overflow-wrap: anywhere; }
-.access-option span > span { display: block; font-weight: 400; }
-.access-option:has(input:checked) { border-color: var(--mx-accent); background: var(--mx-accent-soft); }
-.access-option input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--mx-accent); }
-.registration-errors { margin: 0; padding-left: 1.1rem; }
-.registration-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; padding-top: .75rem; border-top: 1px solid var(--mx-line); }
-.registration-actions .mx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.registration-next { grid-area: next; min-width: 0; }
-.registration-next ol { display: grid; gap: 1rem; list-style: none; margin: .85rem 0 1.2rem; padding: 0; }
-.registration-next li { display: flex; gap: .8rem; }
-.registration-next li p { margin-top: .2rem; }
-.back-link { display: inline-flex; align-items: center; gap: .3rem; }
-.step-icon, .confirmation-mark { display: grid; flex: none; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: var(--mx-radius-sm); color: var(--mx-accent-text); background: var(--mx-accent-soft); }
-.confirmation-panel { display: grid; gap: 1rem; }
-.confirmation-panel .confirmation-mark { width: 3rem; height: 3rem; }
-.confirmation-panel h2 { margin: 0; }
-.confirmation-panel .mx-btn { justify-self: start; white-space: normal; }
-@media (max-width: 45rem) {
-    .registration-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "form" "next"; row-gap: 1.2rem; }
-    .registration-actions .mx-btn { width: 100%; }
-}
-</style>
+<style scoped src="../../theme/pages/PublicRegistration.css"></style>

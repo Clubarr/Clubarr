@@ -49,7 +49,4 @@ const serverStates = {
     </section>
 </template>
 
-<style scoped>
-.section-heading { flex-wrap: wrap; }
-.request-servers, .request-links { margin-top: .85rem; }
-</style>
+<style scoped src="../../theme/components/RequestAccess.css"></style>

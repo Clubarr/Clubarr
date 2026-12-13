@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
@@ -51,9 +52,25 @@ jobs:
       - name: Interface tests (admin components, node --test)
         run: npm test
 
+      - name: Theme boundary legacy ratchet
+        if: github.event_name == 'pull_request' && matrix.php == '8.4'
+        env:
+          THEME_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/theme-boundary.mjs --base "$THEME_BASE"
+
       - name: Chromium portal layout and theme matrix
         if: matrix.php == '8.4'
         run: node tests/browser/portal-layout.mjs
+
+      - name: Firefox and WebKit theme fixtures
+        if: matrix.php == '8.4'
+        timeout-minutes: 12
+        run: |
+          npm install --prefix "$RUNNER_TEMP/clubarr-browser" --no-save --package-lock=false --ignore-scripts playwright@1.65.2
+          "$RUNNER_TEMP/clubarr-browser/node_modules/.bin/playwright" install --with-deps firefox webkit
+          export THEME_PLAYWRIGHT_MODULE="$RUNNER_TEMP/clubarr-browser/node_modules/playwright/index.mjs"
+          THEME_BROWSER=firefox node tests/browser/portal-layout.mjs
+          THEME_BROWSER=webkit node tests/browser/portal-layout.mjs
 
       - name: Known vulnerabilities in dependencies
         run: |

@@ -1,0 +1,6 @@
+.dev-back { display: inline-flex; align-items: center; gap: .3rem; width: fit-content; min-height: max(2.75rem, var(--mx-button-height)); }
+.dev-split { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.dev-icon { flex: none; color: var(--mx-accent-text); }
+.dev-plays { display: grid; flex: none; justify-items: end; text-align: right; }
+.dev-stop { min-height: max(2.75rem, var(--mx-button-height)); }
+.mx-card.mx-list { padding-block: var(--v3-gap, .4rem); margin: 0; }

@@ -1,0 +1,11 @@
+.policy-notice { display: grid; }
+
+.policy-form { display: grid; gap: var(--v3-gap, 1rem); }
+
+.policy-fieldset { border: 0; padding: 0; margin: 0; }
+
+.policy-ladder-step { padding: var(--v3-padding, .75rem); margin-bottom: .5rem; }
+
+.policy-threshold { max-width: 12rem; }
+
+.policy-row { flex-wrap: wrap; align-items: flex-start; }

@@ -1,0 +1,6 @@
+.log-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: var(--v3-gap, .75rem); border-bottom: 1px solid var(--cx-line); padding-block: var(--v3-gap, .7rem); overflow-wrap: anywhere; }
+.log-row h2 { font-size: 1rem; margin: 0; }
+.log-row p { margin: .25rem 0 0; }
+.preview { margin: auto; width: min(var(--v3-dialog-width, 52rem), 94vw); color: var(--cx-text); }
+.preview iframe { display: block; width: 100%; height: 60vh; border: 0; background: white; margin-bottom: 1rem; }
+.preview pre { white-space: pre-wrap; overflow-wrap: anywhere; }

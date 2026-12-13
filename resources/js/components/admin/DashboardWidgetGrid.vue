@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowDown, ArrowUp, LayoutGrid, RotateCcw } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, LayoutGrid, RotateCcw } from '../../../theme/icons.js';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { dashboardWidgets, normalizeLayout, moveWidget, resizeWidget, visibleWidgets, setWidgetHidden } from '../../support/dashboardLayout.js';
@@ -96,11 +96,11 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); });
             </div>
             <div class="widget-actions">
                 <template v-if="editing">
-                    <button type="button" class="cx-btn" :disabled="saving" @click="reset"><RotateCcw :size="16" aria-hidden="true" /> Reset layout</button>
+                    <button type="button" class="cx-btn" :disabled="saving" @click="reset"><RotateCcw data-icon-role="action" aria-hidden="true" /> Reset layout</button>
                     <button type="button" class="cx-btn" :disabled="saving" @click="cancel">Cancel</button>
                     <button type="button" class="cx-btn is-primary" :disabled="saving || !preferencesUrl" @click="save">{{ saving ? 'Saving…' : 'Save layout' }}</button>
                 </template>
-                <button v-else type="button" class="cx-btn" :disabled="!preferencesUrl" @click="editing = true"><LayoutGrid :size="16" aria-hidden="true" /> Edit layout</button>
+                <button v-else type="button" class="cx-btn" :disabled="!preferencesUrl" @click="editing = true"><LayoutGrid data-icon-role="action" aria-hidden="true" /> Edit layout</button>
             </div>
         </div>
         <p v-if="error" class="cx-notice is-fail" role="alert">{{ error }}</p>
@@ -111,8 +111,8 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); });
                 <div v-if="editing" class="widget-controls">
                     <strong>{{ labels[widget.id] }}</strong>
                     <div class="widget-actions">
-                        <button type="button" class="cx-btn" :aria-label="'Move ' + labels[widget.id] + ' up'" :disabled="saving || index === 0" @click="move(widget.id, -1)"><ArrowUp :size="16" aria-hidden="true" /></button>
-                        <button type="button" class="cx-btn" :aria-label="'Move ' + labels[widget.id] + ' down'" :disabled="saving || index === widgets.length - 1" @click="move(widget.id, 1)"><ArrowDown :size="16" aria-hidden="true" /></button>
+                        <button type="button" class="cx-btn" :aria-label="'Move ' + labels[widget.id] + ' up'" :disabled="saving || index === 0" @click="move(widget.id, -1)"><ArrowUp data-icon-role="action" aria-hidden="true" /></button>
+                        <button type="button" class="cx-btn" :aria-label="'Move ' + labels[widget.id] + ' down'" :disabled="saving || index === widgets.length - 1" @click="move(widget.id, 1)"><ArrowDown data-icon-role="action" aria-hidden="true" /></button>
                         <select :disabled="saving" :value="widget.size" :aria-label="labels[widget.id] + ' width'" @change="resize(widget.id, $event.target.value)">
                             <option value="wide">Full width</option><option value="half">Half width</option>
                         </select>
@@ -127,24 +127,4 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); });
     </div>
 </template>
 
-<style scoped>
-.widget-engine, .widget-grid { display: grid; gap: 1.4rem; min-width: 0; }
-.widget-engine { container-type: inline-size; }
-.widget-toolbar, .widget-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
-.widget-toolbar { padding: .8rem 1rem; border: 1px solid var(--cx-line); border-radius: .75rem; background: var(--cx-surface); }
-.widget-hint { color: var(--cx-muted); font-size: .8rem; margin: .25rem 0 0; }
-.widget-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-.widget-actions button, .widget-actions select { min-height: 44px; }
-.widget-actions select { max-width: 100%; }
-.visibility-control { display: flex; align-items: center; gap: .35rem; min-height: 44px; font-size: .85rem; }
-.visibility-control input { width: 1.15rem; height: 1.15rem; }
-.widget-grid { grid-template-columns: minmax(0, 1fr); align-items: start; }
-.widget-cell { min-width: 0; display: grid; gap: .65rem; }
-.is-editing .widget-cell { border: 1px dashed var(--cx-line-strong); border-radius: .85rem; padding: .65rem; }
-.widget-controls { padding: .25rem; }
-.widget-controls strong { font-size: .85rem; overflow-wrap: anywhere; }
-@container (min-width: 56rem) {
-    .widget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .widget-cell.is-wide { grid-column: 1 / -1; }
-}
-</style>
+<style scoped src="../../../theme/components/admin/DashboardWidgetGrid.css"></style>

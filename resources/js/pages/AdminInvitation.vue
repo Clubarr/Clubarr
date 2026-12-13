@@ -1,6 +1,7 @@
 <script setup>
+import { invitationShortRows, adminNoteRows } from '../../theme/geometry.js';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft } from '../../theme/icons.js';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import InvitationShare from '../components/InvitationShare.vue';
@@ -31,7 +32,7 @@ function run(name) {
 
 <template>
     <AppShell :title="invitation.label || 'Invitation details'" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <Link class="text-link" :href="urls.invitations"><ArrowLeft :size="16" /> Invitation Control Center</Link>
+        <Link class="text-link" :href="urls.invitations"><ArrowLeft data-icon-role="action" /> Invitation Control Center</Link>
         <PageHeader eyebrow="Admissions" :title="invitation.label || 'Invitation details'" :description="invitation.template ? 'Reusable invitation settings' : 'Access settings and joining progress'">
             <template v-if="!invitation.template">
                 <a class="button secondary" href="#invitation-progress">Joining progress</a>
@@ -57,7 +58,7 @@ function run(name) {
                 <form v-else class="settings-form" @submit.prevent="run('use-template')">
                     <label>Invitation name<input v-model.trim="action.label" maxlength="120"></label>
                     <label>Link expires<input v-model="action.expires_at" type="datetime-local"></label>
-                    <label>Welcome message<textarea v-model="action.greeting" rows="2" maxlength="1000"></textarea></label>
+                    <label>Welcome message<textarea v-model="action.greeting" :rows="invitationShortRows" maxlength="1000"></textarea></label>
                     <label v-if="mailEnabled">Send to (optional)<input v-model.trim="action.send_to" type="email" maxlength="190"></label>
                     <label v-if="discordEnabled">Discord user ID (optional)<input v-model.trim="action.send_discord" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22"></label>
                     <button class="button secondary" :disabled="action.processing">Create invitation</button>
@@ -78,7 +79,7 @@ function run(name) {
             <h2>{{ invitation.template ? 'Template settings' : 'Invitation settings' }}</h2>
             <form class="settings-form" @submit.prevent="form.post(saveUrl, { preserveScroll: true })">
                 <label>Name<input v-model.trim="form.label" maxlength="120" :required="invitation.template"></label>
-                <label>Welcome message<textarea v-model="form.greeting" rows="3" maxlength="1000"></textarea></label>
+                <label>Welcome message<textarea v-model="form.greeting" :rows="adminNoteRows" maxlength="1000"></textarea></label>
                 <div class="form-grid">
                     <label v-if="!invitation.template">Link expires<input v-model="form.expires_at" type="datetime-local"></label>
                     <label>Maximum uses<input v-model.number="form.max_uses" type="number" min="1" max="10000" placeholder="Unlimited"></label>
@@ -149,7 +150,4 @@ function run(name) {
     </AppShell>
 </template>
 
-<style scoped>
-.progress-entry { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
-.cx-template-notice { color: var(--cx-warn); overflow-wrap: anywhere; display: grid; gap: .35rem; }
-</style>
+<style scoped src="../../theme/pages/AdminInvitation.css"></style>

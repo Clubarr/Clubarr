@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, RefreshCw, Search, UserPlus, Users } from 'lucide-vue-next';
+import { ArrowLeft, RefreshCw, Search, UserPlus, Users } from '../../theme/icons.js';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
@@ -74,9 +74,9 @@ function submit() {
 <template>
     <AppShell :title="server.name + ' · Users'" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto ms-users-page">
-            <Link :href="links.dashboard" class="text-link"><ArrowLeft :size="16" aria-hidden="true" /> Server dashboard</Link>
+            <Link :href="links.dashboard" class="text-link"><ArrowLeft data-icon-role="action" aria-hidden="true" /> Server dashboard</Link>
             <PageHeader eyebrow="Server user management" :title="server.name + ' · Users'" :description="server.provider + ' · Manage existing access and import users'">
-                <Link :href="links.settings" class="cx-btn"><RefreshCw :size="16" aria-hidden="true" /> Existing server tools</Link>
+                <Link :href="links.settings" class="cx-btn"><RefreshCw data-icon-role="action" aria-hidden="true" /> Existing server tools</Link>
             </PageHeader>
             <div v-if="!server.enabled" class="cx-notice is-warn">This server is disabled. Stored account states do not mean members currently have access.</div>
             <div class="cx-stats ms-users-stats">
@@ -84,8 +84,8 @@ function submit() {
             </div>
             <p class="cx-hint">Occupied seats: {{ number(occupied) }} / {{ server.capacity === null ? 'Unlimited' : number(server.capacity) }}. Importing existing users is not an invitation and does not change remote library permissions.</p>
             <div class="cx-actions ms-users-tabs" role="group" aria-label="Server user views">
-                <button type="button" class="cx-btn" :class="{ 'is-primary': tab === 'linked' }" :aria-pressed="tab === 'linked'" @click="tab = 'linked'"><Users :size="16" aria-hidden="true" /> Linked accounts</button>
-                <button type="button" class="cx-btn" :class="{ 'is-primary': tab === 'import' }" :aria-pressed="tab === 'import'" @click="tab = 'import'"><UserPlus :size="16" aria-hidden="true" /> Import existing users</button>
+                <button type="button" class="cx-btn" :class="{ 'is-primary': tab === 'linked' }" :aria-pressed="tab === 'linked'" @click="tab = 'linked'"><Users data-icon-role="action" aria-hidden="true" /> Linked accounts</button>
+                <button type="button" class="cx-btn" :class="{ 'is-primary': tab === 'import' }" :aria-pressed="tab === 'import'" @click="tab = 'import'"><UserPlus data-icon-role="action" aria-hidden="true" /> Import existing users</button>
             </div>
             <p v-if="page.flash.notice" role="status" class="cx-notice">{{ page.flash.notice }}</p>
             <Panel v-if="page.flash.imports?.length" title="Import results" description="Personal claim links are shown once. Copy them now and share them privately with the intended user.">
@@ -100,14 +100,14 @@ function submit() {
                 <form v-if="records" class="cx-actions ms-users-filters" @submit.prevent="filter">
                     <label class="cx-field">Search accounts<input v-model="term" type="search" placeholder="Username or member" maxlength="100"></label>
                     <label class="cx-field">Status<select v-model="state" @change="filter"><option value="">All statuses</option><option value="active">Active</option><option value="pending">Pending</option><option value="disabled">Disabled</option></select></label>
-                    <button class="cx-btn" :disabled="busy"><Search :size="16" aria-hidden="true" /> Search</button>
+                    <button class="cx-btn" :disabled="busy"><Search data-icon-role="action" aria-hidden="true" /> Search</button>
                     <button v-if="search || status" type="button" class="cx-btn" :disabled="busy" @click="clear">Clear</button>
                 </form>
                 <p v-if="records" class="cx-hint" role="status">{{ records.total }} matching accounts visible to your role. Totals above include all stored accounts.</p>
                 <ServerLinkedUsers :records="records" />
             </Panel>
             <Panel v-else title="Import existing users" description="Scan only this media server. Server administrators and already linked users are excluded.">
-                <div class="cx-actions"><button type="button" class="cx-btn is-primary" :disabled="!server.enabled || scanning || form.processing" @click="scan"><RefreshCw :size="16" aria-hidden="true" /> {{ scanning ? 'Scanning…' : 'Scan server users' }}</button></div>
+                <div class="cx-actions"><button type="button" class="cx-btn is-primary" :disabled="!server.enabled || scanning || form.processing" @click="scan"><RefreshCw data-icon-role="action" aria-hidden="true" /> {{ scanning ? 'Scanning…' : 'Scan server users' }}</button></div>
                 <p v-if="scanError" class="errors" role="alert">{{ scanError }} Try scanning again.</p>
                 <p v-if="scanning" class="cx-hint" role="status">Reading the remote user list…</p>
                 <EmptyState v-if="!scanning && !scanError && remote === null" title="Scan required" text="Nothing is imported or changed until you review and confirm selected users." />
@@ -138,17 +138,4 @@ function submit() {
     </AppShell>
 </template>
 
-<style scoped>
-.ms-users-page { display: grid; gap: 1rem; min-width: 0; }
-.ms-users-tabs { border-bottom: 1px solid var(--cx-line); padding-bottom: .65rem; }
-.ms-users-filters { align-items: flex-end; margin-bottom: .85rem; }
-.ms-users-filters .cx-field { flex: 1 1 10rem; }
-.ms-remote-list, .ms-import-results { display: grid; gap: .5rem; margin: .85rem 0; }
-.ms-remote-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; border: 1px solid var(--cx-line); border-radius: .6rem; padding: .75rem; min-width: 0; }
-.ms-remote-identity { flex: 1 1 10rem; display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
-.ms-remote-identity > span:not(.cx-status) { color: var(--cx-muted); font-size: .8rem; }
-.ms-remote-identity input { min-width: 0; }
-.ms-review-import { display: grid; gap: .6rem; border: 1px solid var(--cx-line); border-radius: .65rem; padding: .85rem; margin-top: 1rem; }
-.ms-review-import ul { max-height: 14rem; overflow: auto; overflow-wrap: anywhere; margin: 0; }
-@media (max-width: 600px) { .ms-users-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; } .ms-users-stats .cx-stat { padding: .65rem; } .ms-users-filters .cx-field { flex: 1 1 100%; } .ms-users-tabs .cx-btn { flex: 1 1 8rem; } }
-</style>
+<style scoped src="../../theme/pages/ServerUsers.css"></style>

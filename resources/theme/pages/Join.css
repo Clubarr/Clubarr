@@ -1,0 +1,22 @@
+.join-member { display: grid; justify-items: start; gap: var(--v3-gap, .6rem); padding: .85rem 1rem; border: 1px solid var(--mx-line); border-radius: var(--v3-radius, var(--mx-radius-sm)); background: var(--mx-raised); }
+.join-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.join-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: var(--v3-gap, .5rem); list-style: none; padding: 0; margin: 0; }
+.join-posters img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mx-radius-sm); }
+.join-group { display: grid; gap: var(--v3-gap, .6rem); }
+.join-errors { margin: 0; padding-left: 1.1rem; }
+.join-intro { display: flex; gap: var(--v3-gap, .85rem); align-items: center; min-width: 0; padding: var(--v3-padding, .9rem); background: var(--mx-raised); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
+.join-intro svg, .join-next svg, .join-server-grid svg { flex-shrink: 0; color: var(--mx-accent-text); }
+.join-intro > div { min-width: 0; }
+.join-server-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--v3-gap, .55rem); list-style: none; padding: 0; margin: 0; }
+.join-server-grid li { display: flex; gap: var(--v3-gap, .6rem); align-items: center; padding: var(--v3-padding, .75rem); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); min-width: 0; overflow-wrap: anywhere; }
+.join-server-grid li > div { min-width: 0; }
+.join-access-facts { display: grid; gap: var(--v3-gap, .3rem); padding: var(--v3-padding, .7rem); border-left: 3px solid var(--mx-accent); overflow-wrap: anywhere; }
+.join-next { display: flex; align-items: flex-start; gap: var(--v3-gap, .6rem); padding: var(--v3-padding, .8rem); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
+.join-navigation { flex-wrap: wrap; }
+.join-navigation button { min-height: max(2.75rem, var(--mx-button-height, 2.75rem)); white-space: normal; }
+.mx-form input { min-width: 0; max-width: 100%; }
+@media (max-width: 520px) {
+    .join-navigation { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .join-navigation .mx-btn { width: 100%; }
+    .join-posters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

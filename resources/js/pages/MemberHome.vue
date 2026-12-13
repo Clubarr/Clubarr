@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
-import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Wrench } from 'lucide-vue-next';
+import { memberHomeIcons } from '../../theme/dashboard-icons.js';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
@@ -65,11 +65,11 @@ const notices = computed(() => props.warnings.filter(warning => !['expired', 'pa
 }));
 
 const quickActions = computed(() => [
-    props.requestQuota?.canSubmit ? { key: 'request', label: t('Request a title'), icon: Compass, url: props.urls.requests } : null,
-    hasActive.value && props.urls.find && portalVisible(props.site?.portal, 'library') ? { key: 'find', label: t('Where can I watch it?'), icon: Search, url: props.urls.find } : null,
-    showStatistics.value && props.urls.stats ? { key: 'stats', label: t('Statistics'), icon: BarChart3, url: props.urls.stats } : null,
-    props.urls.inviteFriend ? { key: 'invite', label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
-    { key: 'help', label: t('Get help'), icon: CircleHelp, url: props.urls.help },
+    props.requestQuota?.canSubmit ? { key: 'request', label: t('Request a title'), icon: memberHomeIcons.request, url: props.urls.requests } : null,
+    hasActive.value && props.urls.find && portalVisible(props.site?.portal, 'library') ? { key: 'find', label: t('Where can I watch it?'), icon: memberHomeIcons.find, url: props.urls.find } : null,
+    showStatistics.value && props.urls.stats ? { key: 'stats', label: t('Statistics'), icon: memberHomeIcons.stats, url: props.urls.stats } : null,
+    props.urls.inviteFriend ? { key: 'invite', label: t('Invite a friend'), icon: memberHomeIcons.invite, url: props.urls.inviteFriend } : null,
+    { key: 'help', label: t('Get help'), icon: memberHomeIcons.help, url: props.urls.help },
 ].filter(action => action?.url));
 
 </script>
@@ -82,8 +82,8 @@ const quickActions = computed(() => [
                 <h1>{{ firstName ? t('Welcome back, :name', { name: firstName }) : t('Welcome back') }}</h1>
                 <p>{{ t('Your media, requests and membership in one place.') }}</p>
                 <div class="portal-hero-actions">
-                    <a v-if="watchable.length" class="mx-btn mx-btn-primary" :href="watchable[0].watch" target="_blank" rel="noopener noreferrer"><Play :size="18" aria-hidden="true" />{{ t('Watch on :server', { server: watchable[0].name }) }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
-                    <Link v-if="requestQuota?.canSubmit && requestQuota.remaining !== 0 && urls.requests" class="mx-btn" :href="urls.requests"><Compass :size="18" aria-hidden="true" />{{ t('Request a title') }}</Link>
+                    <a v-if="watchable.length" class="mx-btn mx-btn-primary" :href="watchable[0].watch" target="_blank" rel="noopener noreferrer"><component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Watch on :server', { server: watchable[0].name }) }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                    <Link v-if="requestQuota?.canSubmit && requestQuota.remaining !== 0 && urls.requests" class="mx-btn" :href="urls.requests"><component :is="memberHomeIcons.request" aria-hidden="true" />{{ t('Request a title') }}</Link>
                     <Link class="mx-btn" :href="urls.access">{{ t('My access') }}</Link>
                 </div>
             </div>
@@ -99,14 +99,14 @@ const quickActions = computed(() => [
                 <p v-if="ticket.body">{{ ticket.body }}</p>
                 <template v-if="watchable.length || m.canAskForTime" #actions>
                     <a v-for="account in watchable" :key="account.id" class="mx-btn mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
-                        <Play :size="16" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
+                        <component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
                     </a>
                     <Link v-if="m.canAskForTime" class="mx-btn mx-btn-small" :href="`${urls.access}#extension`">{{ t('Ask for more time') }}</Link>
                 </template>
             </MxTicket>
             <nav class="home-actions" :aria-label="t('Quick actions')">
                 <Link v-for="action in quickActions" :key="action.key" :href="action.url" class="home-action">
-                    <component :is="action.icon" :size="20" aria-hidden="true" />
+                    <component :is="action.icon" aria-hidden="true" />
                     <span>{{ action.label }}</span>
                 </Link>
             </nav>
@@ -143,7 +143,7 @@ const quickActions = computed(() => [
             <div class="home-main">
                 <MxSection id="servers" :title="t('Your servers')">
                     <template #actions><Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
-                    <div v-if="accounts.length" class="mx-grid" style="--mx-col: 15rem">
+                    <div v-if="accounts.length" class="mx-grid home-server-grid">
                         <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
                     </div>
                     <MxEmpty v-else compact :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
@@ -198,16 +198,16 @@ const quickActions = computed(() => [
                 </section>
 
                 <section v-if="maintenance.length" class="mx-card home-card" aria-labelledby="home-maintenance">
-                    <h2 id="home-maintenance" class="home-icon-title"><Wrench :size="18" aria-hidden="true" />{{ t('Planned maintenance') }}</h2>
+                    <h2 id="home-maintenance" class="home-icon-title"><component :is="memberHomeIcons.maintenance" aria-hidden="true" />{{ t('Planned maintenance') }}</h2>
                     <ul class="mx-list">
                         <li v-for="entry in maintenance" :key="entry.id">
-                            <div class="mx-list-main"><strong style="white-space: normal">{{ entry.description }}</strong><span v-if="entry.note" class="mx-muted mx-small">{{ entry.note }}</span></div>
+                            <div class="mx-list-main"><strong class="home-maintenance-description">{{ entry.description }}</strong><span v-if="entry.note" class="mx-muted mx-small">{{ entry.note }}</span></div>
                         </li>
                     </ul>
                 </section>
 
                 <section v-if="!announcements.length && !maintenance.length" class="mx-card mx-card-flat home-card" aria-labelledby="home-news">
-                    <h2 id="home-news" class="home-icon-title"><Megaphone :size="18" aria-hidden="true" />{{ t('News from the club') }}</h2>
+                    <h2 id="home-news" class="home-icon-title"><component :is="memberHomeIcons.news" aria-hidden="true" />{{ t('News from the club') }}</h2>
                     <p class="mx-muted mx-small">{{ t('Nothing new from the club right now.') }}</p>
                 </section>
             </aside>
@@ -215,52 +215,4 @@ const quickActions = computed(() => [
     </AppShell>
 </template>
 
-<style scoped>
-.portal-hero { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; gap: clamp(1.25rem, 3vw, 2.5rem); padding: clamp(1.25rem, 4vw, 3rem); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: linear-gradient(120deg, var(--mx-surface) 10%, color-mix(in srgb, var(--mx-accent-text) 9%, var(--mx-surface)) 100%); }
-.portal-hero::before { content: ''; pointer-events: none; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at 90% 5%, color-mix(in srgb, var(--mx-accent-text) 15%, transparent), transparent 60%); }
-.portal-hero-content { grid-template-columns: minmax(0, 1fr); min-width: 0; display: grid; gap: .75rem; align-content: start; }
-.portal-eyebrow { font-size: .75rem; letter-spacing: .12em; font-weight: 700; text-transform: uppercase; color: var(--mx-accent-text); overflow-wrap: anywhere; }
-.portal-hero h1 { font-size: clamp(1.9rem, 4.5vw, 3.5rem); line-height: 1.1; letter-spacing: -.035em; margin: 0; overflow-wrap: anywhere; color: var(--mx-text); }
-.portal-hero p { color: var(--mx-text); margin: 0; max-width: 42ch; }
-.portal-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
-.portal-hero-actions .mx-btn { min-height: max(2.75rem, var(--mx-button-height)); max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); }
-.portal-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-.portal-overview > div { background: var(--mx-surface); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); padding: .8rem .65rem; display: grid; gap: .25rem; min-width: 0; }
-.portal-overview strong { font-size: clamp(1.4rem, 3vw, 2.15rem); font-variant-numeric: tabular-nums; color: var(--mx-text); }
-.portal-overview span { font-size: .78rem; color: var(--mx-text); overflow-wrap: anywhere; }
-.portal-hero-actions .mx-btn svg, .home-top .mx-btn svg { flex: none; }
-@media (max-width: 420px) {
-    .portal-overview { grid-template-columns: minmax(0, 1fr); }
-    .portal-overview > div { grid-template-columns: 2rem 1fr; align-items: center; padding: .35rem .65rem; }
-}
-@media (max-width: 860px) { .portal-hero { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: no-preference) { .home-action { transition: transform 160ms ease, border-color 160ms ease; } .home-action:hover { transform: translateY(-2px); } }
-:global([data-theme-motion="off"]) .home-action { transition: none; transform: none; }
-.home-top { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: stretch; }
-.home-top.without-ticket { grid-template-columns: minmax(0, 1fr); }
-.home-top.without-ticket .home-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
-.home-actions { display: grid; gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
-.home-action { display: flex; align-items: center; gap: .7rem; min-height: 3.25rem; padding: .6rem .9rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); color: var(--mx-text); font-weight: 600; font-size: .9375rem; text-decoration: none; }
-.home-action:hover { border-color: var(--mx-control); }
-.home-action span { min-width: 0; overflow-wrap: anywhere; }
-.home-action svg { flex: none; color: var(--mx-accent-text); }
-.home-notices { display: grid; gap: .75rem; }
-.home-main, .home-side { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); align-content: start; min-width: 0; }
-.home-side { gap: 1rem; }
-.home-card { display: grid; gap: .9rem; }
-.home-requests { margin: 0; padding: 0; list-style: none; }
-.home-icon-title { display: flex; align-items: center; gap: .5rem; }
-.home-icon-title svg { color: var(--mx-accent-text); }
-.home-top :deep(.mx-ticket-main) { overflow-wrap: anywhere; }
-.home-top :deep(.mx-ticket-actions .mx-btn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); min-height: max(2.75rem, var(--mx-button-height)); }
-.home-pre { white-space: pre-line; }
-@media (max-width: 860px) { .home-top { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 540px) {
-    .home-top :deep(.mx-ticket) { grid-template-columns: minmax(0, 1fr); mask: none; -webkit-mask: none; }
-    .home-top :deep(.mx-ticket-stub) { display: flex; justify-content: flex-start; align-items: baseline; gap: .5rem; min-width: 0; padding: .8rem 1.25rem; border-left: 0; border-top: 2px dashed color-mix(in srgb, currentColor 45%, transparent); }
-    .home-top :deep(.mx-ticket-stub strong) { font-size: 1.5rem; }
-    .home-top :deep(.mx-ticket-actions) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
-    .home-actions { gap: .5rem; }
-    .home-action { min-height: 2.9rem; padding: .5rem .65rem; font-size: .875rem; }
-}
-</style>
+<style scoped src="../../theme/pages/MemberHome.css"></style>

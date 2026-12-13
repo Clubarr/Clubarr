@@ -1,0 +1,10 @@
+.jobs-queue-label { justify-content: space-between; }
+
+.jobs-error-text { overflow-wrap: anywhere; }
+
+.jobs-time { white-space: nowrap; }
+
+.jobs-row-actions { flex-wrap: nowrap; }
+
+.jobs-filter-label { grid-auto-flow: column; align-items: center; }
+.cx-stat[aria-current="true"] { border-color: var(--cx-accent); }

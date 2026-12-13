@@ -7,6 +7,7 @@ use App\Plugins\InvalidPlugin;
 use App\Plugins\Manifest;
 use App\Plugins\Marketplace;
 use App\Plugins\PluginManager;
+use App\Plugins\Plugins;
 use App\Services\SiteSettings;
 use App\Services\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +28,189 @@ class ThemeEngineV2Test extends TestCase
     {
         $this->tearDownPluginFolder();
         parent::tearDown();
+    }
+
+    public function test_v3_presets_resolve_per_surface_and_mode_and_recover_on_disable(): void
+    {
+        $manifest = $this->manifest(['engine' => 3, 'tokens' => [
+            'light' => ['component-preset' => 'editorial', 'button-style' => 'outlined', 'button-height' => '48px'],
+            'dark' => ['component-preset' => 'compact'],
+        ]]);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_admin_plugin' => $plugin->id, 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'default']);
+        $this->assertSame(3, Theme::engine('admin'));
+        $this->assertSame('outlined', Theme::buttonStyle('admin', 'light'));
+        $this->assertSame('mixed', Theme::buttonStyle('admin', 'dark'));
+        $this->assertSame(3, Theme::preview($manifest)['engine']);
+        $css = (string) Theme::pluginCss();
+        $this->assertMatchesRegularExpression('/data-cx-theme="light"[^}]+--v3-gap:1rem/', $css);
+        $this->assertMatchesRegularExpression('/data-mx-theme="dark"]:has\\(\\.mx\\)[^}]+--v3-gap:0.375rem/', $css);
+        $this->assertSame(2, substr_count($css, '--v3-gap:1rem'));
+        $this->assertStringContainsString('--cx-button-height:48px', $css);
+        $this->assertStringContainsString('--cx-action-bg:transparent', $css);
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame(1, Theme::engine('member'));
+        $this->assertStringNotContainsString('--v3-', (string) Theme::pluginCss());
+        config(['plugins.safe_mode' => false]);
+        $manager->disable($plugin->fresh());
+        $this->assertStringNotContainsString('--v3-', (string) Theme::pluginCss());
+    }
+
+    public function test_v3_individual_component_values_override_presets_without_leaking_scopes(): void
+    {
+        $manifest = $this->manifest(['engine' => 3, 'tokens' => [
+            'light' => ['component-gap' => '0.5rem', 'component-preset' => 'editorial', 'chart-line-width' => '4'],
+            'dark' => ['component-preset' => 'compact', 'component-gap' => '1.25rem', 'component-empty-icon' => '32px'],
+        ]]);
+        Manifest::fromArray($manifest);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_admin_plugin' => 'default', 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'inherit']);
+        $css = (string) Theme::pluginCss();
+        $this->assertSame(2, substr_count($css, '--v3-gap:0.5rem'));
+        $this->assertSame(2, substr_count($css, '--v3-gap:1.25rem'));
+        $this->assertSame(2, substr_count($css, '--v3-chart-line-width:4'));
+        $this->assertStringNotContainsString('--v3-gap:1rem;', $css);
+        $this->assertStringNotContainsString('--v3-gap:0.375rem;', $css);
+        $this->assertStringNotContainsString('--v3-chart-line-width:3;', $css);
+        $this->assertSame('32px', Theme::preview($manifest)['tokens']['dark']['component-empty-icon']);
+        app(SiteSettings::class)->set(['theme_public_plugin' => 'default']);
+        $this->assertSame(1, substr_count((string) Theme::pluginCss(), '--v3-gap:0.5rem'));
+        app(SiteSettings::class)->set(['theme_admin_plugin' => $plugin->id]);
+        $this->assertSame(2, substr_count((string) Theme::pluginCss(), '--v3-gap:0.5rem'));
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('', Theme::pluginCss());
+    }
+
+    public function test_v3_individual_values_are_allowlisted_and_versioned(): void
+    {
+        foreach ([
+            ['component-gap', '0.5rem'], ['component-empty-icon', '32px'],
+            ['chart-line-width', '4'], ['component-corner-radius', '0px'],
+        ] as [$name, $value]) {
+            $this->assertTrue(Manifest::validToken($name, $value, 3));
+            $this->assertFalse(Manifest::validToken($name, $value, 2));
+            $this->assertFalse(Manifest::validToken($name, $value, 1));
+        }
+        foreach ([
+            ['component-gap', 'calc(100vw)'], ['component-gap', '9999rem'],
+            ['component-empty-icon', '1px'], ['chart-line-width', '4;display:none'],
+            ['component-corner-radius', ['0px']], ['component-arbitrary', 'red'],
+        ] as [$name, $value]) {
+            $this->assertFalse(Manifest::validToken($name, $value, 3));
+        }
+    }
+
+    public function test_v3_presets_reject_code_and_legacy_opt_in(): void
+    {
+        foreach ([[3, 'url(https://example.org)'], [3, ['compact']], [2, 'compact'], [4, 'editorial']] as [$engine, $value]) {
+            try {
+                Manifest::fromArray($this->manifest(['engine' => $engine, 'tokens' => ['dark' => ['component-preset' => $value]]]));
+                $this->fail('Invalid preset accepted');
+            } catch (InvalidPlugin) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_recovery_ignores_saved_css_and_corrupt_themes_without_overwriting_preferences(): void
+    {
+        $manager = app(PluginManager::class);
+        $manifest = $this->manifest(['engine' => 3, 'tokens' => ['light' => ['component-preset' => 'compact']]]);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        $settings = app(SiteSettings::class);
+        $settings->set(['theme_member_plugin' => $plugin->id, 'custom_css' => 'body{display:none}']);
+        $this->assertSame(3, Theme::engine('public'));
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('', Theme::customCss());
+        $this->assertSame('', Theme::pluginCss());
+        config(['plugins.safe_mode' => false]);
+        $this->assertStringContainsString('display:none', (string) Theme::customCss());
+
+        foreach ([
+            ['engine' => 999],
+            ['base' => []],
+            ['tokens' => 'corrupt'],
+            ['tokens' => ['light' => ['accent' => '#123456', 'component-preset' => 'url(unsafe)']]],
+            ['effects' => ['glow' => ['bad']]],
+        ] as $invalid) {
+            $corrupt = $manifest;
+            $corrupt['theme'] = $invalid + $manifest['theme'];
+            $plugin->update(['manifest' => $corrupt]);
+            Plugins::forget();
+            $this->assertNull(Theme::plugin('public'));
+            $this->assertNull(Theme::preview($corrupt));
+            $this->assertStringNotContainsString('#123456', (string) Theme::pluginCss());
+        }
+        $this->assertSame($plugin->id, Theme::selection('member'));
+        $plugin->update(['manifest' => $manifest]);
+        Plugins::forget();
+        $this->assertSame(3, Theme::engine('member'));
+    }
+
+    public function test_bundled_v3_themes_resolve_independently_and_recover_without_mutating_selections(): void
+    {
+        $manager = app(PluginManager::class);
+        $cinema = $manager->installBundled('clubarr/theme-cinema');
+        $nordic = $manager->installBundled('clubarr/theme-nordic');
+        $manager->enable($cinema);
+        $manager->enable($nordic);
+        $settings = app(SiteSettings::class);
+        $settings->set(['theme_admin_plugin' => $nordic->id, 'theme_member_plugin' => $cinema->id, 'theme_public_plugin' => 'inherit']);
+
+        foreach (Theme::SCOPES as $scope) {
+            $this->assertSame(3, Theme::engine($scope));
+        }
+        $this->assertSame('filled', Theme::buttonStyle('member', 'dark'));
+        $this->assertSame('outlined', Theme::buttonStyle('admin', 'dark'));
+        $this->assertSame('outlined', Theme::buttonStyle('admin', 'light'));
+        $this->assertSame('filled', Theme::buttonStyle('member', 'light'));
+        $css = (string) Theme::pluginCss();
+        $this->assertMatchesRegularExpression('/data-cx-theme="dark"[^}]+--v3-gap:0.375rem/', $css);
+        $this->assertMatchesRegularExpression('/data-mx-theme="dark"[^}]+--v3-gap:1rem/', $css);
+        $this->assertStringContainsString('--v3-layout-member-hero-columns:minmax(0, 1fr) minmax(0, 1fr)', $css);
+
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('', Theme::pluginCss());
+        $this->assertSame($cinema->id, Theme::selection('member'));
+        config(['plugins.safe_mode' => false]);
+        $this->assertSame(3, Theme::engine('member'));
+        $this->assertSame('filled', Theme::buttonStyle('public', 'dark'));
+        $settings->set(['theme_public_button_style' => 'mixed']);
+        foreach (['light', 'dark'] as $mode) {
+            $this->assertSame('mixed', Theme::buttonStyle('public', $mode));
+            $this->assertSame('filled', Theme::buttonStyle('member', $mode));
+            $this->assertSame('outlined', Theme::buttonStyle('admin', $mode));
+        }
+    }
+
+    public function test_v3_status_glyph_variants_are_independent_and_scope_safe(): void
+    {
+        foreach (['success', 'warning', 'error'] as $role) {
+            $name = 'component-status-'.$role.'-glyph';
+            $this->assertTrue(Manifest::validToken($name, 'plain', 3));
+            $this->assertFalse(Manifest::validToken($name, 'plain', 2));
+            $this->assertFalse(Manifest::validToken($name, 'url(unsafe)', 3));
+        }
+        $manifest = $this->manifest(['engine' => 3, 'tokens' => [
+            'light' => ['component-status-success-glyph' => 'plain', 'component-status-error-glyph' => 'circle'],
+            'dark' => ['component-status-warning-glyph' => 'plain'],
+        ]]);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_admin_plugin' => 'default', 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'default']);
+        $css = (string) Theme::pluginCss();
+        $this->assertSame(1, substr_count($css, '--v3-success-glyph-plain:inline-block'));
+        $this->assertSame(1, substr_count($css, '--v3-warning-glyph-plain:inline-block'));
+        $this->assertMatchesRegularExpression('/data-mx-theme="light"[^}]+--v3-error-glyph-circle:inline-block/', $css);
+        $this->assertMatchesRegularExpression('/data-mx-theme="dark"[^}]+--v3-warning-glyph-circle:none/', $css);
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('', Theme::pluginCss());
     }
 
     private function manifest(array $theme = []): array
@@ -191,6 +375,36 @@ class ThemeEngineV2Test extends TestCase
         ] as [$name, $value]) {
             $this->assertFalse(Manifest::validToken($name, $value));
         }
+    }
+
+    public function test_button_styles_follow_theme_and_explicit_scope_overrides(): void
+    {
+        $manifest = $this->manifest(['tokens' => [
+            'light' => ['button-style' => 'outlined'],
+            'dark' => ['button-style' => 'filled'],
+        ]]);
+        Manifest::fromArray($manifest);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_member_plugin' => $plugin->id]);
+        $this->assertSame('outlined', Theme::buttonStyle('member', 'light'));
+        $this->assertSame('filled', Theme::buttonStyle('public', 'dark'));
+        $this->assertSame('mixed', Theme::buttonStyle('admin', 'dark'));
+        $admin = User::factory()->create(['is_admin' => true]);
+        $payload = ['selections' => ['admin' => 'default', 'member' => $plugin->id, 'public' => 'inherit'], 'buttonStyles' => ['member' => 'filled', 'public' => 'inherit']];
+        $this->actingAs($admin)->post('/admin/plugins/theme', $payload)->assertSessionHasNoErrors();
+        $this->assertSame('filled', Theme::buttonStyle('member', 'light'));
+        $this->assertSame('filled', Theme::buttonStyle('public', 'light'));
+        $this->assertStringContainsString('--mx-button-secondary-bg:var(--mx-accent)', (string) Theme::pluginCss());
+        $payload['buttonStyles']['public'] = 'outlined';
+        $this->post('/admin/plugins/theme', $payload)->assertSessionHasNoErrors();
+        $this->assertSame('outlined', Theme::buttonStyle('public', 'dark'));
+        $payload['buttonStyles']['member'] = 'url(https://example.com)';
+        $this->post('/admin/plugins/theme', $payload)->assertSessionHasErrors('buttonStyles.member');
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('mixed', Theme::buttonStyle('member', 'dark'));
+        $this->assertFalse(Manifest::validToken('button-style', 'arbitrary-css'));
     }
 
     public function test_engine_one_rejects_v2_effects(): void

@@ -1,6 +1,7 @@
 <script setup>
+import { memberNoteRows } from '../../theme/geometry.js';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Send, UserPlus } from 'lucide-vue-next';
+import { ArrowLeft, Send, UserPlus } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxDialog from '../components/member/MxDialog.vue';
@@ -26,11 +27,11 @@ function submit() {
     <AppShell :title="t('Invite a friend')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="mx-head">
             <div class="mx-head-text">
-                <Link class="mx-link mx-small inv-back" :href="urls.access"><ArrowLeft :size="16" aria-hidden="true" />{{ t('My access') }}</Link>
+                <Link class="mx-link mx-small inv-back" :href="urls.access"><ArrowLeft data-icon-role="action" aria-hidden="true" />{{ t('My access') }}</Link>
                 <h1>{{ t('Invite a friend') }}</h1>
                 <p>{{ tc('{1} Each link is for one person and is valid for :count day.|[2,*] Each link is for one person and is valid for :count days.', validDays) }}</p>
             </div>
-            <div class="mx-head-actions"><button type="button" class="mx-btn mx-btn-primary" :disabled="remaining === 0" @click="writing = true"><UserPlus :size="18" aria-hidden="true" />{{ t('Make an invitation') }}</button></div>
+            <div class="mx-head-actions"><button type="button" class="mx-btn mx-btn-primary" :disabled="remaining === 0" @click="writing = true"><UserPlus data-icon-role="navigation" aria-hidden="true" />{{ t('Make an invitation') }}</button></div>
         </header>
 
         <MxNotice v-if="invitation" tone="ok" :title="t('Invitation link')" role="status">
@@ -70,7 +71,7 @@ function submit() {
                 <label v-if="mailEnabled" class="mx-field"><span>{{ t('Friend’s email (optional)') }}</span>
                     <input v-model.trim="form.email" class="mx-input" type="email" maxlength="190" autocomplete="off">
                 </label>
-                <label class="mx-field"><span>{{ t('Personal message (optional)') }}</span><textarea v-model.trim="form.greeting" rows="3" maxlength="1000"></textarea></label>
+                <label class="mx-field"><span>{{ t('Personal message (optional)') }}</span><textarea v-model.trim="form.greeting" :rows="memberNoteRows" maxlength="1000"></textarea></label>
                 <ul v-if="form.hasErrors" class="mx-error" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
             </form>
             <template #actions>
@@ -81,14 +82,4 @@ function submit() {
     </AppShell>
 </template>
 
-<style scoped>
-.inv-back { display: inline-flex; align-items: center; gap: .3rem; width: fit-content; min-height: 2.75rem; }
-.inv-results { margin: .5rem 0 0; padding-left: 1.2rem; }
-.mx-card.inv-list { margin: 0; padding-block: .4rem; }
-.inv-side { display: grid; gap: .35rem; align-content: start; }
-.inv-side h2 { font-size: 1rem; }
-.inv-side p { margin: 0; }
-.inv-count { font-family: var(--mx-display); font-size: 3rem; line-height: 1; letter-spacing: -.03em; color: var(--mx-accent-text); font-variant-numeric: tabular-nums; }
-.inv-form { max-width: none; }
-@media (min-width: 1021px) { .inv-side { position: sticky; top: calc(var(--mx-bar) + 1rem); } }
-</style>
+<style scoped src="../../theme/pages/MemberInvitations.css"></style>

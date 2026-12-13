@@ -1,0 +1,3 @@
+.mx-guide-content { overflow-wrap: anywhere; min-width: 0; }
+.mx-guide-content :deep(a) { color: var(--mx-accent-text); text-decoration: underline; }
+.mx-guide-content :deep(img) { max-width: 100%; height: auto; }

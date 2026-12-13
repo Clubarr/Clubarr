@@ -1,0 +1,2 @@
+.mx-quota { display: grid; gap: .4rem; min-width: min(100%, 14rem); }
+.mx-quota small { color: var(--mx-muted); font-size: .8125rem; }

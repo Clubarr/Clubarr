@@ -1,0 +1,19 @@
+.widget-engine, .widget-grid { display: grid; gap: 1.4rem; min-width: 0; }
+.widget-engine { container-type: inline-size; }
+.widget-toolbar, .widget-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.widget-toolbar { padding: .8rem 1rem; border: 1px solid var(--cx-line); border-radius: .75rem; background: var(--cx-surface); }
+.widget-hint { color: var(--cx-muted); font-size: .8rem; margin: .25rem 0 0; }
+.widget-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.widget-actions button, .widget-actions select { min-height: 44px; }
+.widget-actions select { max-width: 100%; }
+.visibility-control { display: flex; align-items: center; gap: .35rem; min-height: 44px; font-size: .85rem; }
+.visibility-control input { width: 1.15rem; height: 1.15rem; }
+.widget-grid { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.widget-cell { min-width: 0; display: grid; gap: .65rem; }
+.is-editing .widget-cell { border: 1px dashed var(--cx-line-strong); border-radius: .85rem; padding: .65rem; }
+.widget-controls { padding: .25rem; }
+.widget-controls strong { font-size: .85rem; overflow-wrap: anywhere; }
+@container (min-width: 56rem) {
+    .widget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .widget-cell.is-wide { grid-column: 1 / -1; }
+}

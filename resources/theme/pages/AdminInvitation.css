@@ -1,0 +1,2 @@
+.progress-entry { display: grid; gap: var(--v3-gap, .25rem); min-width: 0; overflow-wrap: anywhere; }
+.cx-template-notice { color: var(--cx-warn); overflow-wrap: anywhere; display: grid; gap: var(--v3-gap, .35rem); }

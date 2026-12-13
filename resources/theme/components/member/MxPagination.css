@@ -1,0 +1,2 @@
+.mx-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; }
+.mx-pager .mx-btn-small { min-height: 2.75rem; }

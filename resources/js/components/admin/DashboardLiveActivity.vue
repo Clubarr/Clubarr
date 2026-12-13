@@ -1,5 +1,5 @@
 <script setup>
-import { Activity, CirclePlay, RefreshCw } from 'lucide-vue-next';
+import { Activity, CirclePlay, RefreshCw } from '../../../theme/icons.js';
 import { Link } from '@inertiajs/vue3';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import Panel from './Panel.vue';
@@ -82,7 +82,7 @@ onBeforeUnmount(() => {
 <template>
     <Panel title="Live activity" :icon="Activity" description="Latest collected playback · no direct server polling">
         <template #actions>
-            <button type="button" class="cx-btn live-refresh" :disabled="loading" @click="refresh"><RefreshCw :size="16" aria-hidden="true" /> Refresh</button>
+            <button type="button" class="cx-btn live-refresh" :disabled="loading" @click="refresh"><RefreshCw data-icon-role="action" aria-hidden="true" /> Refresh</button>
             <Link v-if="detailsUrl" :href="detailsUrl" class="cx-link">Full activity</Link>
         </template>
         <div class="live-body">
@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
             </ul>
             <ul v-if="picture.preview.length" class="live-sessions" aria-label="Current playback preview">
                 <li v-for="session in picture.preview" :key="session.id">
-                    <CirclePlay :size="19" aria-hidden="true" />
+                    <CirclePlay data-icon-role="playback" aria-hidden="true" />
                     <div class="session-copy">
                         <strong>{{ session.title || 'Unknown title' }}<template v-if="session.episode"> · {{ session.episode }}</template></strong>
                         <small>{{ [session.member ?? session.username, session.server, session.client ?? session.device].filter(Boolean).join(' · ') }}</small>
@@ -118,19 +118,4 @@ onBeforeUnmount(() => {
     </Panel>
 </template>
 
-<style scoped>
-.live-body { display: grid; gap: .75rem; min-width: 0; }
-.live-body p { margin: 0; overflow-wrap: anywhere; }
-.live-refresh { min-height: 44px; }
-.live-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .55rem; }
-.live-metrics > div { display: grid; gap: .3rem; padding: .7rem; border: 1px solid var(--cx-line); border-radius: .6rem; background: var(--cx-surface-2); }
-.live-metrics strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
-.live-body small { color: var(--cx-muted); overflow-wrap: anywhere; }
-.live-servers, .live-sessions { display: grid; gap: .55rem; list-style: none; padding: 0; margin: 0; min-width: 0; }
-.live-servers li, .live-sessions li { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: .65rem; padding: .7rem; border: 1px solid var(--cx-line); border-radius: .65rem; min-width: 0; }
-.live-servers li > div, .session-copy { display: grid; gap: .35rem; min-width: 0; overflow-wrap: anywhere; flex: 1; }
-.live-sessions li { flex-wrap: nowrap; justify-content: flex-start; }
-.live-sessions li > svg { flex: none; color: var(--cx-accent-ink); }
-.session-facts { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
-progress { width: 100%; height: .45rem; accent-color: var(--cx-accent); }
-</style>
+<style scoped src="../../../theme/components/admin/DashboardLiveActivity.css"></style>

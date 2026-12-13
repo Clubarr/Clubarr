@@ -35,13 +35,11 @@ class Backdrop
      */
     public static function render(string $mode, string $imageKey, string $from, string $to, bool $fixed = true): string
     {
-        $place = $fixed ? 'cb-bg cb-bg-fixed' : 'cb-bg';
+        $place = ThemeSurfaces::backdropClass($fixed);
 
         return match ($mode) {
-            'image' => ($url = SiteImage::urlFor($imageKey)) !== null
-                ? '<div class="'.$place.' cb-bg-image" aria-hidden="true" style="background-image:url(\''.e($url).'\')"></div>' : '',
-            'gradient' => self::color($from) !== null && self::color($to) !== null
-                ? '<div class="'.$place.'" aria-hidden="true" style="background:linear-gradient(135deg,'.self::color($from).','.self::color($to).')"></div>' : '',
+            'image' => ThemeSurfaces::image($place, SiteImage::urlFor($imageKey)),
+            'gradient' => ThemeSurfaces::gradient($place, $from, $to),
             'posters' => self::posters($place),
             default => '',
         };
@@ -49,11 +47,7 @@ class Backdrop
 
     public static function style(): string
     {
-        return '<style>.cb-bg{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;overflow:hidden;pointer-events:none}'
-            .'.cb-bg-fixed{position:fixed;z-index:-1}'
-            .'.cb-bg-image::after,.cb-bg-posters::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.35),rgba(0,0,0,.7))}'
-            .'.cb-bg-posters{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:10px;align-content:start}'
-            .'.cb-bg-posters img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;opacity:.55}</style>';
+        return ThemeSurfaces::backdropStyles();
     }
 
     private static function posters(string $place): string
@@ -70,13 +64,8 @@ class Backdrop
         if ($keys === []) {
             return '';
         }
-        $images = collect($keys)->take(24)->map(fn ($key) => '<img src="'.e(route('filament.app.join-poster', ['key' => $key])).'" alt="" loading="lazy">')->implode('');
+        $urls = collect($keys)->take(24)->map(fn ($key) => route('filament.app.join-poster', ['key' => $key]))->all();
 
-        return '<div class="'.$place.' cb-bg-posters" aria-hidden="true">'.str_repeat($images, count($keys) < 12 ? 3 : 2).'</div>';
-    }
-
-    private static function color(string $hex): ?string
-    {
-        return preg_match('/^#[0-9a-fA-F]{6}$/', $hex) === 1 ? $hex : null;
+        return ThemeSurfaces::posters($place, $urls);
     }
 }

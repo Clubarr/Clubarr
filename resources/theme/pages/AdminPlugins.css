@@ -1,0 +1,4 @@
+.plugin-installed-row { flex-wrap: wrap; align-items: flex-start; }
+.plugin-bundled-row { flex-wrap: wrap; }
+.plugin-fields { border: 0; padding: 0; margin: 0; }
+.plugin-action-space { margin-top: var(--v3-gap, .6rem); }

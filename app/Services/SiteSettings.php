@@ -134,6 +134,8 @@ class SiteSettings
         'retention_alerts_days' => '180', 'alert_rules' => null, 'alerts_min_severity' => 'warning',
         'report_schedule' => 'off', 'report_recipients' => null,
         'languages_enabled' => null, 'locale_new_members' => '', 'plugin_trusted_keys' => '', 'plugin_registries' => '', 'theme_plugin' => '',
+        'theme_studio_draft' => null,
+        'theme_member_button_style' => 'inherit', 'theme_public_button_style' => 'inherit',
         'theme_admin_plugin' => 'inherit', 'theme_member_plugin' => 'inherit', 'theme_public_plugin' => 'inherit',
         'theme_motion' => '1', 'theme_motion_intensity' => 'balanced', 'theme_glow' => '1', 'theme_glass' => '1', 'theme_posters' => '1',
         'dashboard_widgets' => null,

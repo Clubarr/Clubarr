@@ -208,32 +208,33 @@ final class Theme
             $id = (string) app(SiteSettings::class)->get('theme_plugin');
         }
 
-        return $id === '' || $id === 'default' ? null : Plugins::enabled('theme')->firstWhere('id', $id);
+        $plugin = $id === '' || $id === 'default' ? null : Plugins::enabled('theme')->firstWhere('id', $id);
+
+        return $plugin && Manifest::usableTheme($plugin->manifest) ? $plugin : null;
     }
 
     public static function engine(string $scope): int
     {
-        return (self::plugin($scope)?->manifest['theme']['engine'] ?? 1) === 2 ? 2 : 1;
+        return ThemeContract::version(self::plugin($scope)?->manifest['theme']['engine'] ?? null);
     }
 
     /**
      * Data-only preview: discard everything except the same allowlisted theme presets.
      *
-     * @param  array<string, mixed>  $manifest
      * @return array<string, mixed>|null
      */
-    public static function preview(array $manifest): ?array
+    public static function preview(mixed $manifest): ?array
     {
-        if (($manifest['type'] ?? null) !== 'theme' || ! is_array($manifest['theme'] ?? null)) {
+        if (! Manifest::usableTheme($manifest)) {
             return null;
         }
         $theme = $manifest['theme'];
-        $engine = ($theme['engine'] ?? 1) === 2 ? 2 : 1;
+        $engine = ThemeContract::version($theme['engine'] ?? null);
         $tokens = [];
         foreach (['light', 'dark'] as $mode) {
-            $tokens[$mode] = array_filter((array) ($theme['tokens'][$mode] ?? []), fn ($value, $name) => Manifest::validToken((string) $name, $value), ARRAY_FILTER_USE_BOTH);
+            $tokens[$mode] = array_filter((array) ($theme['tokens'][$mode] ?? []), fn ($value, $name) => Manifest::validToken((string) $name, $value, $engine), ARRAY_FILTER_USE_BOTH);
         }
-        $effects = $engine === 2 ? array_filter((array) ($theme['effects'] ?? []), fn ($value, $name) => is_string($value) && in_array($value, Manifest::THEME_EFFECTS[$name] ?? [], true), ARRAY_FILTER_USE_BOTH) : [];
+        $effects = $engine >= 2 ? array_filter((array) ($theme['effects'] ?? []), fn ($value, $name) => is_string($value) && in_array($value, Manifest::THEME_EFFECTS[$name] ?? [], true), ARRAY_FILTER_USE_BOTH) : [];
 
         return ['engine' => $engine, 'base' => in_array($theme['base'] ?? null, self::THEMES, true) ? $theme['base'] : 'classic', 'tokens' => $tokens, 'effects' => $effects];
     }
@@ -249,10 +250,69 @@ final class Theme
             'active' => collect(self::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => self::plugin($scope)?->id])->all(),
             'effects' => collect(['glow', 'glass', 'motion', 'posters'])->mapWithKeys(fn (string $name) => [$name => $settings->get('theme_'.$name) !== '0'])->all(),
             'intensity' => self::motionIntensity(),
+            'buttonStyles' => ['member' => self::buttonStyleOverride('member'), 'public' => self::buttonStyleOverride('public')],
             'animations' => $settings->get('animations') !== '0',
             'brandAccent' => preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : null,
             'safeMode' => Plugins::safeMode(),
         ];
+    }
+
+    public const BUTTON_STYLES = ['mixed', 'filled', 'outlined'];
+
+    public static function buttonStyleOverride(string $scope): string
+    {
+        if (! in_array($scope, ['member', 'public'], true) || Plugins::safeMode()) {
+            return 'inherit';
+        }
+        $value = (string) app(SiteSettings::class)->get('theme_'.$scope.'_button_style');
+
+        return in_array($value, self::BUTTON_STYLES, true) ? $value : 'inherit';
+    }
+
+    public static function buttonStyle(string $scope, string $mode): string
+    {
+        if (Plugins::safeMode() || ($scope === 'admin' && self::engine($scope) !== ThemeContract::VERSION)) {
+            return 'mixed';
+        }
+        $override = self::buttonStyleOverride($scope);
+        if ($override !== 'inherit') {
+            return $override;
+        }
+        if ($scope === 'public' && self::selection('public') === 'inherit') {
+            return self::buttonStyle('member', $mode);
+        }
+        $value = self::plugin($scope)?->manifest['theme']['tokens'][$mode]['button-style'] ?? null;
+
+        return is_string($value) && in_array($value, self::BUTTON_STYLES, true) ? $value : 'mixed';
+    }
+
+    /** @return list<string> */
+    private static function buttonStyleVars(string $style): array
+    {
+        if ($style === 'mixed') {
+            return [];
+        }
+        $fill = $style === 'filled' ? 'var(--mx-accent)' : 'transparent';
+        $text = $style === 'filled' ? 'var(--mx-on-accent)' : 'var(--mx-accent-text)';
+        $border = $style === 'filled' ? 'transparent' : 'var(--mx-accent-text)';
+        $vars = [];
+        foreach (['primary', 'secondary', 'quiet'] as $variant) {
+            $vars[] = '--mx-button-'.$variant.'-bg:'.$fill;
+            $vars[] = '--mx-button-'.$variant.'-text:'.$text;
+            $vars[] = '--mx-button-'.$variant.'-border:'.$border;
+            $vars[] = '--mx-button-'.$variant.'-hover-border:'.$border;
+        }
+        $vars[] = '--mx-button-quiet-padding:var(--mx-button-padding)';
+        $vars[] = '--mx-button-quiet-hover-bg:'.$fill;
+        $vars[] = '--mx-ticket-button-bg:'.$fill;
+        $vars[] = '--mx-ticket-button-text:'.$text;
+        $vars[] = '--mx-ticket-button-border:'.$border;
+        // An accent-filled ticket needs an inverse action surface to remain distinguishable.
+        $vars[] = '--mx-ticket-accent-button-bg:'.($style === 'filled' ? 'var(--mx-on-accent)' : 'transparent');
+        $vars[] = '--mx-ticket-accent-button-text:'.($style === 'filled' ? 'var(--mx-accent)' : 'var(--mx-on-accent)');
+        $vars[] = '--mx-ticket-accent-button-border:var(--mx-on-accent)';
+
+        return $vars;
     }
 
     public const MOTION_INTENSITIES = ['subtle', 'balanced', 'immersive'];
@@ -275,7 +335,7 @@ final class Theme
     {
         $theme = $plugin?->manifest['theme'] ?? [];
 
-        return ($theme['engine'] ?? 1) === 2 && ($theme['effects']['motion'] ?? null) === 'atmospheric' && self::motionAllowed()
+        return ThemeContract::version($theme['engine'] ?? null) >= 2 && ($theme['effects']['motion'] ?? null) === 'atmospheric' && self::motionAllowed()
             ? self::motionIntensity() : null;
     }
 
@@ -309,7 +369,7 @@ final class Theme
     private static function effectVars(Plugin $plugin): array
     {
         $theme = $plugin->manifest['theme'] ?? [];
-        if (($theme['engine'] ?? 1) !== 2) {
+        if (ThemeContract::version($theme['engine'] ?? null) < 2) {
             return [];
         }
         $settings = app(SiteSettings::class);
@@ -357,12 +417,18 @@ final class Theme
     /** Root selectors follow the currently rendered shell, including Inertia navigation. */
     public static function pluginCss(): HtmlString|string
     {
+        if (Plugins::safeMode()) {
+            return '';
+        }
+
         $css = '';
         $customAccent = preg_match('/^#[0-9a-fA-F]{6}$/', (string) app(SiteSettings::class)->get('brand_color'));
         foreach (self::SCOPES as $scope) {
             $plugin = self::plugin($scope);
+            $engine = ThemeContract::version($plugin?->manifest['theme']['engine'] ?? null);
             // No overrides are needed on an unchanged, plugin-free installation.
-            if ($plugin === null && self::plugin() === null && self::selection($scope) === 'inherit') {
+            if ($plugin === null && self::plugin() === null && self::selection($scope) === 'inherit'
+                && ($scope === 'admin' || (self::buttonStyle($scope, 'light') === 'mixed' && self::buttonStyle($scope, 'dark') === 'mixed'))) {
                 continue;
             }
             $shell = match ($scope) {
@@ -375,11 +441,16 @@ final class Theme
                 $vars = [];
                 $accent = self::accentHex($scope);
                 $tokens = (array) ($plugin?->manifest['theme']['tokens'][$mode] ?? []);
+                foreach (ThemeContract::components($tokens, $engine) as $key => $setting) {
+                    $vars[] = '--v3-'.$key.':'.$setting;
+                }
                 foreach ($tokens as $name => $value) {
-                    if (! Manifest::validToken((string) $name, $value)) {
+                    if (! Manifest::validToken((string) $name, $value, $engine)) {
                         continue;
                     }
-                    if ($name === 'accent' && ! $customAccent) {
+                    if ($scope === 'admin' && $engine === ThemeContract::VERSION && in_array($name, ThemeContract::ACTION_GEOMETRY, true)) {
+                        $vars[] = '--cx-'.$name.':'.$value;
+                    } elseif ($name === 'accent' && ! $customAccent) {
                         $accent = $value;
                     } elseif ($name === 'font') {
                         $vars[] = ($scope === 'admin' ? '--cx-font:' : '--member-font:').self::FONT_STACKS[$value];
@@ -396,6 +467,11 @@ final class Theme
                 if ($plugin !== null && $scope !== 'admin') {
                     $vars = [...$vars, ...self::effectVars($plugin)];
                 }
+                if ($scope !== 'admin') {
+                    $vars = [...$vars, ...self::buttonStyleVars(self::buttonStyle($scope, $mode))];
+                } elseif ($engine === ThemeContract::VERSION) {
+                    $vars = [...$vars, ...ThemeContract::adminActions(self::buttonStyle($scope, $mode), $accent, self::onAccentHex($accent))];
+                }
                 $css .= 'html:root[data-'.$prefix.'-theme="'.$mode.'"]'.$shell.'{'.implode(';', $vars).'}';
             }
         }
@@ -406,6 +482,10 @@ final class Theme
     /** The admin's own CSS, safe inside a <style> tag (no "<", so it can't end the tag). */
     public static function customCss(): HtmlString|string
     {
+        if (Plugins::safeMode()) {
+            return '';
+        }
+
         $css = str_replace('<', '', trim((string) app(SiteSettings::class)->get('custom_css')));
 
         return $css === '' ? '' : new HtmlString('<style id="clubarr-custom-css">'.$css.'</style>');

@@ -3,7 +3,7 @@
     An invitation as a ticket: the main part (the slot) and a stub with how long the access lasts and until when the
     invitation can be used. The Foyer theme draws the ticket and the stub; the others show the main part only.
 --}}
-<div {{ $attributes->class('cb-ticket') }}>
+<div {{ $attributes->except('style')->class('cb-ticket') }}>
     <div class="cb-ticket-main">
         @if (filled($venue))<div class="cb-ticket-venue">{{ $venue }}</div>@endif
         {{ $slot }}

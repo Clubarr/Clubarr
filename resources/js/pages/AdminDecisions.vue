@@ -1,4 +1,5 @@
 <script setup>
+import { adminNoteRows } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import AdminSupportNav from '../components/AdminSupportNav.vue';
@@ -139,7 +140,7 @@ function remove(record) {
                 <h2 id="decision-heading">{{ actionLabel }}</h2>
                 <p v-if="selected">{{ selected.title }}</p>
                 <label v-if="approving">Days to add<input v-model.number="decision.days" type="number" min="1" max="3650" required></label>
-                <label v-else>{{ isWish ? 'Message to voters (optional)' : 'Reason for declining (optional)' }}<textarea v-model.trim="decision.answer" rows="3" :maxlength="isWish ? 500 : 1000"></textarea></label>
+                <label v-else>{{ isWish ? 'Message to voters (optional)' : 'Reason for declining (optional)' }}<textarea v-model.trim="decision.answer" :rows="adminNoteRows" :maxlength="isWish ? 500 : 1000"></textarea></label>
                 <ul v-if="decision.hasErrors" class="errors" role="alert"><li v-for="(error, name) in decision.errors" :key="name">{{ error }}</li></ul>
                 <div class="dialog-actions">
                     <button type="button" class="button secondary" @click="editor.close()">Cancel</button>
@@ -175,12 +176,4 @@ function remove(record) {
     </AppShell>
 </template>
 
-<style scoped>
-.wish-poster { width: 3rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .35rem; }
-.decision-list { margin-top: 1.15rem; }
-.decision-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
-.decision-content { min-width: 0; overflow-wrap: anywhere; }
-.decision-content h2 { font-size: 1rem; margin-bottom: .35rem; }
-.decision-content p { margin: .25rem 0; }
-.note { white-space: pre-wrap; }
-</style>
+<style scoped src="../../theme/pages/AdminDecisions.css"></style>
