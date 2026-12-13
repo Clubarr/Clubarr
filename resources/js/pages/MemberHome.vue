@@ -27,6 +27,8 @@ const firstName = computed(() => (props.viewer?.name ?? '').trim().split(/\s+/)[
 const watchable = computed(() => props.accounts.filter(account => account.watch));
 const hasActive = computed(() => props.accounts.some(account => account.status === 'active'));
 const m = computed(() => props.membership);
+const showMembershipTicket = computed(() => m.value.state !== 'none' || props.accounts.length > 0 || m.value.canAskForTime);
+const noServerHelp = computed(() => props.accounts.length ? null : props.warnings.find(warning => warning.key === 'no_servers' && warning.action?.kind === 'help')?.action?.url);
 const overview = computed(() => accountOverview(props.accounts));
 const showDiscovery = computed(() => portalVisible(props.site?.portal, 'discovery'));
 const showStatistics = computed(() => portalVisible(props.site?.portal, 'statistics'));
@@ -57,7 +59,7 @@ const WARNINGS = {
     unavailable: w => [t(':server is unavailable right now', { server: w.params.server }), t('The club is working on it. Try again later.')],
 };
 const ACTIONS = { ask_time: mark('Ask for more time'), help: mark('Contact the club'), account: mark('My account'), setup: mark('Finish setup') };
-const notices = computed(() => props.warnings.filter(warning => !['expired', 'paused'].includes(warning.key)).map(warning => {
+const notices = computed(() => props.warnings.filter(warning => !['expired', 'paused'].includes(warning.key) && !(warning.key === 'no_servers' && !props.accounts.length && (!warning.action || (warning.action.kind === 'help' && warning.action.url === noServerHelp.value)))).map(warning => {
     const [title, body] = (WARNINGS[warning.key] ?? (() => [warning.key, null]))(warning);
     return { ...warning, title, body, actionLabel: warning.action ? t(ACTIONS[warning.action.kind] ?? mark('Open')) : null };
 }));
@@ -93,8 +95,8 @@ const quickActions = computed(() => [
             </div>
         </header>
 
-        <div class="home-top">
-            <MxTicket :title="ticket.title" :tone="ticket.tone" :stub="ticket.stub" :stub-label="ticket.stubLabel">
+        <div class="home-top" :class="{ 'without-ticket': !showMembershipTicket }">
+            <MxTicket v-if="showMembershipTicket" :title="ticket.title" :tone="ticket.tone" :stub="ticket.stub" :stub-label="ticket.stubLabel">
                 <p v-if="ticket.body">{{ ticket.body }}</p>
                 <template v-if="watchable.length || m.canAskForTime" #actions>
                     <a v-for="account in watchable" :key="account.id" class="mx-btn mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
@@ -141,12 +143,13 @@ const quickActions = computed(() => [
         <div class="mx-split">
             <div class="home-main">
                 <MxSection id="servers" :title="t('Your servers')">
-                    <template #actions><Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
+                    <template #actions><Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
                     <div v-if="accounts.length" class="mx-grid" style="--mx-col: 15rem">
                         <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
                     </div>
                     <MxEmpty v-else compact :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
                         <Link class="mx-btn mx-btn-small" :href="urls.join">{{ t('Enter invitation code') }}</Link>
+                        <Link v-if="noServerHelp" class="mx-btn mx-btn-small" :href="noServerHelp">{{ t('Contact the club') }}</Link>
                     </MxEmpty>
                 </MxSection>
 
@@ -169,7 +172,7 @@ const quickActions = computed(() => [
                 <section v-if="requestQuota" class="mx-card home-card" aria-labelledby="home-requests">
                     <div class="mx-section-head">
                         <h2 id="home-requests">{{ t('Requests') }}</h2>
-                        <Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.requests">{{ t('All requests') }}</Link>
+                        <Link class="mx-btn mx-btn-small" :href="urls.requests">{{ t('All requests') }}</Link>
                     </div>
                     <QuotaSummary v-if="requestQuota.canSubmit" :remaining="requestQuota.remaining" :limit="requestQuota.limit" :resets-at="requestQuota.resetsAt" />
                     <p v-else class="mx-muted">{{ t('Activate server access to send a request.') }}</p>
@@ -186,7 +189,7 @@ const quickActions = computed(() => [
                 <section v-if="showStatistics && stats !== null && hasActive" class="mx-card home-card" aria-labelledby="home-stats">
                     <div class="mx-section-head">
                         <h2 id="home-stats">{{ t('Your month') }}</h2>
-                        <Link class="mx-btn mx-btn-quiet mx-btn-small" :href="urls.stats">{{ t('Statistics') }}</Link>
+                        <Link class="mx-btn mx-btn-small" :href="urls.stats">{{ t('Statistics') }}</Link>
                     </div>
                     <Deferred data="stats">
                         <template #fallback><MxSkeleton :lines="2" /></template>
@@ -235,9 +238,12 @@ const quickActions = computed(() => [
 @media (prefers-reduced-motion: no-preference) { .home-action { transition: transform 160ms ease, border-color 160ms ease; } .home-action:hover { transform: translateY(-2px); } }
 :global([data-theme-motion="off"]) .home-action { transition: none; transform: none; }
 .home-top { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: stretch; }
+.home-top.without-ticket { grid-template-columns: minmax(0, 1fr); }
+.home-top.without-ticket .home-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
 .home-actions { display: grid; gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
 .home-action { display: flex; align-items: center; gap: .7rem; min-height: 3.25rem; padding: .6rem .9rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); color: var(--mx-text); font-weight: 600; font-size: .9375rem; text-decoration: none; }
 .home-action:hover { border-color: var(--mx-control); }
+.home-action span { min-width: 0; overflow-wrap: anywhere; }
 .home-action svg { flex: none; color: var(--mx-accent-text); }
 .home-notices { display: grid; gap: .75rem; }
 .home-main, .home-side { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); align-content: start; min-width: 0; }
