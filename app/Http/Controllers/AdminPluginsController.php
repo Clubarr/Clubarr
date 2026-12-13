@@ -60,6 +60,7 @@ final class AdminPluginsController
                 'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
             'activeTheme' => Theme::plugin()?->id,
             'themeStudioDraft' => ThemeStudio::savedDraft(),
+            'themeStudioSettings' => Theme::previewSettings(),
             'themeStudioSources' => $this->studioSources($installed, $bundled),
             'themeSelections' => collect(Theme::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => Theme::selection($scope)])->all(),
             'themeIntensity' => Theme::motionIntensity(),
