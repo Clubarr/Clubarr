@@ -1,0 +1,44 @@
+<?php
+
+namespace Tests\Feature\Plugins;
+
+use App\Services\ThemeSurfaces;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
+use Tests\TestCase;
+
+class ThemeServerSurfacesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_brand_logo_fragment_escapes_attribute_values(): void
+    {
+        $html = ThemeSurfaces::fragment('brand-logo', [
+            'logo' => 'https://example.test/logo?x=" onerror="alert(1)',
+        ])->toHtml();
+
+        $this->assertStringContainsString('&quot;', $html);
+        $this->assertStringNotContainsString('" onerror="', $html);
+    }
+
+    public function test_mail_table_preserves_presentation_and_rejects_unknown_alignment(): void
+    {
+        $this->assertSame('align="left" width="100%" cellpadding="0" cellspacing="0" role="presentation"', ThemeSurfaces::mailTable('action', 'left')->toHtml());
+        $this->assertSame('align="center"', ThemeSurfaces::mailAlign('invalid')->toHtml());
+    }
+
+    public function test_mail_style_retains_inline_background_and_border(): void
+    {
+        $html = ThemeSurfaces::mailStyle('button', '#123456')->toHtml();
+
+        $this->assertStringContainsString('background-color:#123456;', $html);
+        $this->assertStringContainsString('border:solid #123456;', $html);
+    }
+
+    public function test_fragment_selection_is_closed(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        ThemeSurfaces::fragment('../unknown');
+    }
+}
