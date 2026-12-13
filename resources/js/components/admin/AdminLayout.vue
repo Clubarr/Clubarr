@@ -41,11 +41,14 @@ const groups = computed(() => {
             { key: 'integrations', label: 'Integrations', icon: themedIcon('admin', 'integrations'), url: u.integrations },
             { key: 'discord', label: 'Discord', icon: themedIcon('admin', 'discord'), url: nav.discord },
             { key: 'maintenance', label: 'Maintenance', icon: themedIcon('admin', 'maintenance'), url: nav.maintenance },
+        ] },
+        { group: 'Requests', items: [
             { key: 'request-settings', label: 'Request settings', icon: themedIcon('admin', 'request-settings'), url: u.requestSettings },
             { key: 'request-queue', label: 'Request queue', icon: themedIcon('admin', 'request-queue'), url: u.requestQueue, badge: 'request-settings' },
-            { key: 'admin-statistics', label: 'Statistics', icon: themedIcon('admin', 'admin-statistics'), url: u.adminStatistics },
+            { key: 'analytics-requests', label: 'Request analytics', icon: themedIcon('admin', 'analytics-requests'), url: u.analyticsRequests },
         ] },
         { group: 'Insights', items: [
+            { key: 'admin-statistics', label: 'Statistics', icon: themedIcon('admin', 'admin-statistics'), url: u.adminStatistics },
             { key: 'analytics', label: 'Analytics', icon: themedIcon('admin', 'analytics'), url: u.analytics },
             { key: 'analytics-live', label: 'Live activity', icon: themedIcon('admin', 'analytics-live'), url: u.live },
             { key: 'analytics-servers', label: 'Server health', icon: themedIcon('admin', 'analytics-servers'), url: u.analyticsServers },
