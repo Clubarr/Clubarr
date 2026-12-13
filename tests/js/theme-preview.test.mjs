@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { previewStyle } from '../../resources/theme/preview.js';
+import { previewStyle, contrastRatio, previewContrast } from '../../resources/theme/preview.js';
 import { previewOptions, applyPayload } from '../../resources/js/support/themePreview.js';
 
 test('preview style uses known safe tokens and rejects injected CSS', () => {
@@ -58,4 +58,29 @@ test('preview resolves each semantic glyph independently and preserves defaults 
     assert.equal(light['--v3-warning-glyph-plain'], undefined);
     assert.equal(dark['--v3-warning-glyph-circle'], 'none');
     assert.equal(dark['--v3-success-glyph-plain'], undefined);
+});
+
+test('preview contrast checks report flat-colour ratios without rounding a failure into a pass', () => {
+    assert.equal(contrastRatio('#000000', '#ffffff'), 21);
+    assert.equal(contrastRatio('#123456', '#123456'), 1);
+    assert.equal(contrastRatio('url(unsafe)', '#ffffff'), null);
+    const checks = previewContrast({
+        '--tp-text': '#777777', '--tp-bg': '#ffffff', '--tp-surface': '#ffffff',
+        '--tp-muted': '#000000', '--tp-accent-text': '#ffffff',
+        '--tp-primary-bg': 'transparent', '--tp-primary-text': '#ffffff',
+        '--tp-secondary-bg': '#000000', '--tp-secondary-text': '#ffffff',
+    });
+    assert.equal(checks.find(row => row.key === 'body').pass, false);
+    assert.equal(checks.find(row => row.key === 'muted').pass, true);
+    assert.equal(checks.find(row => row.key === 'primary').ratio, 1);
+    assert.equal(checks.find(row => row.key === 'secondary').ratio, 21);
+});
+
+test('Studio exposes preview width and contrast diagnostics without applying the draft', async () => {
+    const theme = { engine: 3, base: 'classic', tokens: { light: {}, dark: {} } };
+    const html = await render(ThemePreview, { theme, name: 'Draft', fixedMode: 'light', previewOnly: true });
+    assert.match(html, /Preview width/);
+    assert.match(html, /data-preview-width="auto"/);
+    assert.match(html, /Flat colour contrast/);
+    assert.doesNotMatch(html, />Apply theme</);
 });
