@@ -7,7 +7,7 @@ import { t } from '../../support/i18n.js';
 import Donut from '../analytics/Donut.vue';
 import SeriesChart from '../analytics/SeriesChart.vue';
 import Heatmap from '../analytics/Heatmap.vue';
-import { isolatedPreviewStyle, previewContrast } from '../../../theme/preview.js';
+import { previewStyle, previewContrast } from '../../../theme/preview.js';
 import { previewOptions, applyPayload } from '../../support/themePreview.js';
 
 const props = defineProps({
@@ -25,7 +25,7 @@ const replay = ref(0);
 const applying = ref(false);
 const error = ref('');
 const expanded = ref(!props.compact);
-const styles = computed(() => isolatedPreviewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles));
+const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles, true));
 const contrast = computed(() => previewContrast(styles.value));
 const contrastNames = computed(() => ({
     body: t('Page text'), card: t('Card text'), muted: t('Muted text'), accent: t('Accent text'),
