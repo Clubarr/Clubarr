@@ -7,6 +7,7 @@ use App\Plugins\Plugins;
 use App\Services\Branding;
 use App\Services\SiteSettings;
 use App\Services\Theme;
+use App\Services\VisualEffects;
 use App\Support\AdminNavigation;
 use App\Support\Languages;
 use Closure;
@@ -61,7 +62,7 @@ class HandleInertiaRequests extends Middleware
             'themeEngine' => fn () => ['member' => Theme::engine('member'), 'public' => Theme::engine('public')],
             'themeAtmosphere' => fn () => ['member' => Theme::atmosphere('member'), 'public' => Theme::atmosphere('public')],
             'themeMotionEnabled' => fn () => Theme::motionAllowed(),
-            'visualEffects' => Inertia::always(fn () => \App\Services\VisualEffects::forSurface(
+            'visualEffects' => Inertia::always(fn () => VisualEffects::forSurface(
                 $request->routeIs('filament.admin.studio.*') ? 'admin' : ($request->routeIs('filament.*.auth.*', 'filament.app.join', 'filament.app.apply', 'filament.app.waitlist*', 'filament.app.claim', 'filament.app.setup', 'filament.app.ticket.guest') ? 'public' : 'member')
             )),
             'locales' => Languages::options(),
