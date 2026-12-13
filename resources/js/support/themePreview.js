@@ -12,7 +12,7 @@ function componentValue(key, value) {
     if (key === 'control-radius') return /^\d{1,2}px$/.test(value);
     if (key === 'button-radius' || key === 'navigation-radius') return /^(?:\d{1,2}|999)px$/.test(value);
     const range = componentRanges[key];
-    return !!range && /^\d{2}px$/.test(value) && parseInt(value, 10) >= range[0] && parseInt(value, 10) <= range[1];
+    return !!range && /^[1-9]\d?px$/.test(value) && parseInt(value, 10) >= range[0] && parseInt(value, 10) <= range[1];
 }
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const levels = ['subtle', 'balanced', 'immersive'];
