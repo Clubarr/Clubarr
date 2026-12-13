@@ -181,3 +181,18 @@ test('member account, access, security and community pages have no grandfathered
     assert.match(security, /min-height:\s*max\(2.75rem, var\(--mx-button-height\)\)/);
     assert.ok(inspect('resources/js/pages/MemberAccess.vue', '<template><textarea :rows="memberNoteRows" /></template>').length);
 });
+
+test('member statistics and discovery plus analytics pages have no grandfathered presentation', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ['MemberStats', 'MemberLibrary', 'MemberWishes', 'AdminMemberAnalytics', 'AdminRequestAnalytics']) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+    }
+    const stats = readFileSync(new URL('../../resources/theme/pages/MemberStats.css', import.meta.url), 'utf8');
+    assert.doesNotMatch(stats, /!important/);
+    assert.match(stats, /--v3-component-stat-device-size|--v3-stat-device-size/);
+    const invalid = '<script setup>import { memberStatColumn } from "../../theme/measurements.js";</script><template><span :style="memberStatColumn(value, max)" /></template>';
+    assert.ok(inspect('resources/js/pages/Example.vue', invalid).length);
+});
