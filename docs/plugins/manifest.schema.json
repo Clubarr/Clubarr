@@ -597,6 +597,13 @@
             "23px",
             "24px"
           ]
+        },
+        "button-style": {
+          "enum": [
+            "mixed",
+            "filled",
+            "outlined"
+          ]
         }
       }
     }
