@@ -47,3 +47,15 @@ test('Studio preview includes isolated form, status, layout and real chart sampl
     assert.match(html, /class="ca-chart"/);
     assert.doesNotMatch(html, />Apply theme</);
 });
+
+test('preview resolves each semantic glyph independently and preserves defaults for other roles', () => {
+    const theme = { engine: 3, tokens: { light: { 'component-status-success-glyph': 'plain', 'component-status-error-glyph': 'circle' }, dark: { 'component-status-warning-glyph': 'plain' } } };
+    const light = previewStyle(theme, 'light', previewOptions(), 'member');
+    const dark = previewStyle(theme, 'dark', previewOptions(), 'admin');
+    assert.equal(light['--v3-success-glyph-circle'], 'none');
+    assert.equal(light['--v3-success-glyph-plain'], 'inline-block');
+    assert.equal(light['--v3-error-glyph-circle'], 'inline-block');
+    assert.equal(light['--v3-warning-glyph-plain'], undefined);
+    assert.equal(dark['--v3-warning-glyph-circle'], 'none');
+    assert.equal(dark['--v3-success-glyph-plain'], undefined);
+});
