@@ -18,3 +18,11 @@ test('inventory flags bound geometry, runtime changes and dynamic Blade styles',
     assert.ok(rows.some(row => row.signals?.includes('runtime')));
     assert.ok(rows.some(row => row.kind === 'template-css-review' || row.property === 'color'));
 });
+
+test('inline styles and conditional Blade declarations keep original values and lines', () => {
+    const rows = inventory('a.blade.php', '<style>\n@if ($enabled)\n.a { color: {{ $color }}; }\n@endif\n</style>\n<div style="margin:0; width:50%" :style="dynamic">');
+    assert.deepEqual(rows.filter(row => row.property).map(row => [row.line, row.property, row.value]), [
+        [3, 'color', '{{ $color }}'], [6, 'margin', '0'], [6, 'width', '50%'],
+    ]);
+    assert.ok(rows.some(row => row.kind === 'review' && row.text.includes('dynamic')));
+});

@@ -11,7 +11,19 @@ const candidates = {
 
 export function inventory(file, source) {
     const rows = [];
-    function css(body, offset, local) {
+    function css(body, offset, kind) {
+        const expressions = [];
+        if (file.endsWith('.blade.php')) {
+            // Keep the source lines of conditions even though both branches are inventoried.
+            body = body.replace(/^[ \t]*@(?:if|else|endif)\b[^\n]*|\{\{--.*?--\}\}/gm, (text, index) => {
+                rows.push({ file, line: offset + body.slice(0, index).split('\n').length, kind: 'template-css-review', text });
+                return text.replace(/[^\n]/g, ' ');
+            }).replace(/\{\{[^\n]*?\}\}|\{!![^\n]*?!!\}/g, text => {
+                expressions.push(text);
+                return 'CLUBARR_EXPR_' + expressions.length;
+            });
+        }
+        const restore = text => text.replace(/CLUBARR_EXPR_(\d+)/g, (match, id) => expressions[id - 1] ?? match);
         try {
             const root = postcss.parse(body, { from: file });
             root.walk(node => {
@@ -21,25 +33,29 @@ export function inventory(file, source) {
                     context.unshift(parent.selector ?? '@' + parent.name + ' ' + parent.params);
                 }
                 const entry = node.type === 'decl'
-                    ? { property: node.prop, value: node.value, important: !!node.important }
+                    ? { property: node.prop, value: restore(node.value), important: !!node.important }
                     : { rule: node.name, params: node.params };
                 rows.push({ file, line: offset + node.source.start.line, column: node.source.start.column,
-                    kind: local ? 'embedded' : 'stylesheet', context, ...entry });
+                    kind, context: context.map(restore), ...entry });
             });
         } catch (error) {
-            if (!file.endsWith('.php') || error.name !== 'CssSyntaxError') throw error;
+            if ((kind !== 'inline' && !file.endsWith('.php')) || error.name !== 'CssSyntaxError') throw error;
             body.split('\n').forEach((text, i) => {
-                if (text.trim()) rows.push({ file, line: offset + i + 1, kind: 'template-css-review', text });
+                if (text.trim()) rows.push({ file, line: offset + i + 1, kind: 'template-css-review', text: restore(text) });
             });
         }
     }
     if (file.endsWith('.css')) {
-        css(source, 0, false);
+        css(source, 0, 'stylesheet');
         return rows;
     }
     for (const match of source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
         const start = source.indexOf('>', match.index) + 1;
-        css(match[1], source.slice(0, start).split('\n').length - 1, true);
+        css(match[1], source.slice(0, start).split('\n').length - 1, 'embedded');
+    }
+    for (const match of source.matchAll(/\sstyle\s*=\s*(["'])(.*?)\1/gis)) {
+        const start = match.index + match[0].indexOf(match[1]) + 1;
+        css(match[2], source.slice(0, start).split('\n').length - 1, 'inline');
     }
     source.split('\n').forEach((text, i) => {
         const signals = Object.keys(candidates).filter(key => candidates[key].test(text));
