@@ -1,5 +1,9 @@
 import registry from './component-tokens.json' with { type: 'json' };
 import presets from './presets.json' with { type: 'json' };
+import effects from './effects.json' with { type: 'json' };
+
+export const studioEffects = Object.entries(effects).map(([name, values]) => ({ name, values }));
+const validEffect = (name, value) => Object.hasOwn(effects, name) && typeof value === 'string' && effects[name].includes(value);
 
 const colorNames = ['accent', 'accent-text', 'background', 'surface', 'raised', 'text', 'muted', 'line'];
 const pixels = (min, max) => Array.from({ length: max - min + 1 }, (_, index) => (index + min) + 'px');
@@ -48,7 +52,7 @@ export function createStudioDraft() {
 }
 
 function validate(draft) {
-    if (!exactKeys(draft, ['engine', 'base', 'tokens']) || draft.engine !== 3 || !bases.includes(draft.base) || !exactKeys(draft.tokens, modes)) throw Error('Invalid V3 draft');
+    if ((!exactKeys(draft, ['engine', 'base', 'tokens']) && !exactKeys(draft, ['engine', 'base', 'tokens', 'effects'])) || draft.engine !== 3 || !bases.includes(draft.base) || !exactKeys(draft.tokens, modes)) throw Error('Invalid V3 draft');
     const result = createStudioDraft();
     result.base = draft.base;
     for (const mode of modes) {
@@ -58,7 +62,28 @@ function validate(draft) {
             result.tokens[mode][name] = value;
         }
     }
+    if (Object.hasOwn(draft, 'effects')) {
+        if (!isRecord(draft.effects)) throw Error('Invalid effect set');
+        for (const [name, value] of Object.entries(draft.effects)) {
+            if (!validEffect(name, value)) throw Error('Invalid effect');
+            (result.effects ??= {})[name] = value;
+        }
+    }
     return result;
+}
+
+export function setStudioEffect(draft, name, value) {
+    if (!Object.hasOwn(effects, name) || (value !== '' && !validEffect(name, value))) throw Error('Invalid effect');
+    const next = validate(draft);
+    if (value === '') {
+        if (next.effects) {
+            delete next.effects[name];
+            if (!Object.keys(next.effects).length) delete next.effects;
+        }
+    } else {
+        (next.effects ??= {})[name] = value;
+    }
+    return next;
 }
 
 export function setStudioToken(draft, mode, name, value) {
