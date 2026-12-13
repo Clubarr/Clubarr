@@ -3362,5 +3362,9 @@
     "Could not save your effects preference. Try again.": "Kunne ikke gemme din effektindstilling. Prøv igen.",
     "Turn on visual effects": "Slå visuelle effekter til",
     "Effects on": "Effekter til",
-    "Effects off": "Effekter fra"
+    "Effects off": "Effekter fra",
+    "Appearance & plugins": "Udseende og plugins",
+    "Communication": "Kommunikation",
+    "Notification settings": "Notifikationsindstillinger",
+    "Appearance": "Udseende"
 }
