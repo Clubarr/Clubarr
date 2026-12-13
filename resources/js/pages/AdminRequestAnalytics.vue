@@ -8,7 +8,6 @@ import Meter from '../components/admin/Meter.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
 import RequestNav from '../components/admin/RequestNav.vue';
-import AnalyticsNav from '../components/analytics/AnalyticsNav.vue';
 import Donut from '../components/analytics/Donut.vue';
 import Kpi from '../components/analytics/Kpi.vue';
 import PageSkeleton from '../components/analytics/PageSkeleton.vue';
@@ -29,8 +28,8 @@ const avg = v => (v === null ? null : t(':hours h', { hours: new Intl.NumberForm
 <template>
     <AppShell :title="t('Request analytics')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
-            <PageHeader :eyebrow="t('Insights')" :title="t('Request analytics')" :description="t('What members ask for and how fast it arrives.')" />
-            <AnalyticsNav :urls="urls" :current="current" />
+            <PageHeader :eyebrow="t('Requests')" :title="t('Request analytics')" :description="t('What members ask for and how fast it arrives.')" />
+            <RequestNav :urls="urls" :current="current" />
             <RequestNav :urls="urls" :current="current" />
             <PeriodBar :period="period" :ranges="ranges" :url="urls.analyticsRequests" />
 
