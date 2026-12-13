@@ -277,5 +277,47 @@
             "6",
             "8"
         ]
+    },
+    "layout-admin-section-width": {
+        "key": "layout-admin-section-width",
+        "values": [
+            "20rem",
+            "24rem",
+            "28rem",
+            "32rem"
+        ]
+    },
+    "layout-admin-metric-width": {
+        "key": "layout-admin-metric-width",
+        "values": [
+            "10rem",
+            "12rem",
+            "14rem",
+            "16rem"
+        ]
+    },
+    "layout-member-hero-columns": {
+        "key": "layout-member-hero-columns",
+        "values": [
+            "minmax(0, 1fr)",
+            "minmax(0, 1fr) minmax(0, 1fr)",
+            "minmax(0, 1.5fr) minmax(0, 1fr)"
+        ]
+    },
+    "layout-member-action-columns": {
+        "key": "layout-member-action-columns",
+        "values": [
+            "minmax(0, 1fr)",
+            "repeat(2, minmax(0, 1fr))"
+        ]
+    },
+    "layout-member-server-width": {
+        "key": "layout-member-server-width",
+        "values": [
+            "12rem",
+            "15rem",
+            "18rem",
+            "21rem"
+        ]
     }
 }
