@@ -64,6 +64,25 @@ class OfficialPluginsTest extends TestCase
         }
     }
 
+    public function test_seasons_is_an_optional_visual_extension_and_recovery_disables_it(): void
+    {
+        $this->assertSame([], \App\Services\VisualEffects::forSurface('public'));
+        $plugin = $this->on('clubarr/seasons');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'intensity' => 'extreme']);
+        app(\App\Plugins\PluginBoot::class)->forget($plugin->id);
+        Plugins::forget();
+
+        $effects = \App\Services\VisualEffects::forSurface('public');
+        $this->assertSame('christmas', $effects[0]['preset']);
+        $this->assertSame('extreme', $effects[0]['intensity']);
+        $this->assertSame([], \App\Services\VisualEffects::forSurface('admin'));
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame([], \App\Services\VisualEffects::forSurface('public'));
+        config(['plugins.safe_mode' => false]);
+        app(PluginManager::class)->disable($plugin);
+        $this->assertSame([], \App\Services\VisualEffects::forSurface('public'));
+    }
+
     public function test_cinema_is_an_optional_member_theme_that_preserves_the_admin_theme(): void
     {
         $nordic = $this->on('clubarr/theme-nordic');
