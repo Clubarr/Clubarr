@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { chartGeometry, donutOptions, seriesOptions, heatmapOptions } from '../../resources/theme/charts.js';
+import { chartGeometry, donutOptions, seriesOptions, heatmapOptions, chartOptions } from '../../resources/theme/charts.js';
 
 const presets = JSON.parse(readFileSync(new URL('../../resources/theme/presets.json', import.meta.url), 'utf8'));
 const palette = { surface: '#fff', accent: '#654321', muted: '#444', line: '#ddd', grid: '#ddd', text: '#111', fail: '#b32' };
@@ -41,4 +41,23 @@ test('invalid chart values fail back to safe defaults', () => {
     assert.deepEqual(chartGeometry(() => '999999'), fallback);
     const invalidRadii = chartGeometry(key => ({ 'chart-donut-inner': '80', 'chart-donut-outer': '65' })[key] ?? '');
     assert.deepEqual(invalidRadii.donutRadius, fallback.donutRadius);
+});
+
+test('chart options reject unsupported series including the distinct ECharts Lines type', () => {
+    const p = { ...palette, series: ['#654321'] };
+    for (const type of ['line', 'bar', 'pie', 'heatmap']) {
+        assert.equal(chartOptions(p, { series: [{ type }] }, true).series[0].type, type);
+    }
+    for (const type of ['lines', 'custom', 'map', 'unknown']) {
+        assert.throws(() => chartOptions(p, { series: [{ type }] }, false), /Unsupported chart series/);
+    }
+    assert.throws(() => chartOptions(p, { series: { type: 'lines' } }, false), /Unsupported chart series/);
+});
+
+test('custom tooltip formatters escape data while retaining shipped markup', () => {
+    const name = '<tag attr="x">&';
+    const pie = donutOptions(palette, [{ name, value: 1 }], String);
+    assert.equal(pie.tooltip.formatter({ name, value: 1, percent: 100 }), '&lt;tag attr=&quot;x&quot;&gt;&amp;<br><strong>1</strong> (100%)');
+    const heatmap = heatmapOptions(palette, [name], [0], { max: 1, rows: [[1]] }, String);
+    assert.equal(heatmap.tooltip.formatter({ value: [0, 0, 1] }), '&lt;tag attr=&quot;x&quot;&gt;&amp; 0:00<br><strong>1</strong>');
 });
