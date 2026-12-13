@@ -34,7 +34,7 @@ html:has(.mx), body:has(.mx) { background: var(--mx-bg); color-scheme: light; }
 .mx :where(h2) { font-size: 1.25rem; line-height: 1.25; font-weight: 650; }
 .mx :where(h3) { font-size: 1rem; line-height: 1.3; font-weight: 650; }
 .mx :where(p) { max-width: 70ch; }
-.mx :where(a) { color: inherit; }
+:where(.mx a) { color: inherit; }
 .mx .mx-link { color: var(--mx-accent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .mx .mx-link:hover { text-decoration-thickness: 2px; }
 .mx .mx-muted { color: var(--mx-muted); }
@@ -212,9 +212,10 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
 .mx-ticket.is-muted { background: var(--mx-raised); color: var(--mx-text); outline: 1px solid var(--mx-line); outline-offset: -1px; }
 .mx-ticket.is-warn { background: var(--mx-warn-soft); color: var(--mx-text); }
 .mx-ticket.is-fail { background: var(--mx-fail-soft); color: var(--mx-text); }
-/* Ticket actions need a visible contrast boundary on an accent-coloured card. */
-.mx-ticket .mx-btn:not(.mx-btn-danger) { border-color: currentColor; }
-.mx-ticket:not(.is-muted):not(.is-warn):not(.is-fail) .mx-btn:not(.mx-btn-danger) { background: var(--mx-surface); color: var(--mx-text); }
+/* Ticket actions use theme-owned contextual tokens, keeping contrast on accent cards. */
+.mx-ticket .mx-btn:not(.mx-btn-danger) { background: var(--mx-ticket-button-bg); color: var(--mx-ticket-button-text); border-color: var(--mx-ticket-button-border); }
+.mx-ticket:not(.is-muted):not(.is-warn):not(.is-fail) .mx-btn:not(.mx-btn-danger) { background: var(--mx-ticket-accent-button-bg); color: var(--mx-ticket-accent-button-text); border-color: var(--mx-ticket-accent-button-border); }
+.mx-ticket .mx-btn:not(.mx-btn-danger):hover { filter: brightness(1.06); }
 .mx-ticket-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
 
 /* Tabs */
