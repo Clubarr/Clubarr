@@ -101,15 +101,23 @@ function geometry(component, key, value) {
     return value === 'chartHeight.latency' || (value === 'height' && /^analytics\/(Donut|Heatmap|SeriesChart)\.vue$/.test(component));
 }
 
+// Migrated pages are explicitly registered and may reference only their matching scoped engine CSS.
+const migratedPages = new Set(['AdminAlertSettings.vue', 'AdminDiscordSettings.vue', 'AdminMailLog.vue', 'AdminApiKeys.vue']);
+
 function inspectVue(file, source, report) {
     const { descriptor, errors } = parse(source, { filename: file });
     if (errors.length) throw errors[0];
     const component = relative('resources/js/components', file);
     for (const style of descriptor.styles) {
-        const expected = resolve('resources/theme/components', component.replace(/\.vue$/, '.css'));
-        const scoped = !unscoped.has(component);
+        const page = relative('resources/js/pages', file);
+        const isMigratedPage = file.startsWith('resources/js/pages/') && migratedPages.has(page);
+        const isComponent = file.startsWith('resources/js/components/');
+        const expected = isMigratedPage
+            ? resolve('resources/theme/pages', page.replace(/\.vue$/, '.css'))
+            : resolve('resources/theme/components', component.replace(/\.vue$/, '.css'));
+        const scoped = isMigratedPage || !unscoped.has(component);
         if (Boolean(style.scoped) !== scoped || !style.src || style.content.trim()
-            || !file.startsWith('resources/js/components/') || resolve(dirname(file), style.src) !== expected) {
+            || (!isComponent && !isMigratedPage) || resolve(dirname(file), style.src) !== expected) {
             report('local stylesheet', style.loc.start.line, JSON.stringify([style.attrs, style.content]));
         }
     }
