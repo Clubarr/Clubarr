@@ -48,7 +48,7 @@
 .tp-sample-form input, .tp-sample-form select { min-width: 0; max-width: 100%; padding: var(--v3-control-padding, .5rem .75rem); border: 1px solid var(--tp-line); border-radius: var(--tp-control-radius); background: var(--tp-raised); color: var(--tp-text); font: inherit; opacity: 1; }
 .tp-sample-status { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .5rem); }
 .tp-sample-status span { display: inline-flex; align-items: center; gap: .35rem; padding: var(--v3-row-padding, .5rem .75rem); border: 1px solid var(--tp-line); border-radius: var(--v3-status-radius, 999px); background: var(--tp-surface); }
-.tp-sample-status svg { width: var(--v3-status-icon, 18px); height: var(--v3-status-icon, 18px); stroke-width: var(--v3-stroke, 2); color: var(--tp-accent-text); }
+.tp-sample-status :deep(svg) { width: var(--v3-status-icon, 18px); height: var(--v3-status-icon, 18px); stroke-width: var(--v3-stroke, 2); color: var(--tp-accent-text); }
 .tp-sample-layout { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--v3-layout-member-server-width, 15rem)), 1fr)); }
 .tp-stage[data-scope="admin"] .tp-sample-layout { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--v3-layout-admin-metric-width, 12rem)), 1fr)); }
 .tp-sample-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
@@ -82,7 +82,7 @@
 .tp-copy b { font-size: var(--v3-heading-size, 1.15rem); }
 .tp-sample-notice, .tp-sample-empty, .tp-sample-dialog { padding: var(--v3-padding, .8rem); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); background: var(--tp-surface); }
 .tp-sample-notice { display: flex; align-items: center; gap: var(--v3-gap, .65rem); }
-.tp-sample-notice svg { width: var(--v3-notice-icon, 20px); height: var(--v3-notice-icon, 20px); stroke-width: var(--v3-stroke, 2); color: var(--tp-accent-text); flex: none; }
+.tp-sample-notice :deep(svg) { width: var(--v3-notice-icon, 20px); height: var(--v3-notice-icon, 20px); stroke-width: var(--v3-stroke, 2); color: var(--tp-accent-text); flex: none; }
 .tp-sample-empty { display: grid; justify-items: center; gap: var(--v3-gap, .65rem); }
 .tp-sample-empty svg { width: var(--v3-empty-icon, 28px); height: var(--v3-empty-icon, 28px); stroke-width: var(--v3-stroke, 2); color: var(--tp-accent-text); }
 .tp-sample-skeleton { height: var(--v3-skeleton-height, 1rem); border-radius: var(--tp-radius); background: var(--tp-raised); }
