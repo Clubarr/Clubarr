@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use Illuminate\Support\HtmlString;
+use InvalidArgumentException;
+
 /** Presentation for server-rendered shared components. No user-supplied CSS. */
 final class ThemeSurfaces
 {
@@ -69,5 +72,63 @@ final class ThemeSurfaces
             .'.cb-bg-image::after,.cb-bg-posters::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.35),rgba(0,0,0,.7))}'
             .'.cb-bg-posters{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:10px;align-content:start}'
             .'.cb-bg-posters img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;opacity:.55}</style>';
+    }
+
+    /**
+     * Render only shipped presentation fragments. Request data never selects a file.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function fragment(string $name, array $data = []): HtmlString
+    {
+        $file = match ($name) {
+            'public-head' => 'public-head',
+            'status-head' => 'status-head',
+            'newsletter-head' => 'newsletter-head',
+            'plex-return-head' => 'plex-return-head',
+            'cinema-mark' => 'cinema-mark',
+            'server-mark' => 'server-mark',
+            'brand-logo' => 'brand-logo',
+            'theme-toggle-icons' => 'theme-toggle-icons',
+            default => throw new InvalidArgumentException('Unknown theme surface.'),
+        };
+
+        return new HtmlString(view()->file(resource_path('theme/server/'.$file.'.blade.php'), $data)->render());
+    }
+
+    /** Email clients require presentation attributes, not just stylesheet classes. */
+    public static function mailAlign(string $align): HtmlString
+    {
+        $align = in_array($align, ['left', 'center', 'right'], true) ? $align : 'center';
+
+        return new HtmlString('align="'.$align.'"');
+    }
+
+    public static function mailTable(string $role, string $align = 'center'): HtmlString
+    {
+        $geometry = match ($role) {
+            'action' => self::mailAlign($align)->toHtml().' width="100%"',
+            'button' => 'border="0"',
+            'footer' => 'align="center" width="570"',
+            default => throw new InvalidArgumentException('Unknown mail table role.'),
+        };
+
+        return new HtmlString($geometry.' cellpadding="0" cellspacing="0" role="presentation"');
+    }
+
+    public static function mailStyle(string $role, ?string $accent = null): HtmlString
+    {
+        $accent = is_string($accent) && preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : Theme::accentHex();
+        $style = match ($role) {
+            'button' => 'background-color:'.$accent.';border:solid '.$accent.';border-width:10px 22px;border-radius:'.(Theme::current() === 'foyer' ? '4px' : '10px').';color:'.Theme::onAccentHex().';font-weight:600',
+            'header' => 'padding:24px 0;text-align:center',
+            'brand-link' => 'display:inline-block;text-decoration:none',
+            'brand-logo' => 'max-height:44px;max-width:220px;border:0',
+            'brand-name' => 'font-size:22px;font-weight:800;color:'.(Theme::onAccentHex() === '#ffffff' ? $accent : '#1a1c22'),
+            'footer' => 'font-size:12px;color:#71717a',
+            default => throw new InvalidArgumentException('Unknown mail style role.'),
+        };
+
+        return new HtmlString('style="'.e($style).'"');
     }
 }
