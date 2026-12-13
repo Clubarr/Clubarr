@@ -1,4 +1,4 @@
-// Real Chromium layout smoke test of the shared CSS contract. This is a
+// Real browser layout smoke test of the shared CSS contract. This is a
 // component fixture, not a substitute for end-to-end application/Safari QA.
 import { build } from 'vite';
 import vue from '@vitejs/plugin-vue';
@@ -7,6 +7,9 @@ import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+const engine = process.env.THEME_BROWSER || 'chromium';
+assert.ok(['chromium', 'firefox', 'webkit'].includes(engine), 'Unknown browser engine: ' + engine);
 const source = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const css = ['resources/theme/icons.css', 'public/css/member-tokens.css', 'public/css/portal-chrome.css', 'resources/theme/components.css', 'resources/theme/member.css', 'public/css/motion-atmosphere.css'].map(source).join('\n');
 const adminCss = ['resources/theme/clubarr.css', 'resources/theme/admin-actions.css', 'resources/theme/admin.css'].map(source).join('\n');
@@ -133,11 +136,33 @@ async function run() {
         iframe.remove();
     }
     result.dataset.result = 'passed';
-    result.textContent = cases.length + ' Chromium theme/viewport combinations and admin action checks passed';
+    result.textContent = cases.length + ' theme/viewport combinations and admin action checks passed';
 }
 run().catch(error => { result.dataset.result = 'failed'; result.textContent = error.message; });
 </script>`;
-function checkInChromium(fixture) {
+async function checkInBrowser(fixture) {
+    if (engine !== 'chromium') {
+        const module = process.env.THEME_PLAYWRIGHT_MODULE;
+        assert.ok(module, 'Set THEME_PLAYWRIGHT_MODULE to the installed Playwright index.mjs');
+        const playwright = await import(pathToFileURL(module).href);
+        const dir = mkdtempSync(join(tmpdir(), 'clubarr-browser-'));
+        let browser;
+        try {
+            const file = join(dir, 'fixture.html');
+            writeFileSync(file, fixture);
+            browser = await playwright[engine].launch({ headless: true });
+            const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' });
+            await page.goto(pathToFileURL(file).href);
+            await page.waitForFunction(() => ['passed', 'failed'].includes(document.querySelector('#result')?.dataset.result), null, { timeout: 90000 });
+            const result = await page.locator('#result').evaluate(element => ({ status: element.dataset.result, message: element.textContent }));
+            assert.equal(result.status, 'passed', engine + ': ' + result.message);
+            console.log(engine + ': ' + result.message);
+        } finally {
+            try { await browser?.close(); }
+            finally { rmSync(dir, { recursive: true, force: true }); }
+        }
+        return;
+    }
     const dir = mkdtempSync(join(tmpdir(), 'clubarr-browser-'));
     try {
         const file = join(dir, 'fixture.html');
@@ -152,7 +177,7 @@ function checkInChromium(fixture) {
     } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-checkInChromium(fixture);
+await checkInBrowser(fixture);
 
 // Build the real SFCs with the production Vue plugin. Keep the fixture in
 // memory and outside the app entry graph so no test route ships.
@@ -169,6 +194,6 @@ const js = output.find(asset => asset.type === 'chunk').code;
 const builtCss = output.find(asset => asset.fileName.endsWith('.css')).source;
 assert.match(builtCss, /prefers-reduced-motion: *reduce/);
 const portalCss = ['public/css/member-tokens.css', 'public/css/portal-chrome.css'].map(source).join('\n');
-checkInChromium(`<!doctype html><style>${portalCss}\n${builtCss}</style>
+await checkInBrowser(`<!doctype html><style>${portalCss}\n${builtCss}</style>
     <output id="result">running</output><div id="app"></div>
     <script>${js.replaceAll('</script', '<\\/script')}</script>`);
