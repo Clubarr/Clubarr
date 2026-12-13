@@ -32,3 +32,10 @@ test('preview respects theme button presets without changing admin appearance', 
     const admin = previewStyle(theme, 'light', previewOptions(), 'admin');
     assert.notEqual(admin['--tp-primary-bg'], admin['--tp-secondary-bg']);
 });
+
+test('link defaults cannot override theme-owned action foregrounds', () => {
+    const css = source('resources/css/member.css');
+    assert.match(css, /:where\(\.mx a\)\s*\{\s*color:\s*inherit/);
+    assert.doesNotMatch(css, /\.mx :where\(a\)\s*\{\s*color:\s*inherit/);
+    assert.match(css, /background:\s*var\(--mx-ticket-accent-button-bg\)/);
+});
