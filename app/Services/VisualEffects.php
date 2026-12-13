@@ -10,7 +10,7 @@ use Throwable;
 
 final class VisualEffects
 {
-    /** @return list<array{key: string, preset: string, intensity: string, density: int, speed: int}> */
+    /** @return list<array{key: string, preset: string, intensity: string, density: int, speed: int, glow: int, depth: int, decorations: bool, wind: bool}> */
     public static function forSurface(string $surface): array
     {
         if (! in_array($surface, ['public', 'member', 'admin'], true) || Plugins::safeMode() || ! Theme::motionAllowed()) {
@@ -36,6 +36,10 @@ final class VisualEffects
                     'intensity' => in_array($intensity, ['subtle', 'celebration', 'extreme'], true) ? $intensity : 'celebration',
                     'density' => self::bounded($data['density'] ?? 85, 85),
                     'speed' => self::bounded($data['speed'] ?? 65, 65),
+                    'glow' => self::bounded($data['glow'] ?? 90, 90, 0),
+                    'depth' => self::bounded($data['depth'] ?? 100, 100, 0),
+                    'decorations' => ($data['decorations'] ?? true) === true,
+                    'wind' => ($data['wind'] ?? true) === true,
                 ];
             } catch (Throwable $e) {
                 PluginManager::fail($enabled->get($entry['plugin']), $e, 'visual-effects');
@@ -45,8 +49,8 @@ final class VisualEffects
         return $effects;
     }
 
-    private static function bounded(mixed $value, int $default): int
+    private static function bounded(mixed $value, int $default, int $min = 10): int
     {
-        return is_numeric($value) ? max(10, min(100, (int) $value)) : $default;
+        return is_numeric($value) ? max($min, min(100, (int) $value)) : $default;
     }
 }
