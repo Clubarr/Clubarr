@@ -10,6 +10,7 @@ import Panel from '../components/admin/Panel.vue';
 import PluginBadges from '../components/admin/PluginBadges.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
+import ThemeStudioDraft from '../components/admin/ThemeStudioDraft.vue';
 import { t } from '../support/i18n.js';
 import { filterInstalled, installedCounts } from '../support/pluginMarketplaceV2.js';
 
@@ -208,6 +209,10 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                         </li>
                     </ul>
                 </div>
+            </Panel>
+
+            <Panel :title="t('Theme Studio draft')" :description="t('Customize and preview a temporary V3 draft.')">
+                <ThemeStudioDraft />
             </Panel>
 
             <Panel :title="t('Dashboard widgets')" :description="t('Cards that plugins add to the overview. Reorder or hide them.')" :icon="LayoutDashboard" flush>
