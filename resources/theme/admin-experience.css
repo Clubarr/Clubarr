@@ -168,3 +168,86 @@
 @media (forced-colors: active) {
     .cx :is(.ca-session, .ca-delta, .cx-tab[aria-current="page"]) { background: Canvas; border: 1px solid CanvasText; }
 }
+
+/* Dashboard, analysis and configuration surfaces share the same visual language. */
+.cx :is(.dashboard-overview, .cx-quick-templates) {
+    border-color: var(--cx-experience-edge);
+    box-shadow: var(--cx-experience-depth);
+}
+.cx :is(.dashboard-section-heading, .cx-integration-section-head) {
+    padding-block: .35rem;
+    border-bottom: 1px solid var(--cx-experience-edge);
+}
+.cx :is(.dashboard-server, .summary-tile, .live-metrics > div, .ca-session, .ca-server-card,
+    .invitation-card, .invitation-view, .ms-card, .cx-integration-card) {
+    background-image: linear-gradient(140deg, var(--cx-experience-tint), transparent 80%);
+    border-color: var(--cx-experience-edge);
+}
+.cx .ca-session.is-stale { border-style: dashed; }
+.cx .cx-meter:not(.is-warn,.is-fail) > span {
+    background-image: linear-gradient(90deg, var(--cx-accent), color-mix(in srgb, var(--cx-accent) 72%, var(--cx-surface)));
+}
+.cx .ca-bars .ca-bar { padding-block: .25rem; }
+.cx .ca-delta { width: fit-content; padding: .2rem .45rem; border-radius: 999px; background: var(--cx-surface-2); }
+.cx .ca-delta.is-good { background: var(--cx-ok-soft); }
+.cx .ca-delta.is-bad { background: var(--cx-fail-soft); }
+.cx .ca-na { font-size: 1.05rem; }
+.cx .cx-tabs {
+    gap: .3rem;
+    padding: .35rem;
+    border: 1px solid var(--cx-line);
+    border-radius: var(--cx-radius);
+    background: var(--cx-surface);
+    box-shadow: var(--cx-experience-depth);
+}
+.cx .cx-tab { border-radius: var(--cx-radius-sm); }
+.cx .cx-tab[aria-current="page"] {
+    background: var(--cx-accent-soft);
+    color: var(--cx-accent-ink);
+}
+.cx .cx-tab[aria-current="page"]::after { bottom: .1rem; }
+.cx :is(.cx-btn[aria-pressed="true"], .cx-stat[aria-pressed="true"]) {
+    border-color: var(--cx-accent);
+}
+.cx :is(.cx-integration-filters, .ms-toolbar) {
+    background: var(--cx-surface);
+    border: 1px solid var(--cx-line);
+    border-radius: var(--cx-radius);
+    padding: .8rem;
+}
+.cx :is(.cx-nav-group-toggle, .cx-search-trigger, .cx-tab) { min-width: 0; }
+.cx .cx-nav-group-toggle > span { overflow-wrap: anywhere; white-space: normal; text-align: start; }
+.cx .cx-nav-group-toggle > svg { flex: none; }
+.cx .cx-nav-group-toggle.is-active { color: var(--cx-accent-ink); }
+.cx .cx-panel:has(.marketplace-entry-body) { border-color: var(--cx-experience-edge); }
+.cx .marketplace-entry-body { padding-block: .2rem; }
+.cx .marketplace-details-toggle:hover { text-decoration: underline; }
+@keyframes cx-experience-bar {
+    from { opacity: .35; scale: 1 .85; }
+    to { opacity: 1; scale: 1 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .cx:not([data-theme-motion="off"]) :is(.cx-meter > span, .cx-tab, .cx-nav-group-toggle) {
+        transition: width 240ms ease, background-color 160ms ease, color 160ms ease;
+    }
+    .cx:not([data-theme-motion="off"]) .cx-chart .cx-bar {
+        transform-box: fill-box;
+        transform-origin: center bottom;
+        animation: cx-experience-bar 240ms var(--cx-experience-ease);
+    }
+    .cx:not([data-theme-motion="off"]) :is(.summary-tile, .invitation-view, .ca-range button) {
+        transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+    }
+}
+.cx[data-theme-motion="off"] :is(.summary-tile, .cx-chart .cx-bar, .cx-meter > span, .cx-tab, .cx-nav-group-toggle, .ca-range button),
+.cx[data-theme-motion="off"] .dashboard-metrics .cx-stat {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+}
+@media (forced-colors: active) {
+    .cx :is(.dashboard-overview, .dashboard-server, .summary-tile, .live-metrics > div, .ca-session,
+        .ca-server-card, .invitation-card, .invitation-view, .ms-card, .cx-integration-card) { background-image: none; }
+    .cx .cx-tab[aria-current="page"] { outline: 1px solid Highlight; }
+    .cx .cx-meter > span { background-image: none !important; }
+}
