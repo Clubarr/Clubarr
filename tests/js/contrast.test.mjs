@@ -1,11 +1,11 @@
-// WCAG 2.2 AA for the member look: text pairs from resources/css/member.css,
+// WCAG 2.2 AA for the member look: text pairs from public/css/member-tokens.css,
 // light and dark, and the club's accent used as text for any accent an admin
 // may choose (the CSS mixes it towards ink in oklab, as computed here).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const css = readFileSync(new URL('../../resources/css/member.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../public/css/member-tokens.css', import.meta.url), 'utf8');
 
 function block(selector) {
     const start = css.indexOf(`${selector} {`);
