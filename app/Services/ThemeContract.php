@@ -64,6 +64,14 @@ final class ThemeContract
             }
         }
 
+        foreach (['success', 'warning', 'error'] as $role) {
+            $family = $resolved[$role.'-glyph'] ?? null;
+            if ($family === 'plain' || $family === 'circle') {
+                $resolved[$role.'-glyph-circle'] = $family === 'circle' ? 'inline-block' : 'none';
+                $resolved[$role.'-glyph-plain'] = $family === 'plain' ? 'inline-block' : 'none';
+            }
+        }
+
         return $resolved;
     }
 
