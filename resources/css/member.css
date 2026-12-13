@@ -212,8 +212,9 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
 .mx-ticket.is-muted { background: var(--mx-raised); color: var(--mx-text); outline: 1px solid var(--mx-line); outline-offset: -1px; }
 .mx-ticket.is-warn { background: var(--mx-warn-soft); color: var(--mx-text); }
 .mx-ticket.is-fail { background: var(--mx-fail-soft); color: var(--mx-text); }
-.mx-ticket .mx-btn { border-color: color-mix(in srgb, currentColor 40%, transparent); background: transparent; color: inherit; }
-.mx-ticket .mx-btn:hover { border-color: currentColor; }
+/* Ticket actions need a visible contrast boundary on an accent-coloured card. */
+.mx-ticket .mx-btn:not(.mx-btn-danger) { border-color: currentColor; }
+.mx-ticket:not(.is-muted):not(.is-warn):not(.is-fail) .mx-btn:not(.mx-btn-danger) { background: var(--mx-surface); color: var(--mx-text); }
 .mx-ticket-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
 
 /* Tabs */
