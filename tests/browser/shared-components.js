@@ -5,6 +5,7 @@ import '../../resources/theme/index.js';
 import presets from '../../resources/theme/presets.json';
 import componentTokens from '../../resources/theme/component-tokens.json';
 import Panel from '../../resources/js/components/admin/Panel.vue';
+import ThemeStudioDraft from '../../resources/js/components/admin/ThemeStudioDraft.vue';
 import Meter from '../../resources/js/components/admin/Meter.vue';
 import StatusBadge from '../../resources/js/components/admin/StatusBadge.vue';
 import ConfirmDialog from '../../resources/js/components/admin/ConfirmDialog.vue';
@@ -102,6 +103,38 @@ async function mount(scope, mode, name) {
     app.unmount();
 }
 
+async function studio() {
+    root.removeAttribute('style');
+    root.style.setProperty('--v3-gap', '1.5rem');
+    const app = createApp({ render: () => h('section', { class: 'cx' }, [h(ThemeStudioDraft)]) });
+    app.mount('#app');
+    await nextTick();
+    const check = (ok, detail) => { if (!ok) throw Error('studio ' + detail); };
+    const click = label => [...document.querySelectorAll('.studio-draft button')].find(button => button.textContent.trim() === label).click();
+    const input = get('.studio-draft textarea');
+    const set = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); };
+    check(![...document.querySelectorAll('.studio-draft button')].some(button => button.textContent.trim() === 'Apply theme'), 'must not activate');
+    check(Math.abs(parseFloat(style('.tp-body').gap) - 11.2) < 0.1, 'inheritance isolation');
+    set(JSON.stringify({ engine: 3, base: 'classic', tokens: { light: { 'component-gap': '1rem', 'component-corner-radius': '16px' }, dark: {} } }));
+    await nextTick();
+    click('Import draft');
+    await nextTick();
+    check(style('.tp-body').gap === '16px' && style('.tp-stage').borderTopLeftRadius === '16px', 'live preview of imported draft');
+    click('Export draft');
+    await nextTick();
+    check(JSON.parse(input.value).tokens.light['component-gap'] === '1rem', 'export');
+    set('{"engine":3,"base":"classic","tokens":{"light":{"component-gap":"url(unsafe)"},"dark":{}}}');
+    await nextTick();
+    click('Import draft');
+    await nextTick();
+    check(style('.tp-body').gap === '16px' && get('.studio-draft [role=status]').textContent.includes('Invalid'), 'invalid import retains draft');
+    click('Reset draft');
+    await nextTick();
+    check(input.value === '' && style('.tp-body').gap !== '16px', 'reset');
+    app.unmount();
+    root.removeAttribute('style');
+}
+
 async function run() {
     let count = 0;
     for (const name of ['default', ...Object.keys(presets), 'custom']) {
@@ -112,8 +145,9 @@ async function run() {
             }
         }
     }
+    await studio();
     result.dataset.result = 'passed';
-    result.textContent = count + ' mounted Vue theme combinations passed';
+    result.textContent = count + ' mounted Vue theme combinations and studio draft checks passed';
 }
 
 run().catch(error => {
