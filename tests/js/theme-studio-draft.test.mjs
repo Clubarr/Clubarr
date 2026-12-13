@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, setStudioEffect, studioEffects } from '../../resources/theme/studio.js';
+import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, setStudioEffect, studioEffects, importStudioManifest } from '../../resources/theme/studio.js';
 
 test('studio independently edits and inherits settings per mode', () => {
     const original = createStudioDraft();
@@ -66,4 +66,22 @@ test('Studio effects are optional, global to the draft and restricted to shipped
     assert.equal(draft.effects.motion, undefined);
     draft = setStudioEffect(setStudioEffect(draft, 'glow', ''), 'navigation', '');
     assert.deepEqual(draft, original);
+});
+
+test('a V3 theme manifest can be imported as data without identity or executable fields', () => {
+    const theme = { engine: 3, base: 'foyer', tokens: { dark: { 'component-gap': '1rem' } }, effects: { motion: 'subtle' } };
+    const manifest = { id: 'vendor/theme', version: '1.0.0', type: 'theme', theme };
+    const draft = importStudioManifest(JSON.stringify(manifest));
+    assert.deepEqual(draft, { engine: 3, base: 'foyer', tokens: { light: {}, dark: { 'component-gap': '1rem' } }, effects: { motion: 'subtle' } });
+    assert.equal(draft.id, undefined);
+    assert.deepEqual(importStudioManifest(JSON.stringify({ type: 'theme', theme: { engine: 3, base: 'classic' } })), createStudioDraft());
+    for (const bad of [
+        { ...manifest, type: 'extension' },
+        { ...manifest, provider: 'Vendor\\Provider' },
+        { ...manifest, autoload: {} },
+        { ...manifest, permissions: ['hooks'] },
+        { ...manifest, theme: { ...theme, engine: 2 } },
+        { ...manifest, theme: { ...theme, tokens: { night: {} } } },
+        { ...manifest, theme: { ...theme, effects: { motion: 'url(unsafe)' } } },
+    ]) assert.throws(() => importStudioManifest(JSON.stringify(bad)));
 });
