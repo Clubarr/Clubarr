@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Plugins\Manifest;
-
 use Illuminate\Validation\ValidationException;
 use JsonException;
 use stdClass;
