@@ -105,6 +105,4 @@ onUnmounted(() => pending?.abort());
     </AppShell>
 </template>
 
-<style scoped>
-.rc-legacy-tools { display: grid; gap: 1rem; margin-top: 1rem; }
-</style>
+<style scoped src="../../theme/pages/AdminRequestQueue.css"></style>
