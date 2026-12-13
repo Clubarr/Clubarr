@@ -7,7 +7,7 @@ import Tabs from '../admin/Tabs.vue';
 const props = defineProps({ urls: Object, current: String });
 const ALL = [
     ['analytics', 'Overview', 'analytics'], ['analytics-live', 'Live', 'live'], ['analytics-members', 'Members', 'analyticsMembers'], ['analytics-servers', 'Servers', 'analyticsServers'],
-    ['analytics-requests', 'Requests', 'analyticsRequests'], ['analytics-automation', 'Automation', 'analyticsAutomation'], ['alert-center', 'Alerts', 'alertCenter'], ['reports', 'Reports', 'reports'],
+    ['admin-statistics', 'Statistics', 'adminStatistics'], ['analytics-automation', 'Automation', 'analyticsAutomation'], ['alert-center', 'Alerts', 'alertCenter'], ['reports', 'Reports', 'reports'],
 ];
 const tabs = computed(() => ALL.filter(([, , url]) => props.urls?.[url]).map(([key, label, url]) => ({ key, label: t(label), url: props.urls[url] })));
 </script>
