@@ -195,37 +195,13 @@
     "count": 11,
     "digest": "f5078bbc3b1eedd6877358d0535f29616c76e3499d7f4acd1ae0e7c45efb24d3"
   },
-  "resources/js/pages/MemberAccess.vue": {
-    "count": 7,
-    "digest": "95794f0645b9a398f7ce9ec1589cac36265028184ff59bb553ff541f00ebb5d0"
-  },
-  "resources/js/pages/MemberClub.vue": {
-    "count": 6,
-    "digest": "c7dc86215eba2e7976b39464cfeda709a0a7f266146cfbf2b56fc6bc8ee57183"
-  },
-  "resources/js/pages/MemberDevices.vue": {
-    "count": 6,
-    "digest": "8c22197b291cf75eaebab55679e12c73d315d58e6e01774098c57d5491290e3f"
-  },
   "resources/js/pages/MemberHelp.vue": {
     "count": 8,
     "digest": "c97a9857eb9ffb94bd00ec306c9377f0274442006e24aa7a14f8e66fb8815b4e"
   },
-  "resources/js/pages/MemberInvitations.vue": {
-    "count": 5,
-    "digest": "68c92daf2dd5aa5d457a17d7b18c356521fe91d049aec4d9ac9cd22699adbc43"
-  },
   "resources/js/pages/MemberLibrary.vue": {
     "count": 9,
     "digest": "46aa38dadc4e01e24495b0ba89007d5c9b8cc0bc15f9567a4a286f689b47193d"
-  },
-  "resources/js/pages/MemberProfile.vue": {
-    "count": 7,
-    "digest": "ca6977c52c63cfd5499c8c3e456c47609b3e8e3bb9d718ada80dc50c1e978876"
-  },
-  "resources/js/pages/MemberSecurity.vue": {
-    "count": 7,
-    "digest": "8a6dc7f51bf611bf9904c029c9a5e119bcc01056954135ea2768fc06be0518b0"
   },
   "resources/js/pages/MemberStart.vue": {
     "count": 12,
