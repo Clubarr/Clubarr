@@ -53,9 +53,13 @@ export function inventory(file, source) {
         const start = source.indexOf('>', match.index) + 1;
         css(match[1], source.slice(0, start).split('\n').length - 1, 'embedded');
     }
-    for (const match of source.matchAll(/\sstyle\s*=\s*(["'])(.*?)\1/gis)) {
+    // Mask quotes within Blade output without shifting source offsets.
+    const attributes = file.endsWith('.blade.php')
+        ? source.replace(/\{\{[^\n]*?\}\}|\{!![^\n]*?!!\}/g, expr => expr.replace(/["']/g, '_'))
+        : source;
+    for (const match of attributes.matchAll(/\sstyle\s*=\s*(["'])(.*?)\1/gis)) {
         const start = match.index + match[0].indexOf(match[1]) + 1;
-        css(match[2], source.slice(0, start).split('\n').length - 1, 'inline');
+        css(source.slice(start, start + match[2].length), source.slice(0, start).split('\n').length - 1, 'inline');
     }
     source.split('\n').forEach((text, i) => {
         const signals = Object.keys(candidates).filter(key => candidates[key].test(text));

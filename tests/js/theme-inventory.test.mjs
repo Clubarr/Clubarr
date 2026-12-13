@@ -26,3 +26,10 @@ test('inline styles and conditional Blade declarations keep original values and 
     ]);
     assert.ok(rows.some(row => row.kind === 'review' && row.text.includes('dynamic')));
 });
+
+test('quotes inside Blade expressions do not truncate inline declarations', () => {
+    const rows = inventory('mail.blade.php', `<body style="font-family:{{ $a ? $font : "Arial" }};color:red"><div style='padding:0'>`);
+    assert.deepEqual(rows.filter(row => row.property).map(row => row.value), [
+        '{{ $a ? $font : "Arial" }}', 'red', '0',
+    ]);
+});
