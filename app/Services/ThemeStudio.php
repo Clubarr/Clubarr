@@ -23,6 +23,14 @@ final class ThemeStudio
         return $stored === null ? null : self::normalize($stored);
     }
 
+    /** A draft is stored but no longer passes validation (for example after a stricter token contract). */
+    public static function savedDraftInvalid(): bool
+    {
+        $stored = app(SiteSettings::class)->get('theme_studio_draft');
+
+        return $stored !== null && $stored !== '' && self::normalize($stored) === null;
+    }
+
     public static function saveDraft(string $source): void
     {
         $normalized = self::normalize($source);

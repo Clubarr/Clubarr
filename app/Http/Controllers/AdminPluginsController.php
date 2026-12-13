@@ -27,6 +27,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use JsonException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Throwable;
@@ -60,6 +61,7 @@ final class AdminPluginsController
                 'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
             'activeTheme' => Theme::plugin()?->id,
             'themeStudioDraft' => ThemeStudio::savedDraft(),
+            'themeStudioDraftInvalid' => ThemeStudio::savedDraftInvalid(),
             'themeStudioSettings' => Theme::previewSettings(),
             'themeStudioSources' => $this->studioSources($installed, $bundled),
             'themeSelections' => collect(Theme::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => Theme::selection($scope)])->all(),
@@ -112,10 +114,17 @@ final class AdminPluginsController
     {
         $data = $request->validate([
             'slug' => ['required', 'string', 'regex:/^[a-z0-9][a-z0-9-]{1,40}$/D'],
-            'name' => ['required', 'string', 'max:80'],
+            // Valid UTF-8 without control characters, so the manifest can be encoded.
+            'name' => ['required', 'string', 'max:80', 'regex:/^[^\p{C}]+$/u'],
             'version' => ['required', 'string', 'max:50'],
         ]);
-        $path = ThemeStudio::exportPackage($data['slug'], $data['name'], $data['version']);
+        try {
+            $path = ThemeStudio::exportPackage($data['slug'], $data['name'], $data['version']);
+        } catch (InvalidPlugin $e) {
+            throw ValidationException::withMessages(['export' => $e->errors]);
+        } catch (JsonException) {
+            throw ValidationException::withMessages(['export' => __('The theme could not be exported. Check the name and version.')]);
+        }
 
         return response()->download($path, 'studio-'.$data['slug'].'-'.$data['version'].'.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend(true);
     }

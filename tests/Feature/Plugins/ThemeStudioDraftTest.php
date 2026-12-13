@@ -149,6 +149,35 @@ class ThemeStudioDraftTest extends TestCase
         $this->assertDatabaseMissing('plugins', ['id' => 'studio/blue']);
     }
 
+    public function test_package_export_rejects_unencodable_names_as_validation_errors(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->post('/admin/plugins/theme-draft', ['draft' => '{"engine":3,"base":"classic","tokens":{"light":{},"dark":{}}}'])->assertSessionHasNoErrors();
+
+        foreach (["\xFF", "Blue\x07"] as $name) {
+            $this->from('/admin/plugins')->get('/admin/plugins/theme-draft/export?'.http_build_query(['slug' => 'blue', 'name' => $name, 'version' => '1.0.0']))
+                ->assertRedirect('/admin/plugins')->assertSessionHasErrors('name');
+        }
+        $this->get('/admin/plugins/theme-draft/export?slug=blue&name=Bl%C3%A5&version=1.0.0')->assertOk();
+        $this->assertDatabaseMissing('plugins', ['id' => 'studio/blue']);
+    }
+
+    public function test_invalid_saved_draft_is_reported_instead_of_silently_dropped(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0', 'theme_studio_draft' => '{"engine":3,"base":"classic","tokens":{"light":{"background":"url(x)"},"dark":{}}}']);
+        $this->assertNull(ThemeStudio::savedDraft());
+        $this->assertTrue(ThemeStudio::savedDraftInvalid());
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->studio('/admin/plugins', 'AdminPlugins')
+            ->assertJsonPath('props.themeStudioDraft', null)->assertJsonPath('props.themeStudioDraftInvalid', true);
+        $this->assertNotNull(app(SiteSettings::class)->get('theme_studio_draft'));
+
+        app(SiteSettings::class)->set(['theme_studio_draft' => null]);
+        $this->assertFalse(ThemeStudio::savedDraftInvalid());
+    }
+
     public function test_bundled_v3_theme_can_be_copied_to_a_draft_without_activation(): void
     {
         $manifest = Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'));

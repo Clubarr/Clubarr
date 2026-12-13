@@ -5,7 +5,7 @@ import ThemePreview from './ThemePreview.vue';
 import { t } from '../../support/i18n.js';
 import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, studioEffects, setStudioEffect, importStudioManifest } from '../../../theme/studio.js';
 
-const props = defineProps({ savedDraft: String, saveUrl: String, exportUrl: String, sources: { type: Array, default: () => [] }, exportErrors: { type: Object, default: () => ({}) }, settings: { type: Object, default: () => ({}) } });
+const props = defineProps({ savedDraft: String, savedDraftInvalid: Boolean, saveUrl: String, exportUrl: String, sources: { type: Array, default: () => [] }, exportErrors: { type: Object, default: () => ({}) }, settings: { type: Object, default: () => ({}) } });
 function loadSaved() {
     try { return props.savedDraft ? importStudioDraft(props.savedDraft) : createStudioDraft(); }
     catch { return createStudioDraft(); }
@@ -178,6 +178,7 @@ function importDraft() {
             </form>
         </details>
         <p v-if="exportErrors.export || exportErrors.slug || exportErrors.name || exportErrors.version" class="cx-error" role="alert">{{ exportErrors.export || exportErrors.slug || exportErrors.name || exportErrors.version }}</p>
+        <p v-if="savedDraftInvalid" class="cx-error" role="alert">{{ t('Your saved theme draft is no longer valid and was not loaded. The editor shows a new draft; saving replaces the old one.') }}</p>
         <p v-if="form.errors.draft" class="cx-error" role="alert">{{ form.errors.draft }}</p>
         <p v-if="message" :class="error ? 'cx-error' : 'cx-hint'" role="status">{{ message }}</p>
     </div>
