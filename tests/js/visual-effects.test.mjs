@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { effectBudget, visualPreset, previewOptions, effectsAllowed, effectViewport, showEffectsToggle } from '../../resources/theme/visual-effects.js';
+import { effectBudget, visualPreset, previewOptions, effectsAllowed, effectViewport, showEffectsToggle, createEffectsRefresh } from '../../resources/theme/visual-effects.js';
 
 test('extreme has more particles than subtle and remains bounded', () => {
     assert.ok(effectBudget('extreme', 100, false) > effectBudget('subtle', 100, false));
@@ -46,4 +46,29 @@ test('the corner toggle stays available when personal effects are disabled', () 
     assert.equal(showEffectsToggle([{ preset: 'christmas' }]), true);
     assert.equal(showEffectsToggle([]), false);
     assert.equal(showEffectsToggle([], { key: 'valid-invite' }), true);
+});
+
+test('live refresh ignores outdated and malformed snapshots and never overlaps requests', async () => {
+    const pending = [];
+    const applied = [];
+    const refresh = createEffectsRefresh({ request: signal => new Promise(resolve => pending.push({ resolve, signal })), apply: effects => applied.push(effects) });
+    const first = refresh.run();
+    await refresh.run();
+    assert.equal(pending.length, 1);
+    refresh.cancel();
+    const second = refresh.run();
+    pending[0].resolve({ effects: [{ preset: 'christmas' }] });
+    await first;
+    assert.deepEqual(applied, []);
+    pending[1].resolve({ effects: [{ preset: 'halloween' }] });
+    await second;
+    assert.deepEqual(applied, [[{ preset: 'halloween' }]]);
+    const third = refresh.run();
+    pending[2].resolve({ effects: 'invalid' });
+    await third;
+    assert.equal(applied.length, 1);
+    const fourth = refresh.run();
+    pending[3].resolve({ effects: [] });
+    await fourth;
+    assert.deepEqual(applied.at(-1), []);
 });
