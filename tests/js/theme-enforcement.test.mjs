@@ -152,3 +152,17 @@ test('additional migrated pages have no local visual exceptions', () => {
         assert.match(css, /var\(--v3-/);
     }
 });
+
+test('alert, mail and editor pages retire their local visual findings', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ['AdminAlertCenter', 'AdminMailSettings', 'AdminNewsletter', 'AdminSitePage', 'AdminMaintenance']) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+    }
+    const css = readFileSync(new URL('../../resources/theme/pages/AdminAlertCenter.css', import.meta.url), 'utf8');
+    assert.match(css, /min-height:\s*max\(44px, var\(--cx-button-height, 44px\)\)/);
+    assert.ok(inspect('resources/js/pages/AdminNewsletter.vue', '<template><textarea :rows="newsletterRows" /></template>').length);
+    assert.ok(inspect('resources/js/pages/Example.vue', '<script setup>import { newsletterRows } from "../../theme/geometry.js";</script><template><textarea :rows="newsletterRows" /></template>').length);
+});
