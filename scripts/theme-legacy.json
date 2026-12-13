@@ -1,32 +1,4 @@
 {
-  "resources/js/pages/AdminFrontPage.vue": {
-    "count": 7,
-    "digest": "8154c5e7109da9cde13049b5c1d1bc8a721fd578d23d535a2dfbf3121b5fcac9"
-  },
-  "resources/js/pages/AdminOnboarding.vue": {
-    "count": 13,
-    "digest": "0b7e7a667037deca134b881d473283400c1e838f13a491ba95392d3058a38341"
-  },
-  "resources/js/pages/AdminPlugins.vue": {
-    "count": 24,
-    "digest": "dc9982dd33d50990c4baaf8626dc6f60e7bf008d287cb4c926cc83480a45f9c0"
-  },
-  "resources/js/pages/AdminWorkflowBuilder.vue": {
-    "count": 21,
-    "digest": "df6275406b707b8f5d0983f821e71ec9be01a58393269272e029a858c2a2de0e"
-  },
-  "resources/js/pages/Join.vue": {
-    "count": 11,
-    "digest": "293bc04b700eeebc4c42147533c2c5679df743633fa45765369fcab3d71656d7"
-  },
-  "resources/js/pages/MemberHelp.vue": {
-    "count": 8,
-    "digest": "c97a9857eb9ffb94bd00ec306c9377f0274442006e24aa7a14f8e66fb8815b4e"
-  },
-  "resources/js/pages/MemberStart.vue": {
-    "count": 12,
-    "digest": "f05bb3e4d20618ab7cd66fc1357ea1f5dc042b722a28d95497915e33ea0c3db4"
-  },
   "resources/views/inertia.blade.php": {
     "count": 14,
     "digest": "2334b4f53089ffb3a7ea78fc3a68b439e771f521fe136d00bd7b4a53446366ae"
