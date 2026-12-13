@@ -4,6 +4,8 @@ import { Film, Moon, Sun, Play, RotateCcw, Palette, CheckCircle2 } from '../../.
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { t } from '../../support/i18n.js';
+import Donut from '../analytics/Donut.vue';
+import SeriesChart from '../analytics/SeriesChart.vue';
 import { previewStyle } from '../../../theme/preview.js';
 import { previewOptions, applyPayload } from '../../support/themePreview.js';
 
@@ -22,6 +24,16 @@ const applying = ref(false);
 const error = ref('');
 const expanded = ref(!props.compact);
 const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles));
+const chartRevision = computed(() => JSON.stringify(styles.value));
+const chartLabels = ['1', '2', '3', '4', '5'];
+const chartSeries = computed(() => [
+    { name: t('Requests'), data: [4, 8, 6, 12, 9], type: 'bar' },
+    { name: t('Activity'), data: [3, 5, 4, 8, 7], area: true, marks: { 3: 'ok' } },
+]);
+const chartItems = computed(() => [
+    { name: t('Active'), value: 8, tone: 'accent' },
+    { name: t('Pending'), value: 3, tone: 'info' },
+]);
 const supported = computed(() => [2, 3].includes(props.theme.engine) && scope.value !== 'admin');
 const active = computed(() => props.enabled && props.settings.active?.[scope.value] === props.id);
 const canApply = computed(() => !props.previewOnly && props.enabled && props.compatible && !props.settings.safeMode && !!props.applyUrl);
@@ -73,6 +85,23 @@ function apply() {
                     <div class="tp-card"><CheckCircle2 data-icon-role="navigation" aria-hidden="true" /><b>{{ t('Theme preview') }}</b><small>{{ t('Sample content') }}</small></div>
                     <div class="tp-posters" aria-hidden="true"><div v-for="i in 3" :key="i" class="tp-poster"><Film data-icon-role="heading" /></div></div>
                 </div>
+                <template v-if="previewOnly">
+                    <div class="tp-sample-form">
+                        <label>{{ t('Name') }}<input type="text" :placeholder="t('Sample content')" disabled /></label>
+                        <label>{{ t('Status') }}<select disabled><option>{{ t('Active') }}</option></select></label>
+                    </div>
+                    <div class="tp-sample-status">
+                        <span><CheckCircle2 data-icon-role="feedback" aria-hidden="true" /> {{ t('Active') }}</span>
+                        <span><Film data-icon-role="metadata" aria-hidden="true" /> {{ t('Pending') }}</span>
+                    </div>
+                    <div class="tp-sample-layout">
+                        <div class="tp-card" v-for="i in 3" :key="i"><b>{{ t('Overview') }} {{ i }}</b><small>{{ t('Sample content') }}</small></div>
+                    </div>
+                    <div :key="chartRevision" class="tp-sample-charts">
+                        <div class="tp-card"><b>{{ t('Activity') }}</b><SeriesChart :labels="chartLabels" :series="chartSeries" :label="t('Activity')" prefix="tp" /></div>
+                        <div class="tp-card"><b>{{ t('Status') }}</b><Donut :items="chartItems" :label="t('Status')" prefix="tp" /></div>
+                    </div>
+                </template>
             </div>
         </div>
         <p class="cx-hint">{{ previewOnly ? t('Draft preview. No settings are saved.') : t('Illustrative preview, not a live page. No settings change until you apply.') }}</p>
