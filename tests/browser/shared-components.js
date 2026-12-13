@@ -34,6 +34,10 @@ async function mount(scope, mode, name) {
     root.dataset.mxTheme = root.dataset.cxTheme = mode;
     root.removeAttribute('style');
     for (const [key, value] of Object.entries(preset ?? {})) root.style.setProperty('--v3-' + key, value);
+    if (name === 'custom') {
+        root.style.setProperty('--v3-success-glyph-circle', 'none');
+        root.style.setProperty('--v3-success-glyph-plain', 'inline-block');
+    }
     const open = ref(false);
     const selected = ref('first');
     const app = createApp({
@@ -67,6 +71,10 @@ async function mount(scope, mode, name) {
     await nextTick();
     const status = get(admin ? '.cx-status' : '.mx-status');
     check(status.textContent.includes('Ready') && status.querySelector('svg[aria-hidden=true]'), 'status label and decorative icon');
+    const circle = status.querySelector('[data-glyph-variant="circle"]');
+    const plain = status.querySelector('[data-glyph-variant="plain"]');
+    check(circle && plain && circle.getAttribute('aria-hidden') === 'true' && plain.getAttribute('aria-hidden') === 'true', 'both glyph alternatives are decorative');
+    check((getComputedStyle(circle).display === 'none') === (name === 'custom') && (getComputedStyle(plain).display === 'none') === (name !== 'custom'), 'exactly one semantic glyph displayed');
     if (admin) {
         check(style('.cx-axis-value').textAnchor === 'end' && style('.cx-axis-category').textAnchor === 'middle', 'axis alignment');
         check(get('#notes').rows === 4 && get('#notes').labels[0].textContent === 'Notes', 'textarea geometry and label');
@@ -115,11 +123,12 @@ async function studio() {
     const set = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); };
     check(![...document.querySelectorAll('.studio-draft button')].some(button => button.textContent.trim() === 'Apply theme'), 'must not activate');
     check(Math.abs(parseFloat(style('.tp-body').gap) - 11.2) < 0.1, 'inheritance isolation');
-    set(JSON.stringify({ engine: 3, base: 'classic', tokens: { light: { 'component-gap': '1rem', 'component-corner-radius': '16px' }, dark: {} } }));
+    set(JSON.stringify({ engine: 3, base: 'classic', tokens: { light: { 'component-gap': '1rem', 'component-corner-radius': '16px', 'component-status-success-glyph': 'plain' }, dark: {} } }));
     await nextTick();
     click('Import draft');
     await nextTick();
     check(style('.tp-body').gap === '16px' && style('.tp-stage').borderTopLeftRadius === '16px', 'live preview of imported draft');
+    check(style('.tp-sample-status [data-theme-glyph="success"][data-glyph-variant="circle"]').display === 'none' && style('.tp-sample-status [data-theme-glyph="success"][data-glyph-variant="plain"]').display !== 'none', 'live glyph preview');
     click('Export draft');
     await nextTick();
     check(JSON.parse(input.value).tokens.light['component-gap'] === '1rem', 'export');
