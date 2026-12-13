@@ -7,14 +7,6 @@
     "count": 4,
     "digest": "6d057145d77eaeff25416f8abbbe08c8050529bfc64dc8a877c7bffccd668d62"
   },
-  "resources/js/pages/AdminAnalytics.vue": {
-    "count": 3,
-    "digest": "acae35e4f7e01843f2ddaffa394cb5d1bbe660de1a4f2a8b6a7965aec7231c05"
-  },
-  "resources/js/pages/AdminAnnouncements.vue": {
-    "count": 2,
-    "digest": "fc4a21bb2a20d6ea9fc2a24b9fc45c5b1ebebec0966249338201f74040a80b26"
-  },
   "resources/js/pages/AdminAudit.vue": {
     "count": 7,
     "digest": "1f00c12609cc1a886d7b1a780f0b2e1e6f4d5cfb10db1e480bce098d89bf8f14"
@@ -23,25 +15,9 @@
     "count": 9,
     "digest": "fef0a92f4d1a52fbd1a98a927ffade79fa3386e88dcca063190a7090dc4e9a8b"
   },
-  "resources/js/pages/AdminAutomationAnalytics.vue": {
-    "count": 2,
-    "digest": "9d269f3c5b311236ef3ac7a199eadaf116dd204b9be5d38682409f01563ad6ee"
-  },
   "resources/js/pages/AdminBackups.vue": {
     "count": 22,
     "digest": "a0f7b067451a49bd0296e3b562cb47ff329e594382d6a142b449d5fd116d3bf7"
-  },
-  "resources/js/pages/AdminChecks.vue": {
-    "count": 4,
-    "digest": "97a21be44256e493250a94beee017522fefa24e2610b1d172c3a13038cf1c6cd"
-  },
-  "resources/js/pages/AdminCommunity.vue": {
-    "count": 2,
-    "digest": "5a8e42a23dc286ff7472e6db59d1857108038eb90fbea2c270d8e66d644ef935"
-  },
-  "resources/js/pages/AdminDecisions.vue": {
-    "count": 2,
-    "digest": "b41ce81dee89acef16e5c5c73ad8ae7179215a0e304f90218c84c8c3eceef328"
   },
   "resources/js/pages/AdminFrontPage.vue": {
     "count": 7,
