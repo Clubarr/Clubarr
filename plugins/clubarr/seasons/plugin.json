@@ -8,7 +8,9 @@
   "license": "AGPL-3.0-or-later",
   "clubarr": ">=1.1.0",
   "sdk": "2",
-  "permissions": [],
+  "permissions": [
+    "visual.effects"
+  ],
   "autoload": {
     "Clubarr\\Seasons\\": "src/"
   },
