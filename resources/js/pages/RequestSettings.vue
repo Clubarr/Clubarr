@@ -3,6 +3,7 @@ import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import NavBadge from '../components/NavBadge.vue';
+import RequestNav from '../components/admin/RequestNav.vue';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, servers: Array, expiryDays: Number, selectedServer: Number, policyUrl: String, queueUrl: String,
@@ -70,6 +71,7 @@ function saveConnection() {
             <h1>Request settings</h1>
             <Link :href="queueUrl" class="button secondary">Request queue <NavBadge :count="page.props.navigationBadges?.['request-settings']" /></Link>
         </header>
+        <RequestNav :urls="urls" :current="current" />
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
             <h2>Shared request source</h2>
