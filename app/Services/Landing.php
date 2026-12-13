@@ -89,9 +89,9 @@ class Landing
         return [
             'site' => (string) app(SiteSettings::class)->get('site_name'),
             'logo' => Branding::logoUrl(),
-            'color' => Theme::accentHex(),
-            'theme' => Theme::current(),
-            'font' => Theme::font(),
+            'color' => Theme::accentHex('public'),
+            'theme' => Theme::current('public'),
+            'font' => Theme::font('public'),
             'icon' => Theme::iconUrl(),
             'css' => Theme::customCss(),
             'menu' => SitePage::menu(),
