@@ -81,9 +81,9 @@ final class Theme
      *
      * @return array{bg: string, card: string, line: string, text: string, muted: string, radius: string, flat: bool}
      */
-    public static function pageColors(): array
+    public static function pageColors(?string $scope = null): array
     {
-        return match (self::current()) {
+        return match (self::current($scope)) {
             'foyer' => ['bg' => '#1a1c22', 'card' => '#23262e', 'line' => '#343844', 'text' => '#ece6da', 'muted' => '#a39e94', 'radius' => '4px', 'flat' => true],
             'midnight' => ['bg' => '#0f172a', 'card' => '#1e293b', 'line' => 'rgba(255,255,255,.08)', 'text' => '#e4e4e7', 'muted' => '#a1a1aa', 'radius' => '10px', 'flat' => false],
             default => ['bg' => '#07070a', 'card' => 'rgba(255,255,255,.04)', 'line' => 'rgba(255,255,255,.08)', 'text' => '#e4e4e7', 'muted' => '#a1a1aa', 'radius' => '999px', 'flat' => false],
@@ -93,14 +93,14 @@ final class Theme
     /** Fonts the admin can choose (all on fonts.bunny.net, which the pages may load). */
     public const FONTS = ['Instrument Sans', 'Bricolage Grotesque', 'Inter', 'Outfit', 'Plus Jakarta Sans', 'DM Sans', 'Manrope', 'Poppins', 'Montserrat', 'Nunito', 'Lato', 'Raleway', 'Space Grotesk', 'Merriweather', 'Playfair Display'];
 
-    public static function font(): string
+    public static function font(?string $scope = null): string
     {
         $own = (string) app(SiteSettings::class)->get('font');
         if (in_array($own, self::FONTS, true)) {
             return $own;
         }
 
-        return match (self::current()) {
+        return match (self::current($scope)) {
             'foyer' => 'Instrument Sans',
             'streaming' => 'Outfit',
             'midnight' => 'Plus Jakarta Sans',
@@ -112,9 +112,9 @@ final class Theme
      * Foyer's face for headings and big numbers, when the admin has not chosen a font of their own
      * (then that one is used everywhere); null for the other themes.
      */
-    public static function displayFont(): ?string
+    public static function displayFont(?string $scope = null): ?string
     {
-        return self::current() === 'foyer' && ! in_array((string) app(SiteSettings::class)->get('font'), self::FONTS, true)
+        return self::current($scope) === 'foyer' && ! in_array((string) app(SiteSettings::class)->get('font'), self::FONTS, true)
             ? 'Bricolage Grotesque' : null;
     }
 
@@ -122,13 +122,14 @@ final class Theme
      * The tokens that depend on settings, for the head of every page: the accent as typed,
      * the text on it, and the display face (with its stylesheet).
      */
-    public static function tokens(): HtmlString
+    public static function tokens(?string $scope = null): HtmlString
     {
-        $display = self::displayFont();
-        $css = ':root{--cb-accent-hex:'.self::accentHex().';--cb-on-accent:'.self::onAccentHex().($display ? ";--cb-font-display:'".$display."'" : '').'}';
+        $display = self::displayFont($scope);
+        $accent = self::accentHex($scope);
+        $css = ':root{--cb-accent-hex:'.$accent.';--cb-on-accent:'.self::onAccentHex($accent).($display ? ";--cb-font-display:'".$display."'" : '').'}';
 
         // Foyer's one moment of motion: decided here, before the page is drawn (no flicker), and played once (public/js/clubarr-motion.js).
-        $motion = self::current() === 'foyer' && app(SiteSettings::class)->get('animations') !== '0'
+        $motion = self::current($scope) === 'foyer' && app(SiteSettings::class)->get('animations') !== '0'
             ? '<script nonce="'.e((string) Vite::cspNonce()).'">try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches){var s=sessionStorage,c=document.documentElement.classList;'
                 .'if(!s.getItem("cb-pass"))c.add("cb-enter-pass");if(!s.getItem("cb-ticket:"+location.pathname))c.add("cb-enter-ticket")}}catch(e){}</script>'
                 .'<script nonce="'.e((string) Vite::cspNonce()).'" src="'.e(asset('js/clubarr-motion.js')).'?v='.e((string) config('clubarr.version')).'" defer></script>'
@@ -145,10 +146,16 @@ final class Theme
         return asset('css/clubarr.css').'?v='.config('clubarr.version');
     }
 
-    /** The theme's stylesheet, or null (Classic has none). */
-    public static function stylesheet(): ?string
+    /** Canonical light and dark member/public defaults, before plugin overrides. */
+    public static function memberTokensStylesheet(): string
     {
-        return self::current() === 'classic' ? null : asset('css/themes/'.self::current().'.css').'?v='.config('clubarr.version');
+        return asset('css/member-tokens.css').'?v='.config('clubarr.version');
+    }
+
+    /** The theme's stylesheet, or null (Classic has none). */
+    public static function stylesheet(?string $scope = null): ?string
+    {
+        return self::current($scope) === 'classic' ? null : asset('css/themes/'.self::current($scope).'.css').'?v='.config('clubarr.version');
     }
 
     /**
