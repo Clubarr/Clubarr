@@ -115,3 +115,17 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
         '--tp-drift-duration': ({ subtle: '3800ms', balanced: '4600ms', immersive: '4800ms' })[validIntensity(options.intensity)],
     };
 }
+
+// The preview is nested inside the active admin theme; absent draft values must
+// not inherit that theme's custom properties. CSS fallbacks provide defaults.
+const isolatedKeys = new Set([
+    ...Object.values(componentTokens).map(definition => definition.key),
+    ...Object.values(componentPresets).flatMap(preset => Object.keys(preset)),
+    ...['success', 'warning', 'error'].flatMap(role => [role + '-glyph-circle', role + '-glyph-plain']),
+]);
+export function isolatedPreviewStyle(...args) {
+    return {
+        ...Object.fromEntries([...isolatedKeys].map(key => ['--v3-' + key, 'initial'])),
+        ...previewStyle(...args),
+    };
+}
