@@ -37,7 +37,7 @@ final class Manifest
     public const THEME_TOKENS = [
         'accent' => 'color', 'accent-text' => 'color', 'background' => 'color', 'surface' => 'color', 'raised' => 'color',
         'text' => 'color', 'muted' => 'color', 'line' => 'color', 'radius' => 'radius', 'font' => 'font',
-        'button-radius' => 'component-radius', 'button-height' => 'button-height', 'button-padding' => 'button-padding',
+        'button-style' => 'button-style', 'button-radius' => 'component-radius', 'button-height' => 'button-height', 'button-padding' => 'button-padding',
         'button-font-size' => 'button-font-size', 'button-weight' => 'button-weight', 'control-radius' => 'radius',
         'card-padding' => 'card-padding', 'navigation-radius' => 'component-radius', 'button-icon-size' => 'button-icon-size',
     ];
@@ -251,6 +251,7 @@ final class Manifest
         return is_string($value) && match (self::THEME_TOKENS[$name] ?? null) {
             'color' => preg_match('/^#[0-9a-fA-F]{6}$/D', $value) === 1,
             'radius' => preg_match('/^\d{1,2}px$/D', $value) === 1,
+            'button-style' => in_array($value, ['mixed', 'filled', 'outlined'], true),
             'component-radius' => preg_match('/^(?:\d{1,2}|999)px$/D', $value) === 1,
             'button-height' => self::pixelRange($value, 44, 64),
             'button-padding' => self::pixelRange($value, 8, 32),
