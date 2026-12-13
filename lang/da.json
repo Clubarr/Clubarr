@@ -3357,5 +3357,10 @@
     "Public pages": "Offentlige sider",
     "Admin portal": "Administrationsportal",
     "Animated decorations": "Animerede dekorationer",
-    "Dynamic wind": "Dynamisk vind"
+    "Dynamic wind": "Dynamisk vind",
+    "Selecting a season switches to Manual. Save to apply it to the portal.": "Når du vælger en sæson, skiftes der til Manuel. Gem for at anvende den i portalen.",
+    "Could not save your effects preference. Try again.": "Kunne ikke gemme din effektindstilling. Prøv igen.",
+    "Turn on visual effects": "Slå visuelle effekter til",
+    "Effects on": "Effekter til",
+    "Effects off": "Effekter fra"
 }

@@ -1,4 +1,5 @@
 <script setup>
+import VisualEffectsToggle from '../VisualEffectsToggle.vue';
 import { themedIcon } from '../../../theme/roles.js';
 import { Clapperboard, LogOut, Moon, Settings, Sun } from '../../../theme/icons.js';
 import { tabCount } from '../../../theme/measurements.js';
@@ -137,6 +138,7 @@ onUnmounted(() => {
             </nav>
             <slot />
         </main>
+        <VisualEffectsToggle member />
         <footer class="mx-foot">Clubarr {{ site?.version }}</footer>
         <nav class="mx-tabbar" :aria-label="t('Main navigation')" :style="tabCount(tabs.length)">
             <Link v-for="item in tabs" :key="item.key" :href="item.url" class="mx-tab" :aria-current="item.key === active ? 'page' : undefined">

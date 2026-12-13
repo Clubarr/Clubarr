@@ -23,6 +23,10 @@ const props = defineProps({
 });
 const page = usePage();
 const effects = useForm({ visual_effects: page.props.themePreferences?.visualEffects !== false });
+watch(() => page.props.themePreferences?.visualEffects, value => {
+    effects.visual_effects = value !== false;
+    effects.defaults({ visual_effects: effects.visual_effects });
+});
 
 const TABS = ['overview', 'profile', 'security', 'settings', 'membership'];
 const tabs = computed(() => [

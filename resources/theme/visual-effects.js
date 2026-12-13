@@ -35,6 +35,16 @@ export function previewOptions(config = {}) {
     };
 }
 
+// Keep full-resolution effects in the available content area, not on navigation.
+export function effectViewport(height, headers = [], footers = []) {
+    const top = Math.min(height, Math.max(0, ...headers.filter(r => r.bottom > 0 && r.top < height).map(r => r.bottom)));
+    const bottom = Math.max(top, Math.min(height, ...footers.filter(r => r.bottom > r.top && r.bottom > 0 && r.top < height).map(r => Math.max(0, r.top))));
+    return { top, bottom };
+}
+export function showEffectsToggle(effects, celebration = null) {
+    return (Array.isArray(effects) && effects.length > 0) || Boolean(celebration?.key);
+}
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const choose = a => a[Math.floor(Math.random() * a.length)];
 
@@ -50,6 +60,13 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
     host.append(canvas);
     let w = 0, h = 0, frame = 0, last = 0, elapsed = 0, nextBurst = 0, stopped = false;
     let particles = [];
+    let contentTop = 0;
+    let contentBottom = 0;
+    function measureContent() {
+        if (host !== document.body) return { top: 0, bottom: h };
+        const rects = selector => [...document.querySelectorAll(selector)].map(el => el.getBoundingClientRect());
+        return effectViewport(h, rects('.mx-bar, header.portal-header, .cx-topbar'), rects('.mx-tabbar'));
+    }
     let quality = 1, slowFrames = 0;
     const resize = () => {
         const bounds = host === document.body ? { width: window.innerWidth, height: window.innerHeight } : host.getBoundingClientRect();
@@ -88,10 +105,10 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         ctx.globalAlpha = 1;
         if (config.decorations && config.preset === 'christmas' && config.intensity !== 'subtle') {
             ctx.lineWidth = 1; ctx.strokeStyle = '#778b79'; ctx.beginPath();
-            ctx.moveTo(0, 7); ctx.quadraticCurveTo(w / 2, 42, w, 7); ctx.stroke();
+            ctx.moveTo(0, contentTop + 7); ctx.quadraticCurveTo(w / 2, contentTop + 42, w, contentTop + 7); ctx.stroke();
             const count = Math.max(8, Math.floor(w / 32));
             for (let i = 0; i < count; i++) {
-                const f = i / (count - 1), x = f * w, y = 7 + 70 * f * (1 - f);
+                const f = i / (count - 1), x = f * w, y = contentTop + 7 + 70 * f * (1 - f);
                 const color = ['#ffcc64', '#ff526e', '#70efbb', '#7edcff'][i % 4];
                 ctx.globalAlpha = .65 + Math.sin(elapsed * 1.2 + i * 1.7) * .18;
                 ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.fillStyle = color;
@@ -153,6 +170,12 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         if (slowFrames > 25) { quality = Math.max(.45, quality * .8); slowFrames = 0; }
         const dt = Math.min(.04, raw); elapsed += dt;
         ctx.clearRect(0,0,w,h);
+        const bounds = measureContent();
+        contentTop = bounds.top; contentBottom = bounds.bottom;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, contentTop, w, contentBottom - contentTop);
+        ctx.clip();
         for (const config of configs) ambient(config);
         const budget = Math.floor(Math.max(...configs.map(c => effectBudget(c.intensity,c.density,w < 650))) * quality);
         particles = particles.filter(p => p.life > 0 && p.y < h + 40 && p.x > -80 && p.x < w + 80);
@@ -162,12 +185,12 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
             const count = Math.max(1, Math.floor(budget * .30 / activeBursts.length));
             const reserve = count * activeBursts.length;
             particles = particles.slice(0, Math.max(0, budget - reserve));
-            for (const c of activeBursts) burst(c, w * rand(.15,.85), h * rand(.12,.45), count);
+            for (const c of activeBursts) burst(c, w * rand(.15,.85), contentTop + (contentBottom - contentTop) * rand(.12,.45), count);
             nextBurst = elapsed + (celebration ? .95 : 3.2);
         }
         for (let i = particles.length; i < budget; i++) {
             const c = configs[i % configs.length];
-            particles.push(make(c, false, rand(0,w), elapsed < .1 ? rand(0,h) : rand(-60,-8)));
+            particles.push(make(c, false, rand(0,w), elapsed < .1 ? rand(contentTop,contentBottom) : contentTop + rand(-60,-8)));
         }
         for (const p of particles) {
             const wind = p.config.wind ? Math.sin(elapsed * .85 + p.z * 4) * 22 : 0;
@@ -176,6 +199,7 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
             if (p.kind === 'firework') { p.vy += 70 * dt; p.vx *= .994; }
             draw(p);
         }
+        ctx.restore();
         frame = requestAnimationFrame(tick);
     }
     function sync() {

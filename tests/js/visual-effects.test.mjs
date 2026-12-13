@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { effectBudget, visualPreset, previewOptions, effectsAllowed } from '../../resources/theme/visual-effects.js';
+import { effectBudget, visualPreset, previewOptions, effectsAllowed, effectViewport, showEffectsToggle } from '../../resources/theme/visual-effects.js';
 
 test('extreme has more particles than subtle and remains bounded', () => {
     assert.ok(effectBudget('extreme', 100, false) > effectBudget('subtle', 100, false));
@@ -34,4 +34,16 @@ test('explicit account preferences take precedence over a guest preference', () 
         if (original) Object.defineProperty(globalThis, 'localStorage', original);
         else delete globalThis.localStorage;
     }
+});
+
+test('portal effects avoid visible top and bottom navigation', () => {
+    assert.deepEqual(effectViewport(800, [{ top: 0, bottom: 64 }], [{ top: 728, bottom: 800 }]), { top: 64, bottom: 728 });
+    assert.deepEqual(effectViewport(800, [{ top: -64, bottom: 0 }], [{ top: 0, bottom: 0 }]), { top: 0, bottom: 800 });
+    assert.deepEqual(effectViewport(50, [{ top: 0, bottom: 60 }], [{ top: 20, bottom: 50 }]), { top: 50, bottom: 50 });
+});
+
+test('the corner toggle stays available when personal effects are disabled', () => {
+    assert.equal(showEffectsToggle([{ preset: 'christmas' }]), true);
+    assert.equal(showEffectsToggle([]), false);
+    assert.equal(showEffectsToggle([], { key: 'valid-invite' }), true);
 });

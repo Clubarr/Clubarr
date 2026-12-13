@@ -16,3 +16,8 @@ export function seasonSettings(fields) {
     }
     return values;
 }
+
+const seasonKeys = ['christmas', 'new-year', 'halloween', 'spring', 'easter', 'summer', 'autumn', 'valentine'];
+export function selectSeason(values, preset) {
+    return seasonKeys.includes(preset) ? { ...values, preset, mode: 'manual' } : values;
+}
