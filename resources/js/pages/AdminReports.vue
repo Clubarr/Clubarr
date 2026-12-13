@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, router } from '@inertiajs/vue3';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Download, FileJson, FileSpreadsheet, Mail } from 'lucide-vue-next';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Download, FileJson, FileSpreadsheet, Mail } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -44,8 +44,8 @@ const percent = (c, p) => changePct(c, p);
     <AppShell :title="t('Reports')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Insights')" :title="t('Reports')" :description="t('A summary of the period, compared with the one before it.')">
-                <a class="cx-btn ca-tall" :href="sectionUrl(urls.csv, chosen)" download><FileSpreadsheet :size="15" aria-hidden="true" /> {{ t('Download CSV') }}</a>
-                <a class="cx-btn ca-tall" :href="sectionUrl(urls.json, chosen)" download><FileJson :size="15" aria-hidden="true" /> {{ t('Download JSON') }}</a>
+                <a class="cx-btn ca-tall" :href="sectionUrl(urls.csv, chosen)" download><FileSpreadsheet data-icon-role="inline" aria-hidden="true" /> {{ t('Download CSV') }}</a>
+                <a class="cx-btn ca-tall" :href="sectionUrl(urls.json, chosen)" download><FileJson data-icon-role="inline" aria-hidden="true" /> {{ t('Download JSON') }}</a>
             </PageHeader>
             <AnalyticsNav :urls="urls" :current="current" />
             <Notice />
@@ -53,10 +53,10 @@ const percent = (c, p) => changePct(c, p);
 
             <Panel :title="t('Scheduled report')" :icon="Mail">
                 <p v-if="!mailEnabled" class="cx-notice is-warn" role="note">{{ t('Mail is not set up, so no report can be sent until it is.') }}</p>
-                <div class="cx-form-grid" style="align-items: end">
-                    <label class="cx-check" style="min-height: 2.75rem"><input type="checkbox" :checked="subscribed" @change="subscribe($event.target.checked)"> {{ t('Mail me the scheduled report') }}</label>
+                <div class="cx-form-grid report-schedule-grid">
+                    <label class="cx-check report-schedule-control"><input type="checkbox" :checked="subscribed" @change="subscribe($event.target.checked)"> {{ t('Mail me the scheduled report') }}</label>
                     <label v-if="urls.schedule" class="cx-field">{{ t('How often') }}
-                        <select :value="schedule || 'off'" style="min-height: 2.75rem" @change="setSchedule"><option v-for="(label, key) in SCHEDULES" :key="key" :value="key">{{ t(label) }}</option></select>
+                        <select :value="schedule || 'off'" class="report-schedule-control" @change="setSchedule"><option v-for="(label, key) in SCHEDULES" :key="key" :value="key">{{ t(label) }}</option></select>
                     </label>
                 </div>
                 <p class="cx-hint">{{ t('The schedule is the same for everyone. Each admin chooses whether to get it.') }}</p>
@@ -88,7 +88,7 @@ const percent = (c, p) => changePct(c, p);
                                 <span>{{ r.compare ? show(r.previous) : '' }}</span>
                                 <span v-if="r.compare">
                                     <template v-if="percent(r.current, r.previous) === null">—</template>
-                                    <template v-else><ArrowUpRight v-if="percent(r.current, r.previous) > 0" :size="13" aria-hidden="true" /><ArrowDownRight v-else-if="percent(r.current, r.previous) < 0" :size="13" aria-hidden="true" /><ArrowRight v-else :size="13" aria-hidden="true" /> {{ percent(r.current, r.previous) > 0 ? '+' : '' }}{{ percent(r.current, r.previous) }}%</template>
+                                    <template v-else><ArrowUpRight v-if="percent(r.current, r.previous) > 0" data-icon-role="metadata" aria-hidden="true" /><ArrowDownRight v-else-if="percent(r.current, r.previous) < 0" data-icon-role="metadata" aria-hidden="true" /><ArrowRight v-else data-icon-role="metadata" aria-hidden="true" /> {{ percent(r.current, r.previous) > 0 ? '+' : '' }}{{ percent(r.current, r.previous) }}%</template>
                                 </span><span v-else />
                             </div>
                             <EmptyState v-if="!rows(s).length" :title="s.key === 'alerts' ? t('No alerts opened in this period') : t('Nothing to show')" />
@@ -103,3 +103,5 @@ const percent = (c, p) => changePct(c, p);
         </div>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminReports.css"></style>
