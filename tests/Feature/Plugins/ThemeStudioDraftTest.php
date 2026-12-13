@@ -59,6 +59,7 @@ class ThemeStudioDraftTest extends TestCase
         ])->assertForbidden();
         $this->assertNull(app(SiteSettings::class)->get('theme_studio_draft'));
     }
+
     public function test_palette_and_button_geometry_use_the_existing_manifest_validation(): void
     {
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
