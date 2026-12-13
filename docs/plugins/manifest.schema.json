@@ -454,6 +454,16 @@
                           "required": [
                             "component-stat-device-size"
                           ]
+                        },
+                        {
+                          "required": [
+                            "layout-workflow-palette-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-workflow-config-width"
+                          ]
                         }
                       ]
                     }
@@ -639,6 +649,16 @@
                         {
                           "required": [
                             "component-stat-device-size"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-workflow-palette-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-workflow-config-width"
                           ]
                         }
                       ]
@@ -1329,6 +1349,21 @@
             "1.5rem",
             "1.75rem",
             "2rem"
+          ]
+        },
+        "layout-workflow-palette-width": {
+          "enum": [
+            "14rem",
+            "17.5rem",
+            "20rem",
+            "22rem"
+          ]
+        },
+        "layout-workflow-config-width": {
+          "enum": [
+            "16rem",
+            "20rem",
+            "24rem"
           ]
         }
       }
