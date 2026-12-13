@@ -4,12 +4,22 @@ import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import NavBadge from '../components/NavBadge.vue';
 import RequestNav from '../components/admin/RequestNav.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import Panel from '../components/admin/Panel.vue';
+import Notice from '../components/admin/Notice.vue';
+import SectionLinks from '../components/admin/SectionLinks.vue';
+import { t } from '../support/i18n.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, servers: Array, expiryDays: Number, selectedServer: Number, policyUrl: String, queueUrl: String,
     sources: Object, sourcesUrl: String,
 });
 const page = usePage();
+const sections = computed(() => [
+    { id: 'request-source', label: t('Shared request source') },
+    { id: 'request-quota', label: t('Automatic quota return') },
+    { id: 'request-connection', label: t('Configure an Arr connection') },
+]);
 const serverId = ref(props.servers.find(server => server.id === props.selectedServer)?.id ?? props.servers[0]?.id ?? null);
 const provider = ref('movie');
 const selected = computed(() => props.servers.find(server => server.id === serverId.value));
@@ -67,14 +77,13 @@ function saveConnection() {
 
 <template>
     <AppShell title="Request settings" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <h1>Request settings</h1>
-            <Link :href="queueUrl" class="button secondary">Request queue <NavBadge :count="page.props.navigationBadges?.['request-settings']" /></Link>
-        </header>
+        <PageHeader :eyebrow="t('Requests')" :title="t('Request settings')">
+            <Link :href="queueUrl" class="cx-btn">{{ t('Request queue') }} <NavBadge :count="page.props.navigationBadges?.['request-settings']" /></Link>
+        </PageHeader>
         <RequestNav :urls="urls" :current="current" />
-        <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
-        <section class="surface section">
-            <h2>Shared request source</h2>
+        <SectionLinks :label="t('Request settings')" :sections="sections" />
+        <Notice />
+        <Panel id="request-source" :title="t('Shared request source')">
             <form class="settings-form" @submit.prevent="sourcesForm.post(sourcesUrl, { preserveScroll: true })">
                 <label>Send requests through
                     <select v-model="sourcesForm.provider">
@@ -95,9 +104,8 @@ function saveConnection() {
                 <ul v-if="sourcesForm.hasErrors" class="errors" role="alert"><li v-for="(error, field) in sourcesForm.errors" :key="field">{{ error }}</li></ul>
                 <button class="button primary" :disabled="sourcesForm.processing">Save shared source</button>
             </form>
-        </section>
-        <section class="surface section">
-            <h2>Automatic quota return</h2>
+        </Panel>
+        <Panel id="request-quota" :title="t('Automatic quota return')">
             <form class="settings-form" @submit.prevent="policy.post(policyUrl, { preserveScroll: true })">
                 <label for="expiry-days">Request deadline in days</label>
                 <div class="inline">
@@ -107,10 +115,9 @@ function saveConnection() {
                 <p class="muted">For new direct requests, each missing film or episode returns one request to the quota at the deadline. The weekly quota is shared across servers.</p>
                 <p v-if="policy.errors.days" class="request-error" role="alert">{{ policy.errors.days }}</p>
             </form>
-        </section>
+        </Panel>
 
-        <section class="surface section">
-            <h2>Configure an Arr connection</h2>
+        <Panel id="request-connection" :title="t('Configure an Arr connection')">
             <p v-if="!servers.length" class="muted">Add a media server before setting up Requests.</p>
             <form v-else class="settings-form" @submit.prevent="saveConnection">
                 <div class="form-grid">
@@ -149,6 +156,6 @@ function saveConnection() {
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <button class="button primary" :disabled="loading || form.processing || (form.enabled && (!options || !form.profile || !form.root))">Save connection</button>
             </form>
-        </section>
+        </Panel>
     </AppShell>
 </template>
