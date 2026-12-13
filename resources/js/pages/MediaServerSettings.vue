@@ -1,6 +1,6 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle, CircleAlert } from 'lucide-vue-next';
+import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle, CircleAlert } from '../../theme/icons.js';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
@@ -286,13 +286,13 @@ function save() {
 <template>
     <AppShell :title="server ? 'Server connection' : 'Add server'" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto ms-connection">
-            <Link class="text-link" :href="dashboardUrl ?? urls.servers"><ArrowLeft :size="16" aria-hidden="true" /> {{ dashboardUrl ? 'Server dashboard' : 'Media servers' }}</Link>
+            <Link class="text-link" :href="dashboardUrl ?? urls.servers"><ArrowLeft data-icon-role="action" aria-hidden="true" /> {{ dashboardUrl ? 'Server dashboard' : 'Media servers' }}</Link>
             <PageHeader eyebrow="Server management" :title="server ? server.name : 'Add media server'" :description="server ? 'Manage this server’s existing connection.' : 'Connect a media server in four guided steps.'">
-                <Link v-if="requestSetupUrl" class="cx-btn" :href="requestSetupUrl">Request settings <ArrowUpRight :size="16" aria-hidden="true" /></Link>
+                <Link v-if="requestSetupUrl" class="cx-btn" :href="requestSetupUrl">Request settings <ArrowUpRight data-icon-role="action" aria-hidden="true" /></Link>
             </PageHeader>
             <ol v-if="!server" class="ms-wizard-steps" aria-label="Connection setup progress">
                 <li v-for="(label, index) in steps" :key="label" :class="{ 'is-current': step === index + 1, 'is-completed': step > index + 1 }" :aria-current="step === index + 1 ? 'step' : undefined">
-                    <span><CheckCircle v-if="step > index + 1" :size="16" aria-hidden="true" /><template v-else>{{ index + 1 }}</template></span>{{ label }}
+                    <span><CheckCircle v-if="step > index + 1" data-icon-role="action" aria-hidden="true" /><template v-else>{{ index + 1 }}</template></span>{{ label }}
                 </li>
             </ol>
             <section class="cx-panel ms-wizard-panel">
@@ -335,10 +335,10 @@ function save() {
                         <dl class="ms-review"><dt>Provider</dt><dd>{{ types[form.type] }}</dd><dt>Internal address</dt><dd>{{ form.url }}</dd></dl>
                         <button class="cx-btn" type="button" :disabled="busy" @click="testConnection">{{ testing ? 'Testing…' : (currentProbe ? 'Test again' : 'Test connection') }}</button>
                         <div v-if="currentProbe" class="cx-notice is-ok" role="status">
-                            <CheckCircle :size="20" aria-hidden="true" />
+                            <CheckCircle data-icon-role="heading" aria-hidden="true" />
                             <div><strong>Connection successful</strong><p>{{ probe.name }}<template v-if="probe.version"> · {{ probe.version }}</template></p><p>{{ probe.libraries }} libraries found</p></div>
                         </div>
-                        <div v-if="connectionError" class="cx-notice is-fail" role="alert"><CircleAlert :size="20" aria-hidden="true" /><div>{{ connectionError }}<p>Check the address, credential and server connectivity, then try again.</p></div></div>
+                        <div v-if="connectionError" class="cx-notice is-fail" role="alert"><CircleAlert data-icon-role="heading" aria-hidden="true" /><div>{{ connectionError }}<p>Check the address, credential and server connectivity, then try again.</p></div></div>
                     </div>
                     <div v-show="server || step === 4" class="ms-step">
                         <p v-if="!server" class="cx-hint">Set the member-facing address and access policy before saving.</p>
@@ -395,9 +395,9 @@ function save() {
                         <div class="cx-actions"><button class="cx-btn" type="button" :disabled="busy || !form.url" @click="testConnection">{{ testing ? 'Testing…' : 'Test connection' }}</button><button class="cx-btn is-primary" :disabled="busy">{{ form.processing ? 'Saving…' : 'Save server' }}</button></div>
                     </template>
                     <div v-else class="ms-wizard-actions">
-                        <button v-if="step > 1" type="button" class="cx-btn" :disabled="busy" @click="move(step - 1)"><ArrowLeft :size="16" aria-hidden="true" /> Back</button>
+                        <button v-if="step > 1" type="button" class="cx-btn" :disabled="busy" @click="move(step - 1)"><ArrowLeft data-icon-role="action" aria-hidden="true" /> Back</button>
                         <Link v-else :href="urls.servers" class="cx-btn">Cancel</Link>
-                        <button v-if="step < 4" type="button" class="cx-btn is-primary" :disabled="busy || (step === 3 && !currentProbe)" @click="advance">Continue <ArrowRight :size="16" aria-hidden="true" /></button>
+                        <button v-if="step < 4" type="button" class="cx-btn is-primary" :disabled="busy || (step === 3 && !currentProbe)" @click="advance">Continue <ArrowRight data-icon-role="action" aria-hidden="true" /></button>
                         <button v-else type="submit" class="cx-btn is-primary" :disabled="busy || !currentProbe">{{ form.processing ? 'Saving…' : 'Connect and add server' }}</button>
                     </div>
                 </form>
@@ -439,25 +439,4 @@ function save() {
     </AppShell>
 </template>
 
-<style scoped>
-.ms-connection { display: grid; gap: 1rem; min-width: 0; }
-.ms-wizard-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; gap: .5rem; }
-.ms-wizard-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .6rem; color: var(--cx-muted); font-size: .8rem; border-bottom: 2px solid var(--cx-line); overflow-wrap: anywhere; }
-.ms-wizard-steps li > span { display: grid; place-items: center; width: 1.65rem; height: 1.65rem; border: 1px solid var(--cx-line); border-radius: 50%; flex: none; }
-.ms-wizard-steps .is-current { color: var(--cx-text); font-weight: 650; border-color: var(--cx-accent); }
-.ms-wizard-steps .is-completed { border-color: var(--cx-ok); }
-.ms-wizard-steps .is-completed > span { color: var(--cx-ok); }
-.ms-wizard-panel { min-width: 0; }
-.ms-wizard-form { display: grid; gap: 1.1rem; padding: clamp(.85rem, 3vw, 1.5rem); max-width: 58rem; }
-.ms-wizard-form h2 { margin: 0; }
-.ms-step { display: grid; gap: .9rem; min-width: 0; }
-.ms-step p { margin: 0; overflow-wrap: anywhere; }
-.ms-step .cx-notice { overflow-wrap: anywhere; }
-.ms-wizard-actions { display: flex; justify-content: space-between; gap: .65rem; flex-wrap: wrap; border-top: 1px solid var(--cx-line); padding-top: 1rem; }
-.ms-wizard-actions .cx-btn { min-height: 2.75rem; }
-.ms-review-box { border: 1px solid var(--cx-line); border-radius: .65rem; padding: .9rem; display: grid; gap: .65rem; }
-.ms-review { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr); gap: .5rem; margin: 0; font-size: .84rem; }
-.ms-review dt { color: var(--cx-muted); }
-.ms-review dd { margin: 0; overflow-wrap: anywhere; min-width: 0; font-weight: 550; }
-@media (max-width: 520px) { .ms-wizard-steps li { flex-direction: column; align-items: flex-start; font-size: .72rem; padding: .35rem; } .ms-wizard-actions .cx-btn { flex: 1 1 7rem; } }
-</style>
+<style scoped src="../../theme/pages/MediaServerSettings.css"></style>
