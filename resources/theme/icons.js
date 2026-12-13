@@ -22,6 +22,7 @@ export const iconFor = (type, kind) => Object.hasOwn(types, type) ? types[type] 
 
 // The shipped icon set is statically linked. Never import modules named by a manifest.
 export {
+    Store, Cpu, Pause, History, SlidersHorizontal, FileJson, HardDrive, Tag,
     AudioLines, Library, Repeat, Timer,
     ChartNoAxesColumn, SearchX, CalendarClock, Percent, UserCheck, UserMinus, UserRoundX, Ban, CalendarX, ThumbsDown, Hourglass, TrendingUp,
 
