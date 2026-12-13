@@ -57,3 +57,5 @@
 .tp-sample-charts :deep(.cx-list) { color: var(--tp-text); }
 .tp-sample-charts :deep(.cx-list li) { border-color: var(--tp-line); }
 .tp-sample-charts :deep(.cx-list-aside) { color: var(--tp-muted); }
+
+.tp-cta svg { width: var(--tp-button-icon-size); height: var(--tp-button-icon-size); flex: none; }
