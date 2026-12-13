@@ -3269,5 +3269,7 @@
     "Primary button": "Primær knap",
     "Secondary button": "Sekundær knap",
     "Pass": "Bestået",
-    "Review": "Gennemgå"
+    "Review": "Gennemgå",
+    "Theme effects": "Temaeffekter",
+    "Effects apply to both colour modes in the member and public theme. Admin and global accessibility preferences take priority.": "Effekter gælder begge farvetilstande i medlems- og offentlige temaer. Admin og globale tilgængelighedsindstillinger har forrang."
 }
