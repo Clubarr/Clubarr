@@ -24,3 +24,11 @@
 :where([data-icon-role="confirmation"]) { --icon-base: 27px; }
 :where([data-icon-role="device"]) { --icon-base: 22px; }
 :where([data-icon-role="invitation"]) { --icon-base: 30px; }
+
+/* Semantic glyph alternatives preserve the existing circle default. */
+svg[data-theme-glyph="success"][data-glyph-variant="circle"] { display: var(--v3-success-glyph-circle, inline-block); }
+svg[data-theme-glyph="success"][data-glyph-variant="plain"] { display: var(--v3-success-glyph-plain, none); }
+svg[data-theme-glyph="warning"][data-glyph-variant="circle"] { display: var(--v3-warning-glyph-circle, inline-block); }
+svg[data-theme-glyph="warning"][data-glyph-variant="plain"] { display: var(--v3-warning-glyph-plain, none); }
+svg[data-theme-glyph="error"][data-glyph-variant="circle"] { display: var(--v3-error-glyph-circle, inline-block); }
+svg[data-theme-glyph="error"][data-glyph-variant="plain"] { display: var(--v3-error-glyph-plain, none); }
