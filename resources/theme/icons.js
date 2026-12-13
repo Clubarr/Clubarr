@@ -22,6 +22,7 @@ export const iconFor = (type, kind) => Object.hasOwn(types, type) ? types[type] 
 
 // The shipped icon set is statically linked. Never import modules named by a manifest.
 export {
+    Upload, BadgeCheck, Pencil, Lock, CheckCheck, CircleDashed, CircleMinus, LoaderCircle, Zap,
     FileSpreadsheet, Power, PowerOff, ScrollText,
     Store, Cpu, Pause, History, SlidersHorizontal, FileJson, HardDrive, Tag,
     AudioLines, Library, Repeat, Timer,
