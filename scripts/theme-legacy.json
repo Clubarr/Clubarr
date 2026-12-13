@@ -7,10 +7,6 @@
     "count": 4,
     "digest": "6d057145d77eaeff25416f8abbbe08c8050529bfc64dc8a877c7bffccd668d62"
   },
-  "resources/js/pages/AdminAlertCenter.vue": {
-    "count": 10,
-    "digest": "50b5a05cd5407014482f10d3a5580f43615fe521258cf7fc1c0a63980e04afd9"
-  },
   "resources/js/pages/AdminAnalytics.vue": {
     "count": 3,
     "digest": "acae35e4f7e01843f2ddaffa394cb5d1bbe660de1a4f2a8b6a7965aec7231c05"
@@ -67,14 +63,6 @@
     "count": 6,
     "digest": "5bcae4f893e30e3de914eaaa3e3b17b89e7ab15b716e02f3976bd8fcc4ea8231"
   },
-  "resources/js/pages/AdminMailSettings.vue": {
-    "count": 1,
-    "digest": "98f1e461ebc69367f5e2f88c9481386c0d362745582cbae98513c4b955e0c818"
-  },
-  "resources/js/pages/AdminMaintenance.vue": {
-    "count": 2,
-    "digest": "d49ebaf50c04df44c98006a265306106e5061b424dbd69c25ddb872d5762acd7"
-  },
   "resources/js/pages/AdminManagement.vue": {
     "count": 11,
     "digest": "6ed018fb0ab20e701e9bbe150e1729014feb97c52aa2ed6fa8533357ae37c6b4"
@@ -94,10 +82,6 @@
   "resources/js/pages/AdminMemberAnalytics.vue": {
     "count": 1,
     "digest": "fa3e8375b6cda426690cc1222c8c32e49236e96595b15b115da872984d08ce11"
-  },
-  "resources/js/pages/AdminNewsletter.vue": {
-    "count": 1,
-    "digest": "8623d1c548c16dff726ff952096c5be3688b24fbfe5402e54d5cab8d52ed6e20"
   },
   "resources/js/pages/AdminOnboarding.vue": {
     "count": 13,
@@ -146,10 +130,6 @@
   "resources/js/pages/AdminServerHealth.vue": {
     "count": 8,
     "digest": "94f37aadd0d8805f8f50ae46caf53317dd302af6585add15abee8522c411be01"
-  },
-  "resources/js/pages/AdminSitePage.vue": {
-    "count": 1,
-    "digest": "7461e0ae0ae8fb3cd0ebb983e1432601efb06cc228c974bbc8fc57ca6e19be21"
   },
   "resources/js/pages/AdminStatistics.vue": {
     "count": 2,
