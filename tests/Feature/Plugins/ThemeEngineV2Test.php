@@ -7,6 +7,7 @@ use App\Plugins\InvalidPlugin;
 use App\Plugins\Manifest;
 use App\Plugins\Marketplace;
 use App\Plugins\PluginManager;
+use App\Plugins\Plugins;
 use App\Services\SiteSettings;
 use App\Services\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,6 +68,42 @@ class ThemeEngineV2Test extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
+    }
+
+    public function test_recovery_ignores_saved_css_and_corrupt_themes_without_overwriting_preferences(): void
+    {
+        $manager = app(PluginManager::class);
+        $manifest = $this->manifest(['engine' => 3, 'tokens' => ['light' => ['component-preset' => 'compact']]]);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        $settings = app(SiteSettings::class);
+        $settings->set(['theme_member_plugin' => $plugin->id, 'custom_css' => 'body{display:none}']);
+        $this->assertSame(3, Theme::engine('public'));
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('', Theme::customCss());
+        $this->assertSame('', Theme::pluginCss());
+        config(['plugins.safe_mode' => false]);
+        $this->assertStringContainsString('display:none', (string) Theme::customCss());
+
+        foreach ([
+            ['engine' => 999],
+            ['base' => []],
+            ['tokens' => 'corrupt'],
+            ['tokens' => ['light' => ['accent' => '#123456', 'component-preset' => 'url(unsafe)']]],
+            ['effects' => ['glow' => ['bad']]],
+        ] as $invalid) {
+            $corrupt = $manifest;
+            $corrupt['theme'] = $invalid + $manifest['theme'];
+            $plugin->update(['manifest' => $corrupt]);
+            Plugins::forget();
+            $this->assertNull(Theme::plugin('public'));
+            $this->assertNull(Theme::preview($corrupt));
+            $this->assertStringNotContainsString('#123456', (string) Theme::pluginCss());
+        }
+        $this->assertSame($plugin->id, Theme::selection('member'));
+        $plugin->update(['manifest' => $manifest]);
+        Plugins::forget();
+        $this->assertSame(3, Theme::engine('member'));
     }
 
     private function manifest(array $theme = []): array

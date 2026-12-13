@@ -208,7 +208,9 @@ final class Theme
             $id = (string) app(SiteSettings::class)->get('theme_plugin');
         }
 
-        return $id === '' || $id === 'default' ? null : Plugins::enabled('theme')->firstWhere('id', $id);
+        $plugin = $id === '' || $id === 'default' ? null : Plugins::enabled('theme')->firstWhere('id', $id);
+
+        return $plugin && Manifest::usableTheme($plugin->manifest) ? $plugin : null;
     }
 
     public static function engine(string $scope): int
@@ -219,12 +221,11 @@ final class Theme
     /**
      * Data-only preview: discard everything except the same allowlisted theme presets.
      *
-     * @param  array<string, mixed>  $manifest
      * @return array<string, mixed>|null
      */
-    public static function preview(array $manifest): ?array
+    public static function preview(mixed $manifest): ?array
     {
-        if (($manifest['type'] ?? null) !== 'theme' || ! is_array($manifest['theme'] ?? null)) {
+        if (! Manifest::usableTheme($manifest)) {
             return null;
         }
         $theme = $manifest['theme'];
@@ -416,6 +417,10 @@ final class Theme
     /** Root selectors follow the currently rendered shell, including Inertia navigation. */
     public static function pluginCss(): HtmlString|string
     {
+        if (Plugins::safeMode()) {
+            return '';
+        }
+
         $css = '';
         $customAccent = preg_match('/^#[0-9a-fA-F]{6}$/', (string) app(SiteSettings::class)->get('brand_color'));
         foreach (self::SCOPES as $scope) {
@@ -478,6 +483,10 @@ final class Theme
     /** The admin's own CSS, safe inside a <style> tag (no "<", so it can't end the tag). */
     public static function customCss(): HtmlString|string
     {
+        if (Plugins::safeMode()) {
+            return '';
+        }
+
         $css = str_replace('<', '', trim((string) app(SiteSettings::class)->get('custom_css')));
 
         return $css === '' ? '' : new HtmlString('<style id="clubarr-custom-css">'.$css.'</style>');

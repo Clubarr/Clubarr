@@ -421,3 +421,9 @@ The Theme Engine entry point is `resources/theme/index.js`. It loads built-in de
 Both V3 presets define shared spacing, surface geometry, shadows, heading size and weight, control padding, row padding, dialog width, status shape and icon scale. Explicit validated tokens such as radius and member card padding take precedence over preset defaults. Absence of a preset retains the built-in geometry. Control focus, state labels and reduced motion stay mandatory. Icons are static imports from the engine registry. A manifest cannot select a module, image URL, raw SVG or CSS expression.
 
 Chart layouts, palettes, motion, icon roles and geometry are shipped under `resources/theme`. Core supplies data, translated labels, table equivalents, accessible names and interaction. Measurement functions accept finite numbers, constrain percentages and return only known properties. Marketplace preview uses an isolated sample and the same preset data. Site-wide custom CSS is a separate legacy administrator setting.
+
+### Recovery and server-rendered components
+
+Safe mode suppresses both plugin CSS and the site administrator's legacy custom CSS. It preserves the settings so they can be inspected or cleared before leaving recovery. Theme selection and Marketplace preview recheck stored theme data. Invalid themes fall back as a unit without applying partially valid tokens. Fixing or replacing the manifest restores the selected scope.
+
+Blade components delegate visual measurements to ThemeSurfaces. Server-generated charts accept a bounded legacy CSS length in px, rem, em or percent. Other values use the engine default. Meter percentages are clamped, and shared components discard forwarded style attributes. Core retains visibility checks and URL generation for background images.

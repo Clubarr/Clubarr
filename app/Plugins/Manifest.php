@@ -205,6 +205,15 @@ final class Manifest
         return $errors;
     }
 
+    /** Recheck stored theme data before it reaches any surface or preview. */
+    public static function usableTheme(mixed $manifest): bool
+    {
+        return is_array($manifest)
+            && ($manifest['type'] ?? null) === 'theme'
+            && is_array($manifest['theme'] ?? null)
+            && self::checkTheme($manifest) === [];
+    }
+
     /** @param array<string, mixed> $data @return list<string> */
     private static function checkTheme(array $data): array
     {
@@ -212,6 +221,9 @@ final class Manifest
         $errors = [];
         if (! in_array($theme['base'] ?? null, Theme::THEMES, true)) {
             $errors[] = __('A theme builds on one of Clubarr\'s themes: :list.', ['list' => implode(', ', Theme::THEMES)]);
+        }
+        if (array_key_exists('tokens', $theme) && ! is_array($theme['tokens'])) {
+            $errors[] = __('Theme tokens are grouped under "light" and "dark".');
         }
         foreach ((array) ($theme['tokens'] ?? []) as $mode => $tokens) {
             if (! in_array($mode, ['light', 'dark'], true) || ! is_array($tokens)) {

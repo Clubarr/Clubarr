@@ -164,7 +164,7 @@
 .cb-replies { margin-top: var(--cb-s-3); padding-left: .9rem; border-left: 2px solid rgba(127, 127, 127, .25); display: flex; flex-direction: column; gap: .55rem; }
 
 /* Bars (x-bars): the heights are set per bar. */
-.cb-bars { display: flex; align-items: flex-end; gap: 2px; padding-top: var(--cb-s-1); }
+.cb-bars { height: 7rem; display: flex; align-items: flex-end; gap: 2px; padding-top: var(--cb-s-1); }
 .cb-bar { flex: 1; min-width: 2px; background: var(--cb-accent); border-radius: 3px 3px 0 0; }
 .cb-bar.is-zero { opacity: .25; }
 .cb-bars-labels { display: flex; gap: 2px; font-size: .65rem; opacity: var(--cb-faint); margin-top: .2rem; }

@@ -34,8 +34,12 @@ final class ThemeContract
 
         // Only the shipped registry supplies CSS names and values.
         static $presets = null;
-        $presets ??= json_decode(file_get_contents(resource_path('theme/presets.json')), true, flags: JSON_THROW_ON_ERROR);
+        if ($presets === null) {
+            $path = resource_path('theme/presets.json');
+            $decoded = is_readable($path) ? json_decode((string) file_get_contents($path), true) : null;
+            $presets = is_array($decoded) ? $decoded : [];
+        }
 
-        return $presets[$name] ?? [];
+        return is_array($presets[$name] ?? null) ? $presets[$name] : [];
     }
 }
