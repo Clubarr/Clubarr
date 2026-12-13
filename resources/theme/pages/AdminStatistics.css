@@ -1,0 +1,7 @@
+.summary, .rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--v3-gap, .75rem); }
+.summary strong { font-size: 1.65rem; }
+.bars { display: flex; gap: 2px; min-height: 6rem; border-bottom: 1px solid var(--line); }
+.bar-slot { display: flex; align-items: end; flex: 1; height: 6rem; min-width: 0; }
+.bar-slot span { width: 100%; background: var(--accent); border-radius: .2rem .2rem 0 0; }
+.axis { display: flex; justify-content: space-between; gap: var(--v3-gap, 1rem); font-size: .8rem; }
+.rankings .lines li { overflow-wrap: anywhere; }
