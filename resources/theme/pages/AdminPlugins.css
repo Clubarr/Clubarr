@@ -2,3 +2,7 @@
 .plugin-bundled-row { flex-wrap: wrap; }
 .plugin-fields { border: 0; padding: 0; margin: 0; }
 .plugin-action-space { margin-top: var(--v3-gap, .6rem); }
+
+.plugin-installed-row,.plugin-bundled-row { gap: .65rem; }
+.plugin-action-space { padding-top: .5rem; border-top: 1px solid var(--cx-line); }
+.plugin-fields { display: grid; gap: var(--v3-gap,.75rem); min-width: 0; }
