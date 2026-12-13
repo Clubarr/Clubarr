@@ -6,7 +6,7 @@ Run `npm run theme:check` from the repository root. The same check is part of `n
 
 - Shared Vue files and explicitly registered pages may point to their corresponding engine CSS via an external style block. Vue scopes those selectors except for the existing public shell, the Workflow Builder page and five Vue Flow modules that address shared or library markup. No inline SFC rules, alternative style imports, direct icon library imports or raw inline presentation objects.
 - Only Theme Engine owns visual values. The client implementation is in resources/theme. The server resolver, contract and shared renderers are Theme, ThemeContract and ThemeSurfaces. The shipped public CSS and motion entry points are enumerated in scripts/theme-boundary.mjs. Review changes there as engine changes.
-- Core selects semantic action intent, labels, accessible state, icon roles and permitted navigation items. The engine resolves registered role names, geometry, chart appearance and transitions. Plugins never supply component names, helper code, selectors or arbitrary CSS values.
+- Core selects semantic action intent, labels, accessible state, icon roles and permitted navigation items. The engine resolves registered role names, geometry, chart appearance and transitions. Plugins never supply component names, helper code, selectors or arbitrary CSS values. Three V3 status glyph tokens independently select a circle or plain variant for success, warning and error. The engine renders only shipped semantic alternatives, both decorative, and scope/mode CSS displays one. Legacy and recovery mode retain circle glyphs.
 
 ## Reviewed boundaries
 
