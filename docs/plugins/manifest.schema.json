@@ -434,6 +434,26 @@
                           "required": [
                             "layout-member-server-width"
                           ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-stats-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-library-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-wish-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "component-stat-device-size"
+                          ]
                         }
                       ]
                     }
@@ -599,6 +619,26 @@
                         {
                           "required": [
                             "layout-member-server-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-stats-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-library-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-wish-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "component-stat-device-size"
                           ]
                         }
                       ]
@@ -1257,6 +1297,38 @@
             "15rem",
             "18rem",
             "21rem"
+          ]
+        },
+        "layout-member-stats-width": {
+          "enum": [
+            "10rem",
+            "12rem",
+            "14rem",
+            "16rem"
+          ]
+        },
+        "layout-member-library-width": {
+          "enum": [
+            "18rem",
+            "24rem",
+            "28rem",
+            "32rem"
+          ]
+        },
+        "layout-member-wish-width": {
+          "enum": [
+            "20rem",
+            "26rem",
+            "30rem",
+            "34rem"
+          ]
+        },
+        "component-stat-device-size": {
+          "enum": [
+            "1.25rem",
+            "1.5rem",
+            "1.75rem",
+            "2rem"
           ]
         }
       }
