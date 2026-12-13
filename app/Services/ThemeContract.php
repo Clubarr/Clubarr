@@ -59,7 +59,7 @@ final class ThemeContract
         $resolved = self::preset($tokens['component-preset'] ?? null);
         foreach (self::componentTokens() as $name => $definition) {
             $value = $tokens[$name] ?? null;
-            if (self::validComponentToken($name, $value, $engine)) {
+            if (is_string($value) && self::validComponentToken($name, $value, $engine)) {
                 $resolved[$definition['key']] = $value;
             }
         }
