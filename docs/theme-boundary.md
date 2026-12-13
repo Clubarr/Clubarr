@@ -4,23 +4,28 @@ Run `npm run theme:check` from the repository root. The same check is part of `n
 
 ## Ownership
 
-- Shared Vue files may point to their corresponding engine CSS via an external style block. Vue scopes those selectors except for the existing public shell and five Vue Flow modules that address shared or library markup. No inline SFC rules, alternative style imports, direct icon library imports or raw inline presentation objects.
+- Shared Vue files and explicitly registered pages may point to their corresponding engine CSS via an external style block. Vue scopes those selectors except for the existing public shell, the Workflow Builder page and five Vue Flow modules that address shared or library markup. No inline SFC rules, alternative style imports, direct icon library imports or raw inline presentation objects.
 - Only Theme Engine owns visual values. The client implementation is in resources/theme. The server resolver, contract and shared renderers are Theme, ThemeContract and ThemeSurfaces. The shipped public CSS and motion entry points are enumerated in scripts/theme-boundary.mjs. Review changes there as engine changes.
 - Core selects semantic action intent, labels, accessible state, icon roles and permitted navigation items. The engine resolves registered role names, geometry, chart appearance and transitions. Plugins never supply component names, helper code, selectors or arbitrary CSS values.
 
 ## Reviewed boundaries
 
-- Numeric progress, chart dimensions, positions and tab counts use bounded engine helpers. The only other style binding is the Marketplace preview's resolved sample. Blade measurements use four ThemeSurfaces methods. These exceptions are expression-specific.
+- Numeric progress, chart dimensions, positions and tab counts use bounded engine helpers. The Marketplace preview's resolved sample and the validated single-color swatch also use exact engine bindings. Blade measurements use four ThemeSurfaces methods. These exceptions are expression-specific.
 - Poster intrinsic dimensions, SVG chart coordinates and the chart height prop preserve the data scale and reserve space. System color preference, reduced motion and forced colors are behavioral inputs. The admin drawer listens to the engine breakpoint.
-- Scoped attribute forwarding is limited to the brand, workflow zoom, authorized link attributes and status data. Three existing QR renderers use their local QR output. The bundled QR implementation is pinned by digest, and its scanning margin is preserved. The service worker's fallback icon identifies the application even before an account or theme loads.
+- Scoped attribute forwarding is limited to the brand, workflow zoom, authorized link attributes and status data. Three existing QR renderers use their local QR output. The shared GuideContent renderer accepts server-escaped Markdown only from the three explicitly checked guide call sites; it is not a general HTML renderer. The bundled QR implementation is pinned by digest, and its scanning margin is preserved. The service worker's fallback icon identifies the application even before an account or theme loads.
 - The legacy clipboard fallback temporarily hides a textarea while selecting text. Only its exact positioning and opacity operations are excluded. The short style in Intl.RelativeTimeFormat formats language.
 - Administrator custom CSS is a legacy setting in the server theme resolver. Safe mode suppresses it and plugin output. It is not a plugin capability.
 
 ## Transitional page inventory
 
-The gate has no baseline for shared components. Existing Vue pages and standalone Blade templates are tracked separately in scripts/theme-legacy.json. Each digest includes the ordered findings, including the full contents and attributes of local style blocks. Identical counts cannot hide a substitution. A file with all findings removed passes automatically. When retiring only some findings, compare the before and after inventories and review the smaller snapshot from `node scripts/theme-boundary.mjs --snapshot`. Never regenerate the baseline to admit new visual styling.
+The historical Vue and Blade presentation baseline is now empty. `scripts/theme-legacy.json` must stay empty, and a regression test explicitly prohibits grandfathering new findings. Registered migrated pages and server views also reject a matching exemption. New Core appearance must go through Theme Engine; do not generate a new baseline.
 
-Static checks cannot prove the final cascade, dynamic code paths, effective contrast or focus behavior. Continue browser checks and review rendered markup, semantic class choices and third-party output. A clean gate still leaves the explicitly tracked page backlog.
+Static checks cannot prove the final cascade, dynamic code paths, effective contrast or focus behavior. Continue browser checks and review rendered markup, semantic class choices and third-party output. A clean gate does not prove that every value is independently configurable or that every rendered route is correct.
+
+## Server surfaces and Studio drafts
+
+- Public, Inertia and mail presentation is resolved through closed, shipped fragments or named helpers in ThemeSurfaces. Preserve nonce bootstrap ordering and escaped content. Email clients still receive inline attributes, but those declarations originate in the engine.
+- Theme Studio stores one shared site draft through the existing plugin-management permission. It accepts only a bounded V3 JSON document with approved base themes, modes and token values. Saving, restoring or importing a draft never installs or activates it. Last successful save wins; separate drafts, publishing and active theme selection are not part of this storage step.
 
 ## Ratchet and review requirements
 
