@@ -40,3 +40,5 @@ The shared chart renderer registers and accepts only `line`, `bar`, `pie`, and `
 ## Cross-browser fixtures
 
 The existing Chromium test remains mandatory. The same static layout and mounted Vue fixtures also run in Firefox and WebKit through an exactly versioned Playwright installation in the runner temporary directory (not a production dependency). These exercise real browser engines and responsive CSS; WebKit on Linux is not the same as actual Safari on macOS/iOS, and neither fixture covers authenticated routes. All browser failures fail the existing PHP 8.4 job.
+
+Studio preview resets unresolved V3 custom properties to their initial values so the surrounding admin theme cannot leak component geometry into the draft. It includes illustrative notices, empty states, skeletons, dialogs, metrics, libraries, requests and heatmaps, and consumes the site's actual preview settings. This remains a component sample, not a full authenticated-route preview.
