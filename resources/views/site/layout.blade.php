@@ -52,7 +52,7 @@
         .prose h1, .prose h2, .prose h3 { color: #fff; }
         .buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
         .btn { display: inline-block; padding: 12px 24px; border-radius: var(--radius); font-weight: 600; text-decoration: none; color: #fff; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); }
-        .btn.primary { background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 70%, #000)); border-color: transparent; box-shadow: 0 10px 30px -10px var(--accent); }
+        .btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
         .btn:hover { filter: brightness(1.12); }
         .hero { position: relative; overflow: hidden; border-radius: 24px; text-align: center; padding: 56px 24px; margin: 0 auto 44px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
         .hero.tall { min-height: 60vh; } .hero.full { min-height: calc(100vh - 90px); }
@@ -205,7 +205,7 @@
         .status-grid .row { flex-direction: row; align-items: center; padding: .7rem .85rem; gap: .5rem; }
         @media (max-width: 640px) { .hero-showcase { min-height: auto; order: 0; } .hero-benefits { margin-top: 1rem; } }
         @media (forced-colors: active) { .hero-showcase-panel, .hero-showcase-tiles span { border: 1px solid CanvasText; } }
-        @keyframes mx-theme-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes mx-theme-enter { from { transform: translateY(6px); } to { transform: translateY(0); } }
         @media (prefers-reduced-motion: no-preference) {
             .site-public:where([data-theme-engine="2"]) .hero { animation: var(--mx-theme-motion, none) var(--mx-theme-duration, 0ms) ease-out both; }
         }
@@ -214,6 +214,7 @@
             .site-public:where([data-theme-engine="2"]) .card, .site-public:where([data-theme-engine="2"]) .status-grid .row { background: Canvas; backdrop-filter: none; }
         }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/portal-chrome.css') }}?v={{ config('clubarr.version') }}">
     <link rel="stylesheet" href="{{ asset('css/motion-atmosphere.css') }}?v={{ config('clubarr.version') }}">
     {{ \App\Services\Theme::pluginCss() }}
     {!! \App\Services\Backdrop::style() !!}
@@ -221,9 +222,10 @@
 </head>
 <body class="mx site-public" data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
 <a class="site-skip" href="#site-content">{{ __('Skip to content') }}</a>
-<header class="top">
-    <a class="brand" href="{{ url('/') }}">@if ($logo)<img src="{{ $logo }}" alt="{{ $site }}">@else<span class="site-mark" aria-hidden="true">@include('site.cinema-mark')</span>{{ $site }}@endif</a>
-    <nav aria-label="{{ __('Main navigation') }}">
+<header class="portal-header">
+    <div class="top portal-header-inner">
+    <a class="brand portal-brand" href="{{ url('/') }}">@if ($logo)<img class="portal-brand-mark" src="{{ $logo }}" alt="" width="34" height="34">@else<span class="site-mark portal-brand-mark" aria-hidden="true">@include('site.cinema-mark')</span>@endif<span class="portal-brand-name">{{ $site }}</span></a>
+    <nav class="portal-actions" aria-label="{{ __('Main navigation') }}">
         @foreach ($menu as $item)
             <a href="{{ route('site-page', ['slug' => $item->slug]) }}">{{ $item->title }}</a>
         @endforeach
@@ -231,13 +233,14 @@
             <svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg>
             <svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
         </button>
-        <a class="btn primary" style="padding:8px 18px" href="{{ $login }}">{{ __('Sign in') }}</a>
+        <a class="btn primary" href="{{ $login }}">{{ __('Sign in') }}</a>
     </nav>
+    </div>
 </header>
 <main id="site-content" tabindex="-1">
     @yield('content')
 </main>
-<footer>{{ $site }}</footer>
+<footer class="portal-footer">{{ $site }}</footer>
 <script nonce="{{ Vite::cspNonce() }}">
     (function () {
         var root = document.documentElement, button = document.getElementById('site-theme-toggle');
