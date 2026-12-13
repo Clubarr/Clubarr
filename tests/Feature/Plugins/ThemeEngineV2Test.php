@@ -167,6 +167,8 @@ class ThemeEngineV2Test extends TestCase
         }
         $this->assertSame('filled', Theme::buttonStyle('member', 'dark'));
         $this->assertSame('outlined', Theme::buttonStyle('admin', 'dark'));
+        $this->assertSame('outlined', Theme::buttonStyle('admin', 'light'));
+        $this->assertSame('filled', Theme::buttonStyle('member', 'light'));
         $css = (string) Theme::pluginCss();
         $this->assertMatchesRegularExpression('/data-cx-theme="dark"[^}]+--v3-gap:0.375rem/', $css);
         $this->assertMatchesRegularExpression('/data-mx-theme="dark"[^}]+--v3-gap:1rem/', $css);
@@ -178,6 +180,12 @@ class ThemeEngineV2Test extends TestCase
         config(['plugins.safe_mode' => false]);
         $this->assertSame(3, Theme::engine('member'));
         $this->assertSame('filled', Theme::buttonStyle('public', 'dark'));
+        $settings->set(['theme_public_button_style' => 'mixed']);
+        foreach (['light', 'dark'] as $mode) {
+            $this->assertSame('mixed', Theme::buttonStyle('public', $mode));
+            $this->assertSame('filled', Theme::buttonStyle('member', $mode));
+            $this->assertSame('outlined', Theme::buttonStyle('admin', $mode));
+        }
     }
 
     private function manifest(array $theme = []): array
