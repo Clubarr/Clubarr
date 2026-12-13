@@ -77,6 +77,17 @@ inside clubarr-new 'test -s /config/app.key' || fail "the encryption key is gone
 
 echo "== 2. Health, programs and database"
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/up)" = "200" ] || fail "/up is not 200"
+
+# The public and Inertia shells depend on these shared, versioned static assets.
+# Verify the actual nginx path, not only that the files exist in the image.
+for entry in 'member-tokens.css:--mx-bg:' 'portal-chrome.css:.mx-btn' 'motion-atmosphere.css:data-theme-motion'; do
+    file="${entry%%:*}"
+    marker="${entry#*:}"
+    curl -fsS -D "$WORK/portal-headers" -o "$WORK/portal-css" "http://localhost:8080/css/$file" || fail "public CSS asset $file is missing"
+    grep -Ei '^content-type:[[:space:]]*text/css([;[:space:]]|$)' "$WORK/portal-headers" >/dev/null || fail "incorrect content type for $file"
+    grep -F -- "$marker" "$WORK/portal-css" >/dev/null || fail "$file has incorrect content"
+done
+
 code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)"
 [ "$code" -lt 500 ] || fail "/ answered $code"
 procs="$(docker exec clubarr-new ps -o args)"
