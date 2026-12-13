@@ -17,11 +17,16 @@ for (const name of [...Object.keys(defaults), 'cinema']) {
         }
     }
 }
+for (const mode of ['light', 'dark']) {
+    for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+        cases.push({ name: 'custom-component-theme', mode, width, accent: '#7c3aed', tokens: { 'button-radius': mode === 'light' ? '0px' : '8px', 'button-height': '52px', 'button-padding': '20px' } });
+    }
+}
 const safeJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const fixture = `<!doctype html><meta charset="utf-8"><output id="result">running</output><script>
 const css = ${safeJson(css)};
 const cases = ${safeJson(cases)};
-const mapping = { background:'bg', surface:'surface', raised:'raised', text:'text', muted:'muted', line:'line', radius:'radius', 'accent-text':'accent-text' };
+const mapping = { background:'bg', surface:'surface', raised:'raised', text:'text', muted:'muted', line:'line', radius:'radius', 'accent-text':'accent-text', 'button-radius':'button-radius', 'button-height':'button-height', 'button-padding':'button-padding' };
 const result = document.getElementById('result');
 function check(ok, message) { if (!ok) throw Error(message); }
 async function run() {
@@ -37,6 +42,10 @@ async function run() {
         const tag = c.name + '/' + c.mode + '/' + c.width;
         const a = w.getComputedStyle(d.getElementById('public')), b = w.getComputedStyle(d.getElementById('member'));
         for (const key of ['backgroundColor','color','borderRadius','minHeight']) check(a[key] === b[key], tag + ' button parity ' + key + ': ' + a[key] + ' != ' + b[key]);
+        if (c.name === 'custom-component-theme') {
+            check(a.borderTopLeftRadius === c.tokens['button-radius'] && a.minHeight === '52px', tag + ' custom geometry');
+            check(w.getComputedStyle(d.getElementById('secondary')).borderTopLeftRadius === c.tokens['button-radius'], tag + ' secondary shape');
+        }
         check(w.getComputedStyle(d.getElementById('secondary')).borderTopWidth !== '0px', tag + ' secondary border');
         check(b.animationName === 'none' && b.transitionDuration === '0s', tag + ' motion opt-out');
         check(d.documentElement.scrollWidth <= c.width + 1, tag + ' horizontal overflow: ' + d.documentElement.scrollWidth);
