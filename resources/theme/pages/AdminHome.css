@@ -32,3 +32,9 @@
     .dashboard-metrics :deep(.cx-stat) { transition: none; }
     .dashboard-metrics :deep(a.cx-stat:hover) { transform: none; }
 }
+
+.dashboard-section-heading { padding-block: .2rem; }
+.dashboard-server { background: linear-gradient(135deg,var(--cx-experience-tint),var(--cx-surface)); }
+.dashboard-server-heading :deep(.cx-status) { max-width: 100%; white-space: normal; }
+:global(.cx[data-theme-motion="off"]) .dashboard-metrics :deep(.cx-stat) { transition: none; transform: none; }
+@media (forced-colors: active) { .dashboard-server { background: Canvas; } }
