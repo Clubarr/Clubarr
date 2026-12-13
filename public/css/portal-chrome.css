@@ -62,18 +62,43 @@ img.portal-brand-mark { background: transparent; }
 .site-public .hero p { color: var(--mx-muted); }
 .site-public .hero:has(.cb-bg) p { color: #fff; }
 .site-public .hero-art, .site-public .hero-showcase-panel, .site-public .card, .site-public .links a { border-radius: var(--mx-radius); }
+.mx-btn,
 .site-public .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
     min-height: 2.75rem; max-width: 100%; padding: .4rem 1.1rem;
     border: 1px solid var(--mx-control); border-radius: 999px;
     background: var(--mx-surface); color: var(--mx-text);
     font: inherit; font-size: .9375rem; font-weight: 600;
-    text-decoration: none; text-align: center; overflow-wrap: anywhere; cursor: pointer;
+    text-decoration: none; text-align: center; white-space: normal; overflow-wrap: anywhere; cursor: pointer;
 }
+.mx-btn:hover,
 .site-public .btn:hover { filter: none; border-color: var(--mx-text); }
+.mx-btn-primary,
 .site-public .btn.primary { border-color: transparent; background: var(--mx-accent); color: var(--mx-on-accent); box-shadow: none; }
+.mx-btn-primary:hover,
 .site-public .btn.primary:hover { border-color: transparent; background: var(--mx-accent); filter: brightness(1.06); }
+.mx-btn:disabled, .mx-btn[aria-disabled="true"],
 .site-public .btn:disabled { opacity: .55; cursor: not-allowed; }
+.mx-btn-quiet { border-color: transparent; background: transparent; color: var(--mx-accent-text); padding: 0 .6rem; }
+.mx-btn-quiet:hover { border-color: transparent; background: var(--mx-accent-soft); }
+.mx-btn-danger { border-color: color-mix(in srgb, var(--mx-fail) 45%, transparent); color: var(--mx-fail); background: transparent; }
+.mx-btn-danger:hover { border-color: var(--mx-fail); background: var(--mx-fail-soft); }
+.mx-btn-small { min-height: 2.25rem; padding: 0 .85rem; font-size: .875rem; }
+.mx-card,
+.site-public .card { min-width: 0; padding: clamp(1rem, 2.4vw, 1.4rem); border: 1px solid var(--mx-line); border-radius: var(--mx-radius); background: var(--mx-surface); }
+.mx-input, .mx select, .mx textarea { width: 100%; min-height: 2.75rem; padding: .55rem .8rem; border: 1px solid var(--mx-control); border-radius: var(--mx-radius-sm); background: var(--mx-surface); color: var(--mx-text); font: inherit; }
+.mx-input:focus-visible, .mx select:focus-visible, .mx textarea:focus-visible { outline: 2px solid var(--mx-accent-text); outline-offset: 0; border-color: transparent; }
+.mx-input[aria-invalid="true"] { border-color: var(--mx-fail); }
+.mx-status,
+.site-public .status-state { display: inline-flex; align-items: center; gap: .35rem; width: fit-content; padding: .2rem .6rem .2rem .45rem; border-radius: 999px; font-size: .8125rem; font-weight: 650; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.mx-status.is-ok,
+.site-public .status-state.is-up { color: var(--mx-ok); background: var(--mx-ok-soft); }
+.mx-status.is-warn,
+.site-public .status-state.is-maintenance { color: var(--mx-warn); background: var(--mx-warn-soft); }
+.mx-status.is-fail,
+.site-public .status-state.is-down { color: var(--mx-fail); background: var(--mx-fail-soft); }
+.mx-status.is-info { color: var(--mx-info); background: var(--mx-info-soft); }
+.mx-status.is-off { color: var(--mx-off); background: var(--mx-off-soft); }
 .site-public .status-grid {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
     padding: 0 clamp(.85rem, 2vw, 1.2rem);
@@ -87,7 +112,7 @@ img.portal-brand-mark { background: transparent; }
 }
 .site-public .status-grid .row + .row { border-top: 1px solid var(--mx-line); }
 .site-public .status-name { flex: 1 1 8rem; }
-.site-public .status-state { flex: none; }
+.site-public .status-state { flex: 0 1 auto; }
 .site-public .status-state .dot { flex: none; }
 @media (max-width: 640px) {
     .site-public .hero { gap: 1rem; }
@@ -95,5 +120,6 @@ img.portal-brand-mark { background: transparent; }
     .site-public .hero-showcase { min-height: auto; }
 }
 @media (forced-colors: active) {
+    .mx-status, .mx-btn, .mx-card, .site-public .status-state { border: 1px solid CanvasText; }
     .portal-header .portal-theme-toggle, .portal-header .site-theme-toggle, .site-public .btn, .site-public .status-grid { border: 1px solid CanvasText; }
 }
