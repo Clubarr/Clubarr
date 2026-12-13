@@ -14,8 +14,8 @@ test('landing uses the common portal chrome and member-style controls', () => {
     assert.match(view, /css\/portal-chrome\.css/);
     const css = source('public/css/portal-chrome.css');
     assert.match(css, /\.portal-brand-mark\s*\{[^}]*background:\s*var\(--mx-accent\)/);
-    assert.match(css, /\.site-public \.btn\s*\{[^}]*border:\s*1px solid var\(--mx-control\)[^}]*border-radius:\s*var\(--mx-button-radius\)/);
-    assert.match(css, /\.site-public \.btn\.primary\s*\{[^}]*background:\s*var\(--mx-accent\)[^}]*color:\s*var\(--mx-on-accent\)/);
+    assert.match(css, /\.site-public \.btn\s*\{[^}]*border:\s*1px solid var\(--mx-button-secondary-border\)[^}]*border-radius:\s*var\(--mx-button-radius\)/);
+    assert.match(css, /\.site-public \.btn\.primary\s*\{[^}]*background:\s*var\(--mx-button-primary-bg\)[^}]*color:\s*var\(--mx-button-primary-text\)/);
     assert.doesNotMatch(view, /\.btn\.primary\s*\{[^}]*linear-gradient/);
 });
 
