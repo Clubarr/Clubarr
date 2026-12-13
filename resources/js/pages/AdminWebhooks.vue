@@ -1,6 +1,6 @@
 <script setup>
 import { router, useForm, usePage } from '@inertiajs/vue3';
-import { Copy, KeyRound, Pencil, RefreshCw, Send, Trash2, Webhook } from 'lucide-vue-next';
+import { Copy, KeyRound, Pencil, RefreshCw, Send, Trash2, Webhook } from '../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -61,12 +61,12 @@ const pretty = payload => (typeof payload === 'string' ? payload : JSON.stringif
             </PageHeader>
             <Notice />
 
-            <section v-if="secret" class="cx-notice is-warn" style="display: grid" :aria-label="t('Webhook secret')" aria-live="polite">
-                <strong><KeyRound :size="16" aria-hidden="true" /> {{ t('Webhook secret') }}</strong>
+            <section v-if="secret" class="cx-notice is-warn webhook-secret-notice" :aria-label="t('Webhook secret')" aria-live="polite">
+                <strong><KeyRound data-icon-role="action" aria-hidden="true" /> {{ t('Webhook secret') }}</strong>
                 <p>{{ t('Copy it now. It is shown once and cannot be shown again.') }}</p>
-                <code style="display: block; overflow-wrap: anywhere; user-select: all">{{ secret }}</code>
+                <code class="webhook-secret-value">{{ secret }}</code>
                 <div class="cx-actions">
-                    <button type="button" class="cx-btn is-sm" @click="copy"><Copy :size="14" aria-hidden="true" /> {{ t('Copy secret') }}</button>
+                    <button type="button" class="cx-btn is-sm" @click="copy"><Copy data-icon-role="hint" aria-hidden="true" /> {{ t('Copy secret') }}</button>
                     <button type="button" class="cx-btn is-sm" @click="secret = ''">{{ t('Hide secret') }}</button>
                     <span v-if="copied" role="status">{{ copied }}</span>
                 </div>
@@ -76,7 +76,7 @@ const pretty = payload => (typeof payload === 'string' ? payload : JSON.stringif
                 <form class="cx-form-grid" @submit.prevent="submit">
                     <label class="cx-field">{{ t('Name') }}<input v-model.trim="form.name" maxlength="80" required><small v-if="form.errors.name" class="cx-error" role="alert">{{ form.errors.name }}</small></label>
                     <label class="cx-field">{{ t('Address (URL)') }}<input v-model.trim="form.url" type="url" maxlength="500" required placeholder="https://example.com/hook"><small v-if="form.errors.url" class="cx-error" role="alert">{{ form.errors.url }}</small></label>
-                    <fieldset class="cx-field" style="border: 0; padding: 0; margin: 0; grid-column: 1 / -1">
+                    <fieldset class="cx-field webhook-fields">
                         <legend>{{ t('Events') }}</legend>
                         <label class="cx-check"><input v-model="all" type="checkbox"> {{ t('All events') }}</label>
                         <div v-if="!all" class="cx-form-grid">
@@ -94,10 +94,10 @@ const pretty = payload => (typeof payload === 'string' ? payload : JSON.stringif
 
             <Panel :title="t('Endpoints')" :icon="Webhook" flush>
                 <ul v-if="endpoints.length" class="cx-list">
-                    <li v-for="e in endpoints" :key="e.id" style="flex-wrap: wrap; align-items: flex-start">
+                    <li class="webhook-endpoint-row" v-for="e in endpoints" :key="e.id">
                         <div class="cx-list-main">
                             <strong>{{ e.name }}</strong>
-                            <span class="cx-mono" style="overflow-wrap: anywhere">{{ e.url }}</span>
+                            <span class="cx-mono webhook-endpoint-url">{{ e.url }}</span>
                             <small>{{ eventLabel(e) }}</small>
                             <span class="cx-chips">
                                 <StatusBadge :status="e.enabled ? 'ok' : 'off'" :label="e.enabled ? t('On') : t('Off')" />
@@ -105,10 +105,10 @@ const pretty = payload => (typeof payload === 'string' ? payload : JSON.stringif
                             </span>
                         </div>
                         <div class="cx-actions">
-                            <button type="button" class="cx-btn is-sm" @click="edit(e)"><Pencil :size="14" aria-hidden="true" /> {{ t('Edit') }}<span class="sr-only"> {{ e.name }}</span></button>
-                            <button type="button" class="cx-btn is-sm" @click="act(e.testUrl)"><Send :size="14" aria-hidden="true" /> {{ t('Send test') }}<span class="sr-only"> {{ e.name }}</span></button>
-                            <button type="button" class="cx-btn is-sm" @click="rotating = e"><KeyRound :size="14" aria-hidden="true" /> {{ t('New secret') }}<span class="sr-only"> {{ e.name }}</span></button>
-                            <button type="button" class="cx-btn is-sm is-danger" @click="removing = e"><Trash2 :size="14" aria-hidden="true" /> {{ t('Delete') }}<span class="sr-only"> {{ e.name }}</span></button>
+                            <button type="button" class="cx-btn is-sm" @click="edit(e)"><Pencil data-icon-role="hint" aria-hidden="true" /> {{ t('Edit') }}<span class="sr-only"> {{ e.name }}</span></button>
+                            <button type="button" class="cx-btn is-sm" @click="act(e.testUrl)"><Send data-icon-role="hint" aria-hidden="true" /> {{ t('Send test') }}<span class="sr-only"> {{ e.name }}</span></button>
+                            <button type="button" class="cx-btn is-sm" @click="rotating = e"><KeyRound data-icon-role="hint" aria-hidden="true" /> {{ t('New secret') }}<span class="sr-only"> {{ e.name }}</span></button>
+                            <button type="button" class="cx-btn is-sm is-danger" @click="removing = e"><Trash2 data-icon-role="hint" aria-hidden="true" /> {{ t('Delete') }}<span class="sr-only"> {{ e.name }}</span></button>
                         </div>
                     </li>
                 </ul>
@@ -131,13 +131,13 @@ const pretty = payload => (typeof payload === 'string' ? payload : JSON.stringif
                                 <td>
                                     <StatusBadge :status="STATUS[d.status]?.[0] ?? 'off'" :label="t(STATUS[d.status]?.[1] ?? d.status)" />
                                     <small v-if="d.code"> HTTP {{ d.code }}</small>
-                                    <small v-if="d.error" class="cx-error" style="display: block">{{ d.error }}</small>
-                                    <small v-if="d.next && d.status === 'pending'" style="display: block">{{ t('Next try: :time', { time: dateTime(d.next) }) }}</small>
+                                    <small v-if="d.error" class="cx-error webhook-delivery-detail">{{ d.error }}</small>
+                                    <small class="webhook-delivery-detail" v-if="d.next && d.status === 'pending'">{{ t('Next try: :time', { time: dateTime(d.next) }) }}</small>
                                 </td>
                                 <td class="is-num">{{ d.attempts }}</td>
                                 <td>
-                                    <details><summary>{{ t('Payload') }}<span class="sr-only"> {{ d.event }}</span></summary><pre class="cx-mono" style="max-width: 28rem; overflow: auto; white-space: pre-wrap">{{ pretty(d.payload) }}</pre></details>
-                                    <button v-if="d.status === 'failed'" type="button" class="cx-btn is-sm" @click="act(d.retryUrl)"><RefreshCw :size="14" aria-hidden="true" /> {{ t('Retry') }}<span class="sr-only"> {{ d.event }}</span></button>
+                                    <details><summary>{{ t('Payload') }}<span class="sr-only"> {{ d.event }}</span></summary><pre class="cx-mono webhook-payload">{{ pretty(d.payload) }}</pre></details>
+                                    <button v-if="d.status === 'failed'" type="button" class="cx-btn is-sm" @click="act(d.retryUrl)"><RefreshCw data-icon-role="hint" aria-hidden="true" /> {{ t('Retry') }}<span class="sr-only"> {{ d.event }}</span></button>
                                 </td>
                             </tr>
                         </tbody>
@@ -154,3 +154,5 @@ const pretty = payload => (typeof payload === 'string' ? payload : JSON.stringif
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminWebhooks.css"></style>
