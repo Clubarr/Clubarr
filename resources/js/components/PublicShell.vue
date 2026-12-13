@@ -16,18 +16,22 @@ const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAcco
     <Head :title="`${title} · ${brand.name}`" />
     <div class="mx mx-public" :data-theme-engine="page.props.themeEngine?.public === 2 ? 2 : undefined" :data-atmosphere="page.props.themeAtmosphere?.public ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined" :class="{ wide, 'has-body': $slots.body, 'has-showcase': showcase && !$slots.body }">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
-        <div class="mx-public-inner">
-            <header class="mx-public-top">
-                <a class="mx-brand" href="/">
-                    <img v-if="brand.logo" class="mx-brand-mark" :src="brand.logo" alt="" width="34" height="34">
-                    <span v-else class="mx-brand-mark" aria-hidden="true"><Clapperboard :size="18" /></span>
-                    <span>{{ brand.name }}</span>
+        <header class="mx-public-top portal-header">
+            <div class="portal-header-inner">
+                <a class="mx-brand portal-brand" href="/">
+                    <img v-if="brand.logo" class="mx-brand-mark portal-brand-mark" :src="brand.logo" alt="" width="34" height="34">
+                    <span v-else class="mx-brand-mark portal-brand-mark" aria-hidden="true"><Clapperboard :size="18" /></span>
+                    <span class="portal-brand-name">{{ brand.name }}</span>
                 </a>
-                <button type="button" class="mx-icon-btn" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
-                    <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />
-                </button>
-                <small v-if="themeFailed" role="alert">{{ t('Could not save your theme preference. Try again.') }}</small>
-            </header>
+                <div class="portal-actions">
+                    <button type="button" class="mx-icon-btn portal-theme-toggle" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
+                        <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />
+                    </button>
+                </div>
+                <small v-if="themeFailed" class="portal-theme-error" role="alert">{{ t('Could not save your theme preference. Try again.') }}</small>
+            </div>
+        </header>
+        <div class="mx-public-inner">
             <main id="mx-content" class="mx-public-main" tabindex="-1">
                 <aside v-if="showcase && !$slots.body" class="mx-public-showcase">
                     <div class="mx-public-symbol" aria-hidden="true"><img v-if="brand.logo" :src="brand.logo" alt=""><Clapperboard v-else :size="48" /></div>
@@ -41,18 +45,19 @@ const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAcco
                     </section>
                 </slot>
             </main>
-            <footer class="mx-public-foot">{{ brand.name }}</footer>
+            <footer class="mx-public-foot portal-footer">{{ brand.name }}</footer>
         </div>
     </div>
 </template>
 
 <style>
-.mx-public { position: relative; z-index: 1; --mx-font: var(--member-font, var(--public-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif)); --mx-display: var(--cb-font-display, var(--mx-font)); }
-.mx-public-inner { width: min(100% - 2rem, 32rem); min-height: 100svh; margin: 0 auto; padding: clamp(1rem, 3vh, 2rem) 0; display: grid; grid-template-rows: auto 1fr auto; gap: clamp(1rem, 3vh, 2rem); }
+.mx-public { position: relative; z-index: 1; display: grid; grid-template-rows: auto 1fr; min-height: 100svh; --mx-font: var(--member-font, var(--public-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif)); --mx-display: var(--cb-font-display, var(--mx-font)); }
+.mx-public-inner { width: min(100% - 2rem, 32rem); min-width: 0; margin: 0 auto; padding: clamp(1rem, 3vh, 2rem) 0 0; display: grid; grid-template-rows: 1fr auto; gap: clamp(1rem, 3vh, 2rem); }
 .mx-public.wide .mx-public-inner { width: min(100% - 2rem, 44rem); }
 .mx-public.has-body .mx-public-inner { width: min(100% - 2rem, 68rem); }
-.mx-public-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem .75rem; border-radius: var(--mx-radius-sm); }
-.mx-public-top .mx-brand span:last-child { max-width: 18rem; }
+.mx-public-top .mx-brand span:last-child { max-width: none; white-space: normal; }
+.mx-public-top .portal-brand { flex: 1 1 10rem; }
+.portal-theme-error { flex: 1 0 100%; color: var(--mx-fail); overflow-wrap: anywhere; }
 .mx-public-main { display: grid; align-content: start; gap: 1.25rem; min-width: 0; }
 .mx-public.has-showcase .mx-public-inner { width: min(100% - 2rem, 64rem); }
 .mx-public.has-showcase .mx-public-main { align-content: center; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 1rem; }
@@ -70,7 +75,8 @@ const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAcco
 .mx-public-card { display: grid; gap: 1rem; align-content: start; padding: clamp(1.25rem, 4vw, 2rem); box-shadow: var(--mx-shadow); }
 .mx-public-card h1 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.1rem); }
 .mx-public-card { background: var(--mx-surface); }
-.mx-public .mx-btn { white-space: normal; text-align: center; }
+.mx-public .mx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.mx-public .mx-btn svg { flex: none; }
 .mx-public .mx-input { min-width: 0; width: 100%; }
 .mx-public .mx-form { max-width: none; }
 .mx-public .mx-field > label { font-size: .875rem; font-weight: 600; }
