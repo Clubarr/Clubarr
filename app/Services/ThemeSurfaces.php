@@ -83,6 +83,9 @@ final class ThemeSurfaces
     {
         $file = match ($name) {
             'public-head' => 'public-head',
+            'inertia-head' => 'inertia-head',
+            'inertia-mode' => 'inertia-mode',
+            'inertia-motion' => 'inertia-motion',
             'status-head' => 'status-head',
             'newsletter-head' => 'newsletter-head',
             'plex-return-head' => 'plex-return-head',
@@ -110,10 +113,12 @@ final class ThemeSurfaces
             'action' => self::mailAlign($align)->toHtml().' width="100%"',
             'button' => 'border="0"',
             'footer' => 'align="center" width="570"',
+            'invitation' => 'width="100%"',
+            'invitation-action' => '',
             default => throw new InvalidArgumentException('Unknown mail table role.'),
         };
 
-        return new HtmlString($geometry.' cellpadding="0" cellspacing="0" role="presentation"');
+        return new HtmlString(ltrim($geometry.' cellpadding="0" cellspacing="0" role="presentation"'));
     }
 
     public static function mailStyle(string $role, ?string $accent = null): HtmlString
@@ -130,5 +135,50 @@ final class ThemeSurfaces
         };
 
         return new HtmlString('style="'.e($style).'"');
+    }
+
+    /**
+     * Resolve the complete inline presentation for invitation emails. Email clients
+     * need inline declarations; no user-supplied CSS or arbitrary roles are accepted.
+     *
+     * @return array<string, HtmlString|bool>
+     */
+    public static function invitationAppearance(string $accent): array
+    {
+        $accent = preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : Theme::accentHex();
+        $foyer = Theme::current() === 'foyer';
+        $on = Theme::onAccentHex();
+        $system = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+        $sans = "'Instrument Sans',".$system;
+        $display = "'Bricolage Grotesque',".$sans;
+        $paper = $foyer ? '#eef0f2' : '#f4f4f5';
+        $displayStyle = $foyer ? ';font-family:'.$display.';letter-spacing:-.02em' : '';
+        $styles = [
+            'body' => 'margin:0;padding:0;background:'.$paper.';font-family:'.($foyer ? $sans : $system).';color:'.($foyer ? '#1a1c22' : '#18181b'),
+            'outer' => 'background:'.$paper.';padding:24px 12px',
+            'card' => 'max-width:520px;background:#ffffff;border-radius:'.($foyer ? '8px' : '16px').';overflow:hidden'.($foyer ? ';border:1px solid #d9dce1' : ''),
+            'heading-cell' => 'background:'.($foyer ? '#1a1c22' : $accent).';padding:28px 28px 24px;text-align:center'.($foyer ? ';border-bottom:3px solid '.$accent : ''),
+            'logo' => 'max-height:44px;max-width:220px',
+            'brand' => 'font-size:22px;font-weight:800;color:'.($foyer ? '#ece6da' : $on).$displayStyle,
+            'content' => 'padding:28px',
+            'title' => 'margin:0 0 12px;font-size:22px;line-height:1.3'.$displayStyle,
+            'greeting' => 'margin:0 0 18px;padding:14px 16px;border-left:'.($foyer ? '2px' : '4px').' solid '.$accent.';background:'.($foyer ? '#f4f5f7' : '#fafafa').';border-radius:'.($foyer ? '4px' : '8px').';font-size:15px;line-height:1.55',
+            'access-label' => 'margin:0 0 6px;font-size:15px;line-height:1.55',
+            'server-list' => 'margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.6',
+            'ticket' => 'margin:4px 0 24px;border-top:1px dashed #c4c8cf',
+            'ticket-start' => 'padding:14px 0 0;vertical-align:top',
+            'ticket-end' => 'padding:14px 0 0;vertical-align:top;text-align:right',
+            'ticket-label' => 'font-size:12px;color:#6b6f78',
+            'ticket-value' => 'font-family:'.$display.';font-size:19px;font-weight:700',
+            'duration' => 'margin:0 0 22px;font-size:15px;line-height:1.55;color:#52525b',
+            'action-table' => 'margin:0 auto 22px',
+            'action-cell' => 'border-radius:'.($foyer ? '4px' : '10px').';background:'.$accent,
+            'action-link' => 'display:inline-block;padding:14px 28px;font-size:16px;font-weight:700;color:'.$on.';text-decoration:none',
+            'note' => 'margin:0;font-size:13px;line-height:1.5;color:#71717a',
+            'link' => 'margin:10px 0 0;font-size:12px;line-height:1.5;color:#71717a;word-break:break-all',
+            'footer' => 'margin:16px 0 0;font-size:12px;color:#71717a',
+        ];
+
+        return ['ticket-layout' => $foyer, ...array_map(fn (string $style) => new HtmlString('style="'.e($style).'"'), $styles)];
     }
 }
