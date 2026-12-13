@@ -13,6 +13,12 @@ use App\Services\Theme;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
+// Only sanitized visual configuration; never return plugin settings or credentials.
+Route::get('/visual-effects/{surface}', \App\Http\Controllers\VisualEffectsController::class)
+    ->whereIn('surface', ['public', 'member', 'admin'])
+    ->middleware(['auth.session', 'throttle:30,1,visual-effects'])
+    ->name('visual-effects');
+
 require __DIR__.'/public-access.php';
 require __DIR__.'/member.php';
 require __DIR__.'/admin.php';
