@@ -1,0 +1,2 @@
+.endpoints dt { font-weight: var(--v3-heading-weight, 600); }
+.endpoints dd { margin: .25rem 0 var(--v3-gap, 1rem); overflow-wrap: anywhere; }
