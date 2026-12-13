@@ -1,10 +1,19 @@
 <script setup>
 import { ref, computed } from 'vue';
+import { useForm } from '@inertiajs/vue3';
 import ThemePreview from './ThemePreview.vue';
 import { t } from '../../support/i18n.js';
 import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions } from '../../../theme/studio.js';
 
-const draft = ref(createStudioDraft());
+const props = defineProps({ savedDraft: String, saveUrl: String });
+function loadSaved() {
+    try { return props.savedDraft ? importStudioDraft(props.savedDraft) : createStudioDraft(); }
+    catch { return createStudioDraft(); }
+}
+const draft = ref(loadSaved());
+const savedSnapshot = ref(exportStudioDraft(draft.value));
+const form = useForm({ draft: '' });
+const dirty = computed(() => exportStudioDraft(draft.value) !== savedSnapshot.value);
 const mode = ref('light');
 const transfer = ref('');
 const message = ref('');
@@ -23,6 +32,26 @@ function reset() {
     transfer.value = '';
     message.value = '';
     error.value = false;
+}
+function restoreSaved() {
+    draft.value = loadSaved();
+    savedSnapshot.value = exportStudioDraft(draft.value);
+    form.clearErrors();
+    error.value = false;
+    message.value = '';
+}
+function saveDraft() {
+    const submitted = exportStudioDraft(draft.value);
+    form.draft = submitted;
+    form.post(props.saveUrl, {
+        preserveScroll: true,
+        onSuccess: () => {
+            savedSnapshot.value = submitted;
+            error.value = false;
+            message.value = t('Theme draft saved.');
+        },
+        onError: () => { error.value = true; message.value = ''; },
+    });
 }
 function exportDraft() {
     transfer.value = exportStudioDraft(draft.value);
@@ -43,7 +72,7 @@ function importDraft() {
 
 <template>
     <div class="studio-draft">
-        <p class="cx-hint">{{ t('Edit a temporary theme draft. Nothing is installed, activated or saved.') }}</p>
+        <p class="cx-hint">{{ t('Edit and save a shared draft. Saving does not install or activate a theme.') }}</p>
         <div class="studio-controls">
             <label class="cx-field">{{ t('Colour mode') }}
                 <select v-model="mode"><option value="light">{{ t('Light') }}</option><option value="dark">{{ t('Dark') }}</option></select>
@@ -68,8 +97,11 @@ function importDraft() {
         <div class="cx-actions">
             <button type="button" class="cx-btn" @click="exportDraft">{{ t('Export draft') }}</button>
             <button type="button" class="cx-btn" @click="importDraft">{{ t('Import draft') }}</button>
-            <button type="button" class="cx-btn" @click="reset">{{ t('Reset draft') }}</button>
+            <button type="button" class="cx-btn" :disabled="form.processing" @click="reset">{{ t('Reset draft') }}</button>
+            <button type="button" class="cx-btn" :disabled="form.processing || !dirty" @click="restoreSaved">{{ t('Restore saved draft') }}</button>
+            <button type="button" class="cx-btn is-primary" :disabled="form.processing || (!dirty && !!savedDraft)" @click="saveDraft">{{ t('Save draft') }}</button>
         </div>
+        <p v-if="form.errors.draft" class="cx-error" role="alert">{{ form.errors.draft }}</p>
         <p v-if="message" :class="error ? 'cx-error' : 'cx-hint'" role="status">{{ message }}</p>
     </div>
 </template>
