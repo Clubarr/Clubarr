@@ -1,9 +1,6 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
-import {
-    Activity, ArrowUpRight, Plug, CalendarClock, ClipboardList, Database, DatabaseBackup, ListTodo, Megaphone,
-    Server, Sparkles, Ticket, TrendingUp, UserPlus, Users, UserX,
-} from 'lucide-vue-next';
+import { adminDashboardIcons, dashboardActionIcon } from '../../theme/dashboard-icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import DashboardTrend from '../components/admin/DashboardTrend.vue';
@@ -27,7 +24,6 @@ const props = defineProps({
 
 const activeLayout = ref(props.dashboardLayout ?? []);
 const mediaHidden = computed(() => activeLayout.value.some(item => item.id === 'media' && item.hidden));
-const actionIcons = { ticket: Ticket, 'user-plus': UserPlus, megaphone: Megaphone, database: DatabaseBackup, server: Server, activity: Activity };
 const componentLabels = { database: 'Database', queue: 'Queue workers', scheduler: 'Scheduler', media_servers: 'Media servers', integrations: 'Integrations', backups: 'Backups', disk: 'Disk space' };
 
 const growthData = computed(() => (props.growth?.weeks ?? []).map(w => ({ label: w.label, values: { value: w.value } })));
@@ -42,9 +38,9 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
         <div class="dashboard-v2">
         <DashboardOverview :media-hidden="mediaHidden" :name="site.name" :attention="attention" :health="health" :servers="servers">
             <nav v-if="quickActions?.length || addServer" class="cx-actions dashboard-quick-actions" aria-label="Quick actions">
-                <a v-if="addServer" class="cx-btn is-primary" :href="addServer"><Server :size="16" /> Add your first media server</a>
+                <a v-if="addServer" class="cx-btn is-primary" :href="addServer"><component :is="adminDashboardIcons.server" aria-hidden="true" /> Add your first media server</a>
                 <Link v-for="action in quickActions" :key="action.label" class="cx-btn" :href="action.url">
-                    <component :is="actionIcons[action.icon] ?? ArrowUpRight" :size="16" aria-hidden="true" />{{ action.label }}
+                    <component :is="dashboardActionIcon(action.icon)" aria-hidden="true" />{{ action.label }}
                 </Link>
             </nav>
         </DashboardOverview>
@@ -59,20 +55,20 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
             </template>
             <div class="cx-stats dashboard-metrics">
                 <template v-if="memberships">
-                    <Stat label="Active memberships" :icon="Users" :value="memberships.active" :detail="`${number(memberships.new30)} new in 30 days`" :href="memberships.url" />
-                    <Stat label="Ending within 7 days" :icon="CalendarClock" :value="memberships.expiring7" :detail="`${number(memberships.expiring30)} within 30 days`"
+                    <Stat label="Active memberships" :icon="adminDashboardIcons.members" :value="memberships.active" :detail="`${number(memberships.new30)} new in 30 days`" :href="memberships.url" />
+                    <Stat label="Ending within 7 days" :icon="adminDashboardIcons.expiring" :value="memberships.expiring7" :detail="`${number(memberships.expiring30)} within 30 days`"
                         :tone="memberships.expiring7 > 0 ? 'warn' : null" />
-                    <Stat label="Expired" :icon="UserX" :value="memberships.expired" :detail="`${number(memberships.paused)} paused · ${number(memberships.disabled)} disabled`" />
+                    <Stat label="Expired" :icon="adminDashboardIcons.expired" :value="memberships.expired" :detail="`${number(memberships.paused)} paused · ${number(memberships.disabled)} disabled`" />
                 </template>
-                <Stat v-if="admissions?.invitations" label="Open invitations" :icon="Ticket" :value="admissions.invitations.open"
+                <Stat v-if="admissions?.invitations" label="Open invitations" :icon="adminDashboardIcons.invitation" :value="admissions.invitations.open"
                     :detail="`${number(admissions.invitations.used30)} used in 30 days`" :href="admissions.invitations.url" />
-                <Stat v-if="admissions?.waitlist" label="Waiting list" :icon="ClipboardList" :value="admissions.waitlist.waiting"
+                <Stat v-if="admissions?.waitlist" label="Waiting list" :icon="adminDashboardIcons.waitlist" :value="admissions.waitlist.waiting"
                     :detail="`${number(admissions.waitlist.applications)} applications to review`" :href="admissions.waitlist.url"
                     :tone="admissions.waitlist.failed > 0 ? 'warn' : null" />
-                <Stat v-if="requests" label="Active requests" :icon="Sparkles" :value="requests.active"
+                <Stat v-if="requests" label="Active requests" :icon="adminDashboardIcons.requests" :value="requests.active"
                     :detail="requests.failing ? `${number(requests.failing)} with errors` : `${number(requests.last30)} in 30 days`" :href="requests.url ?? undefined"
                     :tone="requests.failing ? 'warn' : null" />
-                <Stat v-if="backups" label="Backups" :icon="Database" :value="backups.count"
+                <Stat v-if="backups" label="Backups" :icon="adminDashboardIcons.backups" :value="backups.count"
                     :detail="backups.newest ? `Newest ${relative(backups.newest)}` : 'No backup yet'" :href="backups.url" :tone="backups.newest ? null : 'warn'" />
             </div>
         </Deferred>
@@ -90,7 +86,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
                 </Deferred>
             </div>
 
-            <Panel v-if="health !== null" id="dashboard-system" title="System" :icon="Activity" flush>
+            <Panel v-if="health !== null" id="dashboard-system" title="System" :icon="adminDashboardIcons.system" flush>
                 <template #actions><Link v-if="urls.system" class="cx-link" :href="urls.system">Details</Link></template>
                 <Deferred data="health">
                     <template #fallback><Skeleton :lines="5" label="Loading system status" /></template>
@@ -123,19 +119,19 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
         <section v-if="growth !== null || requests !== null || jobs !== null" class="dashboard-section" aria-labelledby="dashboard-trends">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Analytics</span><h2 id="dashboard-trends">Growth &amp; trends</h2></div><span>Recorded history</span></div>
         <div class="cx-grid cx-grid-3">
-            <Panel v-if="growth !== null" title="New members" :icon="TrendingUp" description="Calendar weeks · up to 12">
+            <Panel v-if="growth !== null" title="New members" :icon="adminDashboardIcons.growth" description="Calendar weeks · up to 12">
                 <Deferred data="growth">
                     <template #fallback><Skeleton :lines="5" label="Loading chart" /></template>
                     <DashboardTrend :rows="growthData" :series="[{ key: 'value', label: 'New members' }]" title="New members" unit="weeks" :ranges="[4, 8, 12]" />
                 </Deferred>
             </Panel>
-            <Panel v-if="requests !== null" title="Requests" :icon="Sparkles" description="Calendar weeks · up to 12">
+            <Panel v-if="requests !== null" title="Requests" :icon="adminDashboardIcons.requests" description="Calendar weeks · up to 12">
                 <Deferred data="requests">
                     <template #fallback><Skeleton :lines="5" label="Loading chart" /></template>
                     <DashboardTrend :rows="requestData" :series="[{ key: 'value', label: 'Requests' }]" title="Requests" unit="weeks" :ranges="[4, 8, 12]" />
                 </Deferred>
             </Panel>
-            <Panel v-if="jobs !== null" title="Background jobs" :icon="ListTodo" description="Calendar days · up to 14">
+            <Panel v-if="jobs !== null" title="Background jobs" :icon="adminDashboardIcons.jobs" description="Calendar days · up to 14">
                 <template #actions><Link v-if="urls.jobs" class="cx-link" :href="urls.jobs">Open</Link></template>
                 <Deferred data="jobs">
                     <template #fallback><Skeleton :lines="5" label="Loading chart" /></template>
@@ -153,8 +149,8 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
                 <h2 class="cx-eyebrow">From plugins</h2>
                 <div class="cx-stats">
                     <component :is="widget.data?.url ? 'a' : 'div'" v-for="widget in pluginWidgets" :key="widget.key" class="cx-stat" :class="widget.error ? 'is-fail' : null"
-                        v-bind="widget.data?.url ? { href: widget.data.url, ...(external(widget.data.url) ? { target: '_blank', rel: 'noopener noreferrer' } : {}) } : {}">
-                        <span class="cx-stat-label"><Plug :size="15" aria-hidden="true" />{{ widget.label }}</span>
+                        :href="widget.data?.url || undefined" :target="widget.data?.url && external(widget.data.url) ? '_blank' : undefined" :rel="widget.data?.url && external(widget.data.url) ? 'noopener noreferrer' : undefined">
+                        <span class="cx-stat-label"><component :is="adminDashboardIcons.plugin" aria-hidden="true" />{{ widget.label }}</span>
                         <template v-if="widget.error"><strong class="cx-stat-value">Error</strong><span class="cx-stat-detail">{{ widget.plugin }} could not show this card: {{ widget.error }}</span></template>
                         <template v-else>
                             <strong v-if="widget.data?.value !== undefined" class="cx-stat-value">{{ widget.data.value }}</strong>
@@ -172,7 +168,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
         <section class="dashboard-section" aria-labelledby="dashboard-media">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Media</span><h2 id="dashboard-media">Servers &amp; streaming</h2></div><span>Latest available observations</span></div>
             <div class="dashboard-operations">
-            <Panel v-if="servers !== null" id="dashboard-servers" title="Media servers" :icon="Server" description="Latest recorded server checks">
+            <Panel v-if="servers !== null" id="dashboard-servers" title="Media servers" :icon="adminDashboardIcons.server" description="Latest recorded server checks">
                 <template #actions><Link v-if="urls.servers" class="cx-link" :href="urls.servers">Manage</Link></template>
                 <Deferred data="servers">
                     <template #fallback><Skeleton :lines="3" /></template>
@@ -188,7 +184,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
                             <StatusBadge :status="server.status" />
                         </article>
                     </div>
-                    <EmptyState v-else :icon="Server" title="No media servers" text="Add a media server to start inviting members." />
+                    <EmptyState v-else :icon="adminDashboardIcons.server" title="No media servers" text="Add a media server to start inviting members." />
                 </Deferred>
             </Panel>
             <DashboardLiveActivity v-if="liveDataUrl" :url="liveDataUrl" :details-url="urls.live" :interval="liveInterval" />
@@ -199,7 +195,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
         <section v-if="memberships !== null || activity !== null" class="dashboard-section" aria-labelledby="dashboard-members">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Membership</span><h2 id="dashboard-members">Upcoming &amp; recent activity</h2></div></div>
             <div class="cx-grid cx-grid-2">
-            <Panel v-if="memberships !== null" title="Memberships ending soon" :icon="CalendarClock" flush>
+            <Panel v-if="memberships !== null" title="Memberships ending soon" :icon="adminDashboardIcons.expiring" flush>
                 <Deferred data="memberships">
                     <template #fallback><Skeleton :lines="4" /></template>
                     <ul v-if="memberships?.upcoming?.length" class="cx-list">
@@ -210,10 +206,10 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
                             <span class="cx-list-aside" :title="date(member.ends)">{{ relative(member.ends) }}</span>
                         </li>
                     </ul>
-                    <EmptyState v-else :icon="CalendarClock" title="Nothing ends in the next 30 days" />
+                    <EmptyState v-else :icon="adminDashboardIcons.expiring" title="Nothing ends in the next 30 days" />
                 </Deferred>
             </Panel>
-            <Panel v-if="activity !== null" title="Recent activity" :icon="ClipboardList" flush>
+            <Panel v-if="activity !== null" title="Recent activity" :icon="adminDashboardIcons.waitlist" flush>
                 <template #actions><Link v-if="auditUrl" class="cx-link" :href="auditUrl">Audit log</Link></template>
                 <Deferred data="activity">
                     <template #fallback><Skeleton :lines="5" /></template>
@@ -234,37 +230,4 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
     </AppShell>
 </template>
 
-<style scoped>
-.dashboard-v2 { display: grid; gap: 1.4rem; min-width: 0; }
-.dashboard-section { display: grid; gap: .75rem; min-width: 0; }
-.dashboard-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
-.dashboard-section-heading h2 { font-size: 1.2rem; margin: 0; letter-spacing: -.015em; }
-.dashboard-section-heading > span { font-size: .78rem; color: var(--cx-muted); }
-.dashboard-operations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; min-width: 0; align-items: start; }
-.dashboard-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
-.dashboard-metrics :deep(.cx-stat) { gap: .55rem; padding: 1rem; border-radius: .85rem; transition: border-color .2s, transform .2s; }
-.dashboard-metrics :deep(a.cx-stat:hover) { transform: translateY(-2px); border-color: var(--cx-accent); }
-.dashboard-metrics :deep(.cx-stat-value) { font-size: clamp(1.8rem, 3vw, 2.15rem); font-variant-numeric: tabular-nums; }
-.dashboard-metrics :deep(.cx-stat-label) { align-items: flex-start; }
-.dashboard-quick-actions { flex-wrap: wrap; }
-.dashboard-server-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
-.dashboard-server { display: grid; gap: .75rem; padding: .85rem; min-width: 0; border: 1px solid var(--cx-line); border-radius: .75rem; background: var(--cx-surface-2); overflow-wrap: anywhere; }
-.dashboard-server-heading { display: grid; gap: .35rem; min-width: 0; }
-.dashboard-server-heading :deep(.cx-link) { font-weight: 650; }
-.dashboard-server-detail { font-size: .78rem; color: var(--cx-muted); }
-.dashboard-v2 :deep(.cx-panel) { border-radius: .85rem; min-width: 0; }
-.dashboard-v2 :deep(.cx-panel-head) { flex-wrap: wrap; }
-.dashboard-v2 :deep(.cx-list-main) { min-width: 0; overflow-wrap: anywhere; }
-.dashboard-v2 :deep(.cx-list > li) { flex-wrap: wrap; }
-.dashboard-v2 :deep(.cx-chart) { max-width: 100%; min-width: 0; }
-@media (max-width: 40rem) {
-    .dashboard-v2 { gap: 1rem; }
-    .dashboard-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
-    .dashboard-quick-actions :deep(.cx-btn) { min-height: 44px; white-space: normal; }
-    .dashboard-v2 :deep(.cx-list > li > .cx-btn) { margin-left: auto; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .dashboard-metrics :deep(.cx-stat) { transition: none; }
-    .dashboard-metrics :deep(a.cx-stat:hover) { transform: none; }
-}
-</style>
+<style scoped src="../../theme/pages/AdminHome.css"></style>
