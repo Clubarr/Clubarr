@@ -30,7 +30,6 @@ const avg = v => (v === null ? null : t(':hours h', { hours: new Intl.NumberForm
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Requests')" :title="t('Request analytics')" :description="t('What members ask for and how fast it arrives.')" />
             <RequestNav :urls="urls" :current="current" />
-            <RequestNav :urls="urls" :current="current" />
             <PeriodBar :period="period" :ranges="ranges" :url="urls.analyticsRequests" />
 
             <Deferred data="summary">
