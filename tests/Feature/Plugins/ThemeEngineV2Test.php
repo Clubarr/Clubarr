@@ -188,6 +188,31 @@ class ThemeEngineV2Test extends TestCase
         }
     }
 
+    public function test_v3_status_glyph_variants_are_independent_and_scope_safe(): void
+    {
+        foreach (['success', 'warning', 'error'] as $role) {
+            $name = 'component-status-'.$role.'-glyph';
+            $this->assertTrue(Manifest::validToken($name, 'plain', 3));
+            $this->assertFalse(Manifest::validToken($name, 'plain', 2));
+            $this->assertFalse(Manifest::validToken($name, 'url(unsafe)', 3));
+        }
+        $manifest = $this->manifest(['engine' => 3, 'tokens' => [
+            'light' => ['component-status-success-glyph' => 'plain', 'component-status-error-glyph' => 'circle'],
+            'dark' => ['component-status-warning-glyph' => 'plain'],
+        ]]);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_admin_plugin' => 'default', 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'default']);
+        $css = (string) Theme::pluginCss();
+        $this->assertSame(1, substr_count($css, '--v3-success-glyph-plain:inline-block'));
+        $this->assertSame(1, substr_count($css, '--v3-warning-glyph-plain:inline-block'));
+        $this->assertMatchesRegularExpression('/data-mx-theme="light"[^}]+--v3-error-glyph-circle:inline-block/', $css);
+        $this->assertMatchesRegularExpression('/data-mx-theme="dark"[^}]+--v3-warning-glyph-circle:none/', $css);
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('', Theme::pluginCss());
+    }
+
     private function manifest(array $theme = []): array
     {
         return ['id' => 'acme/cinema', 'name' => 'Cinema', 'version' => '1.0.0', 'type' => 'theme', 'clubarr' => '>=0.35', 'sdk' => '1',
