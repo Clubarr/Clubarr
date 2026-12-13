@@ -20,3 +20,7 @@
 :where([data-icon-role="empty"]) { --icon-base: 26px; }
 :where([data-icon-role="ticket"]) { --icon-base: 28px; }
 :where([data-icon-role="brand"]) { --icon-base: 48px; }
+:where([data-icon-role="tiny"]) { --icon-base: 12px; }
+:where([data-icon-role="confirmation"]) { --icon-base: 27px; }
+:where([data-icon-role="device"]) { --icon-base: 22px; }
+:where([data-icon-role="invitation"]) { --icon-base: 30px; }
