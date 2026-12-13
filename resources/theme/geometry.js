@@ -1,4 +1,5 @@
 export const fieldRows = 4;
+export const livePosterSize = 'lg';
 export const newsletterRows = 10;
 export const sitePageRows = 12;
 export const maintenanceRows = 3;
