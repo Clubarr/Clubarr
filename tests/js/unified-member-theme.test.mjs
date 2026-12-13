@@ -6,7 +6,10 @@ const source = path => readFileSync(new URL('../../' + path, import.meta.url), '
 
 test('landing and Inertia load the same member palette before plugin overrides', () => {
     for (const path of ['resources/views/site/layout.blade.php', 'resources/views/inertia.blade.php']) {
-        const html = source(path);
+        const original = source(path);
+        const fragment = "{{ \\App\\Services\\ThemeSurfaces::fragment('public-head', ['pc' => $pc, 'display' => $display, 'font' => $font, 'color' => $color]) }}";
+        const html = path.endsWith('site/layout.blade.php')
+            ? original.replace(fragment, source('resources/theme/server/public-head.blade.php')) : original;
         const shared = html.indexOf('Theme::memberTokensStylesheet()');
         assert.ok(shared >= 0, path + ' must load the shared palette');
         assert.ok(shared < html.indexOf('Theme::pluginCss()'), path + ' must load defaults before overrides');
@@ -18,7 +21,7 @@ test('landing and Inertia load the same member palette before plugin overrides',
 });
 
 test('public landing derives semantic colors and typography from the member palette', () => {
-    const html = source('resources/views/site/layout.blade.php');
+    const html = source('resources/theme/server/public-head.blade.php');
     for (const [alias, token] of [['bg', 'bg'], ['card', 'surface'], ['raised', 'raised'], ['line', 'line'], ['text', 'text'], ['muted', 'muted'], ['radius', 'radius'], ['accent-text', 'accent-text'], ['ok', 'ok'], ['warn', 'warn'], ['fail', 'fail'], ['site-font', 'font'], ['display', 'display']]) {
         assert.match(html, new RegExp('--' + alias + ':\\s*var\\(--mx-' + token + '\\)'));
     }
