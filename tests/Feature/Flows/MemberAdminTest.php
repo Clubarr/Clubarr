@@ -159,7 +159,9 @@ class MemberAdminTest extends TestCase
         $this->post($action.'/replace-link')->assertRedirect($url.'#server-account-'.$account->id);
         $this->post($action.'/replace-link')->assertRedirect();
         $this->assertSame('13', $account->fresh()->claim_id);
-        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.1.state', 'silo_waiting')->assertDontSee('NEWPRIVATE');
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accounts.0.id', $anna->serverAccounts()->where('media_server_id', $this->server->id)->sole()->id)
+            ->assertJsonPath('props.accounts.1.id', $account->id)
+            ->assertJsonPath('props.accounts.1.state', 'silo_waiting')->assertDontSee('NEWPRIVATE');
         $this->assertCount(1, Http::recorded(fn ($request) => $request->method() === 'POST'));
     }
 
