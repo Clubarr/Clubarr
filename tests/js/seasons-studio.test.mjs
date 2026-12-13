@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { seasonSettings, isSeasonsStudio } from '../../resources/js/support/seasonsStudio.js';
+import { seasonSettings, isSeasonsStudio, selectSeason } from '../../resources/js/support/seasonsStudio.js';
 
 test('new installations show the same effective defaults as the renderer', () => {
     assert.deepEqual(seasonSettings([]), {
@@ -21,4 +21,15 @@ test('saved zero, off and no are not replaced with defaults', () => {
 test('only the official Seasons plugin receives this studio', () => {
     assert.equal(isSeasonsStudio({ id: 'clubarr/seasons', source: 'bundled' }), true);
     assert.equal(isSeasonsStudio({ id: 'acme/seasons', source: 'bundled' }), false);
+});
+
+test('choosing a season explicitly switches to manual and remains changeable', () => {
+    const first = selectSeason(seasonSettings([]), 'halloween');
+    assert.equal(first.mode, 'manual');
+    assert.equal(first.preset, 'halloween');
+    const next = selectSeason(first, 'new-year');
+    assert.equal(next.preset, 'new-year');
+    assert.equal(next.mode, 'manual');
+    assert.equal(next.density, first.density);
+    assert.deepEqual(selectSeason(next, 'unknown'), next);
 });
