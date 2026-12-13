@@ -33,7 +33,7 @@ export {
     ListChecks, ListTodo, LogOut, Mail, Maximize, Megaphone, Menu, MessagesSquare,
     Minus, MonitorSmartphone, Moon, Newspaper, OctagonAlert, Palette, PanelsTopLeft, Play,
     Plug, Plus, QrCode, Radio, RefreshCw, RotateCcw, Save, Search,
-    Send, Server, Settings, Share2, ShieldAlert, ShieldCheck, Siren, Sparkles,
+    Send, Server, Settings, Settings2, Share2, ShieldAlert, ShieldCheck, Siren, Sparkles,
     Star, Sun, Ticket, Trash2, TriangleAlert, Trophy, Tv, Unlink,
     UserRound, Users, Webhook, Workflow, Wrench, X,
 } from 'lucide-vue-next';
