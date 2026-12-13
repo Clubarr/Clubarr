@@ -15,6 +15,7 @@ const refreshing = ref(false);
 const testingPlugin = ref(false);
 const pluginError = ref('');
 const editorOpen = ref(!!props.selected);
+const editorTestSucceeded = ref(false);
 const adding = ref(false);
 const pendingRemove = ref(null);
 const actionBusy = ref(false);
@@ -35,6 +36,7 @@ function loadConnection() {
     form.clearErrors();
 }
 watch(selection, loadConnection, { immediate: true });
+watch([selection, () => form.url, () => form.api_key, editorOpen], () => { editorTestSucceeded.value = false; });
 
 function refresh(automatic = false) {
     if (busy.value || (automatic && (document.hidden || tab.value !== 'connections' || editorOpen.value || pendingRemove.value))) return;
@@ -119,10 +121,11 @@ function testPlugin(url) {
 }
 function save(test) {
     if (busy.value || !connection.value || !form.url) return;
+    editorTestSucceeded.value = false;
     form.test = test;
     form.post(connection.value.saveUrl, {
         preserveScroll: true,
-        onSuccess: () => { if (!test) { loadConnection(); editorOpen.value = false; } },
+        onSuccess: () => { if (test) { editorTestSucceeded.value = true; } else { loadConnection(); editorOpen.value = false; } },
     });
 }
 </script>
@@ -135,7 +138,7 @@ function save(test) {
             <button type="button" class="cx-btn" :disabled="busy" @click="probe('all')">Test all services</button>
             <button type="button" class="cx-btn" :disabled="busy" @click="refresh()">{{ refreshing ? 'Refreshing…' : 'Refresh status' }}</button>
         </PageHeader>
-        <Notice />
+        <Notice v-if="!editorOpen" />
         <div v-if="webhookSettings" class="cx-actions cx-integration-tabs" role="group" aria-label="Integration sections">
             <button type="button" class="cx-btn" :aria-pressed="tab === 'connections'" @click="tab = 'connections'">Connections</button>
             <button type="button" class="cx-btn" :aria-pressed="tab === 'webhooks'" @click="tab = 'webhooks'">Inbound webhooks</button>
@@ -150,6 +153,7 @@ function save(test) {
                 <button type="button" class="cx-btn" :disabled="form.processing" @click="closeEditor">Close</button>
             </div>
             <div class="cx-dialog-body">
+            <Notice v-if="editorTestSucceeded" />
             <p class="cx-hint">Connect a service or manage its settings.</p>
             <div v-if="adding" class="cx-actions">
                 <Link v-if="addMediaUrl" class="cx-btn" :href="addMediaUrl">Add media server</Link>
