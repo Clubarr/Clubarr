@@ -35,5 +35,6 @@ test('request navigation has a dedicated group and uses permission-filtered tabs
     assert.match(tabs, /filter\(/);
     assert.match(tabs, /requestSettings/);
     assert.match(tabs, /requestQueue/);
-    assert.match(tabs, /analyticsRequests/);
+    assert.match(tabs, /analytics-requests/);
+    assert.equal(shell.match(/key: 'analytics-requests'/g)?.length, 1);
 });
