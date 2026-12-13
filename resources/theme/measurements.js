@@ -15,7 +15,7 @@ export const anchor = (left, top) => ({ left: ratio(left) + '%', top: ratio(top)
 // nonzero visibility floor while rejecting invalid and oversized inputs.
 function statRatio(value, maximum, minimum) {
     if (!Number.isFinite(value) || !Number.isFinite(maximum) || value <= 0 || maximum <= 0) return 0;
-    return Math.max(minimum, ratio(value / maximum * 100));
+    return Math.max(minimum, ratio(Math.min(value, maximum) / maximum * 100));
 }
 export const memberStatColumn = (value, maximum) => ({ height: statRatio(value, maximum, 2) + '%' });
 export const memberStatMeter = (value, maximum) => ({ width: statRatio(value, maximum, 3) + '%' });
