@@ -23,17 +23,17 @@ export const iconFor = (type, kind) => Object.hasOwn(types, type) ? types[type] 
 // The shipped icon set is statically linked. Never import modules named by a manifest.
 export {
 
-    Activity, AlertTriangle, ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowRight, ArrowUp, ArrowUpRight,
+    Activity, AlertTriangle, ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight,
     BarChart3, Bell, BellRing, BookOpen, CalendarDays, ChartColumn, ChartLine, Check,
     CheckCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleAlert,
     CircleCheck, CircleHelp, CirclePlay, Clapperboard, ClipboardList, Clock, Clock3, Compass,
-    Copy, CornerDownLeft, Database, DatabaseBackup, Eye, FileChartColumn, FileText, Film,
+    Copy, CornerDownLeft, Database, DatabaseBackup, Download, Eye, FileChartColumn, FileText, Film,
     FlaskConical, Gauge, Gift, Github, Globe, HeartPulse, House, Image,
     Inbox, Info, KeyRound, Languages, LayoutDashboard, LayoutGrid, Link2, List,
-    ListChecks, ListTodo, LogOut, Mail, Maximize, Megaphone, Menu, MessagesSquare,
-    Minus, MonitorSmartphone, Moon, Newspaper, OctagonAlert, Palette, PanelsTopLeft, Play,
+    ListChecks, ListTodo, LogIn, LogOut, Mail, Maximize, Megaphone, Menu, MessageSquare, MessagesSquare,
+    Minus, MonitorPlay, MonitorSmartphone, Moon, Newspaper, OctagonAlert, Palette, PenLine, PanelsTopLeft, Play,
     Plug, Plus, QrCode, Radio, RefreshCw, RotateCcw, Save, Search,
-    Send, Server, Settings, Settings2, Share2, ShieldAlert, ShieldCheck, Siren, Sparkles,
+    Send, Server, Settings, Settings2, Share2, ShieldAlert, ShieldCheck, Siren, Sparkles, Square,
     Star, Sun, Ticket, Trash2, TriangleAlert, Trophy, Tv, Unlink,
-    UserRound, Users, Webhook, Workflow, Wrench, X,
+    UserPlus, UserRound, Users, Webhook, Workflow, Wrench, X,
 } from 'lucide-vue-next';
