@@ -20,3 +20,9 @@ test('the theme engine loads the shared admin experience and motion is opt-out s
     assert.doesNotMatch(css, /animation:[^;{}]*infinite/);
     assert.doesNotMatch(css, /pointer-events:\s*none/);
 });
+
+test('charts follow the global motion switch as well as reduced motion', () => {
+    const chart = read('resources/js/components/analytics/EChart.vue');
+    assert.match(chart, /themeMotionEnabled/);
+    assert.match(chart, /motion\?\.matches \|\| page\.props\.themeMotionEnabled === false/);
+});
