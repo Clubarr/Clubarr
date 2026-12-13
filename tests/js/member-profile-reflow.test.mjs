@@ -13,7 +13,7 @@ test('the profile request status can wrap inside its card', () => {
 });
 
 test('long watch links can break in the hero, membership ticket and server tile', () => {
-    const home = readFileSync(new URL('../../resources/js/pages/MemberHome.vue', import.meta.url), 'utf8');
+    const home = readFileSync(new URL('../../resources/theme/pages/MemberHome.css', import.meta.url), 'utf8');
     const tile = readFileSync(new URL('../../resources/theme/components/member/ServerTile.css', import.meta.url), 'utf8');
     for (const [source, selector] of [[home, '.portal-hero-actions .mx-btn'], [home, '.home-top :deep(.mx-ticket-actions .mx-btn)'], [tile, '.mx-server-actions .mx-btn']]) {
         const rule = source.split(selector + ' {')[1]?.split('}')[0] ?? '';
