@@ -111,7 +111,7 @@ img.portal-brand-mark { background: transparent; }
     border: 0; border-radius: 0; background: transparent; backdrop-filter: none;
 }
 .site-public .status-grid .row + .row { border-top: 1px solid var(--mx-line); }
-.site-public .status-name { flex: 1 1 8rem; }
+.site-public .status-name { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
 .site-public .status-state { flex: 0 1 auto; }
 .site-public .status-state .dot { flex: none; }
 @media (max-width: 640px) {
