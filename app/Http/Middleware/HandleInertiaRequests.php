@@ -57,6 +57,7 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 return ['member' => $user->themePreference('member'), 'admin' => $user->themePreference('admin'),
+                    'visualEffects' => $user->visual_effects,
                     'saveUrl' => route('filament.app.profile.theme', [], false)];
             }),
             'themeEngine' => fn () => ['member' => Theme::engine('member'), 'public' => Theme::engine('public')],
