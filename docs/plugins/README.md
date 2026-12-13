@@ -427,3 +427,7 @@ Chart layouts, palettes, motion, icon roles and geometry are shipped under `reso
 Safe mode suppresses both plugin CSS and the site administrator's legacy custom CSS. It preserves the settings so they can be inspected or cleared before leaving recovery. Theme selection and Marketplace preview recheck stored theme data. Invalid themes fall back as a unit without applying partially valid tokens. Fixing or replacing the manifest restores the selected scope.
 
 Blade components delegate visual measurements to ThemeSurfaces. Server-generated charts accept a bounded legacy CSS length in px, rem, em or percent. Other values use the engine default. Meter percentages are clamped, and shared components discard forwarded style attributes. Core retains visibility checks and URL generation for background images.
+
+### Chart geometry in V3
+
+The selected component preset also controls the shared chart donut proportions, corner geometry, line and marker sizes, bar width and area opacity. Chart data and units remain independent of appearance. The chart renderer reads the same scoped `--v3-*` values emitted by Theme Engine, constrains numeric values and retains legacy defaults when no preset is selected. Plugins choose trusted presets; they cannot supply arbitrary ECharts options or CSS. This covers the shared ECharts option builders, not all server-rendered charts or complete page layouts.
