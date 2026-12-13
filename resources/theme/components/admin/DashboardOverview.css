@@ -13,3 +13,11 @@
 .summary-tile strong { font-size: 1.08rem; line-height: 1.35; }
 .overview-actions { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .summary-tile { transition: none; } .summary-tile:hover { transform: none; } }
+
+.dashboard-overview { border-color: var(--cx-experience-edge); border-radius: var(--cx-radius); box-shadow: var(--cx-experience-depth); background: radial-gradient(ellipse at 90% 0%, var(--cx-accent-soft), transparent 65%), var(--cx-surface); }
+.summary-tile { background: linear-gradient(135deg, var(--cx-experience-tint), var(--cx-surface) 75%); }
+.summary-icon { background: var(--cx-accent-soft); }
+.summary-tile:focus-visible { outline: 2px solid var(--cx-accent); }
+@media (hover: hover) { .summary-tile:hover { border-color: var(--cx-accent); box-shadow: var(--cx-experience-hover); } }
+:global(.cx[data-theme-motion="off"]) .summary-tile { transition: none; transform: none; }
+@media (forced-colors: active) { .dashboard-overview,.summary-tile,.summary-icon { background: Canvas; box-shadow: none; } }
