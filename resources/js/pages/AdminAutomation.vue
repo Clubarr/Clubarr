@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { Activity, CalendarClock, Plug, Plus, Search, Upload, Workflow } from 'lucide-vue-next';
+import { Activity, CalendarClock, Plug, Plus, Search, Upload, Workflow } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -66,9 +66,9 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
     <AppShell :title="t('Automation')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Automation')" :title="t('Automation Control Center')" :description="t('Let Clubarr act on its own when something happens, on a schedule, or when a membership nears its end.')">
-                <button type="button" class="cx-btn" :disabled="importer.processing" @click="fileInput.click()"><Upload :size="16" aria-hidden="true" /> {{ t('Import') }}</button>
+                <button type="button" class="cx-btn" :disabled="importer.processing" @click="fileInput.click()"><Upload data-icon-role="action" aria-hidden="true" /> {{ t('Import') }}</button>
                 <input ref="fileInput" type="file" accept=".json,application/json" class="sr-only" tabindex="-1" :aria-label="t('Import a workflow file')" @change="upload">
-                <button type="button" class="cx-btn is-primary" @click="creating = true"><Plus :size="16" aria-hidden="true" /> {{ t('New workflow') }}</button>
+                <button type="button" class="cx-btn is-primary" @click="creating = true"><Plus data-icon-role="action" aria-hidden="true" /> {{ t('New workflow') }}</button>
             </PageHeader>
             <Notice />
             <p v-if="importer.errors.file || form.errors.name" class="cx-notice is-fail" role="alert">{{ importer.errors.file ?? form.errors.name }}</p>
@@ -124,7 +124,7 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
                 </div>
                 <EmptyState v-else-if="workflows.length" :title="t('No matching workflows')" :text="t('Change the search or filter.')" />
                 <EmptyState v-else :icon="Workflow" :title="t('No workflows yet')" :text="t('Start from a template or a blank canvas.')">
-                    <button type="button" class="cx-btn is-primary" @click="creating = true"><Plus :size="16" aria-hidden="true" /> {{ t('New workflow') }}</button>
+                    <button type="button" class="cx-btn is-primary" @click="creating = true"><Plus data-icon-role="action" aria-hidden="true" /> {{ t('New workflow') }}</button>
                 </EmptyState>
             </Panel>
 
@@ -140,7 +140,7 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
                             <option value="">{{ t('All workflows') }}</option>
                             <option v-for="w in workflows" :key="w.id" :value="w.id">{{ w.name }}</option>
                         </select>
-                        <button class="cx-btn"><Search :size="15" aria-hidden="true" /> {{ t('Search') }}</button>
+                        <button class="cx-btn"><Search data-icon-role="inline" aria-hidden="true" /> {{ t('Search') }}</button>
                     </form>
                 </template>
                 <template v-if="runs.data.length">
@@ -151,7 +151,7 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
                             <tbody>
                                 <tr v-for="r in runs.data" :key="r.id">
                                     <td><StatusBadge :status="runStatus(r.status)[1]" :label="t(runStatus(r.status)[0])" /></td>
-                                    <th scope="row" style="text-transform: none; letter-spacing: 0; font-size: inherit; position: static; background: none; white-space: normal">
+                                    <th class="workflow-title" scope="row">
                                         <Link class="cx-link" :href="r.url">{{ r.workflow }} <span class="cx-hint">#{{ r.id }}</span></Link>
                                     </th>
                                     <td>{{ r.subject ?? '—' }}</td>
@@ -198,11 +198,11 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
 
                 <Panel :title="t('Media servers')" :icon="Plug" :description="t('What each server lets a workflow do.')" flush>
                     <ul v-if="integrations.length" class="cx-list">
-                        <li v-for="s in integrations" :key="s.id" style="align-items: flex-start">
+                        <li class="workflow-integration" v-for="s in integrations" :key="s.id">
                             <div class="cx-list-main">
                                 <strong>{{ s.name }}</strong>
                                 <span>{{ s.type }} · {{ s.checkedAt ? t('Checked :time', { time: when(s.checkedAt) }) : t('Not checked yet') }}</span>
-                                <ul class="cx-chips" :aria-label="t('Capabilities of :name', { name: s.name })" style="margin-top: .4rem">
+                                <ul class="cx-chips workflow-capabilities" :aria-label="t('Capabilities of :name', { name: s.name })">
                                     <li v-for="c in s.capabilities" :key="c" class="cx-chip">{{ t(c) }}</li>
                                 </ul>
                             </div>
@@ -255,29 +255,4 @@ const integrationStatus = { ok: ['Working', 'ok'], fail: ['Not answering', 'fail
     </AppShell>
 </template>
 
-<style scoped>
-.cx-auto { display: grid; gap: 1.25rem; min-width: 0; }
-.auto-overview { display: grid; gap: .85rem; padding: clamp(.85rem, 2vw, 1.3rem); background: var(--cx-surface); border: 1px solid var(--cx-line); border-radius: .9rem; }
-.auto-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem; }
-.auto-heading h2 { margin: .2rem 0 0; font-size: 1.25rem; }
-.auto-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .65rem; }
-.auto-open, .auto-workflow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; min-width: 0; }
-.auto-open-card, .auto-workflow-card { display: grid; gap: .55rem; min-width: 0; justify-items: start; padding: .8rem; border: 1px solid var(--cx-line); border-radius: .7rem; background: var(--cx-surface-2); color: var(--cx-text); text-decoration: none; overflow-wrap: anywhere; }
-.auto-open-card strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
-.auto-open-card:hover { border-color: var(--cx-accent); }
-.auto-directory { display: grid; gap: .45rem; margin-bottom: .85rem; }
-.auto-directory p { margin: 0; }
-.auto-directory-filters, .auto-card-actions { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; }
-.auto-directory-filters input { flex: 1 1 12rem; min-width: 0; }
-.auto-directory-filters select, .auto-directory-filters input, .auto-card-actions .cx-btn { min-height: 44px; max-width: 100%; }
-.auto-workflow-card :deep(.cx-list-main) { min-width: 0; overflow-wrap: anywhere; }
-.auto-card-actions { margin-top: auto; }
-.auto-secondary :deep(.cx-list > li) { flex-wrap: wrap; }
-.auto-template-library { border: 0; padding: 0; margin: 1rem 0 0; display: grid; gap: .6rem; min-width: 0; }
-.auto-template-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; cursor: pointer; min-width: 0; }
-.auto-template-card.is-restricted { cursor: not-allowed; }
-.auto-template-card input { margin-top: .35rem; }
-.auto-template-body { display: grid; gap: .3rem; min-width: 0; overflow-wrap: anywhere; }
-.auto-template-steps { display: flex; flex-wrap: wrap; gap: .3rem; }
-.auto-template-steps span { padding: .2rem .4rem; border: 1px solid var(--cx-line); border-radius: .35rem; font-size: .75rem; }
-</style>
+<style scoped src="../../theme/pages/AdminAutomation.css"></style>
