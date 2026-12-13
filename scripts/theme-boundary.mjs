@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -116,7 +117,8 @@ function inspectVue(file, source, report) {
             ? resolve('resources/theme/pages', page.replace(/\.vue$/, '.css'))
             : resolve('resources/theme/components', component.replace(/\.vue$/, '.css'));
         const scoped = isMigratedPage || !unscoped.has(component);
-        if (Boolean(style.scoped) !== scoped || !style.src || style.content.trim()
+        if ((isMigratedPage && Object.keys(style.attrs).some(key => !['scoped', 'src'].includes(key)))
+            || Boolean(style.scoped) !== scoped || !style.src || style.content.trim()
             || (!isComponent && !isMigratedPage) || resolve(dirname(file), style.src) !== expected) {
             report('local stylesheet', style.loc.start.line, JSON.stringify([style.attrs, style.content]));
         }
@@ -219,10 +221,43 @@ export function snapshot(rows) {
 export function violations(rows, baseline) {
     const current = snapshot(rows);
     const errors = rows.filter(row => !legacy.test(row.file)).map(row => row.file + ':' + row.line + ' ' + row.reason + ' ' + row.text.slice(0, 100));
+    for (const name of migratedPages) {
+        const file = 'resources/js/pages/' + name;
+        if (Object.hasOwn(baseline, file) || Object.hasOwn(current, file)) errors.push(file + ': migrated page cannot have legacy exemptions');
+    }
     for (const [file, entry] of Object.entries(current)) {
         if (entry.digest !== baseline[file]?.digest) errors.push(file + ': new or changed legacy visual declarations');
     }
     return errors;
+}
+
+// Compare exact declaration multisets, not just totals or hashes. Line numbers
+// may change when functional code is edited, but visual exceptions cannot grow.
+export function legacyAdditions(rows, previous) {
+    const key = row => JSON.stringify([row.file, row.reason, row.text]);
+    const counts = new Map();
+    for (const row of previous.filter(row => legacy.test(row.file))) {
+        const id = key(row);
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    const errors = [];
+    for (const row of rows.filter(row => legacy.test(row.file))) {
+        const id = key(row);
+        const count = counts.get(id) ?? 0;
+        if (count === 0) errors.push(row.file + ':' + row.line + ' new legacy finding: ' + row.reason);
+        else counts.set(id, count - 1);
+    }
+    return errors;
+}
+
+function previousFindings(base, rows) {
+    // Use the current analyzer on base files so analyzer changes cannot create
+    // artificial differences. Missing base paths have no allowed findings.
+    const files = [...new Set(rows.filter(row => legacy.test(row.file)).map(row => row.file))];
+    const tracked = new Set(execFileSync('git', ['ls-tree', '-r', '--name-only', base], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }).trimEnd().split('\n'));
+    return files.flatMap(file => tracked.has(file)
+        ? inspect(file, execFileSync('git', ['show', base + ':' + file], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }))
+        : []);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -233,6 +268,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } else {
         const baseline = JSON.parse(readFileSync(new URL('./theme-legacy.json', import.meta.url), 'utf8'));
         const errors = violations(rows, baseline);
+        const baseIndex = process.argv.indexOf('--base');
+        if (baseIndex !== -1) {
+            const base = process.argv[baseIndex + 1];
+            if (!/^[a-f0-9]{40}$/.test(base ?? '')) throw new Error('Expected full base commit SHA.');
+            errors.push(...legacyAdditions(rows, previousFindings(base, rows)));
+        }
         if (errors.length) {
             console.error(errors.join('\n'));
             process.exitCode = 1;
