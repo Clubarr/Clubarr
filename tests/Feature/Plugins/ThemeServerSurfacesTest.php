@@ -41,4 +41,13 @@ class ThemeServerSurfacesTest extends TestCase
 
         ThemeSurfaces::fragment('../unknown');
     }
+
+    public function test_invitation_appearance_keeps_inline_roles_and_rejects_unsafe_accent(): void
+    {
+        $appearance = ThemeSurfaces::invitationAppearance('#123456');
+        $this->assertIsBool($appearance['ticket-layout']);
+        $this->assertStringContainsString('background:#123456', (string) $appearance['action-cell']);
+        $this->assertStringContainsString('word-break:break-all', (string) $appearance['link']);
+        $this->assertStringNotContainsString('url(', (string) ThemeSurfaces::invitationAppearance('url(unsafe)')['action-cell']);
+    }
 }
