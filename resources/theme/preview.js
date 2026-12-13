@@ -51,6 +51,13 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
             if (definition.values.includes(value)) resolved[definition.key] = value;
         }
         for (const [key, value] of Object.entries(resolved)) style['--v3-' + key] = value;
+        for (const role of ['success', 'warning', 'error']) {
+            const family = resolved[role + '-glyph'];
+            if (family === 'plain' || family === 'circle') {
+                style['--v3-' + role + '-glyph-circle'] = family === 'circle' ? 'inline-block' : 'none';
+                style['--v3-' + role + '-glyph-plain'] = family === 'plain' ? 'inline-block' : 'none';
+            }
+        }
         if (resolved.radius !== undefined && !componentValue('control-radius', modeTokens.radius)) style['--tp-radius'] = resolved.radius;
         if (resolved.padding !== undefined && (adminV3 || !componentValue('card-padding', modeTokens['card-padding']))) style['--tp-card-padding'] = resolved.padding;
     }
