@@ -210,3 +210,17 @@ test('admin content, checks and analytics pages have no grandfathered presentati
         assert.match(css, /var\(--v3-/);
     }
 });
+
+test('bulk admin, public account and server migrations retire all local findings', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ["AdminAdmissions","AdminAudit","AdminInvitation","AdminLanguages","AdminLiveActivity","AdminMemberActivity","AdminSecurityHistory","AdminSecuritySettings","AdminServerHealth","AdminSystemHealth","AdminTicket","AdminTickets","Directory","GuestConversation","MediaServerDashboard","ServerLibraries","SignIn","AdminStatistics","IntegrationSettings"]) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+        assert.match(source, /<style scoped src="..\/..\/theme\/pages\//);
+        assert.ok(readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8').trim());
+    }
+    assert.ok(inspect('resources/js/pages/AdminInvitation.vue', '<template><textarea rows="2" /></template>').length);
+    assert.ok(inspect('resources/js/pages/AdminStatistics.vue', '<template><span :style="{ height: value }" /></template>').length);
+});
