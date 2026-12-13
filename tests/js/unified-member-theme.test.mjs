@@ -9,7 +9,7 @@ test('landing and Inertia load the same member palette before plugin overrides',
         const original = source(path);
         const fragment = "{{ \\App\\Services\\ThemeSurfaces::fragment('public-head', ['pc' => $pc, 'display' => $display, 'font' => $font, 'color' => $color]) }}";
         const html = path.endsWith('site/layout.blade.php')
-            ? original.replace(fragment, source('resources/theme/server/public-head.blade.php')) : original;
+            ? original.replace(fragment, source('resources/theme/server/public-head.blade.php')) : original.replace(/\{\{ \\App\\Services\\ThemeSurfaces::fragment\('inertia-head'[^\n]*\}\}/, source('resources/theme/server/inertia-head.blade.php'));
         const shared = html.indexOf('Theme::memberTokensStylesheet()');
         assert.ok(shared >= 0, path + ' must load the shared palette');
         assert.ok(shared < html.indexOf('Theme::pluginCss()'), path + ' must load defaults before overrides');
