@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
-import { Activity, CalendarClock, CircleCheck, CircleX, Hourglass, Repeat, Timer, TriangleAlert, Workflow } from 'lucide-vue-next';
+import { Activity, CalendarClock, CircleCheck, CircleX, Hourglass, Repeat, Timer, TriangleAlert, Workflow } from '../../theme/icons.js';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
@@ -23,7 +23,7 @@ const secs = v => (v === null ? null : new Intl.NumberFormat(locale(), { maximum
     <AppShell :title="t('Automation analytics')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Insights')" :title="t('Automation analytics')" :description="t('How your workflows perform. Test runs are left out.')">
-                <Link v-if="workflowsUrl" class="cx-btn ca-tall" :href="workflowsUrl"><Workflow :size="15" aria-hidden="true" /> {{ t('Open workflows') }}</Link>
+                <Link v-if="workflowsUrl" class="cx-btn ca-tall" :href="workflowsUrl"><Workflow data-icon-role="inline" aria-hidden="true" /> {{ t('Open workflows') }}</Link>
             </PageHeader>
             <AnalyticsNav :urls="urls" :current="current" />
             <PeriodBar :period="period" :ranges="ranges" :url="urls.analyticsAutomation" />
