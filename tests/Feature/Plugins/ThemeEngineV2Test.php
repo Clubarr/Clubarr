@@ -193,6 +193,36 @@ class ThemeEngineV2Test extends TestCase
         }
     }
 
+    public function test_button_styles_follow_theme_and_explicit_scope_overrides(): void
+    {
+        $manifest = $this->manifest(['tokens' => [
+            'light' => ['button-style' => 'outlined'],
+            'dark' => ['button-style' => 'filled'],
+        ]]);
+        Manifest::fromArray($manifest);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_member_plugin' => $plugin->id]);
+        $this->assertSame('outlined', Theme::buttonStyle('member', 'light'));
+        $this->assertSame('filled', Theme::buttonStyle('public', 'dark'));
+        $this->assertSame('mixed', Theme::buttonStyle('admin', 'dark'));
+        $admin = User::factory()->create(['is_admin' => true]);
+        $payload = ['selections' => ['admin' => 'default', 'member' => $plugin->id, 'public' => 'inherit'], 'buttonStyles' => ['member' => 'filled', 'public' => 'inherit']];
+        $this->actingAs($admin)->post('/admin/plugins/theme', $payload)->assertSessionHasNoErrors();
+        $this->assertSame('filled', Theme::buttonStyle('member', 'light'));
+        $this->assertSame('filled', Theme::buttonStyle('public', 'light'));
+        $this->assertStringContainsString('--mx-button-secondary-bg:var(--mx-accent)', (string) Theme::pluginCss());
+        $payload['buttonStyles']['public'] = 'outlined';
+        $this->post('/admin/plugins/theme', $payload)->assertSessionHasNoErrors();
+        $this->assertSame('outlined', Theme::buttonStyle('public', 'dark'));
+        $payload['buttonStyles']['member'] = 'url(https://example.com)';
+        $this->post('/admin/plugins/theme', $payload)->assertSessionHasErrors('buttonStyles.member');
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('mixed', Theme::buttonStyle('member', 'dark'));
+        $this->assertFalse(Manifest::validToken('button-style', 'arbitrary-css'));
+    }
+
     public function test_engine_one_rejects_v2_effects(): void
     {
         $this->expectException(InvalidPlugin::class);
