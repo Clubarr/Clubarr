@@ -100,4 +100,47 @@ class ThemeStudioDraftTest extends TestCase
         $registry = json_decode((string) file_get_contents(resource_path('theme/effects.json')), true, 16, JSON_THROW_ON_ERROR);
         $this->assertSame(\App\Plugins\Manifest::THEME_EFFECTS, $registry);
     }
+    public function test_saved_draft_exports_as_an_unsigned_data_only_plugin_without_installing(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $draft = '{"engine":3,"base":"classic","tokens":{"light":{"accent":"#123456"},"dark":{}},"effects":{"motion":"subtle"}}';
+        $this->actingAs($admin)->post('/admin/plugins/theme-draft', ['draft' => $draft])->assertSessionHasNoErrors();
+        $before = (string) Theme::pluginCss();
+        $response = $this->get('/admin/plugins/theme-draft/export?slug=midnight-blue&name=Midnight+Blue&version=1.0.0')
+            ->assertOk()->assertDownload('studio-midnight-blue-1.0.0.zip');
+        $file = $response->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive;
+        try {
+            $this->assertTrue($zip->open($file));
+            $this->assertSame(1, $zip->numFiles);
+            $json = (string) $zip->getFromName('plugin.json');
+            $zip->close();
+            $manifest = \App\Plugins\Manifest::fromArray(json_decode($json, true, 16, JSON_THROW_ON_ERROR));
+            $this->assertSame('studio/midnight-blue', $manifest->id());
+            $this->assertSame('theme', $manifest->type());
+            $this->assertSame([], $manifest->permissions());
+            $this->assertEquals(json_decode($draft), json_decode($json)->theme);
+            $this->assertTrue($manifest->compatible());
+            $this->assertDatabaseMissing('plugins', ['id' => $manifest->id()]);
+            $this->assertSame($before, (string) Theme::pluginCss());
+            $this->assertSame($draft, app(SiteSettings::class)->get('theme_studio_draft'));
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    public function test_package_export_requires_a_saved_draft_valid_identity_and_admin_access(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/plugins/theme-draft/export?slug=blue&name=Blue&version=1.0.0';
+        $this->actingAs($admin)->from('/admin/plugins')->get($url)->assertSessionHasErrors('export');
+        $this->post('/admin/plugins/theme-draft', ['draft' => '{"engine":3,"base":"classic","tokens":{"light":{},"dark":{}}}'])->assertSessionHasNoErrors();
+        $this->get('/admin/plugins/theme-draft/export?slug=../bad&name=Blue&version=1.0.0')->assertSessionHasErrors('slug');
+        $this->get('/admin/plugins/theme-draft/export?slug=blue&name=Blue&version=bad')->assertSessionHasErrors('version');
+        $member = User::factory()->create(['is_admin' => false]);
+        $this->actingAs($member)->get($url)->assertForbidden();
+        $this->assertDatabaseMissing('plugins', ['id' => 'studio/blue']);
+    }
 }
