@@ -34,3 +34,16 @@ test('gallery renders an isolated illustrative sample without a member or admin 
     assert.doesNotMatch(html, /class="mx(?: |")/);
     assert.doesNotMatch(html, /class="cx(?: |")/);
 });
+
+test('Studio preview includes isolated form, status, layout and real chart samples', async () => {
+    const theme = { engine: 3, base: 'classic', tokens: { light: { 'component-preset': 'editorial', 'chart-line-width': '4', 'layout-member-action-columns': 'minmax(0, 1fr)' }, dark: {} } };
+    const html = await render(ThemePreview, { theme, name: 'Draft', fixedMode: 'light', previewOnly: true });
+    assert.match(html, /class="tp-sample-form"/);
+    assert.match(html, /class="tp-sample-status"/);
+    assert.match(html, /class="tp-sample-layout"/);
+    assert.match(html, /class="tp-sample-charts"/);
+    assert.match(html, /--v3-chart-line-width:4/);
+    assert.match(html, /--v3-layout-member-action-columns:minmax\(0, 1fr\)/);
+    assert.match(html, /class="ca-chart"/);
+    assert.doesNotMatch(html, />Apply theme</);
+});
