@@ -51,10 +51,6 @@
     "count": 7,
     "digest": "8154c5e7109da9cde13049b5c1d1bc8a721fd578d23d535a2dfbf3121b5fcac9"
   },
-  "resources/js/pages/AdminHome.vue": {
-    "count": 6,
-    "digest": "01b34dbc4fbf2896d7bf9890693e96a211a142a854037838bc61cf0c82fe68d5"
-  },
   "resources/js/pages/AdminInvitation.vue": {
     "count": 5,
     "digest": "d9be4e385ea3f92deab33f3e955e158a960e0f8526a5838460ce9c9c7f174b17"
@@ -258,10 +254,6 @@
   "resources/js/pages/MemberHelp.vue": {
     "count": 8,
     "digest": "c97a9857eb9ffb94bd00ec306c9377f0274442006e24aa7a14f8e66fb8815b4e"
-  },
-  "resources/js/pages/MemberHome.vue": {
-    "count": 10,
-    "digest": "6d5fb4e7342e6382a743e88fa7f97022771e662c55864ae239e0cc6c98941932"
   },
   "resources/js/pages/MemberInvitations.vue": {
     "count": 5,
