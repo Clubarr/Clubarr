@@ -129,7 +129,7 @@ final class Theme
         $css = ':root{--cb-accent-hex:'.$accent.';--cb-on-accent:'.self::onAccentHex($accent).($display ? ";--cb-font-display:'".$display."'" : '').'}';
 
         // Foyer's one moment of motion: decided here, before the page is drawn (no flicker), and played once (public/js/clubarr-motion.js).
-        $motion = self::current($scope) === 'foyer' && app(SiteSettings::class)->get('animations') !== '0'
+        $motion = self::current($scope) === 'foyer' && self::motionAllowed()
             ? '<script nonce="'.e((string) Vite::cspNonce()).'">try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches){var s=sessionStorage,c=document.documentElement.classList;'
                 .'if(!s.getItem("cb-pass"))c.add("cb-enter-pass");if(!s.getItem("cb-ticket:"+location.pathname))c.add("cb-enter-ticket")}}catch(e){}</script>'
                 .'<script nonce="'.e((string) Vite::cspNonce()).'" src="'.e(asset('js/clubarr-motion.js')).'?v='.e((string) config('clubarr.version')).'" defer></script>'
