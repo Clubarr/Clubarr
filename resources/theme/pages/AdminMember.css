@@ -33,3 +33,16 @@
 @media (max-width: 34rem) {
     .server-facts > div { grid-template-columns: 1fr; }
 }
+
+/* Member control center: shared visual hierarchy without changing access actions. */
+.profile-overview { background-image: radial-gradient(ellipse at top right, var(--cx-experience-tint, var(--cx-surface-2)), transparent 75%); border-color: var(--cx-experience-edge, var(--cx-line)); }
+.profile-metric, .policy-card, .server-card { background-image: linear-gradient(140deg, var(--cx-experience-tint, var(--cx-surface-2)), transparent 85%); border-color: var(--cx-experience-edge, var(--cx-line)); }
+.profile-metric strong { font-size: clamp(1.15rem, 2.2vw, 1.5rem); overflow-wrap: anywhere; }
+.profile-account-counts > span { border: 1px solid var(--cx-line); border-radius: 999px; padding: .3rem .6rem; background: var(--cx-surface); }
+.profile-nav { gap: .45rem; border-top: 1px solid var(--cx-line); padding-top: .75rem; }
+.profile-nav > a { display: inline-flex; align-items: center; padding: .45rem .7rem; min-height: 2.5rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius-sm); background: var(--cx-surface); overflow-wrap: anywhere; text-decoration: none; }
+.profile-nav > a:hover { border-color: var(--cx-accent); text-decoration: underline; }
+.server-card { scroll-margin-top: 4.5rem; }
+.server-card:target { outline: 2px solid var(--cx-accent); outline-offset: 3px; }
+@media (max-width: 34rem) { .profile-nav > a { flex: 1 1 8rem; } .server-actions > :is(a,button) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
+@media (forced-colors: active) { .profile-overview, .profile-metric, .policy-card, .server-card { background-image: none; border-color: CanvasText; } }
