@@ -67,10 +67,4 @@ function remove(channel) {
     </AppShell>
 </template>
 
-<style scoped>
-.channel-title h2 { margin: 0; }
-.settings-form .section { margin-bottom: 0; }
-.nc-rule { min-width:0; border:1px solid var(--cx-line); border-radius:.6rem; padding:.65rem; }
-.nc-rule-channels { display:flex; flex-wrap:wrap; gap:.65rem 1rem; }
-.nc-rule legend { max-width:100%; }
-</style>
+<style scoped src="../../theme/pages/AdminAlertSettings.css"></style>
