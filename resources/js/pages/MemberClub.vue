@@ -1,5 +1,5 @@
 <script setup>
-import { fieldRows } from '../../theme/geometry.js';
+import { fieldRows, clubPosterWidth } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Film, Megaphone, MessageSquare, PenLine, Star, Users, Wrench } from '../../theme/icons.js';
 import { computed, onMounted, ref } from 'vue';
@@ -83,7 +83,7 @@ function interact(url, data) {
                 <div v-else class="club-feed">
                     <article v-for="entry in visibleEntries" :id="entry.anchor" :key="entry.key" class="mx-card club-entry">
                         <div class="club-head">
-                            <div v-if="entry.poster" class="club-poster"><MxPoster :src="entry.poster" :title="entry.title ?? entry.author ?? ''" :width="52" /></div>
+                            <div v-if="entry.poster" class="club-poster"><MxPoster :src="entry.poster" :title="entry.title ?? entry.author ?? ''" :width="clubPosterWidth" /></div>
                             <span v-else class="club-icon"><component :is="activityIcons[entry.kind] ?? MessageSquare" data-icon-role="heading" aria-hidden="true" /></span>
                             <div class="club-who">
                                 <strong v-if="entry.kind === 'post'">{{ entry.author }}</strong>
