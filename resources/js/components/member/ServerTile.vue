@@ -18,7 +18,7 @@ const hint = computed(() => ({
     <article class="mx-card mx-server" :class="`is-${account.status}`">
         <div class="mx-server-head">
             <div class="mx-server-name">
-                <h3 class="mx-truncate">{{ account.name }}</h3>
+                <h3>{{ account.name }}</h3>
                 <span class="mx-muted mx-small">{{ account.type }}</span>
             </div>
             <MxStatus :status="account.status" />
@@ -43,8 +43,10 @@ const hint = computed(() => ({
 .mx-server.is-active { border-top-color: var(--mx-accent-text); }
 .mx-server-actions .mx-btn { min-height: 2.75rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; }
 .mx-server-actions .mx-btn svg { flex: none; }
-.mx-server-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-.mx-server-name { display: grid; min-width: 0; }
+.mx-server-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.mx-server-name { display: grid; flex: 1 1 8rem; min-width: 0; }
+.mx-server-name h3 { overflow-wrap: anywhere; }
+.mx-server-head :deep(.mx-status) { flex: 0 1 auto; max-width: 100%; }
 .mx-server-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .2rem; }
 .mx-server.is-unavailable, .mx-server.is-inactive { background: var(--mx-raised); }
 </style>
