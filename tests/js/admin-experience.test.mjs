@@ -26,3 +26,14 @@ test('charts follow the global motion switch as well as reduced motion', () => {
     assert.match(chart, /themeMotionEnabled/);
     assert.match(chart, /motion\?\.matches \|\| page\.props\.themeMotionEnabled === false/);
 });
+
+test('request navigation has a dedicated group and uses permission-filtered tabs', () => {
+    const shell = read('resources/js/components/admin/AdminLayout.vue');
+    assert.match(shell, /group: 'Requests', items:/);
+    assert.match(read('app/Support/AdminNavigation.php'), /'requests'/);
+    const tabs = read('resources/js/components/admin/RequestNav.vue');
+    assert.match(tabs, /filter\(/);
+    assert.match(tabs, /requestSettings/);
+    assert.match(tabs, /requestQueue/);
+    assert.match(tabs, /analyticsRequests/);
+});
