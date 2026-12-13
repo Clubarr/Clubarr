@@ -92,7 +92,8 @@
           "pages",
           "page.actions",
           "assets",
-          "webhooks"
+          "webhooks",
+          "visual.effects"
         ]
       }
     },
