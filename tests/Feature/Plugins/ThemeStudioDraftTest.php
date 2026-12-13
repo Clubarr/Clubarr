@@ -76,4 +76,28 @@ class ThemeStudioDraftTest extends TestCase
             $this->assertSame($draft, app(SiteSettings::class)->get('theme_studio_draft'));
         }
     }
+    public function test_effect_presets_persist_without_activation_and_reject_unknown_values(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $before = (string) Theme::pluginCss();
+        $draft = '{"engine":3,"base":"classic","tokens":{"light":{},"dark":{}},"effects":{"motion":"atmospheric","glow":"strong","navigation":"pill","layout":"wide"}}';
+        $this->actingAs($admin)->post('/admin/plugins/theme-draft', ['draft' => $draft])->assertSessionHasNoErrors();
+        $this->assertSame($draft, app(SiteSettings::class)->get('theme_studio_draft'));
+        $this->assertSame($before, (string) Theme::pluginCss());
+        foreach ([
+            str_replace('atmospheric', 'url(unsafe)', $draft),
+            str_replace('"navigation":"pill"', '"unknown":"pill"', $draft),
+            str_replace('{"motion":"atmospheric","glow":"strong","navigation":"pill","layout":"wide"}', '[]', $draft),
+        ] as $invalid) {
+            $this->post('/admin/plugins/theme-draft', ['draft' => $invalid])->assertSessionHasErrors('draft');
+            $this->assertSame($draft, app(SiteSettings::class)->get('theme_studio_draft'));
+        }
+    }
+
+    public function test_editor_effect_registry_matches_manifest_contract(): void
+    {
+        $registry = json_decode((string) file_get_contents(resource_path('theme/effects.json')), true, 16, JSON_THROW_ON_ERROR);
+        $this->assertSame(\App\Plugins\Manifest::THEME_EFFECTS, $registry);
+    }
 }
