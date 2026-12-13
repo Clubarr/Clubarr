@@ -50,11 +50,19 @@ const motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-m
 
 function draw() {
     if (disposed || !echarts || !box.value) return;
-    chart ??= echarts.init(box.value, null, { renderer: 'svg' });
-    const p = palette(box.value, props.prefix);
-    const option = typeof props.option === 'function' ? props.option(p) : props.option;
-    chart.setOption(chartOptions(p, option, motion?.matches), true);
-    chart.resize();
+    try {
+        const p = palette(box.value, props.prefix);
+        const option = typeof props.option === 'function' ? props.option(p) : props.option;
+        const resolved = chartOptions(p, option, motion?.matches);
+        chart ??= echarts.init(box.value, null, { renderer: 'svg' });
+        chart.setOption(resolved, true);
+        chart.resize();
+        failed.value = false;
+    } catch {
+        chart?.dispose();
+        chart = undefined;
+        failed.value = true;
+    }
 }
 
 onMounted(async () => {
