@@ -105,7 +105,6 @@ img.mx-brand-mark { background: transparent; }
 .mx-section { display: grid; gap: 1rem; min-width: 0; }
 .mx-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .mx-section-head p { color: var(--mx-muted); font-size: .9375rem; }
-.mx-card { min-width: 0; padding: clamp(1rem, 2.4vw, 1.4rem); border: 1px solid var(--mx-line); border-radius: var(--mx-radius); background: var(--mx-surface); }
 .mx-card-flat { background: var(--mx-raised); }
 .mx-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mx-col, 17rem)), 1fr)); }
 .mx-split { display: grid; gap: clamp(1rem, 2.5vw, 1.75rem); grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
@@ -122,26 +121,13 @@ img.mx-brand-mark { background: transparent; }
 .mx-facts dd { margin: .1rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
 
 /* Buttons */
-.mx-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.1rem; border: 1px solid var(--mx-control); border-radius: 999px; background: var(--mx-surface); color: var(--mx-text); font: inherit; font-size: .9375rem; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.mx-btn:hover { border-color: var(--mx-text); }
-.mx-btn:disabled, .mx-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
-.mx-btn-primary { border-color: transparent; background: var(--mx-accent); color: var(--mx-on-accent); }
-.mx-btn-primary:hover { border-color: transparent; filter: brightness(1.06); }
-.mx-btn-quiet { border-color: transparent; background: transparent; color: var(--mx-accent-text); padding: 0 .6rem; }
-.mx-btn-quiet:hover { border-color: transparent; background: var(--mx-accent-soft); }
-.mx-btn-danger { border-color: color-mix(in srgb, var(--mx-fail) 45%, transparent); color: var(--mx-fail); background: transparent; }
-.mx-btn-danger:hover { border-color: var(--mx-fail); background: var(--mx-fail-soft); }
-.mx-btn-small { min-height: 2.25rem; padding: 0 .85rem; font-size: .875rem; }
 
 /* Forms */
 .mx-field { display: grid; gap: .35rem; min-width: 0; }
 .mx-field > span:first-child, .mx-label { font-size: .875rem; font-weight: 600; }
 .mx-hint { color: var(--mx-muted); font-size: .8125rem; }
 .mx-error { color: var(--mx-fail); font-size: .8125rem; font-weight: 600; }
-.mx-input, .mx select, .mx textarea { width: 100%; min-height: 2.75rem; padding: .55rem .8rem; border: 1px solid var(--mx-control); border-radius: var(--mx-radius-sm); background: var(--mx-surface); color: var(--mx-text); font: inherit; }
 .mx textarea { min-height: 6rem; resize: vertical; }
-.mx-input:focus-visible, .mx select:focus-visible, .mx textarea:focus-visible { outline: 2px solid var(--mx-accent-text); outline-offset: 0; border-color: transparent; }
-.mx-input[aria-invalid="true"] { border-color: var(--mx-fail); }
 .mx-form { display: grid; gap: 1rem; max-width: 34rem; }
 .mx-form-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 .mx-toggle { display: inline-flex; align-items: center; gap: .7rem; cursor: pointer; }
@@ -154,12 +140,6 @@ img.mx-brand-mark { background: transparent; }
 .mx-toggle input:disabled + .mx-toggle-track { opacity: .5; }
 
 /* Status */
-.mx-status { display: inline-flex; align-items: center; gap: .35rem; width: fit-content; padding: .2rem .6rem .2rem .45rem; border-radius: 999px; font-size: .8125rem; font-weight: 650; line-height: 1.3; white-space: nowrap; }
-.mx-status.is-ok { color: var(--mx-ok); background: var(--mx-ok-soft); }
-.mx-status.is-warn { color: var(--mx-warn); background: var(--mx-warn-soft); }
-.mx-status.is-fail { color: var(--mx-fail); background: var(--mx-fail-soft); }
-.mx-status.is-info { color: var(--mx-info); background: var(--mx-info-soft); }
-.mx-status.is-off { color: var(--mx-off); background: var(--mx-off-soft); }
 
 /* Notices */
 .mx-notice { display: flex; gap: .8rem; align-items: flex-start; padding: .9rem 1rem; border: 1px solid var(--mx-line); border-left-width: 4px; border-radius: var(--mx-radius-sm); background: var(--mx-surface); }
