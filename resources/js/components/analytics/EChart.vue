@@ -55,7 +55,7 @@ function draw() {
     try {
         const p = palette(box.value, props.prefix);
         const option = typeof props.option === 'function' ? props.option(p) : props.option;
-        const resolved = chartOptions(p, option, motion?.matches || page.props.themeMotionEnabled === false);
+        const resolved = chartOptions(p, option, motion?.matches || page?.props?.themeMotionEnabled === false);
         chart ??= echarts.init(box.value, null, { renderer: 'svg' });
         chart.setOption(resolved, true);
         chart.resize();
@@ -86,7 +86,7 @@ onMounted(async () => {
     motion?.addEventListener?.('change', draw);
     media?.addEventListener?.('change', draw);
 });
-watch(() => [props.option, props.table, page.props.themeMotionEnabled], draw, { deep: true });
+watch(() => [props.option, props.table, page?.props?.themeMotionEnabled], draw, { deep: true });
 onBeforeUnmount(() => {
     disposed = true;
     observer?.disconnect();
