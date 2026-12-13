@@ -1,0 +1,18 @@
+.cx-integration-page, .cx-integration-section { display: grid; gap: var(--v3-gap, .85rem); min-width: 0; width: 100%; }
+.cx-integration-page > *, .cx-integration-section > * { min-width: 0; }
+.cx-integration-page :deep(.cx-page-header > div) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.cx-integration-tabs .cx-btn[aria-pressed=true] { border-color: var(--cx-accent); }
+.cx-integration-info { padding: .55rem .75rem; border: 1px solid var(--cx-line); border-radius: var(--v3-radius, var(--cx-radius)); }
+.cx-integration-info summary { cursor: pointer; font-size: .8rem; color: var(--cx-muted); }
+.cx-integration-info p { margin-top: .5rem; }
+.cx-integration-page :deep(.settings-form), .cx-integration-page :deep(.settings-form label) { min-width: 0; }
+.cx-integration-page :deep(.settings-form input), .cx-integration-page :deep(.settings-form select) { min-width: 0; width: 100%; max-width: 100%; }
+.cx-integration-editor { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+.cx-integration-editor .cx-dialog-head { align-items: flex-start; }
+.cx-integration-editor h2 { overflow-wrap: anywhere; min-width: 0; }
+.cx-editor-actions { justify-content: flex-end; flex-wrap: wrap; }
+@media (max-width: 480px) {
+    .cx-integration-editor { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
+    .cx-editor-actions > button { flex: 1 1 auto; }
+}
+.integration-event-checkbox { width: auto; }
