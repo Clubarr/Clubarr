@@ -1,11 +1,17 @@
 <script setup>
 import { computed } from 'vue';
 import { t } from '../../support/i18n.js';
+import { selectSeason } from '../../support/seasonsStudio.js';
 import VisualEffectsPreview from './VisualEffectsPreview.vue';
 
 const props = defineProps({ values: Object, fields: Array, errors: Object, processing: Boolean, dirty: Boolean, enabled: Boolean });
 const emit = defineEmits(['change', 'save', 'reset']);
 const set = (key, value) => emit('change', key, value);
+function chooseSeason(key) {
+    const next = selectSeason(props.values, key);
+    set('preset', next.preset);
+    set('mode', next.mode);
+}
 const seasons = [
     { key: 'christmas', label: 'Christmas', detail: 'Snow and festive lights', symbol: '❄' },
     { key: 'new-year', label: 'New Year', detail: 'Fireworks and confetti', symbol: '✦' },
@@ -43,12 +49,12 @@ const chosen = computed(() => seasons.find(s => s.key === props.values.preset) ?
             <div class="seasons-choice" role="group" :aria-label="t('Activation mode')">
                 <button v-for="mode in modes" :key="mode.key" type="button" :aria-pressed="values.mode === mode.key" @click="set('mode', mode.key)">{{ t(mode.label) }}</button>
             </div>
-            <p v-if="values.mode !== 'manual'" class="cx-hint">{{ t('Selecting a season below changes the preview. Switch to Manual to use that season everywhere.') }}</p>
+            <p v-if="values.mode !== 'manual'" class="cx-hint">{{ t('Selecting a season switches to Manual. Save to apply it to the portal.') }}</p>
         </section>
         <section class="seasons-section">
             <div class="seasons-heading"><h3>{{ t('Season collection') }}</h3><p>{{ t('Eight different atmospheres. One shared theme.') }}</p></div>
             <div class="seasons-collection" role="group" :aria-label="t('Season collection')">
-                <button v-for="season in seasons" :key="season.key" type="button" class="season-tile" :data-season="season.key" :aria-pressed="values.preset === season.key" @click="set('preset', season.key)">
+                <button v-for="season in seasons" :key="season.key" type="button" class="season-tile" :data-season="season.key" :aria-pressed="values.preset === season.key" @click="chooseSeason(season.key)">
                     <span class="season-symbol" aria-hidden="true">{{ season.symbol }}</span>
                     <span class="season-name">{{ t(season.label) }}</span>
                     <span class="season-detail">{{ t(season.detail) }}</span>
