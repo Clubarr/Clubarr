@@ -1,0 +1,130 @@
+/* Shared admin experience. Use the existing Theme Engine semantic tokens;
+ * no separate palette, no extra runtime, no changes to member/public themes.
+ * Keep popovers and dialogs outside new stacking/overflow contexts. */
+.cx {
+    --cx-experience-tint: color-mix(in srgb, var(--cx-accent) 7%, var(--cx-surface));
+    --cx-experience-edge: color-mix(in srgb, var(--cx-accent) 17%, var(--cx-line));
+    --cx-experience-depth: 0 2px 6px color-mix(in srgb, var(--cx-text) 3%, transparent);
+    --cx-experience-hover: 0 5px 16px color-mix(in srgb, var(--cx-text) 8%, transparent);
+    --cx-experience-ease: cubic-bezier(.2,.8,.2,1);
+}
+.cx-content > .cx-page-header,
+.cx-content > .cx-auto > .cx-page-header {
+    padding: clamp(1rem, 2.4vw, 1.65rem);
+    border: 1px solid var(--cx-experience-edge);
+    border-radius: var(--cx-radius);
+    background: radial-gradient(ellipse at 0% 0%, var(--cx-experience-tint), transparent 70%), var(--cx-surface);
+    box-shadow: var(--cx-experience-depth);
+    align-items: center;
+}
+.cx-page-header h1 { text-wrap: balance; }
+.cx-page-header > div { min-width: 0; }
+.cx-page-header p { line-height: 1.6; overflow-wrap: anywhere; }
+.cx-eyebrow { letter-spacing: .12em; }
+.cx-panel {
+    box-shadow: var(--v3-shadow, var(--cx-experience-depth));
+}
+.cx-panel-head {
+    border-radius: var(--cx-radius) var(--cx-radius) 0 0;
+    background: linear-gradient(110deg, var(--cx-experience-tint), var(--cx-surface) 75%);
+}
+.cx-panel-head > div { min-width: 0; }
+.cx-panel-head h2 { overflow-wrap: anywhere; }
+.cx-panel-head h2 svg { flex: none; color: var(--cx-accent-ink); }
+.cx-panel-head p { line-height: 1.5; }
+.cx-stat {
+    gap: .4rem;
+    background: linear-gradient(135deg, var(--cx-experience-tint), var(--cx-surface) 78%);
+    border-color: var(--cx-experience-edge);
+    box-shadow: var(--v3-shadow, var(--cx-experience-depth));
+}
+.cx-stat-label svg { color: var(--cx-accent-ink); }
+.cx-stat-value { font-size: clamp(1.55rem, 2.6vw, 2rem); }
+.cx-sidebar {
+    background: linear-gradient(180deg, var(--cx-experience-tint), var(--cx-surface) 12rem);
+}
+.cx-nav-link[aria-current="page"] {
+    box-shadow: inset 0 0 0 1px var(--cx-experience-edge);
+}
+.cx-topbar { border-bottom-color: var(--cx-experience-edge); }
+.cx-search-trigger { box-shadow: var(--cx-experience-depth); }
+.cx :is(.cx-btn, .button).is-primary,
+.cx .button.primary {
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--cx-accent) 18%, transparent);
+}
+.cx :is(.cx-btn, .button):disabled { box-shadow: none; }
+.cx-field:focus-within { color: var(--cx-accent-ink); }
+.cx-field:focus-within :is(input,textarea,select):focus {
+    border-color: var(--cx-accent);
+}
+.cx-table-wrap tbody tr:hover,
+.cx .table-wrap tbody tr:hover { background-color: var(--cx-surface-2); }
+.cx-dialog-head {
+    background: linear-gradient(110deg, var(--cx-experience-tint), var(--cx-surface) 80%);
+    border-radius: var(--v3-radius, 12px) var(--v3-radius, 12px) 0 0;
+    padding-bottom: .85rem;
+}
+.cx-dialog-body { padding-top: .8rem; }
+.cx-dialog::backdrop { backdrop-filter: blur(2px); }
+.cx :is(.cx-btn, .button, .cx-nav-link, .cx-search-trigger, .cx-icon-btn):focus-visible {
+    outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+    .cx a.cx-stat:hover { border-color: var(--cx-accent); box-shadow: var(--cx-experience-hover); }
+    .cx :is(.cx-btn, .button):not(:disabled, [aria-disabled="true"]):hover { border-color: var(--cx-accent); }
+    .cx :is(.cx-btn, .button).is-danger:hover { border-color: var(--cx-fail); }
+}
+@keyframes cx-experience-reveal {
+    from { opacity: .8; }
+    to { opacity: 1; }
+}
+@keyframes cx-experience-dialog {
+    from { opacity: .85; translate: 0 .35rem; }
+    to { opacity: 1; translate: 0 0; }
+}
+@keyframes cx-experience-indicator {
+    from { opacity: .5; }
+    to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .cx:not([data-theme-motion="off"]) :is(.cx-page-header, .cx-stat) {
+        animation: cx-experience-reveal 220ms var(--cx-experience-ease);
+    }
+    .cx:not([data-theme-motion="off"]) :is(.cx-btn, .button, .cx-nav-link, .cx-icon-btn, .cx-search-trigger, a.cx-stat, .cx-field input, .cx-field textarea, .cx-field select) {
+        transition: background-color 160ms ease, border-color 160ms ease, box-shadow 180ms ease, color 160ms ease;
+    }
+    .cx:not([data-theme-motion="off"]) :is(.cx-btn, .button):not(:disabled, [aria-disabled="true"]):active {
+        scale: .98;
+    }
+    .cx:not([data-theme-motion="off"]) .cx-nav-link[aria-current="page"]::before {
+        animation: cx-experience-indicator 200ms ease;
+    }
+    .cx:not([data-theme-motion="off"]) .cx-dialog[open] {
+        animation: cx-experience-dialog 190ms var(--cx-experience-ease);
+    }
+}
+.cx[data-theme-motion="off"] :is(.cx-page-header, .cx-stat, .cx-btn, .button, .cx-nav-link, .cx-icon-btn, .cx-search-trigger, .cx-dialog, .cx-skeleton, .ca-live .cx-dot),
+.cx[data-theme-motion="off"] .cx-nav-link::before {
+    animation: none;
+    transition: none;
+}
+@media (max-width: 600px) {
+    .cx-content > .cx-page-header,
+    .cx-content > .cx-auto > .cx-page-header { align-items: flex-start; }
+    .cx-page-header > .cx-actions { width: 100%; }
+    .cx-page-header > .cx-actions > :is(a,button) {
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-align: center;
+    }
+}
+@media (forced-colors: active) {
+    .cx :is(.cx-page-header, .cx-panel-head, .cx-stat, .cx-sidebar, .cx-dialog-head) {
+        background: Canvas;
+        box-shadow: none;
+    }
+    .cx :is(.cx-btn, .button, .cx-nav-link) { box-shadow: none; }
+    .cx :is(.cx-page-header, .cx-stat) { border-color: CanvasText; }
+    .cx-dialog::backdrop { backdrop-filter: none; }
+}
