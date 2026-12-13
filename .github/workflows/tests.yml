@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
@@ -50,6 +51,12 @@ jobs:
 
       - name: Interface tests (admin components, node --test)
         run: npm test
+
+      - name: Theme boundary legacy ratchet
+        if: github.event_name == 'pull_request' && matrix.php == '8.4'
+        env:
+          THEME_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/theme-boundary.mjs --base "$THEME_BASE"
 
       - name: Chromium portal layout and theme matrix
         if: matrix.php == '8.4'
