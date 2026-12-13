@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Plugins\Manifest;
+
 use Illuminate\Validation\ValidationException;
 use JsonException;
 use stdClass;
@@ -52,11 +54,7 @@ final class ThemeStudio
             }
             $tokens->{$mode} = new stdClass;
             foreach (get_object_vars($input) as $name => $value) {
-                $valid = match ($name) {
-                    'component-preset' => ThemeContract::preset($value) !== [],
-                    'button-style' => in_array($value, Theme::BUTTON_STYLES, true),
-                    default => ThemeContract::validComponentToken((string) $name, $value, ThemeContract::VERSION),
-                };
+                $valid = Manifest::validToken((string) $name, $value, ThemeContract::VERSION);
                 if (! $valid) {
                     return null;
                 }
