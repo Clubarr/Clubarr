@@ -1,5 +1,7 @@
 // Real Chromium layout smoke test of the shared CSS contract. This is a
 // component fixture, not a substitute for end-to-end application/Safari QA.
+import { build } from 'vite';
+import vue from '@vitejs/plugin-vue';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -110,15 +112,38 @@ async function run() {
 }
 run().catch(error => { result.dataset.result = 'failed'; result.textContent = error.message; });
 </script>`;
-const dir = mkdtempSync(join(tmpdir(), 'clubarr-browser-'));
-try {
-    const file = join(dir, 'fixture.html');
-    writeFileSync(file, fixture);
-    const browser = process.env.CHROME_BIN || ['google-chrome', 'chromium', 'chromium-browser'].find(name => spawnSync(name, ['--version'], { stdio: 'ignore' }).status === 0);
-    assert.ok(browser, 'Chromium/Chrome is required for the portal browser gate');
-    const run = spawnSync(browser, ['--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--user-data-dir=' + join(dir, 'profile'), '--virtual-time-budget=30000', '--dump-dom', 'file://' + file], { encoding: 'utf8', timeout: 90000, maxBuffer: 8 * 1024 * 1024 });
-    assert.equal(run.status, 0, String(run.error ?? run.stderr).slice(-2000));
-    const marker = run.stdout.match(/<output id="result"(?: data-result="([^"]+)")?>([^<]*)<\/output>/);
-    assert.equal(marker?.[1], 'passed', marker?.[2] ?? 'No browser result');
-    console.log(marker[2]);
-} finally { rmSync(dir, { recursive: true, force: true }); }
+function checkInChromium(fixture) {
+    const dir = mkdtempSync(join(tmpdir(), 'clubarr-browser-'));
+    try {
+        const file = join(dir, 'fixture.html');
+        writeFileSync(file, fixture);
+        const browser = process.env.CHROME_BIN || ['google-chrome', 'chromium', 'chromium-browser'].find(name => spawnSync(name, ['--version'], { stdio: 'ignore' }).status === 0);
+        assert.ok(browser, 'Chromium/Chrome is required for the portal browser gate');
+        const run = spawnSync(browser, ['--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--user-data-dir=' + join(dir, 'profile'), '--virtual-time-budget=30000', '--dump-dom', 'file://' + file], { encoding: 'utf8', timeout: 90000, maxBuffer: 8 * 1024 * 1024 });
+        assert.equal(run.status, 0, String(run.error ?? run.stderr).slice(-2000));
+        const marker = run.stdout.match(/<output id="result"(?: data-result="([^"]+)")?>([^<]*)<\/output>/);
+        assert.equal(marker?.[1], 'passed', marker?.[2] ?? 'No browser result');
+        console.log(marker[2]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+checkInChromium(fixture);
+
+// Build the real SFCs with the production Vue plugin. Keep the fixture in
+// memory and outside the app entry graph so no test route ships.
+const bundle = await build({
+    configFile: false, publicDir: false, logLevel: 'error', plugins: [vue()],
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    build: {
+        write: false,
+        lib: { entry: 'tests/browser/shared-components.js', name: 'SharedComponents', formats: ['iife'] },
+    },
+});
+const { output } = Array.isArray(bundle) ? bundle[0] : bundle;
+const js = output.find(asset => asset.type === 'chunk').code;
+const builtCss = output.find(asset => asset.fileName.endsWith('.css')).source;
+assert.match(builtCss, /prefers-reduced-motion: *reduce/);
+const portalCss = ['public/css/member-tokens.css', 'public/css/portal-chrome.css'].map(source).join('\n');
+checkInChromium(`<!doctype html><style>${portalCss}\n${builtCss}</style>
+    <output id="result">running</output><div id="app"></div>
+    <script>${js.replaceAll('</script', '<\\/script')}</script>`);
