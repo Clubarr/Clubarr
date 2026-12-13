@@ -211,9 +211,14 @@ class StudioConnectionsController
                 'optionsUrl' => route('filament.admin.studio.requests.options', $server),
                 'connections' => collect(['movie' => 'radarr', 'tv' => 'sonarr'])->map(function ($provider, $type) use ($server, $settings) {
                     $saved = $server->request_settings[$type] ?? [];
+                    $globalUrl = rtrim((string) $settings->get($provider.'_url'), '/');
+                    $globalKey = (string) $settings->get($provider.'_api_key');
+                    $integrationUrl = $globalUrl !== '' && $globalKey !== '' ? $globalUrl : null;
 
                     return [
-                        'enabled' => $saved !== [], 'url' => $saved['url'] ?? (string) $settings->get($provider.'_url'),
+                        'enabled' => $saved !== [], 'url' => $saved['url'] ?? $globalUrl,
+                        'integrationUrl' => $integrationUrl,
+                        'usesIntegration' => $integrationUrl !== null && ($saved === [] || (($saved['url'] ?? null) === $globalUrl && ($saved['key'] ?? null) === $globalKey)),
                         'root' => $saved['root'] ?? '', 'profile' => $saved['profile'] ?? null,
                     ];
                 }),
@@ -264,7 +269,8 @@ class StudioConnectionsController
         abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         $data = $request->validate([
             'type' => ['required', Rule::in(['movie', 'tv'])],
-            'url' => ['required', 'url:http,https', 'max:255'], 'key' => ['nullable', 'string', 'max:500'],
+            'url' => [Rule::requiredIf(! $request->boolean('use_integration')), 'nullable', 'url:http,https', 'max:255'], 'key' => ['nullable', 'string', 'max:500'],
+            'use_integration' => ['sometimes', 'boolean'],
         ]);
         try {
             [$url, $key] = $this->arrCredentials($server, $data);
@@ -280,7 +286,8 @@ class StudioConnectionsController
         abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         $data = $request->validate([
             'type' => ['required', Rule::in(['movie', 'tv'])], 'enabled' => ['required', 'boolean'],
-            'url' => ['required_if:enabled,true', 'nullable', 'url:http,https', 'max:255'],
+            'url' => [Rule::requiredIf($request->boolean('enabled') && ! $request->boolean('use_integration')), 'nullable', 'url:http,https', 'max:255'],
+            'use_integration' => ['sometimes', 'boolean'],
             'key' => ['nullable', 'string', 'max:500'],
             'profile' => ['required_if:enabled,true', 'nullable', 'integer', 'min:1'],
             'root' => ['required_if:enabled,true', 'nullable', 'string', 'max:1024'],
@@ -320,6 +327,18 @@ class StudioConnectionsController
     /** @return array{string, string} */
     private function arrCredentials(MediaServer $server, array $data): array
     {
+        if (! empty($data['use_integration'])) {
+            $provider = $data['type'] === 'movie' ? 'radarr' : 'sonarr';
+            $settings = app(SiteSettings::class);
+            $address = (string) $settings->get($provider.'_url');
+            $secret = (string) $settings->get($provider.'_api_key');
+            if ($address === '' || $secret === '') {
+                throw new MediaServerException(__('Enter an API key.'));
+            }
+
+            return [ServerHttp::checkedBase($address), $secret];
+        }
+
         $url = ServerHttp::checkedBase((string) $data['url']);
         $key = (string) ($data['key'] ?? '');
         if ($key === '') {
