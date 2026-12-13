@@ -236,3 +236,15 @@ test('server, security, access and plugin pages retire their local visual findin
         assert.ok(readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8').trim());
     }
 });
+
+test('remaining administrative and registration page batch is owned by Theme Engine', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ["AdminAutomation","AdminBackups","AdminJobs","AdminManagement","AdminMarketplace","AdminMember","AdminPolicies","AdminRoles","AdminWebhooks","AdminWorkflowRun","Invitations","PublicRegistration"]) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+        assert.match(source, /<style scoped src="..\/..\/theme\/pages\//);
+        assert.ok(readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8').trim());
+    }
+});
