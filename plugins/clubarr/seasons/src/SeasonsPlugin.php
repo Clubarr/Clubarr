@@ -31,6 +31,10 @@ final class SeasonsPlugin extends Plugin
                 'intensity' => $config['intensity'] ?? 'extreme',
                 'density' => $config['density'] ?? 85,
                 'speed' => $config['speed'] ?? 65,
+                'glow' => $config['glow'] ?? 90,
+                'depth' => $config['depth'] ?? 100,
+                'decorations' => ($config['decorations'] ?? 'yes') === 'yes',
+                'wind' => ($config['wind'] ?? 'yes') === 'yes',
             ];
         });
     }
