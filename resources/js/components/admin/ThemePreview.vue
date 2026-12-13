@@ -6,7 +6,8 @@ import { router } from '@inertiajs/vue3';
 import { t } from '../../support/i18n.js';
 import Donut from '../analytics/Donut.vue';
 import SeriesChart from '../analytics/SeriesChart.vue';
-import { previewStyle, previewContrast } from '../../../theme/preview.js';
+import Heatmap from '../analytics/Heatmap.vue';
+import { isolatedPreviewStyle, previewContrast } from '../../../theme/preview.js';
 import { previewOptions, applyPayload } from '../../support/themePreview.js';
 
 const props = defineProps({
@@ -24,13 +25,14 @@ const replay = ref(0);
 const applying = ref(false);
 const error = ref('');
 const expanded = ref(!props.compact);
-const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles));
+const styles = computed(() => isolatedPreviewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles));
 const contrast = computed(() => previewContrast(styles.value));
 const contrastNames = computed(() => ({
     body: t('Page text'), card: t('Card text'), muted: t('Muted text'), accent: t('Accent text'),
     primary: t('Primary button'), secondary: t('Secondary button'),
 }));
 const chartRevision = computed(() => JSON.stringify(styles.value));
+const heatmapData = [[1, 8, 3], [2, 12, 8], [4, 18, 12], [6, 21, 5]];
 const chartLabels = ['1', '2', '3', '4', '5'];
 const chartSeries = computed(() => [
     { name: t('Requests'), data: [4, 8, 6, 12, 9], type: 'bar' },
@@ -108,12 +110,26 @@ function apply() {
                         <span><StatusGlyph role="warn" data-icon-role="feedback" /> {{ t('Pending') }}</span>
                         <span><StatusGlyph role="fail" data-icon-role="feedback" /> {{ t('Not working') }}</span>
                     </div>
+                    <div class="tp-sample-notice"><StatusGlyph role="warn" /><span>{{ t('Needs attention') }}</span></div>
+                    <div class="tp-sample-empty"><Film aria-hidden="true" /><span>{{ t('No entries') }}</span></div>
+                    <div class="tp-sample-skeleton" aria-hidden="true"></div>
+                    <div class="tp-sample-dialog"><b>{{ t('Dialog preview') }}</b><p>{{ t('Sample content') }}</p><div class="tp-cta">{{ t('Close') }}</div></div>
+                    <div class="tp-sample-metrics">
+                        <div class="tp-card" v-for="i in 3" :key="i"><b>{{ i * 12 }}</b><small>{{ t('Activity') }}</small></div>
+                    </div>
                     <div class="tp-sample-layout">
                         <div class="tp-card" v-for="i in 3" :key="i"><b>{{ t('Overview') }} {{ i }}</b><small>{{ t('Sample content') }}</small></div>
+                    </div>
+                    <div class="tp-sample-libraries">
+                        <div class="tp-card" v-for="i in 2" :key="i"><Film aria-hidden="true" /><b>{{ t('Library') }} {{ i }}</b></div>
+                    </div>
+                    <div class="tp-sample-requests">
+                        <div class="tp-card" v-for="i in 2" :key="i"><b>{{ t('Requests') }} {{ i }}</b><small>{{ t('Pending') }}</small></div>
                     </div>
                     <div :key="chartRevision" class="tp-sample-charts">
                         <div class="tp-card"><b>{{ t('Activity') }}</b><SeriesChart :labels="chartLabels" :series="chartSeries" :label="t('Activity')" prefix="tp" /></div>
                         <div class="tp-card"><b>{{ t('Status') }}</b><Donut :items="chartItems" :label="t('Status')" prefix="tp" /></div>
+                        <div class="tp-card tp-heatmap"><b>{{ t('Activity') }}</b><Heatmap :data="heatmapData" :label="t('Activity')" prefix="tp" /></div>
                     </div>
                 </template>
             </div>
