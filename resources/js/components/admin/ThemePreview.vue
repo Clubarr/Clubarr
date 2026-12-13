@@ -87,6 +87,7 @@ function apply() {
         </label>
         <div :key="replay + ':' + mode + ':' + scope" class="tp-stage" :style="styles" :data-scope="scope" :data-preview-width="viewport" :aria-label="t('Illustrative theme preview')">
             <div class="tp-nav"><Film data-icon-role="feedback" aria-hidden="true" /><b>{{ name }}</b><span>{{ t('Preview') }}</span></div>
+            <div v-if="previewOnly" class="tp-sample-nav"><span>{{ t('Overview') }}</span><span>{{ t('My access') }}</span><span>{{ t('Requests') }}</span></div>
             <div class="tp-body">
                 <div class="tp-hero">
                     <div class="tp-copy"><small>{{ t('Preview') }}</small><b>{{ scope === 'admin' ? t('Admin theme') : scope === 'public' ? t('Welcome') : t('Membership') }}</b></div>
