@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
-import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Ticket, Wrench } from 'lucide-vue-next';
+import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Wrench } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
@@ -67,7 +67,6 @@ const notices = computed(() => props.warnings.filter(warning => !['expired', 'pa
 const quickActions = computed(() => [
     props.requestQuota?.canSubmit ? { key: 'request', label: t('Request a title'), icon: Compass, url: props.urls.requests } : null,
     hasActive.value && props.urls.find && portalVisible(props.site?.portal, 'library') ? { key: 'find', label: t('Where can I watch it?'), icon: Search, url: props.urls.find } : null,
-    { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access },
     showStatistics.value && props.urls.stats ? { key: 'stats', label: t('Statistics'), icon: BarChart3, url: props.urls.stats } : null,
     props.urls.inviteFriend ? { key: 'invite', label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
     { key: 'help', label: t('Get help'), icon: CircleHelp, url: props.urls.help },
