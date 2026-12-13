@@ -17,7 +17,7 @@
     {{ $css }}
     @vite('resources/theme/seasonal-entry.js')
 </head>
-<body data-portal-effects="{{ json_encode(\App\Services\VisualEffects::forSurface('public'), JSON_THROW_ON_ERROR) }}" class="mx site-public" @if (! \App\Services\Theme::motionAllowed()) data-theme-motion="off" @endif data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
+<body data-portal-effects="{{ json_encode(\App\Services\VisualEffects::forSurface('public'), JSON_THROW_ON_ERROR) }}" data-account-effects="{{ auth()->check() && auth()->user() instanceof \App\Models\User ? (auth()->user()->visual_effects ? 'on' : 'off') : '' }}" class="mx site-public" @if (! \App\Services\Theme::motionAllowed()) data-theme-motion="off" @endif data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
 <a class="site-skip" href="#site-content">{{ __('Skip to content') }}</a>
 <header class="portal-header">
     <div class="top portal-header-inner">
@@ -29,6 +29,9 @@
         <button id="site-theme-toggle" class="site-theme-toggle" type="button" aria-label="{{ __('Dark mode') }}" aria-pressed="false">
             {{ \App\Services\ThemeSurfaces::fragment('theme-toggle-icons') }}
         </button>
+        @guest
+        <button id="site-effects-toggle" class="btn" type="button" aria-pressed="true" hidden>{{ __('Visual effects') }}</button>
+        @endguest
         <a class="btn primary" href="{{ $login }}">{{ __('Sign in') }}</a>
     </nav>
     </div>
