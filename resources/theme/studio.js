@@ -1,17 +1,47 @@
 import registry from './component-tokens.json' with { type: 'json' };
 import presets from './presets.json' with { type: 'json' };
 
+const colorNames = ['accent', 'accent-text', 'background', 'surface', 'raised', 'text', 'muted', 'line'];
+const pixels = (min, max) => Array.from({ length: max - min + 1 }, (_, index) => (index + min) + 'px');
+const radius = pixels(0, 99);
+const geometry = {
+    'button-radius': [...radius, '999px'],
+    'button-height': pixels(44, 64),
+    'button-padding': pixels(8, 32),
+    'button-font-size': pixels(14, 20),
+    'button-weight': ['400', '500', '600', '700'],
+    'button-icon-size': pixels(16, 24),
+    'control-radius': radius,
+    'card-padding': pixels(12, 32),
+    'navigation-radius': [...radius, '999px'],
+    radius,
+};
 const definitions = Object.freeze({
+    ...Object.fromEntries(colorNames.map(name => [name, []])),
+    font: ['system', 'serif', 'rounded', 'mono'],
+    ...geometry,
     'component-preset': Object.keys(presets),
     'button-style': ['mixed', 'filled', 'outlined'],
     ...Object.fromEntries(Object.entries(registry).map(([name, definition]) => [name, definition.values])),
 });
-export const studioDefinitions = Object.entries(definitions).map(([name, values]) => ({ name, values }));
+export const studioDefinitions = Object.entries(definitions).map(([name, values]) => ({
+    name, values,
+    kind: colorNames.includes(name) ? 'color' : 'select',
+    group: colorNames.includes(name) || name === 'font' ? 'palette' : Object.hasOwn(geometry, name) || name === 'button-style' ? 'geometry' : name.startsWith('chart-') ? 'chart' : name.startsWith('layout-') ? 'layout' : 'component',
+}));
 const bases = ['classic', 'foyer', 'streaming', 'midnight'];
 const modes = ['light', 'dark'];
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const exactKeys = (value, keys) => isRecord(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
-const valid = (name, value) => Object.hasOwn(definitions, name) && typeof value === 'string' && definitions[name].includes(value);
+function valid(name, value) {
+    if (!Object.hasOwn(definitions, name) || typeof value !== 'string') return false;
+    if (colorNames.includes(name)) return value.length === 7 && /^#[0-9a-f]{6}$/i.test(value);
+    if (['radius', 'control-radius', 'button-radius', 'navigation-radius'].includes(name)) {
+        // Match the existing manifest contract, including previously accepted leading zeros.
+        return (value.length === 3 || value.length === 4) && /^\d{1,2}px$/.test(value) || definitions[name].includes(value);
+    }
+    return definitions[name].includes(value);
+}
 
 export function createStudioDraft() {
     return { engine: 3, base: 'classic', tokens: { light: {}, dark: {} } };
