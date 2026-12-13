@@ -20,11 +20,26 @@ export function effectBudget(intensity, density = 85, compact = false) {
     return Math.max(12, Math.round(cap * Math.min(100, Math.max(10, Number.isFinite(value) ? value : 85)) / 100 * (compact ? .55 : 1)));
 }
 
+const clamp = (value, fallback, min = 0) => {
+    const n = value === '' || value == null ? fallback : Number(value);
+    return Math.max(min, Math.min(100, Number.isFinite(n) ? n : fallback));
+};
+export function previewOptions(config = {}) {
+    return {
+        preset: visualPreset(config.preset) ? config.preset : 'christmas',
+        intensity: ['subtle', 'celebration', 'extreme'].includes(config.intensity) ? config.intensity : 'extreme',
+        density: clamp(config.density, 85, 10), speed: clamp(config.speed, 65, 10),
+        glow: clamp(config.glow, 90), depth: clamp(config.depth, 100),
+        decorations: ![false, 'no'].includes(config.decorations),
+        wind: ![false, 'no'].includes(config.wind),
+    };
+}
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const choose = a => a[Math.floor(Math.random() * a.length)];
 
 export function mountVisualEffects(host, options = [], { celebration = false } = {}) {
-    const configs = options.filter(x => x && visualPreset(x.preset)).slice(0, 3);
+    const configs = options.filter(x => x && visualPreset(x.preset)).slice(0, 3).map(previewOptions);
     if (!configs.length || typeof window === 'undefined') return () => {};
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const canvas = document.createElement('canvas');
@@ -48,7 +63,7 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
     window.addEventListener('resize', resize);
     resize();
     const make = (config, burst = false, x = rand(0, w), y = rand(-h, 0)) => {
-        const preset = visualPreset(config.preset), z = rand(.2, 1), a = rand(0, Math.PI * 2), v = rand(45, 230);
+        const preset = visualPreset(config.preset), z = 1 - rand(0, .8) * config.depth / 100, a = rand(0, Math.PI * 2), v = rand(45, 230);
         const speed = Number(config.speed) || 65;
         const scale = .4 + Math.max(10, Math.min(100, speed)) / 100;
         return { config, kind: burst ? 'firework' : preset.kind === 'burst' ? 'confetti' : preset.kind,
@@ -61,7 +76,7 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
     }
     function ambient(config) {
         const preset = visualPreset(config.preset), strong = config.intensity === 'extreme';
-        const opacity = celebration ? .20 : strong ? .085 : .035;
+        const opacity = (celebration ? .20 : strong ? .085 : .035) * config.glow / 100;
         for (let i = 0; i < preset.ambient.length; i++) {
             const x = w * (.15 + i * .35) + Math.sin(elapsed * .45 + i) * w * .08;
             const y = h * (.10 + .14 * (i % 2));
@@ -71,7 +86,7 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
             ctx.globalAlpha = opacity; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
         }
         ctx.globalAlpha = 1;
-        if (config.preset === 'christmas' && config.intensity !== 'subtle') {
+        if (config.decorations && config.preset === 'christmas' && config.intensity !== 'subtle') {
             ctx.lineWidth = 1; ctx.strokeStyle = '#778b79'; ctx.beginPath();
             ctx.moveTo(0, 7); ctx.quadraticCurveTo(w / 2, 42, w, 7); ctx.stroke();
             const count = Math.max(8, Math.floor(w / 32));
@@ -152,7 +167,7 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
             particles.push(make(c, false, rand(0,w), elapsed < .1 ? rand(0,h) : rand(-60,-8)));
         }
         for (const p of particles) {
-            const wind = Math.sin(elapsed * .85 + p.z * 4) * 22;
+            const wind = p.config.wind ? Math.sin(elapsed * .85 + p.z * 4) * 22 : 0;
             p.x += (p.vx + (p.kind === 'firework' ? 0 : wind)) * dt;
             p.y += p.vy * dt; p.angle += p.spin * dt; p.life -= dt;
             if (p.kind === 'firework') { p.vy += 70 * dt; p.vx *= .994; }
@@ -180,8 +195,24 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
 
 let portalStop = () => {};
 let previous = '';
-export function setPortalEffects(effects) {
-    const data = Array.isArray(effects) ? effects : [];
+let currentEffects = [];
+let accountPreference;
+let browserPreference = true;
+const preferenceKey = 'clubarr-visual-effects';
+export function effectsAllowed(account) {
+    if (typeof account === 'boolean') return account;
+    try { return (localStorage.getItem(preferenceKey) ?? (browserPreference ? 'on' : 'off')) !== 'off'; }
+    catch { return browserPreference; }
+}
+export function setBrowserEffects(enabled) {
+    browserPreference = enabled;
+    try { localStorage.setItem(preferenceKey, enabled ? 'on' : 'off'); } catch { /* private browsing */ }
+    setPortalEffects(currentEffects, accountPreference);
+}
+export function setPortalEffects(effects, account) {
+    currentEffects = Array.isArray(effects) ? effects : [];
+    accountPreference = account;
+    const data = effectsAllowed(account) ? currentEffects : [];
     const key = JSON.stringify(data);
     if (key === previous) return;
     previous = key; portalStop();
