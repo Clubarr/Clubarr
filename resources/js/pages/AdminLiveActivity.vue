@@ -1,4 +1,5 @@
 <script setup>
+import { livePosterSize } from '../../theme/geometry.js';
 import { Activity, AudioLines, CircleAlert, Cpu, Gauge, MonitorPlay, Pause, Play, Radio, RefreshCw, Users } from '../../theme/icons.js';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -165,7 +166,7 @@ watch(scope, () => { filters.value = emptyFilters(); }, { deep: true });
                 <p class="cx-hint" role="status">{{ t('Showing :shown of :total session records', { shown: shown.length, total: sessions.length }) }}<template v-if="sessions.some(s => s.stale)"> · {{ t('Includes historical observations') }}</template></p>
                 <ul v-if="shown.length" class="ca-sessions">
                     <li v-for="s in shown" :key="s.id" class="ca-session" :class="{ 'is-stale': s.stale }">
-                        <Poster :src="s.poster" :name="s.title" size="lg" />
+                        <Poster :src="s.poster" :name="s.title" :size="livePosterSize" />
                         <div class="ca-session-body">
                             <h3>{{ s.title }}<small v-if="s.episode" class="cx-hint"> · {{ s.episode }}</small></h3>
                             <div class="ca-session-meta">
