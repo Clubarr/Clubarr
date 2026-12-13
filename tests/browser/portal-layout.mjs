@@ -22,6 +22,11 @@ for (const mode of ['light', 'dark']) {
         cases.push({ name: 'custom-component-theme', mode, width, accent: '#7c3aed', tokens: { 'button-radius': mode === 'light' ? '0px' : '8px', 'button-height': '52px', 'button-padding': '20px' } });
     }
 }
+for (const style of ['filled', 'outlined']) {
+    for (const mode of ['light', 'dark']) {
+        for (const width of [320, 375, 1440]) cases.push({ name: 'style-' + style, mode, width, accent: '#e8b44c', tokens: {}, style });
+    }
+}
 const safeJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const fixture = `<!doctype html><meta charset="utf-8"><output id="result">running</output><script>
 const css = ${safeJson(css)};
@@ -34,8 +39,9 @@ async function run() {
         const iframe = document.createElement('iframe');
         iframe.style.cssText = 'display:block;border:0;height:600px;width:' + c.width + 'px';
         const loaded = new Promise(resolve => iframe.onload = resolve);
+        const styleVars = c.style ? ['primary', 'secondary', 'quiet'].map(v => '--mx-button-' + v + '-bg:' + (c.style === 'filled' ? 'var(--mx-accent)' : 'transparent') + ';--mx-button-' + v + '-text:' + (c.style === 'filled' ? 'var(--mx-on-accent)' : 'var(--mx-accent-text)') + ';--mx-button-' + v + '-border:' + (c.style === 'filled' ? 'transparent' : 'var(--mx-accent-text)')).join(';') : '';
         const vars = Object.entries(c.tokens).filter(([k]) => mapping[k]).map(([k,v]) => '--mx-' + mapping[k] + ':' + v).join(';');
-        iframe.srcdoc = '<!doctype html><html data-mx-theme="' + c.mode + '"><head><style>' + css + '\\n*{box-sizing:border-box}html,body{margin:0} :root{--accent:' + c.accent + ';' + vars + '} .fixture{padding:1rem;min-width:0} @keyframes fixture-motion{from{transform:translateX(1px)}to{transform:none}}</style></head><body><section class="mx site-public" data-theme-motion="off"><header class="portal-header"><div class="portal-header-inner"><a class="portal-brand" href="#"><span class="portal-brand-mark">C</span><span class="portal-brand-name">Long-club-name-without-spaces</span></a><nav class="portal-actions"><button class="site-theme-toggle">T</button><a id="public" class="btn primary" href="#">Sign in</a></nav></div></header><main class="fixture"><div class="status-grid"><div class="row"><span class="status-name">Very-long-server-name-without-spaces</span><span class="status-state is-up">Online</span></div></div></main></section><section class="mx mx-public fixture" data-theme-motion="off"><button id="member" class="mx-btn mx-btn-primary" style="animation:fixture-motion 1s infinite;transition:opacity 1s">Sign in</button><button id="secondary" class="mx-btn">Manage access</button><input class="mx-input" aria-label="Email"></section></body></html>';
+        iframe.srcdoc = '<!doctype html><html data-mx-theme="' + c.mode + '"><head><style>' + css + '\\n*{box-sizing:border-box}html,body{margin:0} :root{--accent:' + c.accent + ';' + vars + ';' + styleVars + '} .fixture{padding:1rem;min-width:0} @keyframes fixture-motion{from{transform:translateX(1px)}to{transform:none}}</style></head><body><section class="mx site-public" data-theme-motion="off"><header class="portal-header"><div class="portal-header-inner"><a class="portal-brand" href="#"><span class="portal-brand-mark">C</span><span class="portal-brand-name">Long-club-name-without-spaces</span></a><nav class="portal-actions"><button class="site-theme-toggle">T</button><a id="public" class="btn primary" href="#">Sign in</a></nav></div></header><main class="fixture"><div class="status-grid"><div class="row"><span class="status-name">Very-long-server-name-without-spaces</span><span class="status-state is-up">Online</span></div></div></main></section><section class="mx mx-public fixture" data-theme-motion="off"><button id="member" class="mx-btn mx-btn-primary" style="animation:fixture-motion 1s infinite;transition:opacity 1s">Sign in</button><div class="mx-empty"><button id="secondary" class="mx-btn">Manage access</button><button id="quiet" class="mx-btn mx-btn-quiet">Check access</button><button id="danger" class="mx-btn mx-btn-danger">Delete</button></div><input class="mx-input" aria-label="Email"></section></body></html>';
         document.body.append(iframe);
         await loaded;
         const d = iframe.contentDocument, w = iframe.contentWindow;
@@ -45,6 +51,13 @@ async function run() {
         if (c.name === 'custom-component-theme') {
             check(a.borderTopLeftRadius === c.tokens['button-radius'] && a.minHeight === '52px', tag + ' custom geometry');
             check(w.getComputedStyle(d.getElementById('secondary')).borderTopLeftRadius === c.tokens['button-radius'], tag + ' secondary shape');
+        }
+        if (c.style) {
+            for (const id of ['secondary', 'quiet']) {
+                const x = w.getComputedStyle(d.getElementById(id));
+                for (const key of ['backgroundColor', 'color', 'borderTopColor']) check(x[key] === b[key], tag + ' ' + id + ' ' + key);
+            }
+            check(w.getComputedStyle(d.getElementById('danger')).color !== b.color, tag + ' distinct danger');
         }
         check(w.getComputedStyle(d.getElementById('secondary')).borderTopWidth !== '0px', tag + ' secondary border');
         check(b.animationName === 'none' && b.transitionDuration === '0s', tag + ' motion opt-out');
