@@ -44,6 +44,12 @@
     --mx-button-quiet-hover-border: transparent;
     --mx-button-quiet-hover-bg: var(--mx-accent-soft);
     --mx-button-quiet-padding: .6rem;
+    --mx-ticket-button-bg: transparent;
+    --mx-ticket-button-text: inherit;
+    --mx-ticket-button-border: currentColor;
+    --mx-ticket-accent-button-bg: transparent;
+    --mx-ticket-accent-button-text: inherit;
+    --mx-ticket-accent-button-border: currentColor;
     --mx-button-radius: 999px;
     --mx-button-height: 2.75rem;
     --mx-button-padding: 1.1rem;
