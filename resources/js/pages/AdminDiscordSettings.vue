@@ -42,7 +42,4 @@ function save(action) {
     </AppShell>
 </template>
 
-<style scoped>
-.endpoints dt { font-weight: 600; }
-.endpoints dd { margin: .25rem 0 1rem; overflow-wrap: anywhere; }
-</style>
+<style scoped src="../../theme/pages/AdminDiscordSettings.css"></style>
