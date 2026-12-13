@@ -1,6 +1,8 @@
 <script setup>
+import { meter } from '../../theme/measurements.js';
+import GuideContent from '../components/member/GuideContent.vue';
 import { Link, router } from '@inertiajs/vue3';
-import { ArrowUpRight, Gamepad2, Globe, Laptop, Play, Smartphone, Tablet, Tv } from 'lucide-vue-next';
+import { ArrowUpRight, Gamepad2, Globe, Laptop, Play, Smartphone, Tablet, Tv } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxNotice from '../components/member/MxNotice.vue';
@@ -51,7 +53,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
         <MxOnboardingAccounts :accounts="o.accounts" :access-url="urls.access" />
         <div class="mx-meter" role="group" :aria-label="t('Progress')">
             <div class="mx-meter-track" role="progressbar" :aria-valuenow="o.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="t(':percent% done', { percent: o.percent })">
-                <span :style="{ width: `${o.percent}%` }" />
+                <span :style="meter(o.percent)" />
             </div>
             <span class="mx-muted mx-small">{{ t(':percent% done', { percent: o.percent }) }}</span>
         </div>
@@ -62,7 +64,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
             <p>{{ t('Open a server to start watching.') }}</p>
             <template #actions>
                 <a v-for="account in o.accounts.filter(a => a.watchUrl)" :key="account.id" class="mx-btn mx-btn-small" :href="account.watchUrl" target="_blank" rel="noopener noreferrer">
-                    <Play :size="16" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
+                    <Play data-icon-role="action" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
                 </a>
             </template>
         </MxTicket>
@@ -84,8 +86,8 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
                                 <span class="mx-muted mx-small">{{ account.type }}</span>
                             </div>
                             <MxStatus v-if="account.ready" status="active" :label="t('Ready')" />
-                            <a v-else-if="account.claimUrl" class="mx-btn mx-btn-primary mx-btn-small" :href="account.claimUrl" target="_blank" rel="noopener noreferrer">{{ t('Choose your username and password') }}<ArrowUpRight :size="16" aria-hidden="true" /></a>
-                            <a v-else-if="account.setup === 'pending' && account.kind === 'plex'" class="mx-btn mx-btn-primary mx-btn-small" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">{{ t('Accept the invitation in Plex') }}<ArrowUpRight :size="16" aria-hidden="true" /></a>
+                            <a v-else-if="account.claimUrl" class="mx-btn mx-btn-primary mx-btn-small" :href="account.claimUrl" target="_blank" rel="noopener noreferrer">{{ t('Choose your username and password') }}<ArrowUpRight data-icon-role="action" aria-hidden="true" /></a>
+                            <a v-else-if="account.setup === 'pending' && account.kind === 'plex'" class="mx-btn mx-btn-primary mx-btn-small" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">{{ t('Accept the invitation in Plex') }}<ArrowUpRight data-icon-role="action" aria-hidden="true" /></a>
                             <Link v-else-if="account.setup === 'pending' && account.kind === 'silo'" class="mx-btn mx-btn-small" :href="urls.access">{{ t('Finish setup') }}</Link>
                             <MxStatus v-else-if="account.setup === 'unavailable'" status="inactive" :label="t('Unavailable')" />
                             <MxStatus v-else status="waiting" :label="t('The club is setting it up')" />
@@ -96,7 +98,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
                     <!-- 2. Device -->
                     <div v-else-if="s.key === 'device'" class="mx-choice" role="group" :aria-label="t('Where you will watch')">
                         <button v-for="device in o.devices" :key="device" type="button" :aria-pressed="o.device === device ? 'true' : 'false'" :disabled="busy" @click="save({ device })">
-                            <component :is="DEVICES[device][1]" :size="22" aria-hidden="true" />{{ t(DEVICES[device][0]) }}
+                            <component :is="DEVICES[device][1]" data-icon-role="device" aria-hidden="true" />{{ t(DEVICES[device][0]) }}
                         </button>
                     </div>
 
@@ -110,7 +112,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
                                 <p v-if="account.kind === 'silo' || o.device === 'browser'" class="mx-small">{{ t('Nothing to install: :server works in the browser.', { server: account.name }) }}</p>
                                 <div class="start-links">
                                     <a v-for="link in account.guide?.links ?? []" :key="link.url" class="mx-btn mx-btn-small" :href="link.url" target="_blank" rel="noopener noreferrer">
-                                        {{ t(LINKS[link.kind], { type: account.type }) }}<ArrowUpRight :size="16" aria-hidden="true" />
+                                        {{ t(LINKS[link.kind], { type: account.type }) }}<ArrowUpRight data-icon-role="action" aria-hidden="true" />
                                     </a>
                                 </div>
                             </div>
@@ -122,7 +124,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
                     <template v-else-if="s.key === 'signin'">
                         <dl v-for="account in o.accounts.filter(a => a.setup !== 'unavailable')" :key="account.id" class="mx-facts start-signin">
                             <div><dt>{{ t('Server') }}</dt><dd>{{ account.name }}</dd></div>
-                            <div v-if="account.kind === 'plex'" style="grid-column: span 2"><dt>{{ t('Sign in with') }}</dt><dd>{{ t('Your Plex account') }}</dd></div>
+                            <div v-if="account.kind === 'plex'" class="start-signin-span"><dt>{{ t('Sign in with') }}</dt><dd>{{ t('Your Plex account') }}</dd></div>
                             <template v-else>
                                 <div v-if="account.address"><dt>{{ t('Server address') }}</dt><dd class="start-address">{{ account.address }}</dd></div>
                                 <div v-if="account.username"><dt>{{ t('Username') }}</dt><dd>{{ account.username }}</dd></div>
@@ -136,7 +138,7 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
                     <template v-else-if="s.key === 'watch'">
                         <div class="start-links">
                             <a v-for="account in o.accounts.filter(a => a.watchUrl)" :key="account.id" class="mx-btn mx-btn-small" :href="account.watchUrl" target="_blank" rel="noopener noreferrer" @click="s.state !== 'done' && tick('watch')">
-                                <Play :size="16" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
+                                <Play data-icon-role="action" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
                             </a>
                         </div>
                         <button v-if="s.state !== 'done'" type="button" class="mx-btn" :disabled="busy" @click="tick('watch')">{{ t('I have started watching') }}</button>
@@ -150,8 +152,8 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
             <article v-for="guide in guides" :key="guide.id" class="mx-card start-club">
                 <h3>{{ guide.title }}</h3>
                 <p v-if="guide.server" class="mx-muted mx-small">{{ guide.server }}</p>
-                <div class="start-html" v-html="guide.html"></div>
-                <div v-if="guide.buttonUrl && guide.buttonLabel"><a class="mx-btn mx-btn-small" :href="guide.buttonUrl" target="_blank" rel="noopener noreferrer">{{ guide.buttonLabel }}<ArrowUpRight :size="16" aria-hidden="true" /></a></div>
+                <GuideContent class="start-html" :sanitized-html="guide.html" />
+                <div v-if="guide.buttonUrl && guide.buttonLabel"><a class="mx-btn mx-btn-small" :href="guide.buttonUrl" target="_blank" rel="noopener noreferrer">{{ guide.buttonLabel }}<ArrowUpRight data-icon-role="action" aria-hidden="true" /></a></div>
             </article>
         </section>
 
@@ -163,20 +165,4 @@ const deviceName = computed(() => (o.value.device ? t(DEVICES[o.value.device][0]
     </AppShell>
 </template>
 
-<style scoped>
-.start-step { display: grid; gap: .7rem; min-width: 0; padding-top: .2rem; }
-.start-step-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-/* A finished step folds away, except the device: that one can still be changed. */
-.mx-step.is-done:not(.step-device) .start-step > :not(.start-step-head):not(p) { display: none; }
-.start-guide { display: grid; gap: .45rem; padding: .9rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); }
-.start-links { display: flex; gap: .5rem; flex-wrap: wrap; }
-.start-signin { padding: .9rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-surface); }
-.start-address { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; }
-.start-club { display: grid; gap: .6rem; }
-.start-html :deep(a) { color: var(--mx-accent-text); text-decoration: underline; }
-.start-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.start-step .mx-list li { flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
-.start-step .mx-list .mx-btn { max-width: 100%; white-space: normal; }
-.start-address { overflow-wrap: anywhere; }
-@media (max-width: 520px) { .mx-step { grid-template-columns: 1.8rem minmax(0, 1fr); gap: .55rem; } .mx-step::before { width: 1.8rem; height: 1.8rem; } .mx-step::after { left: calc(.9rem - 1px); top: 1.8rem; } }
-</style>
+<style scoped src="../../theme/pages/MemberStart.css"></style>
