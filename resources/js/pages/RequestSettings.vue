@@ -23,9 +23,10 @@ const sections = computed(() => [
 const serverId = ref(props.servers.find(server => server.id === props.selectedServer)?.id ?? props.servers[0]?.id ?? null);
 const provider = ref('movie');
 const selected = computed(() => props.servers.find(server => server.id === serverId.value));
+const connection = computed(() => selected.value?.connections[provider.value]);
 const policy = useForm({ days: props.expiryDays });
 const sourcesForm = useForm({ ...props.sources });
-const form = useForm({ type: 'movie', enabled: false, url: '', key: '', profile: null, root: '' });
+const form = useForm({ type: 'movie', enabled: false, use_integration: false, url: '', key: '', profile: null, root: '' });
 const options = ref(null);
 const optionsError = ref('');
 const loading = ref(false);
@@ -34,6 +35,7 @@ watch([selected, provider], () => {
     const saved = selected.value?.connections[provider.value];
     form.type = provider.value;
     form.enabled = saved?.enabled ?? false;
+    form.use_integration = saved?.usesIntegration ?? false;
     form.url = saved?.url ?? '';
     form.profile = saved?.profile ?? null;
     form.root = saved?.root ?? '';
@@ -45,6 +47,7 @@ watch([selected, provider], () => {
 
 watch(() => form.url, () => { options.value = null; });
 watch(() => form.key, () => { options.value = null; });
+watch(() => form.use_integration, () => { options.value = null; optionsError.value = ''; form.key = ''; });
 
 async function readOptions() {
     loading.value = true;
@@ -53,7 +56,7 @@ async function readOptions() {
         const response = await fetch(selected.value.optionsUrl, {
             method: 'POST',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': page.props.csrfToken },
-            body: JSON.stringify({ type: form.type, url: form.url, key: form.key }),
+            body: JSON.stringify({ type: form.type, use_integration: form.use_integration, url: form.use_integration ? null : form.url, key: form.use_integration ? null : form.key }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.message);
@@ -71,7 +74,7 @@ async function readOptions() {
 }
 
 function saveConnection() {
-    form.post(selected.value.saveUrl, { preserveScroll: true, onSuccess: () => { form.key = ''; } });
+    form.transform(data => ({ ...data, url: data.use_integration ? null : data.url, key: data.use_integration ? null : data.key })).post(selected.value.saveUrl, { preserveScroll: true, onSuccess: () => { form.key = ''; } });
 }
 </script>
 
@@ -134,9 +137,13 @@ function saveConnection() {
                 </div>
                 <label class="checkbox-label"><input v-model="form.enabled" type="checkbox" :disabled="loading || form.processing"> Allow direct requests on this server</label>
                 <template v-if="form.enabled">
-                    <label>Internal address<input v-model.trim="form.url" type="url" required :disabled="loading" placeholder="http://192.168.1.10:7878"></label>
-                    <label>API key<input v-model="form.key" type="password" autocomplete="off" :disabled="loading" placeholder="Leave empty to use a saved key"></label>
-                    <button class="button secondary" type="button" :disabled="!form.url || loading || form.processing" @click="readOptions">{{ loading ? 'Connecting…' : 'Load profiles and folders' }}</button>
+                    <label v-if="connection?.integrationUrl" class="cx-check"><input v-model="form.use_integration" type="checkbox" :disabled="loading || form.processing"> {{ t('Use existing integration') }}</label>
+                    <div v-if="form.use_integration && connection?.integrationUrl" class="cx-notice is-ok" role="status"><div><strong>{{ t('Using saved connection') }}</strong><p>{{ connection.integrationUrl }}</p><small>{{ t('Choose a quality profile and root folder. No API key needs to be entered again.') }}</small></div></div>
+                    <template v-else>
+                        <label>Internal address<input v-model.trim="form.url" type="url" required :disabled="loading" placeholder="http://192.168.1.10:7878"></label>
+                        <label>API key<input v-model="form.key" type="password" autocomplete="off" :disabled="loading" placeholder="Leave empty to use a saved key"></label>
+                    </template>
+                    <button class="button secondary" type="button" :disabled="(!form.use_integration && !form.url) || loading || form.processing" @click="readOptions">{{ loading ? 'Connecting…' : 'Load profiles and folders' }}</button>
                     <p v-if="optionsError" class="request-error" role="alert">{{ optionsError }}</p>
                     <div v-if="options" class="form-grid">
                         <label>Quality profile
