@@ -43,6 +43,14 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
         const value = theme?.tokens?.[selected]?.[key];
         style['--tp-' + key] = scope !== 'admin' && componentValue(key, value) ? value : fallback;
     }
+    const buttonStyle = scope !== 'admin' && ['filled', 'outlined', 'mixed'].includes(theme?.tokens?.[selected]?.['button-style']) ? theme.tokens[selected]['button-style'] : 'mixed';
+    const onFill = onAccent(tokens.accent);
+    style['--tp-primary-bg'] = buttonStyle === 'outlined' ? 'transparent' : tokens.accent;
+    style['--tp-primary-text'] = buttonStyle === 'outlined' ? tokens['accent-text'] : onFill;
+    style['--tp-primary-border'] = buttonStyle === 'outlined' ? tokens['accent-text'] : 'transparent';
+    style['--tp-secondary-bg'] = buttonStyle === 'filled' ? tokens.accent : buttonStyle === 'outlined' ? 'transparent' : tokens.surface;
+    style['--tp-secondary-text'] = buttonStyle === 'filled' ? onFill : buttonStyle === 'outlined' ? tokens['accent-text'] : tokens.text;
+    style['--tp-secondary-border'] = buttonStyle === 'filled' ? 'transparent' : buttonStyle === 'outlined' ? tokens['accent-text'] : tokens.line;
     const effects = scope !== 'admin' && theme?.engine === 2 ? theme.effects ?? {} : {};
     const motion = animations && options.motion && ['subtle', 'atmospheric'].includes(effects.motion);
     const atmosphere = motion && effects.motion === 'atmospheric';
