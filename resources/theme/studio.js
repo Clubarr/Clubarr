@@ -99,6 +99,24 @@ export function importStudioDraft(source) {
     return validate(JSON.parse(source));
 }
 
+// Import only theme data, never plugin identity, permissions, executable fields or code.
+export function importStudioManifest(source) {
+    if (typeof source !== 'string' || source.length > 32768) throw Error('Invalid manifest size');
+    const manifest = JSON.parse(source);
+    if (!isRecord(manifest) || manifest.type !== 'theme' || Object.hasOwn(manifest, 'provider') || Object.hasOwn(manifest, 'autoload')
+        || (Object.hasOwn(manifest, 'permissions') && (!Array.isArray(manifest.permissions) || manifest.permissions.length))) throw Error('Invalid theme manifest');
+    const theme = manifest.theme;
+    if (!isRecord(theme) || theme.engine !== 3 || !Object.keys(theme).every(key => ['engine', 'base', 'tokens', 'effects'].includes(key))) throw Error('Invalid V3 theme');
+    const tokens = Object.hasOwn(theme, 'tokens') ? theme.tokens : {};
+    if (!isRecord(tokens) || !Object.keys(tokens).every(key => modes.includes(key))) throw Error('Invalid token set');
+    const draft = { engine: theme.engine, base: theme.base, tokens: {
+        light: Object.hasOwn(tokens, 'light') ? tokens.light : {},
+        dark: Object.hasOwn(tokens, 'dark') ? tokens.dark : {},
+    } };
+    if (Object.hasOwn(theme, 'effects')) draft.effects = theme.effects;
+    return validate(draft);
+}
+
 export function exportStudioDraft(draft) {
     return JSON.stringify(validate(draft), null, 2);
 }
