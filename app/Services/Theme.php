@@ -441,16 +441,15 @@ final class Theme
                 $vars = [];
                 $accent = self::accentHex($scope);
                 $tokens = (array) ($plugin?->manifest['theme']['tokens'][$mode] ?? []);
+                foreach (ThemeContract::components($tokens, $engine) as $key => $setting) {
+                    $vars[] = '--v3-'.$key.':'.$setting;
+                }
                 foreach ($tokens as $name => $value) {
                     if (! Manifest::validToken((string) $name, $value, $engine)) {
                         continue;
                     }
                     if ($scope === 'admin' && $engine === ThemeContract::VERSION && in_array($name, ThemeContract::ACTION_GEOMETRY, true)) {
                         $vars[] = '--cx-'.$name.':'.$value;
-                    } elseif ($name === 'component-preset') {
-                        foreach (ThemeContract::preset($value) as $key => $setting) {
-                            $vars[] = '--v3-'.$key.':'.$setting;
-                        }
                     } elseif ($name === 'accent' && ! $customAccent) {
                         $accent = $value;
                     } elseif ($name === 'font') {
