@@ -55,6 +55,7 @@ use SensitiveParameter;
  * @property string|null $admin_note
  * @property array{favorites: list<string>, closed: list<string>}|null $admin_navigation
  * @property list<array{id: string, size: string, hidden: bool}>|null $admin_dashboard_layout
+ * @property bool $visual_effects
  * @property string|null $member_theme
  * @property string|null $admin_theme
  * @property string|null $locale the member's own language (one that is on, see Languages); null: the site's
@@ -96,6 +97,7 @@ class User extends Authenticatable implements HasLocalePreference
             'admin_navigation' => 'array',
             'admin_dashboard_layout' => 'array',
             'notification_preferences' => 'array',
+            'visual_effects' => 'boolean',
             'onboarding' => 'array',
             'seerr_user_id' => 'integer',
             'digest' => 'boolean',
