@@ -1,6 +1,7 @@
 <script setup>
+import { adminNoteRows } from '../../theme/geometry.js';
 import { Link, router } from '@inertiajs/vue3';
-import { Check, CircleCheck, ShieldAlert, ShieldCheck, X } from 'lucide-vue-next';
+import { Check, CircleCheck, ShieldAlert, ShieldCheck, X } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -69,7 +70,7 @@ const widgetRows = data => Object.entries(data ?? {});
 
             <Panel v-if="awaiting.length" :title="t('Needs your decision')" :description="t('Held actions wait here. Nothing is suspended or revoked until you approve it.')" :icon="ShieldAlert" flush>
                 <ul class="cx-list">
-                    <li v-for="a in awaiting" :key="a.id" style="flex-wrap: wrap; align-items: flex-start">
+                    <li v-for="a in awaiting" :key="a.id" class="security-event-row">
                         <div class="cx-list-main">
                             <span class="cx-chips">
                                 <StatusBadge status="warn" :label="t(ACTION_STATUS.awaiting[1])" />
@@ -80,8 +81,8 @@ const widgetRows = data => Object.entries(data ?? {});
                             <small>{{ relative(a.at) }}</small>
                         </div>
                         <div class="cx-actions">
-                            <button v-if="a.approveUrl" type="button" class="cx-btn is-sm is-primary" @click="ask(a.approveUrl, t('Approve'), [t(ACTION_LABEL[a.action] ?? a.action), a.member?.name].filter(Boolean).join(' · '))"><Check :size="14" aria-hidden="true" /> {{ t('Approve') }}<span class="sr-only"> {{ t(ACTION_LABEL[a.action] ?? a.action) }} {{ a.member?.name }}</span></button>
-                            <button type="button" class="cx-btn is-sm" @click="ask(a.declineUrl, t('Decline'), [t(ACTION_LABEL[a.action] ?? a.action), a.member?.name].filter(Boolean).join(' · '))"><X :size="14" aria-hidden="true" /> {{ t('Decline') }}<span class="sr-only"> {{ t(ACTION_LABEL[a.action] ?? a.action) }} {{ a.member?.name }}</span></button>
+                            <button v-if="a.approveUrl" type="button" class="cx-btn is-sm is-primary" @click="ask(a.approveUrl, t('Approve'), [t(ACTION_LABEL[a.action] ?? a.action), a.member?.name].filter(Boolean).join(' · '))"><Check data-icon-role="hint" aria-hidden="true" /> {{ t('Approve') }}<span class="sr-only"> {{ t(ACTION_LABEL[a.action] ?? a.action) }} {{ a.member?.name }}</span></button>
+                            <button type="button" class="cx-btn is-sm" @click="ask(a.declineUrl, t('Decline'), [t(ACTION_LABEL[a.action] ?? a.action), a.member?.name].filter(Boolean).join(' · '))"><X data-icon-role="hint" aria-hidden="true" /> {{ t('Decline') }}<span class="sr-only"> {{ t(ACTION_LABEL[a.action] ?? a.action) }} {{ a.member?.name }}</span></button>
                         </div>
                     </li>
                 </ul>
@@ -104,7 +105,7 @@ const widgetRows = data => Object.entries(data ?? {});
             </Panel>
 
             <Panel :title="t('Events')" :icon="ShieldAlert" flush>
-                    <form class="cx-filters" role="search" style="padding: .8rem 1rem; border-bottom: 1px solid var(--cx-line)" @submit.prevent="filter()">
+                    <form class="cx-filters security-event-filters" role="search" @submit.prevent="filter()">
                         <input v-model="q" type="search" :aria-label="t('Search events or members')" :placeholder="t('Search')" maxlength="100">
                         <select :value="filters.status" :aria-label="t('Status')" @change="filter({ status: $event.target.value })">
                             <option v-for="(label, key) in STATUS_FILTER" :key="key" :value="key">{{ t(label) }}</option>
@@ -121,7 +122,7 @@ const widgetRows = data => Object.entries(data ?? {});
                         <button type="button" class="cx-btn" @click="clearFilters">{{ t('Clear filters') }}</button>
                     </form>
                 <ul v-if="events.data.length" class="cx-list">
-                    <li v-for="e in events.data" :key="e.id" style="flex-wrap: wrap; align-items: flex-start">
+                    <li v-for="e in events.data" :key="e.id" class="security-event-row">
                         <div class="cx-list-main">
                             <span class="cx-chips">
                                 <StatusBadge :status="SEVERITY[e.severity]?.[0] ?? 'off'" :label="t(SEVERITY[e.severity]?.[1] ?? e.severity)" />
@@ -143,11 +144,11 @@ const widgetRows = data => Object.entries(data ?? {});
                                     <li v-for="s in e.signals" :key="s.key"><div class="cx-list-main"><strong>{{ s.label }} (+{{ s.points }})</strong><small>{{ s.why }}</small></div></li>
                                 </ul>
                                 <p v-if="e.message">{{ e.message }}</p>
-                                <pre v-if="e.sessions?.length" class="cx-mono" style="white-space: pre-wrap; overflow: auto">{{ JSON.stringify(e.sessions, null, 2) }}</pre>
+                                <pre v-if="e.sessions?.length" class="cx-mono security-session-data">{{ JSON.stringify(e.sessions, null, 2) }}</pre>
                             </details>
                         </div>
                         <div class="cx-actions">
-                            <button v-if="e.urls.acknowledge" type="button" class="cx-btn is-sm" @click="ask(e.urls.acknowledge, t('Acknowledge'), e.title, true)"><CircleCheck :size="14" aria-hidden="true" /> {{ t('Acknowledge') }}<span class="sr-only"> {{ e.title }}</span></button>
+                            <button v-if="e.urls.acknowledge" type="button" class="cx-btn is-sm" @click="ask(e.urls.acknowledge, t('Acknowledge'), e.title, true)"><CircleCheck data-icon-role="hint" aria-hidden="true" /> {{ t('Acknowledge') }}<span class="sr-only"> {{ e.title }}</span></button>
                             <button v-if="e.urls.resolve" type="button" class="cx-btn is-sm" @click="ask(e.urls.resolve, t('Resolve'), e.title, true)">{{ t('Resolve') }}<span class="sr-only"> {{ e.title }}</span></button>
                             <button v-if="e.urls.dismiss" type="button" class="cx-btn is-sm" @click="ask(e.urls.dismiss, t('Dismiss'), e.title, true)">{{ t('Dismiss') }}<span class="sr-only"> {{ e.title }}</span></button>
                             <button v-if="e.urls.reopen" type="button" class="cx-btn is-sm" @click="ask(e.urls.reopen, t('Reopen'), e.title, true)">{{ t('Reopen') }}<span class="sr-only"> {{ e.title }}</span></button>
@@ -171,8 +172,10 @@ const widgetRows = data => Object.entries(data ?? {});
         </div>
         <ConfirmDialog :open="!!pending" :title="pending?.title ?? ''" :confirm-label="t('Confirm')" :cancel-label="t('Cancel')" :busy="busy" @close="!busy && (pending = null)" @confirm="confirm">
             <p>{{ pending?.detail }}</p>
-            <label v-if="pending?.isEvent" class="cx-field">{{ t('Review note (optional)') }}<textarea v-model="note" maxlength="500" rows="3" /></label>
+            <label v-if="pending?.isEvent" class="cx-field">{{ t('Review note (optional)') }}<textarea v-model="note" maxlength="500" :rows="adminNoteRows" /></label>
             <p v-else>{{ t('Check the member and action before confirming.') }}</p>
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminSecurity.css"></style>
