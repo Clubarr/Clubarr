@@ -220,7 +220,7 @@
     {!! \App\Services\Backdrop::style() !!}
     {{ $css }}
 </head>
-<body class="mx site-public" data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
+<body class="mx site-public" @if (! \App\Services\Theme::motionAllowed()) data-theme-motion="off" @endif data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
 <a class="site-skip" href="#site-content">{{ __('Skip to content') }}</a>
 <header class="portal-header">
     <div class="top portal-header-inner">
