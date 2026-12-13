@@ -103,7 +103,7 @@ function geometry(component, key, value) {
 }
 
 // Migrated pages are explicitly registered and may reference only their matching scoped engine CSS.
-const migratedPages = new Set(['AdminAlertSettings.vue', 'AdminDiscordSettings.vue', 'AdminMailLog.vue', 'AdminApiKeys.vue', 'AdminHome.vue', 'MemberHome.vue']);
+const migratedPages = new Set(['AdminAlertSettings.vue', 'AdminDiscordSettings.vue', 'AdminMailLog.vue', 'AdminApiKeys.vue', 'AdminHome.vue', 'MemberHome.vue', 'AdminNewsletters.vue', 'AdminRequestDetail.vue', 'AdminRequestQueue.vue', 'AdminSitePages.vue', 'AdminSitePictures.vue', 'ClaimAccount.vue', 'PasswordReset.vue', 'PluginPage.vue', 'UnmanagedUsers.vue']);
 
 function inspectVue(file, source, report) {
     const { descriptor, errors } = parse(source, { filename: file });
