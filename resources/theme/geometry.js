@@ -1,4 +1,8 @@
 export const fieldRows = 4;
+export const jobsChartHeight = 140;
+export const policyMemberRows = 6;
+export const registrationAnswerRows = 2;
+export const registrationMessageRows = 3;
 export const livePosterSize = 'lg';
 export const newsletterRows = 10;
 export const sitePageRows = 12;
