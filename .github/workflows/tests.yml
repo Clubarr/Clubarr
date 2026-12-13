@@ -51,6 +51,10 @@ jobs:
       - name: Interface tests (admin components, node --test)
         run: npm test
 
+      - name: Chromium portal layout and theme matrix
+        if: matrix.php == '8.4'
+        run: node tests/browser/portal-layout.mjs
+
       - name: Known vulnerabilities in dependencies
         run: |
           php .github/scripts/audit-exception-guard.php
