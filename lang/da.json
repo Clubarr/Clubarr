@@ -3248,5 +3248,10 @@
     "Reset draft": "Nulstil kladde",
     "Draft preview. No settings are saved.": "Forhåndsvisning af kladde. Ingen indstillinger gemmes.",
     "Preview area": "Område til forhåndsvisning",
-    "Customize and preview a temporary V3 draft.": "Tilpas og forhåndsvis en midlertidig V3-kladde."
+    "Customize and preview a temporary V3 draft.": "Tilpas og forhåndsvis en midlertidig V3-kladde.",
+    "Edit and save a shared draft. Saving does not install or activate a theme.": "Rediger og gem en fælles kladde. Lagring installerer eller aktiverer ikke et tema.",
+    "Theme draft saved.": "Temakladden er gemt.",
+    "Restore saved draft": "Gendan gemt kladde",
+    "Save draft": "Gem kladde",
+    "Customize, save and preview a V3 draft without activating it.": "Tilpas, gem og forhåndsvis en V3-kladde uden at aktivere den."
 }
