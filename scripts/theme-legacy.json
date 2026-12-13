@@ -99,10 +99,6 @@
     "count": 1,
     "digest": "8623d1c548c16dff726ff952096c5be3688b24fbfe5402e54d5cab8d52ed6e20"
   },
-  "resources/js/pages/AdminNewsletters.vue": {
-    "count": 1,
-    "digest": "c291c81e64abc96f436bb57c8132498133b54ef660b3aaca7bd4359f39ac3bd7"
-  },
   "resources/js/pages/AdminOnboarding.vue": {
     "count": 13,
     "digest": "0b7e7a667037deca134b881d473283400c1e838f13a491ba95392d3058a38341"
@@ -126,14 +122,6 @@
   "resources/js/pages/AdminRequestAnalytics.vue": {
     "count": 1,
     "digest": "fa3e8375b6cda426690cc1222c8c32e49236e96595b15b115da872984d08ce11"
-  },
-  "resources/js/pages/AdminRequestDetail.vue": {
-    "count": 1,
-    "digest": "c39b7dd0f199c8187592c7981b89eb96a078bc0a05b4688ff1e0d391af183f1c"
-  },
-  "resources/js/pages/AdminRequestQueue.vue": {
-    "count": 1,
-    "digest": "f4a2f3f4e8fff5e01f8f5712e5b9b42cf6b194a32d098183755f65519d771510"
   },
   "resources/js/pages/AdminRoles.vue": {
     "count": 24,
@@ -162,14 +150,6 @@
   "resources/js/pages/AdminSitePage.vue": {
     "count": 1,
     "digest": "7461e0ae0ae8fb3cd0ebb983e1432601efb06cc228c974bbc8fc57ca6e19be21"
-  },
-  "resources/js/pages/AdminSitePages.vue": {
-    "count": 1,
-    "digest": "714175a358f4727612500601ff9f4a3be74912309d96be17ec93170c00dbc6e7"
-  },
-  "resources/js/pages/AdminSitePictures.vue": {
-    "count": 1,
-    "digest": "706f703bbac3ae101c1c1d0ee15d8bd7d717ba350eee9105a085a38b9c845559"
   },
   "resources/js/pages/AdminStatistics.vue": {
     "count": 2,
@@ -202,10 +182,6 @@
   "resources/js/pages/AdminWorkflowRun.vue": {
     "count": 18,
     "digest": "80e0184d79ccf4f1c4f3f7fa0d3d15a27a60dbe01418a7166d54f0b806bfbe3f"
-  },
-  "resources/js/pages/ClaimAccount.vue": {
-    "count": 1,
-    "digest": "77020c3ba8479d6f47ecd8545fcac5926b557e70f3eac3c0d82c3568fb19b756"
   },
   "resources/js/pages/Directory.vue": {
     "count": 8,
@@ -283,14 +259,6 @@
     "count": 11,
     "digest": "3070e67c4870d4c98ce7b50245d37da9dbddcc5a687f880cd52bfd85c3f17d90"
   },
-  "resources/js/pages/PasswordReset.vue": {
-    "count": 1,
-    "digest": "8447c0d1544873cc011a591a93971b4e9d33e6bc31431ae45a488da8e9aee531"
-  },
-  "resources/js/pages/PluginPage.vue": {
-    "count": 1,
-    "digest": "6b9db8c4e0848c583521131c168a31b115d5dc32bbf5e78adad8c76d785f64c7"
-  },
   "resources/js/pages/PublicRegistration.vue": {
     "count": 10,
     "digest": "23a7a088992fa237ee9bf8201dbeaa5ad100c66e9e0e5be8810dd63a78279c04"
@@ -306,10 +274,6 @@
   "resources/js/pages/SignIn.vue": {
     "count": 4,
     "digest": "cbd3dac5ee0da79c6825fa2ee80928955cea9fed67656c1ec60d531d28c70cd3"
-  },
-  "resources/js/pages/UnmanagedUsers.vue": {
-    "count": 1,
-    "digest": "2abccd25a1ac4ba96ee467f185886cc623e99789cb50eb59b7e0c634bb6da021"
   },
   "resources/views/inertia.blade.php": {
     "count": 14,
