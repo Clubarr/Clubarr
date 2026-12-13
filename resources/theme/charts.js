@@ -22,9 +22,12 @@ export function chartGeometry(read = () => '') {
 }
 const defaultGeometry = chartGeometry();
 const geometry = p => p.geometry ?? defaultGeometry;
+const supportedSeries = new Set(['line', 'bar', 'pie', 'heatmap']);
+const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => htmlEntities[char]);
 
 export const donutOptions = (p, items, number) => ({
-    tooltip: { trigger: 'item', formatter: ({ name, value, percent: pc }) => `${name.replace(/</g, '&lt;')}<br><strong>${number(value)}</strong> (${Math.round(pc)}%)` },
+    tooltip: { trigger: 'item', formatter: ({ name, value, percent: pc }) => `${escapeHtml(name)}<br><strong>${escapeHtml(number(value))}</strong> (${Math.round(pc)}%)` },
     series: [{ type: 'pie', radius: geometry(p).donutRadius, avoidLabelOverlap: true, label: { show: false }, itemStyle: { borderColor: p.surface, borderWidth: 2, borderRadius: geometry(p).donutRadiusCorner },
         data: items.filter(i => i.value > 0).map(i => ({ name: i.name, value: i.value, itemStyle: { color: p[i.tone ?? 'accent'] } })) }],
 });
@@ -49,7 +52,7 @@ export const seriesOptions = (p, props, number) => ({
 });
 
 export const heatmapOptions = (p, days, hours, matrix, plays) => ({
-    tooltip: { formatter: ({ value }) => `${days[value[1]]} ${hours[value[0]]}:00<br><strong>${plays(value[2])}</strong>` },
+    tooltip: { formatter: ({ value }) => `${escapeHtml(days[value[1]])} ${escapeHtml(hours[value[0]])}:00<br><strong>${escapeHtml(plays(value[2]))}</strong>` },
     grid: { left: 44, right: 8, top: 6, bottom: 40 },
     xAxis: { type: 'category', data: hours, splitArea: { show: false }, axisLabel: { interval: 2, color: p.muted }, axisLine: { lineStyle: { color: p.line } } },
     yAxis: { type: 'category', data: days, inverse: true, axisLabel: { color: p.muted }, axisLine: { show: false }, axisTick: { show: false } },
@@ -72,6 +75,9 @@ export function palette(box, prefix) {
 }
 
 export function chartOptions(p, option, reducedMotion) {
+    // Only the four explicitly registered chart types may reach ECharts.
+    const series = option.series == null ? [] : Array.isArray(option.series) ? option.series : [option.series];
+    if (series.some(item => !supportedSeries.has(item?.type))) throw Error('Unsupported chart series');
     return {
         backgroundColor: 'transparent', color: p.series,
         textStyle: { color: p.muted, fontFamily: p.font },
