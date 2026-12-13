@@ -1,5 +1,5 @@
 <script setup>
-import { wishNoteRows } from '../../theme/geometry.js';
+import { wishNoteRows, wishPosterWidth, wishChoiceWidth, wishSelectedWidth } from '../../theme/geometry.js';
 import { Link, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { Check, Plus, Sparkles } from '../../theme/icons.js';
 import { onMounted, ref, watch } from 'vue';
@@ -97,7 +97,7 @@ const votes = count => tc('{1} :count vote|[0,*] :count votes', count);
         <MxSection :title="t('Open wishes')">
             <ul v-if="open.length" class="mx-grid wish-grid">
                 <li v-for="entry in open" :id="'wish-' + entry.id" :key="entry.id" tabindex="-1" class="mx-card wish">
-                    <MxPoster class="wish-poster" :src="entry.poster" :title="entry.title" :width="72" />
+                    <MxPoster class="wish-poster" :src="entry.poster" :title="entry.title" :width="wishPosterWidth" />
                     <div class="wish-body">
                         <strong class="wish-name">{{ entry.title }}<span v-if="entry.year" class="mx-muted"> · {{ entry.year }}</span></strong>
                         <p v-if="entry.note" class="mx-muted mx-small">{{ entry.note }}</p>
@@ -120,7 +120,7 @@ const votes = count => tc('{1} :count vote|[0,*] :count votes', count);
         <MxSection v-if="decided.length" :title="t('Recently decided')">
             <ul class="mx-grid wish-grid">
                 <li v-for="entry in decided" :id="'wish-' + entry.id" :key="entry.id" tabindex="-1" class="mx-card wish">
-                    <MxPoster class="wish-poster" :src="entry.poster" :title="entry.title" :width="72" />
+                    <MxPoster class="wish-poster" :src="entry.poster" :title="entry.title" :width="wishPosterWidth" />
                     <div class="wish-body">
                         <strong class="wish-name">{{ entry.title }}<span v-if="entry.year" class="mx-muted"> · {{ entry.year }}</span></strong>
                         <p v-if="entry.answer" class="mx-muted mx-small">{{ entry.answer }}</p>
@@ -143,14 +143,14 @@ const votes = count => tc('{1} :count vote|[0,*] :count votes', count);
                     <ul v-if="choices?.length" class="wish-choices">
                         <li v-for="title in choices" :key="title.key">
                             <button class="wish-choice" type="button" @click="select(title)">
-                                <MxPoster :src="title.poster" :title="title.title" :width="40" />
+                                <MxPoster :src="title.poster" :title="title.title" :width="wishChoiceWidth" />
                                 <span>{{ title.title }}<template v-if="title.year"> · {{ title.year }}</template></span>
                             </button>
                         </li>
                     </ul>
                 </fieldset>
                 <div v-if="chosen" class="wish-chosen">
-                    <MxPoster class="wish-poster" :src="chosen.poster" :title="chosen.title" :width="56" />
+                    <MxPoster class="wish-poster" :src="chosen.poster" :title="chosen.title" :width="wishSelectedWidth" />
                     <strong>{{ chosen.title }}<template v-if="chosen.year"> · {{ chosen.year }}</template></strong>
                     <button type="button" class="mx-btn mx-btn-small" @click="select(null)">{{ t('Change title') }}</button>
                 </div>
