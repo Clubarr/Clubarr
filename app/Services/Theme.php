@@ -289,6 +289,9 @@ final class Theme
         'background' => ['--mx-bg', '--cx-bg'], 'surface' => ['--mx-surface', '--cx-surface'], 'raised' => ['--mx-raised', '--cx-surface-2'],
         'text' => ['--mx-text', '--cx-text'], 'muted' => ['--mx-muted', '--cx-muted'], 'line' => ['--mx-line', '--cx-line'],
         'accent-text' => ['--mx-accent-text', '--cx-accent-text'], 'radius' => ['--mx-radius', '--cx-radius'],
+        'button-radius' => ['--mx-button-radius'], 'button-height' => ['--mx-button-height'], 'button-padding' => ['--mx-button-padding'],
+        'button-font-size' => ['--mx-button-font-size'], 'button-weight' => ['--mx-button-weight'], 'control-radius' => ['--mx-control-radius'],
+        'card-padding' => ['--mx-card-padding'], 'navigation-radius' => ['--mx-navigation-radius'], 'button-icon-size' => ['--mx-button-icon-size'],
     ];
 
     public const FONT_STACKS = [
