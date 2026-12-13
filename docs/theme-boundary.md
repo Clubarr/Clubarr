@@ -35,7 +35,7 @@ This is not a tamper-proof security boundary: a PR could weaken the analyzer, it
 
 ## Chart renderer safety
 
-The shared chart renderer registers and accepts only `line`, `bar`, `pie`, and `heatmap`; the separate ECharts `lines` series affected by CVE-2026-45249 is not registered. Custom HTML tooltip formatters escape data before inserting it into shipped markup. Rejected options or rendering failures display the existing table fallback. These are defence-in-depth controls, not a dependency patch: the ECharts 6.1.0 upgrade and regenerated npm lockfile remain a separate required maintenance task.
+The shared chart renderer registers and accepts only `line`, `bar`, `pie`, and `heatmap`; the separate ECharts `lines` series affected by CVE-2026-45249 is not registered. Custom HTML tooltip formatters escape data before inserting it into shipped markup. Rejected options or rendering failures display the existing table fallback. These defence-in-depth controls complement the ECharts 6.1.0 dependency update. ECharts and ZRender are locked to 6.1.0, using integrity metadata from Apache Pinot's public lockfile (blob 2292f799292c27da18a8942936cd0206b4ab2474) cross-checked against the official versioned package manifests. CI must verify npm ci integrity, npm audit and actual SVG rendering for all three chart previews before release.
 
 ## Cross-browser fixtures
 
