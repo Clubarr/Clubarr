@@ -63,7 +63,8 @@ function apply() {
             <div class="tp-body">
                 <div class="tp-hero">
                     <div class="tp-copy"><small>{{ t('Preview') }}</small><b>{{ scope === 'admin' ? t('Admin theme') : scope === 'public' ? t('Welcome') : t('Membership') }}</b></div>
-                    <div class="tp-ticket"><span>{{ scope === 'admin' ? t('Overview') : t('Member area') }}</span><div class="tp-cta"><Play :size="13" aria-hidden="true" /> {{ t('Preview') }}</div></div>
+                    <div class="tp-ticket"><span>{{ scope === 'admin' ? t('Overview') : t('Member area') }}</span></div>
+                    <div class="tp-actions"><div class="tp-cta is-primary"><Play :size="13" aria-hidden="true" /> {{ t('Preview') }}</div><div class="tp-cta">{{ t('My access') }}</div></div>
                 </div>
                 <div class="tp-content">
                     <div class="tp-card"><CheckCircle2 :size="18" aria-hidden="true" /><b>{{ t('Theme preview') }}</b><small>{{ t('Sample content') }}</small></div>
@@ -115,7 +116,9 @@ function apply() {
 .tp-copy small, .tp-card small { color: var(--tp-muted); font-size: .75rem; }
 .tp-copy b { font-size: 1.15rem; overflow-wrap: anywhere; }
 .tp-ticket { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; background: var(--tp-accent); color: var(--tp-on-accent); padding: .7rem; border-radius: var(--tp-radius); font-weight: 650; }
-.tp-cta { display: flex; align-items: center; gap: .3rem; min-height: var(--tp-button-height); padding: .3rem var(--tp-button-padding); border: 1px solid currentColor; border-radius: var(--tp-button-radius); font-size: var(--tp-button-font-size); font-weight: var(--tp-button-weight); }
+.tp-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tp-cta { display: flex; align-items: center; gap: .3rem; min-height: var(--tp-button-height); padding: .3rem var(--tp-button-padding); border: 1px solid var(--tp-secondary-border); background: var(--tp-secondary-bg); color: var(--tp-secondary-text); border-radius: var(--tp-button-radius); font-size: var(--tp-button-font-size); font-weight: var(--tp-button-weight); }
+.tp-cta.is-primary { background: var(--tp-primary-bg); color: var(--tp-primary-text); border-color: var(--tp-primary-border); }
 .tp-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; }
 .tp-card { padding: var(--tp-card-padding); display: grid; align-content: center; gap: .35rem; background: color-mix(in srgb, var(--tp-surface) var(--tp-glass), transparent); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); overflow-wrap: anywhere; }
 .tp-card svg { color: var(--tp-accent-text); }
