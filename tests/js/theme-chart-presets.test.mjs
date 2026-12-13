@@ -61,3 +61,16 @@ test('custom tooltip formatters escape data while retaining shipped markup', () 
     const heatmap = heatmapOptions(palette, [name], [0], { max: 1, rows: [[1]] }, String);
     assert.equal(heatmap.tooltip.formatter({ value: [0, 0, 1] }), '&lt;tag attr=&quot;x&quot;&gt;&amp; 0:00<br><strong>1</strong>');
 });
+
+test('chart dependency stays on a patched release and the lock agrees with the manifest', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+    const lock = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'));
+    const echarts = lock.packages['node_modules/echarts'];
+    const zrender = lock.packages['node_modules/zrender'];
+    const [major, minor] = echarts.version.split('.').map(Number);
+    assert.ok(major > 6 || (major === 6 && minor >= 1), 'CVE-2026-45249 requires ECharts >= 6.1.0');
+    assert.equal(lock.packages[''].dependencies.echarts, manifest.dependencies.echarts);
+    assert.equal(echarts.dependencies.zrender, zrender.version);
+    assert.match(echarts.integrity, /^sha512-/);
+    assert.match(zrender.integrity, /^sha512-/);
+});

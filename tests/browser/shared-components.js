@@ -139,6 +139,17 @@ async function studio() {
     await nextTick();
     check(get('.tp-stage').getAttribute('data-preview-width') === 'phone' && get('.tp-stage').getBoundingClientRect().width <= 375.1, 'phone width preview');
     check(get('.tp-contrast') && get('.tp-contrast').textContent.includes('4.5'), 'contrast diagnostics');
+    // The dependency upgrade must render real SVG charts, not merely mount
+    // placeholder figures or silently display the accessible fallback.
+    const chartsRendered = () => {
+        const boxes = [...document.querySelectorAll('.tp-sample-charts .ca-chart [role="img"]')];
+        return boxes.length === 3 && boxes.every(box => box.querySelector('svg path, svg rect, svg text'));
+    };
+    for (let attempt = 0; attempt < 200 && !chartsRendered(); attempt++) {
+        if (get('.tp-sample-charts .ca-chart [role="status"]')) throw Error('studio chart fallback activated');
+        await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    check(chartsRendered(), 'all three actual SVG chart previews render');
     click('Export draft');
     await nextTick();
     check(JSON.parse(input.value).tokens.light['component-gap'] === '1rem', 'export');
@@ -159,11 +170,13 @@ async function run() {
     for (const name of ['default', ...Object.keys(presets), 'custom']) {
         for (const scope of ['admin', 'member', 'public']) {
             for (const mode of ['light', 'dark']) {
+                result.textContent = 'running ' + [scope, mode, name].join('/');
                 await mount(scope, mode, name);
                 count++;
             }
         }
     }
+    result.textContent = 'running studio';
     await studio();
     result.dataset.result = 'passed';
     result.textContent = count + ' mounted Vue theme combinations and studio draft checks passed';
