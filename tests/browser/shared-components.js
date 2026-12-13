@@ -114,6 +114,7 @@ async function mount(scope, mode, name) {
 async function studio() {
     root.removeAttribute('style');
     root.style.setProperty('--v3-gap', '1.5rem');
+    root.style.setProperty('--v3-dialog-width', '1px');
     const app = createApp({ render: () => h('section', { class: 'cx' }, [h(ThemeStudioDraft)]) });
     app.mount('#app');
     await nextTick();
@@ -123,12 +124,15 @@ async function studio() {
     const set = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); };
     check(![...document.querySelectorAll('.studio-draft button')].some(button => button.textContent.trim() === 'Apply theme'), 'must not activate');
     check(Math.abs(parseFloat(style('.tp-body').gap) - 11.2) < 0.1, 'inheritance isolation');
-    set(JSON.stringify({ engine: 3, base: 'classic', tokens: { light: { 'component-gap': '1rem', 'component-corner-radius': '16px', 'component-status-success-glyph': 'plain' }, dark: {} } }));
+    set(JSON.stringify({ engine: 3, base: 'classic', tokens: { light: { 'component-gap': '1rem', 'component-corner-radius': '16px', 'component-status-success-glyph': 'plain', 'component-notice-icon': '28px', 'component-skeleton-height': '1.25rem', 'component-dialog-width': '24rem' }, dark: {} } }));
     await nextTick();
     click('Import draft');
     await nextTick();
     check(style('.tp-body').gap === '16px' && style('.tp-stage').borderTopLeftRadius === '16px', 'live preview of imported draft');
     check(style('.tp-sample-status [data-theme-glyph="success"][data-glyph-variant="circle"]').display === 'none' && style('.tp-sample-status [data-theme-glyph="success"][data-glyph-variant="plain"]').display !== 'none', 'live glyph preview');
+    check(style('.tp-sample-notice svg').width === '28px', 'notice icon preview');
+    check(style('.tp-sample-skeleton').height === '20px', 'skeleton height preview');
+    check(style('.tp-sample-dialog').maxWidth === '384px', 'dialog width preview');
     const width = get('.tp-width-select');
     width.value = 'phone';
     width.dispatchEvent(new Event('change', { bubbles: true }));
