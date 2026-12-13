@@ -29,9 +29,6 @@
         <button id="site-theme-toggle" class="site-theme-toggle" type="button" aria-label="{{ __('Dark mode') }}" aria-pressed="false">
             {{ \App\Services\ThemeSurfaces::fragment('theme-toggle-icons') }}
         </button>
-        @guest
-        <button id="site-effects-toggle" class="btn" type="button" aria-pressed="true" hidden>{{ __('Visual effects') }}</button>
-        @endguest
         <a class="btn primary" href="{{ $login }}">{{ __('Sign in') }}</a>
     </nav>
     </div>
@@ -40,6 +37,9 @@
     @yield('content')
 </main>
 <footer class="portal-footer">{{ $site }}</footer>
+@guest
+    <button id="site-effects-toggle" data-on="{{ __('Effects on') }}" data-off="{{ __('Effects off') }}" class="btn site-effects-corner" type="button" aria-pressed="true" hidden>{{ __('Effects on') }}</button>
+@endguest
 <script nonce="{{ Vite::cspNonce() }}">
     (function () {
         var root = document.documentElement, button = document.getElementById('site-theme-toggle');
