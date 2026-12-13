@@ -15,7 +15,17 @@
         "heading-size": "1.625rem",
         "dialog-width": "30rem",
         "shadow": "none",
-        "status-radius": "4px"
+        "status-radius": "4px",
+        "chart-donut-inner": "65",
+        "chart-donut-outer": "85",
+        "chart-donut-corner": "2",
+        "chart-line-width": "1.5",
+        "chart-symbol-size": "5",
+        "chart-marked-size": "8",
+        "chart-bar-width": "22",
+        "chart-bar-corner": "2",
+        "chart-area-opacity": "0.08",
+        "chart-heatmap-corner": "1"
     },
     "editorial": {
         "icon-scale": "1.1",
@@ -33,6 +43,16 @@
         "heading-size": "clamp(1.875rem, 3vw, 2.5rem)",
         "dialog-width": "38rem",
         "shadow": "0 6px 18px rgb(0 0 0 / 12%)",
-        "status-radius": "0px"
+        "status-radius": "0px",
+        "chart-donut-inner": "50",
+        "chart-donut-outer": "88",
+        "chart-donut-corner": "0",
+        "chart-line-width": "3",
+        "chart-symbol-size": "8",
+        "chart-marked-size": "12",
+        "chart-bar-width": "36",
+        "chart-bar-corner": "0",
+        "chart-area-opacity": "0.18",
+        "chart-heatmap-corner": "0"
     }
 }
