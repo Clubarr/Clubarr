@@ -30,7 +30,7 @@
 .effects-corner-button:focus-visible { outline: 2px solid var(--mx-accent); outline-offset: 3px; }
 .effects-corner-button:disabled { cursor: wait; }
 .effects-corner-error { margin: 0; padding: .65rem; background: var(--mx-surface); color: var(--mx-text); border: 1px solid var(--mx-line); border-radius: .65rem; }
-@media (max-width: 760px) {
+@media (max-width: 1180px) {
     .effects-corner[data-member="yes"] { bottom: calc(var(--mx-tabbar) + env(safe-area-inset-bottom) + .75rem); }
 }
 @media (forced-colors: active) {
