@@ -15,8 +15,9 @@
     {{ \App\Services\Theme::pluginCss() }}
     {!! \App\Services\Backdrop::style() !!}
     {{ $css }}
+    @vite('resources/theme/seasonal-entry.js')
 </head>
-<body class="mx site-public" @if (! \App\Services\Theme::motionAllowed()) data-theme-motion="off" @endif data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
+<body data-portal-effects="{{ json_encode(\App\Services\VisualEffects::forSurface('public'), JSON_THROW_ON_ERROR) }}" class="mx site-public" @if (! \App\Services\Theme::motionAllowed()) data-theme-motion="off" @endif data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
 <a class="site-skip" href="#site-content">{{ __('Skip to content') }}</a>
 <header class="portal-header">
     <div class="top portal-header-inner">
