@@ -44,6 +44,17 @@ class ThemePreferencesTest extends TestCase
         $this->get('/profile')->assertOk()->assertSee('var account = {"admin":null,"member":"dark"}', false);
     }
 
+    public function test_members_can_turn_off_effects_for_their_own_account_only(): void
+    {
+        $this->postJson('/profile/theme', ['visual_effects' => false])->assertUnauthorized();
+        $this->actingAs($this->member)->from('/profile')->post('/profile/theme', ['visual_effects' => false, 'user_id' => $this->admin->id])->assertRedirect('/profile');
+        $this->assertFalse($this->member->fresh()->visual_effects);
+        $this->assertTrue($this->admin->fresh()->visual_effects);
+        $this->postJson('/profile/theme', ['visual_effects' => 'invalid'])->assertUnprocessable();
+        $this->post('/profile/theme', ['visual_effects' => true])->assertRedirect();
+        $this->assertTrue($this->member->fresh()->visual_effects);
+    }
+
     public function test_admin_preferences_are_independent_from_member_preferences(): void
     {
         $this->actingAs($this->admin)->from('/admin')->post('/profile/theme', ['scope' => 'admin', 'mode' => 'dark'])->assertRedirect('/admin');
