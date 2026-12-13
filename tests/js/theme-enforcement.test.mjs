@@ -248,3 +248,18 @@ test('remaining administrative and registration page batch is owned by Theme Eng
         assert.ok(readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8').trim());
     }
 });
+
+test('last seven Vue pages have no grandfathered presentation', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    const findings = [];
+    for (const name of ["AdminFrontPage","AdminOnboarding","AdminPlugins","AdminWorkflowBuilder","Join","MemberHelp","MemberStart"]) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        findings.push(...inspect(path, source));
+    }
+    assert.deepEqual(findings, []);
+    assert.ok(inspect('resources/js/pages/MemberHelp.vue', '<template><div v-html="guide.html" /></template>').length);
+    assert.ok(inspect('resources/js/components/member/GuideContent.vue', '<template><div v-html="untrusted" /></template>').length);
+    assert.ok(inspect('resources/js/pages/Example.vue', '<template><div /></template><style src="../../theme/pages/Example.css"></style>').length);
+});
