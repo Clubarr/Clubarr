@@ -27,6 +27,33 @@ function onAccent(hex) {
     const l = .2126 * r + .7152 * g + .0722 * b;
     return (l + .05) / .0613 > 1.05 / (l + .05) ? '#1a1c22' : '#ffffff';
 }
+// Diagnostics for the flat preview colours, not a full rendered accessibility audit.
+function luminance(hex) {
+    return [.2126, .7152, .0722].reduce((sum, weight, index) => {
+        const c = parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
+        return sum + weight * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+    }, 0);
+}
+export function contrastRatio(a, b) {
+    if (!color(a) || !color(b) || a.length !== 7 || b.length !== 7) return null;
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + .05) / (low + .05);
+}
+export function previewContrast(style) {
+    const surface = style['--tp-surface'];
+    const pairs = [
+        ['body', style['--tp-text'], style['--tp-bg']],
+        ['card', style['--tp-text'], surface],
+        ['muted', style['--tp-muted'], surface],
+        ['accent', style['--tp-accent-text'], surface],
+        ['primary', style['--tp-primary-text'], style['--tp-primary-bg'] === 'transparent' ? surface : style['--tp-primary-bg']],
+        ['secondary', style['--tp-secondary-text'], style['--tp-secondary-bg'] === 'transparent' ? surface : style['--tp-secondary-bg']],
+    ];
+    return pairs.map(([key, text, background]) => {
+        const ratio = contrastRatio(text, background);
+        return { key, ratio, pass: ratio !== null && ratio >= 4.5 };
+    });
+}
 export function previewStyle(theme, mode, options, scope, brandAccent = null, animations = true, buttonStyles = {}) {
     const selected = mode === 'light' ? 'light' : 'dark';
     const tokens = { ...defaults[selected] };
