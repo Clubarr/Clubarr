@@ -37,6 +37,30 @@ for (const [name, preset] of Object.entries(JSON.parse(source('resources/theme/p
         }
     }
 }
+// Exercise the actual shipped V3 manifests, not just generic presets.
+// Keep legacy fixture cases above to protect older installations.
+const componentRegistry = JSON.parse(source('resources/theme/component-tokens.json'));
+const shippedPresets = JSON.parse(source('resources/theme/presets.json'));
+for (const name of ['cinema', 'nordic']) {
+    const theme = JSON.parse(source('plugins/clubarr/theme-' + name + '/plugin.json')).theme;
+    assert.equal(theme.engine, 3, name + ' engine');
+    for (const mode of ['light', 'dark']) {
+        const tokens = theme.tokens[mode];
+        const preset = { ...shippedPresets[tokens['component-preset']] };
+        assert.ok(Object.keys(preset).length, name + ' known preset');
+        for (const [key, definition] of Object.entries(componentRegistry)) {
+            if (Object.hasOwn(tokens, key)) {
+                assert.ok(definition.values.includes(tokens[key]), name + ' ' + key);
+                preset[definition.key] = tokens[key];
+            }
+        }
+        for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+            cases.push({ name: 'shipped-v3-' + name, mode, width, accent: tokens.accent, tokens, preset, style: tokens['button-style'] });
+        }
+    }
+}
+assert.equal(cases.filter(c => c.name.startsWith('shipped-v3-')).length, 24);
+
 const safeJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const fixture = `<!doctype html><meta charset="utf-8"><output id="result">running</output><script>
 const css = ${safeJson(css)};
