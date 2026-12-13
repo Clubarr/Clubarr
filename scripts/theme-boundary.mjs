@@ -110,6 +110,8 @@ function geometry(component, key, value) {
 // Migrated pages are explicitly registered and may reference only their matching scoped engine CSS.
 const migratedPages = new Set(['AdminAlertSettings.vue', 'AdminDiscordSettings.vue', 'AdminMailLog.vue', 'AdminApiKeys.vue', 'AdminHome.vue', 'MemberHome.vue', 'AdminNewsletters.vue', 'AdminRequestDetail.vue', 'AdminRequestQueue.vue', 'AdminSitePages.vue', 'AdminSitePictures.vue', 'ClaimAccount.vue', 'PasswordReset.vue', 'PluginPage.vue', 'UnmanagedUsers.vue', 'AdminAlertCenter.vue', 'AdminMailSettings.vue', 'AdminNewsletter.vue', 'AdminSitePage.vue', 'AdminMaintenance.vue', 'MemberAccess.vue', 'MemberProfile.vue', 'MemberDevices.vue', 'MemberInvitations.vue', 'MemberSecurity.vue', 'MemberClub.vue', 'MemberStats.vue', 'MemberLibrary.vue', 'MemberWishes.vue', 'AdminMemberAnalytics.vue', 'AdminRequestAnalytics.vue', 'AdminAnnouncements.vue', 'AdminCommunity.vue', 'AdminDecisions.vue', 'AdminAnalytics.vue', 'AdminAutomationAnalytics.vue', 'AdminChecks.vue', 'AdminAdmissions.vue', 'AdminAudit.vue', 'AdminInvitation.vue', 'AdminLanguages.vue', 'AdminLiveActivity.vue', 'AdminMemberActivity.vue', 'AdminSecurityHistory.vue', 'AdminSecuritySettings.vue', 'AdminServerHealth.vue', 'AdminSystemHealth.vue', 'AdminTicket.vue', 'AdminTickets.vue', 'Directory.vue', 'GuestConversation.vue', 'MediaServerDashboard.vue', 'ServerLibraries.vue', 'SignIn.vue', 'AdminStatistics.vue', 'IntegrationSettings.vue', 'AdminAccessAutomation.vue', 'AdminReports.vue', 'AdminSecurity.vue', 'AdminSecurityMember.vue', 'AdminWebsiteLook.vue', 'AdminPlugin.vue', 'MediaServerSettings.vue', 'ServerUsers.vue', 'MediaServers.vue', 'AdminAutomation.vue', 'AdminBackups.vue', 'AdminJobs.vue', 'AdminManagement.vue', 'AdminMarketplace.vue', 'AdminMember.vue', 'AdminPolicies.vue', 'AdminRoles.vue', 'AdminWebhooks.vue', 'AdminWorkflowRun.vue', 'Invitations.vue', 'PublicRegistration.vue', 'AdminFrontPage.vue', 'AdminOnboarding.vue', 'AdminPlugins.vue', 'AdminWorkflowBuilder.vue', 'Join.vue', 'MemberHelp.vue', 'MemberStart.vue']);
 
+const migratedServerViews = new Set(["resources/views/landing.blade.php","resources/views/newsletter-unsubscribe.blade.php","resources/views/plex-return.blade.php","resources/views/site/cinema-mark.blade.php","resources/views/site/layout.blade.php","resources/views/site/page.blade.php","resources/views/status.blade.php","resources/views/vendor/mail/html/button.blade.php","resources/views/vendor/mail/html/message.blade.php"]);
+
 function inspectVue(file, source, report) {
     const { descriptor, errors } = parse(source, { filename: file });
     if (errors.length) throw errors[0];
@@ -244,6 +246,9 @@ export function violations(rows, baseline) {
     for (const name of migratedPages) {
         const file = 'resources/js/pages/' + name;
         if (Object.hasOwn(baseline, file) || Object.hasOwn(current, file)) errors.push(file + ': migrated page cannot have legacy exemptions');
+    }
+    for (const file of migratedServerViews) {
+        if (Object.hasOwn(baseline, file) || Object.hasOwn(current, file)) errors.push(file + ': migrated server view cannot have legacy exemptions');
     }
     for (const [file, entry] of Object.entries(current)) {
         if (entry.digest !== baseline[file]?.digest) errors.push(file + ': new or changed legacy visual declarations');
