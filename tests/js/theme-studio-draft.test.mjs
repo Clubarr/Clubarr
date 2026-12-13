@@ -32,3 +32,20 @@ test('studio safely round trips a draft without losing modes or layout choices',
         '{"engine":3,"base":"classic","tokens":{"light":{},"dark":{}},"effects":{}}',
     ]) assert.throws(() => importStudioDraft(bad), bad);
 });
+
+test('Studio edits exact hex palettes, fonts and safe button geometry independently per mode', () => {
+    let draft = setStudioToken(createStudioDraft(), 'light', 'accent', '#123456');
+    draft = setStudioToken(draft, 'dark', 'background', '#101820');
+    draft = setStudioToken(draft, 'dark', 'font', 'mono');
+    draft = setStudioToken(draft, 'light', 'button-height', '64px');
+    draft = setStudioToken(draft, 'light', 'button-radius', '999px');
+    assert.deepEqual(importStudioDraft(exportStudioDraft(draft)), draft);
+    assert.equal(draft.tokens.light.accent, '#123456');
+    assert.equal(draft.tokens.dark.accent, undefined);
+    assert.equal(draft.tokens.dark.font, 'mono');
+    assert.throws(() => setStudioToken(draft, 'light', 'accent', 'red'));
+    assert.throws(() => setStudioToken(draft, 'light', 'background', 'url(unsafe)'));
+    assert.throws(() => setStudioToken(draft, 'light', 'button-height', '43px'));
+    assert.throws(() => setStudioToken(draft, 'light', 'font', 'url(unsafe)'));
+    assert.equal(setStudioToken(draft, 'light', 'accent', '').tokens.light.accent, undefined);
+});
