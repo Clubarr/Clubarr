@@ -50,4 +50,14 @@ class ThemeServerSurfacesTest extends TestCase
         $this->assertStringContainsString('word-break:break-all', (string) $appearance['link']);
         $this->assertStringNotContainsString('url(', (string) ThemeSurfaces::invitationAppearance('url(unsafe)')['action-cell']);
     }
+    public function test_mail_foreground_uses_the_effective_accent_not_the_site_default(): void
+    {
+        foreach (['#000000' => '#ffffff', '#ffffff' => '#1a1c22'] as $accent => $foreground) {
+            $button = ThemeSurfaces::mailStyle('button', $accent)->toHtml();
+            $invitation = ThemeSurfaces::invitationAppearance($accent);
+
+            $this->assertStringContainsString('color:'.$foreground.';', $button);
+            $this->assertStringContainsString('color:'.$foreground.';', (string) $invitation['action-link']);
+        }
+    }
 }
