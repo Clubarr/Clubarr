@@ -12,7 +12,6 @@ use App\Models\PlaySession;
 use App\Models\Plugin;
 use App\Models\User;
 use App\Plugins\Manifest;
-use App\Plugins\PluginBoot;
 use App\Plugins\PluginManager;
 use App\Plugins\Plugins;
 use App\Services\Audit;
@@ -71,12 +70,13 @@ class OfficialPluginsTest extends TestCase
         $this->assertSame([], VisualEffects::forSurface('public'));
         $plugin = $this->on('clubarr/seasons');
         app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'intensity' => 'extreme']);
-        app(PluginBoot::class)->forget($plugin->id);
-        Plugins::forget();
-
         $effects = VisualEffects::forSurface('public');
         $this->assertSame('christmas', $effects[0]['preset']);
         $this->assertSame('extreme', $effects[0]['intensity']);
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'halloween']);
+        $this->assertSame('halloween', VisualEffects::forSurface('public')[0]['preset']);
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'new-year']);
+        $this->assertSame('new-year', VisualEffects::forSurface('public')[0]['preset']);
         $this->assertSame([], VisualEffects::forSurface('admin'));
         config(['plugins.safe_mode' => true]);
         $this->assertSame([], VisualEffects::forSurface('public'));
