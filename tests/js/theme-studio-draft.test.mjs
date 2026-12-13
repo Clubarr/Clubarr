@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions } from '../../resources/theme/studio.js';
+import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, setStudioEffect, studioEffects } from '../../resources/theme/studio.js';
 
 test('studio independently edits and inherits settings per mode', () => {
     const original = createStudioDraft();
@@ -29,7 +29,7 @@ test('studio safely round trips a draft without losing modes or layout choices',
         '{"engine":3,"base":"classic","tokens":{"light":{"__proto__":"pollute"},"dark":{}}}',
         '{"engine":3,"base":"classic","tokens":{"light":{},"dark":{},"admin":{}}}',
         '{"engine":3,"base":"classic","tokens":{"light":[],"dark":{}}}',
-        '{"engine":3,"base":"classic","tokens":{"light":{},"dark":{}},"effects":{}}',
+        '{"engine":3,"base":"classic","tokens":{"light":{},"dark":{}},"effects":{"unknown":"off"}}',
     ]) assert.throws(() => importStudioDraft(bad), bad);
 });
 
@@ -48,4 +48,22 @@ test('Studio edits exact hex palettes, fonts and safe button geometry independen
     assert.throws(() => setStudioToken(draft, 'light', 'button-height', '43px'));
     assert.throws(() => setStudioToken(draft, 'light', 'font', 'url(unsafe)'));
     assert.equal(setStudioToken(draft, 'light', 'accent', '').tokens.light.accent, undefined);
+});
+
+test('Studio effects are optional, global to the draft and restricted to shipped presets', () => {
+    const original = createStudioDraft();
+    let draft = setStudioEffect(original, 'motion', 'atmospheric');
+    draft = setStudioEffect(draft, 'glow', 'strong');
+    draft = setStudioEffect(draft, 'navigation', 'pill');
+    assert.equal(original.effects, undefined);
+    assert.deepEqual(importStudioDraft(exportStudioDraft(draft)), draft);
+    assert.deepEqual(draft.effects, { motion: 'atmospheric', glow: 'strong', navigation: 'pill' });
+    assert.equal(studioEffects.length, 7);
+    assert.throws(() => setStudioEffect(draft, 'motion', 'url(unsafe)'));
+    assert.throws(() => setStudioEffect(draft, '__proto__', 'off'));
+    assert.throws(() => importStudioDraft('{"engine":3,"base":"classic","tokens":{"light":{},"dark":{}},"effects":[]}'));
+    draft = setStudioEffect(draft, 'motion', '');
+    assert.equal(draft.effects.motion, undefined);
+    draft = setStudioEffect(setStudioEffect(draft, 'glow', ''), 'navigation', '');
+    assert.deepEqual(draft, original);
 });
