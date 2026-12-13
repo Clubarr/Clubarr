@@ -58,6 +58,52 @@ class ThemeEngineV2Test extends TestCase
         $this->assertStringNotContainsString('--v3-', (string) Theme::pluginCss());
     }
 
+    public function test_v3_individual_component_values_override_presets_without_leaking_scopes(): void
+    {
+        $manifest = $this->manifest(['engine' => 3, 'tokens' => [
+            'light' => ['component-gap' => '0.5rem', 'component-preset' => 'editorial', 'chart-line-width' => '4'],
+            'dark' => ['component-preset' => 'compact', 'component-gap' => '1.25rem', 'component-empty-icon' => '32px'],
+        ]]);
+        Manifest::fromArray($manifest);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_admin_plugin' => 'default', 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'inherit']);
+        $css = (string) Theme::pluginCss();
+        $this->assertSame(2, substr_count($css, '--v3-gap:0.5rem'));
+        $this->assertSame(2, substr_count($css, '--v3-gap:1.25rem'));
+        $this->assertSame(2, substr_count($css, '--v3-chart-line-width:4'));
+        $this->assertStringNotContainsString('--v3-gap:1rem;', $css);
+        $this->assertStringNotContainsString('--v3-gap:0.375rem;', $css);
+        $this->assertStringNotContainsString('--v3-chart-line-width:3;', $css);
+        $this->assertSame('32px', Theme::preview($manifest)['tokens']['dark']['component-empty-icon']);
+        app(SiteSettings::class)->set(['theme_public_plugin' => 'default']);
+        $this->assertSame(1, substr_count((string) Theme::pluginCss(), '--v3-gap:0.5rem'));
+        app(SiteSettings::class)->set(['theme_admin_plugin' => $plugin->id]);
+        $this->assertSame(2, substr_count((string) Theme::pluginCss(), '--v3-gap:0.5rem'));
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame('', Theme::pluginCss());
+    }
+
+    public function test_v3_individual_values_are_allowlisted_and_versioned(): void
+    {
+        foreach ([
+            ['component-gap', '0.5rem'], ['component-empty-icon', '32px'],
+            ['chart-line-width', '4'], ['component-corner-radius', '0px'],
+        ] as [$name, $value]) {
+            $this->assertTrue(Manifest::validToken($name, $value, 3));
+            $this->assertFalse(Manifest::validToken($name, $value, 2));
+            $this->assertFalse(Manifest::validToken($name, $value, 1));
+        }
+        foreach ([
+            ['component-gap', 'calc(100vw)'], ['component-gap', '9999rem'],
+            ['component-empty-icon', '1px'], ['chart-line-width', '4;display:none'],
+            ['component-corner-radius', ['0px']], ['component-arbitrary', 'red'],
+        ] as [$name, $value]) {
+            $this->assertFalse(Manifest::validToken($name, $value, 3));
+        }
+    }
+
     public function test_v3_presets_reject_code_and_legacy_opt_in(): void
     {
         foreach ([[3, 'url(https://example.org)'], [3, ['compact']], [2, 'compact'], [4, 'editorial']] as [$engine, $value]) {
