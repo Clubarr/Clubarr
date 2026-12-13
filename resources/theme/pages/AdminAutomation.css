@@ -1,0 +1,30 @@
+.cx-auto { display: grid; gap: var(--v3-gap, 1.25rem); min-width: 0; }
+.auto-overview { display: grid; gap: var(--v3-gap, .85rem); padding: clamp(.85rem, 2vw, 1.3rem); background: var(--cx-surface); border: 1px solid var(--cx-line); border-radius: var(--v3-radius, .9rem); }
+.auto-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--v3-gap, .5rem); }
+.auto-heading h2 { margin: .2rem 0 0; font-size: 1.25rem; }
+.auto-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--v3-gap, .65rem); }
+.auto-open, .auto-workflow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--v3-gap, .75rem); min-width: 0; }
+.auto-open-card, .auto-workflow-card { display: grid; gap: var(--v3-gap, .55rem); min-width: 0; justify-items: start; padding: var(--v3-padding, .8rem); border: 1px solid var(--cx-line); border-radius: var(--v3-radius, .7rem); background: var(--cx-surface-2); color: var(--cx-text); text-decoration: none; overflow-wrap: anywhere; }
+.auto-open-card strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
+.auto-open-card:hover { border-color: var(--cx-accent); }
+.auto-directory { display: grid; gap: var(--v3-gap, .45rem); margin-bottom: .85rem; }
+.auto-directory p { margin: 0; }
+.auto-directory-filters, .auto-card-actions { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .5rem); min-width: 0; }
+.auto-directory-filters input { flex: 1 1 12rem; min-width: 0; }
+.auto-directory-filters select, .auto-directory-filters input, .auto-card-actions .cx-btn { min-height: max(44px, var(--cx-button-height, 44px)); max-width: 100%; }
+.auto-workflow-card :deep(.cx-list-main) { min-width: 0; overflow-wrap: anywhere; }
+.auto-card-actions { margin-top: auto; }
+.auto-secondary :deep(.cx-list > li) { flex-wrap: wrap; }
+.auto-template-library { border: 0; padding: 0; margin: 1rem 0 0; display: grid; gap: var(--v3-gap, .6rem); min-width: 0; }
+.auto-template-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; cursor: pointer; min-width: 0; }
+.auto-template-card.is-restricted { cursor: not-allowed; }
+.auto-template-card input { margin-top: .35rem; }
+.auto-template-body { display: grid; gap: var(--v3-gap, .3rem); min-width: 0; overflow-wrap: anywhere; }
+.auto-template-steps { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .3rem); }
+.auto-template-steps span { padding: .2rem .4rem; border: 1px solid var(--cx-line); border-radius: var(--v3-radius, .35rem); font-size: .75rem; }
+
+.workflow-title { text-transform: none; letter-spacing: 0; font-size: inherit; position: static; background: none; white-space: normal; }
+
+.workflow-integration { align-items: flex-start; }
+
+.workflow-capabilities { margin-top: .4rem; }
