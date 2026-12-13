@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Activity, CircleAlert, Plus, RefreshCw, Search, Server, Users } from 'lucide-vue-next';
+import { Activity, CircleAlert, Plus, RefreshCw, Search, Server, Users } from '../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -35,24 +35,24 @@ function refresh() { router.reload({ only: ['records', 'totals', 'collectedAt'],
     <AppShell title="Media servers" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto ms-overview">
             <PageHeader eyebrow="Server management" title="Media servers" description="Monitor server connections, account capacity and available playback activity from one place.">
-                <button type="button" class="cx-btn" :disabled="busy" @click="refresh"><RefreshCw :size="16" aria-hidden="true" /> Refresh overview</button>
-                <Link v-if="urls.unmanagedUsers" :href="urls.unmanagedUsers" class="cx-btn"><Users :size="16" aria-hidden="true" /> Unmanaged users</Link>
-                <Link :href="createUrl" class="cx-btn is-primary"><Plus :size="17" aria-hidden="true" /> Add server</Link>
+                <button type="button" class="cx-btn" :disabled="busy" @click="refresh"><RefreshCw data-icon-role="action" aria-hidden="true" /> Refresh overview</button>
+                <Link v-if="urls.unmanagedUsers" :href="urls.unmanagedUsers" class="cx-btn"><Users data-icon-role="action" aria-hidden="true" /> Unmanaged users</Link>
+                <Link :href="createUrl" class="cx-btn is-primary"><Plus data-icon-role="feedback" aria-hidden="true" /> Add server</Link>
             </PageHeader>
             <p v-if="page.flash.notice" role="status" class="cx-notice">{{ page.flash.notice }}</p>
             <div class="cx-stats ms-stats">
-                <div class="cx-stat"><span class="cx-stat-label"><Server :size="16" aria-hidden="true" /> Servers</span><strong class="cx-stat-value">{{ number(totals.servers) }}</strong><span class="cx-stat-detail">{{ number(totals.enabledServers) }} enabled</span></div>
-                <div class="cx-stat"><span class="cx-stat-label"><Activity :size="16" aria-hidden="true" /> Online</span><strong class="cx-stat-value">{{ number(totals.online) }} / {{ number(totals.servers) }}</strong><span class="cx-stat-detail">Checked within 15 min</span></div>
-                <div class="cx-stat" :class="{ 'is-warn': totals.attention + totals.stale > 0 }"><span class="cx-stat-label"><CircleAlert :size="16" aria-hidden="true" /> Needs review</span><strong class="cx-stat-value">{{ number(totals.attention + totals.stale + totals.unchecked) }}</strong><span class="cx-stat-detail">{{ totals.attention }} failing · {{ totals.stale }} stale · {{ totals.unchecked }} unchecked</span></div>
-                <div class="cx-stat"><span class="cx-stat-label"><Users :size="16" aria-hidden="true" /> Server accounts</span><strong class="cx-stat-value">{{ number(totals.accounts) }}</strong><span class="cx-stat-detail">All states; not unique members</span></div>
-                <div v-if="canViewLive" class="cx-stat"><span class="cx-stat-label"><Activity :size="16" aria-hidden="true" /> Observed streams</span><strong class="cx-stat-value">{{ number(totals.streams) }}</strong><span class="cx-stat-detail">{{ totals.measuredServers }} of {{ totals.enabledServers }} enabled servers measured</span></div>
+                <div class="cx-stat"><span class="cx-stat-label"><Server data-icon-role="action" aria-hidden="true" /> Servers</span><strong class="cx-stat-value">{{ number(totals.servers) }}</strong><span class="cx-stat-detail">{{ number(totals.enabledServers) }} enabled</span></div>
+                <div class="cx-stat"><span class="cx-stat-label"><Activity data-icon-role="action" aria-hidden="true" /> Online</span><strong class="cx-stat-value">{{ number(totals.online) }} / {{ number(totals.servers) }}</strong><span class="cx-stat-detail">Checked within 15 min</span></div>
+                <div class="cx-stat" :class="{ 'is-warn': totals.attention + totals.stale > 0 }"><span class="cx-stat-label"><CircleAlert data-icon-role="action" aria-hidden="true" /> Needs review</span><strong class="cx-stat-value">{{ number(totals.attention + totals.stale + totals.unchecked) }}</strong><span class="cx-stat-detail">{{ totals.attention }} failing · {{ totals.stale }} stale · {{ totals.unchecked }} unchecked</span></div>
+                <div class="cx-stat"><span class="cx-stat-label"><Users data-icon-role="action" aria-hidden="true" /> Server accounts</span><strong class="cx-stat-value">{{ number(totals.accounts) }}</strong><span class="cx-stat-detail">All states; not unique members</span></div>
+                <div v-if="canViewLive" class="cx-stat"><span class="cx-stat-label"><Activity data-icon-role="action" aria-hidden="true" /> Observed streams</span><strong class="cx-stat-value">{{ number(totals.streams) }}</strong><span class="cx-stat-detail">{{ totals.measuredServers }} of {{ totals.enabledServers }} enabled servers measured</span></div>
             </div>
             <div class="ms-toolbar">
                 <form class="cx-actions ms-filters" @submit.prevent="apply">
                     <label class="cx-field">Search servers<input v-model="term" type="search" placeholder="Server name" maxlength="100"></label>
                     <label class="cx-field">Provider<select v-model="provider" @change="apply"><option value="">All providers</option><option v-for="(label, value) in types" :key="value" :value="value">{{ label }}</option></select></label>
                     <label class="cx-field">Status<select v-model="state" @change="apply"><option v-for="item in filters" :key="item[0]" :value="item[0]">{{ item[1] }}</option></select></label>
-                    <button class="cx-btn" :disabled="busy"><Search :size="16" aria-hidden="true" /> Search</button>
+                    <button class="cx-btn" :disabled="busy"><Search data-icon-role="action" aria-hidden="true" /> Search</button>
                     <button v-if="filtered" type="button" class="cx-btn is-ghost" :disabled="busy" @click="clear">Clear filters</button>
                 </form>
                 <div class="cx-actions ms-secondary-links">
@@ -73,14 +73,4 @@ function refresh() { router.reload({ only: ['records', 'totals', 'collectedAt'],
     </AppShell>
 </template>
 
-<style scoped>
-.ms-overview { display: grid; gap: 1.2rem; min-width: 0; }
-.ms-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
-.ms-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); }
-.ms-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .8rem; }
-.ms-filters { flex: 1 1 28rem; align-items: flex-end; }
-.ms-filters .cx-field { flex: 1 1 8rem; }
-.ms-secondary-links { align-items: flex-end; }
-.ms-result { margin: 0; }
-@media (max-width: 720px) { .ms-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; } .ms-stats .cx-stat { padding: .65rem; } .ms-stats .cx-stat-value { font-size: 1.45rem; } .ms-filters .cx-field { flex: 1 1 100%; } .ms-filters .cx-btn { flex: 1; } .ms-secondary-links { width: 100%; } .ms-secondary-links .cx-btn { flex: 1; } }
-</style>
+<style scoped src="../../theme/pages/MediaServers.css"></style>
