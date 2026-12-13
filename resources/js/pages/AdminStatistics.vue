@@ -1,4 +1,5 @@
 <script setup>
+import { column } from '../../theme/measurements.js';
 import { Deferred, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -50,7 +51,7 @@ const dateLabel = date => date.length === 7 ? date : date.slice(5);
                         <div class="bars" role="list" :aria-label="chart.label">
                             <div v-for="[key, value] in chart.values" :key="key" role="listitem" class="bar-slot"
                                 :aria-label="key + ', ' + value + ' hours'" :title="key + ' · ' + value + ' h'">
-                                <span :style="{ height: (value / chart.max * 100) + '%' }"></span>
+                                <span :style="column(value / chart.max * 100)"></span>
                             </div>
                         </div>
                         <div v-if="chart.values.length" class="axis muted">
@@ -71,12 +72,4 @@ const dateLabel = date => date.length === 7 ? date : date.slice(5);
     </AppShell>
 </template>
 
-<style scoped>
-.summary, .rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
-.summary strong { font-size: 1.65rem; }
-.bars { display: flex; gap: 2px; min-height: 6rem; border-bottom: 1px solid var(--line); }
-.bar-slot { display: flex; align-items: end; flex: 1; height: 6rem; min-width: 0; }
-.bar-slot span { width: 100%; background: var(--accent); border-radius: .2rem .2rem 0 0; }
-.axis { display: flex; justify-content: space-between; gap: 1rem; font-size: .8rem; }
-.rankings .lines li { overflow-wrap: anywhere; }
-</style>
+<style scoped src="../../theme/pages/AdminStatistics.css"></style>
