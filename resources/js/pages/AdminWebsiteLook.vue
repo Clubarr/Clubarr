@@ -1,4 +1,5 @@
 <script setup>
+import { websiteThemeAccents as themeAccents, websiteLookProps } from '../../theme/website-look.js';
 import { stylesheetRows } from '../../theme/geometry.js';
 import { useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
@@ -9,10 +10,8 @@ import Notice from '../components/admin/Notice.vue';
 import SettingsActions from '../components/admin/SettingsActions.vue';
 import AdminWebsiteNav from '../components/AdminWebsiteNav.vue';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, sections: Array, settings: Object, themes: Object,
-    fonts: Array, pictures: Array, logo: String, icon: String, saveUrl: String, assetUrls: Object });
+const props = defineProps(websiteLookProps);
 const form = useForm({ ...props.settings });
-const themeAccents = { foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' };
 const accent = computed(() => /^#[0-9a-f]{6}$/i.test(form.brand_color) ? form.brand_color : themeAccents[form.theme]);
 const uploads = { logo: useForm({ file: null }), icon: useForm({ file: null }) };
 const removal = useForm({});
