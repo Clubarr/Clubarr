@@ -15,7 +15,7 @@ import { filterInstalled, installedCounts } from '../support/pluginMarketplaceV2
 
 const props = defineProps({ uploadLimitMb: Number,
     site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
-    permissions: Object, themes: Array, activeTheme: String, themeSelections: Object, themeEffects: Object, themeIntensity: String, widgets: Array, widgetLayout: Object,
+    permissions: Object, themes: Array, activeTheme: String, themeSelections: Object, themeEffects: Object, themeIntensity: String, themeButtonStyles: Object, widgets: Array, widgetLayout: Object,
 });
 const busy = ref(false);
 const act = (url, data = {}) => {
@@ -54,6 +54,7 @@ const themeForm = useForm({
     selections: { admin: 'inherit', member: 'inherit', public: 'inherit', ...props.themeSelections },
     effects: { glow: true, glass: true, motion: true, posters: true, ...props.themeEffects },
     intensity: props.themeIntensity ?? 'balanced',
+    buttonStyles: { member: 'inherit', public: 'inherit', ...props.themeButtonStyles },
 });
 function saveThemes() {
     themeForm.post(props.urls.theme, { preserveScroll: true, onSuccess: () => window.location.reload() });
@@ -168,6 +169,16 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                             <option v-if="!['inherit', 'default'].includes(themeForm.selections[scope.key]) && !themeChoices.some(theme => theme.id === themeForm.selections[scope.key])" :value="themeForm.selections[scope.key]" disabled>{{ t('Theme unavailable') }}</option>
                             <option v-for="theme in themeChoices" :key="theme.id" :value="theme.id">{{ theme.name }}</option>
                         </select>
+                    </label>
+                    <label v-for="scope in scopes.filter(item => item.key !== 'admin')" :key="scope.key" class="cx-field">
+                        <span>{{ scope.label }} · {{ t('Button style') }}</span>
+                        <select v-model="themeForm.buttonStyles[scope.key]">
+                            <option value="inherit">{{ t('Follow theme') }}</option>
+                            <option value="filled">{{ t('Filled') }}</option>
+                            <option value="outlined">{{ t('Outlined') }}</option>
+                            <option value="mixed">{{ t('Mixed') }}</option>
+                        </select>
+                        <small v-if="themeForm.errors['buttonStyles.' + scope.key]" class="cx-error" role="alert">{{ themeForm.errors['buttonStyles.' + scope.key] }}</small>
                     </label>
                     <fieldset class="cx-field" style="border: 0; padding: 0; margin: 0">
                         <legend>{{ t('Member and public effects') }}</legend>
