@@ -1,6 +1,7 @@
 <script setup>
+import { column } from '../../theme/measurements.js';
 import { Deferred, Link } from '@inertiajs/vue3';
-import { ArrowRight, ArrowUpRight, Check, CircleAlert } from 'lucide-vue-next';
+import { ArrowRight, ArrowUpRight, Check, CircleAlert } from '../../theme/icons.js';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import AdminLivePlayback from '../components/AdminLivePlayback.vue';
@@ -17,7 +18,7 @@ const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
     <AppShell title="Management" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="page-header">
             <h1>Management</h1>
-            <Link class="button secondary" :href="urls.overview">Overview <ArrowRight :size="17" /></Link>
+            <Link class="button secondary" :href="urls.overview">Overview <ArrowRight data-icon-role="feedback" /></Link>
         </header>
         <AdminLivePlayback v-if="liveUrl" :url="liveUrl" />
 
@@ -26,20 +27,20 @@ const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
                 <h2>Clubarr {{ update.version }} is available</h2>
                 <p class="muted">Current version {{ site.version }}</p>
             </div>
-            <a class="button secondary" :href="update.url" target="_blank" rel="noopener noreferrer">Release notes <ArrowUpRight :size="17" /></a>
+            <a class="button secondary" :href="update.url" target="_blank" rel="noopener noreferrer">Release notes <ArrowUpRight data-icon-role="feedback" /></a>
         </section>
 
         <Deferred v-if="urls.audit" data="attention">
             <template #fallback><p class="muted" role="status">Checking for pending work…</p></template>
             <section class="surface section">
                 <div class="management-update">
-                    <h2><CircleAlert :size="19" /> Needs attention</h2>
+                    <h2><CircleAlert data-icon-role="playback" /> Needs attention</h2>
                     <a v-if="attention.advice" :href="attention.url" class="text-link">{{ attention.advice }}</a>
                 </div>
                 <ul v-if="attention.rows.length" class="lines">
                     <li v-for="row in attention.rows" :key="row.title">
                         <div><strong>{{ row.title }}</strong><span>{{ row.detail }}</span></div>
-                        <a v-if="row.url" class="button secondary" :href="row.url" :aria-label="`Open ${row.title}`">Open <ArrowRight :size="15" /></a>
+                        <a v-if="row.url" class="button secondary" :href="row.url" :aria-label="`Open ${row.title}`">Open <ArrowRight data-icon-role="inline" /></a>
                     </li>
                 </ul>
                 <p v-else class="muted">Nothing is waiting for you.</p>
@@ -50,8 +51,8 @@ const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
             <h2>Getting started</h2>
             <ul class="lines">
                 <li v-for="step in setup" :key="step.label">
-                    <span v-if="step.done" class="setup-done"><Check :size="17" /> {{ step.label }} <span class="sr-only">(complete)</span></span>
-                    <component :is="step.inertia ? Link : 'a'" v-else class="text-link" :href="step.url">{{ step.label }} <ArrowRight :size="15" /></component>
+                    <span v-if="step.done" class="setup-done"><Check data-icon-role="feedback" /> {{ step.label }} <span class="sr-only">(complete)</span></span>
+                    <component :is="step.inertia ? Link : 'a'" v-else class="text-link" :href="step.url">{{ step.label }} <ArrowRight data-icon-role="inline" /></component>
                 </li>
             </ul>
         </section>
@@ -63,7 +64,7 @@ const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
                     <h3>{{ group.label }}</h3>
                     <ul class="lines tool-links">
                         <li v-for="tool in group.links" :key="tool.url">
-                            <a :href="tool.url"><span>{{ tool.label }}</span><ArrowRight :size="15" aria-hidden="true" /></a>
+                            <a :href="tool.url"><span>{{ tool.label }}</span><ArrowRight data-icon-role="inline" aria-hidden="true" /></a>
                         </li>
                     </ul>
                 </section>
@@ -87,8 +88,8 @@ const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
                     <li v-for="week in activity.weeks" :key="week.label">
                         <span class="sr-only">{{ week.label }} · {{ week.total }} members, {{ week.joined }} joined</span>
                         <div aria-hidden="true" class="management-bars" :title="`${week.label} · ${week.total} members · ${week.joined} joined`">
-                            <span :style="{ height: `${week.total / peak * 100}%` }"></span>
-                            <span :style="{ height: `${week.joined / peak * 100}%` }"></span>
+                            <span :style="column(week.total / peak * 100)"></span>
+                            <span :style="column(week.joined / peak * 100)"></span>
                         </div>
                         <span class="chart-date" aria-hidden="true">{{ week.label }}</span>
                     </li>
@@ -141,27 +142,4 @@ const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
     </AppShell>
 </template>
 
-<style scoped>
-.stream-hint { flex-basis: 100%; text-align: end; }
-.stream-details { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .35rem; }
-.management-update { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
-.management-heading { margin-bottom: .75rem; }
-.management-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .85rem; }
-.tool-links li { padding: 0; }
-.tool-links a { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 2.65rem; }
-.tool-links a:hover { color: var(--accent); }
-.tool-links svg { flex: none; }
-.setup-done { display: inline-flex; gap: .5rem; align-items: center; color: var(--quiet); }
-.chart-key { display: flex; flex-wrap: wrap; gap: .8rem; color: var(--quiet); font-size: .8rem; list-style: none; padding: 0; }
-.chart-key li::before { content: ''; display: inline-block; height: .6rem; width: .6rem; margin-inline-end: .3rem; background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
-.chart-key li:nth-child(2)::before { background: var(--accent); }
-.management-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .3rem; padding: 0; list-style: none; }
-.management-bars { height: 7rem; display: flex; align-items: end; border-bottom: 1px solid var(--line); }
-.management-bars span { width: 50%; border-radius: .2rem .2rem 0 0; background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
-.management-bars span + span { background: var(--accent); }
-.chart-date { display: block; min-height: 1.15rem; color: var(--quiet); font-size: .68rem; text-align: center; white-space: nowrap; }
-@media (max-width: 760px) {
-    .chart-date { visibility: hidden; }
-    li:nth-child(3n + 1) .chart-date { visibility: visible; text-align: start; }
-}
-</style>
+<style scoped src="../../theme/pages/AdminManagement.css"></style>
