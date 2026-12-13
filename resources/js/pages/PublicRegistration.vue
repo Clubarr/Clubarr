@@ -150,7 +150,7 @@ function send() {
                     </form>
                 </section>
 
-                <aside class="registration-next" aria-labelledby="registration-next">
+                <aside class="mx-card registration-next" aria-labelledby="registration-next">
                     <h2 id="registration-next">{{ t('What happens next?') }}</h2>
                     <ol>
                         <li>
@@ -184,8 +184,8 @@ function send() {
     row-gap: 2rem;
     align-items: start;
 }
-.registration-intro { grid-area: intro; display: grid; gap: .85rem; }
-.registration-intro h1 { font-size: clamp(2.2rem, 5.2vw, 3.6rem); max-width: 13ch; }
+.registration-intro { grid-area: intro; display: grid; gap: .85rem; min-width: 0; }
+.registration-intro h1 { font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.8rem); max-width: 18ch; }
 .registration-intro p { max-width: 34ch; color: var(--mx-muted); font-size: clamp(1rem, 2vw, 1.125rem); }
 .registration-panel { grid-area: form; padding: clamp(1.15rem, 3.2vw, 2rem); box-shadow: var(--mx-shadow); }
 .registration-panel h2 { margin-bottom: 1.1rem; }
@@ -194,12 +194,14 @@ function send() {
 .registration-form legend { margin-bottom: .45rem; }
 .server-summary { margin: 0; padding: .7rem .8rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
 .registration-form .access-option { display: flex; gap: .65rem; align-items: baseline; min-height: 2.75rem; padding: .7rem .8rem; border: 1px solid var(--mx-control); border-radius: var(--mx-radius-sm); background: var(--mx-surface); font-size: .9375rem; cursor: pointer; }
+.access-option > span { min-width: 0; overflow-wrap: anywhere; }
 .access-option span > span { display: block; font-weight: 400; }
 .access-option:has(input:checked) { border-color: var(--mx-accent); background: var(--mx-accent-soft); }
 .access-option input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--mx-accent); }
 .registration-errors { margin: 0; padding-left: 1.1rem; }
 .registration-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; padding-top: .75rem; border-top: 1px solid var(--mx-line); }
-.registration-next { grid-area: next; border-top: 1px solid var(--mx-line); padding-top: 1.15rem; }
+.registration-actions .mx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.registration-next { grid-area: next; min-width: 0; }
 .registration-next ol { display: grid; gap: 1rem; list-style: none; margin: .85rem 0 1.2rem; padding: 0; }
 .registration-next li { display: flex; gap: .8rem; }
 .registration-next li p { margin-top: .2rem; }
