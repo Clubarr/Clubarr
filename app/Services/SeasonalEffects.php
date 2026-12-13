@@ -49,7 +49,7 @@ final class SeasonalEffects
         }
 
         $year = (int) $date->format('Y');
-        $easter = (new DateTimeImmutable($year.'-03-21'))->modify('+'.easter_days($year).' days');
+        $easter = self::easter($year);
         $easterStart = $easter->modify('-7 days')->format('m-d');
         $easterEnd = $easter->modify('+1 day')->format('m-d');
 
@@ -64,6 +64,26 @@ final class SeasonalEffects
             $day >= '03-01' && $day <= '05-31' => 'spring',
             default => null,
         };
+    }
+
+    /** Gregorian computus; no optional PHP calendar extension required. */
+    private static function easter(int $year): DateTimeImmutable
+    {
+        $a = $year % 19;
+        $b = intdiv($year, 100);
+        $c = $year % 100;
+        $d = intdiv($b, 4);
+        $e = $b % 4;
+        $f = intdiv($b + 8, 25);
+        $g = intdiv($b - $f + 1, 3);
+        $h = (19 * $a + $b - $d - $g + 15) % 30;
+        $i = intdiv($c, 4);
+        $k = $c % 4;
+        $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7;
+        $m = intdiv($a + 11 * $h + 22 * $l, 451);
+        $n = $h + $l - 7 * $m + 114;
+
+        return new DateTimeImmutable(sprintf('%04d-%02d-%02d', $year, intdiv($n, 31), $n % 31 + 1));
     }
 
     private static function validDay(mixed $value): bool
