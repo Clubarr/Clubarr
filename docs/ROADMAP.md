@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current release direction — 1.1 beta
+
+Clubarr remains a standalone member and media administration platform. The experimental Commerce runtime has been retired in favor of a separate payment system; no Paywarr installation is required. Unified Member Experience, Theme Engine V3, Theme Studio and Plugin SDK 2 are implemented in develop. See [the changelog](../CHANGELOG.md) and [Theme Engine boundaries](theme-boundary.md). Before 1.1 stable: verify real authenticated routes and native Safari, complete practical provider/upgrade acceptance and review remaining preview and documentation gaps. The historical roadmap below records prior phases; it is not a current commitment to embedded Commerce.
+
 Clubarr Next on its way from beta to a production release. Each phase ends
 with a release; open items from the [foundation audit](audit/foundation-audit.md)
 are placed in the phase that takes them on. The stack stays as it is: Laravel,

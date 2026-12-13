@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.
+Development images are stamped `1.1.0-dev.<commit>`.
+
+## 1.1.0-beta.1
+
+First 1.1 beta: Unified Member Experience, Theme Engine V3 and Plugin SDK 2. Intended for separate test installations; the 1.0 line remains stable.
+
+- Unified Member Experience: shared portal styling, public landing, login, registration and member dashboard; responsive navigation, component consistency, keyboard focus, light/dark modes and Danish translations.
+- Plugin SDK 2: protected lifecycle, permission-checked pages and actions, signed non-executable assets, durable webhook inbox and worker, transactional effect outbox and reconciliation. SDK 1 compatibility retained.
+- Commerce retirement: remove the experimental payment runtime, routes, UI and financial schema behind a guarded preflight. Existing ordinary membership and media access remain independent of Paywarr. Back up older Commerce development databases and follow the retirement instructions in README before upgrading.
+- CI: responsive layout and mounted component fixtures in Chromium, Firefox and Linux WebKit. Native Safari, real authenticated routes and full-page preview remain follow-up work.
 
 - Theme Engine V3: admin, member and public pages, Blade views and emails take their presentation from the shared Theme Engine. Themes can set engine 3 component tokens and presets (spacing, radius, button style and geometry, card, control and navigation geometry, status glyphs, chart and layout values), all checked against a fixed list of allowed values. Existing engine 1 and 2 themes keep working unchanged, and safe mode turns all theme and custom CSS off.
 - Theme Studio (System → Plugins): edit, save and preview one shared V3 draft in light and dark, copy an installed or bundled V3 theme into it, import a V3 manifest and export the saved draft as an unsigned theme ZIP. Saving or exporting never installs or activates a theme. A saved draft that no longer passes validation is reported at the top of Studio instead of being dropped silently, and export names that cannot be encoded return a validation error instead of a server error.

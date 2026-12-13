@@ -27,7 +27,7 @@
 </p>
 
 > [!NOTE]
-> Clubarr 1.0 is the first stable release. New installations start fresh; back up your configuration before every update.
+> The 1.0 line remains the recommended stable release (`:latest`). Clubarr 1.1 introduces the Unified Member Experience, Theme Engine V3, Theme Studio and Plugin SDK 2 capabilities. The 1.1 beta is for testing in a separate instance. Back up your configuration before every update.
 
 ## What is Clubarr?
 
@@ -37,7 +37,7 @@ Members get their own portal; administrators get a dedicated control center at `
 
 - **Self-hosted:** one Docker container, with SQLite by default.
 - **Multi-server:** manage different media server types together.
-- **Member-first:** responsive portal, onboarding, notifications, light and dark themes.
+- **Member-first:** a unified responsive landing page, sign-in, registration and member portal, with light and dark themes.
 - **Extensible:** workflow automation, scoped API keys, plugins, themes and language packs.
 
 ## Features
@@ -53,7 +53,7 @@ Members get their own portal; administrators get a dedicated control center at `
 | **Automation** | Visual workflows with triggers, conditions, actions, schedules, delays, dry runs, approvals, retries and execution history. |
 | **Analytics & monitoring** | Playback and member insights, request statistics, server health, live activity, alerts and scheduled reports, subject to provider capabilities. |
 | **Security** | Two-factor authentication, OpenID Connect, staff roles, device and session management, access policies and account-sharing risk monitoring. |
-| **Customization** | Branding, public pages, member themes including Cinema, configurable visual effects, language packs and plugin marketplace. |
+| **Customization** | Theme Engine V3, Theme Studio, Cinema and Nordic themes, configurable visual effects, language packs and plugin marketplace. |
 | **Community & communications** | Member applications, community wishes and voting, club posts, movie nights, challenges, email newsletters and Discord integration. |
 
 ### Request Engine V2
@@ -70,9 +70,31 @@ The complete eight-phase request overhaul brings the member and admin workflows 
 Direct Radarr/Sonarr requests charge one unit per film or selected missing episode; Seerr requests charge one unit per title. Seerr retains control of its external approval workflow. Missing download evidence does not mean a download has finished, and Sonarr queue evidence is series-wide rather than episode-specific.
 
 
+## What's new in 1.1
+
+### Unified Member Experience
+
+A consistent public landing page, sign-in, registration and member dashboard share the same portal design and components. Responsive navigation, accessible controls, button styles and light/dark presentation have been improved across the application.
+
+### Theme Engine V3 & Theme Studio
+
+The shared engine owns visual presentation across admin, member and public pages, server-rendered views and emails. Version 3 themes can select validated palette, typography, spacing, radius, button, card, navigation, icon, chart and layout presets and individual tokens. Existing V1/V2 themes remain supported; the bundled Cinema and Nordic themes have been updated for V3. Installed plugins are not silently replaced by an image update.
+
+In **Admin → System → Plugins → Theme Studio**, create or copy a V3 draft, customize light and dark appearance, inspect sample components and charts, and check flat-colour text contrast at selected preview widths. Save the shared draft, import a V3 manifest or export an unsigned data-only theme ZIP. Saving, importing or exporting does not install or activate a theme. The preview is illustrative, not a complete authenticated page preview. Recovery mode disables themes and custom CSS.
+
+[Theme architecture and preview limits](docs/theme-boundary.md)
+
+### Plugin SDK 2
+
+The SDK adds protected lifecycle handling, permission-checked admin and member pages and actions, signed non-executable assets, durable webhook processing and controlled effect dispatch and recovery. SDK 1 remains supported. PHP extensions are trusted application code, not sandboxed.
+
+### Standalone Clubarr
+
+The experimental Commerce runtime has been retired. Clubarr manages members, media access and community features independently; no Paywarr installation is required. Existing Commerce development databases must pass the retirement preflight described below before upgrading.
+
 ## Screenshots
 
-A selection of real interface screenshots from the project's development audits. These illustrate existing features; the current release may look slightly different.
+A selection of real interface screenshots from the project's development audits. These illustrate existing features from earlier audits; they are not updated Theme Engine V3 screenshots.
 
 ### Analytics and live activity
 
@@ -210,7 +232,7 @@ See the [configuration guide](docs/configuration.md) for environment variables, 
 Extend Clubarr through its built-in Plugin Manager:
 
 - **Extensions:** workflow actions, widgets, event hooks, API endpoints and integration adapters.
-- **Themes:** member and public interface styling, design tokens and appearance options.
+- **Themes:** V3 shared visual design tokens and appearance options for admin, member and public surfaces; legacy engine versions remain supported.
 - **Language packs:** additional translations beyond the built-in English and Danish experience.
 
 Plugins are stored in `/config/plugins`. The manager supports package validation, signatures, trust confirmation, updates and recovery mode. PHP extensions are trusted code with application-level access, not sandboxed; only install extensions from authors you trust.
@@ -228,7 +250,7 @@ Plugins are stored in `/config/plugins`. The manager supports package validation
 | Deployment | Single Docker image, AMD64 and ARM64 |
 | API | Scoped REST API keys and signed outgoing webhooks |
 
-CI runs PHP 8.3/8.4 tests, Pint, Larastan, frontend tests and build, database compatibility checks and Docker upgrade/restart smoke tests. Real-provider and browser smoke tests are tracked separately in the development plans.
+CI runs PHP 8.3/8.4 tests, Pint, Larastan, frontend tests and build, dependency audits, PostgreSQL and MariaDB compatibility, Docker upgrade/restart smoke tests and Theme Engine boundary checks. Chromium, Firefox and Linux WebKit run responsive layout and mounted Vue fixtures; these do not replace testing authenticated pages, actual Safari or real providers.
 
 Read the [development guide](docs/development.md) before contributing, and use [CLAUDE.md](CLAUDE.md) for shared development conventions and current handoff.
 
@@ -241,6 +263,7 @@ Read the [development guide](docs/development.md) before contributing, and use [
 | [REST API](docs/api.md) | API authentication and endpoints |
 | [Inbound webhooks](docs/inbound-webhooks.md) | Secure provider notifications |
 | [Plugins & SDK](docs/plugins/README.md) | Extensions, themes and translations |
+| [Theme Engine V3](docs/theme-boundary.md) | Shared presentation, tokens, Studio and review requirements |
 | [Security](docs/security.md) | Authentication, permissions and privacy |
 | [Development](docs/development.md) | Architecture, coding conventions and tests |
 | [Roadmap](docs/ROADMAP.md) | Development progress and production release goals |
