@@ -1,6 +1,7 @@
 <script setup>
+import { adminNoteRows } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Search } from 'lucide-vue-next';
+import { Search } from '../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import NavBadge from '../components/NavBadge.vue';
@@ -73,7 +74,7 @@ function remove(record) {
                     <label v-if="!applications && queueServers?.length">Server<select v-model="queueServer" aria-label="Server"><option value="">All waiting lists</option><option v-for="server in queueServers" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
                     <label>Status<select v-model="status" aria-label="Status" @change="filter"><option value="all">All statuses</option><option v-for="(label, value) in statuses" :key="value" :value="value">{{ label }}</option></select></label>
                 </div>
-                <button class="button secondary"><Search :size="16" /> Search</button>
+                <button class="button secondary"><Search data-icon-role="action" /> Search</button>
             </form>
             <div v-if="records.data.length" class="admission-list">
                 <article v-for="record in records.data" :key="record.id" class="admission-row">
@@ -124,7 +125,7 @@ function remove(record) {
                 </template>
                 <p v-if="action.decision === 'renew'">The new link copies the original invitation’s servers, libraries and limits and expires in 14 days.<template v-if="selected?.original"> Original invitation {{ selected.original }}.</template></p>
                 <p v-if="action.decision === 'waitlist'">{{ selected?.returning ? 'The invitation restores access to the selected server if there is a free place.' : 'Send an invitation now. A manual invitation can be sent even when the server is full.' }}</p>
-                <label v-if="action.decision === 'decline'">Optional message<textarea v-model.trim="action.reason" maxlength="1000" rows="3"></textarea></label>
+                <label v-if="action.decision === 'decline'">Optional message<textarea v-model.trim="action.reason" maxlength="1000" :rows="adminNoteRows"></textarea></label>
                 <ul v-if="action.hasErrors" class="errors" role="alert"><li v-for="(error, name) in action.errors" :key="name">{{ error }}</li></ul>
                 <div class="dialog-actions">
                     <button type="button" class="button secondary" @click="editor.close()">Cancel</button>
@@ -135,14 +136,4 @@ function remove(record) {
     </AppShell>
 </template>
 
-<style scoped>
-.admission-list { margin-top: 1.15rem; }
-.admission-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
-.entry { min-width: 0; overflow-wrap: anywhere; }
-.entry h2 { font-size: 1rem; margin-bottom: .35rem; }
-.entry p { margin: .25rem 0; }
-.entry-text { white-space: pre-wrap; }
-.answers { display: grid; gap: .5rem; margin: .6rem 0; }
-.answers dt { font-weight: 650; }
-.answers dd { margin: .15rem 0 0; }
-</style>
+<style scoped src="../../theme/pages/AdminAdmissions.css"></style>
