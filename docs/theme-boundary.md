@@ -25,7 +25,7 @@ Static checks cannot prove the final cascade, dynamic code paths, effective cont
 ## Server surfaces and Studio drafts
 
 - Public, Inertia and mail presentation is resolved through closed, shipped fragments or named helpers in ThemeSurfaces. Preserve nonce bootstrap ordering and escaped content. Email clients still receive inline attributes, but those declarations originate in the engine.
-- Theme Studio stores one shared site draft through the existing plugin-management permission. It accepts only a bounded V3 JSON document with approved base themes, modes and token values. Saving, restoring or importing a draft never installs or activates it. Last successful save wins; separate drafts, publishing and active theme selection are not part of this storage step.
+- Theme Studio stores one shared site draft through the existing plugin-management permission. It accepts only a bounded V3 JSON document with approved base themes, modes and token values. Palette and typography, button geometry and V3 component, chart and layout values use the same server-side validation as installed manifests. Color input accepts only six-digit hex or an empty inherited value; the editor remains a draft, not a publisher. Saving, restoring or importing a draft never installs or activates it. Last successful save wins; separate drafts, publishing and active theme selection are not part of this storage step.
 
 ## Ratchet and review requirements
 
