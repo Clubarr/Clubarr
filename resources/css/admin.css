@@ -219,18 +219,6 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx-dl dd { margin: 0; overflow-wrap: anywhere; }
 
 
-/* Buttons, used by the new pages and given to the older ones */
-.cx .button, .cx-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.15rem; padding: .35rem .8rem; border: 1px solid var(--cx-line-strong);
-    border-radius: var(--cx-radius-sm); background: var(--cx-surface); color: var(--cx-text); font: 600 .84rem/1.2 var(--cx-font); cursor: pointer; white-space: nowrap; text-decoration: none; }
-.cx .button:hover, .cx-btn:hover { background: var(--cx-surface-2); filter: none; }
-.cx .button.primary, .cx-btn.is-primary { background: var(--cx-accent); border-color: var(--cx-accent); color: var(--cx-on-accent); }
-.cx .button.primary:hover, .cx-btn.is-primary:hover { background: var(--cx-accent-ink); border-color: var(--cx-accent-ink); }
-.cx .button.secondary { background: var(--cx-surface); border-color: var(--cx-line-strong); color: var(--cx-text); }
-.cx-btn.is-danger { background: var(--cx-fail-soft); border-color: var(--cx-fail); color: var(--cx-fail); }
-.cx-btn.is-ghost { border-color: transparent; background: transparent; color: var(--cx-muted); }
-.cx-btn.is-ghost:hover { color: var(--cx-text); background: var(--cx-surface-2); }
-.cx-btn.is-sm, .cx .row-actions .button { min-height: 1.85rem; padding: .2rem .6rem; font-size: .78rem; }
-.cx .button:disabled, .cx-btn:disabled { opacity: .55; cursor: not-allowed; }
 .cx .text-link, .cx-link { color: var(--cx-accent-ink); font-weight: 600; text-decoration: none; }
 .cx .text-link:hover, .cx-link:hover { text-decoration: underline; }
 

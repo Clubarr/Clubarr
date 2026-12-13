@@ -32,7 +32,7 @@ class ThemeEngineV2Test extends TestCase
     public function test_v3_presets_resolve_per_surface_and_mode_and_recover_on_disable(): void
     {
         $manifest = $this->manifest(['engine' => 3, 'tokens' => [
-            'light' => ['component-preset' => 'editorial'],
+            'light' => ['component-preset' => 'editorial', 'button-style' => 'outlined', 'button-height' => '48px'],
             'dark' => ['component-preset' => 'compact'],
         ]]);
         $manager = app(PluginManager::class);
@@ -40,11 +40,15 @@ class ThemeEngineV2Test extends TestCase
         $manager->enable($plugin);
         app(SiteSettings::class)->set(['theme_admin_plugin' => $plugin->id, 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'default']);
         $this->assertSame(3, Theme::engine('admin'));
+        $this->assertSame('outlined', Theme::buttonStyle('admin', 'light'));
+        $this->assertSame('mixed', Theme::buttonStyle('admin', 'dark'));
         $this->assertSame(3, Theme::preview($manifest)['engine']);
         $css = (string) Theme::pluginCss();
         $this->assertMatchesRegularExpression('/data-cx-theme="light"[^}]+--v3-gap:1rem/', $css);
         $this->assertMatchesRegularExpression('/data-mx-theme="dark"]:has\\(\\.mx\\)[^}]+--v3-gap:0.375rem/', $css);
         $this->assertSame(2, substr_count($css, '--v3-gap:1rem'));
+        $this->assertStringContainsString('--cx-button-height:48px', $css);
+        $this->assertStringContainsString('--cx-action-bg:transparent', $css);
         config(['plugins.safe_mode' => true]);
         $this->assertSame(1, Theme::engine('member'));
         $this->assertStringNotContainsString('--v3-', (string) Theme::pluginCss());

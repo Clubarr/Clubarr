@@ -1,0 +1,16 @@
+/* Buttons, used by the new pages and given to the older ones */
+.cx .button, .cx-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--cx-button-height, 2.15rem); padding: .35rem var(--cx-button-padding, .8rem); border: 1px solid var(--cx-action-border, var(--cx-line-strong));
+    border-radius: var(--cx-button-radius, var(--cx-radius-sm)); background: var(--cx-action-bg, var(--cx-surface)); color: var(--cx-action-text, var(--cx-text)); font: var(--cx-button-weight, 600) var(--cx-button-font-size, .84rem)/1.2 var(--cx-font); cursor: pointer; white-space: nowrap; text-decoration: none; }
+.cx .button:hover, .cx-btn:hover { background: var(--cx-action-bg, var(--cx-surface-2)); filter: none; }
+.cx .button.primary, .cx-btn.is-primary { background: var(--cx-action-bg, var(--cx-accent)); border-color: var(--cx-action-border, var(--cx-accent)); color: var(--cx-action-text, var(--cx-on-accent)); }
+.cx .button.primary:hover, .cx-btn.is-primary:hover { background: var(--cx-action-bg, var(--cx-accent-ink)); border-color: var(--cx-action-border, var(--cx-accent-ink)); }
+.cx .button.secondary { background: var(--cx-action-bg, var(--cx-surface)); border-color: var(--cx-action-border, var(--cx-line-strong)); color: var(--cx-action-text, var(--cx-text)); }
+.cx-btn.is-danger { background: var(--cx-fail-soft); border-color: var(--cx-fail); color: var(--cx-fail); }
+.cx-btn.is-ghost { border-color: var(--cx-action-border, transparent); background: var(--cx-action-bg, transparent); color: var(--cx-action-text, var(--cx-muted)); }
+.cx-btn.is-ghost:hover { color: var(--cx-action-text, var(--cx-text)); background: var(--cx-action-bg, var(--cx-surface-2)); }
+.cx-btn.is-sm, .cx .row-actions .button { min-height: var(--cx-button-height, 1.85rem); padding: .2rem var(--cx-button-padding, .6rem); font-size: var(--cx-button-font-size, .78rem); }
+.cx .button:disabled, .cx-btn:disabled { opacity: .55; cursor: not-allowed; }
+.cx-btn > svg, .cx .button > svg {
+    width: var(--cx-button-icon-size, revert-layer);
+    height: var(--cx-button-icon-size, revert-layer);
+}

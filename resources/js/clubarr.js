@@ -1,6 +1,7 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { createApp, h } from 'vue';
 import '../theme/components.css';
+import '../theme/admin-actions.css';
 import '../css/clubarr.css';
 import '../css/admin.css';
 import '../css/member.css';

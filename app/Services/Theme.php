@@ -270,7 +270,7 @@ final class Theme
 
     public static function buttonStyle(string $scope, string $mode): string
     {
-        if ($scope === 'admin' || Plugins::safeMode()) {
+        if (Plugins::safeMode() || ($scope === 'admin' && self::engine($scope) !== ThemeContract::VERSION)) {
             return 'mixed';
         }
         $override = self::buttonStyleOverride($scope);
@@ -440,7 +440,9 @@ final class Theme
                     if (! Manifest::validToken((string) $name, $value, $engine)) {
                         continue;
                     }
-                    if ($name === 'component-preset') {
+                    if ($scope === 'admin' && $engine === ThemeContract::VERSION && in_array($name, ThemeContract::ACTION_GEOMETRY, true)) {
+                        $vars[] = '--cx-'.$name.':'.$value;
+                    } elseif ($name === 'component-preset') {
                         foreach (ThemeContract::preset($value) as $key => $setting) {
                             $vars[] = '--v3-'.$key.':'.$setting;
                         }
@@ -463,6 +465,8 @@ final class Theme
                 }
                 if ($scope !== 'admin') {
                     $vars = [...$vars, ...self::buttonStyleVars(self::buttonStyle($scope, $mode))];
+                } elseif ($engine === ThemeContract::VERSION) {
+                    $vars = [...$vars, ...ThemeContract::adminActions(self::buttonStyle($scope, $mode), $accent, self::onAccentHex($accent))];
                 }
                 $css .= 'html:root[data-'.$prefix.'-theme="'.$mode.'"]'.$shell.'{'.implode(';', $vars).'}';
             }

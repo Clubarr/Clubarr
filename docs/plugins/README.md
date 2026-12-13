@@ -409,3 +409,7 @@ The selection order is explicit surface selection, then inheritance (public foll
 | resources/theme/components.css and icons.js | Defaults for notices, skeletons, empty states, navigation badges and shared status icons, including motion constraints |
 
 The preset controls gap, radius, padding, skeleton height, icon sizes and stroke where consumed. Compact first-run layout has separate spacing. CSS variable names are internal. Plugins cannot supply declarations, selectors, SVG, module paths or executable code through this contract. New values require a registry entry, schema changes and validation tests. Page layouts, responsive navigation, remaining shared controls and Studio are pending. Marketplace shows a sample of the selected preset.
+
+### Admin actions in V3
+
+A V3 admin theme can set `button-style` and the existing validated button radius, height, padding, font size, weight and icon size tokens per mode. Mixed retains the admin hierarchy. Filled uses the resolved accent and a computed foreground. Outlined uses the accent text or the admin accent ink. Primary, secondary and quiet actions retain their semantic classes. Destructive colors and disabled behavior stay distinct. Member and public overrides do not affect admin actions. Engines 1 and 2 retain the legacy admin styling.

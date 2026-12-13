@@ -107,7 +107,7 @@ test('Cinema theme foregrounds and accent buttons meet AA on both palettes', () 
 });
 
 test('admin danger actions use the fail text and tint pair in both modes', () => {
-    const admin = readFileSync(new URL('../../resources/css/admin.css', import.meta.url), 'utf8');
+    const admin = readFileSync(new URL('../../resources/css/admin.css', import.meta.url), 'utf8') + readFileSync(new URL('../../resources/theme/admin-actions.css', import.meta.url), 'utf8');
     assert.match(admin, /\.cx-btn\.is-danger\s*\{[^}]*background: var\(--cx-fail-soft\)[^}]*color: var\(--cx-fail\)/);
     const colors = token => [...admin.matchAll(new RegExp(`--cx-${token}:\\s*(#[0-9a-f]{6})`, 'g'))].map(match => hex(match[1]));
     const text = colors('fail');

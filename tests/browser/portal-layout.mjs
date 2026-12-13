@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 const source = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const css = ['public/css/member-tokens.css', 'public/css/portal-chrome.css', 'resources/theme/components.css', 'resources/css/member.css', 'public/css/motion-atmosphere.css'].map(source).join('\n');
+const adminCss = ['resources/css/clubarr.css', 'resources/theme/admin-actions.css', 'resources/css/admin.css'].map(source).join('\n');
 const cinema = JSON.parse(source('plugins/clubarr/theme-cinema/plugin.json')).theme.tokens;
 const defaults = { foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' };
 const cases = [];
@@ -38,6 +39,7 @@ const safeJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const fixture = `<!doctype html><meta charset="utf-8"><output id="result">running</output><script>
 const css = ${safeJson(css)};
 const cases = ${safeJson(cases)};
+const adminCss = ${safeJson(adminCss)};
 const mapping = { background:'bg', surface:'surface', raised:'raised', text:'text', muted:'muted', line:'line', radius:'radius', 'accent-text':'accent-text', 'button-radius':'button-radius', 'button-height':'button-height', 'button-padding':'button-padding' };
 const result = document.getElementById('result');
 function check(ok, message) { if (!ok) throw Error(message); }
@@ -77,8 +79,30 @@ async function run() {
         check(d.documentElement.scrollWidth <= c.width + 1, tag + ' horizontal overflow: ' + d.documentElement.scrollWidth);
         iframe.remove();
     }
+    for (const mode of ['light', 'dark']) {
+        const iframe = document.createElement('iframe');
+        const loaded = new Promise(resolve => iframe.onload = resolve);
+        iframe.srcdoc = '<!doctype html><html data-cx-theme="' + mode + '"><style>' + adminCss + '</style><body class="cx"><main><button class="cx-btn is-primary"><svg width="17" height="17"></svg>Save</button><button class="cx-btn">Cancel</button><button class="cx-btn is-ghost">More</button><button class="cx-btn is-danger">Delete</button><button class="cx-btn" disabled>Disabled</button></main></body></html>';
+        document.body.append(iframe);
+        await loaded;
+        const d = iframe.contentDocument, w = iframe.contentWindow;
+        const [primary, secondary, quiet, danger, disabled] = d.querySelectorAll('button');
+        const style = element => w.getComputedStyle(element);
+        const dangerText = style(danger).color;
+        check(style(primary.firstElementChild).width === '17px', mode + ' legacy icon');
+        for (const bg of ['transparent', '#333333']) {
+            d.documentElement.style.cssText = '--cx-action-bg:' + bg + ';--cx-action-text:#ffffff;--cx-action-border:currentColor;--cx-button-icon-size:20px;--cx-button-height:48px';
+            for (const action of [primary, secondary, quiet]) {
+                check(style(action).backgroundColor === (bg === 'transparent' ? 'rgba(0, 0, 0, 0)' : 'rgb(51, 51, 51)'), mode + ' action surface');
+                check(style(action).minHeight === '48px', mode + ' action height');
+            }
+            check(style(primary.firstElementChild).width === '20px', mode + ' V3 icon');
+            check(style(danger).color === dangerText && style(disabled).cursor === 'not-allowed', mode + ' protected states');
+        }
+        iframe.remove();
+    }
     result.dataset.result = 'passed';
-    result.textContent = cases.length + ' Chromium theme/viewport combinations passed';
+    result.textContent = cases.length + ' Chromium theme/viewport combinations and admin action checks passed';
 }
 run().catch(error => { result.dataset.result = 'failed'; result.textContent = error.message; });
 </script>`;

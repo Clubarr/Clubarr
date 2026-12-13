@@ -64,3 +64,14 @@ test('V3 preview accepts only shipped presets in each mode and scope', () => {
     theme.engine = 2;
     assert.equal(previewStyle(theme, 'dark', previewOptions(), 'member')['--v3-gap'], undefined);
 });
+
+test('admin action geometry and style require explicit V3 opt-in', () => {
+    const theme = { engine: 3, tokens: { dark: { 'button-style': 'outlined', 'button-radius': '5px', 'button-height': '52px' } } };
+    const render = () => previewStyle(theme, 'dark', previewOptions(), 'admin', null, true, { member: 'filled' });
+    assert.equal(render()['--tp-primary-bg'], 'transparent');
+    assert.equal(render()['--tp-button-radius'], '5px');
+    assert.equal(render()['--tp-button-height'], '52px');
+    theme.engine = 2;
+    assert.notEqual(render()['--tp-primary-bg'], 'transparent');
+    assert.equal(render()['--tp-button-radius'], '999px');
+});

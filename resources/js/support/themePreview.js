@@ -41,18 +41,19 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
     if (!color(theme?.tokens?.[selected]?.accent)) tokens.accent = ({ foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' })[theme?.base] ?? '#7c3aed';
     if (color(brandAccent)) tokens.accent = brandAccent;
     const style = Object.fromEntries(Object.entries(keys).map(([key, name]) => ['--tp-' + name, key === 'font' ? fonts[tokens[key]] : tokens[key]]));
+    const adminV3 = scope === 'admin' && theme?.engine === 3;
     for (const [key, fallback] of Object.entries(componentDefaults)) {
         const value = theme?.tokens?.[selected]?.[key];
-        style['--tp-' + key] = scope !== 'admin' && componentValue(key, value) ? value : fallback;
+        style['--tp-' + key] = (scope !== 'admin' || (adminV3 && key.startsWith('button-'))) && componentValue(key, value) ? value : fallback;
     }
     const name = theme?.tokens?.[selected]?.['component-preset'];
     if (theme?.engine === 3 && typeof name === 'string' && Object.hasOwn(componentPresets, name)) {
         for (const [key, value] of Object.entries(componentPresets[name])) style['--v3-' + key] = value;
     }
-    const override = buttonStyles?.[scope];
+    const override = scope === 'admin' ? undefined : buttonStyles?.[scope];
     const presets = ['mixed', 'filled', 'outlined'];
     const preset = presets.includes(override) ? override : theme?.tokens?.[selected]?.['button-style'];
-    const buttonStyle = scope !== 'admin' && presets.includes(preset) ? preset : 'mixed';
+    const buttonStyle = (scope !== 'admin' || adminV3) && presets.includes(preset) ? preset : 'mixed';
     const onFill = onAccent(tokens.accent);
     style['--tp-primary-bg'] = buttonStyle === 'outlined' ? 'transparent' : tokens.accent;
     style['--tp-primary-text'] = buttonStyle === 'outlined' ? tokens['accent-text'] : onFill;
