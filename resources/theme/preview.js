@@ -103,7 +103,7 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
     const motion = animations && options.motion && ['subtle', 'atmospheric'].includes(effects.motion);
     const atmosphere = motion && effects.motion === 'atmospheric';
     const glow = options.glow ? effects.glow === 'strong' ? '30%' : effects.glow === 'soft' ? '18%' : '0%' : '0%';
-    return { ...style, '--tp-on-accent': onAccent(tokens.accent), '--tp-glow': glow,
+    return { ...style, '--tp-nav-radius': effects.navigation === 'pill' ? '999px' : '0px', '--tp-layout-max': effects.layout === 'wide' ? '90rem' : '72rem', '--tp-on-accent': onAccent(tokens.accent), '--tp-glow': glow,
         '--tp-glass': options.glass && effects.glass === 'soft' ? '88%' : '100%',
         '--tp-hero': effects.hero === 'cinematic' ? '24%' : '0%',
         '--tp-motion': motion ? 'tp-reveal' : 'none',
