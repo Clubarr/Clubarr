@@ -3271,5 +3271,13 @@
     "Pass": "Bestået",
     "Review": "Gennemgå",
     "Theme effects": "Temaeffekter",
-    "Effects apply to both colour modes in the member and public theme. Admin and global accessibility preferences take priority.": "Effekter gælder begge farvetilstande i medlems- og offentlige temaer. Admin og globale tilgængelighedsindstillinger har forrang."
+    "Effects apply to both colour modes in the member and public theme. Admin and global accessibility preferences take priority.": "Effekter gælder begge farvetilstande i medlems- og offentlige temaer. Admin og globale tilgængelighedsindstillinger har forrang.",
+    "Save a valid theme draft before exporting a package.": "Gem et gyldigt temaudkast, før du eksporterer en pakke.",
+    "Use a lowercase theme slug with digits or dashes.": "Brug et tema-id med små bogstaver, tal eller bindestreger.",
+    "Export theme plugin": "Eksportér temaplugin",
+    "Download the last saved draft as an unsigned theme ZIP. It is not installed or activated. Installing a package with an existing plugin ID may update that plugin.": "Hent det senest gemte udkast som en usigneret tema-ZIP. Det installeres eller aktiveres ikke. Installation med et eksisterende plugin-id kan opdatere det pågældende plugin.",
+    "Save your current draft before downloading it.": "Gem dit aktuelle udkast, før du henter det.",
+    "Theme name": "Temanavn",
+    "Theme slug (studio namespace)": "Tema-id (studio-navnerum)",
+    "Download theme ZIP": "Hent tema-ZIP"
 }
