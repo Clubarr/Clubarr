@@ -285,6 +285,10 @@ final class PluginManager
             };
         }
         $plugin->forceFill(['config' => $clean])->save();
+        Plugins::forget();
+        if (in_array('visual.effects', (array) ($plugin->manifest['permissions'] ?? []), true)) {
+            app(PluginBoot::class)->forget($plugin->id);
+        }
         Audit::log('plugin.configured', null, ['plugin' => $plugin->id]);
     }
 
