@@ -14,7 +14,7 @@ const { theme, saving: themeSaving, failed: themeFailed, switchTheme } = useAcco
 
 <template>
     <Head :title="`${title} · ${brand.name}`" />
-    <div class="mx mx-public" :data-theme-engine="page.props.themeEngine?.public === 2 ? 2 : undefined" :data-atmosphere="page.props.themeAtmosphere?.public ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined" :class="{ wide, 'has-body': $slots.body, 'has-showcase': showcase && !$slots.body }">
+    <div class="mx mx-public" :data-theme-engine="[2, 3].includes(page.props.themeEngine?.public) ? page.props.themeEngine?.public : undefined" :data-atmosphere="page.props.themeAtmosphere?.public ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined" :class="{ wide, 'has-body': $slots.body, 'has-showcase': showcase && !$slots.body }">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
         <header class="mx-public-top portal-header">
             <div class="portal-header-inner">

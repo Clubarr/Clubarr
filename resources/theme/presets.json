@@ -1,0 +1,22 @@
+{
+    "compact": {
+        "gap": "0.375rem",
+        "radius": "4px",
+        "padding": "0.75rem",
+        "status-icon": "14px",
+        "notice-icon": "18px",
+        "empty-icon": "24px",
+        "stroke": "2",
+        "skeleton-height": "0.75rem"
+    },
+    "editorial": {
+        "gap": "1rem",
+        "radius": "0px",
+        "padding": "1.5rem",
+        "status-icon": "18px",
+        "notice-icon": "24px",
+        "empty-icon": "36px",
+        "stroke": "1.5",
+        "skeleton-height": "1.125rem"
+    }
+}

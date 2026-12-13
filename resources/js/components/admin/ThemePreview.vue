@@ -19,7 +19,7 @@ const applying = ref(false);
 const error = ref('');
 const expanded = ref(!props.compact);
 const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles));
-const supported = computed(() => props.theme.engine === 2 && scope.value !== 'admin');
+const supported = computed(() => [2, 3].includes(props.theme.engine) && scope.value !== 'admin');
 const active = computed(() => props.enabled && props.settings.active?.[scope.value] === props.id);
 const canApply = computed(() => props.enabled && props.compatible && !props.settings.safeMode && !!props.applyUrl);
 const controls = [
@@ -120,8 +120,8 @@ function apply() {
 .tp-cta { display: flex; align-items: center; gap: .3rem; min-height: var(--tp-button-height); padding: .3rem var(--tp-button-padding); border: 1px solid var(--tp-secondary-border); background: var(--tp-secondary-bg); color: var(--tp-secondary-text); border-radius: var(--tp-button-radius); font-size: var(--tp-button-font-size); font-weight: var(--tp-button-weight); }
 .tp-cta.is-primary { background: var(--tp-primary-bg); color: var(--tp-primary-text); border-color: var(--tp-primary-border); }
 .tp-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; }
-.tp-card { padding: var(--tp-card-padding); display: grid; align-content: center; gap: .35rem; background: color-mix(in srgb, var(--tp-surface) var(--tp-glass), transparent); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); overflow-wrap: anywhere; }
-.tp-card svg { color: var(--tp-accent-text); }
+.tp-card { padding: var(--v3-padding, var(--tp-card-padding)); display: grid; align-content: center; gap: .35rem; background: color-mix(in srgb, var(--tp-surface) var(--tp-glass), transparent); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); overflow-wrap: anywhere; }
+.tp-card svg { width: var(--v3-status-icon, 18px); height: var(--v3-status-icon, 18px); stroke-width: var(--v3-stroke, 2); color: var(--tp-accent-text); }
 .tp-posters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .3rem; align-items: end; }
 .tp-poster { display: grid; place-items: center; aspect-ratio: 2/3; border: 1px solid var(--tp-line); border-radius: 5px; background: linear-gradient(140deg, var(--tp-raised), var(--tp-surface)); color: var(--tp-accent-text); }
 .tp-poster:nth-child(2) { background: linear-gradient(155deg, color-mix(in srgb,var(--tp-accent) 25%,var(--tp-raised)),var(--tp-surface)); }

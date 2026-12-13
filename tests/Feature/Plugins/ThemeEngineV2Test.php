@@ -29,6 +29,42 @@ class ThemeEngineV2Test extends TestCase
         parent::tearDown();
     }
 
+    public function test_v3_presets_resolve_per_surface_and_mode_and_recover_on_disable(): void
+    {
+        $manifest = $this->manifest(['engine' => 3, 'tokens' => [
+            'light' => ['component-preset' => 'editorial'],
+            'dark' => ['component-preset' => 'compact'],
+        ]]);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_admin_plugin' => $plugin->id, 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'default']);
+        $this->assertSame(3, Theme::engine('admin'));
+        $this->assertSame(3, Theme::preview($manifest)['engine']);
+        $css = (string) Theme::pluginCss();
+        $this->assertMatchesRegularExpression('/data-cx-theme="light"[^}]+--v3-gap:1rem/', $css);
+        $this->assertMatchesRegularExpression('/data-mx-theme="dark"]:has\\(\\.mx\\)[^}]+--v3-gap:0.375rem/', $css);
+        $this->assertSame(2, substr_count($css, '--v3-gap:1rem'));
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame(1, Theme::engine('member'));
+        $this->assertStringNotContainsString('--v3-', (string) Theme::pluginCss());
+        config(['plugins.safe_mode' => false]);
+        $manager->disable($plugin->fresh());
+        $this->assertStringNotContainsString('--v3-', (string) Theme::pluginCss());
+    }
+
+    public function test_v3_presets_reject_code_and_legacy_opt_in(): void
+    {
+        foreach ([[3, 'url(https://example.org)'], [3, ['compact']], [2, 'compact'], [4, 'editorial']] as [$engine, $value]) {
+            try {
+                Manifest::fromArray($this->manifest(['engine' => $engine, 'tokens' => ['dark' => ['component-preset' => $value]]]));
+                $this->fail('Invalid preset accepted');
+            } catch (InvalidPlugin) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     private function manifest(array $theme = []): array
     {
         return ['id' => 'acme/cinema', 'name' => 'Cinema', 'version' => '1.0.0', 'type' => 'theme', 'clubarr' => '>=0.35', 'sdk' => '1',

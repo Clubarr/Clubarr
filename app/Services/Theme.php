@@ -213,7 +213,7 @@ final class Theme
 
     public static function engine(string $scope): int
     {
-        return (self::plugin($scope)?->manifest['theme']['engine'] ?? 1) === 2 ? 2 : 1;
+        return ThemeContract::version(self::plugin($scope)?->manifest['theme']['engine'] ?? null);
     }
 
     /**
@@ -228,12 +228,12 @@ final class Theme
             return null;
         }
         $theme = $manifest['theme'];
-        $engine = ($theme['engine'] ?? 1) === 2 ? 2 : 1;
+        $engine = ThemeContract::version($theme['engine'] ?? null);
         $tokens = [];
         foreach (['light', 'dark'] as $mode) {
-            $tokens[$mode] = array_filter((array) ($theme['tokens'][$mode] ?? []), fn ($value, $name) => Manifest::validToken((string) $name, $value), ARRAY_FILTER_USE_BOTH);
+            $tokens[$mode] = array_filter((array) ($theme['tokens'][$mode] ?? []), fn ($value, $name) => Manifest::validToken((string) $name, $value, $engine), ARRAY_FILTER_USE_BOTH);
         }
-        $effects = $engine === 2 ? array_filter((array) ($theme['effects'] ?? []), fn ($value, $name) => is_string($value) && in_array($value, Manifest::THEME_EFFECTS[$name] ?? [], true), ARRAY_FILTER_USE_BOTH) : [];
+        $effects = $engine >= 2 ? array_filter((array) ($theme['effects'] ?? []), fn ($value, $name) => is_string($value) && in_array($value, Manifest::THEME_EFFECTS[$name] ?? [], true), ARRAY_FILTER_USE_BOTH) : [];
 
         return ['engine' => $engine, 'base' => in_array($theme['base'] ?? null, self::THEMES, true) ? $theme['base'] : 'classic', 'tokens' => $tokens, 'effects' => $effects];
     }
@@ -334,7 +334,7 @@ final class Theme
     {
         $theme = $plugin?->manifest['theme'] ?? [];
 
-        return ($theme['engine'] ?? 1) === 2 && ($theme['effects']['motion'] ?? null) === 'atmospheric' && self::motionAllowed()
+        return ThemeContract::version($theme['engine'] ?? null) >= 2 && ($theme['effects']['motion'] ?? null) === 'atmospheric' && self::motionAllowed()
             ? self::motionIntensity() : null;
     }
 
@@ -368,7 +368,7 @@ final class Theme
     private static function effectVars(Plugin $plugin): array
     {
         $theme = $plugin->manifest['theme'] ?? [];
-        if (($theme['engine'] ?? 1) !== 2) {
+        if (ThemeContract::version($theme['engine'] ?? null) < 2) {
             return [];
         }
         $settings = app(SiteSettings::class);
@@ -420,6 +420,7 @@ final class Theme
         $customAccent = preg_match('/^#[0-9a-fA-F]{6}$/', (string) app(SiteSettings::class)->get('brand_color'));
         foreach (self::SCOPES as $scope) {
             $plugin = self::plugin($scope);
+            $engine = ThemeContract::version($plugin?->manifest['theme']['engine'] ?? null);
             // No overrides are needed on an unchanged, plugin-free installation.
             if ($plugin === null && self::plugin() === null && self::selection($scope) === 'inherit'
                 && ($scope === 'admin' || (self::buttonStyle($scope, 'light') === 'mixed' && self::buttonStyle($scope, 'dark') === 'mixed'))) {
@@ -436,10 +437,14 @@ final class Theme
                 $accent = self::accentHex($scope);
                 $tokens = (array) ($plugin?->manifest['theme']['tokens'][$mode] ?? []);
                 foreach ($tokens as $name => $value) {
-                    if (! Manifest::validToken((string) $name, $value)) {
+                    if (! Manifest::validToken((string) $name, $value, $engine)) {
                         continue;
                     }
-                    if ($name === 'accent' && ! $customAccent) {
+                    if ($name === 'component-preset') {
+                        foreach (ThemeContract::preset($value) as $key => $setting) {
+                            $vars[] = '--v3-'.$key.':'.$setting;
+                        }
+                    } elseif ($name === 'accent' && ! $customAccent) {
                         $accent = $value;
                     } elseif ($name === 'font') {
                         $vars[] = ($scope === 'admin' ? '--cx-font:' : '--member-font:').self::FONT_STACKS[$value];

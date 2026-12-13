@@ -218,14 +218,6 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx-dl dt { color: var(--cx-muted); }
 .cx-dl dd { margin: 0; overflow-wrap: anywhere; }
 
-/* Empty state and skeletons */
-.cx-empty { display: grid; justify-items: center; gap: .4rem; padding: 2rem 1rem; text-align: center; color: var(--cx-muted); }
-.cx-empty svg { color: var(--cx-faint); }
-.cx-empty strong { color: var(--cx-text); font-weight: 600; }
-.cx-empty p { max-width: 42ch; font-size: .85rem; }
-.cx-skeleton { display: block; height: .85rem; border-radius: 4px; background: linear-gradient(90deg, var(--cx-surface-2), var(--cx-surface-3), var(--cx-surface-2)); background-size: 200% 100%; animation: cx-shimmer 1.4s ease-in-out infinite; }
-.cx-skeleton-block { display: grid; gap: .6rem; padding: 1rem; }
-@keyframes cx-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 /* Buttons, used by the new pages and given to the older ones */
 .cx .button, .cx-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.15rem; padding: .35rem .8rem; border: 1px solid var(--cx-line-strong);
@@ -320,12 +312,6 @@ a.cx-stat:hover { border-color: var(--cx-line-strong); }
 .cx-palette-item small { margin-left: auto; color: var(--cx-faint); font-size: .75rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 50%; }
 .cx-palette-foot { display: flex; gap: 1rem; padding: .5rem 1rem; border-top: 1px solid var(--cx-line); color: var(--cx-faint); font-size: .72rem; }
 
-/* Notices */
-.cx-notice { display: flex; gap: .65rem; align-items: flex-start; padding: .75rem 1rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); background: var(--cx-surface); }
-.cx-notice.is-ok { border-color: color-mix(in srgb, var(--cx-ok) 35%, var(--cx-line)); background: var(--cx-ok-soft); }
-.cx-notice.is-warn { border-color: color-mix(in srgb, var(--cx-warn) 35%, var(--cx-line)); background: var(--cx-warn-soft); }
-.cx-notice.is-fail { border-color: color-mix(in srgb, var(--cx-fail) 35%, var(--cx-line)); background: var(--cx-fail-soft); }
-.cx-notice.is-info { background: var(--cx-info-soft); border-color: color-mix(in srgb, var(--cx-info) 30%, var(--cx-line)); }
 
 /* The older admin pages inside the new shell: same surfaces, type and states */
 .cx .content { display: contents; }

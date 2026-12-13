@@ -3,6 +3,7 @@
 namespace App\Plugins;
 
 use App\Services\Theme;
+use App\Services\ThemeContract;
 
 /**
  * A plugin's plugin.json, checked (schema: docs/plugins/manifest.schema.json).
@@ -219,18 +220,18 @@ final class Manifest
                 continue;
             }
             foreach ($tokens as $name => $value) {
-                if (! self::validToken((string) $name, $value)) {
+                if (! self::validToken((string) $name, $value, ThemeContract::version($theme['engine'] ?? null))) {
                     $errors[] = __('Theme token ":name" is not allowed or has a wrong value.', ['name' => (string) $name]);
                 }
             }
         }
         $engine = $theme['engine'] ?? 1;
-        if (! in_array($engine, [1, 2], true)) {
+        if (! in_array($engine, [1, 2, ThemeContract::VERSION], true)) {
             $errors[] = __('Unsupported theme engine version.');
         }
         if (array_key_exists('effects', $theme)) {
-            if ($engine !== 2 || ! is_array($theme['effects'])) {
-                $errors[] = __('Theme effects require engine 2 and a preset object.');
+            if (ThemeContract::version($engine) < 2 || ! is_array($theme['effects'])) {
+                $errors[] = __('Theme effects require engine 2 or later and a preset object.');
             } else {
                 foreach ($theme['effects'] as $name => $value) {
                     if (! is_string($value) || ! in_array($value, self::THEME_EFFECTS[$name] ?? [], true)) {
@@ -246,8 +247,12 @@ final class Manifest
         return $errors;
     }
 
-    public static function validToken(string $name, mixed $value): bool
+    public static function validToken(string $name, mixed $value, int $engine = 1): bool
     {
+        if ($name === 'component-preset') {
+            return $engine === ThemeContract::VERSION && ThemeContract::preset($value) !== [];
+        }
+
         return is_string($value) && match (self::THEME_TOKENS[$name] ?? null) {
             'color' => preg_match('/^#[0-9a-fA-F]{6}$/D', $value) === 1,
             'radius' => preg_match('/^\d{1,2}px$/D', $value) === 1,

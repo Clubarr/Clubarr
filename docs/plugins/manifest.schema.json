@@ -198,7 +198,8 @@
         "engine": {
           "enum": [
             1,
-            2
+            2,
+            3
           ],
           "default": 1
         },
@@ -255,6 +256,10 @@
       },
       "allOf": [
         {
+          "if": { "not": { "required": ["engine"], "properties": { "engine": { "const": 3 } } } },
+          "then": { "properties": { "tokens": { "additionalProperties": { "not": { "required": ["component-preset"] } } } } }
+        },
+        {
           "if": {
             "required": [
               "effects"
@@ -266,7 +271,7 @@
             ],
             "properties": {
               "engine": {
-                "const": 2
+                "enum": [2, 3]
               }
             }
           }
@@ -598,6 +603,7 @@
             "24px"
           ]
         },
+        "component-preset": { "enum": ["compact", "editorial"] },
         "button-style": {
           "enum": [
             "mixed",

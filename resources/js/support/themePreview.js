@@ -1,3 +1,5 @@
+import componentPresets from '../../theme/presets.json' with { type: 'json' };
+
 const defaults = {
     light: { background: '#f2f1f6', surface: '#ffffff', raised: '#f7f6fa', text: '#1c1923', muted: '#59536a', line: '#dcd9e4', accent: '#7c3aed', 'accent-text': '#6d28d9', radius: '14px', font: 'system' },
     dark: { background: '#16131b', surface: '#1f1b25', raised: '#27222f', text: '#f2eee8', muted: '#b3abbd', line: '#332d3c', accent: '#7c3aed', 'accent-text': '#c4b5fd', radius: '14px', font: 'system' },
@@ -43,6 +45,10 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
         const value = theme?.tokens?.[selected]?.[key];
         style['--tp-' + key] = scope !== 'admin' && componentValue(key, value) ? value : fallback;
     }
+    const name = theme?.tokens?.[selected]?.['component-preset'];
+    if (theme?.engine === 3 && typeof name === 'string' && Object.hasOwn(componentPresets, name)) {
+        for (const [key, value] of Object.entries(componentPresets[name])) style['--v3-' + key] = value;
+    }
     const override = buttonStyles?.[scope];
     const presets = ['mixed', 'filled', 'outlined'];
     const preset = presets.includes(override) ? override : theme?.tokens?.[selected]?.['button-style'];
@@ -54,7 +60,7 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
     style['--tp-secondary-bg'] = buttonStyle === 'filled' ? tokens.accent : buttonStyle === 'outlined' ? 'transparent' : tokens.surface;
     style['--tp-secondary-text'] = buttonStyle === 'filled' ? onFill : buttonStyle === 'outlined' ? tokens['accent-text'] : tokens.text;
     style['--tp-secondary-border'] = buttonStyle === 'filled' ? 'transparent' : buttonStyle === 'outlined' ? tokens['accent-text'] : tokens.line;
-    const effects = scope !== 'admin' && theme?.engine === 2 ? theme.effects ?? {} : {};
+    const effects = scope !== 'admin' && [2, 3].includes(theme?.engine) ? theme.effects ?? {} : {};
     const motion = animations && options.motion && ['subtle', 'atmospheric'].includes(effects.motion);
     const atmosphere = motion && effects.motion === 'atmospheric';
     const glow = options.glow ? effects.glow === 'strong' ? '30%' : effects.glow === 'soft' ? '18%' : '0%' : '0%';

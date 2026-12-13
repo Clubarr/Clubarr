@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 const source = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-const css = ['public/css/member-tokens.css', 'public/css/portal-chrome.css', 'resources/css/member.css', 'public/css/motion-atmosphere.css'].map(source).join('\n');
+const css = ['public/css/member-tokens.css', 'public/css/portal-chrome.css', 'resources/theme/components.css', 'resources/css/member.css', 'public/css/motion-atmosphere.css'].map(source).join('\n');
 const cinema = JSON.parse(source('plugins/clubarr/theme-cinema/plugin.json')).theme.tokens;
 const defaults = { foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' };
 const cases = [];
@@ -27,6 +27,13 @@ for (const style of ['filled', 'outlined']) {
         for (const width of [320, 375, 1440]) cases.push({ name: 'style-' + style, mode, width, accent: '#e8b44c', tokens: {}, style });
     }
 }
+for (const [name, preset] of Object.entries(JSON.parse(source('resources/theme/presets.json')))) {
+    for (const mode of ['light', 'dark']) {
+        for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+            cases.push({ name, preset, mode, width, accent: defaults.classic, tokens: {} });
+        }
+    }
+}
 const safeJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const fixture = `<!doctype html><meta charset="utf-8"><output id="result">running</output><script>
 const css = ${safeJson(css)};
@@ -40,8 +47,9 @@ async function run() {
         iframe.style.cssText = 'display:block;border:0;height:600px;width:' + c.width + 'px';
         const loaded = new Promise(resolve => iframe.onload = resolve);
         const styleVars = c.style ? ['primary', 'secondary', 'quiet'].map(v => '--mx-button-' + v + '-bg:' + (c.style === 'filled' ? 'var(--mx-accent)' : 'transparent') + ';--mx-button-' + v + '-text:' + (c.style === 'filled' ? 'var(--mx-on-accent)' : 'var(--mx-accent-text)') + ';--mx-button-' + v + '-border:' + (c.style === 'filled' ? 'transparent' : 'var(--mx-accent-text)')).join(';') : '';
+        const appearance = Object.entries(c.preset ?? {}).map(([key,value]) => '--v3-' + key + ':' + value).join(';');
         const vars = Object.entries(c.tokens).filter(([k]) => mapping[k]).map(([k,v]) => '--mx-' + mapping[k] + ':' + v).join(';');
-        iframe.srcdoc = '<!doctype html><html data-mx-theme="' + c.mode + '"><head><style>' + css + '\\n*{box-sizing:border-box}html,body{margin:0} :root{--accent:' + c.accent + ';' + vars + ';' + styleVars + '} .fixture{padding:1rem;min-width:0} @keyframes fixture-motion{from{transform:translateX(1px)}to{transform:none}}</style></head><body><section class="mx site-public" data-theme-motion="off"><header class="portal-header"><div class="portal-header-inner"><a class="portal-brand" href="#"><span class="portal-brand-mark">C</span><span class="portal-brand-name">Long-club-name-without-spaces</span></a><nav class="portal-actions"><button class="site-theme-toggle">T</button><a id="public" class="btn primary" href="#">Sign in</a></nav></div></header><main class="fixture"><div class="status-grid"><div class="row"><span class="status-name">Very-long-server-name-without-spaces</span><span class="status-state is-up">Online</span></div></div></main></section><section class="mx mx-public fixture" data-theme-motion="off"><button id="member" class="mx-btn mx-btn-primary" style="animation:fixture-motion 1s infinite;transition:opacity 1s">Sign in</button><div class="mx-empty"><a id="secondary" href="#" class="mx-btn">Manage access</a><a id="quiet" href="#" class="mx-btn mx-btn-quiet">Check access</a><button id="danger" class="mx-btn mx-btn-danger">Delete</button></div><input class="mx-input" aria-label="Email"></section></body></html>';
+        iframe.srcdoc = '<!doctype html><html data-mx-theme="' + c.mode + '"><head><style>' + css + '\\n*{box-sizing:border-box}html,body{margin:0} :root{--accent:' + c.accent + ';' + vars + ';' + styleVars + ';' + appearance + '} .fixture{padding:1rem;min-width:0} @keyframes fixture-motion{from{transform:translateX(1px)}to{transform:none}}</style></head><body><section class="mx site-public" data-theme-motion="off"><header class="portal-header"><div class="portal-header-inner"><a class="portal-brand" href="#"><span class="portal-brand-mark">C</span><span class="portal-brand-name">Long-club-name-without-spaces</span></a><nav class="portal-actions"><button class="site-theme-toggle">T</button><a id="public" class="btn primary" href="#">Sign in</a></nav></div></header><main class="fixture"><div class="status-grid"><div class="row"><span class="status-name">Very-long-server-name-without-spaces</span><span class="status-state is-up">Online</span></div></div></main></section><section class="mx mx-public fixture" data-theme-motion="off"><button id="member" class="mx-btn mx-btn-primary" style="animation:fixture-motion 1s infinite;transition:opacity 1s">Sign in</button><div class="mx-empty"><svg aria-hidden="true" width="24" height="24"></svg><a id="secondary" href="#" class="mx-btn">Manage access</a><a id="quiet" href="#" class="mx-btn mx-btn-quiet">Check access</a><button id="danger" class="mx-btn mx-btn-danger">Delete</button></div><input class="mx-input" aria-label="Email"></section></body></html>';
         document.body.append(iframe);
         await loaded;
         const d = iframe.contentDocument, w = iframe.contentWindow;
@@ -51,6 +59,11 @@ async function run() {
         if (c.name === 'custom-component-theme') {
             check(a.borderTopLeftRadius === c.tokens['button-radius'] && a.minHeight === '52px', tag + ' custom geometry');
             check(w.getComputedStyle(d.getElementById('secondary')).borderTopLeftRadius === c.tokens['button-radius'], tag + ' secondary shape');
+        }
+        if (c.preset) {
+            const empty = d.querySelector('.mx-empty');
+            check(w.getComputedStyle(empty).borderTopLeftRadius === c.preset.radius, tag + ' empty radius');
+            check(w.getComputedStyle(empty.firstElementChild).width === c.preset['empty-icon'], tag + ' empty icon');
         }
         if (c.style) {
             for (const id of ['secondary', 'quiet']) {

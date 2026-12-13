@@ -79,7 +79,7 @@ onUnmounted(() => {
 
 <template>
     <Head :title="`${title} · ${site?.name ?? ''}`" />
-    <div class="mx" :data-theme-engine="page.props.themeEngine?.member === 2 ? 2 : undefined" :data-atmosphere="page.props.themeAtmosphere?.member ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined">
+    <div class="mx" :data-theme-engine="[2, 3].includes(page.props.themeEngine?.member) ? page.props.themeEngine?.member : undefined" :data-atmosphere="page.props.themeAtmosphere?.member ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
         <header class="mx-bar">
             <div class="mx-bar-inner">

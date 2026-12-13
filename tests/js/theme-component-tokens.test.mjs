@@ -50,3 +50,17 @@ test('preview of applying a theme respects only the target scope override', () =
     assert.equal(render('public')['--tp-secondary-bg'], render('public')['--tp-accent']);
     assert.notEqual(render('admin')['--tp-primary-bg'], 'transparent');
 });
+
+test('V3 preview accepts only shipped presets in each mode and scope', () => {
+    const theme = { engine: 3, tokens: { light: { 'component-preset': 'editorial' }, dark: { 'component-preset': 'compact' } } };
+    for (const scope of ['member', 'public', 'admin']) {
+        assert.equal(previewStyle(theme, 'light', previewOptions(), scope)['--v3-gap'], '1rem');
+        assert.equal(previewStyle(theme, 'dark', previewOptions(), scope)['--v3-gap'], '0.375rem');
+    }
+    for (const value of ['constructor', '__proto__', ['compact'], 'url(unsafe)']) {
+        theme.tokens.light['component-preset'] = value;
+        assert.equal(previewStyle(theme, 'light', previewOptions(), 'member')['--v3-gap'], undefined);
+    }
+    theme.engine = 2;
+    assert.equal(previewStyle(theme, 'dark', previewOptions(), 'member')['--v3-gap'], undefined);
+});

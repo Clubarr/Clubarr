@@ -380,3 +380,32 @@ These tokens affect shared member/public components only, not admin controls. Pu
 ### Button appearance presets
 
 Set `"button-style": "filled"`, `"outlined"` or `"mixed"` in either mode's token object. Mixed is the backwards-compatible default: primary filled, secondary outlined and quiet transparent. Filled uses the theme accent fill and contrast foreground for ordinary primary, secondary and quiet actions; outlined uses the contrast-adjusted accent text and border. Danger, status, navigation and disabled behavior stay distinct; ticket actions on an accent background use a contrast boundary. Admin → Plugins → Theme supports an explicit member/public style override, or Follow theme to return to the plugin's own per-mode values. A public surface following the member theme also follows its override unless a public override is specified. Recovery mode uses mixed. Overrides persist until reset to Follow theme; they do not mutate a plugin manifest. Admin controls are not affected.
+
+## Theme Engine V3 component presets (initial contract)
+
+Set `theme.engine` to `3` and keep SDK `1`. The following fragment belongs inside a theme manifest. Engines 1 and 2 retain their existing defaults and cannot opt into this token. Engine 3 retains the V2 effect controls and accepts the existing palette and action tokens.
+
+```json
+{
+  "theme": {
+    "engine": 3,
+    "base": "classic",
+    "tokens": {
+      "light": { "component-preset": "editorial" },
+      "dark": { "component-preset": "compact" }
+    }
+  }
+}
+```
+
+The selection order is explicit surface selection, then inheritance (public follows member, member and admin follow the legacy shared selection). An explicit default stops inheritance. Each mode resolves independently. A missing preset uses the shipped component CSS. Disabled plugins and plugin safe mode also use those defaults. Existing settings and theme files need no rewrite.
+
+| Contract layer | Responsibility |
+| --- | --- |
+| Semantic components | Status labels, action intent, busy and alert roles, keyboard behavior and permissions |
+| Manifest and ThemeContract | Validate version and preset names at install and again before rendering |
+| Theme service | Select the active surface, resolve mode tokens and emit scoped declarations |
+| resources/theme/presets.json | Trusted geometry shared with Marketplace preview. Compact uses tighter spacing and rounded corners. Editorial uses larger icons, more space and square corners. |
+| resources/theme/components.css and icons.js | Defaults for notices, skeletons, empty states, navigation badges and shared status icons, including motion constraints |
+
+The preset controls gap, radius, padding, skeleton height, icon sizes and stroke where consumed. Compact first-run layout has separate spacing. CSS variable names are internal. Plugins cannot supply declarations, selectors, SVG, module paths or executable code through this contract. New values require a registry entry, schema changes and validation tests. Page layouts, responsive navigation, remaining shared controls and Studio are pending. Marketplace shows a sample of the selected preset.

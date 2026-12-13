@@ -175,13 +175,13 @@
             .status-grid .row { flex-direction: row; align-items: center; }
         }
         /* Shared V2 visual presets; only validated values can reach these variables. */
-        body.site-public:where([data-theme-engine="2"]) { background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) var(--mx-theme-glow, 0%), transparent), transparent 55%); background-repeat: no-repeat; }
-        .site-public:where([data-theme-engine="2"]) .hero:not(:has(.cb-bg)), .site-public:where([data-theme-engine="2"]) .status-grid .row, .site-public:where([data-theme-engine="2"]) .card {
+        body.site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) { background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) var(--mx-theme-glow, 0%), transparent), transparent 55%); background-repeat: no-repeat; }
+        .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .hero:not(:has(.cb-bg)), .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .status-grid .row, .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .card {
             background-color: color-mix(in srgb, var(--card) var(--mx-theme-opacity, 100%), transparent);
             backdrop-filter: var(--mx-theme-glass-filter, none);
         }
-        .site-public:where([data-theme-engine="2"]) .hero:not(:has(.cb-bg)) { background-image: linear-gradient(125deg, color-mix(in srgb, var(--accent) var(--mx-theme-hero, 0%), transparent), transparent 80%); }
-        .site-public:where([data-theme-engine="2"]) main, .site-public:where([data-theme-engine="2"]) .top { max-width: var(--mx-max, 1100px); }
+        .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .hero:not(:has(.cb-bg)) { background-image: linear-gradient(125deg, color-mix(in srgb, var(--accent) var(--mx-theme-hero, 0%), transparent), transparent 80%); }
+        .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) main, .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .top { max-width: var(--mx-max, 1100px); }
         /* Public hero polish: abstract portal illustration, not actual member/media data. */
         .hero-showcase { min-height: clamp(17rem, 27vw, 23rem); background: radial-gradient(ellipse at 75% 15%, color-mix(in srgb, var(--accent) 26%, var(--raised)), transparent 65%), var(--raised); padding: clamp(1.15rem, 3vw, 2.4rem); }
         .hero-showcase::before { width: 86%; opacity: .6; }
@@ -207,11 +207,11 @@
         @media (forced-colors: active) { .hero-showcase-panel, .hero-showcase-tiles span { border: 1px solid CanvasText; } }
         @keyframes mx-theme-enter { from { transform: translateY(6px); } to { transform: translateY(0); } }
         @media (prefers-reduced-motion: no-preference) {
-            .site-public:where([data-theme-engine="2"]) .hero { animation: var(--mx-theme-motion, none) var(--mx-theme-duration, 0ms) ease-out both; }
+            .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .hero { animation: var(--mx-theme-motion, none) var(--mx-theme-duration, 0ms) ease-out both; }
         }
         @media (forced-colors: active) {
-            body.site-public:where([data-theme-engine="2"]), .site-public:where([data-theme-engine="2"]) .hero:not(:has(.cb-bg)) { background-image: none; }
-            .site-public:where([data-theme-engine="2"]) .card, .site-public:where([data-theme-engine="2"]) .status-grid .row { background: Canvas; backdrop-filter: none; }
+            body.site-public:where([data-theme-engine="2"], [data-theme-engine="3"]), .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .hero:not(:has(.cb-bg)) { background-image: none; }
+            .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .card, .site-public:where([data-theme-engine="2"], [data-theme-engine="3"]) .status-grid .row { background: Canvas; backdrop-filter: none; }
         }
     </style>
     <link rel="stylesheet" href="{{ asset('css/portal-chrome.css') }}?v={{ config('clubarr.version') }}">
