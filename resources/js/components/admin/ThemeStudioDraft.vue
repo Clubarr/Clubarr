@@ -3,9 +3,9 @@ import { ref, computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import ThemePreview from './ThemePreview.vue';
 import { t } from '../../support/i18n.js';
-import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, studioEffects, setStudioEffect } from '../../../theme/studio.js';
+import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, studioEffects, setStudioEffect, importStudioManifest } from '../../../theme/studio.js';
 
-const props = defineProps({ savedDraft: String, saveUrl: String, exportUrl: String });
+const props = defineProps({ savedDraft: String, saveUrl: String, exportUrl: String, sources: { type: Array, default: () => [] }, exportErrors: { type: Object, default: () => ({}) } });
 function loadSaved() {
     try { return props.savedDraft ? importStudioDraft(props.savedDraft) : createStudioDraft(); }
     catch { return createStudioDraft(); }
@@ -16,6 +16,7 @@ const form = useForm({ draft: '' });
 const dirty = computed(() => exportStudioDraft(draft.value) !== savedSnapshot.value);
 const mode = ref('light');
 const transfer = ref('');
+const sourceId = ref('');
 const message = ref('');
 const error = ref(false);
 const groups = computed(() => [
@@ -76,6 +77,28 @@ function exportDraft() {
     error.value = false;
     message.value = t('Draft exported to the JSON field.');
 }
+function copySource() {
+    try {
+        const source = props.sources.find(item => item.id === sourceId.value);
+        if (!source) return;
+        draft.value = importStudioDraft(source.draft);
+        error.value = false;
+        message.value = t('Theme copied into the draft. No active theme was changed.');
+    } catch {
+        error.value = true;
+        message.value = t('Invalid or unsupported V3 draft. No changes were made.');
+    }
+}
+function importManifest() {
+    try {
+        draft.value = importStudioManifest(transfer.value);
+        error.value = false;
+        message.value = t('Theme copied into the draft. No active theme was changed.');
+    } catch {
+        error.value = true;
+        message.value = t('Invalid or unsupported V3 draft. No changes were made.');
+    }
+}
 function importDraft() {
     try {
         draft.value = importStudioDraft(transfer.value);
@@ -91,6 +114,15 @@ function importDraft() {
 <template>
     <div class="studio-draft">
         <p class="cx-hint">{{ t('Edit and save a shared draft. Saving does not install or activate a theme.') }}</p>
+        <div v-if="sources.length" class="studio-controls">
+            <label class="cx-field">{{ t('Copy a V3 theme') }}
+                <select v-model="sourceId">
+                    <option value="">{{ t('Choose a theme') }}</option>
+                    <option v-for="source in sources" :key="source.id" :value="source.id">{{ source.name }} · {{ source.version }}</option>
+                </select>
+            </label>
+            <div class="cx-actions"><button type="button" class="cx-btn" :disabled="!sourceId || form.processing" @click="copySource">{{ t('Replace current draft with theme') }}</button></div>
+        </div>
         <div class="studio-controls">
             <label class="cx-field">{{ t('Colour mode') }}
                 <select v-model="mode"><option value="light">{{ t('Light') }}</option><option value="dark">{{ t('Dark') }}</option></select>
@@ -125,10 +157,11 @@ function importDraft() {
             </div>
         </details>
         <ThemePreview :theme="draft" :name="t('Theme Studio draft')" :fixed-mode="mode" preview-only />
-        <label class="cx-field">{{ t('Theme draft JSON') }}<textarea v-model="transfer" maxlength="32768" spellcheck="false"></textarea></label>
+        <label class="cx-field">{{ t('Theme draft or plugin manifest JSON') }}<textarea v-model="transfer" maxlength="32768" spellcheck="false"></textarea></label>
         <div class="cx-actions">
             <button type="button" class="cx-btn" @click="exportDraft">{{ t('Export draft') }}</button>
             <button type="button" class="cx-btn" @click="importDraft">{{ t('Import draft') }}</button>
+            <button type="button" class="cx-btn" :disabled="form.processing" @click="importManifest">{{ t('Import V3 plugin manifest') }}</button>
             <button type="button" class="cx-btn" :disabled="form.processing" @click="reset">{{ t('Reset draft') }}</button>
             <button type="button" class="cx-btn" :disabled="form.processing || !dirty" @click="restoreSaved">{{ t('Restore saved draft') }}</button>
             <button type="button" class="cx-btn is-primary" :disabled="form.processing || (!dirty && !!savedDraft)" @click="saveDraft">{{ t('Save draft') }}</button>
@@ -144,6 +177,7 @@ function importDraft() {
                 <div class="cx-actions"><button type="submit" class="cx-btn" :disabled="dirty || !savedDraft || form.processing">{{ t('Download theme ZIP') }}</button></div>
             </form>
         </details>
+        <p v-if="exportErrors.export || exportErrors.slug || exportErrors.name || exportErrors.version" class="cx-error" role="alert">{{ exportErrors.export || exportErrors.slug || exportErrors.name || exportErrors.version }}</p>
         <p v-if="form.errors.draft" class="cx-error" role="alert">{{ form.errors.draft }}</p>
         <p v-if="message" :class="error ? 'cx-error' : 'cx-hint'" role="status">{{ message }}</p>
     </div>
