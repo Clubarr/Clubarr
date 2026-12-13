@@ -1,4 +1,6 @@
 <script setup>
+import { groupAppearanceDefaults, groupPalette as palette } from '../../theme/onboarding.js';
+import { announcementRows } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -16,15 +18,7 @@ const selected = ref(null);
 const editor = ref(null);
 const presetEditor = ref(null);
 const baseForm = useForm({ name: '' });
-const groupForm = useForm({ name: '', color: 'gray', no_end: false, max_streams: null, request_limit: null, seerr_access: '' });
-const palette = {
-    gray: { label: 'Grey', swatch: 'var(--quiet)' },
-    primary: { label: 'Site accent', swatch: 'var(--accent)' },
-    success: { label: 'Green', swatch: '#75c96f' },
-    warning: { label: 'Amber', swatch: '#f0b955' },
-    danger: { label: 'Red', swatch: '#ec817b' },
-    info: { label: 'Blue', swatch: '#78aef2' },
-};
+const groupForm = useForm({ name: '', ...groupAppearanceDefaults, no_end: false, max_streams: null, request_limit: null, seerr_access: '' });
 const stepForm = useForm({ title: '', phase: 'after', media_server_id: '', wizard_bundle_id: '', body: '', button_label: '', button_url: '' });
 const form = computed(() => isGroup.value ? groupForm : isStep.value ? stepForm : baseForm);
 const tools = useForm({});
@@ -102,7 +96,7 @@ function choosePreset() {
             <article v-for="record in records.data" :key="record.id" class="onboarding-row">
                 <div class="entry">
                     <h2><span v-if="isGroup && palette[record.color]" class="colour-swatch"
-                        :style="{ background: palette[record.color].swatch }" :aria-label="palette[record.color].label" role="img"></span>{{ record.title ?? record.name }}</h2>
+                        :data-tone="record.color" :aria-label="palette[record.color].label" role="img"></span>{{ record.title ?? record.name }}</h2>
                     <template v-if="isGroup">
                         <p class="muted">{{ record.users_count }} members<template v-if="record.no_end"> · Access never ends</template></p>
                         <p v-if="record.max_streams !== null || record.request_limit !== null" class="muted">
@@ -140,7 +134,7 @@ function choosePreset() {
                         <label>Media server<select v-model="stepForm.media_server_id" aria-label="Media server"><option value="">All servers</option><option v-for="server in servers" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
                         <label>Guide bundle<select v-model="stepForm.wizard_bundle_id" aria-label="Guide bundle"><option value="">Standard steps</option><option v-for="bundle in bundles" :key="bundle.id" :value="bundle.id">{{ bundle.name }}</option></select></label>
                     </div>
-                    <label>Text (Markdown)<textarea v-model="stepForm.body" maxlength="5000" rows="6"></textarea></label>
+                    <label>Text (Markdown)<textarea v-model="stepForm.body" maxlength="5000" :rows="announcementRows"></textarea></label>
                     <div class="form-grid">
                         <label>Button label (optional)<input v-model.trim="stepForm.button_label" maxlength="60"></label>
                         <label>Button URL<input v-model.trim="stepForm.button_url" type="url" maxlength="500" :required="Boolean(stepForm.button_label)"></label>
@@ -153,7 +147,7 @@ function choosePreset() {
                             <legend>Group colour</legend>
                             <label v-for="color in colors" :key="color" class="colour-option">
                                 <input v-model="groupForm.color" type="radio" name="group-colour" :value="color">
-                                <span class="colour-swatch" :style="{ background: palette[color].swatch }" aria-hidden="true"></span>
+                                <span class="colour-swatch" :data-tone="color" aria-hidden="true"></span>
                                 <span>{{ palette[color].label }}</span>
                             </label>
                         </fieldset>
@@ -190,19 +184,4 @@ function choosePreset() {
     </AppShell>
 </template>
 
-<style scoped>
-.group-review { display: grid; gap: .4rem; border: 1px solid var(--line); border-radius: .65rem; padding: .8rem; overflow-wrap: anywhere; }
-.onboarding-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
-.entry { min-width: 0; overflow-wrap: anywhere; }
-.entry h2 { font-size: 1rem; margin-bottom: .35rem; }
-.entry p { margin: .25rem 0; }
-.settings-form { margin-bottom: 1rem; }
-.onboarding-editor { width: min(100% - 1.6rem, 42rem); }
-.colour-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .5rem; border: 0; margin: 0; padding: 0; }
-.colour-options legend { margin-bottom: .5rem; font-weight: 650; }
-.onboarding-editor .colour-option:not(.library-list label), .onboarding-editor .checkbox-label:not(.library-list label) { display: flex; align-items: center; gap: .55rem; }
-.colour-option { margin: 0; padding: .5rem; border: 1px solid var(--line); border-radius: .55rem; cursor: pointer; }
-.colour-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
-.colour-option input { width: auto; margin: 0; accent-color: var(--accent); }
-.colour-swatch { display: inline-block; flex: none; width: .9rem; height: .9rem; border-radius: 50%; border: 1px solid var(--line); }
-</style>
+<style scoped src="../../theme/pages/AdminOnboarding.css"></style>
