@@ -355,5 +355,22 @@
             "1.75rem",
             "2rem"
         ]
+    },
+    "layout-workflow-palette-width": {
+        "key": "workflow-palette-width",
+        "values": [
+            "14rem",
+            "17.5rem",
+            "20rem",
+            "22rem"
+        ]
+    },
+    "layout-workflow-config-width": {
+        "key": "workflow-config-width",
+        "values": [
+            "16rem",
+            "20rem",
+            "24rem"
+        ]
     }
 }
