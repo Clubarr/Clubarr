@@ -34,6 +34,22 @@ final class ThemeStudio
         Audit::log('theme.studio_draft_saved');
     }
 
+    /** Copy a validated installed or bundled V3 manifest, without its identity. */
+    public static function draftFromManifest(mixed $manifest): ?string
+    {
+        $preview = Theme::preview($manifest);
+        if ($preview === null || $preview['engine'] !== ThemeContract::VERSION) {
+            return null;
+        }
+        $preview['tokens'] = [
+            'light' => (object) $preview['tokens']['light'],
+            'dark' => (object) $preview['tokens']['dark'],
+        ];
+        $preview['effects'] = (object) $preview['effects'];
+
+        return self::normalize(json_encode($preview, JSON_THROW_ON_ERROR));
+    }
+
     /** Create an unsigned data-only package; never install or modify a draft. */
     public static function exportPackage(string $slug, string $name, string $version): string
     {
