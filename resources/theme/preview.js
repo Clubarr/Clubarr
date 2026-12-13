@@ -1,5 +1,6 @@
 import { validIntensity } from '../js/support/themePreview.js';
 import componentPresets from './presets.json' with { type: 'json' };
+import componentTokens from './component-tokens.json' with { type: 'json' };
 
 const defaults = {
     light: { background: '#f2f1f6', surface: '#ffffff', raised: '#f7f6fa', text: '#1c1923', muted: '#59536a', line: '#dcd9e4', accent: '#7c3aed', 'accent-text': '#6d28d9', radius: '14px', font: 'system' },
@@ -41,13 +42,17 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
         const value = theme?.tokens?.[selected]?.[key];
         style['--tp-' + key] = (scope !== 'admin' || (adminV3 && key.startsWith('button-'))) && componentValue(key, value) ? value : fallback;
     }
-    const name = theme?.tokens?.[selected]?.['component-preset'];
-    if (theme?.engine === 3 && typeof name === 'string' && Object.hasOwn(componentPresets, name)) {
-        const preset = componentPresets[name];
-        for (const [key, value] of Object.entries(preset)) style['--v3-' + key] = value;
-        const modeTokens = theme.tokens[selected];
-        if (!componentValue('control-radius', modeTokens.radius)) style['--tp-radius'] = preset.radius;
-        if (adminV3 || !componentValue('card-padding', modeTokens['card-padding'])) style['--tp-card-padding'] = preset.padding;
+    if (theme?.engine === 3) {
+        const modeTokens = theme.tokens?.[selected] ?? {};
+        const name = modeTokens['component-preset'];
+        const resolved = typeof name === 'string' && Object.hasOwn(componentPresets, name) ? { ...componentPresets[name] } : {};
+        for (const [key, definition] of Object.entries(componentTokens)) {
+            const value = modeTokens[key];
+            if (definition.values.includes(value)) resolved[definition.key] = value;
+        }
+        for (const [key, value] of Object.entries(resolved)) style['--v3-' + key] = value;
+        if (resolved.radius !== undefined && !componentValue('control-radius', modeTokens.radius)) style['--tp-radius'] = resolved.radius;
+        if (resolved.padding !== undefined && (adminV3 || !componentValue('card-padding', modeTokens['card-padding']))) style['--tp-card-padding'] = resolved.padding;
     }
     const override = scope === 'admin' ? undefined : buttonStyles?.[scope];
     const presets = ['mixed', 'filled', 'outlined'];
