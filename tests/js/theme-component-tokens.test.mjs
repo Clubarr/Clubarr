@@ -20,3 +20,15 @@ test('public and member buttons consume theme-owned geometry with a core touch f
     assert.match(css, /\.mx-btn-small\s*\{[^}]*min-height:\s*max\(2\.75rem, var\(--mx-button-height\)\)/);
     assert.match(source('public/css/member-tokens.css'), /--mx-button-radius:\s*999px/);
 });
+
+test('preview respects theme button presets without changing admin appearance', () => {
+    const theme = { tokens: { light: { 'button-style': 'filled' }, dark: { 'button-style': 'outlined' } } };
+    const filled = previewStyle(theme, 'light', previewOptions(), 'member');
+    assert.equal(filled['--tp-primary-bg'], filled['--tp-secondary-bg']);
+    assert.equal(filled['--tp-primary-text'], filled['--tp-secondary-text']);
+    const outlined = previewStyle(theme, 'dark', previewOptions(), 'public');
+    assert.equal(outlined['--tp-primary-bg'], 'transparent');
+    assert.equal(outlined['--tp-primary-border'], outlined['--tp-secondary-border']);
+    const admin = previewStyle(theme, 'light', previewOptions(), 'admin');
+    assert.notEqual(admin['--tp-primary-bg'], admin['--tp-secondary-bg']);
+});
