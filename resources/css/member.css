@@ -55,7 +55,7 @@ html:has(.mx-bar) { scroll-padding-top: calc(var(--mx-bar) + 1rem); }
 img.mx-brand-mark { background: transparent; }
 .mx-secondary-nav { display: none; }
 .mx-nav { display: flex; align-items: center; gap: .15rem; flex: 1; min-width: 0; overflow-x: auto; padding: .2rem; }
-.mx-nav-link { flex: none; position: relative; display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: 0 .55rem; border-radius: 999px; color: var(--mx-muted); font-size: .875rem; font-weight: 550; text-decoration: none; white-space: nowrap; }
+.mx-nav-link { flex: none; position: relative; display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: 0 .55rem; border-radius: var(--mx-navigation-radius); color: var(--mx-muted); font-size: .875rem; font-weight: 550; text-decoration: none; white-space: nowrap; }
 .mx-nav-link:hover { color: var(--mx-text); background: var(--mx-sunken); }
 .mx-nav-link[aria-current="page"] { color: var(--mx-text); background: var(--mx-accent-soft); }
 .mx-nav-link[aria-current="page"] svg { color: var(--mx-accent-text); }
