@@ -92,6 +92,44 @@
         "yes": "Yes",
         "no": "No"
       }
+    },
+    {
+      "name": "schedule",
+      "label": "Custom schedule",
+      "type": "textarea",
+      "help": "Optional JSON, e.g. {\"christmas\":[\"11-20\",\"12-26\"]}. Replaces automatic defaults; use MM-DD."
+    },
+    {
+      "name": "glow",
+      "label": "Lighting and glow (0–100)",
+      "type": "number",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "name": "depth",
+      "label": "Visual depth (0–100)",
+      "type": "number",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "name": "decorations",
+      "label": "Animated decorations",
+      "type": "select",
+      "options": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    {
+      "name": "wind",
+      "label": "Dynamic wind",
+      "type": "select",
+      "options": {
+        "yes": "Yes",
+        "no": "No"
+      }
     }
   ]
 }
