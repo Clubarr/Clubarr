@@ -61,3 +61,12 @@
 .tp-cta svg { width: var(--tp-button-icon-size); height: var(--tp-button-icon-size); flex: none; }
 
 .tp-stage { --v3-success-glyph-circle: initial; --v3-success-glyph-plain: initial; --v3-warning-glyph-circle: initial; --v3-warning-glyph-plain: initial; --v3-error-glyph-circle: initial; --v3-error-glyph-plain: initial; }
+
+.tp-stage[data-preview-width="phone"] { width: 100%; max-width: 375px; margin-inline: auto; }
+.tp-stage[data-preview-width="tablet"] { width: 100%; max-width: 768px; margin-inline: auto; }
+.tp-stage[data-preview-width="desktop"] { width: 100%; max-width: 1200px; margin-inline: auto; }
+.tp-stage[data-preview-width="phone"] .tp-content { grid-template-columns: minmax(0, 1fr); }
+.tp-contrast { display: grid; gap: .35rem; min-width: 0; }
+.tp-contrast dl { display: grid; gap: .25rem; margin: 0; }
+.tp-contrast dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .35rem; padding: .3rem 0; border-bottom: 1px solid var(--cx-line); }
+.tp-contrast dd { margin: 0; font-variant-numeric: tabular-nums; }
