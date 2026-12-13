@@ -237,7 +237,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 <template>
     <Head :title="`${title} · ${site.name}`" />
     <a class="skip" href="#content">Skip to content</a>
-    <div class="cx" :class="{ 'is-collapsed': collapsed, 'is-drawer-open': drawer }">
+    <div class="cx" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined" :class="{ 'is-collapsed': collapsed, 'is-drawer-open': drawer }">
         <aside id="cx-sidebar" class="cx-sidebar" aria-label="Admin">
             <button ref="drawerClose" type="button" class="cx-icon-btn cx-mobile-only" :aria-label="t('Close navigation')" @click="drawer = false">
                 <X data-icon-role="playback" aria-hidden="true" />
