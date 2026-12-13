@@ -6,26 +6,27 @@
     @php
         use App\Services\Backdrop;
         use App\Services\Theme;
-        $look = Theme::pageColors();
         $account = auth()->user();
         $accountTheme = $account instanceof \App\Models\User && $account->disabled_at === null
             ? ['admin' => $account->themePreference('admin'), 'member' => $account->themePreference('member')]
             : null;
         $public = request()->routeIs('filament.*.auth.login', 'filament.*.auth.password-reset.*', 'filament.app.setup', 'filament.app.apply', 'filament.app.waitlist', 'filament.app.waitlist.restore', 'filament.app.claim', 'filament.app.ticket.guest', 'filament.app.join');
-        $font = Theme::font();
-        $fontFamily = strtolower(str_replace(' ', '-', $font));
-        // The member pages (Phase 4) use the club's font too; the admin area keeps the system font.
+        // Public and member shells resolve their own selection; admin keeps its existing defaults.
         $member = ! $public && ! request()->routeIs('filament.admin.*');
+        $scope = $public ? 'public' : ($member ? 'member' : null);
+        $look = Theme::pageColors($scope);
+        $font = Theme::font($scope);
+        $fontFamily = strtolower(str_replace(' ', '-', $font));
     @endphp
     <meta name="theme-color" content="{{ $look['bg'] }}">
     <link rel="icon" href="{{ Theme::iconUrl() }}">
     <link rel="manifest" href="{{ route('manifest') }}">
     <link rel="apple-touch-icon" href="{{ Theme::iconUrl(true) }}">
-    {{ Theme::tokens() }}
+    {{ Theme::tokens($scope) }}
     @if ($public)
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ $fontFamily }}:400,500,600,700&display=swap">
         <style>
-            :root { --public-font: '{{ $font }}', system-ui, sans-serif; }
+            :root { --member-font: '{{ $font }}', ui-sans-serif, system-ui, sans-serif; --public-font: var(--mx-font); }
             .public-layout { position: relative; font-family: var(--public-font); }
             .public-layout h1 { font-family: var(--cb-font-display, var(--public-font)); }
             .clubarr-public-backdrop { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
@@ -41,9 +42,10 @@
         <style>:root { --member-font: '{{ $font }}', ui-sans-serif, system-ui, sans-serif; }</style>
     @endif
     <link rel="stylesheet" href="{{ Theme::baseStylesheet() }}">
-    @if (Theme::stylesheet())
-        <link rel="stylesheet" href="{{ Theme::stylesheet() }}">
+    @if (Theme::stylesheet($scope))
+        <link rel="stylesheet" href="{{ Theme::stylesheet($scope) }}">
     @endif
+    <link rel="stylesheet" href="{{ Theme::memberTokensStylesheet() }}">
     <style>
         :root {
             --base: {{ $look['bg'] }};
@@ -51,8 +53,8 @@
             --line: {{ $look['line'] }};
             --quiet: {{ $look['muted'] }};
             --foreground: {{ $look['text'] }};
-            --accent: {{ Theme::accentHex() }};
-            --on-accent: {{ Theme::onAccentHex() }};
+            --accent: {{ Theme::accentHex($scope) }};
+            --on-accent: {{ Theme::onAccentHex(Theme::accentHex($scope)) }};
         }
     </style>
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/qrcode.js') }}" defer></script>
