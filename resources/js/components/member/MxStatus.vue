@@ -1,5 +1,5 @@
 <script setup>
-import { statusIcon } from '../../../theme/icons.js';
+import { StatusGlyph } from '../../../theme/icons.js';
 import { computed } from 'vue';
 import { mark, t } from '../../support/i18n.js';
 
@@ -24,5 +24,5 @@ const state = computed(() => Object.hasOwn(STATES, props.status) ? STATES[props.
 </script>
 
 <template>
-    <span class="mx-status" :class="`is-${state[0]}`"><component :is="statusIcon(state[1])" aria-hidden="true" />{{ label ?? t(state[2]) }}</span>
+    <span class="mx-status" :class="`is-${state[0]}`"><StatusGlyph :role="state[1]" />{{ label ?? t(state[2]) }}</span>
 </template>
