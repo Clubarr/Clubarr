@@ -3,10 +3,12 @@
 namespace Tests\Feature\Plugins;
 
 use App\Models\User;
+use App\Plugins\Manifest;
 use App\Services\SiteSettings;
 use App\Services\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use ZipArchive;
 
 class ThemeStudioDraftTest extends TestCase
 {
@@ -76,6 +78,7 @@ class ThemeStudioDraftTest extends TestCase
             $this->assertSame($draft, app(SiteSettings::class)->get('theme_studio_draft'));
         }
     }
+
     public function test_effect_presets_persist_without_activation_and_reject_unknown_values(): void
     {
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
@@ -98,8 +101,9 @@ class ThemeStudioDraftTest extends TestCase
     public function test_editor_effect_registry_matches_manifest_contract(): void
     {
         $registry = json_decode((string) file_get_contents(resource_path('theme/effects.json')), true, 16, JSON_THROW_ON_ERROR);
-        $this->assertSame(\App\Plugins\Manifest::THEME_EFFECTS, $registry);
+        $this->assertSame(Manifest::THEME_EFFECTS, $registry);
     }
+
     public function test_saved_draft_exports_as_an_unsigned_data_only_plugin_without_installing(): void
     {
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
@@ -110,13 +114,13 @@ class ThemeStudioDraftTest extends TestCase
         $response = $this->get('/admin/plugins/theme-draft/export?slug=midnight-blue&name=Midnight+Blue&version=1.0.0')
             ->assertOk()->assertDownload('studio-midnight-blue-1.0.0.zip');
         $file = $response->baseResponse->getFile()->getPathname();
-        $zip = new \ZipArchive;
+        $zip = new ZipArchive;
         try {
             $this->assertTrue($zip->open($file));
             $this->assertSame(1, $zip->numFiles);
             $json = (string) $zip->getFromName('plugin.json');
             $zip->close();
-            $manifest = \App\Plugins\Manifest::fromArray(json_decode($json, true, 16, JSON_THROW_ON_ERROR));
+            $manifest = Manifest::fromArray(json_decode($json, true, 16, JSON_THROW_ON_ERROR));
             $this->assertSame('studio/midnight-blue', $manifest->id());
             $this->assertSame('theme', $manifest->type());
             $this->assertSame([], $manifest->permissions());
