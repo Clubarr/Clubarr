@@ -223,7 +223,7 @@ const quickActions = computed(() => [
 .portal-hero h1 { font-size: clamp(1.9rem, 4.5vw, 3.5rem); line-height: 1.1; letter-spacing: -.035em; margin: 0; overflow-wrap: anywhere; color: var(--mx-text); }
 .portal-hero p { color: var(--mx-text); margin: 0; max-width: 42ch; }
 .portal-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
-.portal-hero-actions .mx-btn { min-height: 2.75rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; }
+.portal-hero-actions .mx-btn { min-height: max(2.75rem, var(--mx-button-height)); max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); }
 .portal-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .portal-overview > div { background: var(--mx-surface); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); padding: .8rem .65rem; display: grid; gap: .25rem; min-width: 0; }
 .portal-overview strong { font-size: clamp(1.4rem, 3vw, 2.15rem); font-variant-numeric: tabular-nums; color: var(--mx-text); }
@@ -252,7 +252,7 @@ const quickActions = computed(() => [
 .home-icon-title { display: flex; align-items: center; gap: .5rem; }
 .home-icon-title svg { color: var(--mx-accent-text); }
 .home-top :deep(.mx-ticket-main) { overflow-wrap: anywhere; }
-.home-top :deep(.mx-ticket-actions .mx-btn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; min-height: 2.75rem; }
+.home-top :deep(.mx-ticket-actions .mx-btn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); min-height: max(2.75rem, var(--mx-button-height)); }
 .home-pre { white-space: pre-line; }
 @media (max-width: 860px) { .home-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 540px) {
