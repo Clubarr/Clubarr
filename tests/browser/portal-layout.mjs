@@ -152,8 +152,16 @@ async function checkInBrowser(fixture) {
             writeFileSync(file, fixture);
             browser = await playwright[engine].launch({ headless: true });
             const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' });
+            const errors = [];
+            page.on('pageerror', error => { errors.push(error.message); console.error(engine + ' page error: ' + error.message); });
+            page.on('console', message => { if (message.type() === 'error') console.error(engine + ' console: ' + message.text()); });
             await page.goto(pathToFileURL(file).href);
-            await page.waitForFunction(() => ['passed', 'failed'].includes(document.querySelector('#result')?.dataset.result), null, { timeout: 90000 });
+            try {
+                await page.waitForFunction(() => ['passed', 'failed'].includes(document.querySelector('#result')?.dataset.result), null, { timeout: 90000, polling: 100 });
+            } catch (error) {
+                const state = await page.locator('#result').textContent().catch(() => 'missing marker');
+                throw Error(engine + ': fixture did not finish; marker=' + state + '; page errors=' + errors.join('; '), { cause: error });
+            }
             const result = await page.locator('#result').evaluate(element => ({ status: element.dataset.result, message: element.textContent }));
             assert.equal(result.status, 'passed', engine + ': ' + result.message);
             console.log(engine + ': ' + result.message);
@@ -186,6 +194,7 @@ const bundle = await build({
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     build: {
         write: false,
+        target: 'es2022',
         lib: { entry: 'tests/browser/shared-components.js', name: 'SharedComponents', formats: ['iife'] },
     },
 });
@@ -194,6 +203,6 @@ const js = output.find(asset => asset.type === 'chunk').code;
 const builtCss = output.find(asset => asset.fileName.endsWith('.css')).source;
 assert.match(builtCss, /prefers-reduced-motion: *reduce/);
 const portalCss = ['public/css/member-tokens.css', 'public/css/portal-chrome.css'].map(source).join('\n');
-await checkInBrowser(`<!doctype html><style>${portalCss}\n${builtCss}</style>
+await checkInBrowser(`<!doctype html><meta charset="utf-8"><style>${portalCss}\n${builtCss}</style>
     <output id="result">running</output><div id="app"></div>
     <script>${js.replaceAll('</script', '<\\/script')}</script>`);
