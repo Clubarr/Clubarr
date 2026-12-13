@@ -86,3 +86,19 @@ test('explicit geometry wins over shared V3 defaults in the target preview', () 
     assert.equal(render()['--tp-radius'], '9px');
     assert.equal(render()['--tp-card-padding'], '18px');
 });
+
+test('individual V3 tokens override presets independently of manifest key order', () => {
+    const theme = { engine: 3, tokens: { light: { 'component-gap': '0.5rem', 'component-preset': 'editorial', 'chart-line-width': '4', 'component-padding': '2rem', 'component-corner-radius': '16px' }, dark: { 'component-preset': 'compact', 'component-gap': '1.25rem' } } };
+    const render = (mode, scope = 'member') => previewStyle(theme, mode, previewOptions(), scope);
+    assert.equal(render('light')['--v3-gap'], '0.5rem');
+    assert.equal(render('light')['--v3-chart-line-width'], '4');
+    assert.equal(render('light')['--tp-card-padding'], '2rem');
+    assert.equal(render('light')['--tp-radius'], '16px');
+    assert.equal(render('dark', 'admin')['--v3-gap'], '1.25rem');
+    Object.assign(theme.tokens.light, { 'component-gap': 'url(unsafe)', 'component-padding': '999rem', radius: '8px', 'card-padding': '18px' });
+    assert.equal(render('light')['--v3-gap'], '1rem');
+    assert.equal(render('light')['--tp-radius'], '8px');
+    assert.equal(render('light')['--tp-card-padding'], '18px');
+    theme.engine = 2;
+    assert.equal(render('light')['--v3-chart-line-width'], undefined);
+});
