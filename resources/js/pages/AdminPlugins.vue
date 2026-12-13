@@ -213,7 +213,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
             </Panel>
 
             <Panel :title="t('Theme Studio draft')" :description="t('Customize, save and preview a V3 draft without activating it.')">
-                <ThemeStudioDraft :saved-draft="themeStudioDraft" :save-url="urls.themeDraft" />
+                <ThemeStudioDraft :saved-draft="themeStudioDraft" :save-url="urls.themeDraft" :export-url="urls.themeDraftExport" />
             </Panel>
 
             <Panel :title="t('Dashboard widgets')" :description="t('Cards that plugins add to the overview. Reorder or hide them.')" :icon="LayoutDashboard" flush>
