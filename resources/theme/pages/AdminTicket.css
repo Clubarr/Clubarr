@@ -1,0 +1,18 @@
+.ticket-back { margin-bottom: .85rem; }
+.ticket-header { align-items: center; }
+.ticket-heading { overflow-wrap: anywhere; min-width: 0; }
+.ticket-heading h1 { font-size: var(--v3-heading-size, clamp(1.85rem, 3.2vw, 2.8rem)); margin-bottom: .35rem; }
+.ticket-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem); align-items: start; gap: var(--v3-gap, 1rem); }
+.thread { list-style: none; padding: 0; margin: 0 0 1.25rem; display: grid; gap: var(--v3-gap, .75rem); }
+.message { background: var(--base); border-radius: var(--v3-radius, .65rem); padding: var(--v3-padding, 1rem); overflow-wrap: anywhere; }
+.message.staff { border-inline-start: .2rem solid var(--accent); }
+.message header { display: flex; gap: .25rem .75rem; flex-wrap: wrap; margin-bottom: .35rem; }
+.message p { white-space: pre-wrap; margin: 0; }
+.reply-form { max-width: none; border-top: 1px solid var(--line); padding-top: 1.1rem; }
+.reply-form textarea { width: 100%; resize: vertical; }
+.reply-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--v3-gap, .75rem); }
+.person-link { margin-top: 1.15rem; }
+@media (max-width: 60rem) {
+    .ticket-layout { grid-template-columns: minmax(0, 1fr); }
+    .ticket-header { align-items: flex-start; }
+}
