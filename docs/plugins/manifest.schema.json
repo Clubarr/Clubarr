@@ -409,6 +409,31 @@
                           "required": [
                             "chart-heatmap-corner"
                           ]
+                        },
+                        {
+                          "required": [
+                            "layout-admin-section-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-admin-metric-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-hero-columns"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-action-columns"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-server-width"
+                          ]
                         }
                       ]
                     }
@@ -549,6 +574,31 @@
                         {
                           "required": [
                             "chart-heatmap-corner"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-admin-section-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-admin-metric-width"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-hero-columns"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-action-columns"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "layout-member-server-width"
                           ]
                         }
                       ]
@@ -1170,6 +1220,43 @@
             "4",
             "6",
             "8"
+          ]
+        },
+        "layout-admin-section-width": {
+          "enum": [
+            "20rem",
+            "24rem",
+            "28rem",
+            "32rem"
+          ]
+        },
+        "layout-admin-metric-width": {
+          "enum": [
+            "10rem",
+            "12rem",
+            "14rem",
+            "16rem"
+          ]
+        },
+        "layout-member-hero-columns": {
+          "enum": [
+            "minmax(0, 1fr)",
+            "minmax(0, 1fr) minmax(0, 1fr)",
+            "minmax(0, 1.5fr) minmax(0, 1fr)"
+          ]
+        },
+        "layout-member-action-columns": {
+          "enum": [
+            "minmax(0, 1fr)",
+            "repeat(2, minmax(0, 1fr))"
+          ]
+        },
+        "layout-member-server-width": {
+          "enum": [
+            "12rem",
+            "15rem",
+            "18rem",
+            "21rem"
           ]
         }
       }
