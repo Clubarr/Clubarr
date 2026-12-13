@@ -3,6 +3,7 @@ import AdminSettingFields from '../../resources/js/components/AdminSettingFields
 import { createApp, h, nextTick, ref } from 'vue';
 import '../../resources/theme/index.js';
 import presets from '../../resources/theme/presets.json';
+import componentTokens from '../../resources/theme/component-tokens.json';
 import Panel from '../../resources/js/components/admin/Panel.vue';
 import Meter from '../../resources/js/components/admin/Meter.vue';
 import StatusBadge from '../../resources/js/components/admin/StatusBadge.vue';
@@ -26,7 +27,9 @@ async function mount(scope, mode, name) {
     const tag = [scope, mode, name].join('/');
     const check = (ok, detail) => { if (!ok) throw Error(tag + ' ' + detail); };
     const admin = scope === 'admin';
-    const preset = presets[name];
+    const customValues = { 'component-padding': '2rem', 'component-empty-icon': '40px', 'component-gap': '1.25rem', 'component-icon-stroke': '2.5' };
+    const custom = Object.fromEntries(Object.entries(customValues).map(([key, value]) => [componentTokens[key].key, value]));
+    const preset = name === 'custom' ? { ...presets.compact, ...custom } : presets[name];
     root.dataset.mxTheme = root.dataset.cxTheme = mode;
     root.removeAttribute('style');
     for (const [key, value] of Object.entries(preset ?? {})) root.style.setProperty('--v3-' + key, value);
@@ -72,6 +75,7 @@ async function mount(scope, mode, name) {
     } else {
         check(get('[role=alert]') && get('[role=switch]').disabled, 'feedback and switch');
         check(style('.mx-empty > svg').width === (preset?.['empty-icon'] ?? '28px'), 'empty icon');
+        if (name === 'custom') check(style('.mx-empty > svg').strokeWidth === '2.5', 'custom icon stroke');
         check(style('.join-stage-icon').display === 'grid', 'scoped CSS');
         const first = get('#tab-first');
         first.focus();
@@ -100,7 +104,7 @@ async function mount(scope, mode, name) {
 
 async function run() {
     let count = 0;
-    for (const name of ['default', ...Object.keys(presets)]) {
+    for (const name of ['default', ...Object.keys(presets), 'custom']) {
         for (const scope of ['admin', 'member', 'public']) {
             for (const mode of ['light', 'dark']) {
                 await mount(scope, mode, name);
