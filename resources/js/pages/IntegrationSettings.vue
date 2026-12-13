@@ -170,7 +170,7 @@ function save(test) {
                 <label>Internal address<input v-model.trim="form.url" type="url" :disabled="form.processing"></label>
                 <label>API key<input v-model="form.api_key" type="password" maxlength="500" autocomplete="off" :disabled="form.processing"
                     :placeholder="connection.configured ? 'Leave empty to keep the current key' : undefined"></label>
-                <label v-if="selection === 'tracearr'" class="cx-hint"><span><input v-model="form.events_enabled" type="checkbox" :disabled="form.processing" style="width:auto"> Enable event-assisted monitoring (SSE)</span><small>Reads Tracearr events on the server and refreshes authoritative live data. Polling remains enabled.</small></label>
+                <label v-if="selection === 'tracearr'" class="cx-hint"><span><input v-model="form.events_enabled" type="checkbox" :disabled="form.processing" class="integration-event-checkbox"> Enable event-assisted monitoring (SSE)</span><small>Reads Tracearr events on the server and refreshes authoritative live data. Polling remains enabled.</small></label>
                 <p v-if="connection.configured" class="muted">Use Remove on the connection card to disconnect this service.</p>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <div class="cx-actions cx-editor-actions">
@@ -193,22 +193,4 @@ function save(test) {
     </AppShell>
 </template>
 
-<style scoped>
-.cx-integration-page, .cx-integration-section { display: grid; gap: .85rem; min-width: 0; width: 100%; }
-.cx-integration-page > *, .cx-integration-section > * { min-width: 0; }
-.cx-integration-page :deep(.cx-page-header > div) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-.cx-integration-tabs .cx-btn[aria-pressed=true] { border-color: var(--cx-accent); }
-.cx-integration-info { padding: .55rem .75rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); }
-.cx-integration-info summary { cursor: pointer; font-size: .8rem; color: var(--cx-muted); }
-.cx-integration-info p { margin-top: .5rem; }
-.cx-integration-page :deep(.settings-form), .cx-integration-page :deep(.settings-form label) { min-width: 0; }
-.cx-integration-page :deep(.settings-form input), .cx-integration-page :deep(.settings-form select) { min-width: 0; width: 100%; max-width: 100%; }
-.cx-integration-editor { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
-.cx-integration-editor .cx-dialog-head { align-items: flex-start; }
-.cx-integration-editor h2 { overflow-wrap: anywhere; min-width: 0; }
-.cx-editor-actions { justify-content: flex-end; flex-wrap: wrap; }
-@media (max-width: 480px) {
-    .cx-integration-editor { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
-    .cx-editor-actions > button { flex: 1 1 auto; }
-}
-</style>
+<style scoped src="../../theme/pages/IntegrationSettings.css"></style>
