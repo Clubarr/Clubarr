@@ -40,7 +40,7 @@ final class ThemeStudio
         } catch (JsonException) {
             return null;
         }
-        if (! self::exactKeys($draft, ['engine', 'base', 'tokens']) || $draft->engine !== ThemeContract::VERSION
+        if ((! self::exactKeys($draft, ['engine', 'base', 'tokens']) && ! self::exactKeys($draft, ['engine', 'base', 'tokens', 'effects'])) || $draft->engine !== ThemeContract::VERSION
             || ! in_array($draft->base, Theme::THEMES, true) || ! self::exactKeys($draft->tokens, ['light', 'dark'])) {
             return null;
         }
@@ -61,7 +61,23 @@ final class ThemeStudio
             }
         }
 
-        return json_encode(['engine' => ThemeContract::VERSION, 'base' => $draft->base, 'tokens' => $tokens], JSON_THROW_ON_ERROR);
+        $normalized = ['engine' => ThemeContract::VERSION, 'base' => $draft->base, 'tokens' => $tokens];
+        if (property_exists($draft, 'effects')) {
+            if (! $draft->effects instanceof stdClass) {
+                return null;
+            }
+            $effects = get_object_vars($draft->effects);
+            foreach ($effects as $name => $value) {
+                if (! is_string($value) || ! in_array($value, Manifest::THEME_EFFECTS[$name] ?? [], true)) {
+                    return null;
+                }
+            }
+            if ($effects !== []) {
+                $normalized['effects'] = (object) $effects;
+            }
+        }
+
+        return json_encode($normalized, JSON_THROW_ON_ERROR);
     }
 
     /** @param list<string> $keys */
