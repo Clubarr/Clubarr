@@ -27,6 +27,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Throwable;
 
@@ -74,6 +75,18 @@ final class AdminPluginsController
         ThemeStudio::saveDraft($data['draft']);
 
         return back()->with('success', __('Theme draft saved.'));
+    }
+
+    public function exportThemeDraft(Request $request): BinaryFileResponse
+    {
+        $data = $request->validate([
+            'slug' => ['required', 'string', 'regex:/^[a-z0-9][a-z0-9-]{1,40}$/D'],
+            'name' => ['required', 'string', 'max:80'],
+            'version' => ['required', 'string', 'max:50'],
+        ]);
+        $path = ThemeStudio::exportPackage($data['slug'], $data['name'], $data['version']);
+
+        return response()->download($path, 'studio-'.$data['slug'].'-'.$data['version'].'.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend(true);
     }
 
     /** Uses a theme plugin, or Clubarr's own look again (null). */
@@ -411,6 +424,7 @@ final class AdminPluginsController
         return ['plugins' => route('filament.admin.studio.plugins'), 'upload' => route('filament.admin.studio.plugins.upload'),
             'safeMode' => route('filament.admin.studio.plugins.safe-mode'), 'theme' => route('filament.admin.studio.plugins.theme'),
             'themeDraft' => route('filament.admin.studio.plugins.theme-draft'),
+            'themeDraftExport' => route('filament.admin.studio.plugins.theme-draft-export'),
             'widgets' => route('filament.admin.studio.plugins.widgets'), 'marketplace' => route('filament.admin.studio.plugins.marketplace'), 'languages' => route('filament.admin.studio.settings.languages')];
     }
 
