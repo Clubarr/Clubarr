@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+
+const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+
+test('admin shell exposes the existing global motion preference', () => {
+    const shell = read('resources/js/components/admin/AdminLayout.vue');
+    assert.match(shell, /:data-theme-motion="page\.props\.themeMotionEnabled === false \? 'off' : undefined"/);
+});
+
+test('the theme engine loads the shared admin experience and motion is opt-out safe', () => {
+    const entry = read('resources/theme/index.js');
+    assert.match(entry, /import '\.\/admin-experience\.css'/);
+    const css = read('resources/theme/admin-experience.css');
+    assert.match(css, /@media \(prefers-reduced-motion: no-preference\)/);
+    assert.match(css, /\.cx:not\(\[data-theme-motion="off"\]\)/);
+    assert.match(css, /@media \(forced-colors: active\)/);
+    assert.match(css, /\.cx\[data-theme-motion="off"\]/);
+    assert.doesNotMatch(css, /animation:[^;{}]*infinite/);
+    assert.doesNotMatch(css, /pointer-events:\s*none/);
+});
