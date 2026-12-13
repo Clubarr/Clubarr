@@ -263,3 +263,16 @@ test('last seven Vue pages have no grandfathered presentation', () => {
     assert.ok(inspect('resources/js/components/member/GuideContent.vue', '<template><div v-html="untrusted" /></template>').length);
     assert.ok(inspect('resources/js/pages/Example.vue', '<template><div /></template><style src="../../theme/pages/Example.css"></style>').length);
 });
+
+test('server-rendered public and mail surfaces no longer carry local visual declarations', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    const findings = [];
+    for (const name of ["landing.blade.php","newsletter-unsubscribe.blade.php","plex-return.blade.php","site/cinema-mark.blade.php","site/layout.blade.php","site/page.blade.php","status.blade.php","vendor/mail/html/button.blade.php","vendor/mail/html/message.blade.php"]) {
+        const path = 'resources/views/' + name;
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        findings.push(...inspect(path, source));
+    }
+    assert.deepEqual(findings, []);
+    assert.ok(inspect('resources/views/site/page.blade.php', '<h1 style="color:red">Text</h1>').length);
+});
