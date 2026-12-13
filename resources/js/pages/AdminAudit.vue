@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
-import { Download, ListChecks, Search, X } from 'lucide-vue-next';
+import { Download, ListChecks, Search, X } from '../../theme/icons.js';
 import { computed, reactive, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -38,7 +38,7 @@ const tone = action => (/(failed|denied|removed|deleted|revoked|disabled|restore
 <template>
     <AppShell title="Audit log" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <PageHeader eyebrow="System" title="Audit log" description="Who did what, and when. Secrets are never written here.">
-            <a v-if="exportUrl" class="cx-btn" :href="exportUrl"><Download :size="16" /> Export CSV</a>
+            <a v-if="exportUrl" class="cx-btn" :href="exportUrl"><Download data-icon-role="action" /> Export CSV</a>
         </PageHeader>
 
         <p v-if="dirty" class="cx-hint" role="status">{{ t('Apply filters to change the displayed results and CSV export.') }}</p>
@@ -59,9 +59,9 @@ const tone = action => (/(failed|denied|removed|deleted|revoked|disabled|restore
                 <label class="cx-field">Order
                     <select v-model="filters.oldest"><option :value="false">Newest first</option><option :value="true">Oldest first</option></select>
                 </label>
-                <div class="cx-actions" style="align-self: end">
-                    <button class="cx-btn is-primary"><Search :size="15" /> Apply filters</button>
-                    <button v-if="active" type="button" class="cx-btn is-ghost" @click="reset"><X :size="15" /> Clear</button>
+                <div class="cx-actions audit-filter-actions">
+                    <button class="cx-btn is-primary"><Search data-icon-role="inline" /> Apply filters</button>
+                    <button v-if="active" type="button" class="cx-btn is-ghost" @click="reset"><X data-icon-role="inline" /> Clear</button>
                 </div>
             </form>
         </Panel>
@@ -73,10 +73,10 @@ const tone = action => (/(failed|denied|removed|deleted|revoked|disabled|restore
                     <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Details</th><th v-if="showIp" scope="col">IP address</th></tr></thead>
                     <tbody>
                         <tr v-for="entry in entries.data" :key="entry.id">
-                            <td style="white-space: nowrap"><time :datetime="entry.at">{{ entry.when }}</time></td>
+                            <td class="audit-time"><time :datetime="entry.at">{{ entry.when }}</time></td>
                             <td>{{ entry.who }}</td>
                             <td><span class="cx-status" :class="tone(entry.action)">{{ entry.action }}</span></td>
-                            <td style="min-width: 12rem; overflow-wrap: anywhere">{{ entry.details }}</td>
+                            <td class="audit-detail">{{ entry.details }}</td>
                             <td v-if="showIp" class="cx-mono">{{ entry.ip }}</td>
                         </tr>
                     </tbody>
@@ -93,3 +93,5 @@ const tone = action => (/(failed|denied|removed|deleted|revoked|disabled|restore
         </Panel>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminAudit.css"></style>
