@@ -96,3 +96,21 @@ test('migrated admin settings and log pages have no grandfathered presentation',
         assert.match(readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8'), /var\(--v3-/);
     }
 });
+
+test('dashboard pages have no grandfathered appearance and use theme-owned responsive layouts', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ['AdminHome', 'MemberHome']) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+        const css = readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8');
+        assert.match(css, /var\(--v3-layout-/);
+        assert.match(css, /@media/);
+    }
+    const admin = readFileSync(new URL('../../resources/theme/pages/AdminHome.css', import.meta.url), 'utf8');
+    assert.match(admin, /min-height:\s*max\(44px, var\(--cx-button-height, 44px\)\)/);
+    const member = readFileSync(new URL('../../resources/theme/pages/MemberHome.css', import.meta.url), 'utf8');
+    assert.match(member, /--v3-layout-member-hero-columns/);
+    assert.match(member, /--v3-layout-member-action-columns/);
+});
