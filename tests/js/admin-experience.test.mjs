@@ -24,7 +24,8 @@ test('the theme engine loads the shared admin experience and motion is opt-out s
 test('charts follow the global motion switch as well as reduced motion', () => {
     const chart = read('resources/js/components/analytics/EChart.vue');
     assert.match(chart, /themeMotionEnabled/);
-    assert.match(chart, /motion\?\.matches \|\| page\.props\.themeMotionEnabled === false/);
+    assert.match(chart, /motion\?\.matches \|\| page\?\.props\?\.themeMotionEnabled === false/);
+    assert.match(chart, /watch\(\(\) => \[props\.option, props\.table, page\?\.props\?\.themeMotionEnabled\]/);
 });
 
 test('request navigation has a dedicated group and uses permission-filtered tabs', () => {
