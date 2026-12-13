@@ -1,0 +1,27 @@
+.role-card { display: flex; flex-direction: column; }
+
+.role-card-content { flex: 1; }
+
+.role-permission-count { margin-top: .5rem; font-size: .84rem; }
+
+.role-matrix-value { text-align: center; }
+
+.role-matrix-group { position: static; }
+
+.role-matrix-label { min-width: 16rem; }
+
+.role-permission-yes { color: var(--cx-ok); }
+
+.role-permission-no { color: var(--cx-faint); }
+
+.role-editor { width: min(calc(100% - 2rem), 44rem); }
+
+.role-permission-group { border: 1px solid var(--cx-line); border-radius: var(--cx-radius-sm); padding: .6rem .8rem; margin: 0; }
+
+.role-permission-legend { padding: 0 .3rem; }
+
+.role-group-choice { font-weight: 650; color: var(--cx-text); }
+
+.role-choice-grid { gap: .4rem .9rem; }
+
+.role-choice { color: var(--cx-text); }
