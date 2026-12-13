@@ -372,5 +372,26 @@
             "20rem",
             "24rem"
         ]
+    },
+    "component-status-success-glyph": {
+        "key": "success-glyph",
+        "values": [
+            "circle",
+            "plain"
+        ]
+    },
+    "component-status-warning-glyph": {
+        "key": "warning-glyph",
+        "values": [
+            "circle",
+            "plain"
+        ]
+    },
+    "component-status-error-glyph": {
+        "key": "error-glyph",
+        "values": [
+            "circle",
+            "plain"
+        ]
     }
 }
