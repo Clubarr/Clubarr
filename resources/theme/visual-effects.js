@@ -58,8 +58,8 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         canvas.width = Math.ceil(w * ratio); canvas.height = Math.ceil(h * ratio);
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     };
-    const observer = new ResizeObserver(resize);
-    observer.observe(host);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+    observer?.observe(host);
     window.addEventListener('resize', resize);
     resize();
     const make = (config, burst = false, x = rand(0, w), y = rand(-h, 0)) => {
@@ -159,7 +159,10 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         if (particles.length > budget) particles.length = budget;
         const activeBursts = configs.filter(c => visualPreset(c.preset).kind === 'burst');
         if (activeBursts.length && elapsed >= nextBurst && (!celebration || elapsed < 12)) {
-            for (const c of activeBursts) burst(c, w * rand(.15,.85), h * rand(.12,.45), Math.max(12, Math.floor(budget*.22)));
+            const count = Math.max(1, Math.floor(budget * .30 / activeBursts.length));
+            const reserve = count * activeBursts.length;
+            particles = particles.slice(0, Math.max(0, budget - reserve));
+            for (const c of activeBursts) burst(c, w * rand(.15,.85), h * rand(.12,.45), count);
             nextBurst = elapsed + (celebration ? .95 : 3.2);
         }
         for (let i = particles.length; i < budget; i++) {
@@ -187,7 +190,7 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
     return () => {
         stopped = true;
         if (frame) cancelAnimationFrame(frame);
-        observer.disconnect(); window.removeEventListener('resize', resize);
+        observer?.disconnect(); window.removeEventListener('resize', resize);
         document.removeEventListener('visibilitychange', sync); motion.removeEventListener('change', sync);
         canvas.remove(); particles = [];
     };
@@ -208,6 +211,7 @@ export function setBrowserEffects(enabled) {
     browserPreference = enabled;
     try { localStorage.setItem(preferenceKey, enabled ? 'on' : 'off'); } catch { /* private browsing */ }
     setPortalEffects(currentEffects, accountPreference);
+    window.dispatchEvent(new Event('clubarr:visual-effects'));
 }
 export function setPortalEffects(effects, account) {
     currentEffects = Array.isArray(effects) ? effects : [];
