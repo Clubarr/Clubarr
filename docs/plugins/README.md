@@ -356,3 +356,23 @@ A plugin may register `effectReconciler(kind, handler)` after its effect handler
 `App\Commerce\Payments\CaptureRecoveryEffects::register()` supplies the `capture-recorded` SDK effect handler and read-only reconciler. References are `order-<local id>` from an already verified local intent, never arbitrary provider payloads. Both an exact read-only Stripe/PayPal capture observation and the existing payment ledger (including typed transaction aliases) must agree. Late captures also require the existing review record. Missing or ambiguous data stays in review. This does not create captures, payments, grants or refunds and is not registered in core or the preview; the existing Commerce writer remains authoritative until the cutover. Future runtime wiring must derive the order reference from an account-scoped verified receipt and must not run a second financial writer.
 
 `CaptureWebhookIngress::register($extensions, $accountId)` adds the staged capture-only endpoint `stripe-<account ULID>` or `paypal-<account ULID>`. The real provider adapter verifies signatures before durable receipt creation. The local consumer matches only the registered account and checkout reference and stages the recovery effect; unsupported events are rejected, and missing/ambiguous orders remain in receipt recovery. Register both the ingress and `CaptureRecoveryEffects` only in the future Commerce runtime after cutover, never on a second live webhook route. This is not a complete provider endpoint for subscriptions, refunds or disputes.
+
+## Optional component tokens (Theme Engine component extension)
+
+The shared public/member components have semantic actions, not a mandatory visual style. Existing SDK 1 / engine 1 and 2 manifests remain valid; no engine version bump is required. In a newer Clubarr release, a theme can add the following optional tokens independently under `theme.tokens.light` and `theme.tokens.dark`. Set the manifest's minimum Clubarr version to the release that ships this extension before distributing the theme. Older releases do not recognize these new keys.
+
+| Token | Accepted values |
+| --- | --- |
+| button-radius | 0px–99px or 999px (pill) |
+| button-height | 44px–64px |
+| button-padding | 8px–32px (horizontal) |
+| button-font-size | 14px–20px |
+| button-weight | 400, 500, 600, 700 (strings) |
+| button-icon-size | 16px–24px |
+| control-radius | 0px–99px |
+| card-padding | 12px–32px |
+| navigation-radius | 0px–99px or 999px |
+
+Example: `"light": {"button-radius":"0px","button-height":"48px","button-padding":"20px","button-weight":"700"}`.
+
+These tokens affect shared member/public components only, not admin controls. Public inherits the member selection unless explicitly configured otherwise. Omitted values use the core fallback; switching or disabling a plugin removes its overrides. Core retains the accessible minimum touch height, readable contrast defaults, keyboard focus and reduced-motion behavior. Existing effect presets continue to control motion, glow, glass and navigation. Compact and contextual controls may have smaller typography/padding. Arbitrary CSS or code is not allowed in plugin manifests. Marketplace preview illustrates the button shape and typography and card padding; it is not a full live rendering.

@@ -474,6 +474,129 @@
             "rounded",
             "mono"
           ]
+        },
+        "button-radius": {
+          "type": "string",
+          "pattern": "^(?:\\d{1,2}|999)px$"
+        },
+        "navigation-radius": {
+          "type": "string",
+          "pattern": "^(?:\\d{1,2}|999)px$"
+        },
+        "control-radius": {
+          "type": "string",
+          "pattern": "^\\d{1,2}px$"
+        },
+        "button-weight": {
+          "enum": [
+            "400",
+            "500",
+            "600",
+            "700"
+          ]
+        },
+        "button-height": {
+          "enum": [
+            "44px",
+            "45px",
+            "46px",
+            "47px",
+            "48px",
+            "49px",
+            "50px",
+            "51px",
+            "52px",
+            "53px",
+            "54px",
+            "55px",
+            "56px",
+            "57px",
+            "58px",
+            "59px",
+            "60px",
+            "61px",
+            "62px",
+            "63px",
+            "64px"
+          ]
+        },
+        "button-padding": {
+          "enum": [
+            "8px",
+            "9px",
+            "10px",
+            "11px",
+            "12px",
+            "13px",
+            "14px",
+            "15px",
+            "16px",
+            "17px",
+            "18px",
+            "19px",
+            "20px",
+            "21px",
+            "22px",
+            "23px",
+            "24px",
+            "25px",
+            "26px",
+            "27px",
+            "28px",
+            "29px",
+            "30px",
+            "31px",
+            "32px"
+          ]
+        },
+        "button-font-size": {
+          "enum": [
+            "14px",
+            "15px",
+            "16px",
+            "17px",
+            "18px",
+            "19px",
+            "20px"
+          ]
+        },
+        "card-padding": {
+          "enum": [
+            "12px",
+            "13px",
+            "14px",
+            "15px",
+            "16px",
+            "17px",
+            "18px",
+            "19px",
+            "20px",
+            "21px",
+            "22px",
+            "23px",
+            "24px",
+            "25px",
+            "26px",
+            "27px",
+            "28px",
+            "29px",
+            "30px",
+            "31px",
+            "32px"
+          ]
+        },
+        "button-icon-size": {
+          "enum": [
+            "16px",
+            "17px",
+            "18px",
+            "19px",
+            "20px",
+            "21px",
+            "22px",
+            "23px",
+            "24px"
+          ]
         }
       }
     }

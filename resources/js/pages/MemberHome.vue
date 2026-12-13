@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
-import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Ticket, Wrench } from 'lucide-vue-next';
+import { BarChart3, CircleHelp, Compass, Gift, Megaphone, Play, Search, Wrench } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
@@ -67,7 +67,6 @@ const notices = computed(() => props.warnings.filter(warning => !['expired', 'pa
 const quickActions = computed(() => [
     props.requestQuota?.canSubmit ? { key: 'request', label: t('Request a title'), icon: Compass, url: props.urls.requests } : null,
     hasActive.value && props.urls.find && portalVisible(props.site?.portal, 'library') ? { key: 'find', label: t('Where can I watch it?'), icon: Search, url: props.urls.find } : null,
-    { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access },
     showStatistics.value && props.urls.stats ? { key: 'stats', label: t('Statistics'), icon: BarChart3, url: props.urls.stats } : null,
     props.urls.inviteFriend ? { key: 'invite', label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
     { key: 'help', label: t('Get help'), icon: CircleHelp, url: props.urls.help },
@@ -224,7 +223,7 @@ const quickActions = computed(() => [
 .portal-hero h1 { font-size: clamp(1.9rem, 4.5vw, 3.5rem); line-height: 1.1; letter-spacing: -.035em; margin: 0; overflow-wrap: anywhere; color: var(--mx-text); }
 .portal-hero p { color: var(--mx-text); margin: 0; max-width: 42ch; }
 .portal-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
-.portal-hero-actions .mx-btn { min-height: 2.75rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; }
+.portal-hero-actions .mx-btn { min-height: max(2.75rem, var(--mx-button-height)); max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); }
 .portal-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .portal-overview > div { background: var(--mx-surface); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); padding: .8rem .65rem; display: grid; gap: .25rem; min-width: 0; }
 .portal-overview strong { font-size: clamp(1.4rem, 3vw, 2.15rem); font-variant-numeric: tabular-nums; color: var(--mx-text); }
@@ -253,7 +252,7 @@ const quickActions = computed(() => [
 .home-icon-title { display: flex; align-items: center; gap: .5rem; }
 .home-icon-title svg { color: var(--mx-accent-text); }
 .home-top :deep(.mx-ticket-main) { overflow-wrap: anywhere; }
-.home-top :deep(.mx-ticket-actions .mx-btn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; min-height: 2.75rem; }
+.home-top :deep(.mx-ticket-actions .mx-btn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); min-height: max(2.75rem, var(--mx-button-height)); }
 .home-pre { white-space: pre-line; }
 @media (max-width: 860px) { .home-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 540px) {

@@ -41,7 +41,7 @@ const hint = computed(() => ({
 <style scoped>
 .mx-server { min-width: 0; overflow-wrap: anywhere; display: grid; gap: .7rem; align-content: start; border-top: 3px solid var(--mx-line); }
 .mx-server.is-active { border-top-color: var(--mx-accent-text); }
-.mx-server-actions .mx-btn { min-height: 2.75rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: 1.4rem; }
+.mx-server-actions .mx-btn { min-height: max(2.75rem, var(--mx-button-height)); max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); }
 .mx-server-actions .mx-btn svg { flex: none; }
 .mx-server-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
 .mx-server-name { display: grid; flex: 1 1 8rem; min-width: 0; }

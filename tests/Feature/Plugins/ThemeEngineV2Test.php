@@ -159,6 +159,40 @@ class ThemeEngineV2Test extends TestCase
         Manifest::fromArray($this->manifest(['effects' => ['glow' => 'url(https://example.com/track)']]));
     }
 
+    public function test_component_tokens_are_validated_and_follow_the_selected_scope_and_mode(): void
+    {
+        $manifest = $this->manifest(['tokens' => [
+            'light' => ['button-radius' => '0px', 'button-height' => '48px', 'button-padding' => '20px', 'button-font-size' => '16px', 'button-weight' => '700', 'control-radius' => '6px', 'card-padding' => '24px', 'navigation-radius' => '8px', 'button-icon-size' => '20px'],
+            'dark' => ['button-radius' => '999px', 'button-height' => '56px'],
+        ]]);
+        Manifest::fromArray($manifest);
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->zip(['plugin.json' => json_encode($manifest)]), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme_admin_plugin' => $plugin->id, 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'inherit']);
+        $css = (string) Theme::pluginCss();
+        $this->assertStringContainsString('data-mx-theme="light"]:has(.mx-public, .site-public){--mx-button-radius:0px;--mx-button-height:48px', $css);
+        $this->assertStringContainsString('data-mx-theme="dark"]:has(.mx):not(:has(.mx-public, .site-public)){--mx-button-radius:999px;--mx-button-height:56px', $css);
+        $this->assertStringNotContainsString('--cx-button-radius', $css);
+        app(SiteSettings::class)->set(['theme_public_plugin' => 'default']);
+        $css = (string) Theme::pluginCss();
+        $this->assertStringNotContainsString('data-mx-theme="light"]:has(.mx-public, .site-public){--mx-button-radius', $css);
+        $manager->disable($plugin->fresh());
+        $this->assertStringNotContainsString('--mx-button-radius:', (string) Theme::pluginCss());
+    }
+
+    public function test_component_tokens_reject_unsafe_or_unusable_values(): void
+    {
+        foreach ([
+            ['button-radius', '0px;display:none'], ['button-height', '24px'], ['button-height', '90px'],
+            ['button-padding', '1000px'], ['button-font-size', '0px'], ['button-weight', '999'],
+            ['control-radius', 'url(https://example.com)'], ['card-padding', '-1px'],
+            ['navigation-radius', 'calc(1px)'], ['button-icon-size', '1px'],
+        ] as [$name, $value]) {
+            $this->assertFalse(Manifest::validToken($name, $value));
+        }
+    }
+
     public function test_engine_one_rejects_v2_effects(): void
     {
         $this->expectException(InvalidPlugin::class);
