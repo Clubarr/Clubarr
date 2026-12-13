@@ -166,6 +166,9 @@ class SiteSettings
         // mail after this many days when unused (0 = off), and members
         // inviting friends (invitations a month; 0 = off) from a template.
         'invite_welcome' => '',
+        'invite_celebration' => '1',
+        'invite_celebration_intensity' => 'extreme',
+        'invite_celebration_text' => '',
         'invite_reminder_days' => '3',
         'portal_home_discovery' => '1',
         'portal_statistics' => '1',
