@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { effectBudget, visualPreset } from '../../resources/theme/visual-effects.js';
+import { effectBudget, visualPreset, previewOptions } from '../../resources/theme/visual-effects.js';
 
 test('extreme has more particles than subtle and remains bounded', () => {
     assert.ok(effectBudget('extreme', 100, false) > effectBudget('subtle', 100, false));
@@ -13,4 +13,12 @@ test('each supported seasonal preset has a renderer', () => {
         assert.ok(visualPreset(name));
     }
     assert.equal(visualPreset('invalid'), null);
+});
+
+test('preview configuration is bounded and ignores invalid presets and values', () => {
+    assert.deepEqual(previewOptions({ preset: 'invalid', intensity: 'invalid', density: 999, speed: -5, glow: 0 }), {
+        preset: 'christmas', intensity: 'extreme', density: 100, speed: 10, glow: 0, depth: 100, decorations: true, wind: true,
+    });
+    assert.equal(previewOptions({ decorations: 'no', wind: 'no' }).decorations, false);
+    assert.equal(previewOptions({ decorations: 'no', wind: 'no' }).wind, false);
 });
