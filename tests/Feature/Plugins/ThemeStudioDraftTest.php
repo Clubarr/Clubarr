@@ -59,4 +59,20 @@ class ThemeStudioDraftTest extends TestCase
         ])->assertForbidden();
         $this->assertNull(app(SiteSettings::class)->get('theme_studio_draft'));
     }
+    public function test_palette_and_button_geometry_use_the_existing_manifest_validation(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $draft = '{"engine":3,"base":"classic","tokens":{"light":{"accent":"#123456","button-height":"64px","button-radius":"999px"},"dark":{"font":"mono","background":"#101820"}}}';
+        $this->actingAs($admin)->post('/admin/plugins/theme-draft', ['draft' => $draft])->assertSessionHasNoErrors();
+        $this->assertSame($draft, app(SiteSettings::class)->get('theme_studio_draft'));
+        foreach ([
+            str_replace('#123456', 'url(unsafe)', $draft),
+            str_replace('64px', '43px', $draft),
+            str_replace('mono', 'url(unsafe)', $draft),
+        ] as $invalid) {
+            $this->post('/admin/plugins/theme-draft', ['draft' => $invalid])->assertSessionHasErrors('draft');
+            $this->assertSame($draft, app(SiteSettings::class)->get('theme_studio_draft'));
+        }
+    }
 }
