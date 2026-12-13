@@ -91,7 +91,8 @@ async function run() {
         if (c.preset) {
             const empty = d.querySelector('.mx-empty');
             const card = d.querySelector('.mx-card');
-            check(w.getComputedStyle(card).borderTopLeftRadius === c.preset.radius, tag + ' card radius');
+            // Explicit legacy radius controls the card, while V3 controls component geometry.
+            check(w.getComputedStyle(card).borderTopLeftRadius === (c.tokens.radius ?? c.preset.radius), tag + ' card radius precedence');
             check(w.getComputedStyle(d.querySelector('.mx-input')).borderTopLeftRadius === c.preset.radius, tag + ' input radius');
             check(Math.abs(parseFloat(w.getComputedStyle(card.firstElementChild).width) - 16 * Number(c.preset['icon-scale'])) < 0.1, tag + ' action icon scale');
             check(w.getComputedStyle(empty).borderTopLeftRadius === c.preset.radius, tag + ' empty radius');
