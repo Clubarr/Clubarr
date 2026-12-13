@@ -1,0 +1,1 @@
+.cx-list li { flex-wrap: wrap; gap: var(--v3-gap, normal); overflow-wrap: anywhere; }
