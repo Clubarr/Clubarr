@@ -1,5 +1,5 @@
 <script setup>
-import { landingHeroAppearance, landingButtonAppearance } from '../../theme/landing-editor.js';
+import { landingHeroAppearance, landingButtonAppearance, landingButtonStyle, setLandingButtonStyle } from '../../theme/landing-editor.js';
 import { adminNoteRows, announcementRows } from '../../theme/geometry.js';
 import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -123,7 +123,7 @@ function save() {
                                 <template v-else>
                                     <label class="cx-field">Label<input v-model="item.label" maxlength="60" required></label>
                                     <label class="cx-field">Link<input v-model="item.url" maxlength="300" placeholder="/p/rules" required></label>
-                                    <label class="cx-field">Style<select v-model="item.style"><option value="primary">Accent</option><option value="secondary">Secondary</option></select></label>
+                                    <label class="cx-field">Style<select :value="landingButtonStyle(item)" @change="setLandingButtonStyle(item, $event.target.value)"><option value="primary">Accent</option><option value="secondary">Secondary</option></select></label>
                                 </template>
                                 <div class="cx-actions">
                                     <button type="button" class="cx-btn" :disabled="position === 0" @click="move(entry.data.items, position, -1)">Move up</button>
