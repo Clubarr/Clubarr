@@ -30,6 +30,20 @@
     --mx-radius: 14px;
     --mx-radius-sm: 8px;
     /* Optional plugin component tokens; old themes retain the original geometry. */
+    --mx-button-primary-bg: var(--mx-accent);
+    --mx-button-primary-text: var(--mx-on-accent);
+    --mx-button-primary-border: transparent;
+    --mx-button-primary-hover-border: transparent;
+    --mx-button-secondary-bg: var(--mx-surface);
+    --mx-button-secondary-text: var(--mx-text);
+    --mx-button-secondary-border: var(--mx-control);
+    --mx-button-secondary-hover-border: var(--mx-text);
+    --mx-button-quiet-bg: transparent;
+    --mx-button-quiet-text: var(--mx-accent-text);
+    --mx-button-quiet-border: transparent;
+    --mx-button-quiet-hover-border: transparent;
+    --mx-button-quiet-hover-bg: var(--mx-accent-soft);
+    --mx-button-quiet-padding: .6rem;
     --mx-button-radius: 999px;
     --mx-button-height: 2.75rem;
     --mx-button-padding: 1.1rem;
