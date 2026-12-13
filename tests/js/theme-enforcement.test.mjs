@@ -140,3 +140,15 @@ test('migrated page styles cannot add unsupported compiler options', () => {
         assert.ok(inspect(file, '<template><div /></template><style scoped src="../../theme/pages/MemberHome.css" ' + attrs + '></style>').length);
     }
 });
+
+test('additional migrated pages have no local visual exceptions', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ['AdminNewsletters', 'AdminRequestDetail', 'AdminRequestQueue', 'AdminSitePages', 'AdminSitePictures', 'ClaimAccount', 'PasswordReset', 'PluginPage', 'UnmanagedUsers']) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+        const css = readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8');
+        assert.match(css, /var\(--v3-/);
+    }
+});
