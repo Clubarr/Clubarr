@@ -101,7 +101,7 @@
         .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; color: var(--text); background: var(--card); border: 1px solid var(--line); }
         .btn.primary { color: var(--on-accent); background: var(--accent); box-shadow: none; }
         .top nav a.btn.primary:hover { color: var(--on-accent); }
-        .hero:has(.cb-bg) .btn:not(.primary) { background: #222; color: #fff; border-color: #777; }
+        body.site-public:not([data-theme-engine="3"]) .hero:has(.cb-bg) .btn:not(.primary) { background: #222; color: #fff; border-color: #777; }
         .card, .links a { border-radius: 14px; padding: clamp(1rem, 3vw, 1.5rem); }
         .links a { color: var(--text); overflow-wrap: anywhere; }
         .prose { color: var(--text); overflow-wrap: anywhere; }
@@ -205,10 +205,6 @@
         .site-public[data-theme-engine="3"] .hero:not(:has(.cb-bg)) { gap: var(--v3-gap, clamp(1.5rem,5vw,4rem)); padding: var(--v3-padding, clamp(1.5rem,5vw,4rem)); }
         .site-public[data-theme-engine="3"] .hero-showcase-panel { gap: var(--v3-gap, .9rem); }
         .site-public[data-theme-engine="3"] .card { padding: var(--v3-padding, clamp(1rem,3vw,1.5rem)); }
-        .site-public[data-theme-engine="3"] .hero:has(.cb-bg) .btn:not(.primary) {
-            background: var(--mx-button-secondary-bg); color: var(--mx-button-secondary-text);
-            border-color: var(--mx-button-secondary-border);
-        }
         /* Keep image-backed text legible in either palette while honoring action tokens. */
         .site-public[data-theme-engine="3"] .hero:has(.cb-bg) .hero-content { background: var(--card); color: var(--text); border-radius: var(--radius); padding: var(--v3-padding, 1rem); }
         .site-public[data-theme-engine="3"] .hero:has(.cb-bg) .hero-content :is(p, .hero-benefits) { color: var(--text); }
