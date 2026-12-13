@@ -1,6 +1,7 @@
 <script setup>
+import { memberNoteRows } from '../../theme/geometry.js';
 import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowUpRight, KeyRound, Play, Server } from 'lucide-vue-next';
+import { ArrowUpRight, KeyRound, Play, Server } from '../../theme/icons.js';
 import { computed, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import AccessHighlights from '../components/AccessHighlights.vue';
@@ -107,13 +108,13 @@ function attendance(event) {
                     <p v-if="account.status === 'pending' && account.lastCheck" class="mx-muted mx-small">{{ t('Last checked :when', { when: account.lastCheck }) }}</p>
                     <p v-if="account.status === 'disabled'" class="acc-note">{{ t('This account is paused. Contact the person who invited you.') }}</p>
                     <div class="acc-actions">
-                        <a v-if="account.watch" class="mx-btn mx-btn-primary" :href="account.watch" target="_blank" rel="noopener noreferrer"><Play :size="16" aria-hidden="true" />{{ t('Watch now') }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
-                        <a v-if="account.claim" class="mx-btn mx-btn-primary" :href="account.claim" target="_blank" rel="noopener noreferrer">{{ t('Finish setup') }}<ArrowUpRight :size="16" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
-                        <a v-if="account.plex" class="mx-btn" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">{{ t('Open Plex invitations') }}<ArrowUpRight :size="16" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                        <a v-if="account.watch" class="mx-btn mx-btn-primary" :href="account.watch" target="_blank" rel="noopener noreferrer"><Play data-icon-role="action" aria-hidden="true" />{{ t('Watch now') }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                        <a v-if="account.claim" class="mx-btn mx-btn-primary" :href="account.claim" target="_blank" rel="noopener noreferrer">{{ t('Finish setup') }}<ArrowUpRight data-icon-role="action" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                        <a v-if="account.plex" class="mx-btn" href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">{{ t('Open Plex invitations') }}<ArrowUpRight data-icon-role="action" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
                         <button v-if="account.renew" class="mx-btn" type="button" :disabled="renew.processing" @click="renew.post(account.renew, { preserveScroll: true })">{{ t('Get a new link') }}</button>
                         <button v-if="account.checkUrl" class="mx-btn" type="button" :disabled="check.processing" @click="check.post(account.checkUrl, { preserveScroll: true })">{{ t('Check access again') }}</button>
                         <a v-if="account.status !== 'active'" class="mx-btn" :href="account.helpUrl">{{ t('Get help') }}</a>
-                        <button v-if="account.password" class="mx-btn" type="button" :disabled="renew.processing" @click="changePassword(account)"><KeyRound :size="16" aria-hidden="true" />{{ t('New password') }}</button>
+                        <button v-if="account.password" class="mx-btn" type="button" :disabled="renew.processing" @click="changePassword(account)"><KeyRound data-icon-role="action" aria-hidden="true" />{{ t('New password') }}</button>
                     </div>
                 </article>
             </div>
@@ -152,7 +153,7 @@ function attendance(event) {
                     <label class="mx-field"><span>{{ t('User name on the server') }}</span><input v-model="link.username" class="mx-input" maxlength="100" required></label>
                     <label class="mx-field"><span>{{ t('Password on the server') }}</span><input v-model="link.password" class="mx-input" type="password" maxlength="200" autocomplete="current-password" required></label>
                 </template>
-                <label v-else class="mx-field"><span>{{ t('Note (optional)') }}</span><textarea v-model="extension.note" rows="3" maxlength="1000"></textarea></label>
+                <label v-else class="mx-field"><span>{{ t('Note (optional)') }}</span><textarea v-model="extension.note" :rows="memberNoteRows" maxlength="1000"></textarea></label>
                 <ul v-if="form.hasErrors" class="mx-error" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
             </form>
             <template #actions>
@@ -163,20 +164,4 @@ function attendance(event) {
     </AppShell>
 </template>
 
-<style scoped>
-.acc-expiry { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-.acc-grid { --mx-col: 22rem; }
-.acc-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 12rem); gap: .6rem; }
-.acc-filters > * { min-width: 0; width: 100%; }
-@media (max-width: 540px) { .acc-filters { grid-template-columns: minmax(0, 1fr); } }
-.acc-card { display: grid; gap: .8rem; align-content: start; scroll-margin-top: 1rem; }
-.acc-card:focus, .acc-card:target { outline: 2px solid var(--mx-accent); outline-offset: 3px; }
-.acc-card.is-disabled { background: var(--mx-raised); }
-.acc-card p, .acc-card h3 { margin: 0; }
-.acc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-.acc-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.acc-note { color: var(--mx-text); }
-.acc-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.acc-member { display: grid; gap: 1rem; }
-.acc-form { max-width: none; }
-</style>
+<style scoped src="../../theme/pages/MemberAccess.css"></style>
