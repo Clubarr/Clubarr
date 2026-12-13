@@ -5,7 +5,7 @@ import ThemePreview from './ThemePreview.vue';
 import { t } from '../../support/i18n.js';
 import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, studioEffects, setStudioEffect, importStudioManifest } from '../../../theme/studio.js';
 
-const props = defineProps({ savedDraft: String, saveUrl: String, exportUrl: String, sources: { type: Array, default: () => [] }, exportErrors: { type: Object, default: () => ({}) } });
+const props = defineProps({ savedDraft: String, saveUrl: String, exportUrl: String, sources: { type: Array, default: () => [] }, exportErrors: { type: Object, default: () => ({}) }, settings: { type: Object, default: () => ({}) } });
 function loadSaved() {
     try { return props.savedDraft ? importStudioDraft(props.savedDraft) : createStudioDraft(); }
     catch { return createStudioDraft(); }
@@ -156,7 +156,7 @@ function importDraft() {
                 </label>
             </div>
         </details>
-        <ThemePreview :theme="draft" :name="t('Theme Studio draft')" :fixed-mode="mode" preview-only />
+        <ThemePreview :theme="draft" :name="t('Theme Studio draft')" :fixed-mode="mode" :settings="settings" preview-only />
         <label class="cx-field">{{ t('Theme draft or plugin manifest JSON') }}<textarea v-model="transfer" maxlength="32768" spellcheck="false"></textarea></label>
         <div class="cx-actions">
             <button type="button" class="cx-btn" @click="exportDraft">{{ t('Export draft') }}</button>
