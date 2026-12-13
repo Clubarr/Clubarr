@@ -36,3 +36,7 @@ This is not a tamper-proof security boundary: a PR could weaken the analyzer, it
 ## Chart renderer safety
 
 The shared chart renderer registers and accepts only `line`, `bar`, `pie`, and `heatmap`; the separate ECharts `lines` series affected by CVE-2026-45249 is not registered. Custom HTML tooltip formatters escape data before inserting it into shipped markup. Rejected options or rendering failures display the existing table fallback. These are defence-in-depth controls, not a dependency patch: the ECharts 6.1.0 upgrade and regenerated npm lockfile remain a separate required maintenance task.
+
+## Cross-browser fixtures
+
+The existing Chromium test remains mandatory. The same static layout and mounted Vue fixtures also run in Firefox and WebKit through an exactly versioned Playwright installation in the runner temporary directory (not a production dependency). These exercise real browser engines and responsive CSS; WebKit on Linux is not the same as actual Safari on macOS/iOS, and neither fixture covers authenticated routes. All browser failures fail the existing PHP 8.4 job.
