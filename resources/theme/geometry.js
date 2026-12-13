@@ -5,6 +5,7 @@ export const maintenanceRows = 3;
 export const memberNoteRows = 3;
 export const announcementRows = 6;
 export const adminNoteRows = 3;
+export const stylesheetRows = 8;
 export const invitationShortRows = 2;
 export const ticketReplyRows = 5;
 export const serverHealthChartHeight = 200;
