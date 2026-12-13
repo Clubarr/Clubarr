@@ -303,6 +303,13 @@ final class Theme
         }
         $vars[] = '--mx-button-quiet-padding:var(--mx-button-padding)';
         $vars[] = '--mx-button-quiet-hover-bg:'.$fill;
+        $vars[] = '--mx-ticket-button-bg:'.$fill;
+        $vars[] = '--mx-ticket-button-text:'.$text;
+        $vars[] = '--mx-ticket-button-border:'.$border;
+        // An accent-filled ticket needs an inverse action surface to remain distinguishable.
+        $vars[] = '--mx-ticket-accent-button-bg:'.($style === 'filled' ? 'var(--mx-on-accent)' : 'transparent');
+        $vars[] = '--mx-ticket-accent-button-text:'.($style === 'filled' ? 'var(--mx-accent)' : 'var(--mx-on-accent)');
+        $vars[] = '--mx-ticket-accent-button-border:var(--mx-on-accent)';
 
         return $vars;
     }
