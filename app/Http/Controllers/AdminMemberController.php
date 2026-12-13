@@ -100,7 +100,7 @@ final class AdminMemberController
                     'userUrl' => $member === null ? route('filament.admin.studio.members.new.remote-users', $server)
                         : route('filament.admin.studio.members.remote-users', [$member, $server]),
                 ]),
-            'accounts' => $member === null ? [] : $member->serverAccounts->map(fn (ServerAccount $account) => $support->summary($member, $account)),
+            'accounts' => $member === null ? [] : $member->serverAccounts->sortBy('id')->values()->map(fn (ServerAccount $account) => $support->summary($member, $account)),
             'events' => $member === null ? [] : AuditLog::query()->where(fn ($query) => $query->where('actor_id', $member->id)
                 ->orWhere(fn ($subject) => $subject->where('subject_type', $member->getMorphClass())->where('subject_id', $member->id)))
                 ->latest('id')->limit(15)->get()->map(fn (AuditLog $entry) => [
