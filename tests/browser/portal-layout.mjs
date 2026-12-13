@@ -1,0 +1,61 @@
+// Real Chromium layout smoke test of the shared CSS contract. This is a
+// component fixture, not a substitute for end-to-end application/Safari QA.
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+const source = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+const css = ['public/css/member-tokens.css', 'public/css/portal-chrome.css', 'resources/css/member.css', 'public/css/motion-atmosphere.css'].map(source).join('\n');
+const cinema = JSON.parse(source('plugins/clubarr/theme-cinema/plugin.json')).theme.tokens;
+const defaults = { foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' };
+const cases = [];
+for (const name of [...Object.keys(defaults), 'cinema']) {
+    for (const mode of ['light', 'dark']) {
+        for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+            cases.push({ name, mode, width, accent: name === 'cinema' ? cinema[mode].accent : defaults[name], tokens: name === 'cinema' ? cinema[mode] : {} });
+        }
+    }
+}
+const safeJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
+const fixture = `<!doctype html><meta charset="utf-8"><output id="result">running</output><script>
+const css = ${safeJson(css)};
+const cases = ${safeJson(cases)};
+const mapping = { background:'bg', surface:'surface', raised:'raised', text:'text', muted:'muted', line:'line', radius:'radius', 'accent-text':'accent-text' };
+const result = document.getElementById('result');
+function check(ok, message) { if (!ok) throw Error(message); }
+async function run() {
+    for (const c of cases) {
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = 'display:block;border:0;height:600px;width:' + c.width + 'px';
+        const loaded = new Promise(resolve => iframe.onload = resolve);
+        const vars = Object.entries(c.tokens).filter(([k]) => mapping[k]).map(([k,v]) => '--mx-' + mapping[k] + ':' + v).join(';');
+        iframe.srcdoc = '<!doctype html><html data-mx-theme="' + c.mode + '"><head><style>' + css + '\\n*{box-sizing:border-box}html,body{margin:0} :root{--accent:' + c.accent + ';' + vars + '} .fixture{padding:1rem;min-width:0} @keyframes fixture-motion{from{transform:translateX(1px)}to{transform:none}}</style></head><body><section class="mx site-public" data-theme-motion="off"><header class="portal-header"><div class="portal-header-inner"><a class="portal-brand" href="#"><span class="portal-brand-mark">C</span><span class="portal-brand-name">Long-club-name-without-spaces</span></a><nav class="portal-actions"><button class="site-theme-toggle">T</button><a id="public" class="btn primary" href="#">Sign in</a></nav></div></header><main class="fixture"><div class="status-grid"><div class="row"><span class="status-name">Very-long-server-name-without-spaces</span><span class="status-state is-up">Online</span></div></div></main></section><section class="mx mx-public fixture" data-theme-motion="off"><button id="member" class="mx-btn mx-btn-primary" style="animation:fixture-motion 1s infinite;transition:opacity 1s">Sign in</button><button id="secondary" class="mx-btn">Manage access</button><input class="mx-input" aria-label="Email"></section></body></html>';
+        document.body.append(iframe);
+        await loaded;
+        const d = iframe.contentDocument, w = iframe.contentWindow;
+        const tag = c.name + '/' + c.mode + '/' + c.width;
+        const a = w.getComputedStyle(d.getElementById('public')), b = w.getComputedStyle(d.getElementById('member'));
+        for (const key of ['backgroundColor','color','borderRadius','minHeight']) check(a[key] === b[key], tag + ' button parity ' + key + ': ' + a[key] + ' != ' + b[key]);
+        check(w.getComputedStyle(d.getElementById('secondary')).borderTopWidth !== '0px', tag + ' secondary border');
+        check(b.animationName === 'none' && b.transitionDuration === '0s', tag + ' motion opt-out');
+        check(d.documentElement.scrollWidth <= c.width + 1, tag + ' horizontal overflow: ' + d.documentElement.scrollWidth);
+        iframe.remove();
+    }
+    result.dataset.result = 'passed';
+    result.textContent = cases.length + ' Chromium theme/viewport combinations passed';
+}
+run().catch(error => { result.dataset.result = 'failed'; result.textContent = error.message; });
+</script>`;
+const dir = mkdtempSync(join(tmpdir(), 'clubarr-browser-'));
+try {
+    const file = join(dir, 'fixture.html');
+    writeFileSync(file, fixture);
+    const browser = process.env.CHROME_BIN || ['google-chrome', 'chromium', 'chromium-browser'].find(name => spawnSync(name, ['--version'], { stdio: 'ignore' }).status === 0);
+    assert.ok(browser, 'Chromium/Chrome is required for the portal browser gate');
+    const run = spawnSync(browser, ['--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--user-data-dir=' + join(dir, 'profile'), '--virtual-time-budget=30000', '--dump-dom', 'file://' + file], { encoding: 'utf8', timeout: 90000, maxBuffer: 8 * 1024 * 1024 });
+    assert.equal(run.status, 0, String(run.error ?? run.stderr).slice(-2000));
+    const marker = run.stdout.match(/<output id="result"(?: data-result="([^"]+)")?>([^<]*)<\/output>/);
+    assert.equal(marker?.[1], 'passed', marker?.[2] ?? 'No browser result');
+    console.log(marker[2]);
+} finally { rmSync(dir, { recursive: true, force: true }); }
