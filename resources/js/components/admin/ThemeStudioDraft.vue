@@ -5,7 +5,7 @@ import ThemePreview from './ThemePreview.vue';
 import { t } from '../../support/i18n.js';
 import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, studioEffects, setStudioEffect } from '../../../theme/studio.js';
 
-const props = defineProps({ savedDraft: String, saveUrl: String });
+const props = defineProps({ savedDraft: String, saveUrl: String, exportUrl: String });
 function loadSaved() {
     try { return props.savedDraft ? importStudioDraft(props.savedDraft) : createStudioDraft(); }
     catch { return createStudioDraft(); }
@@ -133,6 +133,17 @@ function importDraft() {
             <button type="button" class="cx-btn" :disabled="form.processing || !dirty" @click="restoreSaved">{{ t('Restore saved draft') }}</button>
             <button type="button" class="cx-btn is-primary" :disabled="form.processing || (!dirty && !!savedDraft)" @click="saveDraft">{{ t('Save draft') }}</button>
         </div>
+        <details v-if="exportUrl">
+            <summary>{{ t('Export theme plugin') }}</summary>
+            <p class="cx-hint">{{ t('Download the last saved draft as an unsigned theme ZIP. It is not installed or activated. Installing a package with an existing plugin ID may update that plugin.') }}</p>
+            <p v-if="dirty || !savedDraft" class="cx-hint">{{ t('Save your current draft before downloading it.') }}</p>
+            <form :action="exportUrl" method="get" class="studio-controls">
+                <label class="cx-field">{{ t('Theme name') }}<input name="name" required maxlength="80" /></label>
+                <label class="cx-field">{{ t('Theme slug (studio namespace)') }}<input name="slug" required minlength="2" maxlength="41" pattern="[a-z0-9][a-z0-9\-]{1,40}" /></label>
+                <label class="cx-field">{{ t('Version') }}<input name="version" value="1.0.0" required maxlength="50" /></label>
+                <div class="cx-actions"><button type="submit" class="cx-btn" :disabled="dirty || !savedDraft || form.processing">{{ t('Download theme ZIP') }}</button></div>
+            </form>
+        </details>
         <p v-if="form.errors.draft" class="cx-error" role="alert">{{ form.errors.draft }}</p>
         <p v-if="message" :class="error ? 'cx-error' : 'cx-hint'" role="status">{{ message }}</p>
     </div>
