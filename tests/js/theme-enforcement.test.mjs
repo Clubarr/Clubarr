@@ -196,3 +196,17 @@ test('member statistics and discovery plus analytics pages have no grandfathered
     const invalid = '<script setup>import { memberStatColumn } from "../../theme/measurements.js";</script><template><span :style="memberStatColumn(value, max)" /></template>';
     assert.ok(inspect('resources/js/pages/Example.vue', invalid).length);
 });
+
+test('admin content, checks and analytics pages have no grandfathered presentation', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ['AdminAnnouncements', 'AdminCommunity', 'AdminDecisions', 'AdminAnalytics', 'AdminAutomationAnalytics', 'AdminChecks']) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+    }
+    for (const name of ['AdminAnnouncements', 'AdminCommunity', 'AdminDecisions', 'AdminChecks']) {
+        const css = readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8');
+        assert.match(css, /var\(--v3-/);
+    }
+});
