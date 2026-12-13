@@ -115,4 +115,9 @@
     .mx[data-atmosphere] { background-image: none; }
     .mx[data-atmosphere] .mx-ticket::after { display: none; }
 }
+.mx[data-theme-motion="off"], .mx[data-theme-motion="off"] *, .mx[data-theme-motion="off"] *::before, .mx[data-theme-motion="off"] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+}
 .mx[data-theme-motion="off"] :is(.mx-skel-line, .mx-skel-poster) { animation: none; }
