@@ -163,6 +163,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
                 Route::post('/marketplace/refresh', [AdminPluginsController::class, 'marketplaceRefresh'])->middleware('throttle:10,1,admin-plugins')->name('.marketplace.refresh');
                 Route::post('/safe-mode', [AdminPluginsController::class, 'safeMode'])->name('.safe-mode');
                 Route::post('/theme', [AdminPluginsController::class, 'theme'])->name('.theme');
+                Route::post('/theme-draft', [AdminPluginsController::class, 'saveThemeDraft'])->middleware('throttle:30,1,admin-theme-draft')->name('.theme-draft');
                 Route::post('/widgets', [AdminPluginsController::class, 'widgets'])->name('.widgets');
                 Route::get('/{vendor}/{name}', [AdminPluginsController::class, 'show'])->name('.show');
                 Route::post('/{vendor}/{name}/enable', [AdminPluginsController::class, 'enable'])->middleware('throttle:20,1,admin-plugins')->name('.enable');
