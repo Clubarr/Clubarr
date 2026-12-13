@@ -54,7 +54,7 @@ export function previewContrast(style) {
         return { key, ratio, pass: ratio !== null && ratio >= 4.5 };
     });
 }
-export function previewStyle(theme, mode, options, scope, brandAccent = null, animations = true, buttonStyles = {}) {
+export function previewStyle(theme, mode, options, scope, brandAccent = null, animations = true, buttonStyles = {}, isolate = false) {
     const selected = mode === 'light' ? 'light' : 'dark';
     const tokens = { ...defaults[selected] };
     for (const key of Object.keys(keys)) {
@@ -63,7 +63,10 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
     }
     if (!color(theme?.tokens?.[selected]?.accent)) tokens.accent = ({ foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', classic: '#7c3aed' })[theme?.base] ?? '#7c3aed';
     if (color(brandAccent)) tokens.accent = brandAccent;
-    const style = Object.fromEntries(Object.entries(keys).map(([key, name]) => ['--tp-' + name, key === 'font' ? fonts[tokens[key]] : tokens[key]]));
+    const style = {
+        ...(isolate ? Object.fromEntries([...isolatedKeys].map(key => ['--v3-' + key, 'initial'])) : {}),
+        ...Object.fromEntries(Object.entries(keys).map(([key, name]) => ['--tp-' + name, key === 'font' ? fonts[tokens[key]] : tokens[key]])),
+    };
     const adminV3 = scope === 'admin' && theme?.engine === 3;
     for (const [key, fallback] of Object.entries(componentDefaults)) {
         const value = theme?.tokens?.[selected]?.[key];
@@ -123,9 +126,6 @@ const isolatedKeys = new Set([
     ...Object.values(componentPresets).flatMap(preset => Object.keys(preset)),
     ...['success', 'warning', 'error'].flatMap(role => [role + '-glyph-circle', role + '-glyph-plain']),
 ]);
-export function isolatedPreviewStyle(...args) {
-    return {
-        ...Object.fromEntries([...isolatedKeys].map(key => ['--v3-' + key, 'initial'])),
-        ...previewStyle(...args),
-    };
+export function isolatedPreviewStyle(theme, mode, options, scope, brandAccent, animations, buttonStyles) {
+    return previewStyle(theme, mode, options, scope, brandAccent, animations, buttonStyles, true);
 }
