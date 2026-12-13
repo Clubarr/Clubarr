@@ -19,13 +19,21 @@ const transfer = ref('');
 const message = ref('');
 const error = ref(false);
 const groups = computed(() => [
-    { label: t('Component design'), items: studioDefinitions.filter(item => !item.name.startsWith('chart-') && !item.name.startsWith('layout-')) },
-    { label: t('Chart design'), items: studioDefinitions.filter(item => item.name.startsWith('chart-')) },
-    { label: t('Dashboard layout'), items: studioDefinitions.filter(item => item.name.startsWith('layout-')) },
+    { label: t('Component design'), items: studioDefinitions.filter(item => item.group === 'component') },
+    { label: t('Chart design'), items: studioDefinitions.filter(item => item.group === 'chart') },
+    { label: t('Dashboard layout'), items: studioDefinitions.filter(item => item.group === 'layout') },
+    { label: t('Palette and typography'), items: studioDefinitions.filter(item => item.group === 'palette') },
+    { label: t('Buttons and geometry'), items: studioDefinitions.filter(item => item.group === 'geometry') },
 ]);
 function change(name, value) {
-    draft.value = setStudioToken(draft.value, mode.value, name, value);
-    message.value = '';
+    try {
+        draft.value = setStudioToken(draft.value, mode.value, name, value);
+        error.value = false;
+        message.value = '';
+    } catch {
+        error.value = true;
+        message.value = t('Invalid or unsupported V3 draft. No changes were made.');
+    }
 }
 function reset() {
     draft.value = createStudioDraft();
@@ -85,8 +93,10 @@ function importDraft() {
             <summary>{{ group.label }}</summary>
             <div class="studio-controls">
                 <label v-for="item in group.items" :key="item.name" class="cx-field">{{ item.name }}
-                    <select :value="draft.tokens[mode][item.name] ?? ''" @change="change(item.name, $event.target.value)">
+                    <input v-if="item.kind === 'color'" type="text" maxlength="7" spellcheck="false" :placeholder="t('Inherit default')" :value="draft.tokens[mode][item.name] ?? ''" @change="change(item.name, $event.target.value)" />
+                    <select v-else :value="draft.tokens[mode][item.name] ?? ''" @change="change(item.name, $event.target.value)">
                         <option value="">{{ t('Inherit default') }}</option>
+                        <option v-if="draft.tokens[mode][item.name] && !item.values.includes(draft.tokens[mode][item.name])" :value="draft.tokens[mode][item.name]">{{ draft.tokens[mode][item.name] }}</option>
                         <option v-for="value in item.values" :key="value" :value="value">{{ value }}</option>
                     </select>
                 </label>
