@@ -32,6 +32,7 @@ test('sign-in keeps field errors associated with the inputs', () => {
 test('registration next steps are a member-style card and long option labels wrap', () => {
     const view = source('resources/js/pages/PublicRegistration.vue');
     assert.match(view, /class="mx-card registration-next"/);
-    assert.match(view, /\.access-option\s*>\s*span\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/);
-    assert.match(view, /\.registration-actions \.mx-btn\s*\{[^}]*white-space:\s*normal/);
+    const css = source('resources/theme/pages/PublicRegistration.css');
+    assert.match(css, /\.access-option\s*>\s*span\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/);
+    assert.match(css, /\.registration-actions \.mx-btn\s*\{[^}]*white-space:\s*normal/);
 });
