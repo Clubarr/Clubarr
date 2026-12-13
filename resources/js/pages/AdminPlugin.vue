@@ -13,6 +13,8 @@ import PluginBadges from '../components/admin/PluginBadges.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import ThemePreview from '../components/admin/ThemePreview.vue';
 import VisualEffectsPreview from '../components/admin/VisualEffectsPreview.vue';
+import SeasonsStudio from '../components/admin/SeasonsStudio.vue';
+import { isSeasonsStudio, seasonSettings } from '../support/seasonsStudio.js';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
 import { dateTime } from '../support/format.js';
 import { t } from '../support/i18n.js';
@@ -25,11 +27,12 @@ const hasCode = computed(() => props.plugin.type === 'extension');
 const busy = ref(false);
 const post = url => { if (!busy.value) router.post(url, {}, { preserveScroll: true, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; } }); };
 
-const form = useForm({ values: Object.fromEntries(props.fields.map(f => [f.name, f.type === 'secret' ? '' : (f.value ?? (f.type === 'boolean' ? false : ''))])) });
+const seasonsStudio = computed(() => isSeasonsStudio(props.plugin));
+const form = useForm({ values: seasonsStudio.value ? seasonSettings(props.fields) : Object.fromEntries(props.fields.map(f => [f.name, f.type === 'secret' ? '' : (f.value ?? (f.type === 'boolean' ? false : ''))])) });
 const save = () => {
     // A secret left blank keeps what is stored.
     form.transform(data => ({ values: settingsPayload(props.fields, data.values) }))
-        .post(props.urls.configure, { preserveScroll: true, onSuccess: () => props.fields.filter(f => f.type === 'secret').forEach(f => { form.values[f.name] = ''; }) });
+        .post(props.urls.configure, { preserveScroll: true, onSuccess: () => { props.fields.filter(f => f.type === 'secret').forEach(f => { form.values[f.name] = ''; }); form.defaults(); } });
 };
 
 const removing = ref(false);
@@ -56,7 +59,8 @@ const links = computed(() => [['homepage', t('Website')], ['repository', t('Sour
             <Panel v-if="themePreview" :title="t('Theme preview')">
                 <ThemePreview :theme="themePreview" :name="plugin.name" :id="plugin.id" :version="plugin.version" :enabled="plugin.state === 'enabled'" :compatible="!!plugin.compatible" :settings="themePreviewSettings" :apply-url="urls.theme" />
             </Panel>
-            <Panel v-if="plugin.permissionList.some(p => p.key === 'visual.effects') && fields.some(f => f.name === 'preset')" :title="t('Visual effects preview')">
+            <SeasonsStudio v-if="seasonsStudio" :values="form.values" :fields="fields" :errors="form.errors" :processing="form.processing" :dirty="form.isDirty" :enabled="plugin.state === 'enabled'" @change="(key, value) => form.values[key] = value" @save="save" @reset="form.reset(); form.clearErrors()" />
+            <Panel v-else-if="plugin.permissionList.some(p => p.key === 'visual.effects') && fields.some(f => f.name === 'preset')" :title="t('Visual effects preview')">
                 <VisualEffectsPreview :settings="form.values" />
             </Panel>
             <div class="cx-grid cx-grid-2">
@@ -93,9 +97,9 @@ const links = computed(() => [['homepage', t('Website')], ['repository', t('Sour
                 </Panel>
             </div>
 
-            <Panel v-if="fields.length" :title="t('Settings')" :icon="Settings2">
-                <p class="cx-hint">{{ t('Blank secret fields keep their saved values.') }}</p>
-                <form class="cx-form-grid" @submit.prevent="save">
+            <Panel v-if="fields.length && !seasonsStudio" :title="t('Settings')" :icon="Settings2">
+                <p v-if="fields.some(f => f.type === 'secret')" class="cx-hint">{{ t('Blank secret fields keep their saved values.') }}</p>
+                <form class="cx-form-grid plugin-settings-grid" @submit.prevent="save">
                     <template v-for="f in fields" :key="f.name">
                         <label v-if="f.type === 'boolean'" class="cx-check"><input v-model="form.values[f.name]" type="checkbox"> {{ f.label ?? f.name }}</label>
                         <label v-else class="cx-field">{{ f.label ?? f.name }}
