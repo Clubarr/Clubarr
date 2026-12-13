@@ -70,3 +70,29 @@ test('inspect computed access, event handlers and nested Vue expressions', () =>
     assert.deepEqual(inspect(file, '<template><button @click="select(); close()" :title="label" /></template>'), []);
     assert.ok(inspect('resources/views/components/x.blade.php', "{{ $attributes->merge(['style' => $value]) }}").length);
 });
+
+test('migrated pages may reference only their own scoped engine stylesheet', () => {
+    const file = 'resources/js/pages/AdminAlertSettings.vue';
+    const template = '<template><section class="nc-rule" /></template>';
+    const correct = '<style scoped src="../../theme/pages/AdminAlertSettings.css"></style>';
+    assert.deepEqual(inspect(file, template + correct), []);
+    for (const style of [
+        '<style>.nc-rule { color:red }</style>',
+        '<style src="../../theme/pages/AdminAlertSettings.css"></style>',
+        '<style scoped src="../../theme/pages/AdminDiscordSettings.css"></style>',
+        '<style scoped src="../../theme/pages/AdminAlertSettings.css">.nc-rule{color:red}</style>',
+    ]) assert.ok(inspect(file, template + style).length, style);
+    assert.ok(inspect('resources/js/pages/Example.vue', template + '<style scoped src="../../theme/pages/Example.css"></style>').length);
+});
+
+test('migrated admin settings and log pages have no grandfathered presentation', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    for (const name of ['AdminAlertSettings', 'AdminDiscordSettings', 'AdminMailLog', 'AdminApiKeys']) {
+        const path = 'resources/js/pages/' + name + '.vue';
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.equal(baseline[path], undefined, path);
+        assert.deepEqual(inspect(path, source), [], path);
+        assert.match(source, /<style scoped src="..\/..\/theme\/pages\//);
+        assert.match(readFileSync(new URL('../../resources/theme/pages/' + name + '.css', import.meta.url), 'utf8'), /var\(--v3-/);
+    }
+});
