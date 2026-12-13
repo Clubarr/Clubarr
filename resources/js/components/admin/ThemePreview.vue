@@ -115,9 +115,9 @@ function apply() {
 .tp-copy small, .tp-card small { color: var(--tp-muted); font-size: .75rem; }
 .tp-copy b { font-size: 1.15rem; overflow-wrap: anywhere; }
 .tp-ticket { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; background: var(--tp-accent); color: var(--tp-on-accent); padding: .7rem; border-radius: var(--tp-radius); font-weight: 650; }
-.tp-cta { display: flex; align-items: center; gap: .3rem; padding: .3rem .5rem; border: 1px solid currentColor; border-radius: 6px; font-size: .75rem; }
+.tp-cta { display: flex; align-items: center; gap: .3rem; min-height: var(--tp-button-height); padding: .3rem var(--tp-button-padding); border: 1px solid currentColor; border-radius: var(--tp-button-radius); font-size: var(--tp-button-font-size); font-weight: var(--tp-button-weight); }
 .tp-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; }
-.tp-card { padding: .65rem; display: grid; align-content: center; gap: .35rem; background: color-mix(in srgb, var(--tp-surface) var(--tp-glass), transparent); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); overflow-wrap: anywhere; }
+.tp-card { padding: var(--tp-card-padding); display: grid; align-content: center; gap: .35rem; background: color-mix(in srgb, var(--tp-surface) var(--tp-glass), transparent); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); overflow-wrap: anywhere; }
 .tp-card svg { color: var(--tp-accent-text); }
 .tp-posters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .3rem; align-items: end; }
 .tp-poster { display: grid; place-items: center; aspect-ratio: 2/3; border: 1px solid var(--tp-line); border-radius: 5px; background: linear-gradient(140deg, var(--tp-raised), var(--tp-surface)); color: var(--tp-accent-text); }
