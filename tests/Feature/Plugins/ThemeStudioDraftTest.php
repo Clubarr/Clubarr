@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Plugins\Manifest;
 use App\Services\SiteSettings;
 use App\Services\Theme;
+use App\Services\ThemeStudio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 use ZipArchive;
@@ -146,5 +147,27 @@ class ThemeStudioDraftTest extends TestCase
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($member)->get($url)->assertForbidden();
         $this->assertDatabaseMissing('plugins', ['id' => 'studio/blue']);
+    }
+
+    public function test_bundled_v3_theme_can_be_copied_to_a_draft_without_activation(): void
+    {
+        $manifest = Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'));
+        $before = (string) Theme::pluginCss();
+        $draft = ThemeStudio::draftFromManifest($manifest->data);
+        $this->assertNotNull($draft);
+        $decoded = json_decode($draft, false, 16, JSON_THROW_ON_ERROR);
+        $this->assertSame(3, $decoded->engine);
+        $this->assertSame($manifest->data['theme']['tokens']['dark']['background'], $decoded->tokens->dark->background);
+        $this->assertSame($manifest->data['theme']['effects']['motion'], $decoded->effects->motion);
+        $this->assertObjectNotHasProperty('id', $decoded);
+        $this->assertNull(ThemeStudio::draftFromManifest(['type' => 'theme', 'theme' => ['engine' => 2, 'base' => 'classic']]));
+        $this->assertNull(ThemeStudio::draftFromManifest(['type' => 'theme', 'theme' => ['engine' => 3, 'base' => 'classic', 'tokens' => ['dark' => ['background' => 'url(unsafe)']]]]));
+        $this->assertSame($before, (string) Theme::pluginCss());
+        $this->assertNull(ThemeStudio::savedDraft());
+
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin);
+        $this->studio('/admin/plugins', 'AdminPlugins')->assertJsonFragment(['id' => $manifest->id(), 'draft' => $draft]);
     }
 }
