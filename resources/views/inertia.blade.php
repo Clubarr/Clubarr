@@ -46,6 +46,7 @@
         <link rel="stylesheet" href="{{ Theme::stylesheet($scope) }}">
     @endif
     <link rel="stylesheet" href="{{ Theme::memberTokensStylesheet() }}">
+    <link rel="stylesheet" href="{{ asset('css/portal-chrome.css') }}?v={{ config('clubarr.version') }}">
     <style>
         :root {
             --base: {{ $look['bg'] }};
