@@ -319,5 +319,41 @@
             "18rem",
             "21rem"
         ]
+    },
+    "layout-member-stats-width": {
+        "key": "layout-member-stats-width",
+        "values": [
+            "10rem",
+            "12rem",
+            "14rem",
+            "16rem"
+        ]
+    },
+    "layout-member-library-width": {
+        "key": "layout-member-library-width",
+        "values": [
+            "18rem",
+            "24rem",
+            "28rem",
+            "32rem"
+        ]
+    },
+    "layout-member-wish-width": {
+        "key": "layout-member-wish-width",
+        "values": [
+            "20rem",
+            "26rem",
+            "30rem",
+            "34rem"
+        ]
+    },
+    "component-stat-device-size": {
+        "key": "stat-device-size",
+        "values": [
+            "1.25rem",
+            "1.5rem",
+            "1.75rem",
+            "2rem"
+        ]
     }
 }
