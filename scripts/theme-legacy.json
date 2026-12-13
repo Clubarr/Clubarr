@@ -1,31 +1,7 @@
 {
-  "resources/js/pages/AdminAutomation.vue": {
-    "count": 9,
-    "digest": "fef0a92f4d1a52fbd1a98a927ffade79fa3386e88dcca063190a7090dc4e9a8b"
-  },
-  "resources/js/pages/AdminBackups.vue": {
-    "count": 22,
-    "digest": "a0f7b067451a49bd0296e3b562cb47ff329e594382d6a142b449d5fd116d3bf7"
-  },
   "resources/js/pages/AdminFrontPage.vue": {
     "count": 7,
     "digest": "8154c5e7109da9cde13049b5c1d1bc8a721fd578d23d535a2dfbf3121b5fcac9"
-  },
-  "resources/js/pages/AdminJobs.vue": {
-    "count": 15,
-    "digest": "9b0696230885d07b146b89175988e56b5fa380933c640de48e7167fd45b870f7"
-  },
-  "resources/js/pages/AdminManagement.vue": {
-    "count": 11,
-    "digest": "6ed018fb0ab20e701e9bbe150e1729014feb97c52aa2ed6fa8533357ae37c6b4"
-  },
-  "resources/js/pages/AdminMarketplace.vue": {
-    "count": 15,
-    "digest": "1b0a0019508684df3973b6c5c9a6599130ff8dffb03665c204ba55887f00c482"
-  },
-  "resources/js/pages/AdminMember.vue": {
-    "count": 9,
-    "digest": "e73d5a1588aa753e9b7e6063fec277446f535229e157417922bf62a022883273"
   },
   "resources/js/pages/AdminOnboarding.vue": {
     "count": 13,
@@ -35,29 +11,9 @@
     "count": 24,
     "digest": "dc9982dd33d50990c4baaf8626dc6f60e7bf008d287cb4c926cc83480a45f9c0"
   },
-  "resources/js/pages/AdminPolicies.vue": {
-    "count": 21,
-    "digest": "632ad8991316aaec94f8fff74328390e76f7694df76d3ed63e52a203d0c6c213"
-  },
-  "resources/js/pages/AdminRoles.vue": {
-    "count": 24,
-    "digest": "b58d8f93980353d0b21171683050ec7b7b41498ab3f7c084a4dadabb99944219"
-  },
-  "resources/js/pages/AdminWebhooks.vue": {
-    "count": 16,
-    "digest": "b7813fe6f75a82046084d10869ef48604ab1ecaa85f977cadc4ec362a3119a64"
-  },
   "resources/js/pages/AdminWorkflowBuilder.vue": {
     "count": 21,
     "digest": "df6275406b707b8f5d0983f821e71ec9be01a58393269272e029a858c2a2de0e"
-  },
-  "resources/js/pages/AdminWorkflowRun.vue": {
-    "count": 18,
-    "digest": "80e0184d79ccf4f1c4f3f7fa0d3d15a27a60dbe01418a7166d54f0b806bfbe3f"
-  },
-  "resources/js/pages/Invitations.vue": {
-    "count": 13,
-    "digest": "f16eb6a0bc04d58728c80822b1e9a937a8a795a1c09896d6125028347f27fe2b"
   },
   "resources/js/pages/Join.vue": {
     "count": 11,
@@ -70,10 +26,6 @@
   "resources/js/pages/MemberStart.vue": {
     "count": 12,
     "digest": "f05bb3e4d20618ab7cd66fc1357ea1f5dc042b722a28d95497915e33ea0c3db4"
-  },
-  "resources/js/pages/PublicRegistration.vue": {
-    "count": 10,
-    "digest": "23a7a088992fa237ee9bf8201dbeaa5ad100c66e9e0e5be8810dd63a78279c04"
   },
   "resources/views/inertia.blade.php": {
     "count": 14,
