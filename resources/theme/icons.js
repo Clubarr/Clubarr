@@ -1,4 +1,5 @@
-import { CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, Info, Inbox, Zap, GitFork, Play, Hourglass, OctagonX } from 'lucide-vue-next';
+import { h } from 'vue';
+import { Check, AlertTriangle, X, CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, Info, Inbox, Zap, GitFork, Play, Hourglass, OctagonX } from 'lucide-vue-next';
 
 const icons = {
     alert: CircleAlert,
@@ -15,6 +16,28 @@ const icons = {
 
 export const emptyIcon = Inbox;
 export const statusIcon = (role, fallback = 'info') => Object.hasOwn(icons, role) ? icons[role] : icons[fallback];
+
+// Only shipped alternatives for the same semantic state are available.
+// Both are decorative; the engine's scoped CSS shows exactly one.
+const variants = {
+    check: ['success', Check], ok: ['success', Check],
+    alert: ['warning', AlertTriangle], warn: ['warning', AlertTriangle],
+    fail: ['error', X],
+};
+export function StatusGlyph(props, { attrs }) {
+    const role = Object.hasOwn(icons, props.role) ? props.role : props.fallback ?? 'info';
+    const icon = statusIcon(role) ?? Info;
+    const variant = Object.hasOwn(variants, role) ? variants[role] : null;
+    const decorative = { ...attrs, 'aria-hidden': 'true' };
+    if (!variant) return h(icon, decorative);
+    const [semantic, alternative] = variant;
+    return [
+        h(icon, { ...decorative, 'data-theme-glyph': semantic, 'data-glyph-variant': 'circle' }),
+        h(alternative, { ...decorative, 'data-theme-glyph': semantic, 'data-glyph-variant': 'plain' }),
+    ];
+}
+StatusGlyph.props = ['role', 'fallback'];
+StatusGlyph.inheritAttrs = false;
 
 const kinds = { trigger: Zap, condition: GitFork, action: Play, flow: Clock };
 const types = { 'flow.delay': Hourglass, 'flow.stop': OctagonX };
