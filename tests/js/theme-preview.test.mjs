@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { previewStyle, contrastRatio, previewContrast } from '../../resources/theme/preview.js';
+import { previewStyle, contrastRatio, previewContrast, isolatedPreviewStyle } from '../../resources/theme/preview.js';
 import { previewOptions, applyPayload } from '../../resources/js/support/themePreview.js';
 
 test('preview style uses known safe tokens and rejects injected CSS', () => {
@@ -97,4 +97,22 @@ test('Studio effects preview resolves navigation and wide layout but admin remai
     assert.equal(admin['--tp-layout-max'], '72rem');
     assert.equal(admin['--tp-motion'], 'none');
     assert.equal(previewStyle(theme, 'dark', options, 'member', null, false)['--tp-motion'], 'none');
+});
+
+test('preview resets every unresolved V3 variable rather than inheriting the surrounding theme', () => {
+    const style = isolatedPreviewStyle({ engine: 3, tokens: { light: { 'component-gap': '1rem' }, dark: {} } }, 'light', previewOptions(), 'member');
+    assert.equal(style['--v3-gap'], '1rem');
+    assert.equal(style['--v3-dialog-width'], 'initial');
+    assert.equal(style['--v3-layout-member-library-width'], 'initial');
+    assert.equal(style['--v3-workflow-palette-width'], 'initial');
+    assert.equal(style['--v3-success-glyph-plain'], 'initial');
+});
+
+test('studio previews additional layout and component controls without applying the theme', async () => {
+    const html = await render(ThemePreview, { theme: { engine: 3, base: 'classic', tokens: { light: {}, dark: {} } }, name: 'Draft', fixedMode: 'light', previewOnly: true, settings: { animations: false } });
+    for (const sample of ['notice', 'empty', 'skeleton', 'dialog', 'metrics', 'libraries', 'requests']) {
+        assert.match(html, new RegExp('class="tp-sample-' + sample + '"'));
+    }
+    assert.match(html, /Global animations are turned off/);
+    assert.doesNotMatch(html, />Apply theme</);
 });
