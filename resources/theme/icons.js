@@ -22,7 +22,7 @@ export const iconFor = (type, kind) => Object.hasOwn(types, type) ? types[type] 
 
 // The shipped icon set is statically linked. Never import modules named by a manifest.
 export {
-    ChartNoAxesColumn, SearchX, CalendarClock, Percent, UserCheck, UserMinus, UserRoundX, Ban, CalendarX, ThumbsDown, Hourglass,
+    ChartNoAxesColumn, SearchX, CalendarClock, Percent, UserCheck, UserMinus, UserRoundX, Ban, CalendarX, ThumbsDown, Hourglass, TrendingUp,
 
     Activity, AlertTriangle, ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight,
     BarChart3, Bell, BellRing, BookOpen, CalendarDays, ChartColumn, ChartLine, Check,
