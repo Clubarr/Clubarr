@@ -1,11 +1,11 @@
-// WCAG 2.2 AA for the member look: text pairs from resources/css/member.css,
+// WCAG 2.2 AA for the member look: text pairs from public/css/member-tokens.css,
 // light and dark, and the club's accent used as text for any accent an admin
 // may choose (the CSS mixes it towards ink in oklab, as computed here).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const css = readFileSync(new URL('../../resources/css/member.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../public/css/member-tokens.css', import.meta.url), 'utf8');
 
 function block(selector) {
     const start = css.indexOf(`${selector} {`);
@@ -120,7 +120,8 @@ test('admin danger actions use the fail text and tint pair in both modes', () =>
 
 test('theme entry motion keeps actionable text opaque', () => {
     const atmosphere = readFileSync(new URL('../../public/css/motion-atmosphere.css', import.meta.url), 'utf8');
-    for (const [source, keyframe] of [[css, 'mx-theme-enter'], [atmosphere, 'mx-atmosphere-reveal']]) {
+    const member = readFileSync(new URL('../../resources/css/member.css', import.meta.url), 'utf8');
+    for (const [source, keyframe] of [[member, 'mx-theme-enter'], [atmosphere, 'mx-atmosphere-reveal']]) {
         const rule = source.match(new RegExp(`@keyframes ${keyframe} \\{[\\s\\S]*?^\\}`, 'm'))?.[0];
         assert.ok(rule);
         assert.doesNotMatch(rule, /opacity:/);

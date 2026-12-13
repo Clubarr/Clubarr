@@ -1,0 +1,62 @@
+/* Shared Marquee palette for the public and member shells. Plugin overrides load after these defaults. */
+:root {
+    --mx-bg: #f2f1f6;
+    --mx-surface: #ffffff;
+    --mx-raised: #f7f6fa;
+    --mx-sunken: #e9e7ef;
+    --mx-line: #dcd9e4;
+    --mx-line-strong: #bdb8ca;
+    /* Borders that show where a control is (inputs, toggles, choices): 3:1 on the surface. */
+    --mx-control: #857f95;
+    --mx-text: #1c1923;
+    --mx-muted: #59536a;
+    --mx-faint: #6a647a;
+    /* The club's accent as a fill; as text it is mixed towards the ink so it always reads. */
+    --mx-accent: var(--accent, #6d4fd8);
+    --mx-on-accent: var(--on-accent, #ffffff);
+    --mx-accent-text: color-mix(in oklab, var(--mx-accent) 58%, #000);
+    --mx-accent-soft: color-mix(in oklab, var(--mx-accent) 14%, var(--mx-surface));
+    --mx-ok: #13703d;
+    --mx-ok-soft: #e1f3e8;
+    --mx-warn: #965200;
+    --mx-warn-soft: #fcefd9;
+    --mx-fail: #b0241a;
+    --mx-fail-soft: #fce9e7;
+    --mx-info: #2c58b8;
+    --mx-info-soft: #e6edfb;
+    --mx-off: #5f6472;
+    --mx-off-soft: #ebecef;
+    --mx-shadow: 0 1px 2px rgb(28 25 35 / 6%), 0 10px 30px rgb(28 25 35 / 12%);
+    --mx-radius: 14px;
+    --mx-radius-sm: 8px;
+    --mx-font: var(--member-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    --mx-display: var(--cb-font-display, var(--mx-font));
+    --mx-max: 78rem;
+    --mx-bar: 4rem;
+    --mx-tabbar: 4.25rem;
+}
+:root[data-mx-theme="dark"] {
+    --mx-bg: #16131b;
+    --mx-surface: #1f1b25;
+    --mx-raised: #27222f;
+    --mx-sunken: #120f16;
+    --mx-line: #332d3c;
+    --mx-line-strong: #4a4256;
+    --mx-control: #7d738c;
+    --mx-text: #f2eee8;
+    --mx-muted: #b3abbd;
+    --mx-faint: #9b93a6;
+    --mx-accent-text: color-mix(in oklab, var(--mx-accent) 50%, #fff);
+    --mx-accent-soft: color-mix(in oklab, var(--mx-accent) 20%, var(--mx-surface));
+    --mx-ok: #5fd193;
+    --mx-ok-soft: #173322;
+    --mx-warn: #f2b750;
+    --mx-warn-soft: #3a2a12;
+    --mx-fail: #ff8a7d;
+    --mx-fail-soft: #3d1b19;
+    --mx-info: #8db0ff;
+    --mx-info-soft: #1a2747;
+    --mx-off: #a7abb7;
+    --mx-off-soft: #2a2631;
+    --mx-shadow: 0 1px 2px rgb(0 0 0 / 45%), 0 14px 36px rgb(0 0 0 / 50%);
+}
