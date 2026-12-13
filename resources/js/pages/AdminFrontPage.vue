@@ -1,4 +1,6 @@
 <script setup>
+import { landingHeroAppearance, landingButtonAppearance } from '../../theme/landing-editor.js';
+import { adminNoteRows, announcementRows } from '../../theme/geometry.js';
 import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -16,7 +18,7 @@ const options = {
     faq: 'Questions and answers', buttons: 'Buttons', join: 'Sign-in and join buttons', pages: 'Links to pages',
 };
 const defaults = {
-    hero: { logo: true, buttons: true, height: 'normal', background: 'none' },
+    hero: { logo: true, buttons: true, ...landingHeroAppearance },
     posters: { count: 12 }, faq: { items: [] }, buttons: { items: [] },
 };
 let nextId = 0;
@@ -39,7 +41,7 @@ function move(items, index, direction) {
 }
 
 function addItem(entry) {
-    entry.data.items.push(entry.type === 'faq' ? { question: '', answer: '' } : { label: '', url: '', style: 'secondary' });
+    entry.data.items.push(entry.type === 'faq' ? { question: '', answer: '' } : { label: '', url: '', ...landingButtonAppearance });
 }
 
 function save() {
@@ -84,7 +86,7 @@ function save() {
                         </div>
                         <template v-if="entry.type === 'hero'">
                             <label class="cx-field">Title<input v-model="entry.data.title" maxlength="120"></label>
-                            <label class="cx-field">Text<textarea v-model="entry.data.text" rows="3" maxlength="2000"></textarea></label>
+                            <label class="cx-field">Text<textarea v-model="entry.data.text" :rows="adminNoteRows" maxlength="2000"></textarea></label>
                             <div class="cx-form-grid">
                                 <label class="cx-field">Height<select v-model="entry.data.height"><option value="normal">Fit the text</option><option value="tall">Tall</option><option value="full">Full screen</option></select></label>
                                 <label class="cx-field">Background<select v-model="entry.data.background"><option value="none">None</option><option value="site">Sign-in background</option><option value="image">Picture</option><option value="posters">Server posters</option><option value="gradient">Two colours</option></select></label>
@@ -109,14 +111,14 @@ function save() {
                             <label class="cx-check"><input v-model="entry.data.wide" type="checkbox"> Wide picture</label>
                         </template>
                         <label class="cx-field" v-if="['text', 'posters', 'status', 'faq', 'pages'].includes(entry.type)">Heading<input v-model="entry.data.heading" maxlength="120"></label>
-                        <label class="cx-field" v-if="entry.type === 'text'">Text (Markdown)<textarea v-model="entry.data.body" rows="6" maxlength="10000"></textarea></label>
+                        <label class="cx-field" v-if="entry.type === 'text'">Text (Markdown)<textarea v-model="entry.data.body" :rows="announcementRows" maxlength="10000"></textarea></label>
                         <label class="cx-field" v-if="entry.type === 'posters'">Posters to show<select v-model="entry.data.count"><option v-for="count in [6,12,18,24]" :key="count" :value="count">{{ count }}</option></select></label>
                         <template v-if="['faq', 'buttons'].includes(entry.type)">
                             <fieldset v-for="(item, position) in entry.data.items" :key="position" class="cx-settings-fields">
                                 <legend>{{ entry.type === 'faq' ? 'Question' : 'Button' }} {{ position + 1 }}</legend>
                                 <template v-if="entry.type === 'faq'">
                                     <label class="cx-field">Question<input v-model="item.question" maxlength="200" required></label>
-                                    <label class="cx-field">Answer (Markdown)<textarea v-model="item.answer" maxlength="3000" rows="3"></textarea></label>
+                                    <label class="cx-field">Answer (Markdown)<textarea v-model="item.answer" maxlength="3000" :rows="adminNoteRows"></textarea></label>
                                 </template>
                                 <template v-else>
                                     <label class="cx-field">Label<input v-model="item.label" maxlength="60" required></label>
