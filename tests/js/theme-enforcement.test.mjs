@@ -276,3 +276,10 @@ test('server-rendered public and mail surfaces no longer carry local visual decl
     assert.deepEqual(findings, []);
     assert.ok(inspect('resources/views/site/page.blade.php', '<h1 style="color:red">Text</h1>').length);
 });
+
+test('server surface exceptions cannot be revived with a matching snapshot', () => {
+    const path = 'resources/views/site/page.blade.php';
+    const rows = inspect(path, '<h1 style="color:red">Text</h1>');
+    assert.ok(violations(rows, snapshot(rows)).length);
+    assert.ok(violations([], snapshot(rows)).length);
+});
