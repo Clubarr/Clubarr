@@ -249,10 +249,62 @@ final class Theme
             'active' => collect(self::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => self::plugin($scope)?->id])->all(),
             'effects' => collect(['glow', 'glass', 'motion', 'posters'])->mapWithKeys(fn (string $name) => [$name => $settings->get('theme_'.$name) !== '0'])->all(),
             'intensity' => self::motionIntensity(),
+            'buttonStyles' => ['member' => self::buttonStyleOverride('member'), 'public' => self::buttonStyleOverride('public')],
             'animations' => $settings->get('animations') !== '0',
             'brandAccent' => preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : null,
             'safeMode' => Plugins::safeMode(),
         ];
+    }
+
+    public const BUTTON_STYLES = ['mixed', 'filled', 'outlined'];
+
+    public static function buttonStyleOverride(string $scope): string
+    {
+        if (! in_array($scope, ['member', 'public'], true) || Plugins::safeMode()) {
+            return 'inherit';
+        }
+        $value = (string) app(SiteSettings::class)->get('theme_'.$scope.'_button_style');
+
+        return in_array($value, self::BUTTON_STYLES, true) ? $value : 'inherit';
+    }
+
+    public static function buttonStyle(string $scope, string $mode): string
+    {
+        if ($scope === 'admin' || Plugins::safeMode()) {
+            return 'mixed';
+        }
+        $override = self::buttonStyleOverride($scope);
+        if ($override !== 'inherit') {
+            return $override;
+        }
+        if ($scope === 'public' && self::selection('public') === 'inherit') {
+            return self::buttonStyle('member', $mode);
+        }
+        $value = self::plugin($scope)?->manifest['theme']['tokens'][$mode]['button-style'] ?? null;
+
+        return is_string($value) && in_array($value, self::BUTTON_STYLES, true) ? $value : 'mixed';
+    }
+
+    /** @return list<string> */
+    private static function buttonStyleVars(string $style): array
+    {
+        if ($style === 'mixed') {
+            return [];
+        }
+        $fill = $style === 'filled' ? 'var(--mx-accent)' : 'transparent';
+        $text = $style === 'filled' ? 'var(--mx-on-accent)' : 'var(--mx-accent-text)';
+        $border = $style === 'filled' ? 'transparent' : 'var(--mx-accent-text)';
+        $vars = [];
+        foreach (['primary', 'secondary', 'quiet'] as $variant) {
+            $vars[] = '--mx-button-'.$variant.'-bg:'.$fill;
+            $vars[] = '--mx-button-'.$variant.'-text:'.$text;
+            $vars[] = '--mx-button-'.$variant.'-border:'.$border;
+            $vars[] = '--mx-button-'.$variant.'-hover-border:'.$border;
+        }
+        $vars[] = '--mx-button-quiet-padding:var(--mx-button-padding)';
+        $vars[] = '--mx-button-quiet-hover-bg:'.$fill;
+
+        return $vars;
     }
 
     public const MOTION_INTENSITIES = ['subtle', 'balanced', 'immersive'];
@@ -362,7 +414,8 @@ final class Theme
         foreach (self::SCOPES as $scope) {
             $plugin = self::plugin($scope);
             // No overrides are needed on an unchanged, plugin-free installation.
-            if ($plugin === null && self::plugin() === null && self::selection($scope) === 'inherit') {
+            if ($plugin === null && self::plugin() === null && self::selection($scope) === 'inherit'
+                && ($scope === 'admin' || (self::buttonStyle($scope, 'light') === 'mixed' && self::buttonStyle($scope, 'dark') === 'mixed'))) {
                 continue;
             }
             $shell = match ($scope) {
@@ -395,6 +448,9 @@ final class Theme
                 $vars[] = '--on-accent:'.self::onAccentHex($accent);
                 if ($plugin !== null && $scope !== 'admin') {
                     $vars = [...$vars, ...self::effectVars($plugin)];
+                }
+                if ($scope !== 'admin') {
+                    $vars = [...$vars, ...self::buttonStyleVars(self::buttonStyle($scope, $mode))];
                 }
                 $css .= 'html:root[data-'.$prefix.'-theme="'.$mode.'"]'.$shell.'{'.implode(';', $vars).'}';
             }
