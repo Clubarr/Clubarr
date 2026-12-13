@@ -84,3 +84,8 @@
 .cx-template-summary > div { min-width: 0; display: grid; gap: var(--v3-gap, .3rem); padding: var(--v3-padding, .75rem); border: 1px solid var(--cx-line); border-radius: var(--cx-radius); background: var(--cx-surface); overflow-wrap: anywhere; }
 .cx-template-summary strong { font-size: 1.15rem; }
 .cx-template-summary > p { grid-column: 1 / -1; }
+
+.invitation-card { background: linear-gradient(125deg,var(--cx-experience-tint),var(--cx-surface) 65%); box-shadow: var(--cx-experience-depth); }
+.cx-quick-templates { background: var(--cx-surface); border-color: var(--cx-experience-edge); }
+.invite-facts > div { background: var(--cx-surface-2); padding: .5rem; border-radius: var(--cx-radius-sm); }
+@media (forced-colors: active) { .invitation-card { background: Canvas; box-shadow: none; } }
