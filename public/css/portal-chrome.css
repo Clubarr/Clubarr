@@ -123,3 +123,16 @@ img.portal-brand-mark { background: transparent; }
     .mx-status, .mx-btn, .mx-card, .site-public .status-state { border: 1px solid CanvasText; }
     .portal-header .portal-theme-toggle, .portal-header .site-theme-toggle, .site-public .btn, .site-public .status-grid { border: 1px solid CanvasText; }
 }
+
+/* Shared opt-outs also apply without a V2 atmospheric theme. */
+@media (prefers-reduced-motion: reduce) {
+    .mx, .mx *, .mx *::before, .mx *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}
+@media (forced-colors: active) {
+    .mx :focus-visible { outline-color: Highlight; }
+    .mx-btn, .site-public .btn, .portal-header .portal-theme-toggle, .portal-header .site-theme-toggle { forced-color-adjust: auto; }
+}
