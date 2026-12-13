@@ -51,6 +51,8 @@ class ThemeStudioDraftTest extends TestCase
 
     public function test_member_cannot_save_the_shared_admin_draft(): void
     {
+        // Complete setup so the request reaches the admin authorization middleware.
+        User::factory()->create(['is_admin' => true]);
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($member)->post('/admin/plugins/theme-draft', [
             'draft' => '{"engine":3,"base":"classic","tokens":{"light":{},"dark":{}}}',
