@@ -450,3 +450,7 @@ Example (inside the dark token object):
 ```
 
 The component values cover spacing, corners, icon size/stroke, skeletons, row/control padding, headings, dialogs, shadows, status shapes and the shared chart geometry. This is a safe, composable initial contract, not unrestricted CSS or the complete page-layout migration. Invalid stored themes retain the existing recovery and fallback behavior.
+
+### Responsive dashboard layout (V3, initial page contract)
+
+The Admin and Member dashboards now consume additional validated layout tokens from the same component registry. Admin controls `layout-admin-section-width` and `layout-admin-metric-width`. Member controls `layout-member-hero-columns`, `layout-member-action-columns` and `layout-member-server-width`. For example, `"layout-member-hero-columns": "minmax(0, 1fr)"` stacks the hero on wide screens; `"layout-admin-metric-width": "14rem"` selects wider metric cards. Narrow-screen collapse, overflow constraints and minimum accessible action heights remain mandatory. These are bounded layout choices; not arbitrary grid declarations. The existing per-user dashboard widget order and visibility remain unchanged. The Marketplace sample does not yet render full dashboard layouts.
