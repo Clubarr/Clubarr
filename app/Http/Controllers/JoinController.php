@@ -59,6 +59,8 @@ final class JoinController
 
         return Inertia::render('Join', [
             'invitation' => $details,
+            'celebration' => $details !== null && $invitation !== null && ! $details['confirmOwn']
+                ? \App\Services\InvitationCelebration::for($invitation) : null,
             'posters' => $details !== null ? Inertia::defer(fn () => $this->posters($invitation)) : [],
             'problem' => $problem,
             'waitlistUrl' => $waitlist ? route('filament.app.waitlist') : null,
