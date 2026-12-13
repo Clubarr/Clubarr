@@ -283,3 +283,15 @@ test('server surface exceptions cannot be revived with a matching snapshot', () 
     assert.ok(violations(rows, snapshot(rows)).length);
     assert.ok(violations([], snapshot(rows)).length);
 });
+
+test('all Core presentation debt is retired without grandfathered exceptions', () => {
+    const baseline = JSON.parse(readFileSync(new URL('../../scripts/theme-legacy.json', import.meta.url), 'utf8'));
+    assert.deepEqual(baseline, {});
+    for (const path of ['resources/views/inertia.blade.php', 'resources/views/mail/invitation.blade.php']) {
+        const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+        assert.deepEqual(inspect(path, source), [], path);
+        const rows = inspect(path, '<div style="color:red">Test</div>');
+        assert.ok(violations(rows, snapshot(rows)).length);
+        assert.ok(violations([], snapshot(rows)).length);
+    }
+});
