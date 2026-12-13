@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, RefreshCw, Search } from 'lucide-vue-next';
+import { ArrowLeft, RefreshCw, Search } from '../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
@@ -33,9 +33,9 @@ function synchronize() {
 <template>
     <AppShell :title="server.name + ' · Libraries'" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto ms-libraries-page">
-            <Link :href="links.dashboard" class="text-link"><ArrowLeft :size="16" aria-hidden="true" /> Server dashboard</Link>
+            <Link :href="links.dashboard" class="text-link"><ArrowLeft data-icon-role="action" aria-hidden="true" /> Server dashboard</Link>
             <PageHeader eyebrow="Library manager" :title="server.name + ' · Libraries'" :description="server.provider + ' · Catalogue and stored access selections'">
-                <button class="cx-btn is-primary" type="button" :disabled="!server.enabled || sync.processing || busy" @click="synchronize"><RefreshCw :size="16" aria-hidden="true" /> {{ sync.processing ? 'Synchronizing…' : 'Sync libraries only' }}</button>
+                <button class="cx-btn is-primary" type="button" :disabled="!server.enabled || sync.processing || busy" @click="synchronize"><RefreshCw data-icon-role="action" aria-hidden="true" /> {{ sync.processing ? 'Synchronizing…' : 'Sync libraries only' }}</button>
             </PageHeader>
             <p class="cx-hint">Last recorded library sync: {{ lastSync ? dateTime(lastSync) : 'Not recorded yet' }}. Account scopes below include all stored statuses, not verified or currently enabled remote access.</p>
             <p v-if="syncDiagnostics?.state === 'held'" class="cx-notice is-warn" role="status">Removal held for safety: {{ syncDiagnostics.affected }} missing libraries. The previous catalogue is retained.</p>
@@ -70,7 +70,7 @@ function synchronize() {
                 <form class="cx-actions ms-library-filters" @submit.prevent="filter">
                     <label class="cx-field">Search libraries<input v-model="term" type="search" maxlength="100" placeholder="Library name"></label>
                     <label class="cx-field">Library type<select v-model="type" @change="filter"><option value="">All types</option><option v-for="value in kinds" :key="value" :value="value">{{ value }}</option></select></label>
-                    <button class="cx-btn" :disabled="busy"><Search :size="16" aria-hidden="true" /> Search</button><button v-if="search || kind" type="button" class="cx-btn" :disabled="busy" @click="clear">Clear</button>
+                    <button class="cx-btn" :disabled="busy"><Search data-icon-role="action" aria-hidden="true" /> Search</button><button v-if="search || kind" type="button" class="cx-btn" :disabled="busy" @click="clear">Clear</button>
                 </form>
                 <EmptyState v-if="!records.data.length" title="No matching libraries" text="Change the filters or synchronize the server catalogue." />
                 <div v-else class="ms-library-grid"><ServerLibraryCard v-for="library in records.data" :key="library.id" :library="library" /></div>
@@ -80,14 +80,4 @@ function synchronize() {
     </AppShell>
 </template>
 
-<style scoped>
-.ms-libraries-page { display: grid; gap: 1rem; min-width: 0; }
-.ms-library-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; margin: .85rem 0; }
-.ms-library-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .65rem; }
-.ms-library-metric { display: grid; gap: .25rem; padding: .9rem; border: 1px solid var(--cx-line); border-radius: .7rem; min-width: 0; }
-.ms-library-metric span { color: var(--cx-muted); font-size: .8rem; }
-.ms-library-metric strong { font-size: 1.6rem; }
-.ms-library-filters { align-items: flex-end; }
-.ms-library-filters .cx-field { flex: 1 1 10rem; }
-@media (max-width: 600px) { .ms-library-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ms-library-metric { padding: .7rem; } .ms-library-filters .cx-field { flex: 1 1 100%; } }
-</style>
+<style scoped src="../../theme/pages/ServerLibraries.css"></style>
