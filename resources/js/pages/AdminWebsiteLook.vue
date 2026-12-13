@@ -1,4 +1,5 @@
 <script setup>
+import { stylesheetRows } from '../../theme/geometry.js';
 import { useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -73,7 +74,7 @@ function remove(asset) {
             </Panel>
             <Panel title="Custom CSS" class="cx-settings-wide">
                 <div class="cx-settings-fields">
-                    <label class="cx-field">Stylesheet<textarea v-model="form.custom_css" rows="8" maxlength="20000"></textarea></label>
+                    <label class="cx-field">Stylesheet<textarea v-model="form.custom_css" :rows="stylesheetRows" maxlength="20000"></textarea></label>
                 </div>
             </Panel>
             <SettingsActions label="Save appearance" :processing="form.processing" :errors="form.errors" />
@@ -96,9 +97,4 @@ function remove(asset) {
     </AppShell>
 </template>
 
-<style scoped>
-.accent-setting { grid-column: 1 / -1; display: grid; gap: .35rem; justify-items: start; }
-.accent-input { display: grid; grid-template-columns: 2.75rem minmax(0, 10rem); gap: .5rem; }
-.accent-input input[type="color"] { height: 100%; padding: .25rem; cursor: pointer; }
-.asset-grid img { max-width: 100%; max-height: 5rem; object-fit: contain; justify-self: start; }
-</style>
+<style scoped src="../../theme/pages/AdminWebsiteLook.css"></style>
