@@ -12,6 +12,7 @@ import Panel from '../components/admin/Panel.vue';
 import PluginBadges from '../components/admin/PluginBadges.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import ThemePreview from '../components/admin/ThemePreview.vue';
+import VisualEffectsPreview from '../components/admin/VisualEffectsPreview.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
 import { dateTime } from '../support/format.js';
 import { t } from '../support/i18n.js';
@@ -54,6 +55,9 @@ const links = computed(() => [['homepage', t('Website')], ['repository', t('Sour
 
             <Panel v-if="themePreview" :title="t('Theme preview')">
                 <ThemePreview :theme="themePreview" :name="plugin.name" :id="plugin.id" :version="plugin.version" :enabled="plugin.state === 'enabled'" :compatible="!!plugin.compatible" :settings="themePreviewSettings" :apply-url="urls.theme" />
+            </Panel>
+            <Panel v-if="plugin.permissionList.some(p => p.key === 'visual.effects') && fields.some(f => f.name === 'preset')" :title="t('Visual effects preview')">
+                <VisualEffectsPreview :settings="form.values" />
             </Panel>
             <div class="cx-grid cx-grid-2">
                 <Panel :title="t('Details')" :icon="ScrollText">
