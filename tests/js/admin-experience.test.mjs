@@ -56,3 +56,13 @@ test('integration editor success feedback is inside the native dialog', () => {
     assert.match(dialog, /<Notice v-if="editorTestSucceeded"\s*\/>/);
     assert.match(source, /editorTestSucceeded\.value = true/);
 });
+
+test('request settings uses the shared panel and header system', () => {
+    const source = read('resources/js/pages/RequestSettings.vue');
+    assert.match(source, /<PageHeader /);
+    for (const id of ['request-source', 'request-quota', 'request-connection']) {
+        assert.match(source, new RegExp('<Panel id="' + id + '"'));
+    }
+    assert.match(source, /<SectionLinks /);
+    assert.match(source, /@submit.prevent="saveConnection"/);
+});
