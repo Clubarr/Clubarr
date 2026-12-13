@@ -237,12 +237,68 @@ export function setBrowserEffects(enabled) {
     setPortalEffects(currentEffects, accountPreference);
     window.dispatchEvent(new Event('clubarr:visual-effects'));
 }
+export function getPortalEffects() { return currentEffects; }
 export function setPortalEffects(effects, account) {
-    currentEffects = Array.isArray(effects) ? effects : [];
+    const next = Array.isArray(effects) ? effects : [];
+    const changed = JSON.stringify(next) !== JSON.stringify(currentEffects);
+    currentEffects = next;
     accountPreference = account;
     const data = effectsAllowed(account) ? currentEffects : [];
     const key = JSON.stringify(data);
-    if (key === previous) return;
-    previous = key; portalStop();
-    portalStop = mountVisualEffects(document.body, data);
+    if (key !== previous) {
+        previous = key; portalStop();
+        portalStop = mountVisualEffects(document.body, data);
+    }
+    if (changed) window.dispatchEvent(new Event('clubarr:visual-effects'));
+}
+
+/* Refresh only the sanitized effects, never an Inertia page or its forms. */
+export function createEffectsRefresh({ request, apply }) {
+    let pending;
+    return {
+        async run() {
+            if (pending) return;
+            const controller = new AbortController();
+            pending = controller;
+            try {
+                const snapshot = await request(controller.signal);
+                if (pending === controller && !controller.signal.aborted && Array.isArray(snapshot?.effects)) apply(snapshot.effects);
+            } catch {
+                // Keep the last working configuration during a temporary failure.
+            } finally {
+                if (pending === controller) pending = null;
+            }
+        },
+        cancel() { pending?.abort(); pending = null; },
+    };
+}
+
+const effectsRevision = 'clubarr-seasonal-revision';
+export function announceEffectsChange() {
+    try { localStorage.setItem(effectsRevision, String(Date.now())); } catch { /* private browsing */ }
+}
+export function startPortalEffectsSync(url) {
+    if (!url || typeof window === 'undefined') return () => {};
+    const refresh = createEffectsRefresh({
+        request: async signal => {
+            const response = await fetch(url, { signal, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+            if (!response.ok || response.redirected) throw Error('Unavailable');
+            return response.json();
+        },
+        apply: effects => setPortalEffects(effects, accountPreference),
+    });
+    const check = () => { if (!document.hidden) refresh.run(); };
+    const storage = event => { if (event.key === effectsRevision) check(); };
+    const visibility = () => { if (document.hidden) refresh.cancel(); else check(); };
+    const timer = setInterval(check, 30000);
+    window.addEventListener('storage', storage);
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('focus', check);
+    return () => {
+        clearInterval(timer);
+        refresh.cancel();
+        window.removeEventListener('storage', storage);
+        document.removeEventListener('visibilitychange', visibility);
+        window.removeEventListener('focus', check);
+    };
 }
