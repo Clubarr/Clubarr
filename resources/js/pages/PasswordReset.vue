@@ -38,6 +38,4 @@ function submit() {
     </PublicShell>
 </template>
 
-<style scoped>
-.reset-errors { margin: 0; padding-left: 1.1rem; }
-</style>
+<style scoped src="../../theme/pages/PasswordReset.css"></style>
