@@ -3,6 +3,7 @@ export const newsletterRows = 10;
 export const sitePageRows = 12;
 export const maintenanceRows = 3;
 export const memberNoteRows = 3;
+export const clubPosterWidth = 52;
 export const brandMark = { width: 34, height: 34 };
 export const poster = {
     analyticsSize: 'md',
