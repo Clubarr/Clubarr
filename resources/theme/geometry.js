@@ -1,4 +1,5 @@
 export const fieldRows = 4;
+export const workflowViewport = () => window.matchMedia('(max-width: 899px)');
 export const jobsChartHeight = 140;
 export const policyMemberRows = 6;
 export const registrationAnswerRows = 2;
