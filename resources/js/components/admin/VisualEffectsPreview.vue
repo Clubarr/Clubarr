@@ -1,9 +1,9 @@
 <script setup>
-import { onUnmounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { mountVisualEffects, previewOptions } from '../../../theme/visual-effects.js';
 import { t } from '../../support/i18n.js';
 
-const props = defineProps({ settings: { type: Object, required: true } });
+const props = defineProps({ settings: { type: Object, required: true }, autoPlay: Boolean, title: String });
 const host = ref(null);
 const playing = ref(false);
 let stop = () => {};
@@ -19,6 +19,7 @@ function play() {
     stop = mountVisualEffects(host.value, [previewOptions(props.settings)]);
 }
 watch(() => props.settings, () => { if (playing.value) play(); }, { deep: true });
+onMounted(() => { if (props.autoPlay) play(); });
 onUnmounted(pause);
 </script>
 
@@ -27,7 +28,7 @@ onUnmounted(pause);
         <div ref="host" class="visual-preview-stage">
             <div class="visual-preview-card">
                 <p>{{ t('Seasonal effects preview') }}</p>
-                <h3>{{ t('Welcome to Clubarr') }}</h3>
+                <h3>{{ title || t('Welcome to Clubarr') }}</h3>
                 <p>{{ t('Your theme stays unchanged.') }}</p>
             </div>
         </div>
