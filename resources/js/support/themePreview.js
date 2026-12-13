@@ -29,7 +29,7 @@ function onAccent(hex) {
     const l = .2126 * r + .7152 * g + .0722 * b;
     return (l + .05) / .0613 > 1.05 / (l + .05) ? '#1a1c22' : '#ffffff';
 }
-export function previewStyle(theme, mode, options, scope, brandAccent = null, animations = true) {
+export function previewStyle(theme, mode, options, scope, brandAccent = null, animations = true, buttonStyles = {}) {
     const selected = mode === 'light' ? 'light' : 'dark';
     const tokens = { ...defaults[selected] };
     for (const key of Object.keys(keys)) {
@@ -43,7 +43,10 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
         const value = theme?.tokens?.[selected]?.[key];
         style['--tp-' + key] = scope !== 'admin' && componentValue(key, value) ? value : fallback;
     }
-    const buttonStyle = scope !== 'admin' && ['filled', 'outlined', 'mixed'].includes(theme?.tokens?.[selected]?.['button-style']) ? theme.tokens[selected]['button-style'] : 'mixed';
+    const override = buttonStyles?.[scope];
+    const presets = ['mixed', 'filled', 'outlined'];
+    const preset = presets.includes(override) ? override : theme?.tokens?.[selected]?.['button-style'];
+    const buttonStyle = scope !== 'admin' && presets.includes(preset) ? preset : 'mixed';
     const onFill = onAccent(tokens.accent);
     style['--tp-primary-bg'] = buttonStyle === 'outlined' ? 'transparent' : tokens.accent;
     style['--tp-primary-text'] = buttonStyle === 'outlined' ? tokens['accent-text'] : onFill;

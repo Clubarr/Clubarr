@@ -39,3 +39,14 @@ test('link defaults cannot override theme-owned action foregrounds', () => {
     assert.doesNotMatch(css, /\.mx :where\(a\)\s*\{\s*color:\s*inherit/);
     assert.match(css, /background:\s*var\(--mx-ticket-accent-button-bg\)/);
 });
+
+test('preview of applying a theme respects only the target scope override', () => {
+    const theme = { tokens: { dark: { 'button-style': 'filled' } } };
+    const settings = { buttonStyles: { member: 'outlined', public: 'inherit' } };
+    const render = scope => previewStyle(theme, 'dark', previewOptions(), scope, null, true, settings.buttonStyles);
+    assert.equal(render('member')['--tp-primary-bg'], 'transparent');
+    assert.equal(render('public')['--tp-secondary-bg'], render('public')['--tp-accent']);
+    settings.buttonStyles.public = 'url(untrusted)';
+    assert.equal(render('public')['--tp-secondary-bg'], render('public')['--tp-accent']);
+    assert.notEqual(render('admin')['--tp-primary-bg'], 'transparent');
+});

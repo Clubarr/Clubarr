@@ -18,7 +18,7 @@ const replay = ref(0);
 const applying = ref(false);
 const error = ref('');
 const expanded = ref(!props.compact);
-const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false));
+const styles = computed(() => previewStyle(props.theme, mode.value, options.value, scope.value, props.settings.brandAccent, props.settings.animations !== false, props.settings.buttonStyles));
 const supported = computed(() => props.theme.engine === 2 && scope.value !== 'admin');
 const active = computed(() => props.enabled && props.settings.active?.[scope.value] === props.id);
 const canApply = computed(() => props.enabled && props.compatible && !props.settings.safeMode && !!props.applyUrl);
