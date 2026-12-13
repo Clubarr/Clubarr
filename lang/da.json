@@ -3367,5 +3367,8 @@
     "Communication": "Kommunikation",
     "Notification settings": "Notifikationsindstillinger",
     "Appearance": "Udseende",
-    "Request queue": "Anmodningskø"
+    "Request queue": "Anmodningskø",
+    "Shared request source": "Fælles anmodningskilde",
+    "Automatic quota return": "Automatisk tilbageførsel af kvote",
+    "Configure an Arr connection": "Konfigurer en Arr-forbindelse"
 }
