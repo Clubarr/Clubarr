@@ -3279,5 +3279,11 @@
     "Save your current draft before downloading it.": "Gem dit aktuelle udkast, før du henter det.",
     "Theme name": "Temanavn",
     "Theme slug (studio namespace)": "Tema-id (studio-navnerum)",
-    "Download theme ZIP": "Hent tema-ZIP"
+    "Download theme ZIP": "Hent tema-ZIP",
+    "Theme copied into the draft. No active theme was changed.": "Temaet er kopieret til udkastet. Det aktive tema er ikke ændret.",
+    "Copy a V3 theme": "Kopiér et V3-tema",
+    "Choose a theme": "Vælg et tema",
+    "Replace current draft with theme": "Erstat aktuelt udkast med tema",
+    "Theme draft or plugin manifest JSON": "Temaudkast eller plugin-manifest (JSON)",
+    "Import V3 plugin manifest": "Importér V3-plugin-manifest"
 }
