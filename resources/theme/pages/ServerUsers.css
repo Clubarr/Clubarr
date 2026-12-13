@@ -1,0 +1,12 @@
+.ms-users-page { display: grid; gap: var(--v3-gap, 1rem); min-width: 0; }
+.ms-users-tabs { border-bottom: 1px solid var(--cx-line); padding-bottom: .65rem; }
+.ms-users-filters { align-items: flex-end; margin-bottom: .85rem; }
+.ms-users-filters .cx-field { flex: 1 1 10rem; }
+.ms-remote-list, .ms-import-results { display: grid; gap: var(--v3-gap, .5rem); margin: .85rem 0; }
+.ms-remote-row { display: flex; align-items: center; gap: var(--v3-gap, .75rem); flex-wrap: wrap; border: 1px solid var(--cx-line); border-radius: var(--v3-radius, .6rem); padding: var(--v3-padding, .75rem); min-width: 0; }
+.ms-remote-identity { flex: 1 1 10rem; display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.ms-remote-identity > span:not(.cx-status) { color: var(--cx-muted); font-size: .8rem; }
+.ms-remote-identity input { min-width: 0; }
+.ms-review-import { display: grid; gap: var(--v3-gap, .6rem); border: 1px solid var(--cx-line); border-radius: var(--v3-radius, .65rem); padding: var(--v3-padding, .85rem); margin-top: 1rem; }
+.ms-review-import ul { max-height: 14rem; overflow: auto; overflow-wrap: anywhere; margin: 0; }
+@media (max-width: 600px) { .ms-users-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v3-gap, .5rem); } .ms-users-stats .cx-stat { padding: var(--v3-padding, .65rem); } .ms-users-filters .cx-field { flex: 1 1 100%; } .ms-users-tabs .cx-btn { flex: 1 1 8rem; } }
