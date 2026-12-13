@@ -1,10 +1,1 @@
-{
-  "resources/views/inertia.blade.php": {
-    "count": 14,
-    "digest": "2334b4f53089ffb3a7ea78fc3a68b439e771f521fe136d00bd7b4a53446366ae"
-  },
-  "resources/views/mail/invitation.blade.php": {
-    "count": 25,
-    "digest": "81a893eb16bca6fc02718bd9a96d9287369c61c5dcf730bf777a490f0345b940"
-  }
-}
+{}
