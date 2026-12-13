@@ -1,0 +1,7 @@
+# Theme Engine boundary and CI require explicit maintainer review.
+# Enforcement depends on branch protection/rulesets requiring code owner approval.
+/.github/CODEOWNERS @Lolles1911
+/.github/workflows/tests.yml @Lolles1911
+/scripts/theme-boundary.mjs @Lolles1911
+/scripts/theme-legacy.json @Lolles1911
+/tests/js/theme-enforcement.test.mjs @Lolles1911
