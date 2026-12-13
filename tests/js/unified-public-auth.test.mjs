@@ -6,7 +6,9 @@ const source = path => readFileSync(new URL('../../' + path, import.meta.url), '
 
 test('public auth shell uses the same portal header and footer as landing', () => {
     const shell = source('resources/js/components/PublicShell.vue');
-    const head = source('resources/views/inertia.blade.php');
+    const root = source('resources/views/inertia.blade.php');
+    const head = source('resources/theme/server/inertia-head.blade.php');
+    assert.match(root, /ThemeSurfaces::fragment\('inertia-head'/);
     assert.match(head, /css\/portal-chrome\.css/);
     assert.match(shell, /class="mx-public-top portal-header"/);
     assert.match(shell, /class="portal-header-inner"/);
