@@ -166,6 +166,19 @@ class JoinTest extends TestCase
         }
     }
 
+    public function test_celebration_is_only_offered_for_a_valid_invitation_and_does_not_consume_it(): void
+    {
+        app(SiteSettings::class)->set(['invite_celebration' => '1']);
+        [$invitation, $code] = $this->invitation();
+
+        $this->studio('/join/'.$code, 'Join')->assertJsonPath('props.celebration.intensity', 'extreme');
+        $this->assertSame(0, $invitation->fresh()->uses);
+        $this->studio('/join/WRONG-CODE-12345', 'Join')->assertJsonPath('props.celebration', null);
+
+        app(SiteSettings::class)->set(['invite_celebration' => '0']);
+        $this->studio('/join/'.$code, 'Join')->assertJsonPath('props.celebration', null);
+    }
+
     public function test_the_invitation_id_cannot_be_changed_from_the_browser(): void
     {
         $this->invitation();
