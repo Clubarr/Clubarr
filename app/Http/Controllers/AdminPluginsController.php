@@ -16,6 +16,7 @@ use App\Services\Audit;
 use App\Services\Health\IntegrationHealth;
 use App\Services\SiteSettings;
 use App\Services\Theme;
+use App\Services\ThemeStudio;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,6 +58,7 @@ final class AdminPluginsController
             'themes' => $installed->where('type', 'theme')->map(fn (Plugin $p) => ['id' => $p->id, 'name' => $p->name, 'state' => $p->state, 'base' => $p->manifest['theme']['base'] ?? null,
                 'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
             'activeTheme' => Theme::plugin()?->id,
+            'themeStudioDraft' => ThemeStudio::savedDraft(),
             'themeSelections' => collect(Theme::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => Theme::selection($scope)])->all(),
             'themeIntensity' => Theme::motionIntensity(),
             'themeButtonStyles' => ['member' => Theme::buttonStyleOverride('member'), 'public' => Theme::buttonStyleOverride('public')],
@@ -64,6 +66,14 @@ final class AdminPluginsController
             'widgets' => app(Widgets::class)->available(),
             'widgetLayout' => Widgets::layout(),
         ]);
+    }
+
+    public function saveThemeDraft(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['draft' => ['required', 'string', 'max:'.ThemeStudio::MAX_BYTES]]);
+        ThemeStudio::saveDraft($data['draft']);
+
+        return back()->with('success', __('Theme draft saved.'));
     }
 
     /** Uses a theme plugin, or Clubarr's own look again (null). */
@@ -400,6 +410,7 @@ final class AdminPluginsController
     {
         return ['plugins' => route('filament.admin.studio.plugins'), 'upload' => route('filament.admin.studio.plugins.upload'),
             'safeMode' => route('filament.admin.studio.plugins.safe-mode'), 'theme' => route('filament.admin.studio.plugins.theme'),
+            'themeDraft' => route('filament.admin.studio.plugins.theme-draft'),
             'widgets' => route('filament.admin.studio.plugins.widgets'), 'marketplace' => route('filament.admin.studio.plugins.marketplace'), 'languages' => route('filament.admin.studio.settings.languages')];
     }
 
