@@ -79,13 +79,11 @@ const unread = count => tc('{1} :count unread message|[2,*] :count unread messag
                 <template #actions>
                     <div class="help-tools">
                         <Link v-if="focusedTicket || onlyUnread" :href="urls.help" class="mx-link">{{ t('All conversations') }}</Link>
-                        <button class="mx-btn mx-btn-small" type="button" @click="refreshTickets"><RefreshCw :size="15" aria-hidden="true" />{{ t('Refresh conversations') }}</button>
+                        <button class="mx-btn mx-btn-small" type="button" :aria-label="t('Refresh conversations')" :title="t('Refresh conversations')" @click="refreshTickets"><RefreshCw :size="16" aria-hidden="true" />{{ t('Refresh') }}</button>
                     </div>
                 </template>
                 <MxNotice v-if="readError" tone="fail" :title="readError" />
-                <MxEmpty v-if="!tickets.length" :icon="LifeBuoy" :title="t('No conversations yet.')" :body="t('When you write to us, the conversation shows up here with our answers.')">
-                    <button type="button" class="mx-btn mx-btn-primary" @click="writing = true">{{ t('Write to us') }}</button>
-                </MxEmpty>
+                <MxEmpty v-if="!tickets.length" compact :icon="LifeBuoy" :title="t('No conversations yet.')" :body="t('When you write to us, the conversation shows up here with our answers.')" />
                 <div v-else class="help-list">
                     <template v-if="onlyUnread">
                         <Link v-for="ticket in tickets" :key="ticket.id" :href="ticket.url" class="mx-card help-unread">
@@ -169,7 +167,7 @@ const unread = count => tc('{1} :count unread message|[2,*] :count unread messag
 
 <style scoped>
 .help-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-.help-tools .mx-btn-small { min-height: 2.75rem; }
+.help-tools .mx-btn { flex: none; }
 .help-list { display: grid; gap: .75rem; }
 .help-entry { padding: 0; }
 .help-entry summary { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; min-height: 2.75rem; padding: .75rem 1.1rem; cursor: pointer; list-style: none; }
