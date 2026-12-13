@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import ThemePreview from './ThemePreview.vue';
 import { t } from '../../support/i18n.js';
-import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions } from '../../../theme/studio.js';
+import { createStudioDraft, setStudioToken, importStudioDraft, exportStudioDraft, studioDefinitions, studioEffects, setStudioEffect } from '../../../theme/studio.js';
 
 const props = defineProps({ savedDraft: String, saveUrl: String });
 function loadSaved() {
@@ -28,6 +28,16 @@ const groups = computed(() => [
 function change(name, value) {
     try {
         draft.value = setStudioToken(draft.value, mode.value, name, value);
+        error.value = false;
+        message.value = '';
+    } catch {
+        error.value = true;
+        message.value = t('Invalid or unsupported V3 draft. No changes were made.');
+    }
+}
+function changeEffect(name, value) {
+    try {
+        draft.value = setStudioEffect(draft.value, name, value);
         error.value = false;
         message.value = '';
     } catch {
@@ -97,6 +107,18 @@ function importDraft() {
                     <select v-else :value="draft.tokens[mode][item.name] ?? ''" @change="change(item.name, $event.target.value)">
                         <option value="">{{ t('Inherit default') }}</option>
                         <option v-if="draft.tokens[mode][item.name] && !item.values.includes(draft.tokens[mode][item.name])" :value="draft.tokens[mode][item.name]">{{ draft.tokens[mode][item.name] }}</option>
+                        <option v-for="value in item.values" :key="value" :value="value">{{ value }}</option>
+                    </select>
+                </label>
+            </div>
+        </details>
+        <details>
+            <summary>{{ t('Theme effects') }}</summary>
+            <p class="cx-hint">{{ t('Effects apply to both colour modes in the member and public theme. Admin and global accessibility preferences take priority.') }}</p>
+            <div class="studio-controls">
+                <label v-for="item in studioEffects" :key="item.name" class="cx-field">{{ item.name }}
+                    <select :value="draft.effects?.[item.name] ?? ''" @change="changeEffect(item.name, $event.target.value)">
+                        <option value="">{{ t('Inherit default') }}</option>
                         <option v-for="value in item.values" :key="value" :value="value">{{ value }}</option>
                     </select>
                 </label>
