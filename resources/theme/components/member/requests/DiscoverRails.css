@@ -7,7 +7,7 @@
 .discover-grid :deep(.mx-poster img) { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 600px) { .discover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .discover-buttons { padding: .25rem; border-radius: var(--mx-radius); background: var(--mx-surface); border: 1px solid var(--mx-line); }
-.discover-buttons [aria-pressed="true"] { font-weight: 700; }
+.discover-buttons [aria-pressed="true"] { font-weight: 700; box-shadow: inset 0 0 0 2px currentColor; text-decoration: underline; text-underline-offset: .15em; }
 @media (max-width: 540px) {
     .discover-buttons { width: 100%; }
     .discover-buttons .mx-btn { flex: 1 1 auto; padding-inline: .5rem; }

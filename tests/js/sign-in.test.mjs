@@ -21,9 +21,10 @@ function setup() {
     return { form, attempt, notices, callbacks: () => callbacks, expire: () => timer?.(), resets: () => resets, cancels: () => cancels };
 }
 
-test('a failed connection shows an error when the request finishes without a response', () => {
+test('an explicit network failure shows an error', () => {
     const s = setup();
     s.attempt.start('/login');
+    s.callbacks().onNetworkError(new Error('offline'));
     s.callbacks().onFinish();
     assert.deepEqual(s.notices, ['', 'connection']);
     assert.equal(s.resets(), 1);
@@ -58,4 +59,21 @@ test('leaving the page cancels the request without showing an error', () => {
     s.expire();
     assert.deepEqual(s.notices, ['']);
     assert.equal(s.cancels(), 1);
+});
+
+test('a visit finishing during a successful redirect does not flash a connection error', () => {
+    const s = setup();
+    s.attempt.start('/login');
+    s.callbacks().onFinish();
+    s.callbacks().onSuccess();
+    assert.deepEqual(s.notices, ['']);
+    assert.equal(s.resets(), 1);
+});
+
+test('an HTTP exception still reports failure', () => {
+    const s = setup();
+    s.attempt.start('/login');
+    assert.equal(s.callbacks().onHttpException({ status: 503 }), false);
+    s.callbacks().onFinish();
+    assert.deepEqual(s.notices, ['', 'connection']);
 });

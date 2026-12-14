@@ -4,6 +4,8 @@
 
 Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.
 
+- Sign-in reports explicit connection failures rather than inferring failure from a completed redirect. Shared portal controls theme browser autofill; the empty member home uses a compact welcome and themed shortcuts, without duplicate Discover navigation or decorative horizon. Discover uses its navigation title and retains access checks.
+
 - Member home opens with library search, a featured title and playback rails. A desktop sidebar keeps navigation available while membership and servers follow media on phones.
 - Clubarr Standard pairs server access with membership and playback with activity. Shared member and public controls, posters, focus feedback and loading states now follow the updated V3 defaults and motion preferences.
 - Member home now prioritizes active announcements by severity, with scheduling and optional per-member dismissal. The dashboard, navigation and server cards use shared theme geometry and clearer focus states.
