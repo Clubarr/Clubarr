@@ -1,6 +1,8 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { connectionTestState } from '../support/integrationEditor.js';
+import { t } from '../support/i18n.js';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import InboundWebhookSettings from '../components/admin/InboundWebhookSettings.vue';
@@ -16,6 +18,8 @@ const testingPlugin = ref(false);
 const pluginError = ref('');
 const editorOpen = ref(!!props.selected);
 const editorTestSucceeded = ref(false);
+const modalTestNotice = ref(false);
+const editorTest = connectionTestState();
 const adding = ref(false);
 const pendingRemove = ref(null);
 const actionBusy = ref(false);
@@ -36,7 +40,11 @@ function loadConnection() {
     form.clearErrors();
 }
 watch(selection, loadConnection, { immediate: true });
-watch([selection, () => form.url, () => form.api_key, editorOpen], () => { editorTestSucceeded.value = false; });
+watch([selection, () => form.url, () => form.api_key, editorOpen], () => {
+    editorTest.invalidate();
+    editorTestSucceeded.value = false;
+    form.clearErrors();
+}, { flush: 'sync' });
 
 function refresh(automatic = false) {
     if (busy.value || (automatic && (document.hidden || tab.value !== 'connections' || editorOpen.value || pendingRemove.value))) return;
@@ -54,7 +62,7 @@ onMounted(() => {
     syncEditorDialog();
     poll = setInterval(() => refresh(true), 30000);
 });
-onBeforeUnmount(() => clearInterval(poll));
+onBeforeUnmount(() => { editorTest.invalidate(); clearInterval(poll); });
 function closeEditor() {
     if (form.processing) return;
     form.api_key = '';
@@ -80,6 +88,7 @@ function addConnection() {
 }
 function probe(target) {
     if (busy.value) return;
+    modalTestNotice.value = false;
     actionError.value = '';
     router.post(props.checkUrl, { target }, {
         preserveScroll: true,
@@ -99,6 +108,7 @@ function removeConnection() {
     const saved = props.connections.find(entry => entry.id === row.select_provider);
     const url = row.remove_url ?? saved?.saveUrl;
     if (!url) return;
+    modalTestNotice.value = false;
     const data = row.remove_url ? { type: row.remove_type, enabled: false, return_to_integrations: true } : { url: '', api_key: '', test: false };
     router.post(url, data, {
         preserveScroll: true,
@@ -111,6 +121,7 @@ function removeConnection() {
 
 function testPlugin(url) {
     if (busy.value) return;
+    modalTestNotice.value = false;
     pluginError.value = '';
     router.post(url, {}, {
         preserveScroll: true,
@@ -122,10 +133,19 @@ function testPlugin(url) {
 function save(test) {
     if (busy.value || !connection.value || !form.url) return;
     editorTestSucceeded.value = false;
+    modalTestNotice.value = test;
+    const attempt = editorTest.begin();
+    form.clearErrors();
     form.test = test;
     form.post(connection.value.saveUrl, {
         preserveScroll: true,
-        onSuccess: () => { if (test) { editorTestSucceeded.value = true; } else { loadConnection(); editorOpen.value = false; } },
+        onSuccess: () => {
+            if (!editorOpen.value || !editorTest.current(attempt)) return;
+            if (test) { editorTestSucceeded.value = true; } else { loadConnection(); editorOpen.value = false; }
+        },
+        onError: () => {
+            if (!editorOpen.value || !editorTest.current(attempt)) form.clearErrors();
+        },
     });
 }
 </script>
@@ -138,7 +158,7 @@ function save(test) {
             <button type="button" class="cx-btn" :disabled="busy" @click="probe('all')">Test all services</button>
             <button type="button" class="cx-btn" :disabled="busy" @click="refresh()">{{ refreshing ? 'Refreshing…' : 'Refresh status' }}</button>
         </PageHeader>
-        <Notice v-if="!editorOpen" />
+        <Notice v-if="!editorOpen && !modalTestNotice" />
         <div v-if="webhookSettings" class="cx-actions cx-integration-tabs" role="group" aria-label="Integration sections">
             <button type="button" class="cx-btn" :aria-pressed="tab === 'connections'" @click="tab = 'connections'">Connections</button>
             <button type="button" class="cx-btn" :aria-pressed="tab === 'webhooks'" @click="tab = 'webhooks'">Inbound webhooks</button>
@@ -153,8 +173,6 @@ function save(test) {
                 <button type="button" class="cx-btn" :disabled="form.processing" @click="closeEditor">Close</button>
             </div>
             <div class="cx-dialog-body">
-            <Notice v-if="editorTestSucceeded" />
-            <p v-if="form.processing && form.test" class="cx-notice" role="status">Testing connection…</p>
             <p class="cx-hint">Connect a service or manage its settings.</p>
             <div v-if="adding" class="cx-actions">
                 <Link v-if="addMediaUrl" class="cx-btn" :href="addMediaUrl">Add media server</Link>
@@ -177,10 +195,12 @@ function save(test) {
                     :placeholder="connection.configured ? 'Leave empty to keep the current key' : undefined"></label>
                 <label v-if="selection === 'tracearr'" class="cx-hint"><span><input v-model="form.events_enabled" type="checkbox" :disabled="form.processing" class="integration-event-checkbox"> Enable event-assisted monitoring (SSE)</span><small>Reads Tracearr events on the server and refreshes authoritative live data. Polling remains enabled.</small></label>
                 <p v-if="connection.configured" class="muted">Use Remove on the connection card to disconnect this service.</p>
+                <p v-if="editorTestSucceeded" class="cx-notice is-ok" role="status">{{ t('Connection works.') }}</p>
+                <p v-if="form.processing && form.test" class="cx-notice" role="status">{{ t('Testing connection…') }}</p>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <div class="cx-actions cx-editor-actions">
                     <button class="cx-btn" type="button" :disabled="form.processing" @click="closeEditor">Cancel</button>
-                    <button class="cx-btn" type="button" :disabled="!form.url || busy" @click="save(true)">{{ form.processing && form.test ? 'Testing…' : 'Test connection' }}</button>
+                    <button class="cx-btn" type="button" :disabled="!form.url || busy" @click="save(true)">{{ form.processing && form.test ? t('Testing…') : t('Test connection') }}</button>
                     <button class="cx-btn is-primary" type="submit" :disabled="!form.url || busy">{{ form.processing ? 'Working…' : 'Save integration' }}</button>
                 </div>
             </form>

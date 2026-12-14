@@ -52,9 +52,10 @@ test('request analytics renders one section navigation and plugin sections have 
 
 test('integration editor success feedback is inside the native dialog', () => {
     const source = read('resources/js/pages/IntegrationSettings.vue');
-    assert.match(source, /<Notice v-if="!editorOpen"\s*\/>/);
+    assert.match(source, /<Notice v-if="!editorOpen && !modalTestNotice"\s*\/>/);
     const dialog = source.split('<dialog ref="editorDialog"')[1].split('</dialog>')[0];
-    assert.match(dialog, /<Notice v-if="editorTestSucceeded"\s*\/>/);
+    assert.match(dialog, /<p v-if="editorTestSucceeded"[^>]*role="status"/);
+    assert.match(source, /!editorTest\.current\(attempt\)/);
     assert.match(source, /editorTestSucceeded\.value = true/);
 });
 
