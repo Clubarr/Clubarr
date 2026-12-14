@@ -10,6 +10,7 @@ import PortalPagination from '../components/PortalPagination.vue';
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, records: Object,
     sections: Array, saveUrl: String, colors: Array, filters: Object, servers: Array, bundles: Array, presetUrl: String });
 const page = usePage();
+const allowedSections = computed(() => props.sections.filter(section => !page.props.adminNavigation || page.props.adminNavigation.links?.[section.page]));
 const isGroup = computed(() => props.current === 'member-groups');
 const isStep = computed(() => props.current === 'wizard');
 const title = computed(() => props.sections.find(section => section.page === props.current).label);
@@ -79,7 +80,7 @@ function choosePreset() {
             </div>
         </PageHeader>
         <nav class="row-actions" aria-label="Onboarding administration">
-            <Link v-for="section in sections" :key="section.page" :href="section.url" class="button" :class="current === section.page ? 'primary' : 'secondary'" :aria-current="current === section.page ? 'page' : undefined">{{ section.label }}</Link>
+            <Link v-for="section in allowedSections" :key="section.page" :href="section.url" class="button" :class="current === section.page ? 'primary' : 'secondary'" :aria-current="current === section.page ? 'page' : undefined">{{ section.label }}</Link>
         </nav>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
