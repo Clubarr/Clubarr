@@ -48,6 +48,9 @@ watch(() => props.query, query => { search.value = query; });
                 <MxSection v-if="browse?.resume?.length" :title="t('Continue watching')">
                     <TitleRail :label="t('Continue watching')" :items="browse.resume" />
                 </MxSection>
+                <MxSection v-if="browse?.recent?.length" :title="t('Recently watched')">
+                    <TitleRail :label="t('Recently watched')" :items="browse.recent" />
+                </MxSection>
                 <MxSection v-if="browse?.fresh?.length" :title="t('New on your servers')">
                     <TitleRail :label="t('New on your servers')" :items="recommendationItems(browse.fresh, urls.find)" />
                 </MxSection>

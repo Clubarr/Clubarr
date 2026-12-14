@@ -98,14 +98,18 @@ class MemberDashboard
         return $this->quietly(fn () => $this->history->stats($member));
     }
 
-    /** @return array{fresh: array, resume: array} */
+    /** @return array{fresh: list<array{key: string, title: string, year: ?int, server: string, poster: string}>, resume: list<array{key: string, title: string, year: ?int, server: string, percent: int, watch: string, poster: string}>, recent: list<array{key: string, title: string, year: ?int, server: string, watch: string, poster: string}>} */
     public function browse(User $member): array
     {
         if (! $member->hasActiveAccess()) {
-            return ['fresh' => [], 'resume' => []];
+            return ['fresh' => [], 'resume' => [], 'recent' => []];
         }
 
-        return ['fresh' => $this->fresh($member), 'resume' => $this->quietly(fn () => $this->history->resume($member, 12)) ?? []];
+        return [
+            'fresh' => $this->fresh($member),
+            'resume' => $this->quietly(fn () => $this->history->resume($member, 12)) ?? [],
+            'recent' => $this->quietly(fn () => $this->history->recentlyWatched($member)) ?? [],
+        ];
     }
 
     /** @return list<array{key: string, title: string, year: ?int, server: string, poster: string}> new on the member's servers */

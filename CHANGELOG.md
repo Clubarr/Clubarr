@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Desktop member layout refinements: balanced home shortcuts and ticket contrast, consistent page widths, compact server and reaction cards, full-width support without guides, theme-aware statistics period controls and no misleading zero-duration chart. Library and Discover reuse authorized recent/resume data and Library offers direct links for servers without member-scoped search (including Silo).
+- Desktop member layout refinements: balanced home shortcuts and ticket contrast, consistent page widths, compact server and reaction cards, full-width support without guides, theme-aware statistics period controls and no misleading zero-duration chart. Home, Library and Discover reuse authorized recent/resume data, including recently watched titles from local account-scoped playback history and Library offers direct links for servers without member-scoped search (including Silo).
 
 - Polish shared member controls and compact empty states, link personal recommendations to authorized library search, keep home playback actions restricted to active accounts and maintain desktop sidebar usability at short viewport heights.
 

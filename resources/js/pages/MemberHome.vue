@@ -21,7 +21,7 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String,
     accounts: Array, membership: Object, warnings: Array, onboardingPending: Boolean,
     announcements: Array, maintenance: Array, readyRequests: Number, requestQuota: Object,
-    recentRequests: Array, resume: Array, stats: Object, fresh: Array, upcoming: Array,
+    recentRequests: Array, resume: Array, recentWatched: Array, stats: Object, fresh: Array, upcoming: Array,
 });
 
 const firstName = computed(() => (props.viewer?.name ?? '').trim().split(/\s+/)[0] ?? '');
@@ -46,7 +46,7 @@ const featured = computed(() => {
 const artworkFailed = ref(false);
 watch(() => featured.value?.poster, () => { artworkFailed.value = false; });
 const hasMedia = computed(() => (hasActive.value && props.resume?.length) ||
-    (showDiscovery.value && (props.fresh?.length || props.upcoming?.length)));
+    (showDiscovery.value && (props.fresh?.length || props.upcoming?.length || props.recentWatched?.length)));
 
 const ticket = computed(() => {
     const state = m.value.state;
@@ -145,6 +145,13 @@ const quickActions = computed(() => [
                         <TitleRail v-if="resume?.length" :items="resume" :label="t('Continue watching')" />
                     </Deferred>
                 </MxSection>
+
+                <Deferred v-if="showDiscovery && hasActive" data="recentWatched">
+                    <template #fallback><span /></template>
+                    <MxSection v-if="recentWatched?.length" id="recently-watched" :title="t('Recently watched')">
+                        <TitleRail :label="t('Recently watched')" :items="recentWatched" />
+                    </MxSection>
+                </Deferred>
 
                 <Deferred v-if="showDiscovery" data="fresh">
                     <template #fallback><MxSkeleton :posters="6" :label="t('Loading new titles…')" /></template>
