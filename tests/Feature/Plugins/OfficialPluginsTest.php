@@ -85,6 +85,22 @@ class OfficialPluginsTest extends TestCase
         $this->assertSame([], VisualEffects::forSurface('public'));
     }
 
+    public function test_seasons_palette_is_optional_and_only_safe_colors_reach_the_renderer(): void
+    {
+        $plugin = $this->on('clubarr/seasons');
+        $manager = app(PluginManager::class);
+        $manager->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'palette' => 'custom', 'color_primary' => '#123456', 'color_secondary' => '#ABCDEF']);
+        $effect = VisualEffects::forSurface('public')[0];
+        $this->assertSame('custom', $effect['palette']);
+        $this->assertSame(['#123456', '#abcdef'], $effect['colors']);
+        $manager->configure($plugin, ['color_primary' => 'url(https://example.test)']);
+        $effect = VisualEffects::forSurface('public')[0];
+        $this->assertArrayNotHasKey('colors', $effect);
+        $this->assertArrayNotHasKey('palette', $effect);
+        $manager->configure($plugin, ['palette' => 'theme']);
+        $this->assertSame('theme', VisualEffects::forSurface('public')[0]['palette']);
+    }
+
     public function test_cinema_is_an_optional_member_theme_that_preserves_the_admin_theme(): void
     {
         $nordic = $this->on('clubarr/theme-nordic');
@@ -194,6 +210,10 @@ class OfficialPluginsTest extends TestCase
         $this->flushSession();
         $this->actingAs($this->admin)->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
         $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'new-year']);
+        $this->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
+        $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
+        $this->getJson('/visual-effects/public')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
         app(PluginManager::class)->configure($plugin, ['mode' => 'off']);
         $this->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects', []);
         $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects', []);

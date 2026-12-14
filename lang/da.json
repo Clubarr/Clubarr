@@ -3407,5 +3407,12 @@
     "Banner ends (optional)": "Banner slutter (valgfrit)",
     "The schedule applies to the member banner only. Email and Discord messages are sent immediately.": "Tidsplanen gælder kun medlemsbanneret. E-mail og Discord-beskeder sendes med det samme.",
     "Banner preview": "Forhåndsvisning af banner",
-    "Announcement preview": "Forhåndsvisning af meddelelse"
+    "Announcement preview": "Forhåndsvisning af meddelelse",
+    "Effect colors": "Effektfarver",
+    "Seasonal colors": "Sæsonfarver",
+    "Theme colors": "Temafarver",
+    "Custom colors": "Brugerdefinerede farver",
+    "Primary effect color": "Primær effektfarve",
+    "Secondary effect color": "Sekundær effektfarve",
+    "These colors only change the visual effects, not your active theme.": "Farverne ændrer kun de visuelle effekter, ikke dit aktive tema."
 }

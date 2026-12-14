@@ -18,7 +18,7 @@ final class SeasonsPlugin extends Plugin
             if (($config[$surface] ?? ($surface === 'admin' ? 'no' : 'yes')) !== 'yes') {
                 return null;
             }
-            $zone = (string) ($config['timezone'] ?? config('app.timezone', 'UTC'));
+            $zone = trim((string) ($config['timezone'] ?? '')) ?: (string) config('app.timezone', 'UTC');
             try {
                 $timezone = new DateTimeZone($zone);
             } catch (\Exception) {
@@ -35,6 +35,8 @@ final class SeasonsPlugin extends Plugin
                 'depth' => $config['depth'] ?? 100,
                 'decorations' => ($config['decorations'] ?? 'yes') === 'yes',
                 'wind' => ($config['wind'] ?? 'yes') === 'yes',
+                'palette' => $config['palette'] ?? 'seasonal',
+                'colors' => [$config['color_primary'] ?? '', $config['color_secondary'] ?? ''],
             ];
         });
     }

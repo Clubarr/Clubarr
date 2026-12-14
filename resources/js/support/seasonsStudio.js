@@ -1,6 +1,7 @@
 export const seasonDefaults = Object.freeze({
     mode: 'auto', preset: 'christmas', intensity: 'extreme', timezone: '', density: 85, speed: 65,
     public: 'yes', member: 'yes', admin: 'no', schedule: '', glow: 90, depth: 100, decorations: 'yes', wind: 'yes',
+    palette: 'seasonal', color_primary: '', color_secondary: '',
 });
 
 export function isSeasonsStudio(plugin) {
