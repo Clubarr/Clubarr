@@ -1,7 +1,7 @@
 {
   "id": "clubarr/seasons",
   "name": "Seasons",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "extension",
   "description": "Cinematic seasonal effects, scheduled automatically or selected manually. Uses the shared Clubarr visual renderer without changing the active theme.",
   "author": "Clubarr",
@@ -130,6 +130,26 @@
         "yes": "Yes",
         "no": "No"
       }
+    },
+    {
+      "name": "palette",
+      "label": "Effect colors",
+      "type": "select",
+      "options": {
+        "seasonal": "Seasonal colors",
+        "theme": "Theme colors",
+        "custom": "Custom colors"
+      }
+    },
+    {
+      "name": "color_primary",
+      "label": "Primary effect color",
+      "type": "text"
+    },
+    {
+      "name": "color_secondary",
+      "label": "Secondary effect color",
+      "type": "text"
     }
   ]
 }

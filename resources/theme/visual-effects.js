@@ -24,6 +24,38 @@ const clamp = (value, fallback, min = 0) => {
     const n = value === '' || value == null ? fallback : Number(value);
     return Math.max(min, Math.min(100, Number.isFinite(n) ? n : fallback));
 };
+function customColors(config) {
+    const colors = Array.isArray(config.colors) ? config.colors : [config.color_primary, config.color_secondary];
+    return colors.length === 2 && colors.every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))
+        ? colors.map(color => color.toLowerCase()) : null;
+}
+
+function paletteOptions(config) {
+    if (config.preset === 'invitation') return {};
+    if (config.palette === 'theme') return { palette: 'theme' };
+    const colors = config.palette === 'custom' ? customColors(config) : null;
+    return colors ? { palette: 'custom', colors } : {};
+}
+
+export function resolveEffectPalette(config, readTheme = () => '') {
+    const preset = visualPreset(config.preset) ?? visualPreset('christmas');
+    if (config.preset === 'invitation' || config.palette === 'theme') {
+        const accent = readTheme('accent') || preset.colors[0];
+        const text = readTheme('accent-text') || accent;
+        const muted = readTheme('muted') || text;
+        return { colors: [accent, text, muted], ambient: config.preset === 'invitation' ? [] : [accent, text] };
+    }
+    const colors = config.palette === 'custom' ? customColors(config) : null;
+    return colors ? { colors, ambient: colors } : { colors: preset.colors, ambient: preset.ambient };
+}
+
+function themeReader(host) {
+    const shell = host.closest?.('.cx, .mx') ?? (host === document.body ? document.querySelector('.cx, .mx') : null) ?? host;
+    const prefix = shell.classList?.contains('cx') ? 'cx' : 'mx';
+    const style = getComputedStyle(shell);
+    return key => style.getPropertyValue('--' + prefix + '-' + key).trim() || style.color;
+}
+
 export function previewOptions(config = {}) {
     return {
         preset: visualPreset(config.preset) ? config.preset : 'christmas',
@@ -32,6 +64,7 @@ export function previewOptions(config = {}) {
         glow: clamp(config.glow, 90), depth: clamp(config.depth, 100),
         decorations: ![false, 'no'].includes(config.decorations),
         wind: ![false, 'no'].includes(config.wind),
+        ...paletteOptions(config),
     };
 }
 
@@ -53,12 +86,8 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
     if (!configs.length || typeof window === 'undefined') return () => {};
     const motion = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
     if (celebration && motion.matches) return () => {};
-    const colors = new Map(configs.map(({ preset }) => {
-        const palette = visualPreset(preset).colors;
-        if (preset !== 'invitation') return [preset, palette];
-        const style = getComputedStyle(host);
-        return [preset, palette.map(token => style.getPropertyValue(token).trim() || style.color)];
-    }));
+    const readTheme = themeReader(host);
+    const palettes = new Map(configs.map(config => [config, resolveEffectPalette(config, readTheme)]));
     const canvas = document.createElement('canvas');
     canvas.className = 'clubarr-visual-effects';
     canvas.setAttribute('aria-hidden', 'true');
@@ -93,20 +122,20 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         return { config, kind: burst ? 'firework' : preset.kind === 'burst' ? 'confetti' : preset.kind,
             x, y, z, size: rand(2, 9) * z + 1, angle: rand(0, Math.PI * 2), spin: rand(-2, 2),
             vx: burst ? Math.cos(a) * v : rand(-12, 12) * scale, vy: burst ? Math.sin(a) * v : rand(18, 68) * z * scale,
-            color: choose(colors.get(config.preset)), life: burst ? rand(.8, 2.2) : Infinity, max: burst ? 2.2 : Infinity };
+            color: choose(palettes.get(config).colors), life: burst ? rand(.8, 2.2) : Infinity, max: burst ? 2.2 : Infinity };
     };
     function burst(config, x, y, count) {
         for (let i = 0; i < count; i++) particles.push(make(config, true, x, y));
     }
     function ambient(config) {
-        const preset = visualPreset(config.preset), strong = config.intensity === 'extreme';
+        const palette = palettes.get(config), strong = config.intensity === 'extreme';
         const opacity = (strong ? .085 : .035) * config.glow / 100;
-        for (let i = 0; i < preset.ambient.length; i++) {
+        for (let i = 0; i < palette.ambient.length; i++) {
             const x = w * (.15 + i * .35) + Math.sin(elapsed * .45 + i) * w * .08;
             const y = h * (.10 + .14 * (i % 2));
             const r = Math.max(w, h) * .55;
             const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-            g.addColorStop(0, preset.ambient[i]); g.addColorStop(1, 'transparent');
+            g.addColorStop(0, palette.ambient[i]); g.addColorStop(1, 'transparent');
             ctx.globalAlpha = opacity; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
         }
         ctx.globalAlpha = 1;
@@ -116,7 +145,8 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
             const count = Math.max(8, Math.floor(w / 32));
             for (let i = 0; i < count; i++) {
                 const f = i / (count - 1), x = f * w, y = contentTop + 7 + 70 * f * (1 - f);
-                const color = ['#ffcc64', '#ff526e', '#70efbb', '#7edcff'][i % 4];
+                const lights = config.palette ? palette.colors : ['#ffcc64', '#ff526e', '#70efbb', '#7edcff'];
+                const color = lights[i % lights.length];
                 ctx.globalAlpha = .65 + Math.sin(elapsed * 1.2 + i * 1.7) * .18;
                 ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.fillStyle = color;
                 ctx.beginPath(); ctx.ellipse(x, y + 5, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
@@ -258,7 +288,9 @@ export function setPortalEffects(effects, account) {
     const enabled = effectsAllowed(account);
     document.documentElement.toggleAttribute('data-effects-off', !enabled);
     const data = enabled && !document.querySelector('.mx[data-theme-motion="off"]') ? currentEffects : [];
-    const key = JSON.stringify(data);
+    const themeColors = data.some(config => config.palette === 'theme')
+        ? ['accent', 'accent-text', 'muted'].map(themeReader(document.body)) : null;
+    const key = JSON.stringify([data, themeColors]);
     if (key !== previous) {
         previous = key; portalStop();
         portalStop = mountVisualEffects(document.body, data);
@@ -290,9 +322,13 @@ export function createEffectsRefresh({ request, apply }) {
 }
 
 const effectsRevision = 'clubarr-seasonal-revision';
+export function nextEffectsRevision(previous, now = Date.now()) {
+    const last = Number(previous);
+    return String(Math.max(now, Number.isSafeInteger(last) && last >= 0 && last < Number.MAX_SAFE_INTEGER ? last + 1 : 0));
+}
 export function announceEffectsChange() {
     window.dispatchEvent(new Event('clubarr:seasonal-settings-changed'));
-    try { localStorage.setItem(effectsRevision, String(Date.now())); } catch { /* private browsing */ }
+    try { localStorage.setItem(effectsRevision, nextEffectsRevision(localStorage.getItem(effectsRevision))); } catch { /* private browsing */ }
 }
 export function startPortalEffectsSync(url) {
     if (!url || typeof window === 'undefined') return () => {};
@@ -308,11 +344,13 @@ export function startPortalEffectsSync(url) {
     const invalidate = () => { refresh.cancel(); check(); };
     const storage = event => { if (event.key === effectsRevision) invalidate(); };
     const visibility = () => { if (document.hidden) refresh.cancel(); else check(); };
+    const restored = event => { if (event.persisted) invalidate(); };
     const timer = setInterval(check, 30000);
     window.addEventListener('storage', storage);
     window.addEventListener('clubarr:seasonal-settings-changed', invalidate);
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('focus', check);
+    window.addEventListener('pageshow', restored);
     return () => {
         clearInterval(timer);
         refresh.cancel();
@@ -320,5 +358,6 @@ export function startPortalEffectsSync(url) {
         window.removeEventListener('clubarr:seasonal-settings-changed', invalidate);
         document.removeEventListener('visibilitychange', visibility);
         window.removeEventListener('focus', check);
+        window.removeEventListener('pageshow', restored);
     };
 }

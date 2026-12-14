@@ -3411,5 +3411,12 @@
     "Connection works.": "Forbindelsen virker.",
     "Testing connection…": "Tester forbindelsen…",
     "Testing…": "Tester…",
-    "Test connection": "Test forbindelse"
+    "Test connection": "Test forbindelse",
+    "Effect colors": "Effektfarver",
+    "Seasonal colors": "Sæsonfarver",
+    "Theme colors": "Temafarver",
+    "Custom colors": "Brugerdefinerede farver",
+    "Primary effect color": "Primær effektfarve",
+    "Secondary effect color": "Sekundær effektfarve",
+    "These colors only change the visual effects, not your active theme.": "Farverne ændrer kun de visuelle effekter, ikke dit aktive tema."
 }

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { t } from '../../support/i18n.js';
+import { visualPreset } from '../../../theme/visual-effects.js';
 import { selectSeason } from '../../support/seasonsStudio.js';
 import VisualEffectsPreview from './VisualEffectsPreview.vue';
 
@@ -29,6 +30,15 @@ const toggles = [{ key: 'public', label: 'Public pages' }, { key: 'member', labe
 const details = [{ key: 'decorations', label: 'Animated decorations' }, { key: 'wind', label: 'Dynamic wind' }];
 const fieldExists = key => props.fields.some(f => f.name === key);
 const chosen = computed(() => seasons.find(s => s.key === props.values.preset) ?? seasons[0]);
+const paletteChoices = [{ key: 'seasonal', label: 'Seasonal colors' }, { key: 'theme', label: 'Theme colors' }, { key: 'custom', label: 'Custom colors' }];
+const defaultColors = computed(() => visualPreset(chosen.value.key).colors);
+function choosePalette(value) {
+    if (value === 'custom') {
+        if (!props.values.color_primary) set('color_primary', defaultColors.value[0]);
+        if (!props.values.color_secondary) set('color_secondary', defaultColors.value[1]);
+    }
+    set('palette', value);
+}
 </script>
 
 <template>
@@ -79,6 +89,18 @@ const chosen = computed(() => seasons.find(s => s.key === props.values.preset) ?
                     <span>{{ t(item.label) }}</span><input type="checkbox" :checked="values[item.key] === 'yes'" @change="set(item.key, $event.target.checked ? 'yes' : 'no')">
                 </label>
                 <div class="seasons-rule"></div>
+                <template v-if="fieldExists('palette')">
+                    <label class="cx-field">{{ t('Effect colors') }}
+                        <select :value="values.palette" @change="choosePalette($event.target.value)">
+                            <option v-for="choice in paletteChoices" :key="choice.key" :value="choice.key">{{ t(choice.label) }}</option>
+                        </select>
+                    </label>
+                    <template v-if="values.palette === 'custom'">
+                        <label class="cx-field">{{ t('Primary effect color') }}<input type="color" :value="values.color_primary || defaultColors[0]" @input="set('color_primary', $event.target.value)"></label>
+                        <label class="cx-field">{{ t('Secondary effect color') }}<input type="color" :value="values.color_secondary || defaultColors[1]" @input="set('color_secondary', $event.target.value)"></label>
+                    </template>
+                    <p class="cx-hint">{{ t('These colors only change the visual effects, not your active theme.') }}</p>
+                </template>
                 <label v-for="item in details.filter(s => fieldExists(s.key))" :key="item.key" class="seasons-switch">
                     <span>{{ t(item.label) }}</span><input type="checkbox" :checked="values[item.key] === 'yes'" @change="set(item.key, $event.target.checked ? 'yes' : 'no')">
                 </label>

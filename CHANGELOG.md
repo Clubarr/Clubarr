@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Seasons 1.1.0 adds optional seasonal/theme/custom effect colors, validates the data-only palette, and refreshes saved effects when a browser restores a cached page or receives a new settings revision. Existing presets and personal opt-out are preserved (#359, #363). Existing Seasons installations can update through the official plugin manager.
+
 - Keep connection test feedback inside the editor, clear stale results when inputs change, and prefer an existing Arr integration when creating new request routing without changing legacy connections (#355, #356).
 
 - Desktop member layout refinements: balanced home shortcuts and ticket contrast, consistent page widths, compact server and reaction cards, full-width support without guides, theme-aware statistics period controls and no misleading zero-duration chart. Home, Library and Discover reuse authorized recent/resume data, including recently watched titles from local account-scoped playback history and Library offers direct links for servers without member-scoped search (including Silo).
