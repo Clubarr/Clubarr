@@ -27,7 +27,7 @@
 .home-action:hover, .home-action:focus-visible { border-color: var(--mx-control); background: var(--mx-raised); }
 .home-action span { min-width: 0; overflow-wrap: anywhere; }
 .home-action svg { flex: none; color: var(--mx-accent-text); width: var(--v3-notice-icon, 20px); height: var(--v3-notice-icon, 20px); }
-.home-notices { display: grid; gap: .75rem; }
+.home-announcements, .home-notices { display: grid; gap: .75rem; }
 .home-main, .home-side { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); align-content: start; min-width: 0; }
 .home-side { gap: 1rem; }
 .home-card { display: grid; gap: .9rem; }
@@ -38,7 +38,6 @@
 .home-maintenance-description { white-space: normal; }
 .home-top :deep(.mx-ticket-main) { overflow-wrap: anywhere; }
 .home-top :deep(.mx-ticket-actions .mx-btn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); min-height: max(2.75rem, var(--mx-button-height)); }
-.home-pre { white-space: pre-line; }
 @media (max-width: 860px) { .home-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 540px) {
     .home-top :deep(.mx-ticket) { grid-template-columns: minmax(0, 1fr); mask: none; -webkit-mask: none; }

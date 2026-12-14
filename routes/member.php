@@ -5,6 +5,7 @@ use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\MediaImageController;
 use App\Http\Controllers\MediaRequestsController;
 use App\Http\Controllers\MemberAccessController;
+use App\Http\Controllers\MemberAnnouncementController;
 use App\Http\Controllers\MemberClubController;
 use App\Http\Controllers\MemberDevicesController;
 use App\Http\Controllers\MemberHelpController;
@@ -65,6 +66,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             Route::post('/disable', [MemberTwoFactorController::class, 'disable'])->name('disable');
             Route::post('/recover', [MemberTwoFactorController::class, 'recover'])->name('recover');
         });
+        Route::post('/announcements/{announcement}/dismiss', MemberAnnouncementController::class)->middleware('throttle:30,1,member-announcement-dismiss')->name('studio.announcements.dismiss');
         Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
         Route::post('/my-access/{account}/check', [MemberAccessController::class, 'check'])->middleware('throttle:4,1,studio-access-check')->name('studio.access.check');
         Route::post('/my-access/{account}/password', [MemberAccessController::class, 'password'])->middleware('throttle:5,60,studio-access-password')->name('studio.access.password');

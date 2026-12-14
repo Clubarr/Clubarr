@@ -75,7 +75,7 @@ final class MemberAccessController
                         ? ['url' => route('filament.app.studio.access.password', $account), 'external' => $silo] : null,
                 ];
             }),
-            'announcements' => Announcement::bannersFor($member)->map->only(['id', 'title', 'body']),
+            'announcements' => Announcement::bannersFor($member)->map(fn (Announcement $entry) => $entry->bannerData()),
             'linkable' => $this->linkable($member)->map->only(['id', 'name']),
             'linkUrl' => route('filament.app.studio.access.link'),
             'extensionUrl' => MemberRequests::canAskForTime($member) ? route('filament.app.studio.access.extension') : null,
