@@ -79,7 +79,7 @@ class PagesTest extends TestCase
         app(SiteSettings::class)->set(['status_page' => '1', 'site_name' => 'Waffles']);
         ServerCheck::create(['media_server_id' => $server->id, 'up' => true, 'checked_at' => now()->subHour()]);
         ServerCheck::create(['media_server_id' => $server->id, 'up' => false, 'checked_at' => now()->subMinutes(30)]);
-        $this->get('/status')->assertOk()->assertSee('Home')->assertSee('50 %')->assertDontSee('admin@example.com');
+        $this->get('/status')->assertOk()->assertSee('site-public')->assertSee('member-tokens.css')->assertSee('Home')->assertSee('50 %')->assertDontSee('admin@example.com');
 
         $this->getJson('/manifest.webmanifest')->assertOk()->assertJsonPath('name', 'Waffles')->assertJsonPath('display', 'standalone');
 

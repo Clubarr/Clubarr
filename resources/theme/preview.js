@@ -3,8 +3,8 @@ import componentPresets from './presets.json' with { type: 'json' };
 import componentTokens from './component-tokens.json' with { type: 'json' };
 
 const defaults = {
-    light: { background: '#f2f1f6', surface: '#ffffff', raised: '#f7f6fa', text: '#1c1923', muted: '#59536a', line: '#dcd9e4', accent: '#7c3aed', 'accent-text': '#6d28d9', radius: '14px', font: 'system' },
-    dark: { background: '#16131b', surface: '#1f1b25', raised: '#27222f', text: '#f2eee8', muted: '#b3abbd', line: '#332d3c', accent: '#7c3aed', 'accent-text': '#c4b5fd', radius: '14px', font: 'system' },
+    light: { background: '#f4f6f8', surface: '#ffffff', raised: '#f7f9fb', text: '#19212b', muted: '#505d70', line: '#dce1e7', accent: '#7c3aed', 'accent-text': '#6d28d9', radius: '14px', font: 'system' },
+    dark: { background: '#14181d', surface: '#1e232b', raised: '#272e37', text: '#f1f3f6', muted: '#b8c2ce', line: '#353d48', accent: '#7c3aed', 'accent-text': '#c4b5fd', radius: '14px', font: 'system' },
 };
 const fonts = { system: 'system-ui, sans-serif', serif: 'Georgia, serif', rounded: 'ui-rounded, system-ui, sans-serif', mono: 'ui-monospace, monospace' };
 const keys = { background: 'bg', surface: 'surface', raised: 'raised', text: 'text', muted: 'muted', line: 'line', accent: 'accent', 'accent-text': 'accent-text', radius: 'radius', font: 'font' };
@@ -70,7 +70,8 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
     const adminV3 = scope === 'admin' && theme?.engine === 3;
     for (const [key, fallback] of Object.entries(componentDefaults)) {
         const value = theme?.tokens?.[selected]?.[key];
-        style['--tp-' + key] = (scope !== 'admin' || (adminV3 && key.startsWith('button-'))) && componentValue(key, value) ? value : fallback;
+        const base = scope !== 'admin' && ['button-radius', 'navigation-radius'].includes(key) ? '10px' : fallback;
+        style['--tp-' + key] = (scope !== 'admin' || (adminV3 && key.startsWith('button-'))) && componentValue(key, value) ? value : base;
     }
     if (theme?.engine === 3) {
         const modeTokens = theme.tokens?.[selected] ?? {};
@@ -99,7 +100,7 @@ export function previewStyle(theme, mode, options, scope, brandAccent = null, an
     style['--tp-primary-bg'] = buttonStyle === 'outlined' ? 'transparent' : tokens.accent;
     style['--tp-primary-text'] = buttonStyle === 'outlined' ? tokens['accent-text'] : onFill;
     style['--tp-primary-border'] = buttonStyle === 'outlined' ? tokens['accent-text'] : 'transparent';
-    style['--tp-secondary-bg'] = buttonStyle === 'filled' ? tokens.accent : buttonStyle === 'outlined' ? 'transparent' : tokens.surface;
+    style['--tp-secondary-bg'] = buttonStyle === 'filled' ? tokens.accent : buttonStyle === 'outlined' ? 'transparent' : scope === 'admin' ? tokens.surface : tokens.raised;
     style['--tp-secondary-text'] = buttonStyle === 'filled' ? onFill : buttonStyle === 'outlined' ? tokens['accent-text'] : tokens.text;
     style['--tp-secondary-border'] = buttonStyle === 'filled' ? 'transparent' : buttonStyle === 'outlined' ? tokens['accent-text'] : tokens.line;
     const effects = scope !== 'admin' && [2, 3].includes(theme?.engine) ? theme.effects ?? {} : {};

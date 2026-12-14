@@ -5,3 +5,5 @@
 .ni-note p { white-space:pre-wrap; }
 .ni .mx-btn { min-height:44px; justify-self:start; }
 .ni-unread { font-size:.8rem; font-weight:600; }
+.ni-unread { color: var(--mx-accent-text); font-weight: 700; }
+.ni-note:has(.ni-unread) { background: var(--mx-panel-light); border-inline-start: 3px solid var(--mx-accent); padding-inline: .85rem; padding-bottom: .75rem; }

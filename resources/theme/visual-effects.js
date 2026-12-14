@@ -255,7 +255,9 @@ export function setPortalEffects(effects, account) {
     const changed = JSON.stringify(next) !== JSON.stringify(currentEffects);
     currentEffects = next;
     accountPreference = account;
-    const data = effectsAllowed(account) ? currentEffects : [];
+    const enabled = effectsAllowed(account);
+    document.documentElement.toggleAttribute('data-effects-off', !enabled);
+    const data = enabled && !document.querySelector('.mx[data-theme-motion="off"]') ? currentEffects : [];
     const key = JSON.stringify(data);
     if (key !== previous) {
         previous = key; portalStop();

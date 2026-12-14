@@ -28,6 +28,7 @@ const form = useForm({ body: '' });
 const action = useForm({});
 const interaction = useForm({});
 const activityIcons = { post: MessageSquare, wish_new: Star, wish_added: Star, message: Megaphone, new_titles: Film, new_members: Users, maintenance: Wrench };
+const showAside = computed(() => props.adminLinks.length > 0 || (props.communityTab === 'activity' && !props.canWrite));
 const fresh = computed(() => props.posters.map(item => ({ key: item.key, title: item.title, poster: item.image, href: item.find, detail: [item.server, item.year].filter(Boolean).join(' · ') })));
 onMounted(() => focusFragment(/^club-library$/));
 
@@ -61,8 +62,8 @@ function interact(url, data) {
                 <h1>{{ t('Community') }}</h1>
                 <p>{{ t('Talk with other members and follow announcements, movie nights and wishes.') }}</p>
             </div>
-            <div class="mx-head-actions">
-                <button v-if="canWrite && communityTab === 'activity'" type="button" class="mx-btn mx-btn-primary" @click="write()"><PenLine data-icon-role="navigation" aria-hidden="true" />{{ t('Write a post') }}</button>
+            <div v-if="canWrite && communityTab === 'activity'" class="mx-head-actions">
+                <button type="button" class="mx-btn mx-btn-primary" @click="write()"><PenLine data-icon-role="navigation" aria-hidden="true" />{{ t('Write a post') }}</button>
             </div>
         </header>
 
@@ -74,12 +75,10 @@ function interact(url, data) {
             <TitleRail :items="fresh" :label="t('New on your servers')" />
         </MxSection>
 
-        <div v-if="communityTab !== 'events'" class="mx-split">
+        <div v-if="communityTab !== 'events'" :class="{ 'mx-split': showAside }">
             <MxSection :title="communityTab === 'news' ? t('News from the club') : t('Club activity')">
                 <MxEmpty v-if="!visibleEntries.length" :icon="MessageSquare" :title="communityTab === 'news' ? t('No news yet.') : canWrite ? t('Start the conversation with a post.') : t('No club activity yet.')"
-                    :body="communityTab === 'activity' ? t('Posts, announcements and movie nights show up here.') : undefined">
-                    <button v-if="canWrite && communityTab === 'activity'" type="button" class="mx-btn mx-btn-primary" @click="write()">{{ t('Write a post') }}</button>
-                </MxEmpty>
+                    :body="communityTab === 'activity' ? t('Posts, announcements and movie nights show up here.') : undefined" />
                 <div v-else class="club-feed">
                     <article v-for="entry in visibleEntries" :id="entry.anchor" :key="entry.key" class="mx-card club-entry">
                         <div class="club-head">
@@ -111,7 +110,6 @@ function interact(url, data) {
                             </li>
                         </ul>
                         <div v-if="entry.kind === 'post'" class="club-row">
-                            <button v-if="canWrite" type="button" class="mx-btn mx-btn-small" @click="write(entry)">{{ t('Comment') }}</button>
                             <button v-if="entry.deleteUrl" type="button" class="mx-btn mx-btn-small mx-btn-quiet" @click="confirm(entry, 'delete')">{{ t('Delete') }}</button>
                             <button v-if="entry.reportUrl" type="button" class="mx-btn mx-btn-small mx-btn-quiet" @click="confirm(entry, 'report')">{{ t('Report') }}</button>
                         </div>
@@ -119,12 +117,10 @@ function interact(url, data) {
                 </div>
             </MxSection>
 
-            <aside class="club-side" :aria-label="t('About the club')">
-                <section v-if="communityTab === 'activity'" class="mx-card mx-card-flat">
+            <aside v-if="showAside" class="club-side" :aria-label="t('About the club')">
+                <section v-if="communityTab === 'activity' && !canWrite" class="mx-card mx-card-flat">
                     <h2>{{ t('Say something') }}</h2>
-                    <p v-if="canWrite" class="mx-muted mx-small">{{ t('Share a thought or ask the others what to watch next.') }}</p>
-                    <p v-else class="mx-muted mx-small">{{ postsEnabled ? t('An active membership is required to post or comment.') : t('Posts and comments are disabled in Club settings.') }}</p>
-                    <button v-if="canWrite" type="button" class="mx-btn mx-btn-primary" @click="write()">{{ t('Write a post') }}</button>
+                    <p class="mx-muted mx-small">{{ postsEnabled ? t('An active membership is required to post or comment.') : t('Posts and comments are disabled in Club settings.') }}</p>
                 </section>
                 <section v-if="adminLinks.length" class="mx-card mx-card-flat">
                     <h2>{{ t('Manage the club') }}</h2>

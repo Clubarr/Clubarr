@@ -1,16 +1,16 @@
 /* Shared Marquee palette for the public and member shells. Plugin overrides load after these defaults. */
 :root {
-    --mx-bg: #f2f1f6;
+    --mx-bg: #f4f6f8;
     --mx-surface: #ffffff;
-    --mx-raised: #f7f6fa;
-    --mx-sunken: #e9e7ef;
-    --mx-line: #dcd9e4;
-    --mx-line-strong: #bdb8ca;
+    --mx-raised: #f7f9fb;
+    --mx-sunken: #e9edf2;
+    --mx-line: #dce1e7;
+    --mx-line-strong: #bac3cf;
     /* Borders that show where a control is (inputs, toggles, choices): 3:1 on the surface. */
-    --mx-control: #857f95;
-    --mx-text: #1c1923;
-    --mx-muted: #59536a;
-    --mx-faint: #6a647a;
+    --mx-control: #798393;
+    --mx-text: #19212b;
+    --mx-muted: #505d70;
+    --mx-faint: #606d7e;
     /* The club's accent as a fill; as text it is mixed towards the ink so it always reads. */
     --mx-accent: var(--accent, #6d4fd8);
     --mx-on-accent: var(--on-accent, #ffffff);
@@ -34,7 +34,7 @@
     --mx-button-primary-text: var(--mx-on-accent);
     --mx-button-primary-border: transparent;
     --mx-button-primary-hover-border: transparent;
-    --mx-button-secondary-bg: var(--mx-surface);
+    --mx-button-secondary-bg: var(--mx-raised);
     --mx-button-secondary-text: var(--mx-text);
     --mx-button-secondary-border: var(--mx-control);
     --mx-button-secondary-hover-border: var(--mx-text);
@@ -50,32 +50,32 @@
     --mx-ticket-accent-button-bg: transparent;
     --mx-ticket-accent-button-text: currentColor;
     --mx-ticket-accent-button-border: currentColor;
-    --mx-button-radius: 999px;
+    --mx-button-radius: 10px;
     --mx-button-height: 2.75rem;
     --mx-button-padding: 1.1rem;
     --mx-button-font-size: .9375rem;
     --mx-button-weight: 600;
     --mx-control-radius: var(--mx-radius-sm);
     --mx-card-padding: var(--v3-padding, clamp(1rem, 2.4vw, 1.4rem));
-    --mx-navigation-radius: var(--v3-radius, 999px);
+    --mx-navigation-radius: var(--v3-radius, 10px);
     --mx-button-icon-size: 18px;
     --mx-font: var(--member-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     --mx-display: var(--cb-font-display, var(--mx-font));
-    --mx-max: 78rem;
+    --mx-max: 86rem;
     --mx-bar: 4rem;
     --mx-tabbar: 4.25rem;
 }
 :root[data-mx-theme="dark"] {
-    --mx-bg: #16131b;
-    --mx-surface: #1f1b25;
-    --mx-raised: #27222f;
-    --mx-sunken: #120f16;
-    --mx-line: #332d3c;
-    --mx-line-strong: #4a4256;
-    --mx-control: #7d738c;
-    --mx-text: #f2eee8;
-    --mx-muted: #b3abbd;
-    --mx-faint: #9b93a6;
+    --mx-bg: #14181d;
+    --mx-surface: #1e232b;
+    --mx-raised: #272e37;
+    --mx-sunken: #101419;
+    --mx-line: #353d48;
+    --mx-line-strong: #505c6b;
+    --mx-control: #7e8b9b;
+    --mx-text: #f1f3f6;
+    --mx-muted: #b8c2ce;
+    --mx-faint: #9daaba;
     --mx-accent-text: color-mix(in oklab, var(--mx-accent) 50%, #fff);
     --mx-accent-soft: color-mix(in oklab, var(--mx-accent) 20%, var(--mx-surface));
     --mx-ok: #5fd193;

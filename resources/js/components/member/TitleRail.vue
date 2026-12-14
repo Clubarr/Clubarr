@@ -23,7 +23,7 @@ const attrs = item => (item.select ? { type: 'button' } : item.href ? { href: it
                     :aria-valuenow="item.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="t(':percent% watched', { percent: item.percent })">
                     <span :style="meter(item.percent)" />
                 </div>
-                <strong>{{ item.title }}</strong>
+                <strong :title="item.title">{{ item.title }}</strong>
                 <small v-if="item.detail || item.year">{{ item.detail ?? item.year }}</small>
             </component>
         </li>

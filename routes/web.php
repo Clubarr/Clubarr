@@ -54,8 +54,8 @@ Route::get('/status', function () {
         'day' => ServerCheck::uptime($s, 1), 'month' => ServerCheck::uptime($s, 30),
     ])->all();
 
-    return response()->view('status', ['site' => (string) app(SiteSettings::class)->get('site_name'), 'color' => Theme::accentHex(), 'font' => Theme::font(),
-        'theme' => Theme::current(), 'servers' => $servers, 'maintenance' => $upcoming->reject(fn (Maintenance $m) => $m->isNow())->map(fn (Maintenance $m) => $m->describe())->values()->all()]);
+    return response()->view('status', ['site' => (string) app(SiteSettings::class)->get('site_name'), 'color' => Theme::accentHex('public'), 'font' => Theme::font('public'),
+        'servers' => $servers, 'maintenance' => $upcoming->reject(fn (Maintenance $m) => $m->isNow())->map(fn (Maintenance $m) => $m->describe())->values()->all()]);
 })->name('status');
 
 // Leaving the newsletter: a signed link, no sign-in; mail programs post to it for one-click unsubscribe (no CSRF token there).

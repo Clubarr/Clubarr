@@ -17,3 +17,6 @@
 .acc-danger { border-color: color-mix(in srgb, var(--mx-fail) 35%, var(--mx-line)); }
 .acc-profile-grid { --mx-col: 18rem; }
 .acc-full-row { grid-column: 1 / -1; }
+.acc-fieldset { min-width: 0; }
+.acc-row > * { min-width: 0; overflow-wrap: anywhere; }
+.acc-icon-title svg { flex: none; }

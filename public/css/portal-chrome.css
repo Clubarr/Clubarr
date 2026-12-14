@@ -140,3 +140,38 @@ img.portal-brand-mark { background: transparent; }
     .mx :focus-visible { outline-color: Highlight; }
     .mx-btn, .site-public .btn, .portal-header .portal-theme-toggle, .portal-header .site-theme-toggle { forced-color-adjust: auto; }
 }
+
+/* Shared panel lighting and interaction feedback for the public and member shells. */
+.mx, .site-public {
+    --mx-panel-light: linear-gradient(125deg, color-mix(in srgb, var(--mx-accent) var(--v3-panel-tint, 3%), transparent), transparent 70%);
+    --mx-feedback: var(--v3-feedback-duration, 180ms);
+}
+.mx-card:not(.mx-card-flat), .site-public .card {
+    background-image: var(--mx-panel-light);
+}
+.mx-btn:focus-visible, .site-public .btn:focus-visible {
+    outline: 2px solid var(--mx-accent-text);
+    outline-offset: 3px;
+}
+.mx-input[aria-invalid="true"], .mx select[aria-invalid="true"] { border-color: var(--mx-fail); }
+.mx-input:focus, .mx select:focus { box-shadow: 0 0 0 .25rem var(--mx-accent-soft); }
+.mx-btn[aria-busy="true"], .site-public .btn[aria-busy="true"] { cursor: progress; }
+@media (hover: hover) {
+    .mx-btn-primary:not(:disabled):hover, .site-public .btn.primary:not(:disabled):hover {
+        filter: none;
+        box-shadow: 0 .25rem .85rem color-mix(in srgb, var(--mx-accent) 22%, transparent);
+    }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :root:not([data-effects-off]) .mx:not([data-theme-motion="off"]) :is(.mx-btn, .btn, .mx-nav-link, .mx-menu-item, .mx-input, .mx-tab, [role="tab"]) {
+        transition: background-color var(--mx-feedback), border-color var(--mx-feedback), box-shadow var(--mx-feedback), transform var(--mx-feedback);
+    }
+    :root:not([data-effects-off]) .mx:not([data-theme-motion="off"]) :is(.mx-btn, .btn):not(:disabled):active { transform: scale(.98); }
+}
+@media (forced-colors: active) {
+    .mx-card:not(.mx-card-flat), .site-public .card { background-image: none; }
+}
+.site-public .hero h1 { text-wrap: balance; overflow-wrap: anywhere; letter-spacing: -.035em; }
+.site-public .hero:not(:has(.cb-bg)), .site-public .status-grid { box-shadow: var(--v3-shadow, var(--mx-shadow)); }
+.site-public .links a:focus-visible, .site-public summary:focus-visible { outline: 2px solid var(--mx-accent-text); outline-offset: 3px; }
+.site-public summary { min-height: 2.75rem; align-content: center; }

@@ -25,7 +25,10 @@
         "chart-bar-width": "22",
         "chart-bar-corner": "2",
         "chart-area-opacity": "0.08",
-        "chart-heatmap-corner": "1"
+        "chart-heatmap-corner": "1",
+        "panel-tint": "0%",
+        "feedback-duration": "120ms",
+        "empty-border": "solid"
     },
     "editorial": {
         "icon-scale": "1.1",
@@ -53,6 +56,9 @@
         "chart-bar-width": "36",
         "chart-bar-corner": "0",
         "chart-area-opacity": "0.18",
-        "chart-heatmap-corner": "0"
+        "chart-heatmap-corner": "0",
+        "panel-tint": "3%",
+        "feedback-duration": "180ms",
+        "empty-border": "dashed"
     }
 }

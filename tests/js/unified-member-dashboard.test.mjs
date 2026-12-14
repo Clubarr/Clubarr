@@ -30,6 +30,7 @@ test('all supported server tiles show their full name and playback action', asyn
         const html = await render(ServerTile, { account: { id: 1, name, kind, type: kind, status: 'active', watch: 'https://media.example/' + kind } });
         assert.match(html, new RegExp(name));
         assert.doesNotMatch(html, /class="mx-truncate"/);
-        assert.match(html, /Watch on /);
+        assert.ok(html.includes('href="https://media.example/' + kind + '"'));
+        assert.match(html, new RegExp('Watch now<span[^>]*> · ' + name));
     }
 });

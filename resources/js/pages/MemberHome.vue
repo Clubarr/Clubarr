@@ -66,7 +66,6 @@ const notices = computed(() => props.warnings.filter(warning => !['expired', 'pa
 }));
 
 const quickActions = computed(() => [
-    props.requestQuota?.canSubmit ? { key: 'request', label: t('Request a title'), icon: memberHomeIcons.request, url: props.urls.requests } : null,
     hasActive.value && props.urls.find && portalVisible(props.site?.portal, 'library') ? { key: 'find', label: t('Where can I watch it?'), icon: memberHomeIcons.find, url: props.urls.find } : null,
     showStatistics.value && props.urls.stats ? { key: 'stats', label: t('Statistics'), icon: memberHomeIcons.stats, url: props.urls.stats } : null,
     props.urls.inviteFriend ? { key: 'invite', label: t('Invite a friend'), icon: memberHomeIcons.invite, url: props.urls.inviteFriend } : null,
@@ -83,39 +82,21 @@ const quickActions = computed(() => [
 
         <header class="portal-hero">
             <div class="portal-hero-content">
-                <span class="portal-eyebrow">{{ site.name }} · {{ t('Member portal') }}</span>
+                <span class="portal-eyebrow">{{ t('Member portal') }}</span>
                 <h1>{{ firstName ? t('Welcome back, :name', { name: firstName }) : t('Welcome back') }}</h1>
                 <p>{{ t('Your media, requests and membership in one place.') }}</p>
                 <div class="portal-hero-actions">
-                    <a v-if="watchable.length" class="mx-btn mx-btn-primary" :href="watchable[0].watch" target="_blank" rel="noopener noreferrer"><component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Watch on :server', { server: watchable[0].name }) }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
-                    <Link v-if="requestQuota?.canSubmit && requestQuota.remaining !== 0 && urls.requests" class="mx-btn" :href="urls.requests"><component :is="memberHomeIcons.request" aria-hidden="true" />{{ t('Request a title') }}</Link>
+                    <a v-if="watchable.length === 1" class="mx-btn mx-btn-primary" :href="watchable[0].watch" target="_blank" rel="noopener noreferrer"><component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Start watching') }}<span class="mx-sr"> · {{ watchable[0].name }}</span><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
+                    <a v-else-if="watchable.length > 1" class="mx-btn mx-btn-primary" href="#servers"><component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Start watching') }}</a>
                     <Link class="mx-btn" :href="urls.access">{{ t('My access') }}</Link>
                 </div>
             </div>
-            <div class="portal-overview" role="group" :aria-label="t('Your access at a glance')">
+            <div v-if="overview.total" class="portal-overview" role="group" :aria-label="t('Your access at a glance')">
                 <div><strong>{{ overview.total }}</strong><span>{{ t('Linked accounts') }}</span></div>
                 <div><strong>{{ overview.watchable }}</strong><span>{{ t('Ready to watch') }}</span></div>
                 <div><strong>{{ overview.pending }}</strong><span>{{ t('Setup pending') }}</span></div>
             </div>
         </header>
-
-        <div class="home-top" :class="{ 'without-ticket': !showMembershipTicket }">
-            <MxTicket v-if="showMembershipTicket" :title="ticket.title" :tone="ticket.tone" :stub="ticket.stub" :stub-label="ticket.stubLabel">
-                <p v-if="ticket.body">{{ ticket.body }}</p>
-                <template v-if="watchable.length || m.canAskForTime" #actions>
-                    <a v-for="account in watchable" :key="account.id" class="mx-btn mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
-                        <component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}
-                    </a>
-                    <Link v-if="m.canAskForTime" class="mx-btn mx-btn-small" :href="`${urls.access}#extension`">{{ t('Ask for more time') }}</Link>
-                </template>
-            </MxTicket>
-            <nav class="home-actions" :aria-label="t('Quick actions')">
-                <Link v-for="action in quickActions" :key="action.key" :href="action.url" class="home-action">
-                    <component :is="action.icon" aria-hidden="true" />
-                    <span>{{ action.label }}</span>
-                </Link>
-            </nav>
-        </div>
 
         <div v-if="notices.length || readyRequests || onboardingPending" class="home-notices">
             <MxNotice v-if="onboardingPending" tone="info" :title="t('Finish getting started')">
@@ -133,25 +114,35 @@ const quickActions = computed(() => [
             </MxNotice>
         </div>
 
-        <MxSection v-if="resume !== null && hasActive" id="resume" :title="t('Continue watching')">
-            <Deferred data="resume">
-                <template #fallback><MxSkeleton :posters="6" /></template>
-                <TitleRail v-if="resume?.length" :items="resume" :label="t('Continue watching')" />
-                <p v-else class="mx-muted">{{ t('Nothing in progress right now.') }}</p>
-            </Deferred>
-        </MxSection>
+        <div class="home-top" :class="{ 'without-ticket': !showMembershipTicket }">
+            <MxSection id="servers" :title="t('Your servers')">
+                <template v-if="!showMembershipTicket" #actions><Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
+                <div v-if="accounts.length" class="mx-grid home-server-grid">
+                    <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
+                </div>
+                <MxEmpty v-else compact :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
+                    <Link class="mx-btn mx-btn-small" :href="urls.join">{{ t('Enter invitation code') }}</Link>
+                    <Link v-if="noServerHelp" class="mx-btn mx-btn-small" :href="noServerHelp">{{ t('Contact the club') }}</Link>
+                </MxEmpty>
+            </MxSection>
+            <MxSection v-if="showMembershipTicket" id="membership" :title="t('Your membership')">
+                <MxTicket :level="3" :title="ticket.title" :tone="ticket.tone" :stub="ticket.stub" :stub-label="ticket.stubLabel">
+                    <p v-if="ticket.body">{{ ticket.body }}</p>
+                    <template #actions>
+                        <Link class="mx-link" :href="urls.access">{{ t('Manage access') }}</Link>
+                        <Link v-if="m.canAskForTime" class="mx-btn mx-btn-small" :href="`${urls.access}#extension`">{{ t('Ask for more time') }}</Link>
+                    </template>
+                </MxTicket>
+            </MxSection>
+        </div>
 
         <div class="mx-split">
             <div class="home-main">
-                <MxSection id="servers" :title="t('Your servers')">
-                    <template #actions><Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
-                    <div v-if="accounts.length" class="mx-grid home-server-grid">
-                        <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
-                    </div>
-                    <MxEmpty v-else compact :title="t('No servers connected')" :body="t('Open your invitation link or enter the code to get access.')">
-                        <Link class="mx-btn mx-btn-small" :href="urls.join">{{ t('Enter invitation code') }}</Link>
-                        <Link v-if="noServerHelp" class="mx-btn mx-btn-small" :href="noServerHelp">{{ t('Contact the club') }}</Link>
-                    </MxEmpty>
+                <MxSection v-if="hasActive && (resume === undefined || resume?.length)" id="resume" :title="t('Continue watching')">
+                    <Deferred data="resume">
+                        <template #fallback><MxSkeleton :posters="6" /></template>
+                        <TitleRail v-if="resume?.length" :items="resume" :label="t('Continue watching')" />
+                    </Deferred>
                 </MxSection>
 
                 <Deferred v-if="showDiscovery" data="fresh">
@@ -167,12 +158,19 @@ const quickActions = computed(() => [
                         <TitleRail :items="upcoming.map(item => ({ ...item, detail: `${item.date} · ${item.detail}`.replace(/ · $/, '') }))" :label="t('Coming soon')" />
                     </MxSection>
                 </Deferred>
+                <nav class="home-actions" :aria-label="t('Quick actions')">
+                    <Link v-for="action in quickActions" :key="action.key" :href="action.url" class="home-action">
+                        <component :is="action.icon" aria-hidden="true" />
+                        <span>{{ action.label }}</span>
+                    </Link>
+                </nav>
             </div>
 
-            <aside class="home-side" :aria-label="t('Your activity')">
+            <aside v-if="requestQuota || (showStatistics && stats !== null && hasActive) || maintenance.length || !announcements.length" class="home-side" :aria-label="t('Your activity')">
+                <h2>{{ t('Your activity') }}</h2>
                 <section v-if="requestQuota" class="mx-card home-card" aria-labelledby="home-requests">
                     <div class="mx-section-head">
-                        <h2 id="home-requests">{{ t('Requests') }}</h2>
+                        <h3 id="home-requests">{{ t('Requests') }}</h3>
                         <Link class="mx-btn mx-btn-small" :href="urls.requests">{{ t('All requests') }}</Link>
                     </div>
                     <QuotaSummary v-if="requestQuota.canSubmit" :remaining="requestQuota.remaining" :limit="requestQuota.limit" :resets-at="requestQuota.resetsAt" />
@@ -189,7 +187,7 @@ const quickActions = computed(() => [
 
                 <section v-if="showStatistics && stats !== null && hasActive" class="mx-card home-card" aria-labelledby="home-stats">
                     <div class="mx-section-head">
-                        <h2 id="home-stats">{{ t('Your month') }}</h2>
+                        <h3 id="home-stats">{{ t('Your month') }}</h3>
                         <Link class="mx-btn mx-btn-small" :href="urls.stats">{{ t('Statistics') }}</Link>
                     </div>
                     <Deferred data="stats">
@@ -200,7 +198,7 @@ const quickActions = computed(() => [
                 </section>
 
                 <section v-if="maintenance.length" class="mx-card home-card" aria-labelledby="home-maintenance">
-                    <h2 id="home-maintenance" class="home-icon-title"><component :is="memberHomeIcons.maintenance" aria-hidden="true" />{{ t('Planned maintenance') }}</h2>
+                    <h3 id="home-maintenance" class="home-icon-title"><component :is="memberHomeIcons.maintenance" aria-hidden="true" />{{ t('Planned maintenance') }}</h3>
                     <ul class="mx-list">
                         <li v-for="entry in maintenance" :key="entry.id">
                             <div class="mx-list-main"><strong class="home-maintenance-description">{{ entry.description }}</strong><span v-if="entry.note" class="mx-muted mx-small">{{ entry.note }}</span></div>
@@ -209,7 +207,7 @@ const quickActions = computed(() => [
                 </section>
 
                 <section v-if="!announcements.length && !maintenance.length" class="mx-card mx-card-flat home-card" aria-labelledby="home-news">
-                    <h2 id="home-news" class="home-icon-title"><component :is="memberHomeIcons.news" aria-hidden="true" />{{ t('News from the club') }}</h2>
+                    <h3 id="home-news" class="home-icon-title"><component :is="memberHomeIcons.news" aria-hidden="true" />{{ t('News from the club') }}</h3>
                     <p class="mx-muted mx-small">{{ t('Nothing new from the club right now.') }}</p>
                 </section>
             </aside>

@@ -15,3 +15,10 @@
 @media (max-width: 520px) { .mx-step { grid-template-columns: 1.8rem minmax(0, 1fr); gap: var(--v3-gap, .55rem); } .mx-step::before { width: 1.8rem; height: 1.8rem; } .mx-step::after { left: calc(.9rem - 1px); top: 1.8rem; } }
 
 .start-signin-span { grid-column: span 2; }
+.start-address { overflow-wrap: anywhere; }
+.mx-step:not(.is-done) .start-step { padding: var(--v3-padding, 1rem); border-radius: var(--mx-radius); border: 1px solid var(--mx-line); background: var(--mx-panel-light), var(--mx-surface); }
+@media (max-width: 480px) {
+    .mx-step { gap: .55rem; }
+    .mx-step:not(.is-done) .start-step { padding-inline: .65rem; }
+    .start-links .mx-btn { flex: 1 1 100%; }
+}

@@ -15,8 +15,8 @@ test('landing and Inertia load the same member palette before plugin overrides',
         assert.ok(shared < html.indexOf('Theme::pluginCss()'), path + ' must load defaults before overrides');
     }
     const palette = source('public/css/member-tokens.css');
-    assert.match(palette, /:root\s*\{[^}]*--mx-bg:\s*#f2f1f6/);
-    assert.match(palette, /:root\[data-mx-theme="dark"\]\s*\{[^}]*--mx-bg:\s*#16131b/);
+    assert.match(palette, /:root\s*\{[^}]*--mx-bg:\s*#f4f6f8/);
+    assert.match(palette, /:root\[data-mx-theme="dark"\]\s*\{[^}]*--mx-bg:\s*#14181d/);
     assert.doesNotMatch(source('resources/theme/member.css'), /--mx-bg:\s*#[0-9a-f]{6}/i);
 });
 

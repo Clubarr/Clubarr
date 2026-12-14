@@ -1,5 +1,4 @@
-{{-- The public status page: servers, uptime and planned maintenance; nothing about members. No scripts. --}}
-@php($pc = \App\Services\Theme::pageColors())
+{{-- The public status page: servers, uptime and planned maintenance; only public server data. --}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -9,9 +8,9 @@
     <meta http-equiv="refresh" content="120">
     <title>{{ __('Status') }} · {{ $site }}</title>
     <link rel="icon" href="{{ asset('clubarr-icon.svg') }}">
-    {{ \App\Services\ThemeSurfaces::fragment('status-head', ['pc' => $pc, 'color' => $color, 'font' => $font]) }}
+    {{ \App\Services\ThemeSurfaces::fragment('status-head', ['color' => $color, 'font' => $font]) }}
 </head>
-<body>
+<body class="site-public">
 <main>
     <h1>{{ $site }}</h1>
     <p class="sub">{{ __('Status of the servers. Updated every five minutes.') }}</p>

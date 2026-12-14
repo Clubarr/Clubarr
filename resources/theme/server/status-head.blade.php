@@ -1,18 +1,33 @@
+    {{ \App\Services\ThemeSurfaces::fragment('inertia-mode', ['accountTheme' => null]) }}
     <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ urlencode(strtolower(str_replace(' ', '-', $font))) }}:400,600,800&display=swap">
+    <link rel="stylesheet" href="{{ \App\Services\Theme::memberTokensStylesheet() }}">
     <style>
-        :root { --accent: {{ $color }}; --bg: {{ $pc['bg'] }}; --card: {{ $pc['card'] }}; }
-        body { margin: 0; min-height: 100vh; background: {{ $pc['flat'] ? '' : 'radial-gradient(1000px 500px at 50% -10%, color-mix(in oklab, var(--accent) 28%, transparent), transparent 70%),' }} var(--bg); color: {{ $pc['text'] }}; font: 16px/1.55 '{{ $font }}', system-ui, sans-serif; }
-        main { max-width: 680px; margin: 0 auto; padding: 48px 20px; }
-        h1 { margin: 0 0 4px; font-size: 2rem; letter-spacing: -.02em; }
-        .sub { color: {{ $pc['muted'] }}; margin: 0 0 28px; }
-        .card { background: var(--card); border: 1px solid {{ $pc['line'] }}; border-radius: {{ $pc['flat'] ? '8px' : '16px' }}; padding: 6px 20px; }
-        .row { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,.06); }
-        .row:first-child { border-top: 0; }
-        .name { font-weight: 600; display: flex; align-items: center; gap: 10px; }
-        .dot { width: 10px; height: 10px; border-radius: 50%; }
-        .up { background: #22c55e; box-shadow: 0 0 12px #22c55e88; } .down { background: #ef4444; box-shadow: 0 0 12px #ef444488; } .maintenance { background: #f59e0b; }
-        .state { text-align: right; } .numbers { grid-column: 1 / -1; color: #a1a1aa; font-size: .85rem; }
-        .planned { margin-top: 18px; color: #fbbf24; font-size: .95rem; }
-        a { color: var(--accent); }
-        .surface-return { margin-top:28px; font-size:.9rem; }
+        :root { --accent: {{ $color }}; --member-font: '{{ $font }}', system-ui, sans-serif; color-scheme: light; }
+        :root[data-mx-theme="dark"] { color-scheme: dark; }
+        body {
+            margin: 0;
+            min-height: 100svh;
+            background: radial-gradient(ellipse at 50% 0, var(--mx-accent-soft), transparent 60%), var(--mx-bg);
+            color: var(--mx-text);
+            font: 1rem/1.55 var(--mx-font);
+            overflow-wrap: anywhere;
+        }
+        main { max-width: 42rem; margin: 0 auto; padding: clamp(1.25rem, 6vw, 4rem) 1rem; }
+        h1 { margin: 0 0 .25rem; font-size: var(--v3-heading-size, 2rem); font-weight: var(--v3-heading-weight, 800); letter-spacing: -.025em; }
+        .sub { color: var(--mx-muted); margin: 0 0 1.5rem; }
+        .card { background: var(--mx-surface); border: 1px solid var(--mx-line); border-radius: var(--mx-radius); padding: 0 var(--mx-card-padding); box-shadow: var(--v3-shadow, var(--mx-shadow)); }
+        .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem 1rem; padding-block: 1rem; }
+        .row + .row { border-top: 1px solid var(--mx-line); }
+        .name { font-weight: 600; display: flex; align-items: center; gap: .65rem; }
+        .dot { flex: none; width: .65rem; height: .65rem; border-radius: 50%; }
+        .up { background: var(--mx-ok); }
+        .down { background: var(--mx-fail); }
+        .maintenance { background: var(--mx-warn); }
+        .state { font-weight: 600; }
+        .numbers { grid-column: 1 / -1; color: var(--mx-muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+        .planned { padding: .8rem; background: var(--mx-warn-soft); color: var(--mx-warn); border-radius: var(--mx-radius-sm); }
+        a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--mx-accent-text); text-underline-offset: .2em; }
+        a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+        @media (max-width: 26rem) { .row { grid-template-columns: minmax(0, 1fr); } }
     </style>
+    {{ \App\Services\Theme::pluginCss() }}

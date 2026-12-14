@@ -31,7 +31,7 @@ function submit() {
                 <h1>{{ t('Invite a friend') }}</h1>
                 <p>{{ tc('{1} Each link is for one person and is valid for :count day.|[2,*] Each link is for one person and is valid for :count days.', validDays) }}</p>
             </div>
-            <div class="mx-head-actions"><button type="button" class="mx-btn mx-btn-primary" :disabled="remaining === 0" @click="writing = true"><UserPlus data-icon-role="navigation" aria-hidden="true" />{{ t('Make an invitation') }}</button></div>
+            <div v-if="invitations.length" class="mx-head-actions"><button type="button" class="mx-btn mx-btn-primary" :disabled="remaining === 0" @click="writing = true"><UserPlus data-icon-role="navigation" aria-hidden="true" />{{ t('Make an invitation') }}</button></div>
         </header>
 
         <MxNotice v-if="invitation" tone="ok" :title="t('Invitation link')" role="status">

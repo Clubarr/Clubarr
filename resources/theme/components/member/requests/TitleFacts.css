@@ -6,3 +6,5 @@
 .watch { display: flex; gap: .4rem; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
 .blocked { color: var(--mx-muted); }
 @media (max-width: 30rem) { .facts-body { grid-template-columns: 1fr; } .facts-body :deep(.mx-poster) { max-width: 7.5rem; } }
+.facts-body { padding-bottom: 1rem; border-bottom: 1px solid var(--mx-line); }
+.overview { max-width: 60ch; color: var(--mx-muted); text-wrap: pretty; }

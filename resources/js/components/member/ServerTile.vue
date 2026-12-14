@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowUpRight, Play } from '../../../theme/icons.js';
+import { ArrowUpRight, Play, Server } from '../../../theme/icons.js';
 import { computed } from 'vue';
 import { t } from '../../support/i18n.js';
 import MxStatus from './MxStatus.vue';
@@ -17,16 +17,17 @@ const hint = computed(() => ({
 <template>
     <article class="mx-card mx-server" :class="`is-${account.status}`">
         <div class="mx-server-head">
+            <span class="mx-server-mark"><Server data-icon-role="heading" aria-hidden="true" /></span>
             <div class="mx-server-name">
                 <h3>{{ account.name }}</h3>
-                <span class="mx-muted mx-small">{{ account.type }}</span>
+                <span class="mx-muted mx-small">{{ account.type }}<template v-if="account.watch && account.username"> · {{ hint }}</template></span>
             </div>
             <MxStatus :status="account.status" />
         </div>
-        <p class="mx-muted mx-small">{{ hint }}</p>
+        <p v-if="!account.watch" class="mx-muted mx-small">{{ hint }}</p>
         <div class="mx-server-actions">
             <a v-if="account.watch" class="mx-btn mx-btn-primary mx-btn-small" :href="account.watch" target="_blank" rel="noopener noreferrer">
-                <Play data-icon-role="action" aria-hidden="true" />{{ t('Watch on :server', { server: account.name }) }}<span class="mx-sr"> {{ t('(opens in a new tab)') }}</span>
+                <Play data-icon-role="action" aria-hidden="true" />{{ t('Watch now') }}<span class="mx-sr"> · {{ account.name }}</span><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span>
             </a>
             <a v-else-if="account.status === 'pending' && account.kind === 'plex'" class="mx-btn mx-btn-primary mx-btn-small"
                 href="https://app.plex.tv/desktop/#!/settings/friends" target="_blank" rel="noopener noreferrer">
@@ -34,6 +35,7 @@ const hint = computed(() => ({
             </a>
             <a v-else-if="account.status === 'pending'" class="mx-btn mx-btn-primary mx-btn-small" :href="account.setup">{{ t('Finish setup') }}</a>
             <a v-else class="mx-btn mx-btn-small" :href="account.setup">{{ t('See details') }}</a>
+            <a v-if="account.watch && account.setup" class="mx-btn mx-btn-small" :href="account.setup">{{ t('See details') }}<span class="mx-sr"> · {{ account.name }}</span></a>
         </div>
     </article>
 </template>

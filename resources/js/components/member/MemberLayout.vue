@@ -29,8 +29,7 @@ const secondaryNav = computed(() => [
     { key: 'library', label: t('Library'), icon: themedIcon('member', 'library'), url: portalVisible(props.site?.portal, 'library') ? props.urls.find : null },
     { key: 'stats', label: t('Statistics'), icon: themedIcon('member', 'stats'), url: portalVisible(props.site?.portal, 'statistics') ? props.urls.stats : null },
 ].filter(item => item.url));
-// The bottom tab bar holds at most five items; Store then moves to the account menu on small screens.
-const tabs = computed(() => (primaryNav.value.length > 5 ? primaryNav.value.filter(item => item.key !== 'store') : primaryNav.value));
+const tabs = primaryNav;
 const nav = computed(() => [
     ...primaryNav.value.filter(item => ['home', 'discover'].includes(item.key)),
     ...secondaryNav.value,
@@ -100,7 +99,7 @@ onUnmounted(() => {
                     </Link>
                 </nav>
                 <div class="mx-bar-tools">
-                    <button type="button" class="mx-icon-btn mx-hide-small" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
+                    <button type="button" class="mx-icon-btn mx-hide-small" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :title="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
                         <Moon v-if="theme !== 'dark'" data-icon-role="navigation" aria-hidden="true" /><Sun v-else data-icon-role="navigation" aria-hidden="true" />
                     </button>
                     <small v-if="themeFailed" role="alert">{{ t('Could not save your theme preference. Try again.') }}</small>
