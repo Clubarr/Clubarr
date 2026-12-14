@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Mail } from 'lucide-vue-next';
 import AdminNavItem from '../../resources/js/components/admin/AdminNavItem.vue';
 import { render } from './stubs.mjs';
-import { activeAdminPage, favoritePages, openAdminGroup, searchAdminPages } from '../../resources/js/support/adminNavigation.js';
+import { activeAdminPage, favoritePages, openAdminGroup, searchAdminPages, sidebarItems } from '../../resources/js/support/adminNavigation.js';
 
 const pages = [
     { key: 'overview', label: 'Overview', url: '/admin' },
@@ -96,4 +96,16 @@ test('sidebar uses a compact independently scrolling navigation and semantic gro
     assert.match(css, /env\(safe-area-inset-top/);
     assert.match(css, /env\(safe-area-inset-bottom/);
     assert.match(css, /\.cx-nav-group-toggle\[aria-expanded="true"\]/);
+});
+
+test('website tabs have one sidebar entry while all permitted pages remain searchable and pinnable', () => {
+    const items = ['plugins', 'marketplace', 'languages', 'look', 'front-page', 'site-pages', 'pictures'].map(key => ({ key, label: key, url: '/' + key }));
+    const group = { id: 'website', items };
+    const visible = sidebarItems(group);
+    assert.deepEqual(visible.map(item => item.key), ['plugins', 'marketplace', 'languages', 'look']);
+    assert.deepEqual(visible[3].activeKeys, ['look', 'front-page', 'site-pages', 'pictures']);
+    assert.equal(items.length, 7);
+    assert.equal(favoritePages(items, ['pictures'])[0].key, 'pictures');
+    assert.equal(sidebarItems({ id: 'website', items: items.filter(item => item.key !== 'look') })[3].key, 'front-page');
+    assert.deepEqual(sidebarItems({ id: 'media', items }), items);
 });
