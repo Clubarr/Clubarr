@@ -69,7 +69,7 @@ const emptyTitle = computed(() => props.history?.length === 0 && !filtered.value
             <ul v-if="shown.length" class="entries" role="list" :aria-label="t('My requests')">
                 <RequestEntry v-for="entry in shown" :key="entry.key" :entry="entry" :details-action="catalogueAction(entry, catalogueContext)" :search-url="catalogueAction(entry, catalogueContext) === 'search' ? searchLink?.(entry) : undefined" @read="emit('read', $event)" @details="emit('details', $event)" />
             </ul>
-            <MxEmpty v-else :title="emptyTitle">
+            <MxEmpty v-else compact :title="emptyTitle">
                 <button v-if="filtered" class="mx-btn mx-btn-small" type="button" @click="reset">{{ t('Show all requests') }}</button>
             </MxEmpty>
             <div v-if="history.length >= limit && limit < 100"><button class="mx-btn" type="button" @click="emit('more')">{{ t('Show older requests') }}</button></div>

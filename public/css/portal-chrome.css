@@ -190,3 +190,13 @@ img.portal-brand-mark { background: transparent; }
 .site-public .hero:not(:has(.cb-bg)), .site-public .status-grid { box-shadow: var(--v3-shadow, var(--mx-shadow)); }
 .site-public .links a:focus-visible, .site-public summary:focus-visible { outline: 2px solid var(--mx-accent-text); outline-offset: 3px; }
 .site-public summary { min-height: 2.75rem; align-content: center; }
+
+/* Selected controls remain identifiable when all theme button variants share a colour. */
+.mx-btn[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px currentColor;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+@media (forced-colors: active) {
+    .mx-btn[aria-pressed="true"] { border-color: Highlight; text-decoration: underline; }
+}

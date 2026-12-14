@@ -12,3 +12,13 @@ export function filterTitles(rows, query = '') {
 }
 // Presentation preferences, never authorization decisions.
 export const portalVisible = (portal, key) => portal?.[key] !== false;
+
+// Recommendation links follow the same permitted library search as the dashboard.
+export function recommendationItems(items = [], libraryUrl = null) {
+    return items.map(item => {
+        const title = String(item.title ?? '').trim();
+        return libraryUrl && Array.from(title).length >= 2 && !item.href && !item.watch && !item.select
+            ? { ...item, href: libraryUrl + '?q=' + encodeURIComponent(title) }
+            : { ...item };
+    });
+}

@@ -360,3 +360,11 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
 .discover-admin > summary { cursor: pointer; min-height: max(2.75rem, var(--mx-button-height)); align-content: center; color: var(--mx-text); font-weight: 600; }
 .discover-admin[open] > summary { margin-bottom: var(--v3-gap, .75rem); }
 .discover-admin > summary:focus-visible { outline: 2px solid var(--mx-accent-text); outline-offset: 3px; }
+
+/* Keep the same sidebar navigation usable at short desktop viewport heights. */
+@media (min-width: 1181px) {
+    .mx:has(> .mx-bar) .mx-bar-inner { min-height: 0; height: 100%; box-sizing: border-box; }
+    .mx:has(> .mx-bar) .mx-nav { min-height: 0; flex: 1 1 auto; }
+    .mx:has(> .mx-bar) :is(.mx-brand, .mx-bar-tools) { flex-shrink: 0; }
+}
+.mx-title-card :is(strong, small) { overflow-wrap: anywhere; }

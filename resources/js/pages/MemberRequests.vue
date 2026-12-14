@@ -14,6 +14,7 @@ import SearchPanel from '../components/member/requests/SearchPanel.vue';
 import TitleDetail from '../components/member/requests/TitleDetail.vue';
 import { focusFragment } from '../support/focusFragment.js';
 import { mark, t } from '../support/i18n.js';
+import { portalVisible, recommendationItems } from '../support/memberPortalV3.js';
 import { inlineFailure } from '../support/inlineFailure.js';
 import { catalogueAction, catalogueIdKind, requestable, watchLinks } from '../support/requestAvailability.js';
 
@@ -32,6 +33,7 @@ function searchLink(item) {
     return `${props.urls.requests}?${query}#results-title`;
 }
 const page = usePage();
+const recommendationLibrary = computed(() => props.hasActiveAccess && portalVisible(props.site?.portal, 'library') ? props.urls.find : null);
 const accessMessage = computed(() => ({
     no_access: t('Set up access to a media server to search its libraries.'),
     inactive: t('Membership is inactive'),
@@ -251,7 +253,7 @@ function showSavedRequest(anchor) {
         <Deferred v-if="hasActiveAccess && recommendations !== null && !search" data="recommendations">
             <template #fallback><MxSkeleton :posters="4" :label="t('Loading popular titles…')" /></template>
             <MxSection v-for="row in recommendations" :key="row.title" :title="row.title">
-                <TitleRail :label="row.title" :items="row.items" />
+                <TitleRail :label="row.title" :items="recommendationItems(row.items, recommendationLibrary)" />
             </MxSection>
         </Deferred>
 

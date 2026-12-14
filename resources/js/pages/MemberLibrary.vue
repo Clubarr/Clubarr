@@ -23,7 +23,7 @@ watch(() => props.query, query => { search.value = query; });
             </div>
         </header>
 
-        <MxEmpty v-if="!canSearch" :icon="Server" :title="t('Server access needed')" :body="t('Set up access to a media server to search its libraries.')">
+        <MxEmpty v-if="!canSearch" compact :icon="Server" :title="t('Server access needed')" :body="t('Set up access to a media server to search its libraries.')">
             <Link class="mx-btn mx-btn-primary" :href="urls.access">{{ t('My access') }} <ArrowUpRight data-icon-role="action" aria-hidden="true" /></Link>
         </MxEmpty>
         <template v-else>
