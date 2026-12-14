@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Mail } from 'lucide-vue-next';
 import AdminNavItem from '../../resources/js/components/admin/AdminNavItem.vue';
 import { render } from './stubs.mjs';
-import { activeAdminPage, favoritePages, openAdminGroup, searchAdminPages, sidebarItems } from '../../resources/js/support/adminNavigation.js';
+import { activeAdminPage, favoritePages, openAdminGroup, searchAdminPages, sidebarItems, sidebarBadge } from '../../resources/js/support/adminNavigation.js';
 
 const pages = [
     { key: 'overview', label: 'Overview', url: '/admin' },
@@ -108,4 +108,30 @@ test('website tabs have one sidebar entry while all permitted pages remain searc
     assert.equal(favoritePages(items, ['pictures'])[0].key, 'pictures');
     assert.equal(sidebarItems({ id: 'website', items: items.filter(item => item.key !== 'look') })[3].key, 'front-page');
     assert.deepEqual(sidebarItems({ id: 'media', items }), items);
+});
+
+test('each shared tab family has a single authorized sidebar entry and retains its exact destinations', () => {
+    const families = [
+        ['people', ['admin-tickets', 'admin-extensions', 'admin-wishes'], 'members'],
+        ['requests', ['request-queue', 'request-settings', 'analytics-requests']],
+        ['insights', ['analytics', 'admin-statistics', 'analytics-live', 'analytics-members', 'analytics-servers', 'analytics-automation', 'alert-center', 'reports']],
+        ['mail', ['mail', 'mail-texts', 'newsletters', 'mail-log'], 'alerts'],
+        ['security', ['security', 'policies'], 'api-keys'],
+    ];
+    for (const [id, keys, independent] of families) {
+        const items = [...keys, ...(independent ? [independent] : [])].map(key => ({ key, label: key, url: '/' + key }));
+        const visible = sidebarItems({ id, items });
+        assert.equal(visible.length, independent ? 2 : 1, id);
+        assert.deepEqual(visible[0].activeKeys, keys, id);
+        assert.equal(visible[0].url, '/' + keys[0], id);
+        const restricted = sidebarItems({ id, items: items.slice(1) });
+        assert.equal(restricted[0].url, '/' + keys[1], id);
+        assert.ok(!restricted[0].activeKeys.includes(keys[0]), id);
+        assert.equal(favoritePages(items, [keys.at(-1)])[0].key, keys.at(-1));
+    }
+});
+test('combined entry preserves queue and support badges without counting the same badge twice', () => {
+    const items = [{ key: 'request-queue', badge: 'request-settings' }, { key: 'request-settings' }, { key: 'analytics-requests' }];
+    const item = sidebarItems({ id: 'requests', items })[0];
+    assert.equal(sidebarBadge(item, { 'request-settings': 5, 'analytics-requests': 2 }), 7);
 });
