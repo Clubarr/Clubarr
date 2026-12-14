@@ -108,7 +108,7 @@ const quickActions = computed(() => [
                 <h1>{{ featured?.title || (firstName ? t('Welcome back, :name', { name: firstName }) : t('Welcome back')) }}</h1>
                 <p v-if="featured">{{ [featured.year, featured.server, featured.percent != null ? t(':percent% watched', { percent: featured.percent }) : null].filter(Boolean).join(' · ') }}</p>
                 <p v-else>{{ t('Your media, requests and membership in one place.') }}</p>
-                <div class="portal-hero-actions">
+                <div v-if="featured?.watch || featured?.href || watchable.length" class="portal-hero-actions">
                     <a v-if="featured?.watch" class="mx-btn mx-btn-primary" :href="featured.watch" target="_blank" rel="noopener noreferrer">
                         <component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Watch now') }}<span class="mx-sr">{{ t('(opens in a new tab)') }}</span>
                     </a>
@@ -117,7 +117,6 @@ const quickActions = computed(() => [
                     </Link>
                     <a v-else-if="watchable.length === 1" class="mx-btn mx-btn-primary" :href="watchable[0].watch" target="_blank" rel="noopener noreferrer"><component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Start watching') }}<span class="mx-sr"> · {{ watchable[0].name }}</span><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span></a>
                     <a v-else-if="watchable.length > 1" class="mx-btn mx-btn-primary" href="#servers"><component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Start watching') }}</a>
-                    <Link v-else class="mx-btn mx-btn-primary" :href="urls.access">{{ t('My access') }}</Link>
                 </div>
             </div>
         </header>
@@ -138,7 +137,7 @@ const quickActions = computed(() => [
             </MxNotice>
         </div>
 
-        <div class="mx-split" :class="{ compact: !newTitles.length && !upcoming?.length }">
+        <div class="mx-split" :class="{ compact: !newTitles.length && !upcoming?.length, 'is-first-run': !accounts.length }">
             <div class="home-main">
                 <MxSection v-if="hasActive && (resume === undefined || resume?.length)" id="resume" :title="t('Continue watching')">
                     <Deferred data="resume">

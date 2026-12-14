@@ -112,6 +112,7 @@ onUnmounted(() => {
                             <div class="mx-menu-head">
                                 <strong>{{ viewer?.name }}</strong>
                             </div>
+                            <Link v-for="item in secondaryNav" :key="item.key" :href="item.url" class="mx-menu-item mx-menu-mobile-link" :aria-current="item.key === active ? 'page' : undefined"><component :is="item.icon" data-icon-role="navigation" aria-hidden="true" />{{ item.label }}</Link>
                             <Link v-for="item in more" :key="item.url" :href="item.url" class="mx-menu-item"><component :is="item.icon" data-icon-role="navigation" aria-hidden="true" />{{ item.label }}</Link>
                             <a v-if="urls.account" :href="urls.account + '#settings'" class="mx-menu-item" @click="closeMenu()"><Settings data-icon-role="navigation" aria-hidden="true" />{{ t('Settings') }}</a>
                             <hr class="mx-menu-sep">
@@ -129,12 +130,6 @@ onUnmounted(() => {
             </div>
         </header>
         <main id="mx-content" class="mx-main" tabindex="-1">
-            <nav v-if="secondaryNav.length && current !== 'home'" class="mx-secondary-nav" :aria-label="t('Additional navigation')">
-                <Link v-for="item in secondaryNav" :key="item.key" :href="item.url" class="mx-nav-link" :aria-current="item.key === active ? 'page' : undefined">
-                    <component :is="item.icon" data-icon-role="navigation" aria-hidden="true" />
-                    <span>{{ item.label }}</span>
-                </Link>
-            </nav>
             <slot />
         </main>
         <VisualEffectsToggle member />

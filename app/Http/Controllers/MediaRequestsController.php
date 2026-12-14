@@ -8,6 +8,7 @@ use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\DirectRequests;
+use App\Services\MemberHighlights;
 use App\Services\Discovery;
 use App\Services\RequestArtwork;
 use App\Services\Requests as MediaRequests;
@@ -70,6 +71,8 @@ class MediaRequestsController
             'discover' => $canRequest ? Inertia::defer(fn () => [
                 'popular' => app(Discovery::class)->popular($member), 'upcoming' => app(Discovery::class)->upcoming($member),
             ], group: 'discover') : null,
+            'recommendations' => $member->hasActiveAccess() && $search === ''
+                ? Inertia::defer(fn () => app(MemberHighlights::class)->recommendations($member), group: 'recommendations') : null,
             'catalog' => $canRequest && $search !== '' ? Inertia::optional(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
                     if ($target !== null) {

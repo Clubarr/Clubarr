@@ -1,16 +1,13 @@
 <script setup>
 import { memberNoteRows } from '../../theme/geometry.js';
-import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, KeyRound, Play, Server } from '../../theme/icons.js';
 import { computed, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
-import AccessHighlights from '../components/AccessHighlights.vue';
 import MxDialog from '../components/member/MxDialog.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import MxNotice from '../components/member/MxNotice.vue';
-import AnnouncementBanner from '../components/member/AnnouncementBanner.vue';
 import MxSection from '../components/member/MxSection.vue';
-import MxSkeleton from '../components/member/MxSkeleton.vue';
 import MxStatus from '../components/member/MxStatus.vue';
 import { focusFragment } from '../support/focusFragment.js';
 import { t } from '../support/i18n.js';
@@ -19,7 +16,7 @@ import { filterAccounts } from '../support/memberPortalV3.js';
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, summary: Object, expired: Boolean,
     accounts: Array, announcements: Array, linkable: Array, linkUrl: String, extensionUrl: String,
-    extensionPending: Boolean, helpText: String, highlights: Object,
+    extensionPending: Boolean, helpText: String, hasActiveAccess: Boolean,
 });
 const page = usePage();
 const dialogOpen = ref(false);
@@ -63,9 +60,6 @@ const statusOf = account => ({ active: 'active', pending: 'pending' }[account.st
 const serverQuery = ref('');
 const serverState = ref('');
 const shownServers = computed(() => filterAccounts(props.accounts, serverQuery.value).filter(account => !serverState.value || statusOf(account) === serverState.value));
-function attendance(event) {
-    router.post(event.url, { coming: !event.coming }, { preserveScroll: true });
-}
 </script>
 
 <template>
@@ -84,7 +78,6 @@ function attendance(event) {
         <MxNotice v-if="page.flash.notice" tone="ok" :title="page.flash.notice" role="status" />
         <MxNotice v-if="renew.errors.access" tone="fail" :title="renew.errors.access" />
         <MxNotice v-if="extensionPending" tone="info" :title="t('Your request for more time is awaiting a decision.')" />
-        <AnnouncementBanner v-for="announcement in announcements" :key="announcement.id" :announcement="announcement" />
 
         <MxSection :title="t('Your servers')">
             <form v-if="accounts.length > 1" class="acc-filters" role="search" @submit.prevent>
@@ -123,11 +116,11 @@ function attendance(event) {
             <MxEmpty v-else compact :icon="Server" :title="t('No media access yet')" :body="t('Open the invitation you received, or enter its code above.')" />
         </MxSection>
 
-        <MxSection v-if="summary.groups.length || summary.requests !== null || urls.inviteFriend || urls.devices" :title="t('Membership')">
+        <MxSection v-if="summary.groups.length || (hasActiveAccess && summary.requests !== null) || summary.invites !== null || urls.inviteFriend || urls.devices" :title="t('Membership')">
             <div class="mx-card acc-member">
                 <dl class="mx-facts">
                     <div v-if="summary.groups.length"><dt>{{ t('Groups') }}</dt><dd>{{ summary.groups.join(', ') }}</dd></div>
-                    <div v-if="summary.requests !== null"><dt>{{ t('Requests') }}</dt><dd>{{ summary.requests }}</dd></div>
+                    <div v-if="hasActiveAccess && summary.requests !== null"><dt>{{ t('Requests') }}</dt><dd>{{ summary.requests }}</dd></div>
                     <div v-if="summary.invites !== null"><dt>{{ t('Friend invitations left') }}</dt><dd>{{ summary.invites }}</dd></div>
                 </dl>
                 <div v-if="urls.inviteFriend || urls.devices" class="acc-actions">
@@ -137,10 +130,6 @@ function attendance(event) {
             </div>
         </MxSection>
 
-        <Deferred data="highlights">
-            <template #fallback><MxSkeleton :lines="4" :label="t('Loading member activity…')" /></template>
-            <AccessHighlights :data="highlights" :urls="urls" @attendance="attendance" />
-        </Deferred>
         <MxNotice v-if="helpText" tone="info" :title="t('Getting started')">{{ helpText }}</MxNotice>
 
         <MxDialog :open="dialogOpen" :title="title" @close="dialogOpen = false">

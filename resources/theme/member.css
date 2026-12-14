@@ -343,3 +343,21 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
     .mx-home .mx-menu { order: -1; }
     .mx-home .mx-main { max-width: 100rem; }
 }
+
+/* One navigation surface at a time; utility destinations stay reachable on mobile. */
+.mx-menu-mobile-link { display: none; }
+.mx-menu-item[aria-current="page"] { color: var(--mx-accent-text); background: var(--mx-accent-soft); font-weight: 700; }
+@media (max-width: 1180px) { .mx-menu-mobile-link { display: flex; } }
+@media (min-width: 1021px) { .mx-home .mx-menu-mobile-link { display: none; } }
+@media (max-width: 600px) {
+    .mx:not(.mx-public) .mx-main { gap: var(--v3-gap, 1rem); }
+    .mx-section { gap: var(--v3-gap, .75rem); }
+    .mx-head { gap: var(--v3-gap, .6rem); padding-block-end: .75rem; }
+    .mx-head-actions { gap: .5rem; }
+    .mx-section-head { gap: .5rem; }
+}
+.discover-access-notice { margin: 0; }
+.discover-admin { display: grid; min-width: 0; }
+.discover-admin > summary { cursor: pointer; min-height: max(2.75rem, var(--mx-button-height)); align-content: center; color: var(--mx-text); font-weight: 600; }
+.discover-admin[open] > summary { margin-bottom: var(--v3-gap, .75rem); }
+.discover-admin > summary:focus-visible { outline: 2px solid var(--mx-accent-text); outline-offset: 3px; }

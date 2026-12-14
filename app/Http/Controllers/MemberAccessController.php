@@ -48,6 +48,7 @@ final class MemberAccessController
         return Inertia::render('MemberAccess', StudioLayout::for($member, 'access') + [
             'summary' => AccountSummary::of($member),
             'expired' => $member->hasAccessExpired(),
+            'hasActiveAccess' => $canWatch,
             'accounts' => $accounts->map(function (ServerAccount $account) use ($canWatch, $member) {
                 $server = $account->mediaServer;
                 $active = $account->status === AccountStatus::Active;
@@ -81,7 +82,8 @@ final class MemberAccessController
             'extensionUrl' => MemberRequests::canAskForTime($member) ? route('filament.app.studio.access.extension') : null,
             'extensionPending' => ExtensionRequest::query()->where('user_id', $member->id)->where('status', 'pending')->exists(),
             'helpText' => app(SiteSettings::class)->get('help_text'),
-            'highlights' => Inertia::defer(fn () => $highlights->for($member, $accounts->isNotEmpty())),
+            // Retain the old partial response for existing clients; the access page no longer loads it.
+            'highlights' => Inertia::optional(fn () => $highlights->for($member, $accounts->isNotEmpty())),
         ]);
     }
 

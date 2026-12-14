@@ -283,7 +283,11 @@ final class Theme
         }
         $value = self::plugin($scope)?->manifest['theme']['tokens'][$mode]['button-style'] ?? null;
 
-        return is_string($value) && in_array($value, self::BUTTON_STYLES, true) ? $value : 'mixed';
+        if (is_string($value) && in_array($value, self::BUTTON_STYLES, true)) {
+            return $value;
+        }
+
+        return $scope !== 'admin' && self::plugin($scope) === null ? 'outlined' : 'mixed';
     }
 
     /** @return list<string> */

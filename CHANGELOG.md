@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Standard public and member actions default to the shared outlined style; existing explicit overrides and theme manifests still win. Member utility links move to the mobile account menu. Home keeps a single contextual access action, access management no longer loads club activity or inactive request quotas, and Discover provides a compact access notice, gated administrator controls and personal recommendation rails.
+
 Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.
 
 - Sign-in reports explicit connection failures rather than inferring failure from a completed redirect. Shared portal controls theme browser autofill; the empty member home uses a compact welcome and themed shortcuts, without duplicate Discover navigation or decorative horizon. Discover uses its navigation title and retains access checks.

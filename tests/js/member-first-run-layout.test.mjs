@@ -37,8 +37,10 @@ test('request access keeps all existing gated actions in one member action group
     assert.match(card, /v-if="enableOwnUrl"/);
     assert.match(card, /selfPermission\.post\(enableOwnUrl/);
     assert.match(card, /v-if="ownAdminUrl"/);
-    assert.match(card, /:href="urls\.access"/);
-    assert.match(card, /v-if="!ownAdminUrl"/);
+    const notice = view.match(/<MxNotice v-if="requestAccess"[\s\S]*?<\/MxNotice>/)?.[0];
+    assert.ok(notice);
+    assert.match(notice, /:href="urls\.access"/);
+    assert.match(notice, /:href="urls\.help"/);
     assert.match(card, /v-if="urls\.requestSettings"/);
     assert.doesNotMatch(card, /:settings-url=/);
     const css = source('resources/theme/member.css') + source('resources/theme/components.css');

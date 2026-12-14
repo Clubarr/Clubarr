@@ -152,18 +152,17 @@ test('the member home offers playback shortcuts for all three watchable servers'
     }
 });
 
-test('library, community and statistics are in navigation rather than the profile menu', async () => {
+test('library and statistics are desktop navigation and mobile account shortcuts', async () => {
     const links = { ...urls, wishes: '/wishes' };
     const html = await render(MemberLayout, { title: 'Library', site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls: links, current: 'find', badges: {} });
     const mainNav = html.match(/<nav class="mx-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
-    const secondary = html.match(/<nav class="mx-secondary-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
+    assert.doesNotMatch(html, /class="mx-secondary-nav"/);
     const menu = html.match(/id="mx-account-menu"[\s\S]*?<\/form>/)[0];
     for (const href of ['/find', '/my-stats']) {
         assert.ok(mainNav.includes('href="' + href + '"'));
-        assert.ok(secondary.includes('href="' + href + '"'));
-        assert.ok(!menu.includes('href="' + href + '"'));
+        assert.ok(menu.includes('href="' + href + '"'));
     }
-    for (const nav of [mainNav, secondary, menu]) {
+    for (const nav of [mainNav, menu]) {
         assert.ok(!nav.includes('href="/wishes"'));
     }
     assert.ok(mainNav.includes('href="/club"'));
