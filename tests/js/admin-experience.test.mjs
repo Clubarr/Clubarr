@@ -67,3 +67,28 @@ test('request settings uses the shared panel and header system', () => {
     assert.match(source, /<SectionLinks /);
     assert.match(source, /@submit.prevent="saveConnection"/);
 });
+
+test('Arr edit links preserve the selected provider and target the connection form', () => {
+    const overview = read('app/Integrations/IntegrationOverview.php');
+    assert.match(overview, /'server' => \$server->id, 'type' => \$kind/);
+    const settings = read('resources/js/pages/RequestSettings.vue');
+    assert.match(settings, /ref\(props\.selectedType === 'tv' \? 'tv' : 'movie'\)/);
+    assert.match(read('app/Http/Controllers/StudioConnectionsController.php'), /'selectedType' =>/);
+});
+
+test('Insights and Requests use the authoritative permission map on every page', () => {
+    for (const path of ['resources/js/components/analytics/AnalyticsNav.vue', 'resources/js/components/admin/RequestNav.vue']) {
+        const nav = read(path);
+        assert.match(nav, /page\.props\.adminNavigation/);
+        assert.match(nav, /\.links\?\./);
+    }
+    assert.match(read('resources/js/components/analytics/AnalyticsNav.vue'), /\['analytics-requests', 'Requests',/);
+});
+
+test('connection tests provide local pending feedback and cannot submit the same test twice', () => {
+    const source = read('resources/js/pages/IntegrationSettings.vue');
+    const dialog = source.split('<dialog ref="editorDialog"')[1].split('</dialog>')[0];
+    assert.match(dialog, /form\.processing && form\.test/);
+    assert.match(dialog, /role="status"/);
+    assert.match(dialog, /:disabled="!form\.url \|\| busy"/);
+});
