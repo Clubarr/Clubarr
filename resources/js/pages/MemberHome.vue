@@ -76,6 +76,12 @@ const quickActions = computed(() => [
 
 <template>
     <AppShell :title="t('Home')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+        <div v-if="announcements.length" class="home-announcements">
+            <MxNotice v-for="announcement in announcements" :key="`a${announcement.id}`" tone="info" :title="announcement.title">
+                <p class="home-pre">{{ announcement.body }}</p>
+            </MxNotice>
+        </div>
+
         <header class="portal-hero">
             <div class="portal-hero-content">
                 <span class="portal-eyebrow">{{ site.name }} · {{ t('Member portal') }}</span>
@@ -112,7 +118,7 @@ const quickActions = computed(() => [
             </nav>
         </div>
 
-        <div v-if="notices.length || announcements.length || readyRequests || onboardingPending" class="home-notices">
+        <div v-if="notices.length || readyRequests || onboardingPending" class="home-notices">
             <MxNotice v-if="onboardingPending" tone="info" :title="t('Finish getting started')">
                 <p>{{ t('A few steps are left before you can watch everywhere you want.') }}</p>
                 <template #actions><Link class="mx-btn mx-btn-small mx-btn-primary" :href="urls.start">{{ t('Continue') }}</Link></template>
@@ -125,9 +131,6 @@ const quickActions = computed(() => [
             </MxNotice>
             <MxNotice v-if="readyRequests" tone="ok" :title="tc('{1} A request is ready to watch|[2,*] :count requests are ready to watch', readyRequests)">
                 <template #actions><Link class="mx-btn mx-btn-small" :href="`${urls.requests}#history-heading`">{{ t('My requests') }}</Link></template>
-            </MxNotice>
-            <MxNotice v-for="announcement in announcements" :key="`a${announcement.id}`" tone="info" :title="announcement.title">
-                <p class="home-pre">{{ announcement.body }}</p>
             </MxNotice>
         </div>
 
