@@ -5,6 +5,9 @@ import '../../resources/theme/index.js';
 import presets from '../../resources/theme/presets.json';
 import componentTokens from '../../resources/theme/component-tokens.json';
 import Panel from '../../resources/js/components/admin/Panel.vue';
+import SeasonsStudio from '../../resources/js/components/admin/SeasonsStudio.vue';
+import SectionLinks from '../../resources/js/components/admin/SectionLinks.vue';
+import { seasonDefaults } from '../../resources/js/support/seasonsStudio.js';
 import ThemeStudioDraft from '../../resources/js/components/admin/ThemeStudioDraft.vue';
 import Meter from '../../resources/js/components/admin/Meter.vue';
 import StatusBadge from '../../resources/js/components/admin/StatusBadge.vue';
@@ -165,6 +168,51 @@ async function studio() {
     root.removeAttribute('style');
 }
 
+
+async function seasonalControls() {
+    const values = ref({ ...seasonDefaults });
+    let saves = 0;
+    const app = createApp({
+        render() {
+            return h('section', { class: 'cx' }, [
+                h(SectionLinks, { label: 'Plugin sections', sections: [{ id: 'season-settings', label: 'Season settings' }] }),
+                h('div', { id: 'season-settings' }, [
+                    h(SeasonsStudio, {
+                        values: values.value, fields: Object.keys(seasonDefaults).map(name => ({ name })), errors: {}, enabled: true, dirty: true,
+                        onChange: (key, value) => { values.value[key] = value; },
+                        onSave: () => { saves++; },
+                        onReset: () => { values.value = { ...seasonDefaults }; },
+                    }),
+                ]),
+            ]);
+        },
+    });
+    app.mount('#app');
+    await nextTick();
+    const check = (ok, message) => { if (!ok) throw Error('Seasons controls: ' + message); };
+    check(get('.cx-section-links a').getAttribute('href') === '#season-settings' && get('#season-settings'), 'section link target exists');
+    for (const season of ['halloween', 'new-year', 'christmas']) {
+        get('[data-season="' + season + '"]').click();
+        await nextTick();
+        check(values.value.preset === season && values.value.mode === 'manual', 'select ' + season);
+        check(get('[data-season="' + season + '"]').getAttribute('aria-pressed') === 'true', 'selected state ' + season);
+        check(document.querySelectorAll('.visual-preview-stage canvas').length === 1, 'one live preview canvas');
+    }
+    const previewButton = label => [...document.querySelectorAll('.visual-preview button')].find(button => button.textContent.trim() === label);
+    previewButton('Stop preview').click();
+    await nextTick();
+    check(!get('.visual-preview-stage canvas'), 'stop preview');
+    previewButton('Play preview').click();
+    await nextTick();
+    check(document.querySelectorAll('.visual-preview-stage canvas').length === 1, 'restart preview');
+    const save = get('.seasons-save button.is-primary');
+    save.click();
+    await nextTick();
+    check(saves === 1, 'save emits one submission');
+    app.unmount();
+    check(!get('.clubarr-visual-effects'), 'preview renderer removed on unmount');
+}
+
 async function run() {
     let count = 0;
     for (const name of ['default', ...Object.keys(presets), 'custom']) {
@@ -178,6 +226,8 @@ async function run() {
     }
     result.textContent = 'running studio';
     await studio();
+    result.textContent = 'running seasonal controls';
+    await seasonalControls();
     result.dataset.result = 'passed';
     result.textContent = count + ' mounted Vue theme combinations and studio draft checks passed';
 }
