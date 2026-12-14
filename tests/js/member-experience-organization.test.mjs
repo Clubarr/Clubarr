@@ -32,7 +32,7 @@ test('access page no longer renders the club activity feed or inactive request a
 test('Discover uses a member-facing access notice and a separate administrator disclosure', () => {
     const view = source('resources/js/pages/MemberRequests.vue');
     assert.match(view, /class="discover-access-notice"/);
-    assert.match(view, /<details[^>]*class="discover-admin"/);
+    assert.match(view, /<details[^>]*class="[^"]*\bdiscover-admin\b[^"]*"/);
     assert.doesNotMatch(view, /<RequestAccess v-if="requestAccess"/);
 });
 
