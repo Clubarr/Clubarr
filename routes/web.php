@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\NewsletterUnsubscribeController;
+use App\Http\Controllers\VisualEffectsController;
 use App\Models\Maintenance;
 use App\Models\MediaServer;
 use App\Models\ServerCheck;
@@ -14,7 +15,7 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 // Only sanitized visual configuration; never return plugin settings or credentials.
-Route::get('/visual-effects/{surface}', \App\Http\Controllers\VisualEffectsController::class)
+Route::get('/visual-effects/{surface}', VisualEffectsController::class)
     ->whereIn('surface', ['public', 'member', 'admin'])
     ->middleware(['auth.session', 'throttle:30,1,visual-effects'])
     ->name('visual-effects');
