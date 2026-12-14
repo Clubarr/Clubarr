@@ -1,5 +1,6 @@
-// Inertia reports validation errors and success separately. If a visit ends
-// without either, there was no usable response. Never keep a login pending forever.
+// Inertia can finish a visit during a redirect without delivering a success
+// callback to the departing component. Report explicit transport/HTTP errors,
+// not an inferred failure from onFinish. The deadline still bounds requests.
 export function signInAttempt(form, sensitiveField, notice, {
     schedule = fn => setTimeout(fn, 30000),
     unschedule = timer => clearTimeout(timer),
@@ -10,12 +11,15 @@ export function signInAttempt(form, sensitiveField, notice, {
         unschedule(attempt.timer);
         active = null;
         form.reset(sensitiveField);
-        if (!attempt.responded && !attempt.cancelled) notice('connection');
+    }
+    function failed(attempt) {
+        if (active === attempt && !attempt.cancelled) notice('connection');
+        return false;
     }
     function start(url) {
         if (active || form.processing) return;
         notice('');
-        const attempt = { responded: false, cancelled: false };
+        const attempt = { cancelled: false };
         active = attempt;
         attempt.timer = schedule(() => {
             if (active !== attempt) return;
@@ -26,12 +30,20 @@ export function signInAttempt(form, sensitiveField, notice, {
         });
         try {
             form.post(url, {
-                onSuccess: () => { attempt.responded = true; },
-                onError: () => { attempt.responded = true; },
+                onSuccess: () => { if (active === attempt && !attempt.cancelled) notice(''); },
+                onError: () => { /* Inertia displays server-side validation errors. */ },
+                onNetworkError: () => failed(attempt),
+                onHttpException: response => {
+                    // Inertia location responses are navigation, not a failed login.
+                    const headers = response?.headers;
+                    if (response?.status === 409 && (headers?.get?.('x-inertia-location') || headers?.['x-inertia-location'])) return;
+                    return failed(attempt);
+                },
                 onCancel: () => { attempt.cancelled = true; },
                 onFinish: () => finish(attempt),
             });
         } catch {
+            failed(attempt);
             finish(attempt);
         }
     }

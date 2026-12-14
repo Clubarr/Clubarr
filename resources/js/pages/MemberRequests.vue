@@ -198,11 +198,12 @@ function showSavedRequest(anchor) {
 </script>
 
 <template>
-    <AppShell :title="t('Requests')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+    <AppShell :title="t('Discover')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="mx-head">
             <div class="mx-head-text">
-                <h1>{{ t('Ask for a title') }}</h1>
-                <p>{{ t('Find a film or series and see where your requests stand.') }}</p>
+                <h1>{{ t('Discover') }}</h1>
+                <p v-if="catalogEnabled">{{ t('Find a film or series and see where your requests stand.') }}</p>
+                <p v-else>{{ t('Request access') }} · {{ t('My requests') }}</p>
             </div>
             <div class="mx-head-actions"><a class="mx-btn" href="#history-heading">{{ t('My requests') }}</a><Link v-if="urls.find && site?.portal?.library !== false" class="mx-btn" :href="urls.find">{{ t('Library') }}</Link></div>
             <QuotaSummary v-if="catalogEnabled && canSubmit" :remaining="remaining" :limit="quotaLimit" />

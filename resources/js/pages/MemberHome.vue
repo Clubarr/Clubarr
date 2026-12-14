@@ -95,23 +95,19 @@ const quickActions = computed(() => [
                 :aria-label="t('Film or series title')" :placeholder="t('Search films and series')">
             <button type="submit" class="mx-icon-btn" :aria-label="t('Search')"><component :is="memberHomeIcons.find" aria-hidden="true" /></button>
         </form>
-        <Link v-else-if="showDiscovery && urls.requests" class="home-discover mx-link" :href="urls.requests">
-            <component :is="memberHomeIcons.request" aria-hidden="true" />{{ t('Discover') }}
-        </Link>
         <div v-if="announcements.length" class="home-announcements">
             <AnnouncementBanner v-for="announcement in announcements" :key="announcement.id" :announcement="announcement" />
         </div>
 
-        <header class="portal-hero">
-            <div class="hero-scene" aria-hidden="true">
-                <img v-if="featured?.poster && !artworkFailed" :src="featured.poster" alt="" @error="artworkFailed = true">
-                <span v-else class="hero-horizon"></span>
+        <header class="portal-hero" :class="{ 'is-artless': !featured?.poster || artworkFailed }">
+            <div v-if="featured?.poster && !artworkFailed" class="hero-scene" aria-hidden="true">
+                <img :src="featured.poster" alt="" @error="artworkFailed = true">
             </div>
             <div class="portal-hero-content">
                 <span class="portal-eyebrow">{{ featured ? (featured.percent != null ? t('Continue watching') : t('New on your servers')) : site?.name }}</span>
-                <h1>{{ featured?.title || t('Your next movie night') }}</h1>
+                <h1>{{ featured?.title || (firstName ? t('Welcome back, :name', { name: firstName }) : t('Welcome back')) }}</h1>
                 <p v-if="featured">{{ [featured.year, featured.server, featured.percent != null ? t(':percent% watched', { percent: featured.percent }) : null].filter(Boolean).join(' · ') }}</p>
-                <p v-else>{{ firstName ? t('Welcome back, :name', { name: firstName }) : t('Welcome back') }}</p>
+                <p v-else>{{ hasActive ? t('Your media, requests and membership in one place.') : t('Open your invitation link or enter the code to get access.') }}</p>
                 <div class="portal-hero-actions">
                     <a v-if="featured?.watch" class="mx-btn mx-btn-primary" :href="featured.watch" target="_blank" rel="noopener noreferrer">
                         <component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Watch now') }}<span class="mx-sr">{{ t('(opens in a new tab)') }}</span>
