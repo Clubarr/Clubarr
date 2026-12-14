@@ -99,7 +99,7 @@ function saveConnection() {
                     <label v-for="[type, label] in [['movie', 'Radarr · Films'], ['tv', 'Sonarr · Series']]" :key="type">{{ label }}
                         <select v-model="sourcesForm[type]">
                             <option :value="null">First configured connection</option>
-                            <option v-for="server in servers.filter(server => server.enabled && server.connections[type].enabled)" :key="server.id" :value="server.id">{{ server.name }}</option>
+                            <option v-for="server in servers.filter(server => server.enabled && server.connections[type].enabled && (!server.connections[type].usesIntegration || server.connections[type].integrationUrl))" :key="server.id" :value="server.id">{{ server.name }}</option>
                         </select>
                     </label>
                 </div>
@@ -137,13 +137,15 @@ function saveConnection() {
                 </div>
                 <label class="checkbox-label"><input v-model="form.enabled" type="checkbox" :disabled="loading || form.processing"> Allow direct requests on this server</label>
                 <template v-if="form.enabled">
-                    <label v-if="connection?.integrationUrl" class="cx-check"><input v-model="form.use_integration" type="checkbox" :disabled="loading || form.processing"> {{ t('Use existing integration') }}</label>
+                    <label v-if="connection?.integrationUrl || form.use_integration" class="cx-check"><input v-model="form.use_integration" type="checkbox" :disabled="loading || form.processing"> {{ t('Use existing integration') }}</label>
                     <div v-if="form.use_integration && connection?.integrationUrl" class="cx-notice is-ok" role="status"><div><strong>{{ t('Using saved connection') }}</strong><p>{{ connection.integrationUrl }}</p><small>{{ t('Choose a quality profile and root folder. No API key needs to be entered again.') }}</small></div></div>
+                    <p v-else-if="form.use_integration" class="cx-notice is-warn" role="status">{{ t('The linked integration is unavailable.') }} <Link v-if="urls.integrations" :href="urls.integrations">{{ t('Open integrations') }}</Link></p>
                     <template v-else>
+                        <p v-if="!connection?.integrationUrl && urls.integrations" class="cx-hint"><Link :href="urls.integrations">{{ t('Open integrations') }}</Link></p>
                         <label>Internal address<input v-model.trim="form.url" type="url" required :disabled="loading" placeholder="http://192.168.1.10:7878"></label>
                         <label>API key<input v-model="form.key" type="password" autocomplete="off" :disabled="loading" placeholder="Leave empty to use a saved key"></label>
                     </template>
-                    <button class="button secondary" type="button" :disabled="(!form.use_integration && !form.url) || loading || form.processing" @click="readOptions">{{ loading ? 'Connecting…' : 'Load profiles and folders' }}</button>
+                    <button class="button secondary" type="button" :disabled="(form.use_integration ? !connection?.integrationUrl : !form.url) || loading || form.processing" @click="readOptions">{{ loading ? 'Connecting…' : 'Load profiles and folders' }}</button>
                     <p v-if="optionsError" class="request-error" role="alert">{{ optionsError }}</p>
                     <div v-if="options" class="form-grid">
                         <label>Quality profile
