@@ -61,7 +61,7 @@ class ThemeEngineV2Test extends TestCase
     public function test_v3_individual_component_values_override_presets_without_leaking_scopes(): void
     {
         $manifest = $this->manifest(['engine' => 3, 'tokens' => [
-            'light' => ['component-gap' => '0.5rem', 'component-preset' => 'editorial', 'chart-line-width' => '4'],
+            'light' => ['component-gap' => '0.5rem', 'component-preset' => 'editorial', 'chart-line-width' => '4', 'component-poster-ratio' => '3 / 4', 'component-feedback-duration' => '240ms'],
             'dark' => ['component-preset' => 'compact', 'component-gap' => '1.25rem', 'component-empty-icon' => '32px'],
         ]]);
         Manifest::fromArray($manifest);
@@ -73,6 +73,8 @@ class ThemeEngineV2Test extends TestCase
         $this->assertSame(2, substr_count($css, '--v3-gap:0.5rem'));
         $this->assertSame(2, substr_count($css, '--v3-gap:1.25rem'));
         $this->assertSame(2, substr_count($css, '--v3-chart-line-width:4'));
+        $this->assertSame(2, substr_count($css, '--v3-poster-ratio:3 / 4'));
+        $this->assertSame(2, substr_count($css, '--v3-feedback-duration:240ms'));
         $this->assertStringNotContainsString('--v3-gap:1rem;', $css);
         $this->assertStringNotContainsString('--v3-gap:0.375rem;', $css);
         $this->assertStringNotContainsString('--v3-chart-line-width:3;', $css);
@@ -88,7 +90,9 @@ class ThemeEngineV2Test extends TestCase
     public function test_v3_individual_values_are_allowlisted_and_versioned(): void
     {
         foreach ([
-            ['component-gap', '0.5rem'], ['component-empty-icon', '32px'],
+            ['component-panel-tint', '9%'], ['component-empty-border', 'solid'],
+            ['component-poster-radius', '12px'], ['component-feedback-duration', '120ms'],
+            ['component-poster-ratio', '4 / 5'], ['component-gap', '0.5rem'], ['component-empty-icon', '32px'],
             ['chart-line-width', '4'], ['component-corner-radius', '0px'],
         ] as [$name, $value]) {
             $this->assertTrue(Manifest::validToken($name, $value, 3));
@@ -96,7 +100,9 @@ class ThemeEngineV2Test extends TestCase
             $this->assertFalse(Manifest::validToken($name, $value, 1));
         }
         foreach ([
-            ['component-gap', 'calc(100vw)'], ['component-gap', '9999rem'],
+            ['component-panel-tint', '100%'], ['component-empty-border', 'none'],
+            ['component-feedback-duration', '1s'], ['component-poster-ratio', '1 / 0'],
+            ['component-poster-radius', 'var(--radius)'], ['component-gap', 'calc(100vw)'], ['component-gap', '9999rem'],
             ['component-empty-icon', '1px'], ['chart-line-width', '4;display:none'],
             ['component-corner-radius', ['0px']], ['component-arbitrary', 'red'],
         ] as [$name, $value]) {

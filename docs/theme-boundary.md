@@ -54,3 +54,7 @@ The Join page owns eligibility and the next onboarding step. InvitationCelebrati
 Keep the card, ticket and finite transitions in resources/theme/components/InvitationCelebration.css. The shared renderer in resources/theme/visual-effects.js reads the public palette at mount and stops drawing invitation confetti after five seconds. Primary button colors come from the V3 button pair.
 
 The WebKit portal gate runs tests/browser/invitation.mjs. To run it independently, set THEME_PLAYWRIGHT_MODULE to the installed Playwright index.mjs and THEME_BROWSER to webkit or chromium. Set SHOTS to an output directory for screenshots at all six widths. The fixture mounts the actual Vue dialog with simulated Inertia props. For device QA, open a fresh valid invite on iOS Safari, rotate with browser chrome visible, check the safe areas and verify that continuing returns focus to the joining form without consuming the code.
+
+### Member and public regression checks
+
+Keep poster geometry, feedback timing, panel tint and empty outlines in the V3 component registry. Update the manifest schema, preview samples and export round-trip tests together. Compare a populated home with a member awaiting access. Verify keyboard focus and the static layout with effects disabled. Check public status in both modes without an authenticated session.

@@ -43,3 +43,7 @@
 .mx-public .public-form input:not([type="checkbox"], [type="radio"]), .mx-public .public-form textarea { width: 100%; min-height: 2.75rem; padding: .55rem .8rem; border: 1px solid var(--mx-control); border-radius: var(--mx-radius-sm); background: var(--mx-surface); color: var(--mx-text); font: inherit; font-weight: 400; }
 .mx-public .public-form .button { min-height: 2.75rem; }
 .mx-public .public-form .honeypot { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.mx-public-showcase { background-image: radial-gradient(ellipse at 10% 5%, var(--mx-accent-soft), transparent 75%); }
+.mx-public-symbol { box-shadow: var(--v3-shadow, var(--mx-shadow)); }
+.mx-public-card { background-image: var(--mx-panel-light); }
+.mx-public-inner { padding-bottom: env(safe-area-inset-bottom); }

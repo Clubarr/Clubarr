@@ -30,3 +30,6 @@
 .stats-rank { flex: none; width: 1.5rem; color: var(--mx-faint); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .stats-value { flex: none; color: var(--mx-muted); font-size: .875rem; font-weight: var(--v3-heading-weight, 600); white-space: nowrap; }
 .mx-card.mx-list { padding-block: .4rem; }
+.stats-range button[aria-pressed="true"] { font-weight: 700; }
+.stats-value { font-variant-numeric: tabular-nums; }
+.stats-bars li:focus-within .stats-bar { outline: 2px solid var(--mx-text); outline-offset: 2px; }

@@ -13,3 +13,6 @@
 .acc-actions { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .5rem); }
 .acc-member { display: grid; gap: var(--v3-gap, 1rem); }
 .acc-form { max-width: none; }
+.acc-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--v3-layout-member-server-width, 22rem)), 1fr)); }
+.acc-card:target { outline-color: var(--mx-accent-text); }
+.acc-card :deep(.mx-status) { max-width: 100%; white-space: normal; }

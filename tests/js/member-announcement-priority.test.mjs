@@ -21,7 +21,7 @@ test('admin announcements appear before the welcome banner and quick actions, ex
     const actions = html.indexOf('class="home-actions"');
     const onboarding = html.indexOf('Finish getting started');
     assert.ok(announcement >= 0 && hero > announcement && actions > hero);
-    assert.ok(onboarding > actions);
+    assert.ok(onboarding > hero && onboarding < actions);
     assert.equal(html.split('Club update').length - 1, 1);
     assert.match(html, /Important message/);
 });

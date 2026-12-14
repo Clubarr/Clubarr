@@ -25,7 +25,7 @@
 .mx-notice.is-info { border-left-color: var(--mx-info); } .mx-notice.is-info > svg { color: var(--mx-info); }
 
 /* Empty states */
-.mx-empty { display: grid; justify-items: start; gap: var(--v3-gap, .5rem); padding: var(--v3-padding, clamp(1.25rem, 3vw, 2rem)); border: 1px dashed var(--mx-line-strong); border-radius: var(--v3-radius, var(--mx-radius)); color: var(--mx-muted); }
+.mx-empty { display: grid; justify-items: start; gap: var(--v3-gap, .5rem); padding: var(--v3-padding, clamp(1.25rem, 3vw, 2rem)); border: 1px var(--v3-empty-border, dashed) var(--mx-line-strong); border-radius: var(--v3-radius, var(--mx-radius)); color: var(--mx-muted); }
 .mx-empty > svg { color: var(--mx-faint); }
 .mx-empty strong { color: var(--mx-text); font-size: 1.05rem; }
 .mx-empty-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .4rem; }
@@ -37,12 +37,12 @@
 .mx-empty--compact .mx-empty-actions { margin-top: .5rem; }
 
 /* Skeletons */
-.mx-skel { display: grid; gap: var(--v3-gap, .6rem); }
-.mx-skel-line, .mx-skel-poster { border-radius: var(--v3-radius, 6px); background: var(--mx-sunken); animation: mx-pulse 1.6s ease-in-out infinite; }
+.mx-skel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v3-gap, .6rem); }
+.mx-skel-line, .mx-skel-poster { border-radius: var(--v3-radius, 6px); background: var(--mx-sunken); animation: mx-pulse 1.6s ease-in-out 3; }
 .mx-skel-line { height: var(--v3-skeleton-height, .9rem); }
 .mx-skel-line:nth-child(2n) { width: 72%; }
-.mx-skel-poster { aspect-ratio: 2 / 3; border-radius: var(--mx-radius-sm); }
-.mx-skel-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(var(--mx-poster, 9.5rem), 1fr)); }
+.mx-skel-poster { aspect-ratio: var(--v3-poster-ratio, 2 / 3); border-radius: var(--v3-poster-radius, var(--mx-radius-sm)); }
+.mx-skel-row { display: grid; gap: 1rem; grid-auto-flow: column; grid-auto-columns: min(44%, var(--mx-poster, 9.5rem)); overflow: hidden; }
 @keyframes mx-pulse { 50% { opacity: .55; } }
 
 .nav-badge { display: inline-grid; place-items: center; min-width: 1.4rem; min-height: 1.4rem; padding: 0 .25rem; border: 1px solid currentColor; border-radius: var(--v3-radius, 999px); background: var(--accent); color: var(--on-accent); font-size: .75rem; font-weight: 750; line-height: 1; }

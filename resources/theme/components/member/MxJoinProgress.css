@@ -4,3 +4,6 @@
 .join-stages li[aria-current] { border-color: var(--mx-accent); color: var(--mx-text); background: var(--mx-raised); }
 .join-stages li.is-done { color: var(--mx-ok); }
 .join-stage-icon { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--mx-raised); }
+.join-stages li[aria-current] { background: var(--mx-accent-soft); font-weight: 700; }
+.join-stages li[aria-current] .join-stage-icon { background: var(--mx-accent); color: var(--mx-on-accent); }
+.join-stages li.is-done .join-stage-icon { background: var(--mx-ok-soft); }

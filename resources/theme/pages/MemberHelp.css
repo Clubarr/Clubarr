@@ -19,3 +19,5 @@
 .help-guide :deep(p), .help-guide :deep(ul), .help-guide :deep(ol) { margin: 0 0 .75rem; }
 .help-unread { display: flex; align-items: center; justify-content: space-between; gap: var(--v3-gap, .75rem); min-height: 3.25rem; text-decoration: none; }
 .help-form { max-width: none; }
+.help-entry[open] summary { color: var(--mx-accent-text); border-bottom: 1px solid var(--mx-line); }
+.help-entry summary:focus-visible { outline-offset: -3px; }

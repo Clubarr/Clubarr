@@ -12,14 +12,14 @@ test('component tokens retain defaults and preview selected theme geometry', () 
     assert.equal(previewStyle(theme, 'light', previewOptions(), 'member')['--tp-button-height'], '52px');
     assert.equal(previewStyle(theme, 'dark', previewOptions(), 'member')['--tp-button-height'], '44px');
     assert.equal(previewStyle(theme, 'light', previewOptions(), 'admin')['--tp-button-radius'], '999px');
-    assert.equal(previewStyle({}, 'dark', previewOptions(), 'member')['--tp-button-radius'], '999px');
+    assert.equal(previewStyle({}, 'dark', previewOptions(), 'member')['--tp-button-radius'], '10px');
 });
 
 test('public and member buttons consume theme-owned geometry with a core touch floor', () => {
     const css = source('public/css/portal-chrome.css');
     assert.match(css, /\.site-public \.btn\s*\{[^}]*min-height:\s*max\(2\.75rem, var\(--mx-button-height\)\)[^}]*border-radius:\s*var\(--mx-button-radius\)/);
     assert.match(css, /\.mx-btn-small\s*\{[^}]*min-height:\s*max\(2\.75rem, var\(--mx-button-height\)\)/);
-    assert.match(source('public/css/member-tokens.css'), /--mx-button-radius:\s*999px/);
+    assert.match(source('public/css/member-tokens.css'), /--mx-button-radius:\s*10px/);
 });
 
 test('preview respects theme button presets without changing admin appearance', () => {
@@ -115,5 +115,21 @@ test('individual token registry and manifest schema agree on all allowed values'
             const deny = schema.properties.theme.allOf[0].then.properties.tokens.properties[mode].not.anyOf;
             assert.ok(deny.some(rule => rule.required.includes(name)), name + ' legacy guard');
         }
+    }
+});
+
+test('poster, panel and feedback capabilities round trip and preview independently', async () => {
+    const { createStudioDraft, setStudioToken, exportStudioDraft, importStudioDraft } = await import('../../resources/theme/studio.js');
+    let draft = createStudioDraft();
+    for (const [key, value] of Object.entries({
+        'poster-ratio': '4 / 5', 'poster-radius': '12px', 'feedback-duration': '120ms',
+        'panel-tint': '6%', 'empty-border': 'dotted',
+    })) {
+        const name = 'component-' + key;
+        draft = setStudioToken(draft, 'dark', name, value);
+        const roundTrip = importStudioDraft(exportStudioDraft(draft));
+        assert.equal(previewStyle(roundTrip, 'dark', previewOptions(), 'member')['--v3-' + key], value);
+        assert.equal(previewStyle(roundTrip, 'light', previewOptions(), 'member')['--v3-' + key], undefined);
+        assert.throws(() => setStudioToken(draft, 'light', name, value + ';display:none'));
     }
 });

@@ -393,5 +393,50 @@
             "circle",
             "plain"
         ]
+    },
+    "component-poster-ratio": {
+        "key": "poster-ratio",
+        "values": [
+            "2 / 3",
+            "3 / 4",
+            "4 / 5",
+            "1 / 1"
+        ]
+    },
+    "component-poster-radius": {
+        "key": "poster-radius",
+        "values": [
+            "0px",
+            "4px",
+            "8px",
+            "12px",
+            "16px"
+        ]
+    },
+    "component-panel-tint": {
+        "key": "panel-tint",
+        "values": [
+            "0%",
+            "3%",
+            "6%",
+            "9%"
+        ]
+    },
+    "component-feedback-duration": {
+        "key": "feedback-duration",
+        "values": [
+            "0ms",
+            "120ms",
+            "180ms",
+            "240ms"
+        ]
+    },
+    "component-empty-border": {
+        "key": "empty-border",
+        "values": [
+            "solid",
+            "dashed",
+            "dotted"
+        ]
     }
 }

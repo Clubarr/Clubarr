@@ -8,3 +8,7 @@
 .lib-icon { flex: none; color: var(--mx-accent-text); }
 .lib-title { overflow-wrap: anywhere; }
 .lib-groups { --mx-col: var(--v3-layout-member-library-width, 24rem); }
+.lib-form { max-width: none; }
+.lib-row { max-width: none; }
+.lib-row .mx-input { min-height: max(3rem, var(--mx-button-height)); }
+@media (max-width: 480px) { .lib-row .mx-btn { flex: 1 1 100%; } }

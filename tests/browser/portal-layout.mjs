@@ -18,13 +18,13 @@ const defaults = { foyer: '#e8b44c', streaming: '#e11d48', midnight: '#f43f5e', 
 const cases = [];
 for (const name of [...Object.keys(defaults), 'cinema']) {
     for (const mode of ['light', 'dark']) {
-        for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+        for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
             cases.push({ name, mode, width, accent: name === 'cinema' ? cinema[mode].accent : defaults[name], tokens: name === 'cinema' ? cinema[mode] : {} });
         }
     }
 }
 for (const mode of ['light', 'dark']) {
-    for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+    for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
         cases.push({ name: 'custom-component-theme', mode, width, accent: '#7c3aed', tokens: { 'button-radius': mode === 'light' ? '0px' : '8px', 'button-height': '52px', 'button-padding': '20px' } });
     }
 }
@@ -35,7 +35,7 @@ for (const style of ['filled', 'outlined']) {
 }
 for (const [name, preset] of Object.entries(JSON.parse(source('resources/theme/presets.json')))) {
     for (const mode of ['light', 'dark']) {
-        for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+        for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
             cases.push({ name, preset, mode, width, accent: defaults.classic, tokens: {} });
         }
     }
@@ -57,12 +57,12 @@ for (const name of ['cinema', 'nordic']) {
                 preset[definition.key] = tokens[key];
             }
         }
-        for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+        for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
             cases.push({ name: 'shipped-v3-' + name, mode, width, accent: tokens.accent, tokens, preset, style: tokens['button-style'] });
         }
     }
 }
-assert.equal(cases.filter(c => c.name.startsWith('shipped-v3-')).length, 24);
+assert.equal(cases.filter(c => c.name.startsWith('shipped-v3-')).length, 32);
 
 const safeJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const fixture = `<!doctype html><meta charset="utf-8"><output id="result">running</output><script>

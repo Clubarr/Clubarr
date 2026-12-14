@@ -121,3 +121,19 @@
     scroll-behavior: auto !important;
 }
 .mx[data-theme-motion="off"] :is(.mx-skel-line, .mx-skel-poster) { animation: none; }
+
+/* Account and guest preferences also apply to component feedback. */
+[data-effects-off] .mx, [data-effects-off] .mx *, [data-effects-off] .mx *::before, [data-effects-off] .mx *::after {
+    animation: none !important;
+    transition: none !important;
+}
+:is([data-effects-off] .mx, .mx[data-theme-motion="off"]) :is(.mx-poster, .home-action, .mx-btn, .btn, .mx-title-card, .mx-tab, .mx-nav-link) {
+    transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .mx :is(.mx-poster, .home-action, .mx-btn, .btn, .mx-title-card, .mx-tab, .mx-nav-link) {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+    }
+}

@@ -480,3 +480,17 @@ An existing installed V1 or V2 manifest remains supported; upgrading Clubarr alo
 ### One-way visual migration gate
 
 Migrated page registrations prohibit both current findings and stale grandfathered baseline entries. A pull request must also pass the legacy declaration multiset comparison against its exact base commit: deletions are allowed after updating the snapshot, but adding, duplicating, substituting or moving a legacy declaration to a different file is not. Scoped page CSS may reference only the corresponding registered engine file with standard scoped/src attributes. The gate is a static ownership guard, not a proof of complete visual flexibility or runtime cascade coverage. Engine changes and changes to the guard itself still need review.
+
+### Member presentation in engine 3
+
+Use these optional component tokens in either mode. Values are literal strings. The shared registry supplies Studio controls and validates imported and exported themes.
+
+| Token | Allowed values | Use |
+| --- | --- | --- |
+| component-poster-ratio | 2 / 3, 3 / 4, 4 / 5, 1 / 1 | Poster frame width / height |
+| component-poster-radius | 0px, 4px, 8px, 12px, 16px | Poster corner radius |
+| component-panel-tint | 0%, 3%, 6%, 9% | Accent contribution to panel lighting |
+| component-feedback-duration | 0ms, 120ms, 180ms, 240ms | Interactive feedback timing |
+| component-empty-border | solid, dashed, dotted | Empty state outline |
+
+Check both light and dark previews, including long titles and missing art. Reduced motion and disabled effects take precedence over transition timing. Engines 1 and 2 cannot declare these keys.

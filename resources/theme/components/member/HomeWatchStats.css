@@ -4,3 +4,4 @@
 .home-metric dt { color: var(--mx-muted); font-size: .8125rem; }
 .home-metric dd { margin: 0; color: var(--mx-text); font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .home-metric-top dd { font-size: 1rem; }
+.home-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }

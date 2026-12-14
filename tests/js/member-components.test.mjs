@@ -106,7 +106,8 @@ test('a server tile offers the one next step for its status', async () => {
     const base = { id: 1, name: 'Home', type: 'Jellyfin', kind: 'jellyfin', username: 'anna', setup: '/my-access#server-1' };
     const active = await render(ServerTile, { account: { ...base, status: 'active', watch: 'https://jf.example/web' } });
     assert.match(active, /href="https:\/\/jf\.example\/web"[^>]*target="_blank"[^>]*rel="noopener noreferrer"|target="_blank"[^>]*href="https:\/\/jf\.example\/web"/);
-    assert.match(active, /Watch on Home/);
+    assert.match(active, /Watch now/);
+    assert.match(active, /href="\/my-access#server-1"/);
     assert.match(active, /Signed in as anna/);
     const pending = await render(ServerTile, { account: { ...base, status: 'pending', watch: null } });
     assert.match(pending, /Finish setup/);
@@ -144,9 +145,10 @@ test('the member home offers playback shortcuts for all three watchable servers'
         accounts, membership: { state: 'unlimited', servers: 3 }, warnings: [],
         announcements: [], maintenance: [], resume: null, stats: null,
     });
+    assert.match(html, /href="#servers"/);
     for (const account of accounts) {
         const links = html.match(new RegExp('href="' + account.watch + '"', 'g')) ?? [];
-        assert.ok(links.length >= 2, account.name + ' must appear in both the membership ticket and server tiles');
+        assert.equal(links.length, 1, account.name + ' must appear once in the server picker');
     }
 });
 
