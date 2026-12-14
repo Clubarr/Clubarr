@@ -13,6 +13,12 @@ class AnnouncementBannersTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        User::factory()->create(['is_admin' => true]);
+    }
+
     public function test_banners_are_ordered_by_severity_and_only_visible_during_their_window(): void
     {
         $member = User::factory()->create();

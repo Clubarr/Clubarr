@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignId('announcement_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->primary(['announcement_id', 'user_id']);
+            $table->index('user_id');
         });
     }
 
