@@ -45,6 +45,8 @@ class BackupCenterTest extends TestCase
     {
         $settings = app(SiteSettings::class);
         $this->assertSame('off', $settings->get('backup_schedule'));
+        $this->assertSame('off', app(SystemHealth::class)->backups()['status']);
+        $this->assertContains('Scheduled backups are off', array_column(app(Checks::class)->all(), 'title'));
         Carbon::setTestNow('2027-01-10 03:45:00');
         $this->assertFalse(Backups::due());
         $this->artisan('clubarr:backup', ['--scheduled' => true])->assertSuccessful();
