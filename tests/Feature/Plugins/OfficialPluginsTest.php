@@ -93,11 +93,11 @@ class OfficialPluginsTest extends TestCase
         $effect = VisualEffects::forSurface('public')[0];
         $this->assertSame('custom', $effect['palette']);
         $this->assertSame(['#123456', '#abcdef'], $effect['colors']);
-        $manager->configure($plugin, ['color_primary' => 'url(https://example.test)']);
+        $manager->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'palette' => 'custom', 'color_primary' => 'url(https://example.test)', 'color_secondary' => '#ABCDEF']);
         $effect = VisualEffects::forSurface('public')[0];
         $this->assertArrayNotHasKey('colors', $effect);
         $this->assertArrayNotHasKey('palette', $effect);
-        $manager->configure($plugin, ['palette' => 'theme']);
+        $manager->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'palette' => 'theme']);
         $this->assertSame('theme', VisualEffects::forSurface('public')[0]['palette']);
     }
 
@@ -210,7 +210,7 @@ class OfficialPluginsTest extends TestCase
         $this->flushSession();
         $this->actingAs($this->admin)->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
         $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
-        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'new-year']);
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'new-year', 'public' => 'yes', 'member' => 'yes', 'admin' => 'yes']);
         $this->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
         $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
         $this->getJson('/visual-effects/public')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
