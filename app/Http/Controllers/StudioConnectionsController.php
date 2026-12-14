@@ -203,6 +203,7 @@ class StudioConnectionsController
         return Inertia::render('RequestSettings', StudioLayout::for($admin, 'request-settings') + [
             'expiryDays' => (int) $settings->get('request_expiry_days'),
             'selectedServer' => $request->integer('server'),
+            'selectedType' => $request->query('type') === 'tv' ? 'tv' : 'movie',
             'queueUrl' => route('filament.admin.studio.requests.queue'),
             'policyUrl' => route('filament.admin.studio.requests.policy'),
             'sourcesUrl' => route('filament.admin.studio.requests.sources'),
