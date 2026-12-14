@@ -84,3 +84,16 @@ test('related admin pages have one primary category and a coherent local navigat
     const statistics = await readFile('resources/js/pages/AdminStatistics.vue', 'utf8');
     assert.match(statistics, /<AnalyticsNav /);
 });
+
+test('sidebar uses a compact independently scrolling navigation and semantic group icons', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const layout = await readFile('resources/js/components/admin/AdminLayout.vue', 'utf8');
+    const css = await readFile('resources/theme/admin-experience.css', 'utf8');
+    assert.match(layout, /class="cx-sidebar-head"/);
+    assert.match(layout, /class="cx-nav-group-icon"/);
+    assert.match(layout, /class="cx-nav-chevron"/);
+    assert.match(css, /\.cx-sidebar \.cx-nav\s*\{[^}]*overflow-y: auto/s);
+    assert.match(css, /env\(safe-area-inset-top/);
+    assert.match(css, /env\(safe-area-inset-bottom/);
+    assert.match(css, /\.cx-nav-group-toggle\[aria-expanded="true"\]/);
+});
