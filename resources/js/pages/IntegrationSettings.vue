@@ -154,6 +154,7 @@ function save(test) {
             </div>
             <div class="cx-dialog-body">
             <Notice v-if="editorTestSucceeded" />
+            <p v-if="form.processing && form.test" class="cx-notice" role="status">Testing connection…</p>
             <p class="cx-hint">Connect a service or manage its settings.</p>
             <div v-if="adding" class="cx-actions">
                 <Link v-if="addMediaUrl" class="cx-btn" :href="addMediaUrl">Add media server</Link>
@@ -179,7 +180,7 @@ function save(test) {
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <div class="cx-actions cx-editor-actions">
                     <button class="cx-btn" type="button" :disabled="form.processing" @click="closeEditor">Cancel</button>
-                    <button class="cx-btn" type="button" :disabled="!form.url || busy" @click="save(true)">Test connection</button>
+                    <button class="cx-btn" type="button" :disabled="!form.url || busy" @click="save(true)">{{ form.processing && form.test ? 'Testing…' : 'Test connection' }}</button>
                     <button class="cx-btn is-primary" type="submit" :disabled="!form.url || busy">{{ form.processing ? 'Working…' : 'Save integration' }}</button>
                 </div>
             </form>
