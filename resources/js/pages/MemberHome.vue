@@ -25,7 +25,7 @@ const props = defineProps({
 });
 
 const firstName = computed(() => (props.viewer?.name ?? '').trim().split(/\s+/)[0] ?? '');
-const watchable = computed(() => props.accounts.filter(account => account.watch));
+const watchable = computed(() => props.accounts.filter(account => account.status === 'active' && account.watch));
 const hasActive = computed(() => props.accounts.some(account => account.status === 'active'));
 const m = computed(() => props.membership);
 const showMembershipTicket = computed(() => m.value.state !== 'none' || props.accounts.length > 0 || m.value.canAskForTime);
@@ -159,8 +159,8 @@ const quickActions = computed(() => [
                         <TitleRail :items="upcoming.map(item => ({ ...item, detail: `${item.date} · ${item.detail}`.replace(/ · $/, '') }))" :label="t('Coming soon')" />
                     </MxSection>
                 </Deferred>
-                <h2 v-if="!hasMedia">{{ t('Explore your club') }}</h2>
-                <nav class="home-actions" :aria-label="t('Quick actions')">
+                <h2 v-if="!hasMedia && quickActions.length">{{ t('Explore your club') }}</h2>
+                <nav v-if="quickActions.length" class="home-actions" :aria-label="t('Quick actions')">
                     <Link v-for="action in quickActions" :key="action.key" :href="action.url" class="home-action">
                         <component :is="action.icon" aria-hidden="true" />
                         <span>{{ action.label }}</span>
@@ -174,7 +174,7 @@ const quickActions = computed(() => [
                         <MxTicket :level="3" :title="ticket.title" :tone="ticket.tone" :stub="ticket.stub" :stub-label="ticket.stubLabel">
                             <p v-if="ticket.body">{{ ticket.body }}</p>
                             <template #actions>
-                                <Link class="mx-link" :href="urls.access">{{ t('Manage access') }}</Link>
+                                <Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link>
                                 <Link v-if="m.canAskForTime" class="mx-btn mx-btn-small" :href="`${urls.access}#extension`">{{ t('Ask for more time') }}</Link>
                             </template>
                         </MxTicket>

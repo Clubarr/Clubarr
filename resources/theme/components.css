@@ -73,3 +73,12 @@ button.cx-nav-link.cx-desktop-only { border: 0; background: none; cursor: pointe
 .ca-donut-key [data-tone="warn"] { background: var(--cx-warn); }
 .ca-donut-key [data-tone="fail"] { background: var(--cx-chart-fail); }
 .ca-donut-key [data-tone="off"] { background: var(--cx-off); }
+
+/* Compact states reserve space for content, not default paragraph margins. */
+.mx-empty > p, .mx-notice-body p { margin: 0; overflow-wrap: anywhere; }
+.mx-empty-actions { min-width: 0; max-width: 100%; }
+.mx-empty-actions .mx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+@media (max-width: 420px) {
+    .mx-empty--compact .mx-empty-actions { grid-column: 1 / -1; width: 100%; }
+    .mx-empty--compact .mx-empty-actions .mx-btn { flex: 1 1 auto; }
+}

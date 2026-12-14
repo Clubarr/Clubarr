@@ -12,3 +12,8 @@
     .discover-buttons { width: 100%; }
     .discover-buttons .mx-btn { flex: 1 1 auto; padding-inline: .5rem; }
 }
+
+@media (max-width: 420px) {
+    .discover-toolbar { gap: .5rem; margin-bottom: .25rem; }
+    .discover-grid { padding-inline: .25rem; }
+}

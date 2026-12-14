@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Polish shared member controls and compact empty states, link personal recommendations to authorized library search, keep home playback actions restricted to active accounts and maintain desktop sidebar usability at short viewport heights.
+
 - Standard public and member actions default to the shared outlined style; existing explicit overrides and theme manifests still win. Member utility links move to the mobile account menu and desktop pages share the same sidebar. Home keeps a single contextual access action, access management no longer loads club activity or inactive request quotas, and Discover provides a compact access notice, gated administrator controls and personal recommendation rails.
 
 Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.

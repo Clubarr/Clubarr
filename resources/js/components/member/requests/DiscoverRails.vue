@@ -43,10 +43,10 @@ const cards = computed(() => titles.value.map(popular));
                 </div>
             </div>
             <p class="mx-hint" role="status">{{ tc('{1} :count title|[0,*] :count titles', cards.length) }}</p>
-            <MxEmpty v-if="!cards.length" :title="t('No matching titles.')" :body="t('Choose another content type.')" />
+            <MxEmpty v-if="!cards.length" compact :title="t('No matching titles.')" :body="t('Choose another content type.')" />
             <TitleRail v-else :class="{ 'discover-grid': layout === 'grid' }" :label="t('Popular titles')" :items="cards" @select="emit('open', $event)" />
         </MxSection>
-        <MxEmpty v-else-if="discover" :title="t('No popular titles to show')" :body="t('You can still search the catalogue.')" />
+        <MxEmpty v-else-if="discover" compact :title="t('No popular titles to show')" :body="t('You can still search the catalogue.')" />
         <MxSection v-if="discover?.upcoming.length" id="discover-upcoming" :title="t('Coming soon')" :intro="t('Already on the way to the servers in the next two weeks: no need to request these.')">
             <TitleRail :label="t('Coming soon')" :items="discover.upcoming.map(item => ({ ...item, detail: [item.date, item.detail].filter(Boolean).join(' · ') }))" />
         </MxSection>
