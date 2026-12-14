@@ -328,3 +328,18 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
     .mx-tabs [role="tab"][aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
     .mx-ticket, .mx-empty, .mx-menu-panel, .mx-dialog { background-image: none; }
 }
+
+.mx-home .mx-main { gap: var(--v3-gap, 1rem); padding-top: 1rem; }
+@media (min-width: 1021px) {
+    .mx-home { --home-sidebar: clamp(11rem, 15vw, 15rem); padding-inline-start: var(--home-sidebar); }
+    .mx-home .mx-bar { position: fixed; inset: 0 auto 0 0; width: var(--home-sidebar); height: 100dvh; border-inline-end: 1px solid var(--mx-line); background: var(--mx-surface); }
+    .mx-home .mx-bar-inner { flex-direction: column; align-items: stretch; padding: 1.25rem .85rem; }
+    .mx-home .mx-brand { padding-inline: .5rem; }
+    .mx-home .mx-nav { flex-direction: column; align-items: stretch; gap: .45rem; overflow-y: auto; }
+    .mx-home .mx-nav-link { white-space: normal; overflow-wrap: anywhere; gap: .7rem; }
+    .mx-home .mx-nav-link svg { flex: none; }
+    .mx-home .mx-bar-tools { margin: 0; justify-content: space-between; }
+    .mx-home .mx-menu-panel { inset: auto auto calc(100% + .5rem) 0; }
+    .mx-home .mx-menu { order: -1; }
+    .mx-home .mx-main { max-width: 100rem; }
+}

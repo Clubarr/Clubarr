@@ -58,3 +58,9 @@ The WebKit portal gate runs tests/browser/invitation.mjs. To run it independentl
 ### Member and public regression checks
 
 Keep poster geometry, feedback timing, panel tint and empty outlines in the V3 component registry. Update the manifest schema, preview samples and export round-trip tests together. Compare a populated home with a member awaiting access. Verify keyboard focus and the static layout with effects disabled. Check public status in both modes without an authenticated session.
+
+### Media home
+
+The home shell uses the existing portal links and switches to left navigation at 1021 CSS pixels. Keep search and the featured title ahead of the media rails, with access and server widgets after them in document order. Feature an authorized resume item with artwork first. Newly added items use the library query route when available because their payload carries no playback URL. Missing artwork uses a static theme-coloured landscape. Empty feeds show real club shortcuts.
+
+No additional manifest keys are required. The hero uses the existing member hero columns, heading, padding, surface, accent, shadow and radius controls. Rails use V3 gap and the shared poster ratio and radius. Widgets use the existing server width, action columns and panel tint. Test with discovery and library separately disabled, an empty account, long names and missing artwork. Keep the hero static under all motion settings.
