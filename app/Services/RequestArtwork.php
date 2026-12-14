@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Integrations\ArrRequests;
+use App\Integrations\IntegrationEngine;
 use App\Integrations\Seerr;
 use App\Models\MediaServer;
 use App\Support\CatalogPoster;
@@ -129,7 +130,7 @@ final class RequestArtwork
             if ($server === null || ! $server->is_enabled) {
                 return null;
             }
-            $settings = $server->request_settings[$type] ?? null;
+            $settings = IntegrationEngine::arrConnection($server, $type);
             if (! is_array($settings) || empty($settings['profile']) || empty($settings['root'])) {
                 return null;
             }
