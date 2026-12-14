@@ -45,20 +45,26 @@ final class MemberHighlights
         ];
     }
 
-    private function posterRows(User $member): array
+    /** Personal recommendations belong in Discover, not in access management. */
+    public function recommendations(User $member): array
+    {
+        return $member->hasActiveAccess() ? $this->posterRows($member, true) : [];
+    }
+
+    private function posterRows(User $member, bool $recommendationsOnly = false): array
     {
         $rows = $this->fetch(fn () => $this->watching->posterRows($member)) ?? [];
-        $new = $this->fetch(fn () => $this->new->forMember($member)) ?: ($rows['new'] ?? []);
-        $resume = $rows['continue'] ?? [];
-        if ($resume === [] && ! $this->watching->enabled()) {
+        $new = $recommendationsOnly ? [] : ($this->fetch(fn () => $this->new->forMember($member)) ?: ($rows['new'] ?? []));
+        $resume = $recommendationsOnly ? [] : ($rows['continue'] ?? []);
+        if (! $recommendationsOnly && $resume === [] && ! $this->watching->enabled()) {
             $resume = $this->fetch(fn () => $this->history->resume($member)) ?? [];
         }
 
-        $groups = [
+        $groups = $recommendationsOnly ? [] : [
             ['title' => __('New on the server'), 'items' => $new],
             ['title' => __('Continue watching'), 'items' => $resume],
-            ['title' => __('Popular now'), 'items' => $rows['popular'] ?? []],
         ];
+        $groups[] = ['title' => __('Popular now'), 'items' => $rows['popular'] ?? []];
         $because = $this->fetch(fn () => $this->history->because($member));
         if ($because !== null) {
             $groups[] = ['title' => __('Because you watched :title', ['title' => $because['title']]), 'items' => $because['items']];
@@ -71,7 +77,7 @@ final class MemberHighlights
         }
         unset($group);
 
-        if ($member->hasActiveAccess()) {
+        if (! $recommendationsOnly && $member->hasActiveAccess()) {
             $groups[] = ['title' => __('Coming soon'), 'items' => array_map(fn (array $item) => [
                 'title' => $item['title'], 'detail' => $item['detail'].' · '.Carbon::parse($item['date'])->translatedFormat('j M'),
                 'poster' => $item['tmdb'] ? route('filament.app.tmdb', ['file' => $item['tmdb']]) : null,

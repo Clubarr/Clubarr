@@ -114,3 +114,4 @@
     .mx-split:not(.compact) .home-main { grid-row: span 2; }
     .mx-split.compact .home-side { grid-column: 2; grid-row: 1 / span 2; }
 }
+

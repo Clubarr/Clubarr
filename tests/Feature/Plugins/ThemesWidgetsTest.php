@@ -55,7 +55,26 @@ class ThemesWidgetsTest extends TestCase
         $this->assertSame('classic', Theme::current());
 
         $this->post('/admin/plugins/theme', ['id' => null]);
-        $this->assertStringNotContainsString('clubarr-theme-plugin', $this->get('/admin')->getContent());
+        $this->assertSame('outlined', Theme::buttonStyle('member', 'dark'));
+        $this->assertSame('outlined', Theme::buttonStyle('public', 'light'));
+        $this->assertSame('mixed', Theme::buttonStyle('admin', 'dark'));
+        $this->assertStringNotContainsString('--mx-bg:#f4f7f9', $this->get('/admin')->getContent());
+    }
+
+    public function test_standard_action_style_is_consistent_but_explicit_preferences_win(): void
+    {
+        $settings = app(SiteSettings::class);
+        $settings->set(['theme_member_button_style' => 'inherit', 'theme_public_button_style' => 'inherit']);
+        $this->assertSame('outlined', Theme::buttonStyle('member', 'light'));
+        $this->assertSame('outlined', Theme::buttonStyle('member', 'dark'));
+        $this->assertSame('outlined', Theme::buttonStyle('public', 'dark'));
+        $this->assertSame('mixed', Theme::buttonStyle('admin', 'dark'));
+
+        $settings->set(['theme_member_button_style' => 'filled']);
+        $this->assertSame('filled', Theme::buttonStyle('member', 'dark'));
+        $this->assertSame('filled', Theme::buttonStyle('public', 'dark'));
+        $settings->set(['theme_public_button_style' => 'mixed']);
+        $this->assertSame('mixed', Theme::buttonStyle('public', 'dark'));
     }
 
     public function test_theme_plugin_modes_are_scoped_to_the_active_layout(): void
