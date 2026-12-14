@@ -43,7 +43,12 @@ export function openAdminGroup(groups, active, closed = []) {
 // remains intact for permission checks, favorites, search and deep links.
 const sidebarFamilies = {
     website: { label: 'Website & appearance', keys: ['look', 'front-page', 'site-pages', 'pictures'] },
-    people: { label: 'Support', keys: ['admin-tickets', 'admin-extensions', 'admin-wishes'] },
+    people: [
+        { label: 'Support', keys: ['admin-tickets', 'admin-extensions', 'admin-wishes'] },
+        { label: 'Admissions', keys: ['admin-applications', 'admin-waitlist'] },
+        { label: 'Onboarding', keys: ['member-groups', 'wizard', 'wizard-bundles'] },
+    ],
+    community: { label: 'Community management', keys: ['club-moderation', 'movie-nights', 'challenges'] },
     requests: { label: 'Request center', keys: ['request-queue', 'request-settings', 'analytics-requests'] },
     insights: { label: 'Analytics & statistics', keys: ['analytics', 'admin-statistics', 'analytics-live', 'analytics-members', 'analytics-servers', 'analytics-automation', 'alert-center', 'reports'] },
     mail: { label: 'Mail administration', keys: ['mail', 'mail-texts', 'newsletters', 'mail-log'] },
@@ -51,12 +56,17 @@ const sidebarFamilies = {
 };
 
 export function sidebarItems(group) {
-    const family = sidebarFamilies[group.id];
-    if (!family) return group.items;
-    const pages = family.keys.map(key => group.items.find(item => item.key === key)).filter(Boolean);
-    if (!pages.length) return group.items;
-    const first = group.items.find(item => family.keys.includes(item.key));
-    return group.items.flatMap(item => !family.keys.includes(item.key) ? [item] : item.key === first.key
+    const configured = sidebarFamilies[group.id];
+    if (!configured) return group.items;
+    const families = Array.isArray(configured) ? configured : [configured];
+    return families.reduce((items, family) => collapseFamily(items, family), group.items);
+}
+
+function collapseFamily(items, family) {
+    const pages = family.keys.map(key => items.find(item => item.key === key)).filter(Boolean);
+    if (!pages.length) return items;
+    const first = items.find(item => family.keys.includes(item.key));
+    return items.flatMap(item => !family.keys.includes(item.key) ? [item] : item.key === first.key
         ? [{ ...pages[0], label: family.label, activeKeys: pages.map(page => page.key), badgeKeys: [...new Set(pages.map(page => page.badge ?? page.key))] }] : []);
 }
 
