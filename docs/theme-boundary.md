@@ -46,3 +46,11 @@ Studio preview resets unresolved V3 custom properties to their initial values so
 ## Visual effect layers
 
 SDK 2 extensions may select reviewed particle presets through the `visual.effects` permission. All rendering, palettes, canvas geometry, motion and CSS remain in resources/theme. The core filters the resolver output to bounded display-only fields, and recovery mode suppresses visual layers. The invitation celebration uses the same renderer but is not a plugin; it is only offered after invitation validation. No new legacy baseline entries are required.
+
+## Invitation celebration
+
+The Join page owns eligibility and the next onboarding step. InvitationCelebration uses a native modal once per invitation key per session. A disabled visual-effects preference bypasses the modal. Disabling motion in the theme or operating system keeps the invitation readable without the reveal or canvas. The ticket uses the club logo when available and the public shell’s clapperboard otherwise.
+
+Keep the card, ticket and finite transitions in resources/theme/components/InvitationCelebration.css. The shared renderer in resources/theme/visual-effects.js reads the public palette at mount and stops drawing invitation confetti after five seconds. Primary button colors come from the V3 button pair.
+
+The WebKit portal gate runs tests/browser/invitation.mjs. To run it independently, set THEME_PLAYWRIGHT_MODULE to the installed Playwright index.mjs and THEME_BROWSER to webkit or chromium. Set SHOTS to an output directory for screenshots at all six widths. The fixture mounts the actual Vue dialog with simulated Inertia props. For device QA, open a fresh valid invite on iOS Safari, rotate with browser chrome visible, check the safe areas and verify that continuing returns focus to the joining form without consuming the code.
