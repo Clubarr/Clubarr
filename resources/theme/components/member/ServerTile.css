@@ -1,10 +1,11 @@
-.mx-server { min-width: 0; overflow-wrap: anywhere; display: grid; gap: .7rem; align-content: start; border-top: 3px solid var(--mx-line); }
+.mx-server { min-width: 0; overflow-wrap: anywhere; display: grid; gap: .7rem; align-content: start; border-top: 3px solid var(--mx-line); box-shadow: var(--v3-shadow, 0 2px 8px rgb(0 0 0 / 8%)); }
 .mx-server.is-active { border-top-color: var(--mx-accent-text); }
 .mx-server-actions .mx-btn { min-height: max(2.75rem, var(--mx-button-height)); max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); }
 .mx-server-actions .mx-btn svg { flex: none; }
 .mx-server-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
 .mx-server-name { display: grid; flex: 1 1 8rem; min-width: 0; }
-.mx-server-name h3 { overflow-wrap: anywhere; }
+.mx-server-name h3 { overflow-wrap: anywhere; margin: 0; }
 .mx-server-head :deep(.mx-status) { flex: 0 1 auto; max-width: 100%; }
-.mx-server-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .2rem; }
+.mx-server-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .2rem; align-self: end; }
+@media (forced-colors: active) { .mx-server { box-shadow: none; } }
 .mx-server.is-unavailable, .mx-server.is-inactive { background: var(--mx-raised); }
