@@ -190,9 +190,13 @@ class OfficialPluginsTest extends TestCase
         $this->actingAs($member)->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'christmas');
         $this->getJson('/visual-effects/admin')->assertForbidden();
         app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'halloween', 'public' => 'yes', 'member' => 'yes', 'admin' => 'yes']);
+        // A separate admin login must not inherit the member's auth.session password hash.
+        $this->flushSession();
         $this->actingAs($this->admin)->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
         $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
         app(PluginManager::class)->configure($plugin, ['mode' => 'off']);
+        $this->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects', []);
+        $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects', []);
         $this->getJson('/visual-effects/public')->assertOk()->assertJsonPath('effects', []);
     }
 }
