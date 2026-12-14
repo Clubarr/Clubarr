@@ -11,7 +11,7 @@ import SectionLinks from '../components/admin/SectionLinks.vue';
 import { t } from '../support/i18n.js';
 
 const props = defineProps({
-    site: Object, viewer: Object, urls: Object, current: String, servers: Array, expiryDays: Number, selectedServer: Number, policyUrl: String, queueUrl: String,
+    site: Object, viewer: Object, urls: Object, current: String, servers: Array, expiryDays: Number, selectedServer: Number, selectedType: String, policyUrl: String, queueUrl: String,
     sources: Object, sourcesUrl: String,
 });
 const page = usePage();
@@ -21,7 +21,7 @@ const sections = computed(() => [
     { id: 'request-connection', label: t('Configure an Arr connection') },
 ]);
 const serverId = ref(props.servers.find(server => server.id === props.selectedServer)?.id ?? props.servers[0]?.id ?? null);
-const provider = ref('movie');
+const provider = ref(props.selectedType === 'tv' ? 'tv' : 'movie');
 const selected = computed(() => props.servers.find(server => server.id === serverId.value));
 const connection = computed(() => selected.value?.connections[provider.value]);
 const policy = useForm({ days: props.expiryDays });
