@@ -86,9 +86,9 @@ const votes = count => tc('{1} :count vote|[0,*] :count votes', count);
                 <h1>{{ t('Community') }}</h1>
                 <p>{{ t('Suggest a title for the club to vote on.') }}</p>
             </div>
-            <div class="mx-head-actions">
+            <div v-if="canRequest || open.length" class="mx-head-actions">
                 <Link v-if="canRequest" class="mx-btn" :href="urls.requests">{{ t('Make a request') }}</Link>
-                <button type="button" class="mx-btn mx-btn-primary" @click="writing = true"><Plus data-icon-role="navigation" aria-hidden="true" />{{ t('Wish for a title') }}</button>
+                <button v-if="open.length" type="button" class="mx-btn mx-btn-primary" @click="writing = true"><Plus data-icon-role="navigation" aria-hidden="true" />{{ t('Wish for a title') }}</button>
             </div>
         </header>
         <CommunityTabs :urls="urls" :portal="site?.portal" active="wishes" />
