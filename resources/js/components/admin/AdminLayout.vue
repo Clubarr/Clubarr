@@ -1,6 +1,6 @@
 <script setup>
 import { themedIcon } from '../../../theme/roles.js';
-import { Github, ChevronDown, ChevronRight, Star, ArrowDownLeft, ChevronsLeft, ChevronsRight, Clapperboard, LogOut, Menu, Moon, Search, ShieldCheck, Sun, UserRound, X } from '../../../theme/icons.js';
+import { Github, ChevronRight, Star, Users, Server, ClipboardList, ChartLine, MessagesSquare, Mail, Palette, Workflow, Settings, Plug, ArrowDownLeft, ChevronsLeft, ChevronsRight, Clapperboard, LogOut, Menu, Moon, Search, ShieldCheck, Sun, UserRound, X } from '../../../theme/icons.js';
 import { adminDrawer } from '../../../theme/geometry.js';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -18,6 +18,7 @@ const badges = inject('navigationBadges', ref({}));
 
 // Every link appears only when the server gave its address, and it gives an
 // address only for what the viewer's role may open.
+const groupIcons = { People: Users, Media: Server, Requests: ClipboardList, Insights: ChartLine, Community: MessagesSquare, Mail, Website: Palette, Security: ShieldCheck, Automation: Workflow, System: Settings, 'From plugins': Plug };
 const groups = computed(() => {
     const u = props.urls;
     const nav = page.props.adminNavigation?.links ?? {};
@@ -241,14 +242,16 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
     <a class="skip" href="#content">Skip to content</a>
     <div class="cx" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined" :class="{ 'is-collapsed': collapsed, 'is-drawer-open': drawer }">
         <aside id="cx-sidebar" class="cx-sidebar" aria-label="Admin">
-            <button ref="drawerClose" type="button" class="cx-icon-btn cx-mobile-only" :aria-label="t('Close navigation')" @click="drawer = false">
-                <X data-icon-role="playback" aria-hidden="true" />
-            </button>
+            <div class="cx-sidebar-head">
             <Link class="cx-brand" :href="urls.overview">
                 <img v-if="site.logo" :src="site.logo" alt="">
                 <span v-else class="cx-brand-mark"><Clapperboard data-icon-role="navigation" /></span>
                 <span class="cx-brand-text"><span>{{ site.name }}</span><small>{{ t('Control center') }}</small></span>
             </Link>
+            <button ref="drawerClose" type="button" class="cx-icon-btn cx-mobile-only cx-drawer-close" :aria-label="t('Close navigation')" @click="drawer = false">
+                <X data-icon-role="playback" aria-hidden="true" />
+            </button>
+            </div>
             <nav class="cx-nav" :aria-label="t('Admin navigation')">
                 <p v-if="navigationError" class="cx-nav-error" role="alert">Could not save navigation. Try again.</p>
                 <div v-if="pinned.length" class="cx-nav-section" :aria-label="t('Favorites')">
@@ -257,11 +260,14 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                         :current-page="item.key === activeNav" :pinned="true" :can-pin="true" :saving="navigationSaving"
                         :badge="badges[item.badge ?? item.key]" :collapsed="collapsed" @pin="toggleFavorite(item)" />
                 </div>
-                <div v-for="group in groups" :key="group.id" class="cx-nav-section">
+                <div v-for="group in groups" :key="group.id" class="cx-nav-section" :class="{ 'is-expanded': group.group && groupOpen(group), 'is-current-group': group.group && groupActive(group) }">
                     <button v-if="group.group" type="button" class="cx-nav-group cx-nav-group-toggle" :class="{ 'is-active': groupActive(group) }"
                         :aria-expanded="groupOpen(group)" :aria-controls="'cx-nav-' + group.id"
                         :disabled="navigationSaving || !page.props.adminNavigation?.saveUrl" @click="toggleGroup(group)">
-                        <span>{{ t(group.label ?? group.group) }}<span v-if="!groupOpen(group) && groupHasWaiting(group)" class="cx-nav-count" aria-label="Contains waiting items">•</span></span><component :is="groupOpen(group) ? ChevronDown : ChevronRight" data-icon-role="inline" aria-hidden="true" />
+                        <span class="cx-nav-group-icon"><component :is="groupIcons[group.group] ?? Plug" data-icon-role="navigation" aria-hidden="true" /></span>
+                        <span class="cx-nav-group-label">{{ t(group.label ?? group.group) }}</span>
+                        <span v-if="!groupOpen(group) && groupHasWaiting(group)" class="cx-nav-count" aria-label="Contains waiting items">•</span>
+                        <ChevronRight class="cx-nav-chevron" data-icon-role="inline" aria-hidden="true" />
                     </button>
                     <div v-show="groupOpen(group)" :id="'cx-nav-' + group.id" class="cx-nav-items">
                         <AdminNavItem v-for="item in group.items" :key="item.key" :item="item" :active="item.key === activeNav"
