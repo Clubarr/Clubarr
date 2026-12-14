@@ -9,7 +9,7 @@ import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
 import CommandPalette from './CommandPalette.vue';
 import AdminNavItem from './AdminNavItem.vue';
-import { activeAdminPage, favoritePages, openAdminGroup, sidebarItems } from '../../support/adminNavigation.js';
+import { activeAdminPage, favoritePages, openAdminGroup, sidebarItems, sidebarBadge } from '../../support/adminNavigation.js';
 
 const props = defineProps({ title: String, site: Object, viewer: Object, urls: Object, current: String });
 const page = usePage();
@@ -274,7 +274,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
                             :current-page="item.key === activeNav && !pinnedKeys.has(item.key)" :pinned="pinnedKeys.has(item.key)"
                             :can-pin="!!page.props.adminNavigation?.saveUrl && !item.key.startsWith('plugin:')"
                             :saving="navigationSaving || (!pinnedKeys.has(item.key) && pinned.length >= 20)"
-                            :badge="badges[item.badge ?? item.key]" :collapsed="collapsed" @pin="toggleFavorite(item)" />
+                            :badge="sidebarBadge(item, badges)" :collapsed="collapsed" @pin="toggleFavorite(item)" />
                     </div>
                 </div>
             </nav>
