@@ -82,7 +82,7 @@ test('Insights and Requests use the authoritative permission map on every page',
         assert.match(nav, /page\.props\.adminNavigation/);
         assert.match(nav, /\.links\?\./);
     }
-    assert.match(read('resources/js/components/analytics/AnalyticsNav.vue'), /\['analytics-requests', 'Requests',/);
+    assert.doesNotMatch(read('resources/js/components/analytics/AnalyticsNav.vue'), /\['analytics-requests', 'Requests',/);
 });
 
 test('connection tests provide local pending feedback and cannot submit the same test twice', () => {
@@ -91,4 +91,10 @@ test('connection tests provide local pending feedback and cannot submit the same
     assert.match(dialog, /form\.processing && form\.test/);
     assert.match(dialog, /role="status"/);
     assert.match(dialog, /:disabled="!form\.url \|\| busy"/);
+});
+
+test('request tabs replace duplicate header links', () => {
+    assert.doesNotMatch(read('resources/js/pages/AdminRequestQueue.vue'), /<Link v-if="center.links.settings"/);
+    assert.doesNotMatch(read('resources/js/pages/RequestSettings.vue'), /<Link :href="queueUrl"/);
+    assert.match(read('resources/js/components/admin/RequestNav.vue'), /request-settings/);
 });
