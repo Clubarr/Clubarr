@@ -145,6 +145,12 @@ class StudioConnectionsController
         $key = (string) ($data['api_key'] ?? '');
         $test = (bool) ($data['test'] ?? false);
         if ($url === '' && ! $test) {
+            if (in_array($provider, ['radarr', 'sonarr'], true)) {
+                $type = $provider === 'radarr' ? 'movie' : 'tv';
+                if (MediaServer::query()->whereNotNull('request_settings')->get()->contains(fn (MediaServer $server) => ($server->request_settings[$type]['integration'] ?? null) === $provider)) {
+                    throw ValidationException::withMessages(['url' => __('Remove linked request connections before removing this integration.')]);
+                }
+            }
             if ($provider === 'tracearr' && MediaServer::query()->where('is_enabled', true)->where('monitoring_source', 'tracearr')->exists()) {
                 throw ValidationException::withMessages(['url' => __('Change Tracearr-only media servers to another monitoring source before removing Tracearr.')]);
             }
@@ -218,7 +224,7 @@ class StudioConnectionsController
                     return [
                         'enabled' => $saved !== [], 'url' => $saved['url'] ?? $globalUrl,
                         'integrationUrl' => $integrationUrl,
-                        'usesIntegration' => $integrationUrl !== null && ($saved === [] || (($saved['url'] ?? null) === $globalUrl && ($saved['key'] ?? null) === $globalKey)),
+                        'usesIntegration' => ($saved['integration'] ?? null) === $provider || ($integrationUrl !== null && ($saved === [] || (($saved['url'] ?? null) === $globalUrl && ($saved['key'] ?? null) === $globalKey))),
                         'root' => $saved['root'] ?? '', 'profile' => $saved['profile'] ?? null,
                     ];
                 }),
@@ -307,7 +313,8 @@ class StudioConnectionsController
             if (! in_array((int) $data['profile'], array_column($options['profiles'], 'id'), true) || ! in_array($data['root'], $options['roots'], true)) {
                 throw ValidationException::withMessages(['profile' => __('Choose a profile and root folder from this connection.')]);
             }
-            $connections[$type] = ['url' => $url, 'key' => $key, 'profile' => (int) $data['profile'], 'root' => $data['root']];
+            $connections[$type] = (! empty($data['use_integration']) ? ['integration' => $type === 'movie' ? 'radarr' : 'sonarr'] : ['url' => $url, 'key' => $key])
+                + ['profile' => (int) $data['profile'], 'root' => $data['root']];
         } else {
             if (! empty($data['return_to_integrations'])) {
                 abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
@@ -342,7 +349,7 @@ class StudioConnectionsController
         $url = ServerHttp::checkedBase((string) $data['url']);
         $key = (string) ($data['key'] ?? '');
         if ($key === '') {
-            $saved = $server->request_settings[$data['type']] ?? [];
+            $saved = IntegrationEngine::arrConnection($server, $data['type']) ?? [];
             $provider = $data['type'] === 'movie' ? 'radarr' : 'sonarr';
             $settings = app(SiteSettings::class);
             if ($url === ($saved['url'] ?? null)) {
