@@ -82,7 +82,7 @@ final class IntegrationOverview
                 $fingerprint = IntegrationHealthMonitor::fingerprint($provider, $base, $key);
                 $group = $server->is_enabled ? ($sharedGroups[$fingerprint] ??= $id) : $id;
                 $rows[] = self::row($provider, $id, $provider->label().' · '.$server->name, $base, $provider->label(), $server->is_enabled ? 'configured' : 'disabled',
-                    route('filament.admin.studio.requests.settings', ['server' => $server->id]), [rtrim($base, '/').'/api/v3'],
+                    route('filament.admin.studio.requests.settings', ['server' => $server->id, 'type' => $kind]).'#request-connection', [rtrim($base, '/').'/api/v3'],
                     probe: $server->is_enabled ? IntegrationHealthMonitor::observation($provider, $base, $key) : null)
                     + ['shared_group' => $group, 'scope_name' => $server->name, 'probe_id' => $server->is_enabled ? $id : null,
                         'remove_url' => route('filament.admin.studio.requests.save', $server), 'remove_type' => $kind];
