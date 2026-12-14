@@ -1,5 +1,5 @@
 <script setup>
-import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PortalPagination from '../components/PortalPagination.vue';
@@ -48,7 +48,7 @@ onUnmounted(() => pending?.abort());
 <template>
     <AppShell title="Request Control Center" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <PageHeader eyebrow="Requests" title="Request Control Center" description="Monitor Clubarr requests and review download or import issues.">
-            <Link v-if="center.links.settings" :href="center.links.settings" class="cx-btn">Request settings</Link>
+
             <a href="#download-issues" class="cx-btn">Download issues</a>
         </PageHeader>
         <RequestNav :urls="urls" :current="current" />
