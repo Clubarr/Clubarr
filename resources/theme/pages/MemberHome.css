@@ -37,7 +37,6 @@
 .home-maintenance-description { white-space: normal; }
 .home-top :deep(.mx-ticket-main) { overflow-wrap: anywhere; }
 .home-top :deep(.mx-ticket-actions .mx-btn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; padding-block: .4rem; border-radius: var(--mx-button-radius); min-height: max(2.75rem, var(--mx-button-height)); }
-.home-pre { white-space: pre-line; }
 @media (max-width: 860px) { .home-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 540px) {
     .home-top :deep(.mx-ticket) { grid-template-columns: minmax(0, 1fr); mask: none; -webkit-mask: none; }

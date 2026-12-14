@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\ServerType;
 use App\Models\Announcement;
+use App\Models\MediaServer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -38,6 +40,17 @@ class AnnouncementBannersTest extends TestCase
 
         $this->assertSame([$mandatory->id], Announcement::bannersFor($anna)->pluck('id')->all());
         $this->assertCount(2, Announcement::bannersFor($bo));
+    }
+
+    public function test_a_member_cannot_dismiss_another_servers_banner_or_an_inactive_banner(): void
+    {
+        $member = User::factory()->create();
+        $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Private', 'url' => 'http://jf.local', 'api_key' => 'k']);
+        $targeted = Announcement::create(['title' => 'Private', 'body' => 'Message', 'as_banner' => true, 'banner_dismissible' => true, 'media_server_id' => $server->id]);
+        $future = Announcement::create(['title' => 'Future', 'body' => 'Message', 'as_banner' => true, 'banner_dismissible' => true, 'banner_starts_at' => now()->addHour()]);
+        $this->actingAs($member)->post(route('filament.app.studio.announcements.dismiss', $targeted))->assertNotFound();
+        $this->post(route('filament.app.studio.announcements.dismiss', $future))->assertNotFound();
+        $this->assertDatabaseCount('announcement_dismissals', 0);
     }
 
     public function test_legacy_banner_defaults_remain_information_and_not_dismissible(): void

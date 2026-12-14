@@ -27,4 +27,4 @@ const kind = computed(() => {
     </MxNotice>
 </template>
 
-<style scoped src="../../../theme/pages/AnnouncementBanner.css"></style>
+<style scoped src="../../../theme/components/member/AnnouncementBanner.css"></style>
