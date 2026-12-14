@@ -3381,5 +3381,13 @@
     "Kind": "Type",
     "Size": "Størrelse",
     "Scheduled backups are off": "Automatiske sikkerhedskopier er slået fra",
-    "Make manual backups regularly or enable a schedule.": "Lav manuelle sikkerhedskopier regelmæssigt, eller aktivér en tidsplan."
+    "Make manual backups regularly or enable a schedule.": "Lav manuelle sikkerhedskopier regelmæssigt, eller aktivér en tidsplan.",
+    "Request center": "Anmodningscenter",
+    "Analytics & statistics": "Analyse og statistik",
+    "Mail administration": "Mailadministration",
+    "Security center": "Sikkerhedscenter",
+    "Community management": "Fællesskabsadministration",
+    "Admissions": "Optagelse",
+    "Onboarding": "Introduktion",
+    "Support": "Support"
 }
