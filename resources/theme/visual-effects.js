@@ -7,7 +7,7 @@ const presets = {
     summer: { kind: 'spark', colors: ['#fff0a0', '#ffd062', '#fff9dc', '#a9eaff'], ambient: ['#ed9a2c', '#f8ce59', '#2aa7c7'] },
     autumn: { kind: 'leaf', colors: ['#d86632', '#e4a02e', '#f2bf57', '#a64730'], ambient: ['#ce6320', '#dba231', '#994629'] },
     valentine: { kind: 'heart', colors: ['#ff739e', '#ffbccf', '#df3d70', '#ffe0e8'], ambient: ['#c12a69', '#e782a5', '#ad4d9d'] },
-    invitation: { kind: 'burst', colors: ['#ffda67', '#ff489a', '#b978ff', '#35dfff', '#6affbb', '#ff853f'], ambient: ['#762dd2', '#e5b338', '#d92b88'] },
+    invitation: { kind: 'confetti', colors: ['--mx-accent', '--mx-accent-text', '--mx-muted'], ambient: [] },
 };
 
 export function visualPreset(name) {
@@ -51,7 +51,14 @@ const choose = a => a[Math.floor(Math.random() * a.length)];
 export function mountVisualEffects(host, options = [], { celebration = false } = {}) {
     const configs = options.filter(x => x && visualPreset(x.preset)).slice(0, 3).map(previewOptions);
     if (!configs.length || typeof window === 'undefined') return () => {};
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+    if (celebration && motion.matches) return () => {};
+    const colors = new Map(configs.map(({ preset }) => {
+        const palette = visualPreset(preset).colors;
+        if (preset !== 'invitation') return [preset, palette];
+        const style = getComputedStyle(host);
+        return [preset, palette.map(token => style.getPropertyValue(token).trim() || style.color)];
+    }));
     const canvas = document.createElement('canvas');
     canvas.className = 'clubarr-visual-effects';
     canvas.setAttribute('aria-hidden', 'true');
@@ -71,7 +78,7 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
     const resize = () => {
         const bounds = host === document.body ? { width: window.innerWidth, height: window.innerHeight } : host.getBoundingClientRect();
         w = Math.max(1, bounds.width); h = Math.max(1, bounds.height);
-        const ratio = Math.min(window.devicePixelRatio || 1, 1.75);
+        const ratio = Math.min(window.devicePixelRatio || 1, celebration ? 1.25 : 1.75);
         canvas.width = Math.ceil(w * ratio); canvas.height = Math.ceil(h * ratio);
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     };
@@ -86,14 +93,14 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         return { config, kind: burst ? 'firework' : preset.kind === 'burst' ? 'confetti' : preset.kind,
             x, y, z, size: rand(2, 9) * z + 1, angle: rand(0, Math.PI * 2), spin: rand(-2, 2),
             vx: burst ? Math.cos(a) * v : rand(-12, 12) * scale, vy: burst ? Math.sin(a) * v : rand(18, 68) * z * scale,
-            color: choose(preset.colors), life: burst ? rand(.8, 2.2) : Infinity, max: burst ? 2.2 : Infinity };
+            color: choose(colors.get(config.preset)), life: burst ? rand(.8, 2.2) : Infinity, max: burst ? 2.2 : Infinity };
     };
     function burst(config, x, y, count) {
         for (let i = 0; i < count; i++) particles.push(make(config, true, x, y));
     }
     function ambient(config) {
         const preset = visualPreset(config.preset), strong = config.intensity === 'extreme';
-        const opacity = (celebration ? .20 : strong ? .085 : .035) * config.glow / 100;
+        const opacity = (strong ? .085 : .035) * config.glow / 100;
         for (let i = 0; i < preset.ambient.length; i++) {
             const x = w * (.15 + i * .35) + Math.sin(elapsed * .45 + i) * w * .08;
             const y = h * (.10 + .14 * (i % 2));
@@ -122,6 +129,10 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         ctx.fillStyle = p.color; ctx.strokeStyle = p.color;
         const s = p.size;
         ctx.globalAlpha = Math.min(.95, p.z + .25) * (Number.isFinite(p.life) ? Math.min(1, p.life / .35) : 1);
+        if (celebration) {
+            ctx.globalAlpha *= .75 * Math.min(1, elapsed / .5, (5 - elapsed) / 1.2);
+            ctx.scale(1, Math.cos(p.angle * 2));
+        }
         if (p.kind === 'firework') {
             ctx.rotate(Math.atan2(p.vy, p.vx) - p.angle);
             ctx.shadowBlur = 7; ctx.shadowColor = p.color;
@@ -170,6 +181,7 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         if (slowFrames > 25) { quality = Math.max(.45, quality * .8); slowFrames = 0; }
         const dt = Math.min(.04, raw); elapsed += dt;
         ctx.clearRect(0,0,w,h);
+        if (celebration && elapsed >= 5) return;
         const bounds = measureContent();
         contentTop = bounds.top; contentBottom = bounds.bottom;
         ctx.save();
@@ -181,12 +193,12 @@ export function mountVisualEffects(host, options = [], { celebration = false } =
         particles = particles.filter(p => p.life > 0 && p.y < h + 40 && p.x > -80 && p.x < w + 80);
         if (particles.length > budget) particles.length = budget;
         const activeBursts = configs.filter(c => visualPreset(c.preset).kind === 'burst');
-        if (activeBursts.length && elapsed >= nextBurst && (!celebration || elapsed < 12)) {
+        if (activeBursts.length && elapsed >= nextBurst) {
             const count = Math.max(1, Math.floor(budget * .30 / activeBursts.length));
             const reserve = count * activeBursts.length;
             particles = particles.slice(0, Math.max(0, budget - reserve));
             for (const c of activeBursts) burst(c, w * rand(.15,.85), contentTop + (contentBottom - contentTop) * rand(.12,.45), count);
-            nextBurst = elapsed + (celebration ? .95 : 3.2);
+            nextBurst = elapsed + 3.2;
         }
         for (let i = particles.length; i < budget; i++) {
             const c = configs[i % configs.length];

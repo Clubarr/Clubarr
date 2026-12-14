@@ -225,3 +225,6 @@ const portalCss = ['public/css/member-tokens.css', 'public/css/portal-chrome.css
 await checkInBrowser(`<!doctype html><meta charset="utf-8"><style>${portalCss}\n${builtCss}</style>
     <output id="result">running</output><div id="app"></div>
     <script>${js.replaceAll('</script', '<\\/script')}</script>`);
+
+// Exercise the native dialog in the WebKit job that already installs Playwright.
+if (engine === 'webkit') await import('./invitation.mjs');
