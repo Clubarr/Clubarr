@@ -17,7 +17,7 @@ test('admin announcements appear before the welcome banner and quick actions, ex
         onboardingPending: true,
     });
     const announcement = html.indexOf('Club update');
-    const hero = html.indexOf('class="portal-hero"');
+    const hero = html.search(/class="[^"]*\bportal-hero\b[^"]*"/);
     const actions = html.indexOf('class="home-actions"');
     const onboarding = html.indexOf('Finish getting started');
     assert.ok(announcement >= 0 && hero > announcement && actions > hero);

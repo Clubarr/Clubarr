@@ -10,7 +10,7 @@ test('home without servers keeps one Discover navigation entry and a compact wel
     setTranslations({}, 'en');
     const html = await render(MemberHome, { site: { name: 'Kino' }, viewer: { name: 'Anna' }, urls: { home: '/', requests: '/requests', find: '/find', access: '/my-access', club: '/club', help: '/help', join: '/join', account: '/profile', stats: '/my-stats', logout: '/logout' }, current: 'home', accounts: [], membership: { state: 'none', servers: 0 }, warnings: [], announcements: [], maintenance: [], resume: null, stats: null });
     assert.doesNotMatch(html, /home-discover|hero-horizon/);
-    assert.match(html, /portal-hero[^"]*is-artless/);
+    assert.match(html, /class="(?=[^"]*\bportal-hero\b)(?=[^"]*\bis-artless\b)[^"]*"/);
     assert.match(html, /Welcome back, Anna/);
     assert.match(html, /No servers connected/);
     assert.match(html, /Enter invitation code/);
