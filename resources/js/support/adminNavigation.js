@@ -39,13 +39,27 @@ export function openAdminGroup(groups, active, closed = []) {
     return named.find(group => group.items.some(item => item.key === active))?.id ?? named.find(group => !closed.includes(group.id))?.id ?? null;
 }
 
-// Website pages share local tabs. Keep the canonical inventory for search,
-// favorites, permission checks and deep links; collapse only the sidebar rows.
+// Collapse only families with shared local navigation. The canonical inventory
+// remains intact for permission checks, favorites, search and deep links.
+const sidebarFamilies = {
+    website: { label: 'Website & appearance', keys: ['look', 'front-page', 'site-pages', 'pictures'] },
+    people: { label: 'Support', keys: ['admin-tickets', 'admin-extensions', 'admin-wishes'] },
+    requests: { label: 'Request center', keys: ['request-queue', 'request-settings', 'analytics-requests'] },
+    insights: { label: 'Analytics & statistics', keys: ['analytics', 'admin-statistics', 'analytics-live', 'analytics-members', 'analytics-servers', 'analytics-automation', 'alert-center', 'reports'] },
+    mail: { label: 'Mail administration', keys: ['mail', 'mail-texts', 'newsletters', 'mail-log'] },
+    security: { label: 'Security center', keys: ['security', 'policies'] },
+};
+
 export function sidebarItems(group) {
-    if (group.id !== 'website') return group.items;
-    const keys = ['look', 'front-page', 'site-pages', 'pictures'];
-    const pages = keys.map(key => group.items.find(item => item.key === key)).filter(Boolean);
+    const family = sidebarFamilies[group.id];
+    if (!family) return group.items;
+    const pages = family.keys.map(key => group.items.find(item => item.key === key)).filter(Boolean);
     if (!pages.length) return group.items;
-    return group.items.flatMap(item => !keys.includes(item.key) ? [item] : item.key === pages[0].key
-        ? [{ ...item, label: 'Website & appearance', activeKeys: pages.map(page => page.key) }] : []);
+    const first = group.items.find(item => family.keys.includes(item.key));
+    return group.items.flatMap(item => !family.keys.includes(item.key) ? [item] : item.key === first.key
+        ? [{ ...pages[0], label: family.label, activeKeys: pages.map(page => page.key), badgeKeys: [...new Set(pages.map(page => page.badge ?? page.key))] }] : []);
+}
+
+export function sidebarBadge(item, badges) {
+    return (item.badgeKeys ?? [item.badge ?? item.key]).reduce((total, key) => total + Math.max(0, Number(badges[key]) || 0), 0);
 }
