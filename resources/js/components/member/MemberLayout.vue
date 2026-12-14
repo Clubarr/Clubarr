@@ -82,7 +82,7 @@ onUnmounted(() => {
 
 <template>
     <Head :title="`${title} · ${site?.name ?? ''}`" />
-    <div class="mx" :data-theme-engine="[2, 3].includes(page.props.themeEngine?.member) ? page.props.themeEngine?.member : undefined" :data-atmosphere="page.props.themeAtmosphere?.member ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined">
+    <div class="mx" :class="{ 'mx-home': current === 'home' }" :data-theme-engine="[2, 3].includes(page.props.themeEngine?.member) ? page.props.themeEngine?.member : undefined" :data-atmosphere="page.props.themeAtmosphere?.member ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
         <header class="mx-bar">
             <div class="mx-bar-inner">
@@ -129,7 +129,7 @@ onUnmounted(() => {
             </div>
         </header>
         <main id="mx-content" class="mx-main" tabindex="-1">
-            <nav v-if="secondaryNav.length" class="mx-secondary-nav" :aria-label="t('Additional navigation')">
+            <nav v-if="secondaryNav.length && current !== 'home'" class="mx-secondary-nav" :aria-label="t('Additional navigation')">
                 <Link v-for="item in secondaryNav" :key="item.key" :href="item.url" class="mx-nav-link" :aria-current="item.key === active ? 'page' : undefined">
                     <component :is="item.icon" data-icon-role="navigation" aria-hidden="true" />
                     <span>{{ item.label }}</span>

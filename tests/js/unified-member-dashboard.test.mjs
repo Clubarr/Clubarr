@@ -34,3 +34,21 @@ test('all supported server tiles show their full name and playback action', asyn
         assert.match(html, new RegExp('Watch now<span[^>]*> · ' + name));
     }
 });
+
+test('home prioritizes playback and links new titles to the permitted library search', async () => {
+    const data = {
+        ...props, warnings: [], accounts: [{ id: 2, status: 'active', name: 'Cinema', watch: '/play' }],
+        resume: [{ title: 'North', percent: 42, poster: '/north', watch: '/play' }],
+        fresh: [{ title: 'Sea & Sky', poster: '/sea', server: 'Cinema' }], upcoming: [],
+    };
+    const html = await render(MemberHome, data);
+    assert.match(html, /role="search" action="\/find"/);
+    assert.match(html, /<h1[^>]*>North<\/h1>/);
+    assert.ok(html.indexOf('id="resume"') < html.indexOf('id="servers"'));
+    const latest = await render(MemberHome, { ...data, resume: [] });
+    assert.match(latest, /<h1[^>]*>Sea &amp; Sky<\/h1>/);
+    assert.match(latest, /href="\/find\?q=Sea%20%26%20Sky"/);
+    const hidden = await render(MemberHome, { ...data, resume: [], site: { portal: { discovery: false, library: false } } });
+    assert.doesNotMatch(hidden, /role="search"|Sea &amp; Sky/);
+    assert.match(hidden, /Explore your club/);
+});

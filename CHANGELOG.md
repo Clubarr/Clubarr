@@ -4,6 +4,7 @@
 
 Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.
 
+- Member home opens with library search, a featured title and playback rails. A desktop sidebar keeps navigation available while membership and servers follow media on phones.
 - Clubarr Standard pairs server access with membership and playback with activity. Shared member and public controls, posters, focus feedback and loading states now follow the updated V3 defaults and motion preferences.
 - Member home now prioritizes active announcements by severity, with scheduling and optional per-member dismissal. The dashboard, navigation and server cards use shared theme geometry and clearer focus states.
 - Invitations now open with a theme-aware cinema ticket, a short reveal and finite confetti. The welcome card supports compact screens, keyboard navigation and a static reduced-motion presentation.
