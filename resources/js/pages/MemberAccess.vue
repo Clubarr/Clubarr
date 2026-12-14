@@ -89,7 +89,7 @@ const shownServers = computed(() => filterAccounts(props.accounts, serverQuery.v
                     <div class="acc-head">
                         <div class="acc-name">
                             <h3>{{ account.name }}</h3>
-                            <span class="mx-muted mx-small">{{ account.type }}</span>
+                            <span v-if="account.name.trim().toLowerCase() !== account.type.trim().toLowerCase()" class="mx-muted mx-small">{{ account.type }}</span>
                         </div>
                         <MxStatus :status="statusOf(account)" :label="account.label" />
                     </div>

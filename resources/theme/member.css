@@ -368,3 +368,9 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
     .mx:has(> .mx-bar) :is(.mx-brand, .mx-bar-tools) { flex-shrink: 0; }
 }
 .mx-title-card :is(strong, small) { overflow-wrap: anywhere; }
+
+@media (min-width: 1181px) {
+    .mx:has(> .mx-bar) { box-sizing: border-box; width: 100%; min-width: 0; }
+    .mx:has(> .mx-bar) .mx-main { box-sizing: border-box; width: 100%; max-width: var(--mx-max); }
+    .mx-home:has(> .mx-bar) .mx-main { max-width: var(--mx-max); }
+}

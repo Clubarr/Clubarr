@@ -7,8 +7,8 @@
 .club-date { flex: none; }
 .club-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .club-row { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .5rem); align-items: center; }
-.club-react { min-width: 3.25rem; padding: 0 var(--mx-button-padding, .8rem); }
-.club-react[aria-pressed="true"] { border-color: var(--mx-accent); background: var(--mx-accent-soft); }
+.club-react { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .55rem; }
+.club-react[aria-pressed="true"] { font-weight: 700; }
 .club-comments { padding-left: 1rem; border-left: 2px solid var(--mx-line); }
 .club-comments > li { align-items: flex-start; flex-wrap: wrap; }
 .club-comments .mx-btn-small { min-height: max(2.75rem, var(--mx-button-height)); }

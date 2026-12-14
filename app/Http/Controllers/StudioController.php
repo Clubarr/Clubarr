@@ -118,6 +118,8 @@ class StudioController
         $response = Inertia::render('MemberLibrary', StudioLayout::for($member, 'find') + [
             'query' => $query,
             'canSearch' => $canSearch,
+            'directServers' => $library->directServers($member),
+            'browse' => $canSearch && $query === '' ? Inertia::defer(fn () => app(MemberDashboard::class)->browse($member), group: 'browse') : null,
             'matches' => $canSearch && mb_strlen($query) >= 2 ? Inertia::defer(fn () => $library->for($member, $query)) : null,
         ])->toResponse($request);
         $response->headers->set('Cache-Control', 'private, no-store');

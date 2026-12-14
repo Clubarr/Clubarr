@@ -7,9 +7,11 @@ import MxEmpty from '../components/member/MxEmpty.vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import MxSection from '../components/member/MxSection.vue';
 import MxSkeleton from '../components/member/MxSkeleton.vue';
+import TitleRail from '../components/member/TitleRail.vue';
+import { recommendationItems } from '../support/memberPortalV3.js';
 import { t } from '../support/i18n.js';
 
-const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, query: String, canSearch: Boolean, matches: Object });
+const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, query: String, canSearch: Boolean, matches: Object, directServers: { type: Array, default: () => [] }, browse: Object });
 const search = ref(props.query);
 watch(() => props.query, query => { search.value = query; });
 </script>
@@ -34,6 +36,22 @@ watch(() => props.query, query => { search.value = query; });
                     <button class="mx-btn mx-btn-primary"><Search data-icon-role="feedback" aria-hidden="true" />{{ t('Search') }}</button>
                 </div>
             </form>
+            <MxNotice v-if="!query && directServers.length" tone="info" :title="t('Search these libraries directly on their servers.')">
+                <template #actions>
+                    <a v-for="server in directServers" :key="server.id" class="mx-btn mx-btn-small" :href="server.watch" target="_blank" rel="noopener noreferrer">
+                        {{ t('Open :name', { name: server.name }) }} <ArrowUpRight data-icon-role="action" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span>
+                    </a>
+                </template>
+            </MxNotice>
+            <Deferred v-if="!query" data="browse">
+                <template #fallback><MxSkeleton :posters="4" /></template>
+                <MxSection v-if="browse?.resume?.length" :title="t('Continue watching')">
+                    <TitleRail :label="t('Continue watching')" :items="browse.resume" />
+                </MxSection>
+                <MxSection v-if="browse?.fresh?.length" :title="t('New on your servers')">
+                    <TitleRail :label="t('New on your servers')" :items="recommendationItems(browse.fresh, urls.find)" />
+                </MxSection>
+            </Deferred>
             <Deferred v-if="Array.from(query).length >= 2" data="matches">
                 <template #fallback><MxSkeleton :lines="4" :label="t('Searching your libraries…')" /></template>
                 <MxSection v-if="matches" id="library-results" :title="t('Results for “:query”', { query })">

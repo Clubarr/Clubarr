@@ -98,6 +98,16 @@ class MemberDashboard
         return $this->quietly(fn () => $this->history->stats($member));
     }
 
+    /** @return array{fresh: array, resume: array} */
+    public function browse(User $member): array
+    {
+        if (! $member->hasActiveAccess()) {
+            return ['fresh' => [], 'resume' => []];
+        }
+
+        return ['fresh' => $this->fresh($member), 'resume' => $this->quietly(fn () => $this->history->resume($member, 12)) ?? []];
+    }
+
     /** @return list<array{key: string, title: string, year: ?int, server: string, poster: string}> new on the member's servers */
     public function fresh(User $member): array
     {
