@@ -135,3 +135,14 @@ test('combined entry preserves queue and support badges without counting the sam
     const item = sidebarItems({ id: 'requests', items })[0];
     assert.equal(sidebarBadge(item, { 'request-settings': 5, 'analytics-requests': 2 }), 7);
 });
+
+test('admissions, onboarding and community have one entry per shared tab family', () => {
+    const make = keys => keys.map(key => ({ key, label: key, url: '/' + key }));
+    const people = make(['members', 'admin-applications', 'admin-tickets', 'member-groups', 'admin-waitlist', 'admin-extensions', 'admin-wishes', 'wizard', 'wizard-bundles']);
+    const visible = sidebarItems({ id: 'people', items: people });
+    assert.deepEqual(visible.map(item => item.key), ['members', 'admin-applications', 'admin-tickets', 'member-groups']);
+    assert.deepEqual(visible[3].activeKeys, ['member-groups', 'wizard', 'wizard-bundles']);
+    const community = sidebarItems({ id: 'community', items: make(['club-moderation', 'movie-nights', 'challenges', 'announcements']) });
+    assert.deepEqual(community.map(item => item.key), ['club-moderation', 'announcements']);
+    assert.deepEqual(community[0].activeKeys, ['club-moderation', 'movie-nights', 'challenges']);
+});
