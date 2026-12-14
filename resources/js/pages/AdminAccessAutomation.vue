@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { Clock3, Gauge, ListChecks, Server, ShieldCheck } from '../../theme/icons.js';
 import { ref, watch } from 'vue';
@@ -57,13 +58,12 @@ function pause(entry) {
 
 <template>
     <AppShell title="Automation" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <h1>Automation</h1>
+        <PageHeader title="Automation">
             <div class="row-actions">
                 <Link class="button secondary" :href="waitingUrl">Waiting list</Link>
                 <Link class="button primary" :href="previewUrl"><ListChecks data-icon-role="feedback" /> {{ preview ? 'Refresh preview' : 'Preview inactivity decisions' }}</Link>
             </div>
-        </header>
+        </PageHeader>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <p v-if="action.hasErrors && !graceDialog?.open" class="errors" role="alert">{{ Object.values(action.errors)[0] }}</p>
         <section v-if="member" class="surface section section-heading member-exception">

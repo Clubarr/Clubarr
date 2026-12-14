@@ -2,6 +2,7 @@
 import { Deferred, Link } from '@inertiajs/vue3';
 import { adminDashboardIcons, dashboardActionIcon } from '../../theme/dashboard-icons.js';
 import { computed, ref } from 'vue';
+import { dashboardShortcuts } from '../support/dashboardLayout.js';
 import AppShell from '../components/AppShell.vue';
 import DashboardTrend from '../components/admin/DashboardTrend.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -26,6 +27,8 @@ const activeLayout = ref(props.dashboardLayout ?? []);
 const mediaHidden = computed(() => activeLayout.value.some(item => item.id === 'media' && item.hidden));
 const componentLabels = { database: 'Database', queue: 'Queue workers', scheduler: 'Scheduler', media_servers: 'Media servers', integrations: 'Integrations', backups: 'Backups', disk: 'Disk space' };
 
+// The first-server call to action already targets the create route.
+const shortcuts = computed(() => dashboardShortcuts(props.quickActions, props.addServer));
 const growthData = computed(() => (props.growth?.weeks ?? []).map(w => ({ label: w.label, values: { value: w.value } })));
 const requestData = computed(() => (props.requests?.weeks ?? []).map(w => ({ label: w.label, values: { value: w.value } })));
 const jobData = computed(() => Object.entries(props.jobs?.daily ?? {}).map(([day, v]) => ({ label: date(day).replace(/,? \d{4}$/, ''), values: v })));
@@ -37,9 +40,9 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
     <AppShell title="Overview" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="dashboard-v2">
         <DashboardOverview :media-hidden="mediaHidden" :name="site.name" :attention="attention" :health="health" :servers="servers">
-            <nav v-if="quickActions?.length || addServer" class="cx-actions dashboard-quick-actions" aria-label="Quick actions">
+            <nav v-if="shortcuts.length || addServer" class="cx-actions dashboard-quick-actions" aria-label="Quick actions">
                 <a v-if="addServer" class="cx-btn is-primary" :href="addServer"><component :is="adminDashboardIcons.server" aria-hidden="true" /> Add your first media server</a>
-                <Link v-for="action in quickActions" :key="action.label" class="cx-btn" :href="action.url">
+                <Link v-for="action in shortcuts" :key="action.label" class="cx-btn" :href="action.url">
                     <component :is="dashboardActionIcon(action.icon)" aria-hidden="true" />{{ action.label }}
                 </Link>
             </nav>

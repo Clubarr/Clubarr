@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { maintenanceRows } from '../../theme/geometry.js';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -23,7 +24,7 @@ function remove(entry) {
 
 <template>
     <AppShell title="Maintenance" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Maintenance</h1><button type="button" class="button primary" @click="editor.showModal()">Plan maintenance</button></header>
+        <PageHeader title="Maintenance"><button type="button" class="button primary" @click="editor.showModal()">Plan maintenance</button></PageHeader>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
             <p v-if="!records.data.length" class="muted">No maintenance windows.</p>

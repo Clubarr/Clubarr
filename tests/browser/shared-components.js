@@ -1,3 +1,4 @@
+import AdminTabs from '../../resources/js/components/admin/Tabs.vue';
 import BarChart from '../../resources/js/components/admin/BarChart.vue';
 import AdminSettingFields from '../../resources/js/components/AdminSettingFields.vue';
 import { createApp, h, nextTick, ref } from 'vue';
@@ -50,6 +51,10 @@ async function mount(scope, mode, name) {
                 h('main', { style: 'grid-column:1/-1;min-width:0' }, [
                     h('button', { id: 'open', onClick: () => { open.value = true; } }, 'Open'),
                     ...(admin ? [
+                        h('div', { style: 'width: 280px; max-width: 100%' }, [
+                            h(AdminTabs, { active: 'Overview', tabs: ['Overview', 'Live', 'Members', 'Statistics', 'Automation', 'Requests', 'Reports']
+                                .map(key => ({ key, label: key, url: 'https://clubarr.invalid/' + key })) }),
+                        ]),
                         h(Panel, { title: 'Accounts' }, () => [
                             h(StatusBadge, { status: 'ok', label: 'Ready' }),
                             h(Meter, { value: 37, label: 'Capacity' }), h(Skeleton),
@@ -79,6 +84,9 @@ async function mount(scope, mode, name) {
     check(circle && plain && circle.getAttribute('aria-hidden') === 'true' && plain.getAttribute('aria-hidden') === 'true', 'both glyph alternatives are decorative');
     check((getComputedStyle(circle).display === 'none') === (name === 'custom') && (getComputedStyle(plain).display === 'none') === (name !== 'custom'), 'exactly one semantic glyph displayed');
     if (admin) {
+        const nav = get('.cx-tabs');
+        check(nav.querySelector('[aria-current="page"]').textContent.trim() === 'Overview', 'active analytics tab');
+        check(nav.scrollWidth <= nav.clientWidth && [...nav.children].every(tab => tab.scrollWidth <= tab.clientWidth + 1), 'tabs fit narrow panels');
         check(style('.cx-axis-value').textAnchor === 'end' && style('.cx-axis-category').textAnchor === 'middle', 'axis alignment');
         check(get('#notes').rows === 4 && get('#notes').labels[0].textContent === 'Notes', 'textarea geometry and label');
         check(style('.cx-panel-body').paddingLeft === (preset ? parseFloat(preset.padding) * 16 : 16) + 'px', 'panel padding');

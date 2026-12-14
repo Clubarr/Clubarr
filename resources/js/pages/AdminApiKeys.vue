@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -34,7 +35,7 @@ async function copyToken() {
 
 <template>
     <AppShell title="API keys" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>API keys</h1></header>
+        <PageHeader title="API keys" />
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <section v-if="token" class="surface section" aria-label="New API key" aria-live="polite">
             <h2>New API key</h2>

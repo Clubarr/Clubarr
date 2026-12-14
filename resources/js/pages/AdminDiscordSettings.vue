@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import AdminSettingFields from '../components/AdminSettingFields.vue';
 import AppShell from '../components/AppShell.vue';
@@ -18,10 +19,9 @@ function save(action) {
 
 <template>
     <AppShell title="Discord integration" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <h1>Discord integration</h1>
+        <PageHeader title="Discord integration">
             <Link :href="urls.integrations" class="button secondary">All integrations</Link>
-        </header>
+        </PageHeader>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
             <p class="muted">Members can link Discord and receive a role while they have access. Give the bot Manage Roles and place its role above the member role.</p>
