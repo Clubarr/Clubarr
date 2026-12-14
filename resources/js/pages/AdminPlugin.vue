@@ -1,4 +1,5 @@
 <script setup>
+import { announceEffectsChange } from '../../theme/visual-effects.js';
 import { fieldRows } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Power, PowerOff, ScrollText, Settings2, ShieldAlert, Trash2 } from '../../theme/icons.js';
@@ -25,19 +26,19 @@ const page = usePage();
 const failure = computed(() => page.props.errors?.plugin);
 const hasCode = computed(() => props.plugin.type === 'extension');
 const busy = ref(false);
-const post = url => { if (!busy.value) router.post(url, {}, { preserveScroll: true, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; } }); };
+const post = url => { if (!busy.value) router.post(url, {}, { preserveScroll: true, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; }, onSuccess: () => { if (seasonsStudio.value) announceEffectsChange(); } }); };
 
 const seasonsStudio = computed(() => isSeasonsStudio(props.plugin));
 const form = useForm({ values: seasonsStudio.value ? seasonSettings(props.fields) : Object.fromEntries(props.fields.map(f => [f.name, f.type === 'secret' ? '' : (f.value ?? (f.type === 'boolean' ? false : ''))])) });
 const save = () => {
     // A secret left blank keeps what is stored.
     form.transform(data => ({ values: settingsPayload(props.fields, data.values) }))
-        .post(props.urls.configure, { preserveScroll: true, onSuccess: () => { props.fields.filter(f => f.type === 'secret').forEach(f => { form.values[f.name] = ''; }); form.defaults(); } });
+        .post(props.urls.configure, { preserveScroll: true, onSuccess: () => { props.fields.filter(f => f.type === 'secret').forEach(f => { form.values[f.name] = ''; }); form.defaults(); if (seasonsStudio.value) announceEffectsChange(); } });
 };
 
 const removing = ref(false);
 const removeData = ref(false);
-const remove = () => { if (!busy.value) router.delete(props.urls.uninstall, { data: { remove_data: removeData.value }, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; }, onSuccess: () => { removing.value = false; removeData.value = false; } }); };
+const remove = () => { if (!busy.value) router.delete(props.urls.uninstall, { data: { remove_data: removeData.value }, onStart: () => { busy.value = true; }, onFinish: () => { busy.value = false; }, onSuccess: () => { removing.value = false; removeData.value = false; announceEffectsChange(); } }); };
 const links = computed(() => [['homepage', t('Website')], ['repository', t('Source code')]].filter(([k]) => /^https:\/\//.test(props.plugin[k] ?? '')));
 </script>
 

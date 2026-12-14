@@ -179,4 +179,24 @@ class OfficialPluginsTest extends TestCase
         PlaySession::create(['media_server_id' => $server->id, 'source' => 'live', 'session_key' => 'k', 'title' => 'Arrival', 'started_at' => now()->subHour(), 'last_seen_at' => now()]);
         $this->assertSame(['Plays by source (example plugin) · live' => 1], app(Reports::class)->build(Period::of('7d'), $this->admin)['sections']['plugins']['current']);
     }
+
+    public function test_season_configuration_can_be_refreshed_without_reloading_the_page(): void
+    {
+        $plugin = $this->on('clubarr/seasons');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'public' => 'yes', 'member' => 'yes', 'admin' => 'yes']);
+        $this->getJson('/visual-effects/public')->assertOk()->assertJsonPath('effects.0.preset', 'christmas');
+        $this->getJson('/visual-effects/member')->assertUnauthorized();
+        $member = User::factory()->create();
+        $this->actingAs($member)->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'christmas');
+        $this->getJson('/visual-effects/admin')->assertForbidden();
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'halloween', 'public' => 'yes', 'member' => 'yes', 'admin' => 'yes']);
+        // A separate admin login must not inherit the member's auth.session password hash.
+        $this->flushSession();
+        $this->actingAs($this->admin)->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
+        $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'off']);
+        $this->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects', []);
+        $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects', []);
+        $this->getJson('/visual-effects/public')->assertOk()->assertJsonPath('effects', []);
+    }
 }

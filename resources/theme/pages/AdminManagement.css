@@ -11,12 +11,12 @@
 .chart-key { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .8rem); color: var(--quiet); font-size: .8rem; list-style: none; padding: 0; }
 .chart-key li::before { content: ''; display: inline-block; height: .6rem; width: .6rem; margin-inline-end: .3rem; background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
 .chart-key li:nth-child(2)::before { background: var(--accent); }
-.management-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--v3-gap, .3rem); padding: 0; list-style: none; }
+.management-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: min(var(--v3-gap, .3rem), 1.6%); padding: 0; list-style: none; }
 .management-bars { height: 7rem; display: flex; align-items: end; border-bottom: 1px solid var(--line); }
 .management-bars span { width: 50%; border-radius: .2rem .2rem 0 0; background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
 .management-bars span + span { background: var(--accent); }
 .chart-date { display: block; min-height: 1.15rem; color: var(--quiet); font-size: .68rem; text-align: center; white-space: nowrap; }
 @media (max-width: 760px) {
-    .chart-date { visibility: hidden; }
-    li:nth-child(3n + 1) .chart-date { visibility: visible; text-align: start; }
+    .chart-date { display: none; }
+    li:nth-child(3n + 1) .chart-date { display: block; width: 300%; text-align: start; }
 }

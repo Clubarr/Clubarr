@@ -45,3 +45,11 @@ test('Danish overview distinguishes loading and empty cards', async () => {
         setTranslations({}, 'en');
     }
 });
+
+test('first-server shortcut replaces only its equivalent permitted quick action', async () => {
+    const { dashboardShortcuts } = await import('../../resources/js/support/dashboardLayout.js');
+    const actions = [{ url: '/servers/new' }, { url: '/members/new' }];
+    assert.deepEqual(dashboardShortcuts(actions, '/servers/new'), [actions[1]]);
+    assert.deepEqual(dashboardShortcuts(actions, null), actions);
+    assert.deepEqual(dashboardShortcuts(undefined, '/servers/new'), []);
+});

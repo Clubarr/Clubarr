@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { adminNoteRows } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
@@ -81,10 +82,9 @@ async function results(record) {
 <template>
     <AppShell :title="section.label" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <AdminSupportNav v-if="posts" :urls="urls" :current="current" />
-        <header class="page-header">
-            <h1>{{ section.label }}</h1>
+        <PageHeader :title="section.label">
             <button v-if="!posts" type="button" class="button primary" @click="edit()">{{ nights ? 'Plan a movie night' : 'New challenge' }}</button>
-        </header>
+        </PageHeader>
         <nav class="row-actions" aria-label="Community administration">
             <Link v-for="item in sections" :key="item.key" :href="item.url" class="button" :class="item.key === current ? 'primary' : 'secondary'"
                 :aria-current="item.key === current ? 'page' : undefined">{{ item.label }}</Link>

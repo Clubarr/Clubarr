@@ -31,6 +31,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $locale = app()->getLocale();
+        $surface = $request->routeIs('filament.admin.studio.*') ? 'admin' : ($request->routeIs('filament.*.auth.*', 'filament.app.join', 'filament.app.apply', 'filament.app.waitlist*', 'filament.app.claim', 'filament.app.setup', 'filament.app.ticket.guest') ? 'public' : 'member');
 
         return [
             ...parent::share($request),
@@ -63,9 +64,8 @@ class HandleInertiaRequests extends Middleware
             'themeEngine' => fn () => ['member' => Theme::engine('member'), 'public' => Theme::engine('public')],
             'themeAtmosphere' => fn () => ['member' => Theme::atmosphere('member'), 'public' => Theme::atmosphere('public')],
             'themeMotionEnabled' => fn () => Theme::motionAllowed(),
-            'visualEffects' => Inertia::always(fn () => VisualEffects::forSurface(
-                $request->routeIs('filament.admin.studio.*') ? 'admin' : ($request->routeIs('filament.*.auth.*', 'filament.app.join', 'filament.app.apply', 'filament.app.waitlist*', 'filament.app.claim', 'filament.app.setup', 'filament.app.ticket.guest') ? 'public' : 'member')
-            )),
+            'visualEffects' => Inertia::always(fn () => VisualEffects::forSurface($surface)),
+            'visualEffectsUrl' => Inertia::always(fn () => route('visual-effects', ['surface' => $surface], false)),
             'locales' => Languages::options(),
             // The language's lines for t() in the Vue pages: sent once per language and release,
             // then kept by the browser across visits (an Inertia "once" prop).

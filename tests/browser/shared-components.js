@@ -1,3 +1,4 @@
+import AdminTabs from '../../resources/js/components/admin/Tabs.vue';
 import BarChart from '../../resources/js/components/admin/BarChart.vue';
 import AdminSettingFields from '../../resources/js/components/AdminSettingFields.vue';
 import { createApp, h, nextTick, ref } from 'vue';
@@ -5,6 +6,9 @@ import '../../resources/theme/index.js';
 import presets from '../../resources/theme/presets.json';
 import componentTokens from '../../resources/theme/component-tokens.json';
 import Panel from '../../resources/js/components/admin/Panel.vue';
+import SeasonsStudio from '../../resources/js/components/admin/SeasonsStudio.vue';
+import SectionLinks from '../../resources/js/components/admin/SectionLinks.vue';
+import { seasonDefaults } from '../../resources/js/support/seasonsStudio.js';
 import ThemeStudioDraft from '../../resources/js/components/admin/ThemeStudioDraft.vue';
 import Meter from '../../resources/js/components/admin/Meter.vue';
 import StatusBadge from '../../resources/js/components/admin/StatusBadge.vue';
@@ -47,6 +51,10 @@ async function mount(scope, mode, name) {
                 h('main', { style: 'grid-column:1/-1;min-width:0' }, [
                     h('button', { id: 'open', onClick: () => { open.value = true; } }, 'Open'),
                     ...(admin ? [
+                        h('div', { style: 'width: 280px; max-width: 100%' }, [
+                            h(AdminTabs, { active: 'Overview', tabs: ['Overview', 'Live', 'Members', 'Statistics', 'Automation', 'Requests', 'Reports']
+                                .map(key => ({ key, label: key, url: 'https://clubarr.invalid/' + key })) }),
+                        ]),
                         h(Panel, { title: 'Accounts' }, () => [
                             h(StatusBadge, { status: 'ok', label: 'Ready' }),
                             h(Meter, { value: 37, label: 'Capacity' }), h(Skeleton),
@@ -76,6 +84,9 @@ async function mount(scope, mode, name) {
     check(circle && plain && circle.getAttribute('aria-hidden') === 'true' && plain.getAttribute('aria-hidden') === 'true', 'both glyph alternatives are decorative');
     check((getComputedStyle(circle).display === 'none') === (name === 'custom') && (getComputedStyle(plain).display === 'none') === (name !== 'custom'), 'exactly one semantic glyph displayed');
     if (admin) {
+        const nav = get('.cx-tabs');
+        check(nav.querySelector('[aria-current="page"]').textContent.trim() === 'Overview', 'active analytics tab');
+        check(nav.scrollWidth <= nav.clientWidth && [...nav.children].every(tab => tab.scrollWidth <= tab.clientWidth + 1), 'tabs fit narrow panels');
         check(style('.cx-axis-value').textAnchor === 'end' && style('.cx-axis-category').textAnchor === 'middle', 'axis alignment');
         check(get('#notes').rows === 4 && get('#notes').labels[0].textContent === 'Notes', 'textarea geometry and label');
         check(style('.cx-panel-body').paddingLeft === (preset ? parseFloat(preset.padding) * 16 : 16) + 'px', 'panel padding');
@@ -165,6 +176,51 @@ async function studio() {
     root.removeAttribute('style');
 }
 
+
+async function seasonalControls() {
+    const values = ref({ ...seasonDefaults });
+    let saves = 0;
+    const app = createApp({
+        render() {
+            return h('section', { class: 'cx' }, [
+                h(SectionLinks, { label: 'Plugin sections', sections: [{ id: 'season-settings', label: 'Season settings' }] }),
+                h('div', { id: 'season-settings' }, [
+                    h(SeasonsStudio, {
+                        values: values.value, fields: Object.keys(seasonDefaults).map(name => ({ name })), errors: {}, enabled: true, dirty: true,
+                        onChange: (key, value) => { values.value[key] = value; },
+                        onSave: () => { saves++; },
+                        onReset: () => { values.value = { ...seasonDefaults }; },
+                    }),
+                ]),
+            ]);
+        },
+    });
+    app.mount('#app');
+    await nextTick();
+    const check = (ok, message) => { if (!ok) throw Error('Seasons controls: ' + message); };
+    check(get('.cx-section-links a').getAttribute('href') === '#season-settings' && get('#season-settings'), 'section link target exists');
+    for (const season of ['halloween', 'new-year', 'christmas']) {
+        get('[data-season="' + season + '"]').click();
+        await nextTick();
+        check(values.value.preset === season && values.value.mode === 'manual', 'select ' + season);
+        check(get('[data-season="' + season + '"]').getAttribute('aria-pressed') === 'true', 'selected state ' + season);
+        check(document.querySelectorAll('.visual-preview-stage canvas').length === 1, 'one live preview canvas');
+    }
+    const previewButton = label => [...document.querySelectorAll('.visual-preview button')].find(button => button.textContent.trim() === label);
+    previewButton('Stop preview').click();
+    await nextTick();
+    check(!get('.visual-preview-stage canvas'), 'stop preview');
+    previewButton('Play preview').click();
+    await nextTick();
+    check(document.querySelectorAll('.visual-preview-stage canvas').length === 1, 'restart preview');
+    const save = get('.seasons-save button.is-primary');
+    save.click();
+    await nextTick();
+    check(saves === 1, 'save emits one submission');
+    app.unmount();
+    check(!get('.clubarr-visual-effects'), 'preview renderer removed on unmount');
+}
+
 async function run() {
     let count = 0;
     for (const name of ['default', ...Object.keys(presets), 'custom']) {
@@ -178,6 +234,8 @@ async function run() {
     }
     result.textContent = 'running studio';
     await studio();
+    result.textContent = 'running seasonal controls';
+    await seasonalControls();
     result.dataset.result = 'passed';
     result.textContent = count + ' mounted Vue theme combinations and studio draft checks passed';
 }

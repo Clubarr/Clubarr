@@ -2,20 +2,21 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Sparkles } from '../../theme/icons.js';
-import { effectsAllowed, setBrowserEffects, setPortalEffects, showEffectsToggle } from '../../theme/visual-effects.js';
+import { effectsAllowed, getPortalEffects, setBrowserEffects, setPortalEffects, showEffectsToggle } from '../../theme/visual-effects.js';
 import { t } from '../support/i18n.js';
 
 const props = defineProps({ member: Boolean });
 const page = usePage();
 const localEnabled = ref(true);
+const liveEffects = ref(page.props.visualEffects ?? []);
 const saving = ref(false);
 const failed = ref(false);
 const preference = computed(() => page.props.themePreferences?.visualEffects);
 const enabled = computed(() => typeof preference.value === 'boolean' ? preference.value : localEnabled.value);
-const visible = computed(() => showEffectsToggle(page.props.visualEffects, page.props.celebration));
-function syncGuest() { localEnabled.value = effectsAllowed(); }
+const visible = computed(() => showEffectsToggle(liveEffects.value, page.props.celebration));
+function syncGuest() { localEnabled.value = effectsAllowed(); liveEffects.value = getPortalEffects(); }
 onMounted(() => {
-    syncGuest();
+    localEnabled.value = effectsAllowed();
     window.addEventListener('clubarr:visual-effects', syncGuest);
 });
 onUnmounted(() => window.removeEventListener('clubarr:visual-effects', syncGuest));

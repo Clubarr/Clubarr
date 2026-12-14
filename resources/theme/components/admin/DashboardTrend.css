@@ -12,3 +12,7 @@
 .trend-inspect dl > div { display: flex; justify-content: space-between; gap: .5rem; }
 .trend-inspect dt { color: var(--cx-muted); font-size: .8rem; }
 .trend-inspect dd { margin: 0; font-weight: 650; }
+
+.trend-total { padding: .8rem; border: 1px solid var(--cx-experience-edge); border-radius: var(--cx-radius); background: linear-gradient(120deg,var(--cx-experience-tint),var(--cx-surface)); }
+.trend-comparison { border-color: var(--cx-experience-edge); }
+@media (forced-colors: active) { .trend-total { background: Canvas; } }

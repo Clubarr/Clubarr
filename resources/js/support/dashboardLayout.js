@@ -54,3 +54,7 @@ export function resizeWidget(layout, id, size) {
 export function setWidgetHidden(layout, id, hidden) {
     return normalizeLayout(layout).map(item => item.id === id && id !== 'operations' ? { ...item, hidden: hidden === true } : item);
 }
+
+export function dashboardShortcuts(actions, primaryUrl) {
+    return (actions ?? []).filter(action => !primaryUrl || action.url !== primaryUrl);
+}

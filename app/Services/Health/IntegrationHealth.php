@@ -2,6 +2,7 @@
 
 namespace App\Services\Health;
 
+use App\Integrations\IntegrationEngine;
 use App\Integrations\IntegrationProvider;
 use App\Logging\RedactSecrets;
 use App\Models\MediaServer;
@@ -246,7 +247,7 @@ final class IntegrationHealth
         foreach (MediaServer::query()->where('is_enabled', true)->get(['name', 'url', 'request_settings']) as $server) {
             $add($server->name, $server->url);
             foreach (['movie' => 'Radarr', 'tv' => 'Sonarr'] as $type => $name) {
-                $connection = $server->request_settings[$type] ?? [];
+                $connection = IntegrationEngine::arrConnection($server, $type) ?? [];
                 $url = (string) ($connection['url'] ?? '');
                 if ($url !== '' && ! empty($connection['key']) && ! empty($connection['profile']) && ! empty($connection['root'])) {
                     $add($name, $url);

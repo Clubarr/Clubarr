@@ -12,3 +12,8 @@
 .live-sessions li > svg { flex: none; color: var(--cx-accent-ink); }
 .session-facts { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
 progress { width: 100%; height: .45rem; accent-color: var(--cx-accent); }
+
+.live-metrics > div { background: linear-gradient(135deg,var(--cx-experience-tint),var(--cx-surface)); border-color: var(--cx-experience-edge); }
+.live-sessions li { background: var(--cx-surface); }
+.live-metrics strong { overflow-wrap: anywhere; }
+@media (forced-colors: active) { .live-metrics > div { background: Canvas; } }

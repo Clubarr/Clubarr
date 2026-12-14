@@ -3,6 +3,9 @@ import { column } from '../../theme/measurements.js';
 import { Deferred, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import AnalyticsNav from '../components/analytics/AnalyticsNav.vue';
+import PageHeader from '../components/admin/PageHeader.vue';
+import { t } from '../support/i18n.js';
 import AdminLivePlayback from '../components/AdminLivePlayback.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, summary: Object, enabled: Boolean, days: Number, statsUrl: String, liveUrl: String });
@@ -27,7 +30,8 @@ const dateLabel = date => date.length === 7 ? date : date.slice(5);
 
 <template>
     <AppShell title="Statistics" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <h1>Statistics</h1>
+        <PageHeader :eyebrow="t('Insights')" :title="t('Statistics')" />
+        <AnalyticsNav :urls="urls" :current="current" />
         <section v-if="!enabled" class="surface section">
             <p>Connect Tracearr or Tautulli to see viewing statistics.</p>
             <Link v-if="urls.integrations" class="text-link" :href="urls.integrations">Open integrations</Link>

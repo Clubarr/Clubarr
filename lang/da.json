@@ -3362,5 +3362,18 @@
     "Could not save your effects preference. Try again.": "Kunne ikke gemme din effektindstilling. Prøv igen.",
     "Turn on visual effects": "Slå visuelle effekter til",
     "Effects on": "Effekter til",
-    "Effects off": "Effekter fra"
+    "Effects off": "Effekter fra",
+    "Appearance & plugins": "Udseende og plugins",
+    "Communication": "Kommunikation",
+    "Notification settings": "Notifikationsindstillinger",
+    "Appearance": "Udseende",
+    "Request queue": "Anmodningskø",
+    "Shared request source": "Fælles anmodningskilde",
+    "Automatic quota return": "Automatisk tilbageførsel af kvote",
+    "Configure an Arr connection": "Konfigurer en Arr-forbindelse",
+    "Use existing integration": "Brug eksisterende integration",
+    "Using saved connection": "Bruger gemt forbindelse",
+    "Choose a quality profile and root folder. No API key needs to be entered again.": "Vælg en kvalitetsprofil og rodmappe. API-nøglen skal ikke indtastes igen.",
+    "The linked integration is unavailable.": "Den tilknyttede integration er ikke tilgængelig.",
+    "Remove linked request connections before removing this integration.": "Fjern tilknyttede anmodningsforbindelser, før du fjerner integrationen."
 }

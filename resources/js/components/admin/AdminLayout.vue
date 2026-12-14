@@ -41,16 +41,18 @@ const groups = computed(() => {
             { key: 'integrations', label: 'Integrations', icon: themedIcon('admin', 'integrations'), url: u.integrations },
             { key: 'discord', label: 'Discord', icon: themedIcon('admin', 'discord'), url: nav.discord },
             { key: 'maintenance', label: 'Maintenance', icon: themedIcon('admin', 'maintenance'), url: nav.maintenance },
+        ] },
+        { group: 'Requests', items: [
             { key: 'request-settings', label: 'Request settings', icon: themedIcon('admin', 'request-settings'), url: u.requestSettings },
             { key: 'request-queue', label: 'Request queue', icon: themedIcon('admin', 'request-queue'), url: u.requestQueue, badge: 'request-settings' },
-            { key: 'admin-statistics', label: 'Statistics', icon: themedIcon('admin', 'admin-statistics'), url: u.adminStatistics },
+            { key: 'analytics-requests', label: 'Request analytics', icon: themedIcon('admin', 'analytics-requests'), url: nav['analytics-requests'] },
         ] },
         { group: 'Insights', items: [
+            { key: 'admin-statistics', label: 'Statistics', icon: themedIcon('admin', 'admin-statistics'), url: u.adminStatistics },
             { key: 'analytics', label: 'Analytics', icon: themedIcon('admin', 'analytics'), url: u.analytics },
             { key: 'analytics-live', label: 'Live activity', icon: themedIcon('admin', 'analytics-live'), url: u.live },
             { key: 'analytics-servers', label: 'Server health', icon: themedIcon('admin', 'analytics-servers'), url: u.analyticsServers },
             { key: 'analytics-members', label: 'Member analytics', icon: themedIcon('admin', 'analytics-members'), url: nav['analytics-members'] },
-            { key: 'analytics-requests', label: 'Request analytics', icon: themedIcon('admin', 'analytics-requests'), url: nav['analytics-requests'] },
             { key: 'analytics-automation', label: 'Automation analytics', icon: themedIcon('admin', 'analytics-automation'), url: nav['analytics-automation'] },
             { key: 'alert-center', label: 'Alert center', icon: themedIcon('admin', 'alert-center'), url: u.alertCenter },
             { key: 'reports', label: 'Reports', icon: themedIcon('admin', 'reports'), url: u.reports },
@@ -61,13 +63,17 @@ const groups = computed(() => {
             { key: 'challenges', label: 'Challenges', icon: themedIcon('admin', 'challenges'), url: nav.challenges },
             { key: 'announcements', label: 'Announcements', icon: themedIcon('admin', 'announcements'), url: nav.announcements },
         ] },
-        { group: 'Mail', items: [
+        { group: 'Mail', label: 'Communication', items: [
+            { key: 'alerts', label: 'Notification settings', icon: themedIcon('admin', 'alerts'), url: nav.alerts },
             { key: 'mail', label: 'Mail settings', icon: themedIcon('admin', 'mail'), url: nav.mail },
             { key: 'mail-texts', label: 'Mail texts', icon: themedIcon('admin', 'mail-texts'), url: nav['mail-texts'] },
             { key: 'newsletters', label: 'Newsletters', icon: themedIcon('admin', 'newsletters'), url: nav.newsletters },
             { key: 'mail-log', label: 'Mail log', icon: themedIcon('admin', 'mail-log'), url: nav['mail-log'] },
         ] },
-        { group: 'Website', items: [
+        { group: 'Website', label: 'Appearance & plugins', items: [
+            { key: 'plugins', label: 'Plugins', icon: themedIcon('admin', 'plugins'), url: u.plugins },
+            { key: 'marketplace', label: 'Plugin Marketplace', icon: themedIcon('admin', 'marketplace'), url: nav.marketplace },
+            { key: 'languages', label: 'Languages', icon: themedIcon('admin', 'languages'), url: u.languages },
             { key: 'look', label: 'Appearance', icon: themedIcon('admin', 'look'), url: nav.look },
             { key: 'front-page', label: 'Front page', icon: themedIcon('admin', 'front-page'), url: nav['front-page'] },
             { key: 'site-pages', label: 'Pages', icon: themedIcon('admin', 'site-pages'), url: nav['site-pages'] },
@@ -83,15 +89,11 @@ const groups = computed(() => {
         { group: 'Automation', items: [
             { key: 'workflows', label: 'Automation', icon: themedIcon('admin', 'workflows'), url: u.workflows },
             { key: 'access-automation', label: 'Access automation', icon: themedIcon('admin', 'access-automation'), url: nav['access-automation'] },
-            { key: 'plugins', label: 'Plugins', icon: themedIcon('admin', 'plugins'), url: u.plugins },
-            { key: 'marketplace', label: 'Plugin Marketplace', icon: themedIcon('admin', 'marketplace'), url: nav.marketplace },
             { key: 'webhooks', label: 'Webhooks', icon: themedIcon('admin', 'webhooks'), url: u.webhooks },
         ] },
         { group: 'System', items: [
             { key: 'system', label: 'System health', icon: themedIcon('admin', 'system'), url: u.system },
-            { key: 'languages', label: 'Languages', icon: themedIcon('admin', 'languages'), url: u.languages },
             { key: 'jobs', label: 'Jobs & queues', icon: themedIcon('admin', 'jobs'), url: u.jobs },
-            { key: 'alerts', label: 'Notification settings', icon: themedIcon('admin', 'alerts'), url: nav.alerts },
             { key: 'checks', label: 'System checks', icon: themedIcon('admin', 'checks'), url: nav.checks },
             { key: 'backups', label: 'Backups', icon: themedIcon('admin', 'backups'), url: u.backups },
             { key: 'settings', label: 'Settings', icon: themedIcon('admin', 'settings'), url: u.settings },
@@ -113,7 +115,7 @@ const groups = computed(() => {
         })).filter(i => i.url),
     })).filter(g => g.items.length);
 });
-const flat = computed(() => groups.value.flatMap(g => g.items.filter(i => !i.external).map(i => ({ ...i, group: g.group ?? 'Overview' }))));
+const flat = computed(() => groups.value.flatMap(g => g.items.filter(i => !i.external).map(i => ({ ...i, group: g.label ?? g.group ?? 'Overview' }))));
 const activeNav = computed(() => activeAdminPage(flat.value, props.current, page.url));
 const preferences = ref({ favorites: [], closed: [] });
 const navigationSaving = ref(false);
@@ -237,7 +239,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 <template>
     <Head :title="`${title} · ${site.name}`" />
     <a class="skip" href="#content">Skip to content</a>
-    <div class="cx" :class="{ 'is-collapsed': collapsed, 'is-drawer-open': drawer }">
+    <div class="cx" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined" :class="{ 'is-collapsed': collapsed, 'is-drawer-open': drawer }">
         <aside id="cx-sidebar" class="cx-sidebar" aria-label="Admin">
             <button ref="drawerClose" type="button" class="cx-icon-btn cx-mobile-only" :aria-label="t('Close navigation')" @click="drawer = false">
                 <X data-icon-role="playback" aria-hidden="true" />

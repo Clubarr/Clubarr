@@ -145,6 +145,12 @@ class StudioConnectionsController
         $key = (string) ($data['api_key'] ?? '');
         $test = (bool) ($data['test'] ?? false);
         if ($url === '' && ! $test) {
+            if (in_array($provider, ['radarr', 'sonarr'], true)) {
+                $type = $provider === 'radarr' ? 'movie' : 'tv';
+                if (MediaServer::query()->whereNotNull('request_settings')->get()->contains(fn (MediaServer $server) => ($server->request_settings[$type]['integration'] ?? null) === $provider)) {
+                    throw ValidationException::withMessages(['url' => __('Remove linked request connections before removing this integration.')]);
+                }
+            }
             if ($provider === 'tracearr' && MediaServer::query()->where('is_enabled', true)->where('monitoring_source', 'tracearr')->exists()) {
                 throw ValidationException::withMessages(['url' => __('Change Tracearr-only media servers to another monitoring source before removing Tracearr.')]);
             }
@@ -197,6 +203,7 @@ class StudioConnectionsController
         return Inertia::render('RequestSettings', StudioLayout::for($admin, 'request-settings') + [
             'expiryDays' => (int) $settings->get('request_expiry_days'),
             'selectedServer' => $request->integer('server'),
+            'selectedType' => $request->query('type') === 'tv' ? 'tv' : 'movie',
             'queueUrl' => route('filament.admin.studio.requests.queue'),
             'policyUrl' => route('filament.admin.studio.requests.policy'),
             'sourcesUrl' => route('filament.admin.studio.requests.sources'),
@@ -211,9 +218,14 @@ class StudioConnectionsController
                 'optionsUrl' => route('filament.admin.studio.requests.options', $server),
                 'connections' => collect(['movie' => 'radarr', 'tv' => 'sonarr'])->map(function ($provider, $type) use ($server, $settings) {
                     $saved = $server->request_settings[$type] ?? [];
+                    $globalUrl = rtrim((string) $settings->get($provider.'_url'), '/');
+                    $globalKey = (string) $settings->get($provider.'_api_key');
+                    $integrationUrl = $globalUrl !== '' && $globalKey !== '' ? $globalUrl : null;
 
                     return [
-                        'enabled' => $saved !== [], 'url' => $saved['url'] ?? (string) $settings->get($provider.'_url'),
+                        'enabled' => $saved !== [], 'url' => $saved['url'] ?? $globalUrl,
+                        'integrationUrl' => $integrationUrl,
+                        'usesIntegration' => ($saved['integration'] ?? null) === $provider || ($integrationUrl !== null && ($saved === [] || (($saved['url'] ?? null) === $globalUrl && ($saved['key'] ?? null) === $globalKey))),
                         'root' => $saved['root'] ?? '', 'profile' => $saved['profile'] ?? null,
                     ];
                 }),
@@ -264,7 +276,8 @@ class StudioConnectionsController
         abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         $data = $request->validate([
             'type' => ['required', Rule::in(['movie', 'tv'])],
-            'url' => ['required', 'url:http,https', 'max:255'], 'key' => ['nullable', 'string', 'max:500'],
+            'url' => [Rule::requiredIf(! $request->boolean('use_integration')), 'nullable', 'url:http,https', 'max:255'], 'key' => ['nullable', 'string', 'max:500'],
+            'use_integration' => ['sometimes', 'boolean'],
         ]);
         try {
             [$url, $key] = $this->arrCredentials($server, $data);
@@ -280,7 +293,8 @@ class StudioConnectionsController
         abort_unless(AdminRole::can(null, Permission::INTEGRATIONS), 403);
         $data = $request->validate([
             'type' => ['required', Rule::in(['movie', 'tv'])], 'enabled' => ['required', 'boolean'],
-            'url' => ['required_if:enabled,true', 'nullable', 'url:http,https', 'max:255'],
+            'url' => [Rule::requiredIf($request->boolean('enabled') && ! $request->boolean('use_integration')), 'nullable', 'url:http,https', 'max:255'],
+            'use_integration' => ['sometimes', 'boolean'],
             'key' => ['nullable', 'string', 'max:500'],
             'profile' => ['required_if:enabled,true', 'nullable', 'integer', 'min:1'],
             'root' => ['required_if:enabled,true', 'nullable', 'string', 'max:1024'],
@@ -300,7 +314,8 @@ class StudioConnectionsController
             if (! in_array((int) $data['profile'], array_column($options['profiles'], 'id'), true) || ! in_array($data['root'], $options['roots'], true)) {
                 throw ValidationException::withMessages(['profile' => __('Choose a profile and root folder from this connection.')]);
             }
-            $connections[$type] = ['url' => $url, 'key' => $key, 'profile' => (int) $data['profile'], 'root' => $data['root']];
+            $connections[$type] = (! empty($data['use_integration']) ? ['integration' => $type === 'movie' ? 'radarr' : 'sonarr'] : ['url' => $url, 'key' => $key])
+                + ['profile' => (int) $data['profile'], 'root' => $data['root']];
         } else {
             if (! empty($data['return_to_integrations'])) {
                 abort_unless(AdminRole::can(null, Permission::SERVERS), 403);
@@ -320,10 +335,22 @@ class StudioConnectionsController
     /** @return array{string, string} */
     private function arrCredentials(MediaServer $server, array $data): array
     {
+        if (! empty($data['use_integration'])) {
+            $provider = $data['type'] === 'movie' ? 'radarr' : 'sonarr';
+            $settings = app(SiteSettings::class);
+            $address = (string) $settings->get($provider.'_url');
+            $secret = (string) $settings->get($provider.'_api_key');
+            if ($address === '' || $secret === '') {
+                throw new MediaServerException(__('Enter an API key.'));
+            }
+
+            return [ServerHttp::checkedBase($address), $secret];
+        }
+
         $url = ServerHttp::checkedBase((string) $data['url']);
         $key = (string) ($data['key'] ?? '');
         if ($key === '') {
-            $saved = $server->request_settings[$data['type']] ?? [];
+            $saved = IntegrationEngine::arrConnection($server, $data['type']) ?? [];
             $provider = $data['type'] === 'movie' ? 'radarr' : 'sonarr';
             $settings = app(SiteSettings::class);
             if ($url === ($saved['url'] ?? null)) {

@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import AdminSettingFields from '../components/AdminSettingFields.vue';
 import AppShell from '../components/AppShell.vue';
@@ -28,7 +29,7 @@ function remove(channel) {
 
 <template>
     <AppShell title="Notifications" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Notifications</h1></header>
+        <PageHeader title="Notifications" />
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <ul v-if="page.flash.alertResults?.length" class="surface section" aria-label="Test results" aria-live="polite">
             <li v-for="result in page.flash.alertResults" :key="result.text" :class="{ errors: !result.ok }">{{ result.text }}</li>

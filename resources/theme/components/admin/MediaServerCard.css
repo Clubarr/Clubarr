@@ -26,3 +26,9 @@
 .ms-times { display: grid; gap: .2rem; min-width: 0; color: var(--cx-muted); font-size: .75rem; }
 .ms-card-footer .cx-btn { min-height: 2.75rem; }
 @media (max-width: 520px) { .ms-seat-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ms-card-footer .cx-btn { width: 100%; } }
+
+.ms-card-header { background: linear-gradient(115deg,color-mix(in srgb,var(--provider) 9%,var(--cx-surface)),var(--cx-surface) 80%); border-radius: var(--cx-radius) var(--cx-radius) 0 0; }
+.ms-metrics > div { padding: .6rem; border-radius: var(--cx-radius-sm); background: var(--cx-surface-2); }
+.ms-capacity { background: var(--cx-surface); }
+@media (prefers-reduced-motion: no-preference) { :global(.cx:not([data-theme-motion="off"])) .ms-meter > div { transition: width 300ms ease; } }
+@media (forced-colors: active) { .ms-card-header,.ms-metrics > div { background: Canvas; } }

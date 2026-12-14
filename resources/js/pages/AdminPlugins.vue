@@ -8,6 +8,7 @@ import EmptyState from '../components/admin/EmptyState.vue';
 import Notice from '../components/admin/Notice.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
+import SectionLinks from '../components/admin/SectionLinks.vue';
 import PluginBadges from '../components/admin/PluginBadges.vue';
 import StatusBadge from '../components/admin/StatusBadge.vue';
 import TrustedCodeNotice from '../components/admin/TrustedCodeNotice.vue';
@@ -19,6 +20,15 @@ const props = defineProps({ uploadLimitMb: Number,
     site: Object, viewer: Object, urls: Object, current: String, installed: Array, bundled: Array, builtIn: Array, safeMode: Boolean, safeModeByEnv: Boolean, path: String,
     permissions: Object, themes: Array, activeTheme: String, themeStudioDraft: String, themeStudioDraftInvalid: Boolean, themeStudioSources: Array, themeStudioSettings: Object, themeSelections: Object, themeEffects: Object, themeIntensity: String, themeButtonStyles: Object, widgets: Array, widgetLayout: Object,
 });
+const sections = computed(() => [
+    { id: 'installed-plugins', label: t('Installed') },
+    { id: 'official-plugins', label: t('Shipped with Clubarr') },
+    { id: 'plugin-upload', label: t('Upload a plugin') },
+    { id: 'plugin-themes', label: t('Theme') },
+    { id: 'theme-studio', label: t('Theme Studio draft') },
+    { id: 'plugin-widgets', label: t('Dashboard widgets') },
+    { id: 'plugin-recovery', label: t('Recovery mode') },
+]);
 const busy = ref(false);
 const act = (url, data = {}) => {
     if (busy.value) return;
@@ -85,10 +95,11 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
 <template>
     <AppShell :title="t('Plugins')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
-            <PageHeader :eyebrow="t('System')" :title="t('Plugins')" :description="t('Add features, looks and languages to Clubarr.')">
+            <PageHeader :eyebrow="t('Appearance & plugins')" :title="t('Plugins')" :description="t('Add features, looks and languages to Clubarr.')">
                 <Link class="cx-btn" :href="urls.marketplace"><Store data-icon-role="inline" aria-hidden="true" /> {{ t('Marketplace') }}</Link>
                 <Link class="cx-btn" :href="urls.languages"><Languages data-icon-role="inline" aria-hidden="true" /> {{ t('Languages') }}</Link>
             </PageHeader>
+            <SectionLinks :label="t('Plugins')" :sections="sections" />
             <Notice />
             <p v-if="errors.plugin" class="cx-notice is-fail" role="alert"><ShieldAlert data-icon-role="feedback" aria-hidden="true" />{{ errors.plugin }}</p>
             <p v-if="safeMode" class="cx-notice is-warn" role="status"><ShieldAlert data-icon-role="feedback" aria-hidden="true" />{{ t('Recovery mode is on. No plugin code runs.') }}</p>
@@ -97,13 +108,13 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
             <div class="cx-stats">
                 <div v-for="[key, label] in [['total', t('Installed')], ['enabled', t('Enabled')], ['failed', t('Failed')], ['updates', t('Updates available')], ['incompatible', t('Not compatible')]]" :key="key" class="cx-stat"><span class="cx-stat-label">{{ label }}</span><strong class="cx-stat-value">{{ counts[key] }}</strong></div>
             </div>
-            <Panel :title="t('Installed')" :icon="Package" flush>
+            <Panel id="installed-plugins" :title="t('Installed')" :icon="Package" flush>
                 <template #actions><form class="cx-filters" role="search" @submit.prevent>
                     <input v-model="pluginQuery" type="search" maxlength="100" :aria-label="t('Search installed plugins')" :placeholder="t('Search installed plugins')">
                     <select v-model="pluginState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="enabled">{{ t('Enabled') }}</option><option value="disabled">{{ t('Disabled') }}</option><option value="failed">{{ t('Failed') }}</option></select>
                     <select v-model="pluginType" :aria-label="t('Type')"><option value="">{{ t('All types') }}</option><option value="extension">{{ t('Extensions') }}</option><option value="theme">{{ t('Themes') }}</option><option value="language">{{ t('Language packs') }}</option></select>
                 </form></template>
-                <ul v-if="visiblePlugins.length" class="cx-list">
+                <ul v-if="visiblePlugins.length" class="cx-list plugin-card-grid">
                     <li v-for="p in visiblePlugins" :key="p.id" class="plugin-installed-row">
                         <div class="cx-list-main">
                             <Link class="cx-link" :href="p.url">{{ p.name }}</Link>
@@ -123,8 +134,8 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 <EmptyState v-else :icon="Package" :title="t('No plugins installed')" :text="t('Install one that ships with Clubarr, from the marketplace, or upload a .zip.')" />
             </Panel>
 
-            <Panel :title="t('Shipped with Clubarr')" :description="t('Official plugins that are part of this release.')" :icon="Package" flush>
-                <ul v-if="bundled.length" class="cx-list">
+            <Panel id="official-plugins" :title="t('Shipped with Clubarr')" :description="t('Official plugins that are part of this release.')" :icon="Package" flush>
+                <ul v-if="bundled.length" class="cx-list plugin-card-grid">
                     <li v-for="m in bundled" :key="m.id" class="plugin-bundled-row">
                         <div class="cx-list-main">
                             <strong>{{ m.name }}</strong>
@@ -149,7 +160,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 <template v-if="urls.integrations" #footer><Link class="cx-link" :href="urls.integrations">{{ t('Open integrations') }}</Link></template>
             </Panel>
 
-            <Panel :title="t('Upload a plugin')" :description="t('A .zip package of at most :mb MB. Its files are checked before anything is installed.', { mb: uploadLimitMb })" :icon="Upload">
+            <Panel id="plugin-upload" :title="t('Upload a plugin')" :description="t('A .zip package of at most :mb MB. Its files are checked before anything is installed.', { mb: uploadLimitMb })" :icon="Upload">
                 <form class="cx-form-grid" @submit.prevent="send">
                     <label class="cx-field">{{ t('Plugin package (.zip)') }}<input ref="fileInput" type="file" accept=".zip,application/zip" required @input="upload.file = $event.target.files[0]"></label>
                     <label class="cx-field">{{ t('Signature (optional)') }}<input v-model.trim="upload.signature" maxlength="200" autocomplete="off"><small>{{ t('A signature from a publisher key you trust makes the plugin verified.') }}</small></label>
@@ -160,7 +171,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 <p class="cx-hint">{{ t('Plugins are kept in :path. An installed plugin stays off until you turn it on.', { path }) }}</p>
             </Panel>
 
-            <Panel :title="t('Theme')" :description="t('Choose separate themes and safe visual effects. Existing themes still work.')" :icon="Palette">
+            <Panel id="plugin-themes" :title="t('Theme')" :description="t('Choose separate themes and safe visual effects. Existing themes still work.')" :icon="Palette">
                 <p v-if="!themeChoices.length" class="cx-hint">{{ t('No theme plugin is turned on. Install and turn one on to choose it here.') }}</p>
                 <form class="cx-form-grid" @submit.prevent="saveThemes">
                     <label v-for="scope in scopes" :key="scope.key" class="cx-field">
@@ -212,11 +223,11 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 </div>
             </Panel>
 
-            <Panel :title="t('Theme Studio draft')" :description="t('Customize, save and preview a V3 draft without activating it.')">
+            <Panel id="theme-studio" :title="t('Theme Studio draft')" :description="t('Customize, save and preview a V3 draft without activating it.')">
                 <ThemeStudioDraft :saved-draft="themeStudioDraft" :saved-draft-invalid="themeStudioDraftInvalid" :save-url="urls.themeDraft" :export-url="urls.themeDraftExport" :sources="themeStudioSources" :settings="themeStudioSettings" :export-errors="errors" />
             </Panel>
 
-            <Panel :title="t('Dashboard widgets')" :description="t('Cards that plugins add to the overview. Reorder or hide them.')" :icon="LayoutDashboard" flush>
+            <Panel id="plugin-widgets" :title="t('Dashboard widgets')" :description="t('Cards that plugins add to the overview. Reorder or hide them.')" :icon="LayoutDashboard" flush>
                 <ul v-if="widgetOrder.length" class="cx-list">
                     <li v-for="(key, index) in widgetOrder" :key="key">
                         <div class="cx-list-main"><strong>{{ byKey[key].label }}</strong><small>{{ byKey[key].plugin }}</small></div>
@@ -231,7 +242,7 @@ const integrationStatus = i => (!i.configured ? ['off', t('Not set up')] : i.sta
                 <template v-if="widgetOrder.length" #footer><button type="button" class="cx-btn is-primary" :disabled="busy" @click="saveWidgets">{{ t('Save widgets') }}</button></template>
             </Panel>
 
-            <Panel :title="t('Recovery mode')" :icon="ShieldAlert">
+            <Panel id="plugin-recovery" :title="t('Recovery mode')" :icon="ShieldAlert">
                 <p>{{ t('Recovery mode stops all plugin code from running, so you can get back in if a plugin breaks Clubarr. Your plugins and their data are kept.') }}</p>
                 <p v-if="safeModeByEnv" class="cx-hint">{{ t('It is also forced on by the server settings, so it cannot be turned off here.') }}</p>
                 <div class="cx-actions plugin-action-space">

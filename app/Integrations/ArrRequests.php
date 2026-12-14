@@ -18,7 +18,7 @@ final class ArrRequests
 
     public static function forServer(MediaServer $server, string $type): ?self
     {
-        $settings = $server->request_settings[$type] ?? null;
+        $settings = IntegrationEngine::arrConnection($server, $type);
 
         return is_array($settings) && ! empty($settings['profile']) && ! empty($settings['root'])
             ? new self($type, (string) $settings['url'], (string) $settings['key']) : null;

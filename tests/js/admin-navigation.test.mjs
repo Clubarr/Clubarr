@@ -65,3 +65,22 @@ test('Danish pin and queue labels include the page name and exact count', async 
         setTranslations({}, 'en');
     }
 });
+
+test('related admin pages have one primary category and a coherent local navigation', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const layout = await readFile('resources/js/components/admin/AdminLayout.vue', 'utf8');
+    for (const key of ['analytics-requests', 'plugins', 'marketplace', 'languages', 'alerts', 'admin-statistics']) {
+        assert.equal(layout.split("{ key: '" + key + "',").length - 1, 1, key);
+    }
+    const group = name => layout.split("{ group: '" + name + "'")[1].split('] },')[0];
+    assert.match(group('Requests'), /key: 'analytics-requests'/);
+    assert.match(group('Insights'), /key: 'admin-statistics'/);
+    assert.match(group('Website'), /key: 'plugins'/);
+    assert.match(group('Website'), /key: 'marketplace'/);
+    assert.match(group('Mail'), /key: 'alerts'/);
+    const requests = await readFile('resources/js/pages/AdminRequestAnalytics.vue', 'utf8');
+    assert.match(requests, /<RequestNav /);
+    assert.doesNotMatch(requests, /<AnalyticsNav /);
+    const statistics = await readFile('resources/js/pages/AdminStatistics.vue', 'utf8');
+    assert.match(statistics, /<AnalyticsNav /);
+});

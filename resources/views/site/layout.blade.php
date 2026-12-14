@@ -17,7 +17,7 @@
     {{ $css }}
     @vite('resources/theme/seasonal-entry.js')
 </head>
-<body data-portal-effects="{{ json_encode(\App\Services\VisualEffects::forSurface('public'), JSON_THROW_ON_ERROR) }}" data-account-effects="{{ auth()->check() && auth()->user() instanceof \App\Models\User ? (auth()->user()->visual_effects ? 'on' : 'off') : '' }}" class="mx site-public" @if (! \App\Services\Theme::motionAllowed()) data-theme-motion="off" @endif data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
+<body data-effects-url="{{ route('visual-effects', ['surface' => 'public'], false) }}" data-portal-effects="{{ json_encode(\App\Services\VisualEffects::forSurface('public'), JSON_THROW_ON_ERROR) }}" data-account-effects="{{ auth()->check() && auth()->user() instanceof \App\Models\User ? (auth()->user()->visual_effects ? 'on' : 'off') : '' }}" class="mx site-public" @if (! \App\Services\Theme::motionAllowed()) data-theme-motion="off" @endif data-theme-engine="{{ \App\Services\Theme::engine('public') }}" @if (\App\Services\Theme::atmosphere('public')) data-atmosphere="{{ \App\Services\Theme::atmosphere('public') }}" @endif>
 <a class="site-skip" href="#site-content">{{ __('Skip to content') }}</a>
 <header class="portal-header">
     <div class="top portal-header-inner">

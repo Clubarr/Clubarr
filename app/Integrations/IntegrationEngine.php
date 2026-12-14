@@ -28,6 +28,32 @@ final class IntegrationEngine
         return $url !== '' && $key !== '' ? ['url' => $url, 'key' => $key] : null;
     }
 
+    /** Resolve routing settings against the canonical integration, without copying its credentials.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function arrConnection(MediaServer $server, string $type): ?array
+    {
+        $saved = $server->request_settings[$type] ?? null;
+        if (! is_array($saved) || empty($saved['profile']) || empty($saved['root'])) {
+            return null;
+        }
+        if (isset($saved['integration'])) {
+            $provider = match ($type) {
+                'movie' => IntegrationProvider::Radarr,
+                'tv' => IntegrationProvider::Sonarr,
+                default => null,
+            };
+            if ($provider === null || $saved['integration'] !== $provider->value || ($credentials = self::credentials($provider)) === null) {
+                return null;
+            }
+
+            return array_merge($saved, $credentials);
+        }
+
+        return ! empty($saved['url']) && ! empty($saved['key']) ? $saved : null;
+    }
+
     /** Test credentials without saving them or performing a remote mutation. */
     public static function testGlobal(IntegrationProvider $provider, string $url, string $key): IntegrationProbeResult
     {

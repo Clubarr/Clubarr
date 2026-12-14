@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { adminNoteRows } from '../../theme/geometry.js';
 import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, ArrowUpRight, Mail, RefreshCw, Server } from '../../theme/icons.js';
@@ -147,10 +148,10 @@ function removeAccess(url, message) {
 
 <template>
     <AppShell :title="member?.name ?? 'New account'" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <div><Link class="text-link" :href="urls.members"><ArrowLeft data-icon-role="action" /> Members</Link><h1>{{ member?.name ?? 'New account' }}</h1></div>
+        <PageHeader :title="member?.name ?? 'New account'">
+            <template #back><Link class="text-link" :href="urls.members"><ArrowLeft data-icon-role="action" /> Members</Link></template>
             <button type="button" class="button secondary" v-if="canEdit && accessUrl" :disabled="access.processing" @click="changeAccess">{{ member.disabled ? 'Enable access' : 'Disable access' }}</button>
-        </header>
+        </PageHeader>
         <section v-if="profileOverview" class="surface section profile-overview" aria-labelledby="profile-overview-heading">
             <div class="section-heading">
                 <div><p class="eyebrow">Member Dashboard</p><h2 id="profile-overview-heading">Membership overview</h2></div>

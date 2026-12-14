@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { groupAppearanceDefaults, groupPalette as palette } from '../../theme/onboarding.js';
 import { announcementRows } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
@@ -71,13 +72,12 @@ function choosePreset() {
 
 <template>
     <AppShell :title="title" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <h1>{{ title }}</h1>
+        <PageHeader :title="title">
             <div class="row-actions">
                 <button v-if="presetUrl && servers.length" type="button" class="button secondary" @click="choosePreset">Add ready-made steps</button>
                 <button type="button" class="button primary" @click="edit()">New {{ noun }}</button>
             </div>
-        </header>
+        </PageHeader>
         <nav class="row-actions" aria-label="Onboarding administration">
             <Link v-for="section in sections" :key="section.page" :href="section.url" class="button" :class="current === section.page ? 'primary' : 'secondary'" :aria-current="current === section.page ? 'page' : undefined">{{ section.label }}</Link>
         </nav>

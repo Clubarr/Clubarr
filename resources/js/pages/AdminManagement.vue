@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { column } from '../../theme/measurements.js';
 import { Deferred, Link } from '@inertiajs/vue3';
 import { ArrowRight, ArrowUpRight, Check, CircleAlert } from '../../theme/icons.js';
@@ -16,10 +17,9 @@ const bitrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
 <template>
     <AppShell title="Management" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <h1>Management</h1>
+        <PageHeader title="Management">
             <Link class="button secondary" :href="urls.overview">Overview <ArrowRight data-icon-role="feedback" /></Link>
-        </header>
+        </PageHeader>
         <AdminLivePlayback v-if="liveUrl" :url="liveUrl" />
 
         <section v-if="update" class="surface section management-update" role="status">

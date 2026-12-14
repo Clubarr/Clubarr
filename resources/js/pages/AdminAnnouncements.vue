@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { announcementRows } from '../../theme/geometry.js';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { onMounted, ref } from 'vue';
@@ -26,7 +27,7 @@ function remove(entry) {
 
 <template>
     <AppShell title="Messages" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Messages</h1><button type="button" class="button primary" @click="editor.showModal()">New message</button></header>
+        <PageHeader title="Messages"><button type="button" class="button primary" @click="editor.showModal()">New message</button></PageHeader>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
             <p v-if="!records.data.length" class="muted">No messages yet.</p>

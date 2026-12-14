@@ -18,6 +18,7 @@ function load() {
 </script>
 
 <script setup>
+import { usePage } from '@inertiajs/vue3';
 import { chartBox } from '../../../theme/measurements.js';
 import { chartHeight } from '../../../theme/geometry.js';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -38,6 +39,7 @@ const props = defineProps({
     prefix: { type: String, default: 'cx' },
 });
 
+const page = usePage();
 const box = ref(null);
 const failed = ref(false);
 let echarts;
@@ -53,7 +55,7 @@ function draw() {
     try {
         const p = palette(box.value, props.prefix);
         const option = typeof props.option === 'function' ? props.option(p) : props.option;
-        const resolved = chartOptions(p, option, motion?.matches);
+        const resolved = chartOptions(p, option, motion?.matches || page?.props?.themeMotionEnabled === false);
         chart ??= echarts.init(box.value, null, { renderer: 'svg' });
         chart.setOption(resolved, true);
         chart.resize();
@@ -84,7 +86,7 @@ onMounted(async () => {
     motion?.addEventListener?.('change', draw);
     media?.addEventListener?.('change', draw);
 });
-watch(() => [props.option, props.table], draw, { deep: true });
+watch(() => [props.option, props.table, page?.props?.themeMotionEnabled], draw, { deep: true });
 onBeforeUnmount(() => {
     disposed = true;
     observer?.disconnect();

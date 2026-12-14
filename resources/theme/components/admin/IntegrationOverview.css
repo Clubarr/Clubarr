@@ -45,3 +45,7 @@
     .cx-integration-unused, .cx-integration-count { grid-column: 1 / -1; justify-self: start; }
 }
 @media (max-width: 420px) { .cx-integration-filters { grid-template-columns: minmax(0, 1fr); } }
+
+.cx-integration-metrics > div { border: 1px solid var(--cx-line); border-radius: var(--cx-radius-sm); padding: .6rem; background: var(--cx-surface-2); }
+.cx-integration-card :deep(.cx-panel-foot) { background: var(--cx-surface-2); border-radius: 0 0 var(--cx-radius) var(--cx-radius); }
+.cx-integration-stats .cx-stat[aria-pressed="true"] { background: var(--cx-accent-soft); }
