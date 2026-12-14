@@ -8,6 +8,7 @@ import Panel from '../components/admin/Panel.vue';
 import Notice from '../components/admin/Notice.vue';
 import SectionLinks from '../components/admin/SectionLinks.vue';
 import { t } from '../support/i18n.js';
+import { preferSavedIntegration } from '../support/integrationEditor.js';
 
 const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, servers: Array, expiryDays: Number, selectedServer: Number, selectedType: String, policyUrl: String, queueUrl: String,
@@ -34,7 +35,7 @@ watch([selected, provider], () => {
     const saved = selected.value?.connections[provider.value];
     form.type = provider.value;
     form.enabled = saved?.enabled ?? false;
-    form.use_integration = saved?.usesIntegration ?? false;
+    form.use_integration = preferSavedIntegration(saved);
     form.url = saved?.url ?? '';
     form.profile = saved?.profile ?? null;
     form.root = saved?.root ?? '';

@@ -3407,5 +3407,9 @@
     "Banner ends (optional)": "Banner slutter (valgfrit)",
     "The schedule applies to the member banner only. Email and Discord messages are sent immediately.": "Tidsplanen gælder kun medlemsbanneret. E-mail og Discord-beskeder sendes med det samme.",
     "Banner preview": "Forhåndsvisning af banner",
-    "Announcement preview": "Forhåndsvisning af meddelelse"
+    "Announcement preview": "Forhåndsvisning af meddelelse",
+    "Connection works.": "Forbindelsen virker.",
+    "Testing connection…": "Tester forbindelsen…",
+    "Testing…": "Tester…",
+    "Test connection": "Test forbindelse"
 }
