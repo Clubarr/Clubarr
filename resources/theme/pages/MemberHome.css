@@ -117,7 +117,8 @@
 
 
 /* Use the shared touch-target geometry even in the dashboard shortcuts. */
-.home-action { min-height: max(2.75rem, var(--mx-button-height)); }
+.home-action { min-height: max(3.25rem, var(--mx-button-height)); }
 @media (max-width: 600px) {
+    .home-action { min-height: max(2.9rem, var(--mx-button-height)); }
     .home-main, .home-side, .home-activity { gap: var(--v3-gap, 1rem); }
 }
