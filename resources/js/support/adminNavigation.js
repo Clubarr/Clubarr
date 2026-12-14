@@ -38,3 +38,14 @@ export function openAdminGroup(groups, active, closed = []) {
     const named = groups.filter(group => group.group);
     return named.find(group => group.items.some(item => item.key === active))?.id ?? named.find(group => !closed.includes(group.id))?.id ?? null;
 }
+
+// Website pages share local tabs. Keep the canonical inventory for search,
+// favorites, permission checks and deep links; collapse only the sidebar rows.
+export function sidebarItems(group) {
+    if (group.id !== 'website') return group.items;
+    const keys = ['look', 'front-page', 'site-pages', 'pictures'];
+    const pages = keys.map(key => group.items.find(item => item.key === key)).filter(Boolean);
+    if (!pages.length) return group.items;
+    return group.items.flatMap(item => !keys.includes(item.key) ? [item] : item.key === pages[0].key
+        ? [{ ...item, label: 'Website & appearance', activeKeys: pages.map(page => page.key) }] : []);
+}
