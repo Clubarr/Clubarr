@@ -26,7 +26,7 @@
 .home-action:hover { border-color: var(--mx-control); }
 .home-action span { min-width: 0; overflow-wrap: anywhere; }
 .home-action svg { flex: none; color: var(--mx-accent-text); width: var(--v3-notice-icon, 20px); height: var(--v3-notice-icon, 20px); }
-.home-notices { display: grid; gap: .75rem; }
+.home-announcements, .home-notices { display: grid; gap: .75rem; }
 .home-main, .home-side { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); align-content: start; min-width: 0; }
 .home-side { gap: 1rem; }
 .home-card { display: grid; gap: .9rem; }
