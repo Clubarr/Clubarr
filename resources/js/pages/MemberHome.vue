@@ -107,7 +107,7 @@ const quickActions = computed(() => [
                 <span class="portal-eyebrow">{{ featured ? (featured.percent != null ? t('Continue watching') : t('New on your servers')) : site?.name }}</span>
                 <h1>{{ featured?.title || (firstName ? t('Welcome back, :name', { name: firstName }) : t('Welcome back')) }}</h1>
                 <p v-if="featured">{{ [featured.year, featured.server, featured.percent != null ? t(':percent% watched', { percent: featured.percent }) : null].filter(Boolean).join(' · ') }}</p>
-                <p v-else>{{ hasActive ? t('Your media, requests and membership in one place.') : t('Open your invitation link or enter the code to get access.') }}</p>
+                <p v-else>{{ t('Your media, requests and membership in one place.') }}</p>
                 <div class="portal-hero-actions">
                     <a v-if="featured?.watch" class="mx-btn mx-btn-primary" :href="featured.watch" target="_blank" rel="noopener noreferrer">
                         <component :is="memberHomeIcons.watch" aria-hidden="true" />{{ t('Watch now') }}<span class="mx-sr">{{ t('(opens in a new tab)') }}</span>

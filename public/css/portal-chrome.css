@@ -96,13 +96,13 @@ img.portal-brand-mark { background: transparent; }
 /* Safari and Chromium paint saved credentials with their own autofill colour.
    Keep the shared theme surface and text, without disabling password managers. */
 @media (forced-colors: none) {
-    .mx-input:-webkit-autofill {
+    .mx-input:-webkit-autofill, .mx-input:-webkit-autofill:focus {
         -webkit-text-fill-color: var(--mx-text);
         caret-color: var(--mx-text);
         -webkit-box-shadow: 0 0 0 1000px var(--mx-surface) inset;
         box-shadow: 0 0 0 1000px var(--mx-surface) inset;
     }
-    .mx-input:autofill {
+    .mx-input:autofill, .mx-input:autofill:focus {
         -webkit-text-fill-color: var(--mx-text);
         caret-color: var(--mx-text);
         box-shadow: 0 0 0 1000px var(--mx-surface) inset;
