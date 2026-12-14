@@ -277,6 +277,7 @@ export function createEffectsRefresh({ request, apply }) {
 
 const effectsRevision = 'clubarr-seasonal-revision';
 export function announceEffectsChange() {
+    window.dispatchEvent(new Event('clubarr:seasonal-settings-changed'));
     try { localStorage.setItem(effectsRevision, String(Date.now())); } catch { /* private browsing */ }
 }
 export function startPortalEffectsSync(url) {
@@ -290,16 +291,19 @@ export function startPortalEffectsSync(url) {
         apply: effects => setPortalEffects(effects, accountPreference),
     });
     const check = () => { if (!document.hidden) refresh.run(); };
-    const storage = event => { if (event.key === effectsRevision) { refresh.cancel(); check(); } };
+    const invalidate = () => { refresh.cancel(); check(); };
+    const storage = event => { if (event.key === effectsRevision) invalidate(); };
     const visibility = () => { if (document.hidden) refresh.cancel(); else check(); };
     const timer = setInterval(check, 30000);
     window.addEventListener('storage', storage);
+    window.addEventListener('clubarr:seasonal-settings-changed', invalidate);
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('focus', check);
     return () => {
         clearInterval(timer);
         refresh.cancel();
         window.removeEventListener('storage', storage);
+        window.removeEventListener('clubarr:seasonal-settings-changed', invalidate);
         document.removeEventListener('visibilitychange', visibility);
         window.removeEventListener('focus', check);
     };
