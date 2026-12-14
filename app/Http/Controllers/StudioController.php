@@ -101,7 +101,7 @@ class StudioController
             'resume' => $canWatch && $accounts->contains('status', 'active') ? Inertia::defer(fn () => $history->resume($member, 6), group: 'resume') : null,
             'readyRequests' => $requestAccess ? $requests->unreadReady($member) : 0,
             'recentRequests' => $requestAccess ? Inertia::defer(fn () => $requests->recent($member, 3)) : null,
-            'announcements' => Announcement::bannersFor($member)->map->only(['id', 'title', 'body']),
+            'announcements' => Announcement::bannersFor($member)->map(fn (Announcement $entry) => $entry->bannerData()),
             'maintenance' => Maintenance::upcoming()->filter(
                 fn (Maintenance $entry) => $entry->media_server_id === null || $serverAccounts->contains('media_server_id', $entry->media_server_id),
             )->map(fn (Maintenance $entry) => ['id' => $entry->id, 'description' => $entry->describe(), 'note' => $entry->note])->values(),

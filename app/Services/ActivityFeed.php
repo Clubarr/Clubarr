@@ -39,7 +39,7 @@ class ActivityFeed
                     + ['poster' => CatalogPoster::url($wish->catalog['poster'] ?? null)];
             }
         }
-        foreach (Announcement::whereNotNull('sent_at')->where('sent_at', '>', now()->subDays(14))
+        foreach (Announcement::whereNotNull('sent_at')->where('sent_at', '>', now()->subDays(14))->where('sent_at', '<=', now())
             ->where(fn ($q) => $q->whereNull('media_server_id')->orWhereIn('media_server_id', $servers))->latest('sent_at')->limit(3)->get() as $message) {
             $items[] = $item('message', $message->id, 'heroicon-o-megaphone', (string) __('Message: :title', ['title' => $message->title]), $message->sent_at,
                 route('filament.app.studio.club').'#message-'.$message->id, $message->body);

@@ -1,4 +1,6 @@
 <script setup>
+import AnnouncementBanner from '../components/member/AnnouncementBanner.vue';
+import { t } from '../support/i18n.js';
 import PageHeader from '../components/admin/PageHeader.vue';
 import { announcementRows } from '../../theme/geometry.js';
 import { useForm, usePage } from '@inertiajs/vue3';
@@ -10,7 +12,7 @@ const props = defineProps({ site: Object, viewer: Object, urls: Object, current:
     mail: Boolean, discord: Boolean, bannerDefault: String, createUrl: String, showComposer: Boolean });
 const page = usePage();
 const editor = ref(null);
-const form = useForm({ title: '', body: '', media_server_id: '', by_mail: props.mail, by_discord: props.discord, as_banner: true, banner_until: props.bannerDefault });
+const form = useForm({ title: '', body: '', media_server_id: '', by_mail: props.mail, by_discord: props.discord, as_banner: true, banner_type: 'info', banner_dismissible: false, banner_starts_at: '', banner_until: props.bannerDefault });
 const tools = useForm({});
 
 onMounted(() => { if (props.showComposer) editor.value.showModal(); });
@@ -37,7 +39,7 @@ function remove(entry) {
                     <p class="muted">{{ entry.server ?? 'All members' }}<template v-if="entry.sent"> · {{ entry.sent }}</template></p>
                     <p class="body">{{ entry.body }}</p>
                     <p v-if="entry.by_mail || entry.by_discord" class="muted">{{ entry.mailed }} emails · {{ entry.discorded }} Discord messages</p>
-                    <p v-if="entry.banner" class="muted">{{ entry.endUrl ? 'Banner active' : 'Banner ended' }} · {{ entry.banner }}</p>
+                    <p v-if="entry.banner" class="muted">{{ entry.bannerScheduled ? t('Banner scheduled') : entry.endUrl ? t('Banner active') : t('Banner ended') }} · {{ entry.banner }} · {{ entry.banner_type }}<template v-if="entry.bannerStarts"> · {{ t('Banner starts') }}: {{ entry.bannerStarts }}</template><template v-if="entry.banner_dismissible"> · {{ t('Members can dismiss') }}</template></p>
                 </div>
                 <div class="row-actions">
                     <button v-if="entry.endUrl" type="button" class="button secondary" :disabled="tools.processing" @click="tools.post(entry.endUrl, { preserveScroll: true })">End banner</button>
@@ -58,7 +60,21 @@ function remove(entry) {
                     <label v-if="discord" class="checkbox-label"><input v-model="form.by_discord" type="checkbox"> Discord message</label>
                     <label class="checkbox-label"><input v-model="form.as_banner" type="checkbox"> Member banner</label>
                 </fieldset>
-                <label v-if="form.as_banner">Banner ends (optional)<input v-model="form.banner_until" type="datetime-local"></label>
+                <fieldset v-if="form.as_banner" class="server-option">
+                    <legend>{{ t('Banner settings') }}</legend>
+                    <label>{{ t('Announcement type') }}<select v-model="form.banner_type">
+                        <option value="info">{{ t('Information') }}</option>
+                        <option value="news">{{ t('News') }}</option>
+                        <option value="warning">{{ t('Warning') }}</option>
+                        <option value="critical">{{ t('Critical') }}</option>
+                    </select></label>
+                    <label class="checkbox-label"><input v-model="form.banner_dismissible" type="checkbox"> {{ t('Members can dismiss') }}</label>
+                    <label>{{ t('Banner starts (optional)') }}<input v-model="form.banner_starts_at" type="datetime-local"></label>
+                    <label>{{ t('Banner ends (optional)') }}<input v-model="form.banner_until" type="datetime-local" :min="form.banner_starts_at || undefined"></label>
+                    <p class="muted">{{ t('The schedule applies to the member banner only. Email and Discord messages are sent immediately.') }}</p>
+                    <strong>{{ t('Banner preview') }}</strong>
+                    <AnnouncementBanner preview :announcement="{ title: form.title || t('Announcement preview'), body: form.body, type: form.banner_type }" />
+                </fieldset>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
                 <div class="dialog-actions"><button type="button" class="button secondary" @click="editor.close()">Cancel</button><button class="button primary" :disabled="form.processing">{{ form.by_mail || form.by_discord ? 'Send message' : 'Publish banner' }}</button></div>
             </form>

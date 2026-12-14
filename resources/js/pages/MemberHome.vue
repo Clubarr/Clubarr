@@ -8,6 +8,7 @@ import HomeRequest from '../components/member/HomeRequest.vue';
 import HomeWatchStats from '../components/member/HomeWatchStats.vue';
 import QuotaSummary from '../components/member/requests/QuotaSummary.vue';
 import MxNotice from '../components/member/MxNotice.vue';
+import AnnouncementBanner from '../components/member/AnnouncementBanner.vue';
 import MxSection from '../components/member/MxSection.vue';
 import MxSkeleton from '../components/member/MxSkeleton.vue';
 import MxTicket from '../components/member/MxTicket.vue';
@@ -77,9 +78,7 @@ const quickActions = computed(() => [
 <template>
     <AppShell :title="t('Home')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div v-if="announcements.length" class="home-announcements">
-            <MxNotice v-for="announcement in announcements" :key="`a${announcement.id}`" tone="info" :title="announcement.title">
-                <p class="home-pre">{{ announcement.body }}</p>
-            </MxNotice>
+            <AnnouncementBanner v-for="announcement in announcements" :key="announcement.id" :announcement="announcement" />
         </div>
 
         <header class="portal-hero">

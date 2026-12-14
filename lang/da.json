@@ -3389,5 +3389,18 @@
     "Community management": "Fællesskabsadministration",
     "Admissions": "Optagelse",
     "Onboarding": "Introduktion",
-    "Support": "Support"
+    "Support": "Support",
+    "Dismiss announcement": "Luk meddelelse",
+    "Banner scheduled": "Banner planlagt",
+    "Banner active": "Banner aktivt",
+    "Banner ended": "Banner afsluttet",
+    "Banner starts": "Banner starter",
+    "Members can dismiss": "Medlemmer kan lukke meddelelsen",
+    "Banner settings": "Bannerindstillinger",
+    "Announcement type": "Meddelelsestype",
+    "Banner starts (optional)": "Banner starter (valgfrit)",
+    "Banner ends (optional)": "Banner slutter (valgfrit)",
+    "The schedule applies to the member banner only. Email and Discord messages are sent immediately.": "Tidsplanen gælder kun medlemsbanneret. E-mail og Discord-beskeder sendes med det samme.",
+    "Banner preview": "Forhåndsvisning af banner",
+    "Announcement preview": "Forhåndsvisning af meddelelse"
 }

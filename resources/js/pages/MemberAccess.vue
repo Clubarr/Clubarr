@@ -8,6 +8,7 @@ import AccessHighlights from '../components/AccessHighlights.vue';
 import MxDialog from '../components/member/MxDialog.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import MxNotice from '../components/member/MxNotice.vue';
+import AnnouncementBanner from '../components/member/AnnouncementBanner.vue';
 import MxSection from '../components/member/MxSection.vue';
 import MxSkeleton from '../components/member/MxSkeleton.vue';
 import MxStatus from '../components/member/MxStatus.vue';
@@ -83,7 +84,7 @@ function attendance(event) {
         <MxNotice v-if="page.flash.notice" tone="ok" :title="page.flash.notice" role="status" />
         <MxNotice v-if="renew.errors.access" tone="fail" :title="renew.errors.access" />
         <MxNotice v-if="extensionPending" tone="info" :title="t('Your request for more time is awaiting a decision.')" />
-        <MxNotice v-for="announcement in announcements" :key="announcement.id" tone="info" :title="announcement.title">{{ announcement.body }}</MxNotice>
+        <AnnouncementBanner v-for="announcement in announcements" :key="announcement.id" :announcement="announcement" />
 
         <MxSection :title="t('Your servers')">
             <form v-if="accounts.length > 1" class="acc-filters" role="search" @submit.prevent>

@@ -31,3 +31,13 @@ test('no active announcements leaves no empty announcement or system notice cont
     assert.doesNotMatch(html, /class="home-announcements"/);
     assert.doesNotMatch(html, /class="home-notices"/);
 });
+
+test('announcement types and dismissal affordance use the shared notice component', async () => {
+    const html = await render(MemberHome, { ...props, announcements: [
+        { id: 1, title: 'Critical update', body: 'Check this', type: 'critical' },
+        { id: 2, title: 'Optional update', body: 'Read this', type: 'warning', dismissUrl: '/announcements/2/dismiss' },
+    ] });
+    assert.match(html, /is-fail/);
+    assert.match(html, /is-warn/);
+    assert.equal(html.split('Dismiss announcement').length - 1, 1);
+});
