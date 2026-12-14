@@ -4,6 +4,7 @@
 
 Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.
 
+- Member home now prioritizes active announcements by severity, with scheduling and optional per-member dismissal. The dashboard, navigation and server cards use shared theme geometry and clearer focus states.
 - Invitations now open with a theme-aware cinema ticket, a short reveal and finite confetti. The welcome card supports compact screens, keyboard navigation and a static reduced-motion presentation.
 - Theme Engine V3: admin, member and public pages, Blade views and emails take their presentation from the shared Theme Engine. Themes can set engine 3 component tokens and presets (spacing, radius, button style and geometry, card, control and navigation geometry, status glyphs, chart and layout values), all checked against a fixed list of allowed values. Existing engine 1 and 2 themes keep working unchanged, and safe mode turns all theme and custom CSS off.
 - Theme Studio (System → Plugins): edit, save and preview one shared V3 draft in light and dark, copy an installed or bundled V3 theme into it, import a V3 manifest and export the saved draft as an unsigned theme ZIP. Saving or exporting never installs or activates a theme. A saved draft that no longer passes validation is reported at the top of Studio instead of being dropped silently, and export names that cannot be encoded return a validation error instead of a server error.
