@@ -31,7 +31,10 @@ const bars = computed(() => Object.entries(stats.value?.days ?? {}).map(([date, 
     label: range.value === 'month' ? day.format(new Date(date + 'T00:00:00Z')) : month.format(new Date(date + '-01T00:00:00Z')),
     hours,
 })));
-const max = computed(() => Math.max(.1, ...bars.value.map(bar => bar.hours)));
+const hasWatchTime = computed(() => bars.value.some(bar => Number(bar.hours) > 0));
+const max = computed(() => Math.max(.2, ...bars.value.map(bar => bar.hours)));
+const axisNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const axisHours = value => t(':hours h', { hours: axisNumber.format(value) });
 const leadingDevice = computed(() => Object.entries(stats.value?.platforms ?? {}).find(([name]) => name !== '?')?.[0]);
 const topHours = computed(() => Math.max(.1, ...(stats.value?.titles ?? []).map(item => item.hours)));
 const hours = value => t(':hours h', { hours: number.format(value) });
@@ -71,8 +74,8 @@ function changeServer(event) {
                     </select>
                 </label>
                 <div class="stats-range" role="group" :aria-label="t('Period')">
-                    <button type="button" :aria-pressed="range === 'month'" @click="range = 'month'">{{ t('Last 30 days') }}</button>
-                    <button type="button" :aria-pressed="range === 'year'" @click="range = 'year'">{{ t('Last 12 months') }}</button>
+                    <button type="button" class="mx-btn mx-btn-small" :aria-pressed="range === 'month'" @click="range = 'month'">{{ t('Last 30 days') }}</button>
+                    <button type="button" class="mx-btn mx-btn-small" :aria-pressed="range === 'year'" @click="range = 'year'">{{ t('Last 12 months') }}</button>
                 </div>
             </div>
         </header>
@@ -91,8 +94,8 @@ function changeServer(event) {
                 </div>
 
                 <MxSection :title="range === 'month' ? t('Watch time by day') : t('Watch time by month')">
-                    <div class="mx-card stats-chart">
-                        <div class="stats-scale" aria-hidden="true"><span>{{ hours(max) }}</span><span>{{ hours(max / 2) }}</span><span>{{ hours(0) }}</span></div>
+                    <div v-if="hasWatchTime" class="mx-card stats-chart">
+                        <div class="stats-scale" aria-hidden="true"><span>{{ axisHours(max) }}</span><span>{{ axisHours(max / 2) }}</span><span>{{ axisHours(0) }}</span></div>
                         <ol class="stats-bars" :aria-label="range === 'month' ? t('Hours by date') : t('Hours by month')">
                             <li v-for="bar in bars" :key="bar.date" :title="`${bar.label} · ${hours(bar.hours)}`">
                                 <span class="mx-sr">{{ bar.label }}: {{ t(':hours hours', { hours: bar.hours }) }}</span>
@@ -101,6 +104,7 @@ function changeServer(event) {
                         </ol>
                         <div class="stats-labels mx-small mx-muted" aria-hidden="true"><span>{{ bars[0]?.label }}</span><span>{{ bars.at(-1)?.label }}</span></div>
                     </div>
+                    <MxEmpty v-else compact :icon="Clock3" :title="t('No watch time reported for this period')" />
                 </MxSection>
 
                 <label class="mx-field stats-title-search"><span>{{ t('Search returned viewing titles') }}</span><input v-model="titleQuery" class="mx-input" type="search" maxlength="100"></label>

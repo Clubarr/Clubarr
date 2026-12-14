@@ -22,7 +22,7 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
     catalog: Object, history: Array, playback: [Object, Array], remaining: Number, quotaLimit: Number, canSubmit: Boolean, submitUrl: String, submissionUrl: String,
     target: Number, targets: [Array, Object], type: String, contentTypes: Array, canVerifyPlayback: Boolean, quoteUrl: String, titleUrl: String, requestTitleId: Number, requestTitleType: String,
-    catalogEnabled: Boolean, hasActiveAccess: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String, discover: Object, recommendations: Array,
+    catalogEnabled: Boolean, hasActiveAccess: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String, discover: Object, recommendations: Array, browse: Object,
 });
 // A title that cannot be opened by number searches for it instead, where availability, earlier requests and the quota are checked.
 function searchLink(item) {
@@ -248,6 +248,18 @@ function showSavedRequest(anchor) {
             @search="searchCatalog" @retry-catalog="reloadSection('catalog')" @retry-playback="reloadSection('playback')"
             @details="openTitle($event)" @request="openTitle($event, 'request')" />
 
+        <Deferred v-if="hasActiveAccess && !search" data="browse">
+            <template #fallback><MxSkeleton :posters="4" /></template>
+            <MxSection v-if="browse?.resume?.length" :title="t('Continue watching')">
+                <TitleRail :label="t('Continue watching')" :items="browse.resume" />
+            </MxSection>
+            <MxSection v-if="browse?.recent?.length" :title="t('Recently watched')">
+                <TitleRail :label="t('Recently watched')" :items="browse.recent" />
+            </MxSection>
+            <MxSection v-if="browse?.fresh?.length" :title="t('New on your servers')">
+                <TitleRail :label="t('New on your servers')" :items="recommendationItems(browse.fresh, recommendationLibrary)" />
+            </MxSection>
+        </Deferred>
         <DiscoverRails v-if="discover !== null && !search" :discover="discover" :catalogue-context="catalogueContext" :search-link="searchLink" @open="openTitle($event)" />
 
         <Deferred v-if="hasActiveAccess && recommendations !== null && !search" data="recommendations">

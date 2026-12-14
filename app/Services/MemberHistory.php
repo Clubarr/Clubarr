@@ -66,7 +66,7 @@ class MemberHistory
                 $driver = $account->mediaServer->driver();
                 foreach ($driver->watched((string) $account->remote_id, 500) as $play) {
                     if ((strtotime((string) $play['started_at']) ?: 0) >= $since) {
-                        $plays[] = $play + ['server_type' => $account->mediaServer->type->value, 'username' => (string) $account->remote_username, 'platform' => $account->mediaServer->name];
+                        $plays[] = ['server_id' => $account->media_server_id, 'account_id' => $account->id, 'remote_id' => (string) $account->remote_id] + $play + ['server_type' => $account->mediaServer->type->value, 'username' => (string) $account->remote_username, 'platform' => $account->mediaServer->name];
                     }
                 }
                 foreach ($driver->resume((string) $account->remote_id) as $item) {
@@ -182,6 +182,46 @@ class MemberHistory
             'percent' => max(0, min(100, (int) $row['percent'])), 'watch' => $servers[$row['server_id']]->mediaServer->watchUrl(),
             'poster' => route('filament.app.server-poster', ['key' => $out['key']]),
         ], $registered, $rows);
+    }
+
+    /** @return list<array{key: string, title: string, year: int|null, server: string, watch: string, poster: string}> */
+    public function recentlyWatched(User $user, int $limit = 12): array
+    {
+        if (! $user->hasActiveAccess()) {
+            return [];
+        }
+
+        $accounts = collect($this->localAccounts($user))->keyBy('id');
+        $rows = [];
+        $seen = [];
+        foreach (collect($this->local($user)['plays'])->sortByDesc(fn (array $play) => strtotime((string) ($play['started_at'] ?? '')) ?: 0) as $play) {
+            $account = $accounts->get($play['account_id'] ?? 0);
+            // Old caches have no account provenance. Wait for the normal refresh rather than guessing.
+            if ($account === null || $account->media_server_id !== ($play['server_id'] ?? null)
+                || (string) $account->remote_id !== ($play['remote_id'] ?? null)) {
+                continue;
+            }
+            $type = $play['media_type'] ?? '';
+            $ref = (string) ($play['item'] ?? '');
+            $title = trim((string) ($type === 'episode' ? ($play['show_title'] ?? '') : ($play['media_title'] ?? '')));
+            if (! in_array($type, ['movie', 'episode'], true) || $ref === '' || $title === '') {
+                continue;
+            }
+            $key = $account->media_server_id.'|'.mb_strtolower($title);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $rows[] = ['server_id' => $account->media_server_id, 'server' => $account->mediaServer->name, 'ref' => $ref, 'title' => $title, 'year' => null, 'watch' => $account->mediaServer->watchUrl()];
+            if (count($rows) >= $limit) {
+                break;
+            }
+        }
+
+        return array_map(fn (array $out, array $row) => $out + [
+            'watch' => $row['watch'],
+            'poster' => route('filament.app.server-poster', ['key' => $out['key']]),
+        ], app(NewOnServers::class)->registerRows($rows), $rows);
     }
 
     /**

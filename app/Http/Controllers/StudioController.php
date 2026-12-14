@@ -99,6 +99,7 @@ class StudioController
                 'canSubmit' => $canWatch && $serverAccounts->contains('status', AccountStatus::Active),
             ] : null,
             'resume' => $canWatch && $accounts->contains('status', 'active') ? Inertia::defer(fn () => $history->resume($member, 6), group: 'resume') : null,
+            'recentWatched' => $canWatch && $accounts->contains('status', 'active') && $layout['site']['portal']['discovery'] ? Inertia::defer(fn () => $history->recentlyWatched($member, 6), group: 'resume') : null,
             'readyRequests' => $requestAccess ? $requests->unreadReady($member) : 0,
             'recentRequests' => $requestAccess ? Inertia::defer(fn () => $requests->recent($member, 3)) : null,
             'announcements' => Announcement::bannersFor($member)->map(fn (Announcement $entry) => $entry->bannerData()),
@@ -118,6 +119,8 @@ class StudioController
         $response = Inertia::render('MemberLibrary', StudioLayout::for($member, 'find') + [
             'query' => $query,
             'canSearch' => $canSearch,
+            'directServers' => $library->directServers($member),
+            'browse' => $canSearch && $query === '' ? Inertia::defer(fn () => app(MemberDashboard::class)->browse($member), group: 'browse') : null,
             'matches' => $canSearch && mb_strlen($query) >= 2 ? Inertia::defer(fn () => $library->for($member, $query)) : null,
         ])->toResponse($request);
         $response->headers->set('Cache-Control', 'private, no-store');

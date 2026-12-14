@@ -68,7 +68,7 @@
 .portal-overview > div { background: color-mix(in srgb, var(--mx-raised) 85%, transparent); }
 .portal-overview strong { color: var(--mx-accent-text); }
 .home-actions { align-content: stretch; grid-auto-rows: 1fr; }
-.home-action:only-child, .home-action:last-child:nth-child(3) { grid-column: 1 / -1; }
+.home-action:only-child { grid-column: 1 / -1; }
 .home-server-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 540px) {
     .portal-hero { padding: var(--v3-padding, 1rem); gap: 1rem; }
@@ -95,7 +95,7 @@
 .home-top :deep(.mx-server) { padding: .85rem; }
 .home-top :deep(.mx-section) { min-width: 0; }
 .home-main > h2 { margin: 0 0 -.5rem; }
-.home-main > h2 + .home-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.home-main > h2 + .home-actions { grid-template-columns: var(--v3-layout-member-action-columns, repeat(auto-fit, minmax(min(100%, 10rem), 1fr))); }
 .home-main > h2 + .home-actions .home-action { min-height: max(3rem, var(--mx-button-height)); }
 .portal-hero.is-artless { min-height: 0; grid-template-columns: minmax(0, 1fr); align-items: center; background-image: var(--mx-panel-light); }
 .portal-hero.is-artless .portal-hero-content { padding-top: 0; max-width: 46rem; }
@@ -121,4 +121,16 @@
 @media (max-width: 600px) {
     .home-action { min-height: max(2.9rem, var(--mx-button-height)); }
     .home-main, .home-side, .home-activity { gap: var(--v3-gap, 1rem); }
+}
+
+/* The home ticket is a tinted panel rather than a solid accent surface. */
+.home-top :deep(.mx-ticket:not(.is-warn, .is-fail, .is-muted)) {
+    --mx-ticket-accent-button-bg: var(--mx-button-secondary-bg);
+    --mx-ticket-accent-button-text: var(--mx-button-secondary-text);
+    --mx-ticket-accent-button-border: var(--mx-button-secondary-border);
+}
+@media (min-width: 1181px) {
+    .portal-hero.is-artless { padding: var(--v3-padding, 1.25rem 1.5rem); }
+    .portal-hero.is-artless p { max-width: 70ch; }
+    .home-main > h2 + .home-actions:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

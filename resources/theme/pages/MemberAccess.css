@@ -16,3 +16,7 @@
 .acc-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--v3-layout-member-server-width, 22rem)), 1fr)); }
 .acc-card:target { outline-color: var(--mx-accent-text); }
 .acc-card :deep(.mx-status) { max-width: 100%; white-space: normal; }
+
+/* Avoid stretching a single server card across a large desktop. */
+.acc-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--v3-layout-member-server-width, 22rem)), 1fr)); }
+.acc-member { max-width: 46rem; width: 100%; box-sizing: border-box; }

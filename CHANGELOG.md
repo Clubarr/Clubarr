@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop member layout refinements: balanced home shortcuts and ticket contrast, consistent page widths, compact server and reaction cards, full-width support without guides, theme-aware statistics period controls and no misleading zero-duration chart. Home, Library and Discover reuse authorized recent/resume data, including recently watched titles from local account-scoped playback history and Library offers direct links for servers without member-scoped search (including Silo).
+
 - Polish shared member controls and compact empty states, link personal recommendations to authorized library search, keep home playback actions restricted to active accounts and maintain desktop sidebar usability at short viewport heights.
 
 - Standard public and member actions default to the shared outlined style; existing explicit overrides and theme manifests still win. Member utility links move to the mobile account menu and desktop pages share the same sidebar. Home keeps a single contextual access action, access management no longer loads club activity or inactive request quotas, and Discover provides a compact access notice, gated administrator controls and personal recommendation rails.

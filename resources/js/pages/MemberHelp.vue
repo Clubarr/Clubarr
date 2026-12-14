@@ -76,7 +76,7 @@ const unread = count => tc('{1} :count unread message|[2,*] :count unread messag
         </header>
         <MxNotice v-if="page.flash.notice" tone="ok" :title="page.flash.notice" role="status" />
 
-        <div class="mx-split">
+        <div :class="{ 'mx-split': guides.length }">
             <MxSection :title="onlyUnread ? t('Unread conversations') : t('Your support conversations')">
                 <template #actions>
                     <div class="help-tools">
