@@ -50,7 +50,7 @@ class BackupsTest extends TestCase
         Crypt::clearResolvedInstance('encrypter');
     }
 
-    public function test_admin_can_download_and_restore_a_backup_from_settings(): void
+    public function test_legacy_backup_settings_redirect_and_admin_can_download_and_restore(): void
     {
         $this->useKey(str_repeat('a', 32));
         $admin = User::factory()->create(['is_admin' => true]);
@@ -58,8 +58,9 @@ class BackupsTest extends TestCase
         $settings = app(SiteSettings::class);
         $settings->set(['site_name' => 'Before', 'admin_2fa_required' => '0']);
 
-        $this->studio('/admin/settings?tab=backup', 'AdminSettings')->assertJsonPath('props.tab', 'backup');
-        $this->post('/admin/backups', [])->assertRedirect('/admin/settings?tab=backup');
+        $this->get('/admin/settings?tab=backup')->assertRedirect('/admin/backups');
+        $this->studio('/admin/backups', 'AdminBackups')->assertJsonPath('props.canManage', true);
+        $this->post('/admin/backups', [])->assertRedirect('/admin/backups');
         $name = Backups::list()[0]['name'];
         $this->post('/admin/backups/download', ['password' => 'backup secret', 'password_confirmation' => 'backup secret'])
             ->assertDownload()->assertHeader('Cache-Control', 'no-store, private');
