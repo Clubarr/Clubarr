@@ -44,7 +44,7 @@ final class IntegrationHealthMonitor
         if ($includeServerConnections) {
             foreach (MediaServer::query()->where('is_enabled', true)->get() as $server) {
                 foreach (['movie' => IntegrationProvider::Radarr, 'tv' => IntegrationProvider::Sonarr] as $kind => $provider) {
-                    $connection = $server->request_settings[$kind] ?? [];
+                    $connection = IntegrationEngine::arrConnection($server, $kind) ?? [];
                     if (empty($connection['url']) || empty($connection['key']) || empty($connection['profile']) || empty($connection['root'])) {
                         continue;
                     }
