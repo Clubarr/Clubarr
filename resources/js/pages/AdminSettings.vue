@@ -1,7 +1,6 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3';
 import { shallowRef, watch } from 'vue';
-import AdminBackup from '../components/AdminBackup.vue';
 import AdminSectionNav from '../components/AdminSectionNav.vue';
 import AdminSettingFields from '../components/AdminSettingFields.vue';
 import AppShell from '../components/AppShell.vue';
@@ -11,7 +10,7 @@ import Notice from '../components/admin/Notice.vue';
 import SettingsActions from '../components/admin/SettingsActions.vue';
 
 const props = defineProps({ automationUrl: String, site: Object, viewer: Object, urls: Object, current: String, tab: String, title: String, tabs: Array,
-    groups: Array, backup: Object, saveUrl: String, packages: Array, templates: Object, appearanceUrl: String, frontPageUrl: String });
+    groups: Array, saveUrl: String, packages: Array, templates: Object, appearanceUrl: String, frontPageUrl: String });
 const form = shallowRef();
 watch(() => props.tab, () => {
     const values = Object.fromEntries(props.groups.flatMap(group => group.fields.map(field => [field.id, field.value])));
@@ -42,8 +41,7 @@ function move(index, offset) {
         <AdminSectionNav :links="tabs" :current="tab" label="Settings sections" />
         <Notice />
         <p v-if="tab === 'automation' || tab === 'waitlist'"><Link class="cx-link" :href="automationUrl">Open Automation for server rules, the inactivity preview and waiting list controls</Link></p>
-        <AdminBackup v-if="tab === 'backup'" :backup="backup" />
-        <form v-else class="cx-settings-layout" @submit.prevent="save">
+        <form class="cx-settings-layout" @submit.prevent="save">
             <Panel v-for="group in groups" :key="group.title" :title="group.title" :description="group.help">
                 <div class="cx-settings-fields">
                     <AdminSettingFields :fields="group.fields" :form="form" :disabled="form.processing" />

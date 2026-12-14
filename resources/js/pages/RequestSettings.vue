@@ -2,7 +2,6 @@
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
-import NavBadge from '../components/NavBadge.vue';
 import RequestNav from '../components/admin/RequestNav.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
@@ -80,9 +79,7 @@ function saveConnection() {
 
 <template>
     <AppShell title="Request settings" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <PageHeader :eyebrow="t('Requests')" :title="t('Request settings')">
-            <Link :href="queueUrl" class="cx-btn">{{ t('Request queue') }} <NavBadge :count="page.props.navigationBadges?.['request-settings']" /></Link>
-        </PageHeader>
+        <PageHeader :eyebrow="t('Requests')" :title="t('Request settings')" />
         <RequestNav :urls="urls" :current="current" />
         <SectionLinks :label="t('Request settings')" :sections="sections" />
         <Notice />

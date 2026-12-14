@@ -69,6 +69,7 @@ const fixture = `<!doctype html><meta charset="utf-8"><output id="result">runnin
 const css = ${safeJson(css)};
 const cases = ${safeJson(cases)};
 const adminCss = ${safeJson(adminCss)};
+const backupCss = ${safeJson(['resources/theme/admin-experience.css', 'resources/theme/pages/AdminBackups.css'].map(source).join('\n'))};
 const mapping = { background:'bg', surface:'surface', raised:'raised', text:'text', muted:'muted', line:'line', radius:'radius', 'accent-text':'accent-text', 'button-radius':'button-radius', 'button-height':'button-height', 'button-padding':'button-padding' };
 const result = document.getElementById('result');
 function check(ok, message) { if (!ok) throw Error(message); }
@@ -132,6 +133,24 @@ async function run() {
             }
             check(style(primary.firstElementChild).width === '20px', mode + ' V3 icon');
             check(style(danger).color === dangerText && style(disabled).cursor === 'not-allowed', mode + ' protected states');
+        }
+        iframe.remove();
+    }
+    // Populated history: cover real long filenames and both actions on narrow screens.
+    for (const width of [320, 390, 768, 1024, 1440]) {
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = 'display:block;border:0;height:600px;width:' + width + 'px';
+        const loaded = new Promise(resolve => iframe.onload = resolve);
+        iframe.srcdoc = '<!doctype html><html data-cx-theme="dark"><style>' + adminCss + '\\n' + backupCss + '\\n*{box-sizing:border-box}body{margin:0}</style><body class="cx"><main style="grid-column:1/-1;min-width:0;padding:12px"><section class="cx-panel backup-history"><div class="cx-panel-body is-flush"><div class="cx-table-wrap backup-history-table"><table role="table"><thead><tr><th>Backup</th><th>Kind</th><th>Size</th><th>Check</th><th>Actions</th></tr></thead><tbody><tr><td class="backup-name"><span class="cx-mono">clubarr-before-update-1.1.0-dev-20261214-110200.sqlite</span></td><td class="backup-kind"><span class="backup-mobile-label">Kind</span>Before an update</td><td class="backup-size is-num"><span class="backup-mobile-label">Size</span>1.2 MB</td><td class="backup-check"><span class="backup-mobile-label">Check</span>Not checked</td><td class="backup-actions-cell"><div class="cx-actions backup-row-actions"><button class="cx-btn is-sm"><svg width="16" height="16"></svg>Verify</button><button class="cx-btn is-sm"><svg width="16" height="16"></svg>Restore…</button></div></td></tr></tbody></table></div></div></section></main></body></html>';
+        document.body.append(iframe);
+        await loaded;
+        const d = iframe.contentDocument, w = iframe.contentWindow;
+        check(d.documentElement.scrollWidth <= width + 1, 'backup history overflow at ' + width);
+        const row = d.querySelector('tbody tr');
+        check(w.getComputedStyle(row).display === (width <= 1100 ? 'grid' : 'table-row'), 'backup layout at ' + width);
+        for (const button of d.querySelectorAll('button')) {
+            const bounds = button.getBoundingClientRect();
+            check(bounds.width >= 70 && bounds.height <= 64 && bounds.right <= width, 'readable backup action at ' + width);
         }
         iframe.remove();
     }

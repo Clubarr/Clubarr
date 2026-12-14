@@ -41,10 +41,28 @@ class BackupCenterTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_scheduled_backups_are_opt_in_by_default(): void
+    {
+        $settings = app(SiteSettings::class);
+        $this->assertSame('off', $settings->get('backup_schedule'));
+        $this->assertSame('off', app(SystemHealth::class)->backups()['status']);
+        $this->assertContains('Scheduled backups are off', array_column(app(Checks::class)->all(), 'title'));
+        Carbon::setTestNow('2027-01-10 03:45:00');
+        $this->assertFalse(Backups::due());
+        $this->artisan('clubarr:backup', ['--scheduled' => true])->assertSuccessful();
+        $this->assertSame([], Backups::list());
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->studio('/admin/backups', 'AdminBackups')->assertJsonPath('props.schedule.frequency', 'off')->assertJsonPath('props.next', null);
+        $this->post('/admin/backups/schedule', ['frequency' => 'daily', 'time' => '03:41', 'keep' => 7])->assertRedirect('/admin/backups');
+        $settings->refresh();
+        $this->assertSame('daily', $settings->get('backup_schedule'));
+    }
+
     public function test_the_schedule_decides_when_a_backup_is_due(): void
     {
         $settings = app(SiteSettings::class);
-        // Default: daily at 03:41, as before Phase 3.
+        $settings->set(['backup_schedule' => 'daily']);
         Carbon::setTestNow('2027-01-10 03:30:00');
         $this->assertFalse(Backups::due());
         Carbon::setTestNow('2027-01-10 03:45:00');
@@ -73,7 +91,8 @@ class BackupCenterTest extends TestCase
 
     public function test_a_new_installation_an_update_or_a_restart_never_backs_up_at_once(): void
     {
-        // A new installation, started in the afternoon: the scheduler looks, nothing is made until the next night.
+        // With daily backups explicitly enabled, wait for the next nightly slot.
+        app(SiteSettings::class)->set(['backup_schedule' => 'daily']);
         Carbon::setTestNow('2027-01-10 15:00:00');
         $this->artisan('clubarr:backup', ['--scheduled' => true])->assertSuccessful();
         Carbon::setTestNow('2027-01-10 15:10:00');
@@ -100,7 +119,7 @@ class BackupCenterTest extends TestCase
     public function test_first_backup_is_pending_until_the_first_due_slot_has_passed(): void
     {
         Carbon::setTestNow('2027-01-10 15:00:00');
-        app(SiteSettings::class)->set(['internal_setup_completed_at' => (string) now()->getTimestamp()]);
+        app(SiteSettings::class)->set(['backup_schedule' => 'daily', 'internal_setup_completed_at' => (string) now()->getTimestamp()]);
         $health = app(SystemHealth::class);
         $this->assertTrue($health->snapshot()['components']['backups']['awaiting_first']);
         $this->assertSame('off', $health->snapshot()['components']['backups']['status']);

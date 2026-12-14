@@ -1,7 +1,7 @@
 <script setup>
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import { CalendarClock, CircleCheck, DatabaseBackup, Download, Eye, History, RotateCcw, ShieldCheck, Upload } from '../../theme/icons.js';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -68,6 +68,7 @@ function choose(name) {
     restore.source = 'automatic';
     restore.backup = name;
     showPreview();
+    nextTick(() => document.getElementById('backup-restore')?.scrollIntoView({ block: 'start' }));
 }
 async function showPreview() {
     if (!canPreview.value || restore.processing) return;
@@ -143,7 +144,7 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                 <div class="cx-stat">
                     <span class="cx-stat-label"><History data-icon-role="inline" /> Last scheduled backup</span>
                     <strong class="cx-stat-value backup-metric">{{ last.at ? relative(new Date(last.at * 1000).toISOString()) : 'Not yet' }}</strong>
-                    <span class="cx-stat-detail">{{ last.name ?? 'The scheduler makes the first one' }}</span>
+                    <span class="cx-stat-detail">{{ last.name ?? (schedule.frequency === 'off' ? 'Scheduled backups are off' : 'The scheduler makes the first one') }}</span>
                 </div>
                 <div class="cx-stat">
                     <span class="cx-stat-label"><CalendarClock data-icon-role="inline" /> Next</span>
@@ -167,18 +168,19 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                 </div>
             </div>
 
-            <div class="cx-grid cx-grid-main">
-                <Panel title="History" :icon="History" flush>
+            <div class="cx-grid cx-grid-main backup-center-grid">
+                <Panel title="History" :icon="History" class="backup-history" flush>
                     <template #actions><form class="cx-filters" role="search" @submit.prevent><input v-model="backupQuery" type="search" maxlength="100" :aria-label="t('Search backups')" :placeholder="t('Search backups')"><select v-model="backupKind" :aria-label="t('Type')"><option value="">{{ t('All types') }}</option><option v-for="(label, kind) in kinds" :key="kind" :value="kind">{{ label }}</option></select></form></template>
-                    <div v-if="shownBackups.length" class="cx-table-wrap">
-                        <table>
-                            <thead><tr><th scope="col">Backup</th><th scope="col">Kind</th><th scope="col" class="is-num">Size</th><th scope="col">Check</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-                            <tbody>
-                                <tr v-for="backup in shownBackups" :key="backup.name">
-                                    <td><span class="cx-mono">{{ backup.name }}</span><div class="cx-hint" :title="dateTime(backup.created_at)">{{ relative(backup.created_at) }}</div></td>
-                                    <td>{{ kinds[backup.kind] ?? backup.kind }}</td>
-                                    <td class="is-num">{{ bytes(backup.size) }}</td>
-                                    <td>
+                    <div v-if="shownBackups.length" class="cx-table-wrap backup-history-table">
+                        <table role="table">
+                            <thead role="rowgroup"><tr role="row"><th scope="col">Backup</th><th scope="col">Kind</th><th scope="col" class="is-num">Size</th><th scope="col">Check</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                            <tbody role="rowgroup">
+                                <tr v-for="backup in shownBackups" :key="backup.name" role="row">
+                                    <td class="backup-name" role="cell"><span class="cx-mono">{{ backup.name }}</span><div class="cx-hint" :title="dateTime(backup.created_at)">{{ relative(backup.created_at) }}</div></td>
+                                    <td class="backup-kind" role="cell"><span class="backup-mobile-label">{{ t('Kind') }}</span>{{ kinds[backup.kind] ?? backup.kind }}</td>
+                                    <td class="is-num backup-size" role="cell"><span class="backup-mobile-label">{{ t('Size') }}</span>{{ bytes(backup.size) }}</td>
+                                    <td class="backup-check" role="cell">
+                                        <span class="backup-mobile-label">{{ t('Check') }}</span>
                                         <span v-if="checks[backup.name]?.loading" role="status">Checking…</span>
                                         <span v-else-if="checks[backup.name]?.error" class="cx-error" role="alert">{{ checks[backup.name].error }}</span>
                                         <template v-else-if="checks[backup.name]?.result">
@@ -191,7 +193,7 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                                         </template>
                                         <span v-else class="cx-hint">Not checked</span>
                                     </td>
-                                    <td>
+                                    <td class="backup-actions-cell" role="cell">
                                         <div class="cx-actions backup-row-actions">
                                             <button type="button" class="cx-btn is-sm" :disabled="checks[backup.name]?.loading" @click="verify(backup.name)"><ShieldCheck data-icon-role="hint" /> Verify</button>
                                             <button v-if="canManage" type="button" class="cx-btn is-sm" :disabled="restore.processing" @click="choose(backup.name)"><Eye data-icon-role="hint" /> Restore…</button>
@@ -202,14 +204,15 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                         </table>
                     </div>
                     <EmptyState v-else-if="backups.length" :icon="DatabaseBackup" :title="t('No matching backups')" />
-                    <EmptyState v-else :icon="DatabaseBackup" title="No backups yet" text="Make one now, or wait for the schedule." />
+                    <EmptyState v-else :icon="DatabaseBackup" title="No backups yet" text="Make one now, or enable scheduled backups." />
                     <template #footer>Verify opens a copy read-only and checks its integrity, tables and migrations. Nothing is restored or changed.</template>
                 </Panel>
 
                 <Panel title="Schedule" :icon="CalendarClock">
+                    <p class="cx-hint">{{ t('Scheduled backups are optional. Choose a frequency and save to enable them.') }}</p>
                     <form class="cx-grid" @submit.prevent="form.post(urls.schedule, { preserveScroll: true })">
                         <fieldset class="cx-grid backup-fields" :disabled="!canManage">
-                            <label class="cx-field">How often
+                            <label class="cx-field">Automatic backups
                                 <select v-model="form.frequency"><option v-for="[value, label] in frequencies" :key="value" :value="value">{{ label }}</option></select>
                             </label>
                             <label v-if="['daily', 'weekly'].includes(form.frequency)" class="cx-field">At
@@ -232,7 +235,7 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
             </div>
 
             <div v-if="canManage" class="cx-grid cx-grid-2">
-                <Panel title="Restore" :icon="RotateCcw" description="See what would change before you restore">
+                <Panel id="backup-restore" title="Restore" :icon="RotateCcw" description="See what would change before you restore">
                     <form class="cx-grid" @submit.prevent="showPreview">
                         <label class="cx-field">Source
                             <select v-model="restore.source" @change="restore.reset('file', 'backup', 'password'); preview = null; previewError = ''">

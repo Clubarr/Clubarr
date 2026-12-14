@@ -162,12 +162,13 @@ final class SystemHealth
         $age = $newest === null ? null : now()->getTimestamp() - $newest;
 
         $awaitingFirst = $newest === null && Backups::awaitingFirst();
+        $schedule = (string) app(SiteSettings::class)->get('backup_schedule');
 
-        return ['status' => $awaitingFirst ? 'off' : ($age !== null && $age <= 48 * 3600 ? 'ok' : 'warn'),
+        return ['status' => $schedule === 'off' || $awaitingFirst ? 'off' : ($age !== null && $age <= 48 * 3600 ? 'ok' : 'warn'),
             'awaiting_first' => $awaitingFirst, 'newest_at' => $this->time($newest), 'age_hours' => $age === null ? null : intdiv($age, 3600),
             'count' => count($list), 'total_bytes' => array_sum(array_column($list, 'size')),
             'before_update' => count(array_filter($list, fn (array $b) => str_starts_with($b['name'], 'clubarr-before-update-'))),
-            'schedule' => (string) app(SiteSettings::class)->get('backup_schedule'), 'keep' => Backups::keep(),
+            'schedule' => $schedule, 'keep' => Backups::keep(),
             'mirror' => app(SiteSettings::class)->get('backup_mirror_path') === '' ? 'off' : (Backups::last()['mirror'] ?? 'pending')];
     }
 

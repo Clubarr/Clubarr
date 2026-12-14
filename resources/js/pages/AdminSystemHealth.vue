@@ -149,6 +149,7 @@ function refresh() {
                     <template #actions><StatusBadge :status="c.backups?.awaiting_first ? 'info' : c.backups?.status" :label="c.backups?.awaiting_first ? t('Awaiting first backup') : undefined" /></template>
                     <p v-if="c.backups?.error" class="cx-error">Could not be checked ({{ c.backups.error }}).</p>
                     <p v-else-if="c.backups?.awaiting_first" class="cx-hint">{{ t('The first scheduled backup is not overdue.') }}</p>
+                    <p v-else-if="c.backups?.schedule === 'off'" class="cx-hint">{{ t('Scheduled backups are off') }}. {{ t('Make manual backups regularly or enable a schedule.') }}</p>
                     <p v-else-if="c.backups?.status === 'off'" class="cx-hint">Not SQLite: back up the database with its own tools.</p>
                     <dl v-else class="cx-dl">
                         <dt>Newest</dt><dd>{{ c.backups.newest_at ? relative(c.backups.newest_at) : 'None yet' }}</dd>
