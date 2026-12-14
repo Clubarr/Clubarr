@@ -5,6 +5,8 @@ namespace Tests\Feature\Integrations;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Integrations\ArrRequests;
+use App\Integrations\IntegrationEngine;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
@@ -463,10 +465,17 @@ class DirectRequestsTest extends TestCase
             ->assertDontSee('global-secret');
         $this->postJson($path.'/options', $data)->assertOk()->assertJsonPath('profiles.0.id', 8);
         $this->post($path, $data)->assertRedirect('/admin/request-settings');
-        $this->assertSame('global-secret', $server->fresh()->request_settings['movie']['key']);
+        $this->assertSame(['integration' => 'radarr', 'profile' => 8, 'root' => '/movies'], $server->fresh()->request_settings['movie']);
         Http::assertSent(fn (ClientRequest $request) => $request->hasHeader('X-Api-Key', 'global-secret'));
+        app(SiteSettings::class)->set(['radarr_api_key' => 'rotated-secret']);
+        $this->assertSame('rotated-secret', IntegrationEngine::arrConnection($server->fresh(), 'movie')['key']);
+        ArrRequests::forServer($server->fresh(), 'movie')->options();
+        Http::assertSent(fn (ClientRequest $request) => $request->hasHeader('X-Api-Key', 'rotated-secret'));
+        $this->post('/admin/connections/radarr', ['url' => '', 'test' => false])->assertSessionHasErrors('url');
         app(SiteSettings::class)->set(['radarr_url' => '', 'radarr_api_key' => '']);
         $this->postJson($path.'/options', $data)->assertUnprocessable();
-        $this->assertSame('global-secret', $server->fresh()->request_settings['movie']['key']);
+        $this->assertNull(ArrRequests::forServer($server->fresh(), 'movie'));
+        $this->assertSame('radarr', $server->fresh()->request_settings['movie']['integration']);
+        $this->assertSame('arr-secret', $server->fresh()->request_settings['tv']['key']);
     }
 }
