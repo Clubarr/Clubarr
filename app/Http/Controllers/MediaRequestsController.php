@@ -101,6 +101,7 @@ class MediaRequestsController
             'historyServer' => $historyDestination,
             'historyLimit' => $historyLimit,
             'catalogEnabled' => $canRequest,
+            'hasActiveAccess' => $member->hasActiveAccess(),
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'remaining' => $service->remaining($member),
             // The week's allowance, so the page can show how much of it is left.

@@ -20,7 +20,7 @@ test('secondary navigation is reachable in the mobile account menu without a pag
 });
 test('empty home has one contextual access-management action and keeps invitation entry', async () => {
     const html = await render(MemberHome, { ...base, current: 'home', accounts: [], membership: { state: 'none', servers: 0 }, warnings: [], announcements: [], maintenance: [], resume: null, stats: null });
-    assert.doesNotMatch(html, /class="portal-hero-actions"[^>]*>\s*<a[^>]*href="\/my-access"/);
+    assert.doesNotMatch(html, /class="portal-hero-actions"/);
     assert.match(html, /href="\/my-access"[^>]*>Manage access<\/a>/);
     assert.match(html, /href="\/join"[^>]*>Enter invitation code<\/a>/);
 });
@@ -34,4 +34,10 @@ test('Discover uses a member-facing access notice and a separate administrator d
     assert.match(view, /class="discover-access-notice"/);
     assert.match(view, /<details[^>]*class="discover-admin"/);
     assert.doesNotMatch(view, /<RequestAccess v-if="requestAccess"/);
+});
+
+test('member shell uses one desktop sidebar and mobile menu breakpoint', () => {
+    const css = source('resources/theme/member.css');
+    assert.match(css, /@media \(min-width: 1181px\)\s*\{[^}]*\.mx:has\(> \.mx-bar\)\s*\{/);
+    assert.match(css, /@media \(max-width: 1180px\)\s*\{\s*\.mx-menu-mobile-link\s*\{\s*display: flex/);
 });

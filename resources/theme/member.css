@@ -330,17 +330,17 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
 }
 
 .mx-home .mx-main { gap: var(--v3-gap, 1rem); padding-top: 1rem; }
-@media (min-width: 1021px) {
-    .mx-home { --home-sidebar: clamp(11rem, 15vw, 15rem); padding-inline-start: var(--home-sidebar); }
-    .mx-home .mx-bar { position: fixed; inset: 0 auto 0 0; width: var(--home-sidebar); height: 100dvh; border-inline-end: 1px solid var(--mx-line); background: var(--mx-surface); }
-    .mx-home .mx-bar-inner { flex-direction: column; align-items: stretch; padding: 1.25rem .85rem; }
-    .mx-home .mx-brand { padding-inline: .5rem; }
-    .mx-home .mx-nav { flex-direction: column; align-items: stretch; gap: .45rem; overflow-y: auto; }
-    .mx-home .mx-nav-link { white-space: normal; overflow-wrap: anywhere; gap: .7rem; }
-    .mx-home .mx-nav-link svg { flex: none; }
-    .mx-home .mx-bar-tools { margin: 0; justify-content: space-between; }
-    .mx-home .mx-menu-panel { inset: auto auto calc(100% + .5rem) 0; }
-    .mx-home .mx-menu { order: -1; }
+@media (min-width: 1181px) {
+    .mx:has(> .mx-bar) { --member-sidebar: clamp(11rem, 15vw, 15rem); padding-inline-start: var(--member-sidebar); }
+    .mx:has(> .mx-bar) .mx-bar { position: fixed; inset: 0 auto 0 0; width: var(--member-sidebar); height: 100dvh; border-inline-end: 1px solid var(--mx-line); background: var(--mx-surface); }
+    .mx:has(> .mx-bar) .mx-bar-inner { flex-direction: column; align-items: stretch; padding: 1.25rem .85rem; }
+    .mx:has(> .mx-bar) .mx-brand { padding-inline: .5rem; }
+    .mx:has(> .mx-bar) .mx-nav { flex-direction: column; align-items: stretch; gap: .45rem; overflow-y: auto; }
+    .mx:has(> .mx-bar) .mx-nav-link { white-space: normal; overflow-wrap: anywhere; gap: .7rem; }
+    .mx:has(> .mx-bar) .mx-nav-link svg { flex: none; }
+    .mx:has(> .mx-bar) .mx-bar-tools { margin: 0; justify-content: space-between; }
+    .mx:has(> .mx-bar) .mx-menu-panel { inset: auto auto calc(100% + .5rem) 0; }
+    .mx:has(> .mx-bar) .mx-menu { order: -1; }
     .mx-home .mx-main { max-width: 100rem; }
 }
 
@@ -348,7 +348,6 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
 .mx-menu-mobile-link { display: none; }
 .mx-menu-item[aria-current="page"] { color: var(--mx-accent-text); background: var(--mx-accent-soft); font-weight: 700; }
 @media (max-width: 1180px) { .mx-menu-mobile-link { display: flex; } }
-@media (min-width: 1021px) { .mx-home .mx-menu-mobile-link { display: none; } }
 @media (max-width: 600px) {
     .mx:not(.mx-public) .mx-main { gap: var(--v3-gap, 1rem); }
     .mx-section { gap: var(--v3-gap, .75rem); }

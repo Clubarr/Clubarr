@@ -137,7 +137,7 @@ const quickActions = computed(() => [
             </MxNotice>
         </div>
 
-        <div class="mx-split" :class="{ compact: !newTitles.length && !upcoming?.length, 'is-first-run': !accounts.length }">
+        <div class="mx-split" :class="{ compact: !newTitles.length && !upcoming?.length }">
             <div class="home-main">
                 <MxSection v-if="hasActive && (resume === undefined || resume?.length)" id="resume" :title="t('Continue watching')">
                     <Deferred data="resume">

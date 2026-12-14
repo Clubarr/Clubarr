@@ -21,7 +21,7 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
     catalog: Object, history: Array, playback: [Object, Array], remaining: Number, quotaLimit: Number, canSubmit: Boolean, submitUrl: String, submissionUrl: String,
     target: Number, targets: [Array, Object], type: String, contentTypes: Array, canVerifyPlayback: Boolean, quoteUrl: String, titleUrl: String, requestTitleId: Number, requestTitleType: String,
-    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String, discover: Object, recommendations: Array,
+    catalogEnabled: Boolean, hasActiveAccess: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String, discover: Object, recommendations: Array,
 });
 // A title that cannot be opened by number searches for it instead, where availability, earlier requests and the quota are checked.
 function searchLink(item) {
@@ -213,10 +213,9 @@ function showSavedRequest(anchor) {
         <header class="mx-head">
             <div class="mx-head-text">
                 <h1>{{ t('Discover') }}</h1>
-                <p v-if="catalogEnabled">{{ t('Find a film or series and see where your requests stand.') }}</p>
-                <p v-else>{{ t('Find a film or series and see where your requests stand.') }}</p>
+                <p>{{ t('Find a film or series and see where your requests stand.') }}</p>
             </div>
-            <div class="mx-head-actions"><a class="mx-btn" href="#history-heading">{{ t('My requests') }}</a><Link v-if="catalogEnabled && urls.find && site?.portal?.library !== false" class="mx-btn" :href="urls.find">{{ t('Library') }}</Link></div>
+            <div class="mx-head-actions"><a class="mx-btn" href="#history-heading">{{ t('My requests') }}</a><Link v-if="hasActiveAccess && urls.find && site?.portal?.library !== false" class="mx-btn" :href="urls.find">{{ t('Library') }}</Link></div>
             <QuotaSummary v-if="catalogEnabled && canSubmit" :remaining="remaining" :limit="quotaLimit" />
             <p v-else-if="catalogEnabled" class="mx-hint">{{ t('Activate media access to send requests.') }}</p>
         </header>
@@ -249,7 +248,7 @@ function showSavedRequest(anchor) {
 
         <DiscoverRails v-if="discover !== null && !search" :discover="discover" :catalogue-context="catalogueContext" :search-link="searchLink" @open="openTitle($event)" />
 
-        <Deferred v-if="recommendations !== null && !search" data="recommendations">
+        <Deferred v-if="hasActiveAccess && recommendations !== null && !search" data="recommendations">
             <template #fallback><MxSkeleton :posters="4" :label="t('Loading popular titles…')" /></template>
             <MxSection v-for="row in recommendations" :key="row.title" :title="row.title">
                 <TitleRail :label="row.title" :items="row.items" />
