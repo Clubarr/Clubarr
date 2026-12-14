@@ -72,7 +72,7 @@ final class IntegrationOverview
         }
         foreach ($servers as $server) {
             foreach (['movie' => IntegrationProvider::Radarr, 'tv' => IntegrationProvider::Sonarr] as $kind => $provider) {
-                $connection = $server->request_settings[$kind] ?? [];
+                $connection = IntegrationEngine::arrConnection($server, $kind) ?? [];
                 $base = (string) ($connection['url'] ?? '');
                 if ($base === '' || empty($connection['key']) || empty($connection['profile']) || empty($connection['root'])) {
                     continue;
