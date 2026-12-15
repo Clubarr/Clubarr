@@ -191,7 +191,7 @@ final class LegacyAccessShadow
             $windows[] = new AccessWindow((int) $grant->media_server_id, $grant->library_id, 'allow',
                 $grant->starts_at === null ? null : (int) $grant->starts_at, $grant->ends_at === null ? null : (int) $grant->ends_at);
         }
-        foreach (DB::table('access_exceptions')->where('user_id', $memberId)->get() as $exception) {
+        foreach (DB::table('access_exceptions')->where('user_id', $memberId)->whereNull('revoked_at')->get() as $exception) {
             $windows[] = new AccessWindow((int) $exception->media_server_id, $exception->library_id, $exception->effect,
                 (int) $exception->starts_at, $exception->ends_at === null ? null : (int) $exception->ends_at);
         }
