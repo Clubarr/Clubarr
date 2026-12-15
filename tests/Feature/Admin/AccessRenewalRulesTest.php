@@ -11,7 +11,6 @@ use App\Services\Access\AccessRenewalRules;
 use App\Services\Access\LegacyAccessShadow;
 use App\Services\Access\ManualAccessRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
