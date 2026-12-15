@@ -128,7 +128,8 @@ final class LegacyAccessShadow
                 if ($snapshot['ends_at'] !== null && $snapshot['ends_at'] <= $at && $account['status'] === AccountStatus::Active->value) {
                     $blockers[] = 'expired_active_account';
                 }
-                $accounts[] = ['server_id' => $serverId, 'legacy' => $legacy, 'resolved' => $resolved, 'matches' => $matches];
+                $accounts[] = ['server_id' => $serverId, 'legacy' => $legacy, 'resolved' => $resolved, 'matches' => $matches,
+                    'next_effective_change' => $this->resolver->nextEffectiveChange($serverId, $windows, $at, $reason)];
             }
 
             return ['ready' => $blockers === [], 'blockers' => array_values(array_unique($blockers)), 'accounts' => $accounts];
