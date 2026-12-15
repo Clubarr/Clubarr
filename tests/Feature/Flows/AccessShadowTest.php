@@ -68,6 +68,46 @@ class AccessShadowTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_paid_and_free_grants_and_exceptions_are_compared_without_enforcement(): void
+    {
+        Http::preventStrayRequests();
+        Notification::fake();
+        $member = User::factory()->create(['access_expires_at' => null]);
+        $account = $this->account($member, 'paid.local', ['movies']);
+        $shadow = app(LegacyAccessShadow::class);
+        $shadow->import($member->id);
+        $at = now()->getTimestamp();
+        foreach (['free', 'paid'] as $kind) {
+            $id = DB::table('access_memberships')->insertGetId([
+                'user_id' => $member->id, 'source_type' => 'test', 'source_id' => $kind, 'price_kind' => $kind,
+                'status' => 'active', 'starts_at' => $at - 1, 'ends_at' => $kind === 'paid' ? null : $at + 3600,
+            ]);
+            DB::table('access_grants')->insert([
+                'access_membership_id' => $id, 'media_server_id' => $account->media_server_id,
+                'library_id' => 'music', 'scope_key' => hash('sha256', 'library:music'),
+            ]);
+        }
+        $this->assertFalse($shadow->compare($member->id)['ready']);
+        DB::table('access_exceptions')->insert([
+            'user_id' => $member->id, 'media_server_id' => $account->media_server_id,
+            'library_id' => 'music', 'effect' => 'deny', 'reason' => 'Test exception', 'starts_at' => $at - 1,
+        ]);
+        $this->assertTrue($shadow->compare($member->id)['ready']);
+        $this->assertSame(['movies'], $account->fresh()->library_ids);
+        Http::assertNothingSent();
+        Notification::assertNothingSent();
+    }
+
+    public function test_cli_comparison_requires_explicit_import(): void
+    {
+        $member = User::factory()->create(['access_expires_at' => null]);
+        $this->account($member, 'cli.local', null);
+        $this->artisan('clubarr:access-shadow', ['member' => $member->id])->assertFailed();
+        $this->assertDatabaseCount('access_memberships', 0);
+        $this->artisan('clubarr:access-shadow', ['member' => $member->id, '--import' => true])->assertSuccessful();
+        $this->assertDatabaseCount('access_memberships', 1);
+    }
+
     public function test_legacy_suspension_and_pending_accounts_block_transition(): void
     {
         $member = User::factory()->create(['disabled_at' => now()]);
