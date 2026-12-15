@@ -145,6 +145,31 @@ final class LegacyAccessShadow
         });
     }
 
+    /** Local revision evidence, not a remote verification or an execution lock. */
+    public function reviewRevision(User $member, array $assessment): string
+    {
+        $memberships = DB::table('access_memberships')->where('user_id', $member->id)->orderBy('id')->get([
+            'id', 'source_type', 'source_id', 'status', 'starts_at', 'ends_at', 'version', 'legacy_snapshot',
+        ])->all();
+        $grants = DB::table('access_grants as g')->join('access_memberships as m', 'g.access_membership_id', '=', 'm.id')
+            ->where('m.user_id', $member->id)->orderBy('g.id')->get([
+                'g.id', 'g.access_membership_id', 'g.media_server_id', 'g.library_id',
+            ])->all();
+        $exceptions = DB::table('access_exceptions')->where('user_id', $member->id)->orderBy('id')->get([
+            'id', 'media_server_id', 'library_id', 'effect', 'starts_at', 'ends_at', 'revoked_at', 'version',
+        ])->all();
+
+        return hash('sha256', json_encode([
+            'format' => 1,
+            'member' => $member->id,
+            'legacy' => $this->snapshot($member),
+            'memberships' => $memberships,
+            'grants' => $grants,
+            'exceptions' => $exceptions,
+            'assessment' => $assessment,
+        ], JSON_THROW_ON_ERROR));
+    }
+
     private function snapshot(User $member): array
     {
         $accounts = [];
