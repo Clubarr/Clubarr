@@ -119,7 +119,7 @@ final class ManualAccessRules
             if ($kind === 'free_grant') {
                 $affected = DB::table('access_memberships')->where('user_id', $memberId)->where('id', $recordId)
                     ->whereIn('source_type', ['manual', 'trial'])->where('price_kind', 'free')->where('status', 'active')
-                    ->update(['status' => 'revoked', 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+                    ->update(['status' => 'revoked', 'auto_renew' => false, 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
             } else {
                 $affected = DB::table('access_exceptions')->where('user_id', $memberId)->where('id', $recordId)
                     ->where('effect', substr($kind, 10))->whereNull('revoked_at')
