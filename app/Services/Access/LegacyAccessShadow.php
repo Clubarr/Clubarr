@@ -174,12 +174,11 @@ final class LegacyAccessShadow
     {
         $accounts = [];
         foreach ($member->serverAccounts()->with('mediaServer')->orderBy('media_server_id')->get() as $account) {
-            $libraries = $account->library_ids;
+            $raw = $account->getRawOriginal('library_ids');
+            $libraries = $raw === null ? null : json_decode((string) $raw);
             // A null item would otherwise become an all-library grant on import.
-            $valid = $libraries === null
-                ? $account->getRawOriginal('library_ids') === null
-                : is_array($libraries) && array_is_list($libraries)
-                    && array_filter($libraries, static fn ($id) => ! is_string($id) || trim($id) === '') === [];
+            $valid = $raw === null || (is_array($libraries)
+                && array_filter($libraries, static fn ($id) => ! is_string($id) || trim($id) === '') === []);
             if (! $valid) {
                 $libraries = [];
             } elseif ($libraries !== null) {
