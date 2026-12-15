@@ -94,6 +94,41 @@ class AccessRenewalRulesTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_late_renewal_does_not_backdate_and_the_duration_stays_fixed(): void
+    {
+        [$admin, $member, $server] = $this->fixture();
+        $start = now()->getTimestamp();
+        $id = app(ManualAccessRules::class)->grantFree($admin->id, $member->id, $server->id, ['music'], $start, $start + 3600, 'Free access', (string) Str::uuid());
+        $renewals = app(AccessRenewalRules::class);
+        $version = $renewals->setOptIn($admin->id, $member->id, $id, true, 'Approved');
+        $this->travelTo(now()->addHours(2));
+        $this->assertSame(3, $renewals->renewDue($member->id, $id, $version));
+        $this->assertDatabaseHas('access_memberships', ['id' => $id, 'starts_at' => $start + 7200, 'ends_at' => $start + 10800]);
+        $this->travelTo(now()->addHour());
+        $this->assertSame(4, $renewals->renewDue($member->id, $id, 3));
+        $this->assertDatabaseHas('access_memberships', ['id' => $id, 'starts_at' => $start + 7200, 'ends_at' => $start + 14400, 'renewal_duration_seconds' => 3600]);
+        Http::assertNothingSent();
+    }
+
+    public function test_cancellation_stops_renewal_and_preserves_trial_consumption(): void
+    {
+        [$admin, $member, $server] = $this->fixture();
+        $start = now()->getTimestamp();
+        $rules = app(ManualAccessRules::class);
+        $id = $rules->grantFree($admin->id, $member->id, $server->id, ['music'], $start, $start + 3600, 'Free access', (string) Str::uuid());
+        $renewals = app(AccessRenewalRules::class);
+        $version = $renewals->setOptIn($admin->id, $member->id, $id, true, 'Approved');
+        $rules->cancel($admin->id, $member->id, 'free_grant', $id, 'Cancelled', (string) Str::uuid());
+        $this->travelTo(now()->addHour());
+        $this->rejects(fn () => $renewals->renewDue($member->id, $id, $version));
+        $this->assertDatabaseHas('access_memberships', ['id' => $id, 'status' => 'revoked', 'auto_renew' => false]);
+
+        $trial = $rules->grantTrial($admin->id, $member->id, $server->id, ['music'], $start, $start + 7200, 'intro', 'Trial', (string) Str::uuid());
+        $rules->cancel($admin->id, $member->id, 'free_grant', $trial, 'Withdraw', (string) Str::uuid());
+        $this->rejects(fn () => $rules->grantTrial($admin->id, $member->id, $server->id, ['music'], $start, $start + 7200, 'intro', 'Again', (string) Str::uuid()));
+        Http::assertNothingSent();
+    }
+
     private function rejects(callable $attempt): void
     {
         try {
