@@ -44,13 +44,15 @@ final class AccessReconciliationPreview
                 $rows[] = ['server_id' => $row['server_id'], 'comparison' => $row, 'plan' => $plan];
             }
 
-            return [
+            $assessment = [
                 'activation_allowed' => false,
                 'mode' => 'advisory_only',
                 'blockers' => $comparison['blockers'],
                 'activation_blockers' => ['legacy_writer_transition_not_implemented', 'remote_state_not_verified', 'upgrade_rollback_drill_required'],
                 'accounts' => $rows,
             ];
+
+            return $assessment + ['revision' => $this->shadow->reviewRevision($member, $assessment)];
         });
     }
 }
