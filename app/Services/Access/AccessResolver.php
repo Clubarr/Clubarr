@@ -55,4 +55,26 @@ final class AccessResolver
 
         return ['all' => $all, 'libraries' => $libraries, 'excluded' => $excluded, 'blocked' => null, 'next_at' => $next];
     }
+
+    /**
+     * Find the next actual change to the symbolic scope, ignoring redundant boundaries.
+     * A constant protection block is never lifted by the passage of time alone.
+     *
+     * @param  list<AccessWindow>  $windows
+     * @return array{at: int, before: array{all: bool, libraries: list<string>, excluded: list<string>}, after: array{all: bool, libraries: list<string>, excluded: list<string>}}|null
+     */
+    public function nextEffectiveChange(int $serverId, array $windows, int $at, ?string $blocked = null): ?array
+    {
+        $current = $this->resolve($serverId, $windows, $at, $blocked);
+        $before = ['all' => $current['all'], 'libraries' => $current['libraries'], 'excluded' => $current['excluded']];
+        while (($next = $current['next_at']) !== null) {
+            $current = $this->resolve($serverId, $windows, $next, $blocked);
+            $after = ['all' => $current['all'], 'libraries' => $current['libraries'], 'excluded' => $current['excluded']];
+            if ($before !== $after) {
+                return ['at' => $next, 'before' => $before, 'after' => $after];
+            }
+        }
+
+        return null;
+    }
 }
