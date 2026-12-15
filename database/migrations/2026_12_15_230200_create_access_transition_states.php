@@ -32,7 +32,7 @@ return new class extends Migration
     {
         if (DB::table('access_member_states')->where('authority', '!=', 'legacy')->exists()
             || DB::table('access_account_states')->whereNotNull('applied_version')->exists()) {
-            throw new \RuntimeException('Cannot discard active access authority or applied state.');
+            throw new RuntimeException('Cannot discard active access authority or applied state.');
         }
 
         Schema::dropIfExists('access_account_states');
