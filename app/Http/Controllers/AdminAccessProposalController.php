@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\MediaServers\MediaServerException;
 use App\Models\User;
 use App\Services\Access\AccessCoordinator;
 use App\Services\Access\AccessRenewalRules;
+use App\Services\Access\AccessTransitionState;
 use App\Services\Access\LegacyAccessShadow;
 use App\Services\Access\ManualAccessRules;
 use App\Support\AdminRole;
@@ -12,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class AdminAccessProposalController
 {
@@ -74,6 +77,34 @@ final class AdminAccessProposalController
 
             return redirect()->route('filament.admin.studio.members.detail', $locked);
         });
+    }
+
+    public function checkpoint(Request $request, User $member, AccessTransitionState $states): RedirectResponse
+    {
+        return $this->reviewed($request, $member, function (User $locked) use ($request, $states): RedirectResponse {
+            $data = $request->validate(['revision' => ['required', 'string', 'regex:/\A[0-9a-f]{64}\z/']]);
+            $states->checkpoint($locked->id, $data['revision']);
+
+            return redirect()->route('filament.admin.studio.members.detail', $locked);
+        });
+    }
+
+    public function activate(Request $request, User $member, AccessTransitionState $states): RedirectResponse
+    {
+        $actor = $this->authorize($request, $member);
+        $data = $request->validate([
+            'revision' => ['required', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
+            'confirmed' => ['required', 'accepted'],
+            'pins' => ['required', 'array', 'min:1', 'max:100'],
+            'pins.*' => ['required', 'string', 'max:255'],
+        ]);
+        try {
+            $states->activate($member->id, $data['revision'], $data['pins'], actorId: $actor->id);
+        } catch (MediaServerException $error) {
+            throw ValidationException::withMessages(['access' => $error->getMessage()]);
+        }
+
+        return redirect()->route('filament.admin.studio.members.detail', $member);
     }
 
     public function cancel(Request $request, User $member, ManualAccessRules $rules): RedirectResponse
