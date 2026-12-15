@@ -476,7 +476,7 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
 
     public function setPassword(string $remoteId, string $password): void
     {
-        $this->ordinaryUser($remoteId);
+        $this->ordinaryUser($remoteId, false);
         $this->http->send('POST', '/Users/'.rawurlencode($remoteId).'/Password', json: ['CurrentPw' => '', 'NewPw' => $password, 'ResetPassword' => false]);
     }
 
@@ -557,9 +557,9 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
     }
 
     /** The user, refusing a server administrator. */
-    protected function ordinaryUser(string $remoteId): array
+    protected function ordinaryUser(string $remoteId, bool $writesPolicy = true): array
     {
-        if ($this->server->exists && ServerAccount::query()->join('access_member_states as authority', 'authority.user_id', '=', 'server_accounts.user_id')
+        if ($writesPolicy && $this->server->exists && ServerAccount::query()->join('access_member_states as authority', 'authority.user_id', '=', 'server_accounts.user_id')
             ->where('media_server_id', $this->server->id)->where('remote_id', $remoteId)->where('authority.authority', '!=', 'legacy')->exists()) {
             throw new MediaServerException('Access Engine owns this account.');
         }

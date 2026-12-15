@@ -107,6 +107,12 @@ final class AccessTransitionState
                 || count($review['accounts']) !== count($evidence)) {
                 $this->reject('Review, protection or authority changed.');
             }
+            if ($rollback && (DB::table('access_memberships')->where('user_id', $memberId)->where('source_type', '!=', 'legacy')
+                ->where('status', 'active')->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()->getTimestamp()))->exists()
+                || DB::table('access_exceptions')->where('user_id', $memberId)->whereNull('revoked_at')
+                    ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()->getTimestamp()))->exists())) {
+                $this->reject('Resolve outstanding scoped rules before returning to legacy.');
+            }
             $version = (int) $state->version + 1;
             foreach ($member->serverAccounts()->lockForUpdate()->get() as $account) {
                 $live = $evidence[$account->id] ?? null;
@@ -122,7 +128,7 @@ final class AccessTransitionState
                     || ($rollback && json_decode($saved->verified, true, flags: JSON_THROW_ON_ERROR)['system'] !== $live['system'])) {
                     $this->reject('A remote policy differs from the reviewed account.');
                 }
-                $row->update(['verified' => $rollback ? null : json_encode($live, JSON_THROW_ON_ERROR),
+                $row->update(['attempts' => 0, 'retry_at' => null, 'verified' => $rollback ? null : json_encode($live, JSON_THROW_ON_ERROR),
                     'desired_version' => $version, 'applied_version' => $rollback ? null : $version, 'updated_at' => now()]);
             }
             DB::table('access_member_states')->where('user_id', $memberId)->update([

@@ -16,6 +16,8 @@ return new class extends Migration
         });
         Schema::table('access_account_states', function (Blueprint $table) {
             $table->json('verified')->nullable();
+            $table->bigInteger('retry_at')->nullable();
+            $table->unsignedInteger('attempts')->default(0);
             $table->boolean('manual_hold')->default(false);
         });
     }
@@ -28,7 +30,7 @@ return new class extends Migration
         }
 
         Schema::table('access_account_states', function (Blueprint $table) {
-            $table->dropColumn(['verified', 'manual_hold']);
+            $table->dropColumn(['verified', 'manual_hold', 'retry_at', 'attempts']);
         });
         Schema::table('access_member_states', function (Blueprint $table) {
             $table->dropIndex(['due_at']);

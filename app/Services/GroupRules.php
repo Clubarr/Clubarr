@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\MemberGroup;
 use App\Models\User;
+use App\Services\Access\AccessCoordinator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -42,7 +43,7 @@ class GroupRules
             return false;
         }
         $changes = [];
-        if ($groups->contains('no_end', true) && $user->access_expires_at !== null) {
+        if ($groups->contains('no_end', true) && $user->access_expires_at !== null && ! AccessCoordinator::managed($user->id)) {
             $changes['access_expires_at'] = null;
         }
         $streams = $groups->pluck('max_streams')->whereNotNull();

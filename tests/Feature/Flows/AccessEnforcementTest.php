@@ -34,13 +34,34 @@ class AccessEnforcementTest extends TestCase
 
     private bool $ignore = false;
 
+    private bool $offline = false;
+
+    private bool $secondDisabled = false;
+
     private ?int $overlap = null;
 
-    private function fixture(bool $timed = false): array
+    private function fixture(bool $timed = false, bool $second = false): array
     {
         $this->travelTo(now()->startOfSecond());
         Http::preventStrayRequests();
         Http::fake(function (Request $request) {
+            if (str_starts_with($request->url(), 'https://other.test/')) {
+                if ($this->offline) {
+                    return Http::response(null, 403);
+                }
+                if ($request->method() === 'POST') {
+                    $this->secondDisabled = $request['IsDisabled'];
+
+                    return Http::response(null, 204);
+                }
+
+                return match (parse_url($request->url(), PHP_URL_PATH)) {
+                    '/System/Info' => Http::response(['Id' => 'other']),
+                    '/Library/MediaFolders' => Http::response(['Items' => [['Id' => 'a']]]),
+                    '/Users/v' => Http::response(['Id' => 'v', 'Policy' => ['IsDisabled' => $this->secondDisabled] + $this->policy]),
+                    default => Http::response(null, 500),
+                };
+            }
             if ($request->method() === 'POST' && str_ends_with($request->url(), '/Users/u/Policy')) {
                 $this->writes++;
                 if ($this->overlap !== null) {
@@ -74,11 +95,18 @@ class AccessEnforcementTest extends TestCase
             Library::create(['media_server_id' => $server->id, 'external_id' => $name, 'name' => $name]);
         }
         $account = $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => 'u', 'status' => AccountStatus::Active, 'library_ids' => ['a']]);
+        $pins = [$server->id => 'home'];
+        if ($second) {
+            $other = MediaServer::create(['name' => 'Other', 'type' => ServerType::Jellyfin, 'url' => 'https://other.test', 'api_key' => 'secret']);
+            Library::create(['media_server_id' => $other->id, 'external_id' => 'a', 'name' => 'a']);
+            $member->serverAccounts()->create(['media_server_id' => $other->id, 'remote_id' => 'v', 'status' => AccountStatus::Active, 'library_ids' => ['a']]);
+            $pins[$other->id] = 'other';
+        }
         app(LegacyAccessShadow::class)->import($member->id);
         $revision = app(AccessReconciliationPreview::class)->forMember($member->id)['revision'];
         app(AccessTransitionState::class)->checkpoint($member->id, $revision);
 
-        return [$member, $account, $revision, [$server->id => 'home']];
+        return [$member, $account, $revision, $pins];
     }
 
     private function runVersion(int $id, ?int $version = null): bool
@@ -200,6 +228,55 @@ class AccessEnforcementTest extends TestCase
         $this->assertSame(['a'], $this->policy['EnabledFolders']);
         $this->assertFalse($this->policy['IsDisabled']);
         $this->assertDatabaseCount('member_notices', 1);
+    }
+
+    public function test_server_failure_retries_only_the_unconfirmed_change(): void
+    {
+        [$member, , $revision, $pins] = $this->fixture(true, true);
+        config(['clubarr.access_engine' => true]);
+        app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+        $this->offline = true;
+        $this->travel(60)->seconds();
+        $this->assertFalse($this->runVersion($member->id));
+        $this->assertTrue($this->policy['IsDisabled']);
+        $this->assertFalse($this->secondDisabled);
+        $this->assertDatabaseCount('member_notices', 1);
+        $this->offline = false;
+        $this->travel(2)->minutes();
+        $this->assertTrue($this->runVersion($member->id));
+        $this->assertTrue($this->secondDisabled);
+        $this->assertSame(1, $this->writes);
+        $this->assertDatabaseCount('member_notices', 2);
+    }
+
+    public function test_scoped_reopening_uses_one_verified_policy_and_never_grants_all(): void
+    {
+        [$member, $account, $revision, $pins] = $this->fixture(true);
+        config(['clubarr.access_engine' => true]);
+        app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+        $this->travel(60)->seconds();
+        $this->assertTrue($this->runVersion($member->id));
+        $this->assertTrue($this->policy['IsDisabled']);
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        app(ManualAccessRules::class)->grantFree($admin->id, $member->id, $account->media_server_id, ['b'], now()->timestamp, null, 'New scope', (string) Str::uuid());
+        $this->assertTrue($this->runVersion($member->id));
+        $this->assertFalse($this->policy['IsDisabled']);
+        $this->assertFalse($this->policy['EnableAllFolders']);
+        $this->assertSame(['b'], $this->policy['EnabledFolders']);
+        $this->assertSame(2, $this->writes);
+        $this->assertTrue($member->fresh()->hasActiveAccess());
+    }
+
+    public function test_out_of_band_manual_closure_and_legacy_writes_cannot_be_overridden(): void
+    {
+        [$member, $account, $revision, $pins] = $this->fixture();
+        config(['clubarr.access_engine' => true]);
+        app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+        $this->policy['IsDisabled'] = true;
+        $this->assertFalse($this->runVersion($member->id));
+        $this->assertSame(0, $this->writes);
+        $this->expectException(ValidationException::class);
+        app(AccessManager::class)->changeLibraries($account, null);
     }
 
     public function test_consent_renews_before_expiry_and_schema_rollback_is_guarded(): void

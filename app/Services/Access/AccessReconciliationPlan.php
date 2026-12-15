@@ -16,7 +16,7 @@ final class AccessReconciliationPlan
      * @param  list<string>|null  $verifiedCatalogue
      * @return array{action: string, libraries: list<string>|null, reason: ?string}
      */
-    public function forAccount(AccountStatus $status, bool $known, ?array $current, array $desired, bool $canChangeLibraries, ?array $verifiedCatalogue = null, bool $engineClosed = false, bool $protected = false): array
+    public function forAccount(AccountStatus $status, bool $known, ?array $current, array $desired, bool $canChangeLibraries, ?array $verifiedCatalogue = null, bool $engineClosed = false, bool $protected = false, bool $atomicRestore = false): array
     {
         if ($protected || $status === AccountStatus::Pending || ($desired['blocked'] !== null && $desired['blocked'] !== 'denied')) {
             return $this->review('protected_account');
@@ -52,7 +52,7 @@ final class AccessReconciliationPlan
             }
 
             // AccessManager::enableOne restores the saved scope, not the proposed one.
-            if ($current !== $wanted) {
+            if ($current !== $wanted && ! $atomicRestore) {
                 return $this->review('restore_scope_mismatch');
             }
 

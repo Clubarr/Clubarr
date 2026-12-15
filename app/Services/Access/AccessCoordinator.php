@@ -2,6 +2,7 @@
 
 namespace App\Services\Access;
 
+use App\Enums\AccountStatus;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -16,6 +17,29 @@ final class AccessCoordinator
     public static function managed(int $memberId): bool
     {
         return DB::table('access_member_states')->where('user_id', $memberId)->where('authority', '!=', 'legacy')->exists();
+    }
+
+    /** Intersect confirmed local access with the current grants, including during retries. */
+    public function active(User $member): bool
+    {
+        if ($member->disabled_at !== null || $member->self_paused_at !== null || $member->inactive_paused_at !== null) {
+            return false;
+        }
+        $windows = app(LegacyAccessShadow::class)->windows($member->id);
+        $resolver = app(AccessResolver::class);
+        $rows = DB::table('access_account_states as s')->join('server_accounts as a', 's.server_account_id', '=', 'a.id')
+            ->where('a.user_id', $member->id)->where('a.status', AccountStatus::Active->value)->whereNull('a.inactive_paused_at')
+            ->where('s.manual_hold', false)->whereNotNull('s.verified')->get(['s.verified', 'a.media_server_id']);
+        foreach ($rows as $row) {
+            $saved = json_decode($row->verified, true, flags: JSON_THROW_ON_ERROR);
+            $scope = $resolver->resolve((int) $row->media_server_id, $windows, now()->getTimestamp());
+            $wanted = $scope['all'] ? array_diff($saved['catalogue'], $scope['excluded']) : $scope['libraries'];
+            if ($saved['enabled'] && array_intersect($wanted, $saved['libraries'] ?? $saved['catalogue']) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function legacy(int $memberId): void

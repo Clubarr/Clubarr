@@ -69,6 +69,9 @@ class AccessDispatch extends Command
             $state = DB::table('access_member_states')->where('authority', 'engine')->where('user_id', $id)->whereNull('claimed_at');
             $version = (clone $state)->value('version');
             if ($version !== null && $state->where('version', $version)->update(['failures' => 0, 'due_at' => now()->getTimestamp()])) {
+                DB::table('access_account_states')->whereIn('server_account_id', DB::table('server_accounts')->select('id')->where('user_id', $id))
+                    ->update(['attempts' => 0, 'retry_at' => null]);
+
                 return $engine->run($id, (int) $version) ? self::SUCCESS : self::FAILURE;
             }
         }

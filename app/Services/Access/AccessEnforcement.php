@@ -35,14 +35,16 @@ final class AccessEnforcement
             $member = $this->coordinator->requireMember($id);
             $state = DB::table('access_member_states')->where('user_id', $id)->where('authority', 'engine')->lockForUpdate()->firstOrFail();
             $ids = $member->serverAccounts()->when($accountId !== null, fn ($q) => $q->whereKey($accountId))->pluck('id');
-            DB::table('access_account_states')->whereIn('server_account_id', $ids)->update(['manual_hold' => true]);
+            DB::table('access_account_states')->whereIn('server_account_id', $ids)->update(['manual_hold' => true, 'retry_at' => null, 'attempts' => 0]);
             Audit::log('member.access_hold', $member, ['reason' => $reason, 'account' => $accountId]);
             DB::table('access_member_states')->where('user_id', $id)->update(['due_at' => now()->getTimestamp(), 'failures' => 0]);
 
             return (int) $state->version;
         });
 
-        return $this->run($id, $version) ? [] : ['Access hold recorded. Remote confirmation outstanding.'];
+        $confirmed = $this->run($id, $version);
+
+        return $confirmed ? [] : ['Access hold recorded. Remote confirmation outstanding.'];
     }
 
     /** Duplicate, late and overlapping deliveries cannot own the same version. */
@@ -57,16 +59,19 @@ final class AccessEnforcement
                 return false;
             }
             $claim = $this->state($id, $version)->whereNull('claimed_at')->where('due_at', '<=', now()->getTimestamp());
-            if (! (clone $claim)->lockForUpdate()->exists()) {
+            if ((clone $claim)->lockForUpdate()->first() === null) {
                 return false;
             }
             if (! $this->blocked($member)) {
-                $due = DB::table('access_memberships')->where('user_id', $id)->where('status', 'active')
-                    ->where('source_type', 'manual')->where('price_kind', 'free')->where('is_trial', false)
-                    ->where('auto_renew', true)->where('ends_at', '<=', now()->getTimestamp())->get();
-                foreach ($due as $row) {
-                    $this->renewals->renewDue($id, (int) $row->id, (int) $row->version);
-                }
+                $at = now()->getTimestamp();
+                $after = 0;
+                do {
+                    $due = $this->renewals->dueCandidates($at, $after, 100, $id);
+                    foreach ($due as $candidate) {
+                        $after = $candidate['membership_id'];
+                        $this->renewals->renewDue($id, $after, $candidate['version']);
+                    }
+                } while (count($due) === 100);
             }
 
             return $claim->update(['claimed_at' => now()->getTimestamp()]) === 1;
@@ -76,6 +81,7 @@ final class AccessEnforcement
         }
 
         $failed = false;
+        $mappingFailure = false;
         try {
             $member = User::findOrFail($id);
             $accounts = $member->serverAccounts()->with('mediaServer')->get();
@@ -83,22 +89,32 @@ final class AccessEnforcement
                 throw new RuntimeException('Managed account mapping changed.');
             }
             foreach ($accounts as $account) {
+                $row = DB::table('access_account_states')->where('server_account_id', $account->id);
+                $state = (clone $row)->firstOrFail();
+                if ($state->attempts >= 5 || $state->retry_at > now()->getTimestamp()) {
+                    continue;
+                }
                 try {
                     $this->reconcile($member, $account, $version);
                 } catch (Throwable $error) {
                     $failed = true;
+                    $attempt = (int) $state->attempts + 1;
+                    $row->update(['attempts' => $attempt, 'retry_at' => now()->getTimestamp() + 60 * (1 << $attempt)]);
+                    if ($attempt === 5) {
+                        Audit::log('member.access_review_required', $member, ['account' => $account->id, 'version' => $version]);
+                    }
                     report($error);
                 }
             }
         } catch (Throwable $error) {
-            $failed = true;
+            $mappingFailure = true;
             report($error);
         }
 
-        DB::transaction(function () use ($id, $version, $failed): void {
+        DB::transaction(function () use ($id, $version, $mappingFailure): void {
             $member = $this->coordinator->requireMember($id);
             $state = $this->state($id, $version)->lockForUpdate()->firstOrFail();
-            $attempt = $failed ? (int) $state->failures + 1 : 0;
+            $attempt = $mappingFailure ? (int) $state->failures + 1 : 0;
             $due = now()->getTimestamp() + 60 * (1 << min($attempt, 5));
             if ($attempt >= 5) {
                 Audit::log('member.access_review_required', $member, ['version' => $version]);
@@ -108,7 +124,7 @@ final class AccessEnforcement
                 'due_at' => $due, 'failures' => $attempt, 'updated_at' => now()]);
         });
 
-        return ! $failed;
+        return ! $failed && ! $mappingFailure;
     }
 
     private function state(int $id, int $version): Builder
@@ -148,7 +164,7 @@ final class AccessEnforcement
 
         $desired = $this->desired($member, $account, (bool) $saved->manual_hold);
         $plan = $this->planner->forAccount($account->status, true, $local, $desired, true, $before['catalogue'],
-            engineClosed: ! $before['enabled'] && ! $saved->manual_hold && $saved->applied_version !== null);
+            engineClosed: ! $before['enabled'] && ! $saved->manual_hold && $saved->applied_version !== null, atomicRestore: true);
         if ($plan['action'] === 'manual_review') {
             throw new RuntimeException('Access plan blocked by '.$plan['reason']);
         }
@@ -181,7 +197,7 @@ final class AccessEnforcement
             if (! $this->state($member->id, $version)->whereNotNull('claimed_at')->exists()) {
                 throw new RuntimeException('Access version changed.');
             }
-            (clone $row)->update(['verified' => json_encode($after, JSON_THROW_ON_ERROR), 'applied_version' => $version, 'updated_at' => now()]);
+            (clone $row)->update(['attempts' => 0, 'retry_at' => null, 'verified' => json_encode($after, JSON_THROW_ON_ERROR), 'applied_version' => $version, 'updated_at' => now()]);
             if ($before === $after) {
                 return [];
             }

@@ -211,6 +211,10 @@ class User extends Authenticatable implements HasLocalePreference
 
     public function hasActiveAccess(): bool
     {
+        if ($this->exists && AccessCoordinator::managed($this->id)) {
+            return app(AccessCoordinator::class)->active($this);
+        }
+
         return $this->disabled_at === null && ! $this->hasAccessExpired()
             && $this->serverAccounts()->where('status', AccountStatus::Active)->exists();
     }
@@ -218,7 +222,7 @@ class User extends Authenticatable implements HasLocalePreference
     public function hasAccessExpired(): bool
     {
         return $this->access_expires_at !== null && $this->access_expires_at->isPast()
-            && (! $this->exists || ! AccessCoordinator::managed($this->id));
+            && (! $this->exists || ! AccessCoordinator::managed($this->id) || ! app(AccessCoordinator::class)->active($this));
     }
 
     /** @param Builder<User> $query */

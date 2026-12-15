@@ -247,7 +247,9 @@ class AccessManager
     public function disableOne(ServerAccount $account, string $reason): void
     {
         if (AccessCoordinator::managed($account->user_id)) {
-            app(AccessEnforcement::class)->hold($account->user_id, $account->id, $reason);
+            if (app(AccessEnforcement::class)->hold($account->user_id, $account->id, $reason) !== []) {
+                throw new MediaServerException('Access hold pending remote confirmation.');
+            }
 
             return;
         }
