@@ -1,0 +1,68 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\AccountStatus;
+use App\Enums\ServerType;
+use App\Models\Library;
+use App\Models\MediaServer;
+use App\Models\User;
+use App\Services\Access\LegacyAccessShadow;
+use App\Services\SiteSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class AccessShadowPreviewTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_only_imported_members_have_an_advisory_preview_with_no_access_changes(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        Http::preventStrayRequests();
+        Notification::fake();
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        $member = User::factory()->create(['access_expires_at' => null]);
+        $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'https://jf.test', 'api_key' => 'secret']);
+        Library::create(['media_server_id' => $server->id, 'external_id' => 'films', 'name' => 'Films']);
+        $account = $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '42', 'status' => AccountStatus::Active, 'library_ids' => ['films']]);
+        $url = '/admin/users/'.$member->id.'/account';
+        $this->actingAs($admin)->studio($url, 'AdminMember')->assertJsonPath('props.accessShadow', null);
+        $this->assertDatabaseCount('access_memberships', 0);
+
+        app(LegacyAccessShadow::class)->import($member->id);
+        $this->studio($url, 'AdminMember')
+            ->assertJsonPath('props.accessShadow.ready', true)
+            ->assertJsonPath('props.accessShadow.accounts.0.name', 'Home')
+            ->assertJsonPath('props.accessShadow.accounts.0.legacy.libraries.0', 'Films (films)')
+            ->assertJsonPath('props.accessShadow.accounts.0.resolved.libraries.0', 'Films (films)')
+            ->assertJsonPath('props.accessShadow.accounts.0.matches', true);
+
+        $account->update(['library_ids' => ['removed']]);
+        $this->studio($url, 'AdminMember')
+            ->assertJsonPath('props.accessShadow.ready', false)
+            ->assertJsonPath('props.accessShadow.accounts.0.matches', false);
+        $this->assertSame(['removed'], $account->fresh()->library_ids);
+        $this->assertSame(AccountStatus::Active, $account->fresh()->status);
+        $this->assertSame(1, DB::table('access_events')->count());
+        Http::assertNothingSent();
+        Notification::assertNothingSent();
+    }
+
+    public function test_staff_and_admin_targets_do_not_receive_experimental_preview(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        Http::fake();
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        $staff = User::factory()->create(['is_admin' => true, 'admin_role' => 'moderator']);
+        $member = User::factory()->create();
+        app(LegacyAccessShadow::class)->import($member->id);
+
+        $this->actingAs($staff)->studio('/admin/users/'.$member->id.'/account', 'AdminMember')->assertJsonPath('props.accessShadow', null);
+        $this->actingAs($admin)->studio('/admin/users/'.$staff->id.'/account', 'AdminMember')->assertJsonPath('props.accessShadow', null);
+        Http::assertNothingSent();
+    }
+}

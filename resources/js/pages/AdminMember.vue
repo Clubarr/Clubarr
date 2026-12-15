@@ -7,9 +7,10 @@ import { computed, onMounted, ref, watch } from 'vue';
 import AdminExistingServerUser from '../components/AdminExistingServerUser.vue';
 import AppShell from '../components/AppShell.vue';
 import RequestAccess from '../components/RequestAccess.vue';
+import AccessShadowPreview from '../components/admin/AccessShadowPreview.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, member: Object, groups: Array, canChangeRole: Boolean, roles: { type: Array, default: () => [] }, canEdit: { type: Boolean, default: true }, saveUrl: String, accessUrl: String, accounts: Array, events: Array, source: Object, watchStats: Object,
-    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array, profileOverview: Object, groupPolicy: Object, lifecycle: Object });
+    passwordUrl: String, removeUrl: String, linkUrl: String, availableServers: Array, requestAccess: Object, requestRules: Object, requestOverrides: Array, requestAccessUrl: String, requestServers: Array, profileOverview: Object, groupPolicy: Object, lifecycle: Object, accessShadow: Object });
 const page = usePage();
 const policyRows = computed(() => props.groupPolicy ? [
     { key: 'noEnd', label: 'No access end date', ...props.groupPolicy.noEnd },
@@ -187,6 +188,7 @@ function removeAccess(url, message) {
                 <h2 id="server-access-heading"><Server data-icon-role="navigation" aria-hidden="true" /> Access Manager</h2>
                 <a v-if="requestAccess" href="#request-access" class="text-link">Request permission and quota <ArrowUpRight data-icon-role="inline" aria-hidden="true" /></a>
             </div>
+            <AccessShadowPreview v-if="accessShadow" :preview="accessShadow" />
             <p v-if="!accounts.length" class="muted">No server accounts.</p>
             <ul v-else class="server-cards">
                 <li v-for="account in accounts" :id="'server-account-' + account.id" :key="account.id" tabindex="-1" class="server-card">
