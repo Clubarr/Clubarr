@@ -1,10 +1,22 @@
 <script setup>
+import { watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { t } from '../../support/i18n.js';
 import AccessProposalForm from './AccessProposalForm.vue';
 
 const props = defineProps({ preview: { type: Object, required: true } });
 const importForm = useForm({});
+const review = useForm({ revision: '' });
+const activation = useForm({ revision: '', pins: {}, confirmed: false });
+watch(() => props.preview.reviewRevision, () => activation.reset());
+function saveCheckpoint() {
+    review.revision = props.preview.reviewRevision;
+    review.post(props.preview.checkpointUrl, { preserveScroll: true });
+}
+function activateMember() {
+    activation.revision = props.preview.reviewRevision;
+    activation.post(props.preview.activationUrl, { preserveScroll: true, onSuccess: () => activation.reset() });
+}
 function importMember() {
     importForm.post(props.preview.importUrl, { preserveScroll: true });
 }
@@ -41,7 +53,7 @@ function nextBoundary(seconds) {
 
 <template>
     <details class="server-observation" open>
-        <summary>{{ t('Access Engine preview') }} · {{ !preview.imported ? t('Not imported') : (preview.ready ? t('Scopes match') : t('Review required')) }}</summary>
+        <summary>{{ t('Access Engine preview') }} · {{ !preview.imported ? t('Not imported') : (preview.liveVersion ? t('Access Engine active') : (preview.ready ? t('Scopes match') : t('Review required'))) }}</summary>
         <form v-if="!preview.imported" class="settings-form" @submit.prevent="importMember">
             <p>{{ t('Import the current access as a review snapshot. This does not change server access.') }}</p>
             <ul v-if="importForm.hasErrors" class="errors" role="alert"><li v-for="(error, field) in importForm.errors" :key="field">{{ error }}</li></ul>
@@ -61,6 +73,25 @@ function nextBoundary(seconds) {
                 <div><dt>{{ t('Comparison') }}</dt><dd>{{ account.matches ? t('Scopes match') : t('Review required') }}</dd></div>
                 <div><dt>{{ t('Next possible change (UTC)') }}</dt><dd>{{ nextBoundary(account.resolved.next_at) }}</dd></div>
             </dl>
+        </div>
+        <div v-if="!preview.liveVersion" class="policy-card">
+            <h3>{{ t('Activate Access Engine') }}</h3>
+            <p v-if="!preview.engineEnabled">{{ t('Access Engine is disabled. Set CLUBARR_ACCESS_ENGINE=true in the container configuration and restart Clubarr.') }}</p>
+            <p v-if="!preview.canCheckpoint">{{ t('Resolve access differences before activation.') }}</p>
+            <form v-else class="settings-form" @submit.prevent="saveCheckpoint">
+                <ul v-if="review.hasErrors" class="errors" role="alert"><li v-for="(error, field) in review.errors" :key="field">{{ error }}</li></ul>
+                <button type="submit" class="button secondary" :disabled="review.processing || preview.checkpointReady">{{ t(preview.checkpointReady ? 'Review saved' : 'Save reviewed access') }}</button>
+            </form>
+            <p v-if="preview.pinTargets.some(target => !target.supported)">{{ t('Activation currently supports Jellyfin and Emby only, with every linked server enabled.') }}</p>
+            <form v-if="preview.canActivate" class="settings-form" @submit.prevent="activateMember">
+                <p>{{ t('Enter each independently verified server system ID. Activation changes authority, not current rights.') }}</p>
+                <label v-for="target in preview.pinTargets" :key="target.id">{{ target.name }} · {{ t('Server system ID') }}
+                    <input v-model="activation.pins[target.id]" required maxlength="255">
+                </label>
+                <label><input v-model="activation.confirmed" type="checkbox" required> {{ t('I have backed up the configuration and database, stopped other access writers and independently checked server identities and rights.') }}</label>
+                <ul v-if="activation.hasErrors" class="errors" role="alert"><li v-for="(error, field) in activation.errors" :key="field">{{ error }}</li></ul>
+                <button type="submit" class="button secondary" :disabled="!activation.confirmed || activation.processing">{{ t('Activate Access Engine') }}</button>
+            </form>
         </div>
         <AccessProposalForm v-if="preview.createUrl" :preview="preview" />
         </template>
