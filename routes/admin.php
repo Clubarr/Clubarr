@@ -247,6 +247,10 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/users/{member}/account', [AdminMemberController::class, 'save'])->name('studio.members.update');
             Route::post('/users/{member}/account/requests', [AdminMemberController::class, 'requests'])->middleware('throttle:10,1,admin-member-requests')->name('studio.members.requests');
             Route::post('/users/{member}/account/access-proposals', [AdminAccessProposalController::class, 'store'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals');
+            Route::post('/users/{member}/account/access-proposals/import', [AdminAccessProposalController::class, 'import'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.import');
+            Route::post('/users/{member}/account/access-proposals/renewal', [AdminAccessProposalController::class, 'renewal'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.renewal');
+            Route::post('/users/{member}/account/access-proposals/checkpoint', [AdminAccessProposalController::class, 'checkpoint'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.checkpoint');
+            Route::post('/users/{member}/account/access-proposals/activate', [AdminAccessProposalController::class, 'activate'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.activate');
             Route::post('/users/{member}/account/access-proposals/cancel', [AdminAccessProposalController::class, 'cancel'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.cancel');
             Route::post('/users/{member}/account/access', [AdminMemberController::class, 'access'])->middleware('throttle:10,1,admin-member-access')->name('studio.members.access');
             Route::post('/users/{member}/account/libraries/{account}', [AdminMemberController::class, 'libraries'])->middleware('throttle:10,1,admin-member-libraries')->name('studio.members.libraries');

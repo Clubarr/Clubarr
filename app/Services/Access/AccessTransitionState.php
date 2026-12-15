@@ -6,6 +6,7 @@ use App\Enums\AccountStatus;
 use App\Models\User;
 use App\Services\AccessManager;
 use App\Services\MemberAccountProtection;
+use App\Support\AdminRole;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -78,7 +79,7 @@ final class AccessTransitionState
     }
 
     /** Operator supplies independently obtained server IDs keyed by local server ID. */
-    public function activate(int $memberId, string $revision, array $pins, bool $rollback = false): void
+    public function activate(int $memberId, string $revision, array $pins, bool $rollback = false, ?int $actorId = null): void
     {
         if (! $rollback && config('clubarr.access_engine') !== true) {
             $this->reject('Access Engine is off.');
@@ -97,7 +98,13 @@ final class AccessTransitionState
             $evidence[$account->id] = app(AccessManager::class)->verifiedAccess($account, $pin);
         }
 
-        DB::transaction(function () use ($memberId, $revision, $evidence, $rollback): void {
+        DB::transaction(function () use ($memberId, $revision, $evidence, $rollback, $actorId): void {
+            if ($actorId !== null) {
+                $actor = User::query()->sharedLock()->find($actorId);
+                if ($actor === null || ! AdminRole::full($actor)) {
+                    $this->reject('Full administrator required.');
+                }
+            }
             $member = $this->coordinator->requireMember($memberId);
             $state = DB::table('access_member_states')->where('user_id', $memberId)->lockForUpdate()->first();
             $review = $this->preview->forMember($memberId);
@@ -137,7 +144,7 @@ final class AccessTransitionState
             ]);
             DB::table('access_events')->insert(['user_id' => $memberId, 'source_type' => 'authority',
                 'source_id' => $memberId.':'.$version, 'kind' => $rollback ? 'returned_to_legacy' : 'activated',
-                'details' => json_encode(['revision' => $revision], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+                'details' => json_encode(['revision' => $revision, 'actor' => $actorId], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
         });
     }
 
