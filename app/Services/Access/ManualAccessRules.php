@@ -12,6 +12,8 @@ use Illuminate\Validation\ValidationException;
 /** Writes proposals only. No driver, scheduler or legacy access mutations. */
 final class ManualAccessRules
 {
+    public function __construct(private AccessCoordinator $coordinator) {}
+
     /** Null explicitly means all libraries; an empty selection is not a grant. */
     public function grantFree(int $actorId, int $memberId, int $serverId, ?array $libraries, int $start, ?int $end, string $reason, string $key): int
     {
@@ -20,7 +22,7 @@ final class ManualAccessRules
                 $this->reject('Choose at least one library or explicitly choose all.');
             }
             foreach ($libraries as $library) {
-                if (! is_string($library) || $library === '' || strlen($library) > 255) {
+                if (! is_string($library) || trim($library) === '' || strlen($library) > 255) {
                     $this->reject('Invalid library identifier.');
                 }
             }
@@ -29,20 +31,14 @@ final class ManualAccessRules
         }
 
         return $this->record($actorId, $memberId, $serverId, $libraries, 'free_grant', $start, $end, $reason, $key,
-            function () use ($memberId, $serverId, $libraries, $start, $end, $key): int {
+            function (User $member) use ($memberId, $serverId, $libraries, $start, $end, $key): int {
                 $stamp = now();
                 $id = (int) DB::table('access_memberships')->insertGetId([
                     'user_id' => $memberId, 'source_type' => 'manual', 'source_id' => $key,
                     'price_kind' => 'free', 'status' => 'active', 'starts_at' => $start, 'ends_at' => $end,
                     'created_at' => $stamp, 'updated_at' => $stamp,
                 ]);
-                foreach ($libraries ?? [null] as $library) {
-                    DB::table('access_grants')->insert([
-                        'access_membership_id' => $id, 'media_server_id' => $serverId, 'library_id' => $library,
-                        'scope_key' => hash('sha256', $library === null ? 'all' : 'library:'.$library),
-                        'created_at' => $stamp, 'updated_at' => $stamp,
-                    ]);
-                }
+                $this->coordinator->appendGrants($member, $id, $serverId, $libraries, $stamp);
 
                 return $id;
             });
@@ -55,8 +51,8 @@ final class ManualAccessRules
         }
 
         return $this->record($actorId, $memberId, $serverId, $library === null ? null : [$library], 'exception_'.$effect, $start, $end, $reason, $key,
-            fn (): int => (int) DB::table('access_exceptions')->insertGetId([
-                'user_id' => $memberId, 'media_server_id' => $serverId, 'created_by' => $actorId,
+            fn (User $member): int => (int) DB::table('access_exceptions')->insertGetId([
+                'user_id' => $member->id, 'media_server_id' => $serverId, 'created_by' => $actorId,
                 'library_id' => $library, 'effect' => $effect, 'reason' => trim($reason),
                 'starts_at' => $start, 'ends_at' => $end, 'created_at' => now(), 'updated_at' => now(),
             ]));
@@ -125,7 +121,7 @@ final class ManualAccessRules
         if ($actor === null || ! AdminRole::full($actor)) {
             $this->reject('Full administrator required.');
         }
-        $member = User::members()->lockForUpdate()->find($memberId);
+        $member = $this->coordinator->findMember($memberId);
         if ($member === null || ! DB::table('access_memberships')->where('user_id', $memberId)->where('source_type', 'legacy')->where('source_id', (string) $memberId)->exists()) {
             $this->reject('Import the member into shadow mode first.');
         }
@@ -166,7 +162,7 @@ final class ManualAccessRules
                     }
                 }
             }
-            $id = $write();
+            $id = $write($member);
             DB::table('access_events')->insert([
                 'user_id' => $memberId, 'source_type' => 'manual_rule', 'source_id' => $key, 'kind' => $kind,
                 'details' => json_encode(['record_id' => $id, 'fingerprint' => $fingerprint, 'proposal' => $payload], JSON_THROW_ON_ERROR),

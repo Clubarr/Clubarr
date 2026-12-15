@@ -49,3 +49,7 @@ Keep legacy authority. The #383 description predates its admin form and cancella
 - Bind any future approval to a fresh revision. Serialize existing writers and jobs per member, check ownership and applied version again before dispatch, and verify remote identity, catalogue and actual permissions after each operation. Reject stale work and preserve manual and MemberAccountProtection holds. Test overlapping expiry, renewal, cancellation, server sync and partial family retries on real database connections.
 - Stop writers before rollback. Dropping revoked_at with cancellations is blocked because it would restore both allows and denies. Rehearse restoring a populated backup and reconciling later changes, including older code that ignores revoked_at. Do not rely on schema rollback alone.
 - Recheck each PR after retargeting. The changes here are advisory only. No worker, activation route or live access writes.
+
+## Shared proposal coordinator
+
+AccessCoordinator centralizes member row locking and grant insertion for the shadow import, manual proposals and reconciliation preview. Grant insertion requires a transaction and validates the member/membership/server relationship and entire scope before writing. Null explicitly means all; an empty selection writes no grants. Existing authorization and request idempotency remain in ManualAccessRules. This does not serialize legacy writers, persist applied versions, verify remote state or authorize a cutover. Legacy authority remains unchanged.
