@@ -49,6 +49,7 @@ final class AccessShadowPreview
         $result['liveVersion'] = DB::table('access_member_states')->where('user_id', $member->id)->where('authority', 'engine')->value('version');
         $result['rules'] = $this->rules($member);
         $result['createUrl'] = route('filament.admin.studio.members.access-proposals', $member);
+        $result['renewUrl'] = route('filament.admin.studio.members.access-proposals.renewal', $member);
         $result['cancelUrl'] = route('filament.admin.studio.members.access-proposals.cancel', $member);
         $result['requestKey'] = (string) Str::uuid();
         $result['now'] = now()->getTimestamp();
@@ -61,6 +62,7 @@ final class AccessShadowPreview
     {
         $rows = [];
         $cancelled = [];
+        $memberships = DB::table('access_memberships')->where('user_id', $member->id)->whereIn('source_type', ['manual', 'trial'])->get()->keyBy('id');
         $events = DB::table('access_events')->where('user_id', $member->id)->where('source_type', 'manual_rule')->orderBy('id')->get();
         foreach ($events as $event) {
             $details = json_decode((string) $event->details, true, flags: JSON_THROW_ON_ERROR);
@@ -71,13 +73,19 @@ final class AccessShadowPreview
 
                 continue;
             }
+            $membership = $event->kind === 'free_grant' ? $memberships->get($id) : null;
             $rows[] = [
                 'id' => $id,
                 'kind' => $event->kind,
                 'server' => $proposal['server'],
                 'libraries' => $proposal['libraries'],
-                'start' => $proposal['start'],
-                'end' => $proposal['end'],
+                'start' => $membership !== null ? (int) $membership->starts_at : $proposal['start'],
+                'end' => $membership !== null ? ($membership->ends_at === null ? null : (int) $membership->ends_at) : $proposal['end'],
+                'isTrial' => $membership !== null && (bool) $membership->is_trial,
+                'offer' => $proposal['offer'] ?? null,
+                'version' => $membership !== null ? (int) $membership->version : null,
+                'autoRenew' => $membership !== null && (bool) $membership->auto_renew,
+                'canRenew' => $membership !== null && $membership->source_type === 'manual' && $membership->price_kind === 'free' && $membership->status === 'active' && ! $membership->is_trial && $membership->starts_at !== null && $membership->ends_at !== null && (int) $membership->ends_at > (int) $membership->starts_at,
                 'reason' => $proposal['reason'],
                 'actor' => $proposal['actor'],
                 'cancelKey' => (string) Str::uuid(),
