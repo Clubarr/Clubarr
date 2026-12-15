@@ -44,7 +44,15 @@ class AccessEnforcementTest extends TestCase
             if ($request->method() === 'POST' && str_ends_with($request->url(), '/Users/u/Policy')) {
                 $this->writes++;
                 if ($this->overlap !== null) {
-                    $this->assertFalse($this->runVersion($this->overlap));
+                    $connection = DB::getDefaultConnection();
+                    try {
+                        if ($connection === 'access_primary') {
+                            DB::setDefaultConnection('access_worker');
+                        }
+                        $this->assertFalse($this->runVersion($this->overlap));
+                    } finally {
+                        DB::setDefaultConnection($connection);
+                    }
                 }
                 if (! $this->ignore) {
                     $this->policy = $request->data();
@@ -76,6 +84,52 @@ class AccessEnforcementTest extends TestCase
     private function runVersion(int $id, ?int $version = null): bool
     {
         return app(AccessEnforcement::class)->run($id, $version ?? (int) DB::table('access_member_states')->where('user_id', $id)->value('version'));
+    }
+
+    public function test_populated_upgrade_second_worker_and_restoring_a_quiesced_sqlite_backup(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Exercises a file-based SQLite backup.');
+        }
+        $original = DB::getDefaultConnection();
+        $path = tempnam(sys_get_temp_dir(), 'clubarr-access-');
+        $backup = $path.'.backup';
+        $settings = ['driver' => 'sqlite', 'database' => $path, 'foreign_key_constraints' => true];
+        config(['database.connections.access_primary' => $settings, 'database.connections.access_worker' => $settings]);
+        try {
+            DB::setDefaultConnection('access_primary');
+            $this->artisan('migrate', ['--database' => 'access_primary', '--force' => true])->assertSuccessful();
+            [$member, $account, $revision, $pins] = $this->fixture(true);
+            $migration = require database_path('migrations/2026_12_16_000100_add_access_dispatch_state.php');
+            $migration->down();
+            $this->assertSame(['a'], $account->fresh()->library_ids);
+            DB::purge('access_primary');
+            $this->assertTrue(copy($path, $backup));
+            $migration->up();
+            config(['clubarr.access_engine' => true]);
+            app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+            $this->overlap = $member->id;
+            $this->travel(60)->seconds();
+            $this->assertTrue($this->runVersion($member->id));
+            $this->assertSame(1, $this->writes);
+            DB::purge('access_primary');
+            DB::purge('access_worker');
+            $this->assertTrue(copy($backup, $path));
+            $migration->up();
+            $this->assertDatabaseHas('access_member_states', ['authority' => 'legacy', 'revision' => $revision]);
+            $this->assertSame(AccountStatus::Active, $account->fresh()->status);
+            $this->assertSame(['a'], $account->fresh()->library_ids);
+            $this->assertTrue($this->policy['IsDisabled']);
+        } finally {
+            DB::setDefaultConnection($original);
+            DB::purge('access_primary');
+            DB::purge('access_worker');
+            foreach ([$path, $backup] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+        }
     }
 
     public function test_default_off_and_verified_rollback_preserve_the_snapshot(): void

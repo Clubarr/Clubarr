@@ -7,6 +7,7 @@ use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\ExtraUser;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\Access\AccessCoordinator;
 use Illuminate\Support\Collection;
 use RuntimeException;
 use Throwable;
@@ -41,7 +42,7 @@ class FamilyUsers
 
     public function add(User $member, int $serverId, string $label, string $username, string $password): ExtraUser
     {
-        \App\Services\Access\AccessCoordinator::legacy($member->id);
+        AccessCoordinator::legacy($member->id);
         if ($this->remaining($member) < 1 || ! $member->hasActiveAccess()) {
             throw new RuntimeException(__('You can\'t add more users.'));
         }

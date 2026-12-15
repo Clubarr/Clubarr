@@ -3,6 +3,7 @@
 namespace App\Automation\Nodes\Actions;
 
 use App\Automation\RunContext;
+use App\Services\Access\AccessCoordinator;
 use App\Services\AccessManager;
 use App\Services\Audit;
 
@@ -32,7 +33,7 @@ final class EndAccess extends OnMember
     public function run(RunContext $context, array $config): array
     {
         $member = $context->memberOrFail();
-        if (! \App\Services\Access\AccessCoordinator::managed($member->id)
+        if (! AccessCoordinator::managed($member->id)
             && ($member->access_expires_at === null || $member->access_expires_at->isFuture())) {
             $member->forceFill(['access_expires_at' => now()])->save();
         }

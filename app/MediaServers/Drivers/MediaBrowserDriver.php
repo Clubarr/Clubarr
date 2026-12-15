@@ -238,12 +238,6 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
             return null;
         }
         $user = $this->http->json('GET', '/Users/'.$remote);
-        return $this->accessFromUser($user, $remoteId, $strict);
-    }
-
-    /** @return array{enabled: bool, all: ?bool, libraries: list<string>} */
-    private function accessFromUser(array $user, string $remoteId, bool $strict): array
-    {
         $policy = $user['Policy'] ?? [];
         if (($user['Id'] ?? null) !== $remote || ($policy['IsDisabled'] ?? null) !== false || ($policy['IsAdministrator'] ?? null) !== false) {
             return null;
@@ -599,6 +593,13 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
 
             throw $error;
         }
+
+        return $this->accessFromUser($user, $remoteId, $strict);
+    }
+
+    /** @return array{enabled: bool, all: ?bool, libraries: list<string>} */
+    private function accessFromUser(array $user, string $remoteId, bool $strict): array
+    {
         $policy = $user['Policy'] ?? [];
         if (($user['Id'] ?? null) !== $remoteId || ! is_bool($policy['IsDisabled'] ?? null)) {
             throw new MediaServerException(__('The server did not return this account’s policy.'));

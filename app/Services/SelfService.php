@@ -8,6 +8,7 @@ use App\MediaServers\Contracts\UsesClaimLinks;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\Access\AccessCoordinator;
 use Illuminate\Support\Collection;
 use RuntimeException;
 use Throwable;
@@ -26,7 +27,7 @@ class SelfService
 
     public function canPause(User $member): bool
     {
-        return self::maxPauseDays() > 0 && ! \App\Services\Access\AccessCoordinator::managed($member->id) && $member->self_paused_at === null && $member->disabled_at === null && $member->hasActiveAccess();
+        return self::maxPauseDays() > 0 && ! AccessCoordinator::managed($member->id) && $member->self_paused_at === null && $member->disabled_at === null && $member->hasActiveAccess();
     }
 
     public function pause(User $member, int $days): void
@@ -76,7 +77,7 @@ class SelfService
      */
     public function move(User $member, ServerAccount $from, MediaServer $to, ?string $password): ServerAccount
     {
-        \App\Services\Access\AccessCoordinator::legacy($member->id);
+        AccessCoordinator::legacy($member->id);
         if ($from->user_id !== $member->id || $from->status !== AccountStatus::Active || ! $this->targetsFor($member)->contains('id', $to->id)) {
             throw new RuntimeException(__('You can\'t move there right now.'));
         }

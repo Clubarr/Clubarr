@@ -10,6 +10,7 @@ use App\Services\Audit;
 use App\Services\MemberAccountProtection;
 use App\Services\MemberRequests;
 use App\Support\MemberNotifications;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -110,7 +111,7 @@ final class AccessEnforcement
         return ! $failed;
     }
 
-    private function state(int $id, int $version): \Illuminate\Database\Query\Builder
+    private function state(int $id, int $version): Builder
     {
         return DB::table('access_member_states')->where('user_id', $id)->where('authority', 'engine')->where('version', $version);
     }

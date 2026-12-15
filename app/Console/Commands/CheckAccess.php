@@ -21,6 +21,7 @@ use App\Support\MemberNotifications;
 use Closure;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -36,7 +37,7 @@ class CheckAccess extends Command
 
     public function handle(AccessManager $access, DiscordSync $discord): int
     {
-        $managed = \Illuminate\Support\Facades\DB::table('access_member_states')->select('user_id')->where('authority', '!=', 'legacy');
+        $managed = DB::table('access_member_states')->select('user_id')->where('authority', '!=', 'legacy');
         $warnDays = (int) config('clubarr.expiry_warning_days');
         User::members()->whereNotIn('users.id', $managed)->whereNull('disabled_at')->whereNull('expiry_warned_at')->whereNotNull('access_expires_at')
             ->whereBetween('access_expires_at', [now(), now()->addDays($warnDays)])

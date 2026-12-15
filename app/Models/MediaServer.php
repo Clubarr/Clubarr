@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $id
@@ -44,7 +45,7 @@ class MediaServer extends Model
         $guard = static function (self $server): void {
             if ($server->accounts()->join('access_member_states as authority', 'authority.user_id', '=', 'server_accounts.user_id')
                 ->where('authority.authority', '!=', 'legacy')->exists()) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['access' => 'Return managed accounts to legacy before replacing this server.']);
+                throw ValidationException::withMessages(['access' => 'Return managed accounts to legacy before replacing this server.']);
             }
         };
         static::deleting($guard);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AccountStatus;
+use App\Services\Access\AccessCoordinator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -38,12 +39,12 @@ class ServerAccount extends Model
             if ($account->isDirty(['user_id', 'media_server_id', 'remote_id', 'remote_username', 'library_ids', 'library_access_known', 'status'])) {
                 foreach (array_unique([$account->user_id, $account->getOriginal('user_id')]) as $id) {
                     if ($id !== null) {
-                        \App\Services\Access\AccessCoordinator::legacy((int) $id);
+                        AccessCoordinator::legacy((int) $id);
                     }
                 }
             }
         });
-        static::deleting(fn (self $account) => \App\Services\Access\AccessCoordinator::legacy($account->user_id));
+        static::deleting(fn (self $account) => AccessCoordinator::legacy($account->user_id));
     }
 
     protected function casts(): array

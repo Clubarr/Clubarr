@@ -11,6 +11,7 @@ use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\Access\AccessCoordinator;
 use App\Services\Health\Heartbeats;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -210,7 +211,7 @@ class ServerSync
         $gone = [];
         $accounts = $server->accounts()->with('user')->whereNotNull('remote_id')->where('status', '!=', AccountStatus::Pending)->get();
         foreach ($accounts as $account) {
-            if (\App\Services\Access\AccessCoordinator::managed($account->user_id)) {
+            if (AccessCoordinator::managed($account->user_id)) {
                 continue;
             }
             $user = $remote->get((string) $account->remote_id);
