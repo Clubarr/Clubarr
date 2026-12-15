@@ -53,6 +53,8 @@ return new class extends Migration
             $table->unsignedInteger('version')->default(1);
             $table->timestamps();
             $table->index(['user_id', 'media_server_id']);
+            $table->index('media_server_id');
+            $table->index('created_by');
             $table->index('ends_at');
         });
 
@@ -62,6 +64,7 @@ return new class extends Migration
             $table->string('source_type', 40);
             $table->string('source_id', 120);
             $table->string('kind', 40);
+            $table->index('user_id');
             $table->json('details')->nullable();
             $table->timestamps();
             $table->unique(['source_type', 'source_id']);
