@@ -11,7 +11,6 @@ use App\Services\Access\AccessReconciliationPreview;
 use App\Services\Access\LegacyAccessShadow;
 use App\Services\Access\ManualAccessRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -96,6 +95,23 @@ class AccessReconciliationPreviewTest extends TestCase
         $account->update(['remote_id' => '43']);
         $this->assertNotSame($cancelled['revision'], $preview->forMember($member->id)['revision']);
         $this->assertSame(['films'], $account->fresh()->library_ids);
+        Http::assertNothingSent();
+    }
+
+    public function test_server_replacement_invalidates_review_even_with_same_remote_user(): void
+    {
+        Http::preventStrayRequests();
+        $member = User::factory()->create(['access_expires_at' => null]);
+        $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'https://jf.test', 'api_key' => 'secret']);
+        $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '42', 'status' => AccountStatus::Active, 'library_ids' => ['films']]);
+        app(LegacyAccessShadow::class)->import($member->id);
+        $preview = app(AccessReconciliationPreview::class);
+        $before = $preview->forMember($member->id);
+        $server->update(['url' => 'https://replacement.test']);
+        $after = $preview->forMember($member->id);
+        $this->assertNotSame($before['revision'], $after['revision']);
+        $this->assertContains('legacy_changed', $after['blockers']);
+        $this->assertSame('manual_review', $after['accounts'][0]['plan']['action']);
         Http::assertNothingSent();
     }
 }

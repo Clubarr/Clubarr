@@ -160,7 +160,7 @@ final class LegacyAccessShadow
         ])->all();
 
         return hash('sha256', json_encode([
-            'format' => 1,
+            'format' => 2,
             'member' => $member->id,
             'legacy' => $this->snapshot($member),
             'memberships' => $memberships,
@@ -175,7 +175,14 @@ final class LegacyAccessShadow
         $accounts = [];
         foreach ($member->serverAccounts()->with('mediaServer')->orderBy('media_server_id')->get() as $account) {
             $libraries = $account->library_ids;
-            if ($libraries !== null) {
+            // A null item would otherwise become an all-library grant on import.
+            $valid = $libraries === null
+                ? $account->getRawOriginal('library_ids') === null
+                : is_array($libraries) && array_is_list($libraries)
+                    && array_filter($libraries, static fn ($id) => ! is_string($id) || trim($id) === '') === [];
+            if (! $valid) {
+                $libraries = [];
+            } elseif ($libraries !== null) {
                 $libraries = array_values(array_unique($libraries));
                 sort($libraries, SORT_STRING);
             }
@@ -183,11 +190,14 @@ final class LegacyAccessShadow
                 'server_id' => $account->media_server_id,
                 'account_id' => $account->id,
                 'status' => $account->status->value,
-                'known' => $account->knowsLibraryAccess(),
+                'known' => $valid && $account->knowsLibraryAccess(),
                 'libraries' => $libraries,
                 'paused' => $account->inactive_paused_at !== null,
                 'identity_known' => filled($account->remote_id) || filled($account->remote_username),
-                'identity_hash' => hash('sha256', json_encode([$account->remote_id, $account->remote_username], JSON_THROW_ON_ERROR)),
+                'identity_hash' => hash('sha256', json_encode([
+                    $account->remote_id, $account->remote_username, $account->mediaServer->type->value,
+                    $account->mediaServer->url, $account->mediaServer->setting('machine_id'),
+                ], JSON_THROW_ON_ERROR)),
                 'server_enabled' => $account->mediaServer->is_enabled,
             ];
         }

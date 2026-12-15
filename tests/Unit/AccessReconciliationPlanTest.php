@@ -67,4 +67,14 @@ class AccessReconciliationPlanTest extends TestCase
         $this->assertSame('manual_review', $this->plan(['films'], $this->desired(true, excluded: ['removed']), verifiedCatalogue: ['films'])['action']);
         $this->assertSame('manual_review', $this->plan(['films'], $this->desired(libraries: ['']), verifiedCatalogue: ['films'])['action']);
     }
+
+    public function test_reopening_cannot_restore_a_different_saved_scope(): void
+    {
+        $desired = $this->desired(libraries: ['films']);
+        foreach ([null, ['music'], ['films', 'music']] as $saved) {
+            $plan = $this->plan($saved, $desired, status: AccountStatus::Disabled, verifiedCatalogue: ['films', 'music'], engineClosed: true);
+            $this->assertSame('manual_review', $plan['action']);
+            $this->assertSame('restore_scope_mismatch', $plan['reason']);
+        }
+    }
 }

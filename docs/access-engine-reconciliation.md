@@ -40,3 +40,12 @@ Source search plus inspection of CheckAccess, AccessManager, ServerType, SelfSer
 - Until these gates are met, no activation endpoint, scheduler or payment integration is present.
 
 Tests: AccessReconciliationPlanTest and AccessReconciliationPreviewTest; full repository CI remains required. The preview does not demonstrate a real driver change or certify production readiness.
+
+## Handoff after reviewing #382–384
+
+Keep legacy authority. The #383 description predates its admin form and cancellation routes. Full-admin access and request deduplication protect proposals only. The admin page and CLI both use LegacyAccessShadow. Keep AccessResolver as the only scope calculation. Reuse AccessManager for any later driver work. Consolidate the duplicate grant insertion and scope-key calculation in import and manual rules before adding another producer.
+
+- Revision format 2 includes endpoint, driver type and configured machine ID. Older snapshots deliberately show legacy_changed. Compare them manually against a backup before any audited rebaseline. Never automatically replace the old snapshot. A matching local hash cannot detect replacement behind an unchanged URL.
+- Bind any future approval to a fresh revision. Serialize existing writers and jobs per member, check ownership and applied version again before dispatch, and verify remote identity, catalogue and actual permissions after each operation. Reject stale work and preserve manual and MemberAccountProtection holds. Test overlapping expiry, renewal, cancellation, server sync and partial family retries on real database connections.
+- Stop writers before rollback. Dropping revoked_at with cancellations is blocked because it would restore both allows and denies. Rehearse restoring a populated backup and reconciling later changes, including older code that ignores revoked_at. Do not rely on schema rollback alone.
+- Recheck each PR after retargeting. The changes here are advisory only. No worker, activation route or live access writes.

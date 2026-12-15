@@ -51,6 +51,11 @@ final class AccessReconciliationPlan
                 return $this->review('unverified_catalogue');
             }
 
+            // AccessManager::enableOne restores the saved scope, not the proposed one.
+            if ($current !== $wanted) {
+                return $this->review('restore_scope_mismatch');
+            }
+
             return $this->result('enable', $wanted);
         }
 
@@ -72,8 +77,11 @@ final class AccessReconciliationPlan
 
     private function validIds(array $ids): bool
     {
+        if (! array_is_list($ids)) {
+            return false;
+        }
         foreach ($ids as $id) {
-            if (! is_string($id) || $id === '') {
+            if (! is_string($id) || trim($id) === '') {
                 return false;
             }
         }
@@ -87,7 +95,7 @@ final class AccessReconciliationPlan
     }
 
     /** @param array<int, string> $ids
-     *  @return list<string>
+     * @return list<string>
      */
     private function sorted(array $ids): array
     {
@@ -104,7 +112,7 @@ final class AccessReconciliationPlan
     }
 
     /** @param list<string>|null $libraries
-     *  @return array{action: string, libraries: list<string>|null, reason: ?string}
+     * @return array{action: string, libraries: list<string>|null, reason: ?string}
      */
     private function result(string $action, ?array $libraries, ?string $reason = null): array
     {

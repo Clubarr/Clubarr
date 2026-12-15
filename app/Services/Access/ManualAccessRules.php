@@ -121,12 +121,12 @@ final class ManualAccessRules
 
     private function lockMember(int $actorId, int $memberId): User
     {
-        $actor = User::find($actorId);
+        $actor = User::query()->sharedLock()->find($actorId);
         if ($actor === null || ! AdminRole::full($actor)) {
             $this->reject('Full administrator required.');
         }
         $member = User::members()->lockForUpdate()->find($memberId);
-        if ($member === null || ! DB::table('access_memberships')->where('user_id', $memberId)->where('source_type', 'legacy')->exists()) {
+        if ($member === null || ! DB::table('access_memberships')->where('user_id', $memberId)->where('source_type', 'legacy')->where('source_id', (string) $memberId)->exists()) {
             $this->reject('Import the member into shadow mode first.');
         }
 

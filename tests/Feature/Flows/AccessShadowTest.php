@@ -139,4 +139,15 @@ class AccessShadowTest extends TestCase
         $this->assertDatabaseCount('access_grants', 0);
         $this->assertSame(AccountStatus::Pending, $account->fresh()->status);
     }
+
+    public function test_invalid_library_items_cannot_be_imported_as_all_libraries(): void
+    {
+        $member = User::factory()->create(['access_expires_at' => null]);
+        $account = $this->account($member, 'invalid.local', ['movies', null]);
+        $shadow = app(LegacyAccessShadow::class);
+        $shadow->import($member->id);
+        $this->assertDatabaseCount('access_grants', 0);
+        $this->assertContains('unknown_account_scope', $shadow->compare($member->id)['blockers']);
+        $this->assertSame(['movies', null], $account->fresh()->library_ids);
+    }
 }
