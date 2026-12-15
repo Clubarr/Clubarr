@@ -193,4 +193,44 @@ class JellyfinEmbyDriverTest extends TestCase
         }
         Http::assertNotSent(fn (Request $r) => $r->method() === 'DELETE');
     }
+
+    public function test_strict_access_observation_requires_an_exact_ordinary_user_policy(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'jf.local:8096/Users/u1' => Http::response(['Id' => 'u1', 'Policy' => [
+                'IsAdministrator' => false, 'IsDisabled' => false, 'EnableAllFolders' => false,
+                'EnabledFolders' => ['music', 'films', 'music'],
+            ]]),
+        ]);
+
+        $driver = $this->server()->driver();
+        $this->assertSame(['enabled' => true, 'all' => false, 'libraries' => ['films', 'music']], $driver->observedAccess('u1', strict: true));
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn (Request $r) => $r->method() !== 'GET');
+    }
+
+    public function test_strict_observation_rejects_admin_and_incomplete_or_malformed_policy(): void
+    {
+        Http::preventStrayRequests();
+        $base = ['IsAdministrator' => false, 'IsDisabled' => false, 'EnableAllFolders' => false, 'EnabledFolders' => ['films']];
+        Http::fake(['jf.local:8096/Users/u1' => Http::sequence()
+            ->push(['Id' => 'u1', 'Policy' => array_replace($base, ['IsAdministrator' => true])])
+            ->push(['Id' => 'u1', 'Policy' => array_diff_key($base, ['IsAdministrator' => true])])
+            ->push(['Id' => 'u1', 'Policy' => array_replace($base, ['EnabledFolders' => ['films', null]])])
+            ->push(['Id' => 'u1', 'Policy' => array_replace($base, ['EnableAllFolders' => null])])
+            ->push(['Id' => 'u1', 'Policy' => array_replace($base, ['EnabledFolders' => ['']])])
+            ->push(['Id' => 'other', 'Policy' => $base])]);
+
+        $driver = $this->server()->driver();
+        for ($i = 0; $i < 6; $i++) {
+            try {
+                $driver->observedAccess('u1', strict: true);
+                $this->fail('Unverified policy was accepted.');
+            } catch (MediaServerException) {
+                $this->assertTrue(true);
+            }
+        }
+        Http::assertSentCount(6);
+    }
 }

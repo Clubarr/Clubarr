@@ -556,7 +556,7 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
     }
 
     /** @return array{enabled: bool, all: ?bool, libraries: list<string>}|null */
-    public function observedAccess(string $remoteId): ?array
+    public function observedAccess(string $remoteId, bool $strict = false): ?array
     {
         try {
             $user = $this->http->json('GET', '/Users/'.rawurlencode($remoteId));
@@ -572,6 +572,28 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
             throw new MediaServerException(__('The server did not return this account’s policy.'));
         }
         $all = $policy['EnableAllFolders'] ?? null;
+        if ($strict) {
+            if (($policy['IsAdministrator'] ?? null) !== false || ! is_bool($all)) {
+                throw new MediaServerException('The server did not establish an ordinary account with a known library scope.');
+            }
+            $libraries = [];
+            if (! $all) {
+                $folders = $policy['EnabledFolders'] ?? null;
+                if (! is_array($folders) || ! array_is_list($folders)) {
+                    throw new MediaServerException('The server did not return a complete library selection.');
+                }
+                foreach ($folders as $folder) {
+                    if (! is_string($folder) || trim($folder) === '') {
+                        throw new MediaServerException('The server returned an invalid library identifier.');
+                    }
+                    $libraries[] = $folder;
+                }
+                $libraries = array_values(array_unique($libraries));
+                sort($libraries, SORT_STRING);
+            }
+
+            return ['enabled' => ! $policy['IsDisabled'], 'all' => $all, 'libraries' => $libraries];
+        }
 
         return [
             'enabled' => ! $policy['IsDisabled'],
