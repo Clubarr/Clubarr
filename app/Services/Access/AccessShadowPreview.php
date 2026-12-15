@@ -2,6 +2,7 @@
 
 namespace App\Services\Access;
 
+use App\Enums\ServerType;
 use App\Models\ServerAccount;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,24 @@ final class AccessShadowPreview
                     'id' => $library->external_id, 'name' => $library->name,
                 ])->values()->all(),
             ])->values()->all();
-        $result['liveVersion'] = DB::table('access_member_states')->where('user_id', $member->id)->where('authority', 'engine')->value('version');
+        $state = DB::table('access_member_states')->where('user_id', $member->id)->first();
+        $result['liveVersion'] = $state !== null && $state->authority === 'engine' ? (int) $state->version : null;
+        $result['engineEnabled'] = config('clubarr.access_engine') === true;
+        $review = app(AccessReconciliationPreview::class)->forMember($member->id);
+        $result['reviewRevision'] = $review['revision'];
+        $result['canCheckpoint'] = $result['liveVersion'] === null && $review['blockers'] === []
+            && $review['accounts'] !== [] && collect($review['accounts'])->every(fn ($row) => $row['plan']['action'] === 'none' && $row['comparison']['matches']);
+        $result['checkpointReady'] = $result['canCheckpoint'] && $state !== null && $state->authority === 'legacy'
+            && hash_equals((string) $state->revision, $review['revision']);
+        $result['pinTargets'] = $accounts->map(fn (ServerAccount $account) => [
+            'id' => $account->media_server_id,
+            'name' => $account->mediaServer->name,
+            'supported' => in_array($account->mediaServer->type, [ServerType::Jellyfin, ServerType::Emby], true) && $account->mediaServer->is_enabled,
+        ])->values()->all();
+        $result['canActivate'] = $result['engineEnabled'] && $result['checkpointReady'] && $result['pinTargets'] !== []
+            && collect($result['pinTargets'])->every(fn ($target) => $target['supported']) && ! $member->extraUsers()->exists();
+        $result['checkpointUrl'] = route('filament.admin.studio.members.access-proposals.checkpoint', $member);
+        $result['activationUrl'] = route('filament.admin.studio.members.access-proposals.activate', $member);
         $result['rules'] = $this->rules($member);
         $result['createUrl'] = route('filament.admin.studio.members.access-proposals', $member);
         $result['renewUrl'] = route('filament.admin.studio.members.access-proposals.renewal', $member);
