@@ -23,7 +23,7 @@ final class AccessShadowPreview
             $server = $accounts->get($row['server_id'])?->mediaServer;
             $names = $server?->libraries->pluck('name', 'external_id')->all() ?? [];
             $label = static fn (string $id): string => isset($names[$id]) && $names[$id] !== $id ? $names[$id].' ('.$id.')' : $id;
-            $row['name'] = $server?->name ?? (string) $row['server_id'];
+            $row['name'] = $server->name ?? (string) $row['server_id'];
             foreach (['legacy', 'resolved'] as $side) {
                 foreach (['libraries', 'excluded'] as $field) {
                     $row[$side][$field] = array_map($label, $row[$side][$field]);
