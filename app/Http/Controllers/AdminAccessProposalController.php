@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Access\AccessCoordinator;
+use App\Services\Access\LegacyAccessShadow;
 use App\Services\Access\ManualAccessRules;
 use App\Support\AdminRole;
 use Illuminate\Http\RedirectResponse;
@@ -13,6 +14,16 @@ use Illuminate\Validation\Rule;
 
 final class AdminAccessProposalController
 {
+    public function import(Request $request, User $member, LegacyAccessShadow $shadow): RedirectResponse
+    {
+        return $this->reviewed($request, $member, function (User $locked) use ($shadow): RedirectResponse {
+            abort_if(DB::table('access_member_states')->where('user_id', $locked->id)->where('authority', 'engine')->exists(), 409);
+            $shadow->import($locked->id);
+
+            return redirect()->route('filament.admin.studio.members.detail', $locked);
+        });
+    }
+
     public function store(Request $request, User $member, ManualAccessRules $rules): RedirectResponse
     {
         return $this->reviewed($request, $member, fn (User $locked) => $this->storeRule($request, $locked, $rules));
