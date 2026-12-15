@@ -114,4 +114,25 @@ class AccessReconciliationPreviewTest extends TestCase
         $this->assertSame('manual_review', $after['accounts'][0]['plan']['action']);
         Http::assertNothingSent();
     }
+
+    public function test_preview_exposes_effective_expiry_without_changing_live_access(): void
+    {
+        Http::preventStrayRequests();
+        $this->travelTo(now()->startOfSecond());
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        $member = User::factory()->create(['access_expires_at' => now()->addDay()]);
+        $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'https://jf.test', 'api_key' => 'secret']);
+        Library::create(['media_server_id' => $server->id, 'external_id' => 'films', 'name' => 'Films']);
+        $account = $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '42', 'status' => AccountStatus::Active, 'library_ids' => ['films']]);
+        app(LegacyAccessShadow::class)->import($member->id);
+        $end = now()->addDays(2)->getTimestamp();
+        app(ManualAccessRules::class)->grantFree($admin->id, $member->id, $server->id, ['films'], now()->getTimestamp(), $end, 'Overlapping access', (string) Str::uuid());
+
+        $result = app(AccessReconciliationPreview::class)->forMember($member->id);
+        $this->assertSame($end, $result['accounts'][0]['comparison']['next_effective_change']['at']);
+        $this->assertSame([], $result['accounts'][0]['comparison']['next_effective_change']['after']['libraries']);
+        $this->assertSame(['films'], $account->fresh()->library_ids);
+        $this->assertFalse($result['activation_allowed']);
+        Http::assertNothingSent();
+    }
 }
