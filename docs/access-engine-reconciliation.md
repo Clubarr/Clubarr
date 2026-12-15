@@ -53,3 +53,7 @@ Keep legacy authority. The #383 description predates its admin form and cancella
 ## Shared proposal coordinator
 
 AccessCoordinator centralizes member row locking and grant insertion for the shadow import, manual proposals and reconciliation preview. Grant insertion requires a transaction and validates the member/membership/server relationship and entire scope before writing. Null explicitly means all; an empty selection writes no grants. Existing authorization and request idempotency remain in ManualAccessRules. This does not serialize legacy writers, persist applied versions, verify remote state or authorize a cutover. Legacy authority remains unchanged.
+
+## Versioned local checkpoint
+
+After obtaining a matching assessment with `--plan`, an operator may explicitly store its revision using `php artisan clubarr:access-shadow 123 --checkpoint=REVISION`. This rechecks the revision under the member lock and rejects unresolved differences, blocked accounts and stale reviews. Identical reviews are idempotent; a changed matching review advances the member and desired-account versions. The existing member remains under legacy authority and applied versions remain null. No remote observation, approval to execute, scheduler or activation is implied. Existing legacy writers still need to join the coordination protocol; checkpoint freshness alone does not establish remote correctness. The migration refuses rollback if any nonlegacy authority or applied version is present.
