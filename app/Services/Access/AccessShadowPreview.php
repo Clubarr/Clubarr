@@ -52,8 +52,15 @@ final class AccessShadowPreview
         $result['engineEnabled'] = config('clubarr.access_engine') === true;
         $review = app(AccessReconciliationPreview::class)->forMember($member->id);
         $result['reviewRevision'] = $review['revision'];
-        $result['canCheckpoint'] = $result['liveVersion'] === null && $review['blockers'] === []
-            && $review['accounts'] !== [] && collect($review['accounts'])->every(fn ($row) => $row['plan']['action'] === 'none' && $row['comparison']['matches']);
+        $matchingAccounts = $review['accounts'] !== [];
+        foreach ($review['accounts'] as $row) {
+            if ($row['plan']['action'] !== 'none' || ! $row['comparison']['matches']) {
+                $matchingAccounts = false;
+
+                break;
+            }
+        }
+        $result['canCheckpoint'] = $result['liveVersion'] === null && $review['blockers'] === [] && $matchingAccounts;
         $result['checkpointReady'] = $result['canCheckpoint'] && $state !== null && $state->authority === 'legacy'
             && hash_equals((string) $state->revision, $review['revision']);
         $result['pinTargets'] = $accounts->map(fn (ServerAccount $account) => [
@@ -61,8 +68,16 @@ final class AccessShadowPreview
             'name' => $account->mediaServer->name,
             'supported' => in_array($account->mediaServer->type, [ServerType::Jellyfin, ServerType::Emby], true) && $account->mediaServer->is_enabled,
         ])->values()->all();
-        $result['canActivate'] = $result['engineEnabled'] && $result['checkpointReady'] && $result['pinTargets'] !== []
-            && collect($result['pinTargets'])->every(fn ($target) => $target['supported']) && ! $member->extraUsers()->exists();
+        $supportedTargets = $result['pinTargets'] !== [];
+        foreach ($result['pinTargets'] as $target) {
+            if (! $target['supported']) {
+                $supportedTargets = false;
+
+                break;
+            }
+        }
+        $result['canActivate'] = $result['engineEnabled'] && $result['checkpointReady'] && $supportedTargets
+            && ! $member->extraUsers()->exists();
         $result['checkpointUrl'] = route('filament.admin.studio.members.access-proposals.checkpoint', $member);
         $result['activationUrl'] = route('filament.admin.studio.members.access-proposals.activate', $member);
         $result['rules'] = $this->rules($member);
