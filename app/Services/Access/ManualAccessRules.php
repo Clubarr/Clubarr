@@ -62,6 +62,77 @@ final class ManualAccessRules
             ]));
     }
 
+    /** Cancel a manual proposal, never a legacy import or paid membership. */
+    public function cancel(int $actorId, int $memberId, string $kind, int $recordId, string $reason, string $key): void
+    {
+        $reason = trim($reason);
+        if (! in_array($kind, ['free_grant', 'exception_allow', 'exception_deny'], true)
+            || $recordId < 1 || ! Str::isUuid($key) || $reason === '' || mb_strlen($reason) > 1000) {
+            $this->reject('Invalid cancellation.');
+        }
+
+        $payload = ['actor' => $actorId, 'member' => $memberId, 'kind' => $kind, 'record' => $recordId, 'reason' => $reason];
+        $fingerprint = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
+
+        DB::transaction(function () use ($actorId, $memberId, $kind, $recordId, $key, $payload, $fingerprint): void {
+            $this->lockMember($actorId, $memberId);
+            $previous = DB::table('access_events')->where('source_type', 'manual_rule')->where('source_id', $key)->first();
+            if ($previous !== null) {
+                $details = json_decode((string) $previous->details, true, flags: JSON_THROW_ON_ERROR);
+                if ($previous->kind !== 'cancelled' || ($details['fingerprint'] ?? null) !== $fingerprint) {
+                    $this->reject('Request key already used with different details.');
+                }
+
+                return;
+            }
+
+            // Only records with a corresponding manual creation event can be cancelled here.
+            $found = false;
+            foreach (DB::table('access_events')->where('user_id', $memberId)->where('source_type', 'manual_rule')->where('kind', $kind)->get() as $event) {
+                $details = json_decode((string) $event->details, true, flags: JSON_THROW_ON_ERROR);
+                if (($details['record_id'] ?? null) === $recordId) {
+                    $found = true;
+                    break;
+                }
+            }
+            if (! $found) {
+                $this->reject('Manual proposal not found.');
+            }
+
+            if ($kind === 'free_grant') {
+                $affected = DB::table('access_memberships')->where('user_id', $memberId)->where('id', $recordId)
+                    ->where('source_type', 'manual')->where('price_kind', 'free')->where('status', 'active')
+                    ->update(['status' => 'revoked', 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+            } else {
+                $affected = DB::table('access_exceptions')->where('user_id', $memberId)->where('id', $recordId)
+                    ->where('effect', substr($kind, 10))->whereNull('revoked_at')
+                    ->update(['revoked_at' => now()->getTimestamp(), 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+            }
+            if ($affected !== 1) {
+                $this->reject('Manual proposal is no longer active.');
+            }
+            DB::table('access_events')->insert([
+                'user_id' => $memberId, 'source_type' => 'manual_rule', 'source_id' => $key, 'kind' => 'cancelled',
+                'details' => json_encode(['record_id' => $recordId, 'fingerprint' => $fingerprint, 'proposal' => $payload], JSON_THROW_ON_ERROR),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+    }
+
+    private function lockMember(int $actorId, int $memberId): User
+    {
+        $actor = User::find($actorId);
+        if ($actor === null || ! AdminRole::full($actor)) {
+            $this->reject('Full administrator required.');
+        }
+        $member = User::members()->lockForUpdate()->find($memberId);
+        if ($member === null || ! DB::table('access_memberships')->where('user_id', $memberId)->where('source_type', 'legacy')->exists()) {
+            $this->reject('Import the member into shadow mode first.');
+        }
+
+        return $member;
+    }
+
     private function record(int $actorId, int $memberId, int $serverId, ?array $libraries, string $kind, int $start, ?int $end, string $reason, string $key, callable $write): int
     {
         $reason = trim($reason);
@@ -73,18 +144,11 @@ final class ManualAccessRules
         $fingerprint = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($actorId, $memberId, $serverId, $libraries, $kind, $key, $payload, $fingerprint, $write): int {
-            $actor = User::find($actorId);
-            if ($actor === null || ! AdminRole::full($actor)) {
-                $this->reject('Full administrator required.');
-            }
-            $member = User::members()->lockForUpdate()->find($memberId);
-            if ($member === null || ! DB::table('access_memberships')->where('user_id', $memberId)->where('source_type', 'legacy')->exists()) {
-                $this->reject('Import the member into shadow mode first.');
-            }
+            $member = $this->lockMember($actorId, $memberId);
             $existing = DB::table('access_events')->where('source_type', 'manual_rule')->where('source_id', $key)->first();
             if ($existing !== null) {
                 $details = json_decode((string) $existing->details, true, flags: JSON_THROW_ON_ERROR);
-                if (($details['fingerprint'] ?? null) !== $fingerprint) {
+                if ($existing->kind !== $kind || ($details['fingerprint'] ?? null) !== $fingerprint) {
                     $this->reject('Request key already used with different details.');
                 }
 
