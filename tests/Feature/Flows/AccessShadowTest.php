@@ -98,6 +98,23 @@ class AccessShadowTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_additive_migration_preserves_existing_member_and_server_account(): void
+    {
+        $member = User::factory()->create(['access_expires_at' => now()->addDay()]);
+        $account = $this->account($member, 'upgrade.local', ['movies']);
+        $beforeMember = $member->fresh()->getAttributes();
+        $beforeAccount = $account->fresh()->getAttributes();
+
+        $migration = require database_path('migrations/2026_12_15_230000_create_access_engine_tables.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertSame($beforeMember, $member->fresh()->getAttributes());
+        $this->assertSame($beforeAccount, $account->fresh()->getAttributes());
+        $this->assertDatabaseCount('access_memberships', 0);
+        $this->assertTrue($member->fresh()->hasActiveAccess());
+    }
+
     public function test_cli_comparison_requires_explicit_import(): void
     {
         $member = User::factory()->create(['access_expires_at' => null]);
