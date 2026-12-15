@@ -116,4 +116,17 @@ class AccessManualRulesTest extends TestCase
             $this->assertTrue(true);
         }
     }
+
+    public function test_rollback_cannot_resurrect_a_cancelled_allow_exception(): void
+    {
+        [$admin, $member, $server] = $this->fixture();
+        app(LegacyAccessShadow::class)->import($member->id);
+        $rules = app(ManualAccessRules::class);
+        $id = $rules->exception($admin->id, $member->id, $server->id, 'music', 'allow', now()->getTimestamp(), null, 'Test', (string) Str::uuid());
+        $rules->cancel($admin->id, $member->id, 'exception_allow', $id, 'Withdraw', (string) Str::uuid());
+        $migration = require database_path('migrations/2026_12_15_230100_add_access_exception_revocation.php');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Rollback would reactivate revoked access exceptions.');
+        $migration->down();
+    }
 }

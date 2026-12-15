@@ -145,12 +145,43 @@ final class LegacyAccessShadow
         });
     }
 
+    /** Local revision evidence, not a remote verification or an execution lock. */
+    public function reviewRevision(User $member, array $assessment): string
+    {
+        $memberships = DB::table('access_memberships')->where('user_id', $member->id)->orderBy('id')->get([
+            'id', 'source_type', 'source_id', 'status', 'starts_at', 'ends_at', 'version', 'legacy_snapshot',
+        ])->all();
+        $grants = DB::table('access_grants as g')->join('access_memberships as m', 'g.access_membership_id', '=', 'm.id')
+            ->where('m.user_id', $member->id)->orderBy('g.id')->get([
+                'g.id', 'g.access_membership_id', 'g.media_server_id', 'g.library_id',
+            ])->all();
+        $exceptions = DB::table('access_exceptions')->where('user_id', $member->id)->orderBy('id')->get([
+            'id', 'media_server_id', 'library_id', 'effect', 'starts_at', 'ends_at', 'revoked_at', 'version',
+        ])->all();
+
+        return hash('sha256', json_encode([
+            'format' => 2,
+            'member' => $member->id,
+            'legacy' => $this->snapshot($member),
+            'memberships' => $memberships,
+            'grants' => $grants,
+            'exceptions' => $exceptions,
+            'assessment' => $assessment,
+        ], JSON_THROW_ON_ERROR));
+    }
+
     private function snapshot(User $member): array
     {
         $accounts = [];
         foreach ($member->serverAccounts()->with('mediaServer')->orderBy('media_server_id')->get() as $account) {
-            $libraries = $account->library_ids;
-            if ($libraries !== null) {
+            $raw = $account->getRawOriginal('library_ids');
+            $libraries = $raw === null ? null : json_decode((string) $raw);
+            // A null item would otherwise become an all-library grant on import.
+            $valid = $raw === null || (is_array($libraries)
+                && array_filter($libraries, static fn ($id) => ! is_string($id) || trim($id) === '') === []);
+            if (! $valid) {
+                $libraries = [];
+            } elseif ($libraries !== null) {
                 $libraries = array_values(array_unique($libraries));
                 sort($libraries, SORT_STRING);
             }
@@ -158,11 +189,14 @@ final class LegacyAccessShadow
                 'server_id' => $account->media_server_id,
                 'account_id' => $account->id,
                 'status' => $account->status->value,
-                'known' => $account->knowsLibraryAccess(),
+                'known' => $valid && $account->knowsLibraryAccess(),
                 'libraries' => $libraries,
                 'paused' => $account->inactive_paused_at !== null,
                 'identity_known' => filled($account->remote_id) || filled($account->remote_username),
-                'identity_hash' => hash('sha256', json_encode([$account->remote_id, $account->remote_username], JSON_THROW_ON_ERROR)),
+                'identity_hash' => hash('sha256', json_encode([
+                    $account->remote_id, $account->remote_username, $account->mediaServer->type->value,
+                    $account->mediaServer->url, $account->mediaServer->setting('machine_id'),
+                ], JSON_THROW_ON_ERROR)),
                 'server_enabled' => $account->mediaServer->is_enabled,
             ];
         }
