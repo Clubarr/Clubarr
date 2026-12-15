@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AccessShadowPreviewTest extends TestCase
@@ -72,4 +73,38 @@ class AccessShadowPreviewTest extends TestCase
         $this->post(route('filament.admin.studio.members.access-proposals.import', $staff))->assertForbidden();
         Http::assertNothingSent();
     }
+    public function test_admin_can_create_trial_and_control_free_renewal_in_shadow_mode(): void
+    {
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        Http::preventStrayRequests();
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        $member = User::factory()->create();
+        $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'https://jf.test', 'api_key' => 'secret']);
+        Library::create(['media_server_id' => $server->id, 'external_id' => 'films', 'name' => 'Films']);
+        $account = $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '42', 'status' => AccountStatus::Active, 'library_ids' => ['films']]);
+        app(LegacyAccessShadow::class)->import($member->id);
+        $url = route('filament.admin.studio.members.detail', $member);
+        $store = route('filament.admin.studio.members.access-proposals', $member);
+        $renew = route('filament.admin.studio.members.access-proposals.renewal', $member);
+        $start = now()->getTimestamp();
+        $payload = ['key' => (string) Str::uuid(), 'kind' => 'trial', 'server' => $server->id, 'scope' => 'library', 'library' => 'films', 'start' => $start, 'end' => $start + 3600, 'offer' => 'welcome', 'reason' => 'Test trial'];
+        $this->actingAs($admin)->post($store, $payload)->assertRedirect($url);
+        $trial = DB::table('access_memberships')->where('user_id', $member->id)->where('source_type', 'trial')->first();
+        $this->assertNotNull($trial);
+        $this->post($store, array_replace($payload, ['key' => (string) Str::uuid()]))->assertSessionHasErrors('access');
+        $this->post($store, array_replace($payload, ['key' => (string) Str::uuid(), 'offer' => 'second', 'end' => null]))->assertSessionHasErrors('end');
+        $this->post($store, array_replace($payload, ['key' => (string) Str::uuid(), 'kind' => 'free_grant', 'reason' => 'Free period']))->assertRedirect($url);
+        $free = DB::table('access_memberships')->where('user_id', $member->id)->where('source_type', 'manual')->first();
+        $this->assertNotNull($free);
+        $choice = ['membership' => $free->id, 'version' => $free->version, 'enabled' => true, 'reason' => 'Member agreed'];
+        $this->post($renew, array_replace($choice, ['membership' => $trial->id, 'version' => $trial->version]))->assertSessionHasErrors('access');
+        $this->post($renew, $choice)->assertRedirect($url);
+        $this->assertDatabaseHas('access_memberships', ['id' => $free->id, 'auto_renew' => true]);
+        $this->post($renew, array_replace($choice, ['enabled' => false]))->assertStatus(409);
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accessShadow.rules.0.autoRenew', true)
+            ->assertJsonPath('props.accessShadow.rules.1.isTrial', true);
+        $this->assertSame(['films'], $account->fresh()->library_ids);
+        Http::assertNothingSent();
+    }
+
 }
