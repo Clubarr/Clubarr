@@ -7,6 +7,7 @@ use App\Enums\ServerType;
 use App\Models\Library;
 use App\Models\MediaServer;
 use App\Models\User;
+use App\Services\Access\AccessReconciliationPreview;
 use App\Services\Access\LegacyAccessShadow;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,12 +41,24 @@ class AccessShadowPreviewTest extends TestCase
         $this->post($import)->assertRedirect($url);
         $this->assertDatabaseCount('access_memberships', 1);
         $this->studio($url, 'AdminMember')
+            ->assertJsonPath('props.accessShadow.canCheckpoint', true)
+            ->assertJsonPath('props.accessShadow.engineEnabled', false)
             ->assertJsonPath('props.accessShadow.imported', true)
             ->assertJsonPath('props.accessShadow.ready', true)
             ->assertJsonPath('props.accessShadow.accounts.0.name', 'Home')
             ->assertJsonPath('props.accessShadow.accounts.0.legacy.libraries.0', 'Films (films)')
             ->assertJsonPath('props.accessShadow.accounts.0.resolved.libraries.0', 'Films (films)')
             ->assertJsonPath('props.accessShadow.accounts.0.matches', true);
+
+        $review = app(AccessReconciliationPreview::class)->forMember($member->id);
+        $checkpoint = route('filament.admin.studio.members.access-proposals.checkpoint', $member);
+        $activate = route('filament.admin.studio.members.access-proposals.activate', $member);
+        $this->post($checkpoint, ['revision' => str_repeat('0', 64)])->assertSessionHasErrors('access');
+        $this->post($checkpoint, ['revision' => $review['revision']])->assertRedirect($url);
+        $this->studio($url, 'AdminMember')->assertJsonPath('props.accessShadow.checkpointReady', true)
+            ->assertJsonPath('props.accessShadow.canActivate', false);
+        $this->post($activate, ['revision' => $review['revision'], 'confirmed' => true, 'pins' => [$server->id => 'known-id']])->assertSessionHasErrors('access');
+        $this->assertDatabaseHas('access_member_states', ['user_id' => $member->id, 'authority' => 'legacy']);
 
         $account->update(['library_ids' => ['removed']]);
         $this->studio($url, 'AdminMember')
