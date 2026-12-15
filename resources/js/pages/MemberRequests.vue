@@ -216,10 +216,13 @@ function showSavedRequest(anchor) {
             <div class="mx-head-text">
                 <h1>{{ t('Discover') }}</h1>
                 <p>{{ t('Find a film or series and see where your requests stand.') }}</p>
+                <QuotaSummary v-if="catalogEnabled && canSubmit" class="discover-quota" :remaining="remaining" :limit="quotaLimit" />
+                <p v-else-if="catalogEnabled" class="mx-hint">{{ t('Activate media access to send requests.') }}</p>
             </div>
-            <div class="mx-head-actions"><a class="mx-btn" href="#history-heading">{{ t('My requests') }}</a><Link v-if="hasActiveAccess && urls.find && site?.portal?.library !== false" class="mx-btn" :href="urls.find">{{ t('Library') }}</Link></div>
-            <QuotaSummary v-if="catalogEnabled && canSubmit" :remaining="remaining" :limit="quotaLimit" />
-            <p v-else-if="catalogEnabled" class="mx-hint">{{ t('Activate media access to send requests.') }}</p>
+            <div class="mx-head-actions">
+                <a class="mx-btn" href="#history-heading">{{ t('My requests') }}</a>
+                <Link v-if="hasActiveAccess && urls.find && site?.portal?.library !== false" class="mx-btn" :href="urls.find">{{ t('Library') }}</Link>
+            </div>
         </header>
         <MxNotice v-if="requestAccess" class="discover-access-notice" tone="info" :title="t('Request access')">
             <p>{{ accessMessage }}</p>

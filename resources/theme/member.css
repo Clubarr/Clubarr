@@ -355,6 +355,7 @@ button.mx-title-card { width: 100%; padding: 0; border: 0; background: none; fon
     .mx-head-actions { gap: .5rem; }
     .mx-section-head { gap: .5rem; }
 }
+.discover-quota { width: min(100%, 18rem); color: var(--mx-muted); }
 .discover-access-notice { margin: 0; }
 .discover-admin { display: grid; min-width: 0; }
 .discover-admin > summary { cursor: pointer; min-height: max(2.75rem, var(--mx-button-height)); align-content: center; color: var(--mx-text); font-weight: 600; }

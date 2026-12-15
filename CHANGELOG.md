@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Align Discover page actions with the shared member header and keep request quota with the page description.
+
 - Seasons 1.1.0 adds optional seasonal/theme/custom effect colors, validates the data-only palette, and refreshes saved effects when a browser restores a cached page or receives a new settings revision. Existing presets and personal opt-out are preserved (#359, #363). Existing Seasons installations can update through the official plugin manager.
 
 - Keep connection test feedback inside the editor, clear stale results when inputs change, and prefer an existing Arr integration when creating new request routing without changing legacy connections (#355, #356).
