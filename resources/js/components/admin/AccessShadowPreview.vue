@@ -51,3 +51,5 @@ function nextBoundary(seconds) {
         </div>
     </details>
 </template>
+
+<style scoped src="../../../theme/pages/AdminMember.css"></style>
