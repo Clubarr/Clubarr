@@ -52,4 +52,4 @@ function nextBoundary(seconds) {
     </details>
 </template>
 
-<style scoped src="../../../theme/pages/AdminMember.css"></style>
+<style scoped src="../../../theme/components/admin/AccessShadowPreview.css"></style>
