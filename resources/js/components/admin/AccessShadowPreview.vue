@@ -1,8 +1,13 @@
 <script setup>
+import { useForm } from '@inertiajs/vue3';
 import { t } from '../../support/i18n.js';
 import AccessProposalForm from './AccessProposalForm.vue';
 
-defineProps({ preview: { type: Object, required: true } });
+const props = defineProps({ preview: { type: Object, required: true } });
+const importForm = useForm({});
+function importMember() {
+    importForm.post(props.preview.importUrl, { preserveScroll: true });
+}
 
 function blockerLabel(code) {
     switch (code) {
@@ -35,8 +40,14 @@ function nextBoundary(seconds) {
 </script>
 
 <template>
-    <details class="server-observation">
-        <summary>{{ t('Access Engine preview') }} · {{ preview.ready ? t('Scopes match') : t('Review required') }}</summary>
+    <details class="server-observation" open>
+        <summary>{{ t('Access Engine preview') }} · {{ !preview.imported ? t('Not imported') : (preview.ready ? t('Scopes match') : t('Review required')) }}</summary>
+        <form v-if="!preview.imported" class="settings-form" @submit.prevent="importMember">
+            <p>{{ t('Import the current access as a review snapshot. This does not change server access.') }}</p>
+            <ul v-if="importForm.hasErrors" class="errors" role="alert"><li v-for="(error, field) in importForm.errors" :key="field">{{ error }}</li></ul>
+            <button type="submit" class="button secondary" :disabled="importForm.processing">{{ t('Import current access') }}</button>
+        </form>
+        <template v-else>
         <p v-if="preview.liveVersion">{{ t('Access Engine is authoritative. The comparison below uses the original import.') }}</p>
         <p v-else class="muted">{{ t('Read-only comparison of saved rights. Existing access management remains active. Matching scopes do not authorize a transition or confirm remote access.') }}</p>
         <ul v-if="preview.blockers.length" class="difference">
@@ -52,6 +63,7 @@ function nextBoundary(seconds) {
             </dl>
         </div>
         <AccessProposalForm v-if="preview.createUrl" :preview="preview" />
+        </template>
     </details>
 </template>
 
