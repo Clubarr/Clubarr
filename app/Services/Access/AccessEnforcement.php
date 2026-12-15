@@ -47,6 +47,28 @@ final class AccessEnforcement
         return $confirmed ? [] : ['Access hold recorded. Remote confirmation outstanding.'];
     }
 
+    /** Quiesce the old worker before explicitly fencing an interrupted version. */
+    public function retry(int $id, ?int $interrupted): int
+    {
+        return DB::transaction(function () use ($id, $interrupted): int {
+            $member = $this->coordinator->requireMember($id);
+            $query = DB::table('access_member_states')->where('user_id', $id)->where('authority', 'engine');
+            $state = (clone $query)->lockForUpdate()->firstOrFail();
+            if ($interrupted !== null ? ($state->claimed_at === null || (int) $state->version !== $interrupted
+                || (int) $state->claimed_at > now()->getTimestamp() - 1800) : $state->claimed_at !== null) {
+                throw new RuntimeException('An active or mismatched claim cannot be retried.');
+            }
+
+            $next = (int) $state->version + 1;
+            $query->update(['version' => $next, 'claimed_at' => null, 'failures' => 0, 'due_at' => now()->getTimestamp()]);
+            DB::table('access_account_states')->whereIn('server_account_id', $member->serverAccounts()->select('id'))
+                ->update(['attempts' => 0, 'retry_at' => null]);
+            Audit::log('member.access_retry', $member, ['version' => $next, 'interrupted' => $interrupted]);
+
+            return $next;
+        });
+    }
+
     /** Duplicate, late and overlapping deliveries cannot own the same version. */
     public function run(int $id, int $version): bool
     {
@@ -74,7 +96,7 @@ final class AccessEnforcement
                 } while (count($due) === 100);
             }
 
-            return $claim->update(['claimed_at' => now()->getTimestamp()]) === 1;
+            return $claim->update(['claimed_at' => now()->getTimestamp(), 'due_at' => null]) === 1;
         });
         if (! $claimed) {
             return false;
@@ -111,11 +133,15 @@ final class AccessEnforcement
             report($error);
         }
 
-        DB::transaction(function () use ($id, $version, $mappingFailure): void {
+        DB::transaction(function () use ($id, $version, $mappingFailure, $failed): void {
             $member = $this->coordinator->requireMember($id);
             $state = $this->state($id, $version)->lockForUpdate()->firstOrFail();
             $attempt = $mappingFailure ? (int) $state->failures + 1 : 0;
             $due = now()->getTimestamp() + 60 * (1 << min($attempt, 5));
+            if (! $mappingFailure && ! $failed) {
+                // A manual stop arriving during dispatch must wake the worker immediately.
+                $due = $state->due_at !== null ? now()->getTimestamp() : $this->nextDue($member, (int) $state->claimed_at);
+            }
             if ($attempt >= 5) {
                 Audit::log('member.access_review_required', $member, ['version' => $version]);
                 $due = null;
@@ -125,6 +151,25 @@ final class AccessEnforcement
         });
 
         return ! $failed && ! $mappingFailure;
+    }
+
+    private function nextDue(User $member, int $started): int
+    {
+        $due = $started + 900;
+        $retry = DB::table('access_account_states')->whereIn('server_account_id', $member->serverAccounts()->select('id'))
+            ->where('attempts', '<', 5)->min('retry_at');
+        if ($retry !== null) {
+            $due = min($due, (int) $retry);
+        }
+        foreach ($this->shadow->windows($member->id) as $window) {
+            foreach ([$window->startsAt, $window->endsAt] as $at) {
+                if ($at !== null && $at > $started) {
+                    $due = min($due, $at);
+                }
+            }
+        }
+
+        return $due;
     }
 
     private function state(int $id, int $version): Builder

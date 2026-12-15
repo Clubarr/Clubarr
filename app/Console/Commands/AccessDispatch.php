@@ -13,6 +13,7 @@ class AccessDispatch extends Command
 {
     protected $signature = 'clubarr:access-dispatch {operation=run : run, activate, rollback, retry, opt-in or opt-out}
         {member?} {--revision=} {--server=* : Local ID=verified system ID}
+        {--recover= : Interrupted version after stopping and checking the old worker}
         {--membership=} {--actor=} {--reason=}';
 
     protected $description = 'Run due access versions or explicitly administer a reviewed member';
@@ -66,14 +67,9 @@ class AccessDispatch extends Command
             return self::SUCCESS;
         }
         if ($op === 'retry') {
-            $state = DB::table('access_member_states')->where('authority', 'engine')->where('user_id', $id)->whereNull('claimed_at');
-            $version = (clone $state)->value('version');
-            if ($version !== null && $state->where('version', $version)->update(['failures' => 0, 'due_at' => now()->getTimestamp()])) {
-                DB::table('access_account_states')->whereIn('server_account_id', DB::table('server_accounts')->select('id')->where('user_id', $id))
-                    ->update(['attempts' => 0, 'retry_at' => null]);
+            $version = $engine->retry($id, $this->option('recover') === null ? null : (int) $this->option('recover'));
 
-                return $engine->run($id, (int) $version) ? self::SUCCESS : self::FAILURE;
-            }
+            return $engine->run($id, $version) ? self::SUCCESS : self::FAILURE;
         }
 
         return self::INVALID;

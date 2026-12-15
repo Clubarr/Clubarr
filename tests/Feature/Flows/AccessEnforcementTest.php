@@ -14,6 +14,7 @@ use App\Services\Access\AccessTransitionState;
 use App\Services\Access\LegacyAccessShadow;
 use App\Services\Access\ManualAccessRules;
 use App\Services\AccessManager;
+use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -228,6 +229,38 @@ class AccessEnforcementTest extends TestCase
         $this->assertSame(['a'], $this->policy['EnabledFolders']);
         $this->assertFalse($this->policy['IsDisabled']);
         $this->assertDatabaseCount('member_notices', 1);
+    }
+
+    public function test_stale_recovery_fences_the_abandoned_version_and_schedules_the_next_boundary(): void
+    {
+        [$member, , $revision, $pins] = $this->fixture(true);
+        config(['clubarr.access_engine' => true]);
+        app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+        DB::table('access_member_states')->where('user_id', $member->id)->update(['claimed_at' => now()->subHour()->timestamp]);
+        $this->assertFalse($this->runVersion($member->id, 2));
+        $this->artisan('clubarr:access-dispatch', ['operation' => 'retry', 'member' => $member->id, '--recover' => 2])->assertSuccessful();
+        $this->assertDatabaseHas('access_member_states', ['version' => 4, 'claimed_at' => null, 'due_at' => now()->addMinute()->timestamp]);
+        $this->assertFalse($this->runVersion($member->id, 2));
+        $this->assertSame(0, $this->writes);
+    }
+
+    public function test_shadow_forms_and_old_live_versions_cannot_write_after_activation(): void
+    {
+        [$member, $account, $revision, $pins] = $this->fixture();
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
+        config(['clubarr.access_engine' => true]);
+        app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        $url = '/admin/users/'.$member->id.'/account/access-proposals';
+        $data = ['key' => (string) Str::uuid(), 'kind' => 'free_grant', 'server' => $account->media_server_id,
+            'scope' => 'library', 'library' => 'b', 'start' => now()->timestamp, 'reason' => 'Add b'];
+        $this->actingAs($admin)->post($url, $data)->assertStatus(409);
+        $this->post($url, $data + ['liveVersion' => 1])->assertStatus(409);
+        $this->assertDatabaseCount('access_grants', 1);
+        $this->post($url, $data + ['liveVersion' => 2])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseCount('access_grants', 2);
+        $this->assertFalse($this->runVersion($member->id, 2));
+        $this->assertSame(0, $this->writes);
     }
 
     public function test_server_failure_retries_only_the_unconfirmed_change(): void
