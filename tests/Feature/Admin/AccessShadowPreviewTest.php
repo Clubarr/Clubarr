@@ -86,6 +86,7 @@ class AccessShadowPreviewTest extends TestCase
         $this->post(route('filament.admin.studio.members.access-proposals.import', $staff))->assertForbidden();
         Http::assertNothingSent();
     }
+
     public function test_admin_can_create_trial_and_control_free_renewal_in_shadow_mode(): void
     {
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
@@ -119,5 +120,4 @@ class AccessShadowPreviewTest extends TestCase
         $this->assertSame(['films'], $account->fresh()->library_ids);
         Http::assertNothingSent();
     }
-
 }
