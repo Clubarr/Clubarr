@@ -25,7 +25,7 @@ class AccessShadow extends Command
         }
         $revision = $this->option('checkpoint');
         if ($revision !== null) {
-            if ($this->option('plan') || $this->option('import') || ! is_string($revision)) {
+            if ($this->option('plan') || $this->option('import')) {
                 $this->error('Checkpoint, import and plan must be separate operations.');
 
                 return self::FAILURE;
