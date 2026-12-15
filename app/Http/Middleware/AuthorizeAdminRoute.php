@@ -49,6 +49,8 @@ final class AuthorizeAdminRoute
         'members.new.remote-users' => Permission::MEMBERS_CREATE,
         'members.store' => Permission::MEMBERS_CREATE,
         'members.legacy-create' => Permission::MEMBERS_CREATE,
+        'members.access-proposals' => self::FULL,
+        'members.access-proposals.cancel' => self::FULL,
         'members.*' => Permission::MEMBERS_MANAGE,
         'groups.*' => Permission::MEMBERS_GROUPS,
         'roles' => Permission::ADMINS,
