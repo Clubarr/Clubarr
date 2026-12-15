@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminAccessAutomationController;
+use App\Http\Controllers\AdminAccessProposalController;
 use App\Http\Controllers\AdminAdmissionsController;
 use App\Http\Controllers\AdminAlertCenterController;
 use App\Http\Controllers\AdminAnalyticsController;
@@ -245,6 +246,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/users/{member}/account', [AdminMemberController::class, 'show'])->name('studio.members.detail');
             Route::post('/users/{member}/account', [AdminMemberController::class, 'save'])->name('studio.members.update');
             Route::post('/users/{member}/account/requests', [AdminMemberController::class, 'requests'])->middleware('throttle:10,1,admin-member-requests')->name('studio.members.requests');
+            Route::post('/users/{member}/account/access-proposals', [AdminAccessProposalController::class, 'store'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals');
+            Route::post('/users/{member}/account/access-proposals/cancel', [AdminAccessProposalController::class, 'cancel'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.cancel');
             Route::post('/users/{member}/account/access', [AdminMemberController::class, 'access'])->middleware('throttle:10,1,admin-member-access')->name('studio.members.access');
             Route::post('/users/{member}/account/libraries/{account}', [AdminMemberController::class, 'libraries'])->middleware('throttle:10,1,admin-member-libraries')->name('studio.members.libraries');
             Route::post('/users/{member}/account/password', [AdminMemberController::class, 'password'])->middleware('throttle:5,1,admin-member-password')->name('studio.members.password');

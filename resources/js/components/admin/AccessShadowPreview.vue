@@ -1,5 +1,6 @@
 <script setup>
 import { t } from '../../support/i18n.js';
+import AccessProposalForm from './AccessProposalForm.vue';
 
 defineProps({ preview: { type: Object, required: true } });
 
@@ -49,6 +50,7 @@ function nextBoundary(seconds) {
                 <div><dt>{{ t('Next possible change (UTC)') }}</dt><dd>{{ nextBoundary(account.resolved.next_at) }}</dd></div>
             </dl>
         </div>
+        <AccessProposalForm v-if="preview.createUrl" :preview="preview" />
     </details>
 </template>
 
