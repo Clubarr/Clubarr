@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Access\AccessCoordinator;
+use App\Services\Access\AccessRenewalRules;
 use App\Services\Access\LegacyAccessShadow;
 use App\Services\Access\ManualAccessRules;
 use App\Support\AdminRole;
@@ -34,24 +35,45 @@ final class AdminAccessProposalController
         $actor = $this->authorize($request, $member);
         $data = $request->validate([
             'key' => ['required', 'uuid'],
-            'kind' => ['required', Rule::in(['free_grant', 'exception_allow', 'exception_deny'])],
+            'kind' => ['required', Rule::in(['free_grant', 'trial', 'exception_allow', 'exception_deny'])],
             'server' => ['required', 'integer', 'min:1'],
             'scope' => ['required', Rule::in(['all', 'library'])],
             'library' => ['exclude_unless:scope,library', 'required', 'string', 'max:255'],
             'start' => ['required', 'integer', 'between:1,253402300799'],
-            'end' => ['nullable', 'integer', 'between:1,253402300799', 'gt:start'],
+            'offer' => ['exclude_unless:kind,trial', 'required', 'string', 'max:80', 'regex:/\A[a-z0-9][a-z0-9._-]{0,79}\z/'],
+            'end' => ['required_if:kind,trial', 'nullable', 'integer', 'between:1,253402300799', 'gt:start'],
             'reason' => ['required', 'string', 'max:1000'],
         ]);
         $library = $data['scope'] === 'all' ? null : $data['library'];
         $start = (int) $data['start'];
         $end = isset($data['end']) ? (int) $data['end'] : null;
-        if ($data['kind'] === 'free_grant') {
+        if ($data['kind'] === 'trial') {
+            $rules->grantTrial($actor->id, $member->id, (int) $data['server'], $library === null ? null : [$library], $start, (int) $end, $data['offer'], $data['reason'], $data['key']);
+        } elseif ($data['kind'] === 'free_grant') {
             $rules->grantFree($actor->id, $member->id, (int) $data['server'], $library === null ? null : [$library], $start, $end, $data['reason'], $data['key']);
         } else {
             $rules->exception($actor->id, $member->id, (int) $data['server'], $library, substr($data['kind'], 10), $start, $end, $data['reason'], $data['key']);
         }
 
         return redirect()->route('filament.admin.studio.members.detail', $member);
+    }
+
+    public function renewal(Request $request, User $member, AccessRenewalRules $renewals): RedirectResponse
+    {
+        return $this->reviewed($request, $member, function (User $locked) use ($request, $renewals): RedirectResponse {
+            $actor = $this->authorize($request, $locked);
+            $data = $request->validate([
+                'membership' => ['required', 'integer', 'min:1'],
+                'version' => ['required', 'integer', 'min:1'],
+                'enabled' => ['required', 'boolean'],
+                'reason' => ['required', 'string', 'max:1000'],
+            ]);
+            $version = DB::table('access_memberships')->where('user_id', $locked->id)->where('id', $data['membership'])->value('version');
+            abort_unless($version !== null && (int) $version === (int) $data['version'], 409);
+            $renewals->setOptIn($actor->id, $locked->id, (int) $data['membership'], (bool) $data['enabled'], $data['reason']);
+
+            return redirect()->route('filament.admin.studio.members.detail', $locked);
+        });
     }
 
     public function cancel(Request $request, User $member, ManualAccessRules $rules): RedirectResponse
