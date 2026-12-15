@@ -37,8 +37,8 @@ class AccessShadowPreviewTest extends TestCase
         $this->studio($url, 'AdminMember')
             ->assertJsonPath('props.accessShadow.ready', true)
             ->assertJsonPath('props.accessShadow.accounts.0.name', 'Home')
-            ->assertJsonPath('props.accessShadow.accounts.0.legacy.libraries.0', 'Films')
-            ->assertJsonPath('props.accessShadow.accounts.0.resolved.libraries.0', 'Films')
+            ->assertJsonPath('props.accessShadow.accounts.0.legacy.libraries.0', 'Films (films)')
+            ->assertJsonPath('props.accessShadow.accounts.0.resolved.libraries.0', 'Films (films)')
             ->assertJsonPath('props.accessShadow.accounts.0.matches', true);
 
         $account->update(['library_ids' => ['removed']]);
