@@ -106,8 +106,11 @@ class AccessShadowTest extends TestCase
         $beforeAccount = $account->fresh()->getAttributes();
 
         $migration = require database_path('migrations/2026_12_15_230000_create_access_engine_tables.php');
+        $revocation = require database_path('migrations/2026_12_15_230100_add_access_exception_revocation.php');
+        $revocation->down();
         $migration->down();
         $migration->up();
+        $revocation->up();
 
         $this->assertSame($beforeMember, $member->fresh()->getAttributes());
         $this->assertSame($beforeAccount, $account->fresh()->getAttributes());
