@@ -1,6 +1,6 @@
 # Access Engine phase 3B: manual rule foundation
 
-This is a shadow-only application service; it is not an administrator UI, payment API, or activation mechanism. The existing member administration remains the only live access writer. The read-only member preview from phase 3A is the intended future home for rule administration.
+This is a shadow-only application service and admin form within the existing member Access Manager. It is not a payment API or activation mechanism. Existing member administration remains the only live access writer.
 
 ## Manual proposals
 
@@ -9,7 +9,8 @@ This is a shadow-only application service; it is not an administrator UI, paymen
 - Personal allow/deny exceptions use the same validated server/library scope. Deny precedence and half-open UTC validity remain the responsibility of AccessResolver.
 - Every request requires a UUID, reason and valid interval; a repeated identical request returns the original record. Reusing the key with a different payload is rejected. Membership/exception and event are committed together.
 - Stored catalogue validation is not live provider verification. No wallet, billing state, payment claims, external calls, notifications or legacy writes are introduced.
-- Service methods are not exposed as web routes yet. Rule listing, edit/revoke workflow, input validation at the HTTP boundary, authorization tests and accessible UI remain next slices of phase 3B.
+- Full administrators can create and cancel proposals in the imported member's existing preview. The form requires an explicit server, scope, validity and reason. Cancellation preserves the record and audit events; edit is intentionally cancel and replace. The UI offers one server and one library or all libraries per proposal. All dates in the form are UTC.
+- Creation and cancellation use the normal admin middleware, throttle, CSRF, permission mapping and request validation. There is no separate menu or payment UI. The legacy import is still an explicit operator CLI action.
 
 ## Phase 3C activation gate (not implemented)
 
@@ -24,4 +25,4 @@ Before any enforcement switch is exposed:
 
 ## Verification
 
-Run the focused AccessManualRulesTest and the full repository CI matrix. Tests and source changes are separate commits. CI and integration review are required before merging the rule foundation. Do not treat this proposal service as a complete phase 3B or activation-ready implementation.
+Run the focused AccessManualRulesTest and AccessManualAdministrationTest, the JS access-proposals test and the full repository CI matrix. Tests and source changes are separate commits. CI and integration review are required before merging the rule foundation. Mobile/desktop visual verification, historical data handling and the full activation gate remain outstanding. Do not treat this as activation-ready.
