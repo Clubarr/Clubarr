@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Services\Access;
+
+use App\Enums\AccountStatus;
+use App\Models\ServerAccount;
+use App\Models\User;
+use App\Services\AccessManager;
+use App\Services\Audit;
+use App\Services\MemberAccountProtection;
+use App\Services\MemberRequests;
+use App\Support\MemberNotifications;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+use Throwable;
+
+/** The member state is the durable work item. No network I/O under database locks. */
+final class AccessEnforcement
+{
+    public function __construct(
+        private AccessCoordinator $coordinator,
+        private AccessManager $access,
+        private AccessRenewalRules $renewals,
+        private LegacyAccessShadow $shadow,
+        private AccessResolver $resolver,
+        private AccessReconciliationPlan $planner,
+        private MemberAccountProtection $protection,
+    ) {}
+
+    /** A legacy stop remains a stop even when a grant is renewed later. */
+    public function hold(int $id, ?int $accountId, string $reason): array
+    {
+        $version = DB::transaction(function () use ($id, $accountId, $reason): int {
+            $member = $this->coordinator->requireMember($id);
+            $state = DB::table('access_member_states')->where('user_id', $id)->where('authority', 'engine')->lockForUpdate()->firstOrFail();
+            $ids = $member->serverAccounts()->when($accountId !== null, fn ($q) => $q->whereKey($accountId))->pluck('id');
+            DB::table('access_account_states')->whereIn('server_account_id', $ids)->update(['manual_hold' => true]);
+            Audit::log('member.access_hold', $member, ['reason' => $reason, 'account' => $accountId]);
+            DB::table('access_member_states')->where('user_id', $id)->update(['due_at' => now()->getTimestamp(), 'failures' => 0]);
+
+            return (int) $state->version;
+        });
+
+        return $this->run($id, $version) ? [] : ['Access hold recorded. Remote confirmation outstanding.'];
+    }
+
+    /** Duplicate, late and overlapping deliveries cannot own the same version. */
+    public function run(int $id, int $version): bool
+    {
+        if (config('clubarr.access_engine') !== true) {
+            return false;
+        }
+        $claimed = DB::transaction(function () use ($id, $version): bool {
+            $member = $this->coordinator->findMember($id);
+            if ($member === null) {
+                return false;
+            }
+            $claim = $this->state($id, $version)->whereNull('claimed_at')->where('due_at', '<=', now()->getTimestamp());
+            if (! (clone $claim)->lockForUpdate()->exists()) {
+                return false;
+            }
+            if (! $this->blocked($member)) {
+                $due = DB::table('access_memberships')->where('user_id', $id)->where('status', 'active')
+                    ->where('source_type', 'manual')->where('price_kind', 'free')->where('is_trial', false)
+                    ->where('auto_renew', true)->where('ends_at', '<=', now()->getTimestamp())->get();
+                foreach ($due as $row) {
+                    $this->renewals->renewDue($id, (int) $row->id, (int) $row->version);
+                }
+            }
+
+            return $claim->update(['claimed_at' => now()->getTimestamp()]) === 1;
+        });
+        if (! $claimed) {
+            return false;
+        }
+
+        $failed = false;
+        try {
+            $member = User::findOrFail($id);
+            $accounts = $member->serverAccounts()->with('mediaServer')->get();
+            if ($accounts->isEmpty() || $member->extraUsers()->exists()) {
+                throw new RuntimeException('Managed account mapping changed.');
+            }
+            foreach ($accounts as $account) {
+                try {
+                    $this->reconcile($member, $account, $version);
+                } catch (Throwable $error) {
+                    $failed = true;
+                    report($error);
+                }
+            }
+        } catch (Throwable $error) {
+            $failed = true;
+            report($error);
+        }
+
+        DB::transaction(function () use ($id, $version, $failed): void {
+            $member = $this->coordinator->requireMember($id);
+            $state = $this->state($id, $version)->lockForUpdate()->firstOrFail();
+            $attempt = $failed ? (int) $state->failures + 1 : 0;
+            $due = now()->getTimestamp() + 60 * (1 << min($attempt, 5));
+            if ($attempt >= 5) {
+                Audit::log('member.access_review_required', $member, ['version' => $version]);
+                $due = null;
+            }
+            $this->state($id, $version)->update(['version' => $version + 1, 'claimed_at' => null,
+                'due_at' => $due, 'failures' => $attempt, 'updated_at' => now()]);
+        });
+
+        return ! $failed;
+    }
+
+    private function state(int $id, int $version): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('access_member_states')->where('user_id', $id)->where('authority', 'engine')->where('version', $version);
+    }
+
+    private function blocked(User $member): bool
+    {
+        return $member->disabled_at !== null || $member->inactive_paused_at !== null
+            || $member->self_paused_at !== null || $this->protection->pending($member);
+    }
+
+    private function desired(User $member, ServerAccount $account, bool $hold): array
+    {
+        $windows = $this->shadow->windows($member->id);
+        $blocked = $hold || $this->blocked($member) || $account->inactive_paused_at !== null;
+
+        return $this->resolver->resolve($account->media_server_id, $windows, now()->getTimestamp(), $blocked ? 'denied' : null);
+    }
+
+    private function reconcile(User $member, ServerAccount $account, int $version): void
+    {
+        $row = DB::table('access_account_states')->where('server_account_id', $account->id);
+        $saved = (clone $row)->firstOrFail();
+        $proof = json_decode($saved->verified, true, flags: JSON_THROW_ON_ERROR);
+        $before = $this->access->verifiedAccess($account, $proof['system']);
+        $local = $account->library_ids;
+        if ($local !== null) {
+            sort($local, SORT_STRING);
+        }
+        if ($account->status === AccountStatus::Pending || ! $account->knowsLibraryAccess()
+            || ($account->status === AccountStatus::Active) !== $before['enabled'] || $local !== $before['libraries']
+            || array_replace($before, $proof) !== $before || count($proof) !== count($before)) {
+            throw new RuntimeException('Observed policy or identity drift. Manual review required.');
+        }
+
+        $desired = $this->desired($member, $account, (bool) $saved->manual_hold);
+        $plan = $this->planner->forAccount($account->status, true, $local, $desired, true, $before['catalogue'],
+            engineClosed: ! $before['enabled'] && ! $saved->manual_hold && $saved->applied_version !== null);
+        if ($plan['action'] === 'manual_review') {
+            throw new RuntimeException('Access plan blocked by '.$plan['reason']);
+        }
+        $after = $before;
+        if ($plan['action'] !== 'none') {
+            $after['enabled'] = $plan['action'] !== 'disable';
+            if ($after['enabled']) {
+                $after['libraries'] = $plan['libraries'];
+            }
+        }
+        $authorize = function () use ($member, $account, $version, $row, $desired): void {
+            DB::transaction(function () use ($member, $account, $version, $row, $desired): void {
+                $fresh = $this->coordinator->requireMember($member->id);
+                $hold = (bool) (clone $row)->value('manual_hold');
+                if (! $this->state($member->id, $version)->whereNotNull('claimed_at')->exists()
+                    || $fresh->extraUsers()->exists() || $this->desired($fresh, $account->fresh(), $hold) !== $desired) {
+                    throw new RuntimeException('Stale access dispatch.');
+                }
+                (clone $row)->update(['desired_version' => $version, 'desired_scope' => json_encode($desired, JSON_THROW_ON_ERROR)]);
+            });
+        };
+        if ($before !== $after) {
+            $this->access->applyVerifiedAccess($account, $before, $after, $authorize);
+        } else {
+            $authorize();
+        }
+
+        $lost = DB::transaction(function () use ($member, $account, $version, $before, $after, $row): array {
+            $this->coordinator->requireMember($member->id);
+            if (! $this->state($member->id, $version)->whereNotNull('claimed_at')->exists()) {
+                throw new RuntimeException('Access version changed.');
+            }
+            (clone $row)->update(['verified' => json_encode($after, JSON_THROW_ON_ERROR), 'applied_version' => $version, 'updated_at' => now()]);
+            if ($before === $after) {
+                return [];
+            }
+            $account->forceFill(['status' => $after['enabled'] ? AccountStatus::Active : AccountStatus::Disabled,
+                'library_ids' => $after['libraries'], 'library_access_known' => true])->saveQuietly();
+            $lost = array_values(array_diff($before['enabled'] ? ($before['libraries'] ?? $before['catalogue']) : [],
+                $after['enabled'] ? ($after['libraries'] ?? $after['catalogue']) : []));
+            DB::table('access_events')->insert(['user_id' => $member->id, 'source_type' => 'enforcement',
+                'source_id' => $account->id.':'.$version, 'kind' => 'access_verified',
+                'details' => json_encode(['lost' => $lost, 'enabled' => $after['enabled']], JSON_THROW_ON_ERROR),
+                'created_at' => now(), 'updated_at' => now()]);
+
+            return $lost;
+        });
+        if ($lost !== []) {
+            MemberRequests::tell($member, __('Library access changed'),
+                __('Access ended on :server for library IDs :ids.', ['server' => $account->mediaServer->name, 'ids' => implode(', ', $lost)]),
+                MemberNotifications::MEMBERSHIP);
+        }
+    }
+}

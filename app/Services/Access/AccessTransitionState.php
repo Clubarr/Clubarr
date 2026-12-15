@@ -2,10 +2,14 @@
 
 namespace App\Services\Access;
 
+use App\Enums\AccountStatus;
+use App\Models\User;
+use App\Services\AccessManager;
+use App\Services\MemberAccountProtection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Versioned local review evidence only. Never dispatches or authorizes server changes. */
+/** Checkpoint locally first. Authority changes require independent live evidence. */
 final class AccessTransitionState
 {
     public function __construct(private AccessCoordinator $coordinator, private AccessReconciliationPreview $preview) {}
@@ -70,6 +74,64 @@ final class AccessTransitionState
             }
 
             return ['authority' => 'legacy', 'version' => $version, 'revision' => $expectedRevision, 'activation_allowed' => false];
+        });
+    }
+
+    /** Operator supplies independently obtained server IDs keyed by local server ID. */
+    public function activate(int $memberId, string $revision, array $pins, bool $rollback = false): void
+    {
+        if (! $rollback && config('clubarr.access_engine') !== true) {
+            $this->reject('Access Engine is off.');
+        }
+        $member = User::members()->findOrFail($memberId);
+        $accounts = $member->serverAccounts()->with('mediaServer')->get();
+        if ($accounts->isEmpty() || count($pins) !== $accounts->count()) {
+            $this->reject('Pin every linked server.');
+        }
+        $evidence = [];
+        foreach ($accounts as $account) {
+            $pin = $pins[$account->media_server_id] ?? '';
+            if (! is_string($pin) || blank($pin)) {
+                $this->reject('Missing server ID.');
+            }
+            $evidence[$account->id] = app(AccessManager::class)->verifiedAccess($account, $pin);
+        }
+
+        DB::transaction(function () use ($memberId, $revision, $evidence, $rollback): void {
+            $member = $this->coordinator->requireMember($memberId);
+            $state = DB::table('access_member_states')->where('user_id', $memberId)->lockForUpdate()->first();
+            $review = $this->preview->forMember($memberId);
+            if ($state === null || $state->authority !== ($rollback ? 'engine' : 'legacy') || $state->claimed_at !== null
+                || ! hash_equals($review['revision'], $revision) || (! $rollback && ! hash_equals($state->revision, $revision))
+                || $review['blockers'] !== [] || $member->extraUsers()->exists() || app(MemberAccountProtection::class)->pending($member)
+                || count($review['accounts']) !== count($evidence)) {
+                $this->reject('Review, protection or authority changed.');
+            }
+            $version = (int) $state->version + 1;
+            foreach ($member->serverAccounts()->lockForUpdate()->get() as $account) {
+                $live = $evidence[$account->id] ?? null;
+                $row = DB::table('access_account_states')->where('server_account_id', $account->id);
+                $saved = $row->first();
+                $ids = $account->library_ids;
+                if ($ids !== null) {
+                    sort($ids, SORT_STRING);
+                }
+                if ($saved === null || $saved->manual_hold || $live === null || ! $live['enabled']
+                    || $account->status !== AccountStatus::Active || $account->inactive_paused_at !== null
+                    || ! $account->knowsLibraryAccess() || $ids !== $live['libraries']
+                    || ($rollback && json_decode($saved->verified, true, flags: JSON_THROW_ON_ERROR)['system'] !== $live['system'])) {
+                    $this->reject('A remote policy differs from the reviewed account.');
+                }
+                $row->update(['verified' => $rollback ? null : json_encode($live, JSON_THROW_ON_ERROR),
+                    'desired_version' => $version, 'applied_version' => $rollback ? null : $version, 'updated_at' => now()]);
+            }
+            DB::table('access_member_states')->where('user_id', $memberId)->update([
+                'authority' => $rollback ? 'legacy' : 'engine', 'version' => $version, 'revision' => $revision,
+                'due_at' => $rollback ? null : now()->getTimestamp(), 'failures' => 0, 'updated_at' => now(),
+            ]);
+            DB::table('access_events')->insert(['user_id' => $memberId, 'source_type' => 'authority',
+                'source_id' => $memberId.':'.$version, 'kind' => $rollback ? 'returned_to_legacy' : 'activated',
+                'details' => json_encode(['revision' => $revision], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
         });
     }
 

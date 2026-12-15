@@ -32,7 +32,8 @@ final class EndAccess extends OnMember
     public function run(RunContext $context, array $config): array
     {
         $member = $context->memberOrFail();
-        if ($member->access_expires_at === null || $member->access_expires_at->isFuture()) {
+        if (! \App\Services\Access\AccessCoordinator::managed($member->id)
+            && ($member->access_expires_at === null || $member->access_expires_at->isFuture())) {
             $member->forceFill(['access_expires_at' => now()])->save();
         }
         $this->failures(app(AccessManager::class)->disableAll($member, 'access ended'));

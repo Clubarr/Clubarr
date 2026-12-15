@@ -28,6 +28,7 @@ final class AccessRenewalRules
                 $this->reject('Full administrator required.');
             }
             $member = $this->coordinator->requireMember($memberId);
+            $this->coordinator->invalidate($memberId);
             $row = $this->membership($member, $membershipId);
             $this->requireRenewable($row);
             if ($enabled && ($member->disabled_at !== null || $member->self_paused_at !== null || $member->inactive_paused_at !== null)) {

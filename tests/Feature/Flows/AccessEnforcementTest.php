@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature\Flows;
+
+use App\Enums\AccountStatus;
+use App\Enums\ServerType;
+use App\Models\Library;
+use App\Models\MediaServer;
+use App\Models\User;
+use App\Services\Access\AccessEnforcement;
+use App\Services\Access\AccessReconciliationPreview;
+use App\Services\Access\AccessRenewalRules;
+use App\Services\Access\AccessTransitionState;
+use App\Services\Access\LegacyAccessShadow;
+use App\Services\Access\ManualAccessRules;
+use App\Services\AccessManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class AccessEnforcementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private array $policy = ['IsDisabled' => false, 'IsAdministrator' => false, 'EnableAllFolders' => false, 'EnabledFolders' => ['a']];
+
+    private string $system = 'home';
+
+    private int $writes = 0;
+
+    private bool $ignore = false;
+
+    private ?int $overlap = null;
+
+    private function fixture(bool $timed = false): array
+    {
+        $this->travelTo(now()->startOfSecond());
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) {
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/Users/u/Policy')) {
+                $this->writes++;
+                if ($this->overlap !== null) {
+                    $this->assertFalse($this->runVersion($this->overlap));
+                }
+                if (! $this->ignore) {
+                    $this->policy = $request->data();
+                }
+
+                return Http::response(null, 204);
+            }
+
+            return match (parse_url($request->url(), PHP_URL_PATH)) {
+                '/System/Info' => Http::response(['Id' => $this->system]),
+                '/Library/MediaFolders' => Http::response(['Items' => [['Id' => 'a'], ['Id' => 'b']]]),
+                '/Users/u' => Http::response(['Id' => 'u', 'Policy' => $this->policy]),
+                default => Http::response(null, 500),
+            };
+        });
+        $member = User::factory()->create(['access_expires_at' => $timed ? now()->addMinute() : null]);
+        $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'https://jf.test', 'api_key' => 'secret']);
+        foreach (['a', 'b'] as $name) {
+            Library::create(['media_server_id' => $server->id, 'external_id' => $name, 'name' => $name]);
+        }
+        $account = $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => 'u', 'status' => AccountStatus::Active, 'library_ids' => ['a']]);
+        app(LegacyAccessShadow::class)->import($member->id);
+        $revision = app(AccessReconciliationPreview::class)->forMember($member->id)['revision'];
+        app(AccessTransitionState::class)->checkpoint($member->id, $revision);
+
+        return [$member, $account, $revision, [$server->id => 'home']];
+    }
+
+    private function runVersion(int $id, ?int $version = null): bool
+    {
+        return app(AccessEnforcement::class)->run($id, $version ?? (int) DB::table('access_member_states')->where('user_id', $id)->value('version'));
+    }
+
+    public function test_default_off_and_verified_rollback_preserve_the_snapshot(): void
+    {
+        [$member, $account, $revision, $pins] = $this->fixture();
+        $backup = DB::table('access_memberships')->value('legacy_snapshot');
+        $states = app(AccessTransitionState::class);
+        try {
+            $states->activate($member->id, $revision, $pins);
+            $this->fail('Activation must be explicit.');
+        } catch (ValidationException) {
+            Http::assertNothingSent();
+        }
+        config(['clubarr.access_engine' => true]);
+        $states->activate($member->id, $revision, $pins);
+        $states->activate($member->id, $revision, $pins, true);
+        $this->assertDatabaseHas('access_member_states', ['authority' => 'legacy']);
+        $this->assertSame($backup, DB::table('access_memberships')->value('legacy_snapshot'));
+        $this->assertSame(['a'], $account->fresh()->library_ids);
+        $this->assertSame(0, $this->writes);
+    }
+
+    public function test_overlapping_delivery_expiry_and_manual_hold(): void
+    {
+        [$member, $account, $revision, $pins] = $this->fixture(true);
+        config(['clubarr.access_engine' => true]);
+        app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+        $this->travel(60)->seconds();
+        $this->artisan('clubarr:check-access')->assertSuccessful();
+        $this->assertSame(0, $this->writes);
+        $this->overlap = $member->id;
+        $this->assertTrue($this->runVersion($member->id, 2));
+        $this->assertFalse($this->runVersion($member->id, 2));
+        $this->assertSame(1, $this->writes);
+        $this->assertTrue($this->policy['IsDisabled']);
+        $this->assertSame(AccountStatus::Disabled, $account->fresh()->status);
+        $this->assertDatabaseCount('member_notices', 1);
+        app(AccessManager::class)->disableOne($account->fresh(), 'manual');
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        app(ManualAccessRules::class)->grantFree($admin->id, $member->id, $account->media_server_id, ['a'], now()->timestamp, null, 'Restore', (string) Str::uuid());
+        $this->assertTrue($this->runVersion($member->id));
+        $this->assertTrue($this->policy['IsDisabled']);
+        $this->assertSame(1, $this->writes);
+    }
+
+    public function test_identity_drift_failed_postcondition_retry_and_lifetime_overlap(): void
+    {
+        [$member, $account, $revision, $pins] = $this->fixture();
+        config(['clubarr.access_engine' => true]);
+        app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        app(ManualAccessRules::class)->grantFree($admin->id, $member->id, $account->media_server_id, ['b'], now()->timestamp, now()->addHour()->timestamp, 'Extra', (string) Str::uuid());
+        $this->system = 'wrong';
+        $this->assertFalse($this->runVersion($member->id));
+        $this->assertSame(0, $this->writes);
+        $this->system = 'home';
+        $this->ignore = true;
+        $this->travel(2)->minutes();
+        $this->assertFalse($this->runVersion($member->id));
+        $this->assertSame(['a'], $account->fresh()->library_ids);
+        $this->assertDatabaseCount('member_notices', 0);
+        $this->ignore = false;
+        $this->travel(4)->minutes();
+        $this->assertTrue($this->runVersion($member->id));
+        $this->assertSame(['a', 'b'], $account->fresh()->library_ids);
+        $this->travel(1)->hours();
+        $this->artisan('clubarr:access-dispatch')->assertSuccessful();
+        $this->assertSame(['a'], $this->policy['EnabledFolders']);
+        $this->assertFalse($this->policy['IsDisabled']);
+        $this->assertDatabaseCount('member_notices', 1);
+    }
+
+    public function test_consent_renews_before_expiry_and_schema_rollback_is_guarded(): void
+    {
+        [$member, $account, $revision, $pins] = $this->fixture(true);
+        config(['clubarr.access_engine' => true]);
+        app(AccessTransitionState::class)->activate($member->id, $revision, $pins);
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        $id = app(ManualAccessRules::class)->grantFree($admin->id, $member->id, $account->media_server_id, ['a'], now()->timestamp, now()->addMinute()->timestamp, 'Extra', (string) Str::uuid());
+        app(AccessRenewalRules::class)->setOptIn($admin->id, $member->id, $id, true, 'Consent');
+        $this->travel(60)->seconds();
+        $this->assertTrue($this->runVersion($member->id));
+        $this->assertSame(0, $this->writes);
+        $this->assertDatabaseHas('access_memberships', ['id' => $id, 'ends_at' => now()->addMinute()->timestamp]);
+        $migration = require database_path('migrations/2026_12_16_000100_add_access_dispatch_state.php');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Return managed accounts');
+        $migration->down();
+    }
+}

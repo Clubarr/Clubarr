@@ -210,6 +210,9 @@ class ServerSync
         $gone = [];
         $accounts = $server->accounts()->with('user')->whereNotNull('remote_id')->where('status', '!=', AccountStatus::Pending)->get();
         foreach ($accounts as $account) {
+            if (\App\Services\Access\AccessCoordinator::managed($account->user_id)) {
+                continue;
+            }
             $user = $remote->get((string) $account->remote_id);
             if ($user === null) {
                 // Plex disables access by removing the share. Keep the link so it can be restored.

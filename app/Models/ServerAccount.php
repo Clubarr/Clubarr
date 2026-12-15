@@ -32,6 +32,20 @@ class ServerAccount extends Model
 
     protected $hidden = ['claim_url'];
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $account) {
+            if ($account->isDirty(['user_id', 'media_server_id', 'remote_id', 'remote_username', 'library_ids', 'library_access_known', 'status'])) {
+                foreach (array_unique([$account->user_id, $account->getOriginal('user_id')]) as $id) {
+                    if ($id !== null) {
+                        \App\Services\Access\AccessCoordinator::legacy((int) $id);
+                    }
+                }
+            }
+        });
+        static::deleting(fn (self $account) => \App\Services\Access\AccessCoordinator::legacy($account->user_id));
+    }
+
     protected function casts(): array
     {
         return [

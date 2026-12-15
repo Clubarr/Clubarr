@@ -50,9 +50,12 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
     /** Makes the user with this password; returns the new user's ID. */
     abstract protected function newUser(string $username, string $password): string;
 
-    public function test(): ServerInfo
+    public function test(bool $strict = false): ServerInfo
     {
         $info = $this->http->json('GET', '/System/Info');
+        if ($strict && (! is_string($info['Id'] ?? null) || trim($info['Id']) === '')) {
+            throw new MediaServerException('Missing server identifier.');
+        }
         if (empty($info['Id']) && empty($info['ServerName'])) {
             throw new MediaServerException(__(':name answered, but not like :type does. Check the address.', ['name' => $this->server->name, 'type' => $this->server->type->label()]));
         }
@@ -60,11 +63,16 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         return new ServerInfo((string) ($info['ServerName'] ?? $this->server->name), isset($info['Version']) ? (string) $info['Version'] : null, isset($info['Id']) ? (string) $info['Id'] : null);
     }
 
-    public function libraries(): array
+    public function libraries(bool $strict = false): array
     {
-        $items = $this->http->json('GET', '/Library/MediaFolders')['Items'] ?? null;
+        $response = $this->http->json('GET', '/Library/MediaFolders');
+        $items = $response['Items'] ?? null;
         if (! is_array($items) || ! array_is_list($items) || count(array_filter($items, 'is_array')) !== count($items)) {
             throw new MediaServerException('The server did not return a complete library list.');
+        }
+
+        if ($strict && isset($response['TotalRecordCount']) && $response['TotalRecordCount'] !== count($items)) {
+            throw new MediaServerException('Incomplete catalogue.');
         }
 
         return array_map(fn (array $folder) => new LibraryData($this->folderPolicyId($folder), (string) ($folder['Name'] ?? ''), $folder['CollectionType'] ?? null), $items);
@@ -230,6 +238,12 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
             return null;
         }
         $user = $this->http->json('GET', '/Users/'.$remote);
+        return $this->accessFromUser($user, $remoteId, $strict);
+    }
+
+    /** @return array{enabled: bool, all: ?bool, libraries: list<string>} */
+    private function accessFromUser(array $user, string $remoteId, bool $strict): array
+    {
         $policy = $user['Policy'] ?? [];
         if (($user['Id'] ?? null) !== $remote || ($policy['IsDisabled'] ?? null) !== false || ($policy['IsAdministrator'] ?? null) !== false) {
             return null;
@@ -534,9 +548,27 @@ abstract class MediaBrowserDriver implements ChangesLibraries, ChecksRequestPlay
         $this->http->send('POST', '/Users/'.rawurlencode($remoteId).'/Policy', json: $policy);
     }
 
+    /** Read the exact policy being updated. Never merge against a stale observation. */
+    public function applyVerifiedPolicy(string $remoteId, array $expected, bool $enabled, ?array $libraries, callable $authorize): void
+    {
+        $path = '/Users/'.rawurlencode($remoteId);
+        $user = $this->http->json('GET', $path);
+        if ($libraries === [] || $this->accessFromUser($user, $remoteId, true) !== $expected) {
+            throw new MediaServerException('Access changed during reconciliation.');
+        }
+        $policy = $this->withLibraries($user['Policy'], $libraries);
+        $policy['IsDisabled'] = ! $enabled;
+        $authorize();
+        $this->http->send('POST', $path.'/Policy', json: $policy);
+    }
+
     /** The user, refusing a server administrator. */
     protected function ordinaryUser(string $remoteId): array
     {
+        if ($this->server->exists && ServerAccount::query()->join('access_member_states as authority', 'authority.user_id', '=', 'server_accounts.user_id')
+            ->where('media_server_id', $this->server->id)->where('remote_id', $remoteId)->where('authority.authority', '!=', 'legacy')->exists()) {
+            throw new MediaServerException('Access Engine owns this account.');
+        }
         $user = $this->http->json('GET', '/Users/'.rawurlencode($remoteId));
         if (! empty($user['Policy']['IsAdministrator'])) {
             throw new MediaServerException(__('Clubarr does not change administrators of :name.', ['name' => $this->server->name]), 403);

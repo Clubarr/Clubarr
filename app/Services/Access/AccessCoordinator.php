@@ -6,12 +6,36 @@ use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 
-/** Shared local proposal coordination. Does not grant live access or change authority. */
+/** Serialize authority, rule changes and dispatch on the same member row. */
 final class AccessCoordinator
 {
+    public static function managed(int $memberId): bool
+    {
+        return DB::table('access_member_states')->where('user_id', $memberId)->where('authority', '!=', 'legacy')->exists();
+    }
+
+    public static function legacy(int $memberId): void
+    {
+        if (self::managed($memberId)) {
+            throw ValidationException::withMessages(['access' => 'This member is managed by Access Engine.']);
+        }
+    }
+
+    /** Called inside the rule transaction. A claimed version owns the dispatch until completion. */
+    public function invalidate(int $memberId): void
+    {
+        $this->requireTransaction();
+        $state = DB::table('access_member_states')->where('user_id', $memberId)->where('authority', 'engine');
+        if ((clone $state)->whereNotNull('claimed_at')->exists()) {
+            throw ValidationException::withMessages(['access' => 'Access is being reconciled. Retry after completion.']);
+        }
+        $state->update(['version' => DB::raw('version + 1'), 'due_at' => now()->getTimestamp(), 'failures' => 0]);
+    }
+
     public function findMember(int $memberId): ?User
     {
         $this->requireTransaction();

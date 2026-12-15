@@ -28,6 +28,7 @@ class MemberAdmin
     /** @return list<string> */
     public function enable(User $user): array
     {
+        \App\Services\Access\AccessCoordinator::legacy($user->id);
         $enabled = DB::transaction(function () use ($user): bool {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
             if (app(MemberAccountProtection::class)->pending($locked)) {
