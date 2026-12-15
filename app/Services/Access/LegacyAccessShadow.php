@@ -11,12 +11,12 @@ use JsonException;
 /** Explicit legacy snapshot import and read-only comparison. Never enforces access. */
 final class LegacyAccessShadow
 {
-    public function __construct(private AccessResolver $resolver) {}
+    public function __construct(private AccessResolver $resolver, private AccessCoordinator $coordinator) {}
 
     public function import(int $memberId): int
     {
         return DB::transaction(function () use ($memberId): int {
-            $member = User::members()->lockForUpdate()->findOrFail($memberId);
+            $member = $this->coordinator->requireMember($memberId);
             $existing = DB::table('access_memberships')->where('source_type', 'legacy')->where('source_id', (string) $memberId)->first();
             if ($existing !== null) {
                 return (int) $existing->id;
@@ -41,17 +41,7 @@ final class LegacyAccessShadow
                 if ($account['status'] !== AccountStatus::Active->value || ! $account['known']) {
                     continue;
                 }
-                $libraries = $account['libraries'] ?? [null];
-                foreach ($libraries as $library) {
-                    DB::table('access_grants')->insert([
-                        'access_membership_id' => $id,
-                        'media_server_id' => $account['server_id'],
-                        'library_id' => $library,
-                        'scope_key' => hash('sha256', $library === null ? 'all' : 'library:'.$library),
-                        'created_at' => $stamp,
-                        'updated_at' => $stamp,
-                    ]);
-                }
+                $this->coordinator->appendGrants($member, $id, $account['server_id'], $account['libraries'], $stamp);
             }
 
             DB::table('access_events')->insert([
@@ -71,7 +61,7 @@ final class LegacyAccessShadow
     public function compare(int $memberId): array
     {
         return DB::transaction(function () use ($memberId): array {
-            $member = User::members()->lockForUpdate()->findOrFail($memberId);
+            $member = $this->coordinator->requireMember($memberId);
             $snapshot = $this->snapshot($member);
             $stored = DB::table('access_memberships')->where('user_id', $memberId)->where('source_type', 'legacy')->where('source_id', (string) $memberId)->first();
             if ($stored === null) {
@@ -178,7 +168,7 @@ final class LegacyAccessShadow
             $libraries = $raw === null ? null : json_decode((string) $raw);
             // A null item would otherwise become an all-library grant on import.
             $valid = $raw === null || (is_array($libraries)
-                && array_filter($libraries, static fn ($id) => ! is_string($id) || trim($id) === '') === []);
+                && array_filter($libraries, static fn ($id) => ! is_string($id) || trim($id) === '' || strlen($id) > 255) === []);
             if (! $valid) {
                 $libraries = [];
             } elseif ($libraries !== null) {
