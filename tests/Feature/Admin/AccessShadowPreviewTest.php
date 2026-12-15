@@ -19,7 +19,7 @@ class AccessShadowPreviewTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_only_imported_members_have_an_advisory_preview_with_no_access_changes(): void
+    public function test_admin_can_import_from_the_member_page_without_access_changes(): void
     {
         app(SiteSettings::class)->set(['admin_2fa_required' => '0']);
         Http::preventStrayRequests();
@@ -30,11 +30,16 @@ class AccessShadowPreviewTest extends TestCase
         Library::create(['media_server_id' => $server->id, 'external_id' => 'films', 'name' => 'Films']);
         $account = $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '42', 'status' => AccountStatus::Active, 'library_ids' => ['films']]);
         $url = '/admin/users/'.$member->id.'/account';
-        $this->actingAs($admin)->studio($url, 'AdminMember')->assertJsonPath('props.accessShadow', null);
+        $this->actingAs($admin)->studio($url, 'AdminMember')->assertJsonPath('props.accessShadow.imported', false)
+            ->assertJsonPath('props.accessShadow.importUrl', route('filament.admin.studio.members.access-proposals.import', $member));
         $this->assertDatabaseCount('access_memberships', 0);
 
-        app(LegacyAccessShadow::class)->import($member->id);
+        $import = route('filament.admin.studio.members.access-proposals.import', $member);
+        $this->post($import)->assertRedirect($url);
+        $this->post($import)->assertRedirect($url);
+        $this->assertDatabaseCount('access_memberships', 1);
         $this->studio($url, 'AdminMember')
+            ->assertJsonPath('props.accessShadow.imported', true)
             ->assertJsonPath('props.accessShadow.ready', true)
             ->assertJsonPath('props.accessShadow.accounts.0.name', 'Home')
             ->assertJsonPath('props.accessShadow.accounts.0.legacy.libraries.0', 'Films (films)')
@@ -62,7 +67,9 @@ class AccessShadowPreviewTest extends TestCase
         app(LegacyAccessShadow::class)->import($member->id);
 
         $this->actingAs($staff)->studio('/admin/users/'.$member->id.'/account', 'AdminMember')->assertJsonPath('props.accessShadow', null);
+        $this->post(route('filament.admin.studio.members.access-proposals.import', $member))->assertForbidden();
         $this->actingAs($admin)->studio('/admin/users/'.$staff->id.'/account', 'AdminMember')->assertJsonPath('props.accessShadow', null);
+        $this->post(route('filament.admin.studio.members.access-proposals.import', $staff))->assertForbidden();
         Http::assertNothingSent();
     }
 }
