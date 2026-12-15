@@ -14,6 +14,10 @@ The command is read-only, exits nonzero deliberately and always returns activati
 
 The pure planner accepts explicit evidence from its future coordinator and produces none, manual_review, change_libraries, disable or enable. All-library access is null only when explicitly granted; no libraries is an empty array and must never be passed to a driver as all. All minus a library requires verified catalogue evidence. Unknown current scope, pending accounts, protected members and unsupported driver operations block changes. Enable requires proof of an engine-owned closure; manual closures cannot be reopened by a grant. No deletion exists in this planner.
 
+## Advisory revision
+
+Each assessment includes a SHA-256 revision over the local member snapshot, all membership/grant/exception rows (including future and revoked rules), and the computed assessment. Re-reading unchanged inputs and effective time boundaries gives the same revision. A rule change or remote identity change invalidates the prior revision. This is intentionally not an applied version, ownership flag, or evidence of remote state. Existing legacy writers are not all serialized by the member lock; a revision must never authorize a driver call. The future coordinator must recheck revisions together with live evidence and shared write locking before enforcement.
+
 ## Concrete cutover inventory
 
 Source search plus inspection of CheckAccess, AccessManager, ServerType, SelfService and User on the preceding implementation branch. The list is not an exhaustive writer audit; each path must be checked on the actual integration base before activating a member.
