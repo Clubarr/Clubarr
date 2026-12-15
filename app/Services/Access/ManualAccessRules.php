@@ -17,6 +17,21 @@ final class ManualAccessRules
     /** Null explicitly means all libraries; an empty selection is not a grant. */
     public function grantFree(int $actorId, int $memberId, int $serverId, ?array $libraries, int $start, ?int $end, string $reason, string $key): int
     {
+        return $this->createGrant($actorId, $memberId, $serverId, $libraries, $start, $end, $reason, $key, null);
+    }
+
+    /** Internal administrator-only trial proposal; offer keys must be stable. */
+    public function grantTrial(int $actorId, int $memberId, int $serverId, ?array $libraries, int $start, int $end, string $offer, string $reason, string $key): int
+    {
+        if (preg_match('/\A[a-z0-9][a-z0-9._-]{0,79}\z/', $offer) !== 1) {
+            $this->reject('A stable trial offer key is required.');
+        }
+
+        return $this->createGrant($actorId, $memberId, $serverId, $libraries, $start, $end, $reason, $key, $offer);
+    }
+
+    private function createGrant(int $actorId, int $memberId, int $serverId, ?array $libraries, int $start, ?int $end, string $reason, string $key, ?string $offer): int
+    {
         if ($libraries !== null) {
             if ($libraries === [] || ! array_is_list($libraries)) {
                 $this->reject('Choose at least one library or explicitly choose all.');
@@ -31,17 +46,23 @@ final class ManualAccessRules
         }
 
         return $this->record($actorId, $memberId, $serverId, $libraries, 'free_grant', $start, $end, $reason, $key,
-            function (User $member) use ($memberId, $serverId, $libraries, $start, $end, $key): int {
+            function (User $member) use ($memberId, $serverId, $libraries, $start, $end, $key, $offer): int {
+                $source = $offer === null ? 'manual' : 'trial';
+                $sourceId = $offer === null ? $key : hash('sha256', $memberId.':'.$offer);
+                if ($offer !== null && DB::table('access_memberships')->where('source_type', $source)->where('source_id', $sourceId)->exists()) {
+                    $this->reject('This trial offer has already been used.');
+                }
                 $stamp = now();
                 $id = (int) DB::table('access_memberships')->insertGetId([
-                    'user_id' => $memberId, 'source_type' => 'manual', 'source_id' => $key,
+                    'user_id' => $memberId, 'source_type' => $source, 'source_id' => $sourceId,
+                    'is_trial' => $offer !== null, 'auto_renew' => false,
                     'price_kind' => 'free', 'status' => 'active', 'starts_at' => $start, 'ends_at' => $end,
                     'created_at' => $stamp, 'updated_at' => $stamp,
                 ]);
                 $this->coordinator->appendGrants($member, $id, $serverId, $libraries, $stamp);
 
                 return $id;
-            });
+            }, $offer);
     }
 
     public function exception(int $actorId, int $memberId, int $serverId, ?string $library, string $effect, int $start, ?int $end, string $reason, string $key): int
@@ -97,7 +118,7 @@ final class ManualAccessRules
 
             if ($kind === 'free_grant') {
                 $affected = DB::table('access_memberships')->where('user_id', $memberId)->where('id', $recordId)
-                    ->where('source_type', 'manual')->where('price_kind', 'free')->where('status', 'active')
+                    ->whereIn('source_type', ['manual', 'trial'])->where('price_kind', 'free')->where('status', 'active')
                     ->update(['status' => 'revoked', 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
             } else {
                 $affected = DB::table('access_exceptions')->where('user_id', $memberId)->where('id', $recordId)
@@ -129,7 +150,7 @@ final class ManualAccessRules
         return $member;
     }
 
-    private function record(int $actorId, int $memberId, int $serverId, ?array $libraries, string $kind, int $start, ?int $end, string $reason, string $key, callable $write): int
+    private function record(int $actorId, int $memberId, int $serverId, ?array $libraries, string $kind, int $start, ?int $end, string $reason, string $key, callable $write, ?string $offer = null): int
     {
         $reason = trim($reason);
         if (! Str::isUuid($key) || $reason === '' || mb_strlen($reason) > 1000 || $start < 1 || ($end !== null && $end <= $start)) {
@@ -137,6 +158,9 @@ final class ManualAccessRules
         }
         $payload = ['actor' => $actorId, 'member' => $memberId, 'server' => $serverId, 'libraries' => $libraries,
             'kind' => $kind, 'start' => $start, 'end' => $end, 'reason' => $reason];
+        if ($offer !== null) {
+            $payload['offer'] = $offer;
+        }
         $fingerprint = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($actorId, $memberId, $serverId, $libraries, $kind, $key, $payload, $fingerprint, $write): int {
