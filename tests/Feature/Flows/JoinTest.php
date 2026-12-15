@@ -98,6 +98,38 @@ class JoinTest extends TestCase
         $this->assertSame([2, null], [$user->fresh()->max_streams, $user->fresh()->request_limit]);
     }
 
+    public function test_existing_invitation_redemption_preserves_longer_or_unlimited_global_access(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $this->fakeJellyfin();
+        [$first] = $this->invitation(['access_days' => 60]);
+        $member = app(Redeemer::class)->redeem($first, null, ['name' => 'Anna', 'email' => 'anna@example.com', 'password' => 'Anna-pass-123'], 'anna', 'Anna-pass-123', null);
+        $this->assertTrue($member->access_expires_at->equalTo(now()->addDays(60)));
+
+        foreach ([7, null, 30] as $index => $days) {
+            $host = 'renew'.$index.'.local';
+            $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => $host, 'url' => 'http://'.$host, 'api_key' => 'k']);
+            $next = new Invitation(['max_uses' => 1, 'access_days' => $days]);
+            $next->assignCode();
+            $next->save();
+            $next->mediaServers()->attach($server->id);
+            Http::fake([
+                $host.'/Users/New' => Http::response(['Id' => 'new1', 'Name' => 'anna']),
+                $host.'/Users/new1' => Http::response(['Id' => 'new1', 'Policy' => []]),
+                $host.'/Users/new1/Policy' => Http::response(null, 204),
+            ]);
+            $member = app(Redeemer::class)->redeem($next, $member, null, 'anna', 'Anna-pass-123', null);
+            if ($index === 0) {
+                $this->assertTrue($member->access_expires_at->equalTo(now()->addDays(60)));
+            } else {
+                $this->assertNull($member->access_expires_at);
+            }
+            $this->assertSame(1, $next->fresh()->uses);
+        }
+
+        $this->assertSame(4, $member->serverAccounts()->where('status', AccountStatus::Active)->count());
+    }
+
     public function test_stale_access_settings_are_rejected_before_provisioning(): void
     {
         Http::fake();
