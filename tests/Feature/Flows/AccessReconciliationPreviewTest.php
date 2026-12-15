@@ -67,4 +67,35 @@ class AccessReconciliationPreviewTest extends TestCase
         $this->assertDatabaseCount('access_events', 1);
         Http::assertNothingSent();
     }
+
+    public function test_review_revision_changes_for_future_grants_and_cancelled_rules(): void
+    {
+        Http::preventStrayRequests();
+        $this->travelTo(now()->startOfSecond());
+        $admin = User::factory()->create(['is_admin' => true, 'admin_role' => null]);
+        $member = User::factory()->create(['access_expires_at' => null]);
+        $server = MediaServer::create(['name' => 'Home', 'type' => ServerType::Jellyfin, 'url' => 'https://jf.test', 'api_key' => 'secret']);
+        foreach (['films', 'music'] as $name) {
+            Library::create(['media_server_id' => $server->id, 'external_id' => $name, 'name' => $name]);
+        }
+        $account = $member->serverAccounts()->create(['media_server_id' => $server->id, 'remote_id' => '42', 'status' => AccountStatus::Active, 'library_ids' => ['films']]);
+        app(LegacyAccessShadow::class)->import($member->id);
+        $preview = app(AccessReconciliationPreview::class);
+        $first = $preview->forMember($member->id);
+        $this->assertSame($first['revision'], $preview->forMember($member->id)['revision']);
+        $this->assertFalse($first['activation_allowed']);
+        $rules = app(ManualAccessRules::class);
+        $id = $rules->grantFree($admin->id, $member->id, $server->id, ['music'], now()->addDay()->getTimestamp(), null, 'Future access', (string) Str::uuid());
+        $future = $preview->forMember($member->id);
+        $this->assertNotSame($first['revision'], $future['revision']);
+        $this->assertSame('none', $future['accounts'][0]['plan']['action']);
+        $rules->cancel($admin->id, $member->id, 'free_grant', $id, 'Withdraw', (string) Str::uuid());
+        $cancelled = $preview->forMember($member->id);
+        $this->assertNotSame($future['revision'], $cancelled['revision']);
+        $this->assertNotSame($first['revision'], $cancelled['revision']);
+        $account->update(['remote_id' => '43']);
+        $this->assertNotSame($cancelled['revision'], $preview->forMember($member->id)['revision']);
+        $this->assertSame(['films'], $account->fresh()->library_ids);
+        Http::assertNothingSent();
+    }
 }
