@@ -21,6 +21,7 @@ use App\Support\MemberNotifications;
 use Closure;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -36,8 +37,9 @@ class CheckAccess extends Command
 
     public function handle(AccessManager $access, DiscordSync $discord): int
     {
+        $managed = DB::table('access_member_states')->select('user_id')->where('authority', '!=', 'legacy');
         $warnDays = (int) config('clubarr.expiry_warning_days');
-        User::members()->whereNull('disabled_at')->whereNull('expiry_warned_at')->whereNotNull('access_expires_at')
+        User::members()->whereNotIn('users.id', $managed)->whereNull('disabled_at')->whereNull('expiry_warned_at')->whereNotNull('access_expires_at')
             ->whereBetween('access_expires_at', [now(), now()->addDays($warnDays)])
             ->each(function (User $user) use ($discord) {
                 if (MemberNotifications::wants($user, MemberNotifications::MEMBERSHIP, 'mail')) {
@@ -57,11 +59,11 @@ class CheckAccess extends Command
         });
 
         // Members who paused themselves come back when their pause is over.
-        User::members()->whereNotNull('self_paused_at')->where('self_pause_until', '<=', now())
+        User::members()->whereNotIn('users.id', $managed)->whereNotNull('self_paused_at')->where('self_pause_until', '<=', now())
             ->each(fn (User $user) => app(SelfService::class)->resume($user));
 
         $ended = 0;
-        User::members()->whereNotNull('access_expires_at')->where('access_expires_at', '<=', now())
+        User::members()->whereNotIn('users.id', $managed)->whereNotNull('access_expires_at')->where('access_expires_at', '<=', now())
             ->whereHas('serverAccounts', fn ($q) => $q->where('status', AccountStatus::Active))
             ->each(function (User $user) use ($access, $discord, &$ended) {
                 $failed = $access->disableAll($user, 'access ended');

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'access_engine' => env('CLUBARR_ACCESS_ENGINE', false),
+
     // The club's local time zone (Docker/Unraid TZ), for times admins set such as a policy's allowed hours.
     'timezone' => env('TZ', 'UTC'),
 

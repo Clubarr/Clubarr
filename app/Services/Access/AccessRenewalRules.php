@@ -28,6 +28,7 @@ final class AccessRenewalRules
                 $this->reject('Full administrator required.');
             }
             $member = $this->coordinator->requireMember($memberId);
+            $this->coordinator->invalidate($memberId);
             $row = $this->membership($member, $membershipId);
             $this->requireRenewable($row);
             if ($enabled && ($member->disabled_at !== null || $member->self_paused_at !== null || $member->inactive_paused_at !== null)) {
@@ -98,13 +99,14 @@ final class AccessRenewalRules
     }
 
     /** @return list<array{member_id: int, membership_id: int, version: int, due_at: int}> */
-    public function dueCandidates(int $at, int $afterId = 0, int $limit = 100): array
+    public function dueCandidates(int $at, int $afterId = 0, int $limit = 100, ?int $memberId = null): array
     {
         if ($at < 1 || $afterId < 0 || $limit < 1 || $limit > 500) {
             $this->reject('Invalid renewal batch parameters.');
         }
 
         $rows = DB::table('access_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
+            ->when($memberId !== null, fn ($query) => $query->where('m.user_id', $memberId))
             ->where('m.id', '>', $afterId)->where('m.source_type', 'manual')
             ->where('m.price_kind', 'free')->where('m.status', 'active')->where('m.auto_renew', true)
             ->where('m.is_trial', false)->whereNotNull('m.starts_at')->whereNotNull('m.ends_at')

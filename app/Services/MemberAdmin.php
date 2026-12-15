@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Access\AccessCoordinator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +29,7 @@ class MemberAdmin
     /** @return list<string> */
     public function enable(User $user): array
     {
+        AccessCoordinator::legacy($user->id);
         $enabled = DB::transaction(function () use ($user): bool {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
             if (app(MemberAccountProtection::class)->pending($locked)) {

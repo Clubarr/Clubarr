@@ -10,6 +10,9 @@ Schedule::command('clubarr:silo-events')->everyMinute()->withoutOverlapping(2)->
 Schedule::command('clubarr:import-activity --history')->hourlyAt(23)->withoutOverlapping(60);
 Schedule::command('clubarr:monitor')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:send-report')->dailyAt('07:15');
+if (config('clubarr.access_engine') === true) {
+    Schedule::command('clubarr:access-dispatch')->everyMinute()->withoutOverlapping();
+}
 Schedule::command('clubarr:check-access')->hourly()->withoutOverlapping();
 Schedule::command('clubarr:stream-limits')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:waitlist')->everyTenMinutes()->withoutOverlapping();

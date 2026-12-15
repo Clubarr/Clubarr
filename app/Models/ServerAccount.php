@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AccountStatus;
+use App\Services\Access\AccessCoordinator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -31,6 +32,20 @@ class ServerAccount extends Model
     protected $fillable = ['user_id', 'media_server_id', 'invitation_id', 'remote_id', 'remote_username', 'status', 'library_ids', 'library_access_known', 'claim_url', 'claim_id'];
 
     protected $hidden = ['claim_url'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $account) {
+            if ($account->isDirty(['user_id', 'media_server_id', 'remote_id', 'remote_username', 'library_ids', 'library_access_known', 'status'])) {
+                foreach (array_unique([$account->user_id, $account->getOriginal('user_id')]) as $id) {
+                    if ($id !== null) {
+                        AccessCoordinator::legacy((int) $id);
+                    }
+                }
+            }
+        });
+        static::deleting(fn (self $account) => AccessCoordinator::legacy($account->user_id));
+    }
 
     protected function casts(): array
     {

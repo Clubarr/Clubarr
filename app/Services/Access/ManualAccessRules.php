@@ -116,6 +116,7 @@ final class ManualAccessRules
                 $this->reject('Manual proposal not found.');
             }
 
+            $this->coordinator->invalidate($memberId);
             if ($kind === 'free_grant') {
                 $affected = DB::table('access_memberships')->where('user_id', $memberId)->where('id', $recordId)
                     ->whereIn('source_type', ['manual', 'trial'])->where('price_kind', 'free')->where('status', 'active')
@@ -186,6 +187,7 @@ final class ManualAccessRules
                     }
                 }
             }
+            $this->coordinator->invalidate($memberId);
             $id = $write($member);
             DB::table('access_events')->insert([
                 'user_id' => $memberId, 'source_type' => 'manual_rule', 'source_id' => $key, 'kind' => $kind,

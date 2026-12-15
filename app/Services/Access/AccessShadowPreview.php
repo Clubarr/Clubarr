@@ -42,6 +42,7 @@ final class AccessShadowPreview
                     'id' => $library->external_id, 'name' => $library->name,
                 ])->values()->all(),
             ])->values()->all();
+        $result['liveVersion'] = DB::table('access_member_states')->where('user_id', $member->id)->where('authority', 'engine')->value('version');
         $result['rules'] = $this->rules($member);
         $result['createUrl'] = route('filament.admin.studio.members.access-proposals', $member);
         $result['cancelUrl'] = route('filament.admin.studio.members.access-proposals.cancel', $member);

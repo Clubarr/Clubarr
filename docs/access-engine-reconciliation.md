@@ -1,4 +1,33 @@
-# Phase 3C — reconciliation preview, not activation
+# Access Engine 3C and 4 — technical handoff
+
+The implementation in #391 builds on #390 at 0422c17 and develop at 1594f07. It defaults to off. No members change authority on upgrade. The notes below the historical heading describe earlier stages.
+
+## Deployment and approval
+
+1. Stop schedulers, old workers and external writers before migration or cutover. Back up the database, application key and configuration. Record the current remote user IDs and policies independently. Migrate before starting the new code on every node. Check that the normal Laravel scheduler runs on one leader.
+2. Keep legacy authority for Plex, Silo, family accounts, pending or paused members and any unresolved review. The verified path supports Jellyfin and Emby with matching nonempty library catalogues, ordinary remote accounts and an independently known system ID. Test first on an isolated server. Never infer identity from the URL alone.
+3. Run `php artisan clubarr:access-shadow 123 --import`, then `php artisan clubarr:access-shadow 123 --plan`. Review the original snapshot, all future rules, exceptions, group policy and consent. The plan intentionally exits nonzero. Record a clean review with `php artisan clubarr:access-shadow 123 --checkpoint=REVISION`. No command here changes live rights.
+4. Only after explicit operational approval set `CLUBARR_ACCESS_ENGINE=true`, refresh cached configuration on each node and run `php artisan clubarr:access-dispatch activate 123 --revision=REVISION --server=7=SYSTEM_ID`. Repeat the server option for every linked server. The CLI trusts the operating-system operator. The transition checks live policies outside the transaction and revalidates the checkpoint under the AccessCoordinator member lock. It changes no remote permissions on activation.
+5. Start the scheduler. Monitor access_member_states, access_account_states, access_events and audit entries. The existing member form now marks live rule changes. An old shadow form or stale live version returns HTTP 409. Review again before submitting. Existing invitation, self-service, family, legacy expiry and blanket enable paths cannot safely express scoped rights and are restricted for managed members.
+
+## Runtime
+
+AccessEnforcement uses the existing member state as a versioned work item. The scheduler checks due rows each minute. A claim excludes competing workers. AccessRenewalRules handles opted-in finite free periods before AccessResolver computes scopes. Use `php artisan clubarr:access-dispatch opt-in 123 --membership=45 --actor=1 --reason="Recorded consent"` or opt-out with an authorized full administrator. Trials, imports and lifetime terms do not renew. No payments.
+
+AccessManager verifies the endpoint binding, system ID, library catalogue, remote ID, enabled state and exact scope. The Media Browser driver checks policy and dispatch authorization immediately before its single policy write. It rereads remote evidence before recording the applied version. A verified engine closure may reopen with new libraries in the same policy write. Explicit holds override grants. MemberRequests delivers a scoped loss notice after confirmation. The event and applied state commit together. Delivery is best effort, so a process exit after commit can lose the notice.
+
+A successful pass schedules the next rule boundary or a 15-minute verification. Each failed account retries after 2, 4, 8 and 16 minutes. Five failures require operator review. Healthy accounts continue. Investigate identity or catalogue drift and ambiguous writes independently. A failed verification can leave remote access unchanged past expiry. Never blindly replay a write. After correcting the cause use `php artisan clubarr:access-dispatch retry 123`. For an interrupted claim, stop and confirm termination of the old worker, verify all actual policies and supply `--recover=VERSION` after 30 minutes. Recovery fences the old version.
+
+## Rollback and limits
+
+Stop writes and obtain a fresh plan. Run `php artisan clubarr:access-dispatch rollback 123 --revision=REVISION --server=7=SYSTEM_ID` only with matching baseline rights, no outstanding scoped rules and no holds. The command also works with the switch off. Turning the flag off freezes managed jobs and keeps the authority fence. It does not hand members back to legacy. The migration refuses to discard active state. If scopes differ, retain evidence, reconcile manually and check later changes before restoring. A database restore cannot undo remote writes.
+
+CI uses simulated Media Browser responses. On revision 042a5ae the PHP 8.3 suite passed 1,050 tests with 11,656 assertions and PostgreSQL passed 1,049 with the SQLite-only rehearsal skipped. The SQLite test uses two independent connections, an overlapping delivery, an upgrade over a populated checkpoint and restoration from a quiesced file copy. See [#391](https://github.com/Clubarr/Clubarr/pull/391) for final head results, including the later recovery and stale-form tests.
+
+Before production, rehearse on real Jellyfin and Emby versions, restore production-like MariaDB and PostgreSQL backups, and check extensions or direct SQL writers that bypass model events. Remote APIs have no transactional compare-and-swap. Out-of-band changes during the HTTP write can only be detected by readback. Manual holds have no automatic release. Resolve them with a separate audited operator review. Revalidate #390 and rerun CI on the final develop base.
+
+## Historical implementation notes
+
 
 This phase slice provides a pure per-account planner and connects it to the existing shadow CLI. It deliberately does not enable Access Engine enforcement. A future executor must be the sole writer for opted-in members, and use AccessManager rather than call drivers independently.
 

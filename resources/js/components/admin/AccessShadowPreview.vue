@@ -37,7 +37,8 @@ function nextBoundary(seconds) {
 <template>
     <details class="server-observation">
         <summary>{{ t('Access Engine preview') }} · {{ preview.ready ? t('Scopes match') : t('Review required') }}</summary>
-        <p class="muted">{{ t('Read-only comparison of saved rights. Existing access management remains active. Matching scopes do not authorize a transition or confirm remote access.') }}</p>
+        <p v-if="preview.liveVersion">{{ t('Access Engine is authoritative. The comparison below uses the original import.') }}</p>
+        <p v-else class="muted">{{ t('Read-only comparison of saved rights. Existing access management remains active. Matching scopes do not authorize a transition or confirm remote access.') }}</p>
         <ul v-if="preview.blockers.length" class="difference">
             <li v-for="blocker in preview.blockers" :key="blocker">{{ blockerLabel(blocker) }}</li>
         </ul>

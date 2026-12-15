@@ -33,7 +33,7 @@ const canSave = computed(() => target.value && form.scope && (form.scope === 'al
 
 function save() {
     if (!canSave.value || form.processing) return;
-    form.transform(data => ({ ...data, start: timestamp(data.start), end: timestamp(data.end) }))
+    form.transform(data => ({ ...data, liveVersion: props.preview.liveVersion, start: timestamp(data.start), end: timestamp(data.end) }))
         .post(props.preview.createUrl, {
             preserveScroll: true,
             onSuccess: () => {
@@ -56,14 +56,15 @@ function selectCancellation(rule) {
 
 function cancelProposal() {
     if (!cancel.record || !cancel.reason.trim() || cancel.processing) return;
-    cancel.post(props.preview.cancelUrl, { preserveScroll: true, onSuccess: () => cancel.reset() });
+    cancel.transform(data => ({ ...data, liveVersion: props.preview.liveVersion })).post(props.preview.cancelUrl, { preserveScroll: true, onSuccess: () => cancel.reset() });
 }
 </script>
 
 <template>
     <div class="policy-card">
         <h3>{{ t('Manual access proposals') }}</h3>
-        <p class="muted">{{ t('No live access changes. Proposals are saved only in shadow mode.') }}</p>
+        <p v-if="preview.liveVersion"><strong>{{ t('Saving or cancelling a rule changes live server access.') }}</strong></p>
+        <p v-else class="muted">{{ t('No live access changes. Proposals are saved only in shadow mode.') }}</p>
         <form v-if="preview.targets.length" class="settings-form" @submit.prevent="save">
             <label>{{ t('Rule type') }}
                 <select v-model="form.kind" required>

@@ -207,7 +207,7 @@ final class LegacyAccessShadow
     }
 
     /** @return list<AccessWindow> */
-    private function windows(int $memberId): array
+    public function windows(int $memberId): array
     {
         $windows = [];
         $grants = DB::table('access_grants as g')->join('access_memberships as m', 'g.access_membership_id', '=', 'm.id')
