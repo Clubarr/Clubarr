@@ -3,7 +3,6 @@
 namespace App\Services\Access;
 
 use App\MediaServers\Contracts\ChangesLibraries;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -12,12 +11,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class AccessReconciliationPreview
 {
-    public function __construct(private LegacyAccessShadow $shadow, private AccessReconciliationPlan $planner) {}
+    public function __construct(private LegacyAccessShadow $shadow, private AccessReconciliationPlan $planner, private AccessCoordinator $coordinator) {}
 
     public function forMember(int $memberId): array
     {
         return DB::transaction(function () use ($memberId): array {
-            $member = User::members()->lockForUpdate()->findOrFail($memberId);
+            $member = $this->coordinator->requireMember($memberId);
             $comparison = $this->shadow->compare($memberId);
             $accounts = $member->serverAccounts()->with('mediaServer')->get()->keyBy('media_server_id');
             $rows = [];
