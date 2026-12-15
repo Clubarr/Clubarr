@@ -4,6 +4,7 @@ namespace App\Services\Access;
 
 use App\Models\User;
 use App\Support\AdminRole;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -94,6 +95,52 @@ final class AccessRenewalRules
 
             return $version;
         });
+    }
+
+    /** @return list<array{member_id: int, membership_id: int, version: int, due_at: int}> */
+    public function dueCandidates(int $at, int $afterId = 0, int $limit = 100): array
+    {
+        if ($at < 1 || $afterId < 0 || $limit < 1 || $limit > 500) {
+            $this->reject('Invalid renewal batch parameters.');
+        }
+
+        $rows = DB::table('access_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('m.id', '>', $afterId)->where('m.source_type', 'manual')
+            ->where('m.price_kind', 'free')->where('m.status', 'active')->where('m.auto_renew', true)
+            ->where('m.is_trial', false)->whereNotNull('m.starts_at')->whereNotNull('m.ends_at')
+            ->where('m.renewal_duration_seconds', '>', 0)->where('m.ends_at', '<=', $at)
+            ->where('u.is_admin', false)->whereNull('u.disabled_at')->whereNull('u.self_paused_at')->whereNull('u.inactive_paused_at')
+            ->orderBy('m.id')->limit($limit)->get(['m.user_id', 'm.id', 'm.version', 'm.ends_at']);
+
+        return $rows->map(static fn (stdClass $row): array => [
+            'member_id' => (int) $row->user_id, 'membership_id' => (int) $row->id,
+            'version' => (int) $row->version, 'due_at' => (int) $row->ends_at,
+        ])->all();
+    }
+
+    /**
+     * Internal shadow processor. Every candidate is rechecked under the member lock.
+     *
+     * @param  list<array{member_id: int, membership_id: int, version: int, due_at: int}>  $candidates
+     * @return list<array{membership_id: int, status: string, version: ?int}>
+     */
+    public function processCandidates(array $candidates): array
+    {
+        if (count($candidates) > 500) {
+            $this->reject('Renewal batch exceeds its limit.');
+        }
+
+        $results = [];
+        foreach ($candidates as $candidate) {
+            try {
+                $version = $this->renewDue($candidate['member_id'], $candidate['membership_id'], $candidate['version']);
+                $results[] = ['membership_id' => $candidate['membership_id'], 'status' => 'recorded', 'version' => $version];
+            } catch (ModelNotFoundException|ValidationException $exception) {
+                $results[] = ['membership_id' => $candidate['membership_id'], 'status' => 'skipped', 'version' => null];
+            }
+        }
+
+        return $results;
     }
 
     private function membership(User $member, int $membershipId): stdClass
