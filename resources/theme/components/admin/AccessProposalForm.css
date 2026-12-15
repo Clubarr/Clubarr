@@ -1,0 +1,5 @@
+.policy-card { min-width: 0; border: 1px solid var(--cx-line); border-radius: var(--v3-radius, .75rem); padding: var(--v3-padding, .85rem); background: var(--cx-surface); overflow-wrap: anywhere; }
+.policy-card .settings-form { margin-block: var(--v3-gap, .75rem); }
+.policy-card .lines > li { flex-wrap: wrap; align-items: flex-start; gap: var(--v3-gap, .5rem); }
+.policy-card .lines p { margin-block: var(--v3-gap, .35rem); }
+.policy-card :is(input, select, textarea, button) { max-width: 100%; }
