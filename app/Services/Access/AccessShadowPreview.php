@@ -11,15 +11,19 @@ final class AccessShadowPreview
 {
     public function __construct(private LegacyAccessShadow $shadow) {}
 
-    /** Only explicitly imported members have a preview. No writes or driver calls. */
+    /** Full admins can see the import entry point without writing or calling drivers. */
     public function forMember(User $member): ?array
     {
-        if ($member->is_admin || ! DB::table('access_memberships')->where('user_id', $member->id)
-            ->where('source_type', 'legacy')->where('source_id', (string) $member->id)->exists()) {
+        if ($member->is_admin) {
             return null;
+        }
+        if (! DB::table('access_memberships')->where('user_id', $member->id)
+            ->where('source_type', 'legacy')->where('source_id', (string) $member->id)->exists()) {
+            return ['imported' => false, 'importUrl' => route('filament.admin.studio.members.access-proposals.import', $member)];
         }
 
         $result = $this->shadow->compare($member->id);
+        $result['imported'] = true;
         $accounts = $member->loadMissing('serverAccounts.mediaServer.libraries')->serverAccounts->keyBy('media_server_id');
         foreach ($result['accounts'] as &$row) {
             $server = $accounts->get($row['server_id'])?->mediaServer;
