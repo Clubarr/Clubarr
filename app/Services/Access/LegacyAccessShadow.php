@@ -140,7 +140,8 @@ final class LegacyAccessShadow
     public function reviewRevision(User $member, array $assessment): string
     {
         $memberships = DB::table('access_memberships')->where('user_id', $member->id)->orderBy('id')->get([
-            'id', 'source_type', 'source_id', 'status', 'starts_at', 'ends_at', 'version', 'legacy_snapshot',
+            'id', 'source_type', 'source_id', 'price_kind', 'status', 'starts_at', 'ends_at', 'auto_renew', 'is_trial',
+            'renewal_duration_seconds', 'version', 'legacy_snapshot',
         ])->all();
         $grants = DB::table('access_grants as g')->join('access_memberships as m', 'g.access_membership_id', '=', 'm.id')
             ->where('m.user_id', $member->id)->orderBy('g.id')->get([
