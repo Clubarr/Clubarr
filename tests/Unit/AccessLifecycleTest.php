@@ -2,8 +2,8 @@
 
 namespace Tests\Unit;
 
-use App\Services\Access\AccessResolver;
 use App\Services\Access\AccessRenewalPeriod;
+use App\Services\Access\AccessResolver;
 use App\Services\Access\AccessWindow;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
