@@ -46,6 +46,26 @@ for wanted in ${1:-$(printf '%s\n' "$released" | sed 's/^/v/')}; do
 
   body="$(gh release view "$tag" --json body --jq .body)"
   rest="$(printf '%s\n' "$body" | awk '/<!-- changelog -->/{skip = !skip; next} !skip' | sed -e '/./,$!d')"
+  # For curated releases, drop only a recognized GitHub-generated block.
+  # Retain manual notes and the comparison link; leave ambiguous blocks alone.
+  if [ "$version" = 1.1.0 ] || newer "$version" 1.1.0; then
+    rest="$(printf '%s\n' "$rest" | awk -v heading="## What's Changed" '
+      { line = $0; sub(/\r$/, "", line) }
+      !inside && line == heading { inside=1; buf=$0 ORS; clean=1; entries=0; next }
+      inside && line ~ /^\*\*Full Changelog\*\*: https:\/\/github\.com\/Clubarr\/Clubarr\/compare\// {
+        if (!clean || !entries) printf "%s", buf
+        print $0; inside=0; buf=""; next
+      }
+      inside {
+        buf=buf $0 ORS
+        if (line ~ /^\* .+ by @[^ ]+ in https:\/\/github\.com\/Clubarr\/Clubarr\/pull\/[0-9]+$/) entries++
+        else if (line !~ /^[[:space:]]*$/ && line != "## New Contributors" && line !~ /^\* @[^ ]+ made their first contribution in https:\/\/github\.com\/Clubarr\/Clubarr\/pull\/[0-9]+$/) clean=0
+        next
+      }
+      { print }
+      END { if (inside) printf "%s", buf }
+    ')"
+  fi
   new="$(printf '<!-- changelog -->\n%s\n<!-- changelog -->\n\n%s' "$notes" "$rest")"
   if [ "$new" = "$body" ]; then
     echo "$tag: up to date"
