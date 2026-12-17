@@ -54,6 +54,51 @@ use the source semantic fallback. CI builds a distinct version and verifies
 the booted application's config before and after a restart. Never reuse or
 move a published release tag to repair a wrong target; make a new patch tag.
 
+## Release readiness
+
+Every stable, beta and release candidate promotion must include a completed
+release readiness section in the pull request. Use the repository's
+[PR template](../.github/PULL_REQUEST_TEMPLATE.md), including when a release
+PR is created through the API. Dev images do not require a separate release
+review. Review the actual candidate, not an earlier branch or an unverified
+plan. For stable releases, compare with the previous published stable tag;
+for prereleases, compare with the previous applicable prerelease.
+
+Before merging:
+
+1. Select the semantic version and review the public-facing diff. Update
+   README features, integration capability descriptions, install examples,
+   screenshots and links when affected. Prefer dynamic badges over hardcoded
+   current version text. Screenshots must reflect real shipped behavior.
+2. Move relevant Unreleased changelog entries into the exact version section;
+   include user-visible changes, security updates, breaking changes, known
+   limitations and required upgrade steps. Do not advertise abandoned
+   experiments or internal roadmaps as shipped features. Historical migration
+   and compatibility guidance belongs in the relevant technical guide.
+3. Review configuration and environment variables, API and plugin SDK docs,
+   supported providers, backup/restore and rollback instructions, and roadmap.
+   Check source fallback version, supported plugin/theme versions, Docker
+   Compose, Unraid templates (also the official external template repository),
+   and persistent paths. Update only what actually changed; record why
+   unchanged items are not applicable.
+4. Record dependency audits, all six CI results and relevant manual/provider
+   and browser verification, including any limitations. Never bypass gates or
+   describe unverified behavior as tested.
+
+After merge, confirm green push CI on the exact candidate commit before
+creating a new immutable release tag. The existing Docker workflow handles
+channel selection, smoke tests and public AMD64/ARM64 verification. The
+Release notes workflow synchronizes the changelog to GitHub Releases.
+Check the published release notes, Docker tags/digest and pullability,
+update the external Unraid listing if required, and communicate the verified
+release. Never move a published tag or rebuild an existing immutable version
+to correct documentation; documentation-only fixes can synchronize release
+notes from main.
+
+This checklist is a required human/maintainer review, not an automatic
+guarantee that documentation is accurate. Existing CI and publishing gates
+remain unchanged.
+
 ## Vue interface
 
 Install the Node dependencies with `npm ci` and compile assets with
