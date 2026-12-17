@@ -70,13 +70,13 @@ jobs:
           REPO: ${{ github.repository }}
         run: bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/require-green-ci.sh"
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
 
       # A release is only pushed when the image works: built for amd64, updated from the last
       # release with its data, stopped and restarted (the same checks as on every pull request).
       - name: Check the image before pushing it
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: src
           platforms: linux/amd64
@@ -92,7 +92,7 @@ jobs:
             clubarr-next:release-check /tmp/runtime-check.php /app
 
       - name: Check ARM64 runtime before publishing
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: src
           platforms: linux/arm64
@@ -109,7 +109,7 @@ jobs:
             clubarr-next:release-check-arm64 /tmp/runtime-check.php /app
           echo "ARM64 runtime checks passed"
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -132,14 +132,14 @@ jobs:
           bash "$GITHUB_WORKSPACE/.trusted/.github/scripts/release-channel.sh"
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           tags: type=raw,value=unused,enable=false
           # Tags are set by release-channel.sh, so metadata-action cannot derive the version label itself.
           labels: org.opencontainers.image.version=${{ steps.final.outputs.build_version }}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: src
           platforms: linux/amd64,linux/arm64
