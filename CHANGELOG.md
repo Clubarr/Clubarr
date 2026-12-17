@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.1.0
+
+Standalone member and media administration release. Back up the configuration and database before upgrading. Existing members remain on legacy access authority unless explicitly migrated; Access Engine enforcement is opt-in and disabled by default.
+
+- Access Engine foundation: scoped member/server/library grants, audited exceptions, read-only shadow import and comparison, finite single-use trials and consent-based free renewals. Controlled enforcement is limited to verified Jellyfin/Emby pilot accounts; Plex, Silo, family and unresolved accounts retain legacy authority. Review [the runbook](docs/access-engine-reconciliation.md) before activation. Real-server and production backup rehearsals remain necessary before using enforcement.
+- Commerce retirement: Clubarr no longer includes the experimental payment runtime, checkout or financial schema; upgrades from Commerce development builds require the guarded preflight described in README. Existing ordinary membership and access remain independent of Paywarr. No native crypto payment gateway or Paywarr API integration is included.
+- Plugin SDK: permission-checked extension pages and actions, signed non-executable assets, durable webhook inbox and transactional effect outbox, with SDK 1 compatibility retained.
+
 - Seasons 1.1.0 adds optional seasonal/theme/custom effect colors, validates the data-only palette, and refreshes saved effects when a browser restores a cached page or receives a new settings revision. Existing presets and personal opt-out are preserved (#359, #363). Existing Seasons installations can update through the official plugin manager.
 
 - Keep connection test feedback inside the editor, clear stale results when inputs change, and prefer an existing Arr integration when creating new request routing without changing legacy connections (#355, #356).
@@ -11,8 +19,6 @@
 - Polish shared member controls and compact empty states, link personal recommendations to authorized library search, keep home playback actions restricted to active accounts and maintain desktop sidebar usability at short viewport heights.
 
 - Standard public and member actions default to the shared outlined style; existing explicit overrides and theme manifests still win. Member utility links move to the mobile account menu and desktop pages share the same sidebar. Home keeps a single contextual access action, access management no longer loads club activity or inactive request quotas, and Discover provides a compact access notice, gated administrator controls and personal recommendation rails.
-
-Development toward 1.1 (Commerce & Membership). `develop` images are stamped `1.1.0-dev.<commit>`.
 
 - Sign-in reports explicit connection failures rather than inferring failure from a completed redirect. Shared portal controls theme browser autofill; the empty member home uses a compact welcome and themed shortcuts, without duplicate Discover navigation or decorative horizon. Discover uses its navigation title and retains access checks.
 
