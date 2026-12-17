@@ -1,0 +1,155 @@
+{
+  "id": "clubarr/seasons",
+  "name": "Seasons",
+  "version": "1.1.0",
+  "type": "extension",
+  "description": "Cinematic seasonal effects, scheduled automatically or selected manually. Uses the shared Clubarr visual renderer without changing the active theme.",
+  "author": "Clubarr",
+  "license": "AGPL-3.0-or-later",
+  "clubarr": ">=1.1.0",
+  "sdk": "2",
+  "permissions": [
+    "visual.effects"
+  ],
+  "autoload": {
+    "Clubarr\\Seasons\\": "src/"
+  },
+  "provider": "Clubarr\\Seasons\\SeasonsPlugin",
+  "config": [
+    {
+      "name": "mode",
+      "label": "Activation mode",
+      "type": "select",
+      "options": {
+        "auto": "Automatic",
+        "manual": "Manual",
+        "off": "Off"
+      }
+    },
+    {
+      "name": "preset",
+      "label": "Manual preset",
+      "type": "select",
+      "options": {
+        "christmas": "Christmas",
+        "new-year": "New Year",
+        "halloween": "Halloween",
+        "spring": "Spring",
+        "easter": "Easter",
+        "summer": "Summer",
+        "autumn": "Autumn",
+        "valentine": "Valentine's Day"
+      }
+    },
+    {
+      "name": "intensity",
+      "label": "Intensity",
+      "type": "select",
+      "options": {
+        "subtle": "Subtle",
+        "celebration": "Celebration",
+        "extreme": "Extreme"
+      }
+    },
+    {
+      "name": "timezone",
+      "label": "Time zone (IANA, e.g. Europe/Copenhagen)",
+      "type": "text"
+    },
+    {
+      "name": "density",
+      "label": "Particle density (10–100)",
+      "type": "number"
+    },
+    {
+      "name": "speed",
+      "label": "Animation speed (10–100)",
+      "type": "number"
+    },
+    {
+      "name": "public",
+      "label": "Show on public pages",
+      "type": "select",
+      "options": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    {
+      "name": "member",
+      "label": "Show in member portal",
+      "type": "select",
+      "options": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    {
+      "name": "admin",
+      "label": "Show in admin portal",
+      "type": "select",
+      "options": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    {
+      "name": "schedule",
+      "label": "Custom schedule",
+      "type": "textarea",
+      "help": "Optional JSON, e.g. {\"christmas\":[\"11-20\",\"12-26\"]}. Replaces automatic defaults; use MM-DD."
+    },
+    {
+      "name": "glow",
+      "label": "Lighting and glow (0–100)",
+      "type": "number",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "name": "depth",
+      "label": "Visual depth (0–100)",
+      "type": "number",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "name": "decorations",
+      "label": "Animated decorations",
+      "type": "select",
+      "options": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    {
+      "name": "wind",
+      "label": "Dynamic wind",
+      "type": "select",
+      "options": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    {
+      "name": "palette",
+      "label": "Effect colors",
+      "type": "select",
+      "options": {
+        "seasonal": "Seasonal colors",
+        "theme": "Theme colors",
+        "custom": "Custom colors"
+      }
+    },
+    {
+      "name": "color_primary",
+      "label": "Primary effect color",
+      "type": "text"
+    },
+    {
+      "name": "color_secondary",
+      "label": "Secondary effect color",
+      "type": "text"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+.plugin-checksum { overflow-wrap: anywhere; }
+
+.plugin-settings-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); align-items: start; }
+.plugin-settings-grid .cx-field { align-content: start; }
+.plugin-settings-grid .cx-actions { grid-column: 1 / -1; }

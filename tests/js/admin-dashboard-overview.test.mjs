@@ -32,3 +32,24 @@ test('empty permitted attention is distinct from missing data', async () => {
     assert.match(html, /No configured servers/);
     assert.doesNotMatch(html, /0 of 0 healthy/);
 });
+
+test('Danish overview distinguishes loading and empty cards', async () => {
+    const { setTranslations } = await import('../../resources/js/support/i18n.js');
+    const { readFile } = await import('node:fs/promises');
+    setTranslations(JSON.parse(await readFile('lang/da.json', 'utf8')), 'da');
+    try {
+        const html = await render(DashboardOverview, { attention: [], servers: [] });
+        assert.match(html, /Indlæser systemstatus/);
+        assert.match(html, /Ingen servere konfigureret/);
+    } finally {
+        setTranslations({}, 'en');
+    }
+});
+
+test('first-server shortcut replaces only its equivalent permitted quick action', async () => {
+    const { dashboardShortcuts } = await import('../../resources/js/support/dashboardLayout.js');
+    const actions = [{ url: '/servers/new' }, { url: '/members/new' }];
+    assert.deepEqual(dashboardShortcuts(actions, '/servers/new'), [actions[1]]);
+    assert.deepEqual(dashboardShortcuts(actions, null), actions);
+    assert.deepEqual(dashboardShortcuts(undefined, '/servers/new'), []);
+});

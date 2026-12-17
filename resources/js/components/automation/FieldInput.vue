@@ -1,4 +1,5 @@
 <script setup>
+import { fieldRows } from '../../../theme/geometry.js';
 import { computed } from 'vue';
 import { t } from '../../support/i18n.js';
 
@@ -67,17 +68,10 @@ const hint = computed(() => `${props.id}-hint`);
         </select>
         <input v-else-if="field.type === 'number'" :id="id" v-model="number" type="number" :min="field.min" :max="field.max" :required="field.required" :aria-describedby="field.help ? hint : undefined">
         <input v-else-if="field.type === 'time'" :id="id" v-model="model" type="time" :required="field.required" :aria-describedby="field.help ? hint : undefined">
-        <textarea v-else-if="field.type === 'textarea'" :id="id" v-model="model" rows="4" :required="field.required" :aria-describedby="field.help ? hint : undefined" />
+        <textarea v-else-if="field.type === 'textarea'" :id="id" v-model="model" :rows="fieldRows" :required="field.required" :aria-describedby="field.help ? hint : undefined" />
         <input v-else :id="id" v-model="model" type="text" :required="field.required" :aria-describedby="field.help ? hint : undefined">
         <small v-if="field.help" :id="hint" class="cx-hint">{{ t(field.help) }}</small>
     </div>
 </template>
 
-<style>
-.wb-field { display: grid; gap: .3rem; }
-.wb-field input[type="text"], .wb-field input[type="number"], .wb-field input[type="time"], .wb-field select, .wb-field textarea { min-height: 2.5rem; width: 100%; }
-.wb-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.wb-fieldset legend { padding: 0; font-size: .84rem; font-weight: 560; margin-bottom: .3rem; }
-.wb-fieldset .cx-check { min-height: 2rem; align-items: center; }
-.wb-req { color: var(--cx-fail); }
-</style>
+<style src="../../../theme/components/automation/FieldInput.css"></style>

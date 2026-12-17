@@ -1,6 +1,7 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { Clock3, Gauge, ListChecks, Server, ShieldCheck } from 'lucide-vue-next';
+import { Clock3, Gauge, ListChecks, Server, ShieldCheck } from '../../theme/icons.js';
 import { ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 
@@ -57,13 +58,12 @@ function pause(entry) {
 
 <template>
     <AppShell title="Automation" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header">
-            <h1>Automation</h1>
+        <PageHeader title="Automation">
             <div class="row-actions">
                 <Link class="button secondary" :href="waitingUrl">Waiting list</Link>
-                <Link class="button primary" :href="previewUrl"><ListChecks :size="17" /> {{ preview ? 'Refresh preview' : 'Preview inactivity decisions' }}</Link>
+                <Link class="button primary" :href="previewUrl"><ListChecks data-icon-role="feedback" /> {{ preview ? 'Refresh preview' : 'Preview inactivity decisions' }}</Link>
             </div>
-        </header>
+        </PageHeader>
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <p v-if="action.hasErrors && !graceDialog?.open" class="errors" role="alert">{{ Object.values(action.errors)[0] }}</p>
         <section v-if="member" class="surface section section-heading member-exception">
@@ -73,7 +73,7 @@ function pause(entry) {
 
         <section class="surface section" aria-labelledby="seat-heading">
             <div class="section-heading">
-                <h2 id="seat-heading"><Server :size="19" /> Server places</h2>
+                <h2 id="seat-heading"><Server data-icon-role="playback" /> Server places</h2>
                 <Link class="text-link" :href="templateUrl">Invitation for the waiting list</Link>
             </div>
             <p v-if="!servers.length" class="muted">Add a media server to configure its rules.</p>
@@ -96,7 +96,7 @@ function pause(entry) {
         </section>
 
         <section v-if="preview" class="surface section" aria-labelledby="preview-heading">
-            <h2 id="preview-heading"><ListChecks :size="19" /> Inactivity preview</h2>
+            <h2 id="preview-heading"><ListChecks data-icon-role="playback" /> Inactivity preview</h2>
             <p class="muted">The preview checks current activity and changes no accounts. Showing up to 200 decisions that need attention.</p>
             <p v-if="!decisions.length" class="no-decisions">No warnings, pauses or activity checks pending.</p>
             <ul v-else class="lines decisions">
@@ -118,7 +118,7 @@ function pause(entry) {
 
         <form class="automation-settings" @submit.prevent="optionsForm.post(saveUrl, { preserveScroll: true })">
             <section class="surface section settings-form">
-                <h2><Gauge :size="19" /> Inactivity rules</h2>
+                <h2><Gauge data-icon-role="playback" /> Inactivity rules</h2>
                 <label>Pause access
                     <select v-model="optionsForm.inactivity_scope"><option value="membership">Across the whole membership</option><option value="server">Separately for each server</option></select>
                 </label>
@@ -135,7 +135,7 @@ function pause(entry) {
                 <p class="muted">Set inactive days to 0 to turn off the default. Server rules can override it when access is paused per server. Unverified activity holds the decision.</p>
             </section>
             <section class="surface section settings-form">
-                <h2><Clock3 :size="19" /> Queue and return access</h2>
+                <h2><Clock3 data-icon-role="playback" /> Queue and return access</h2>
                 <label class="checkbox-label"><input v-model="optionsForm.waitlist_auto_invite" type="checkbox"> Automatically invite the next person when a place opens</label>
                 <label class="checkbox-label"><input v-model="optionsForm.waitlist_per_server" type="checkbox"> Let new applicants join a separate queue for each server</label>
                 <label>Hold a place for
@@ -151,7 +151,7 @@ function pause(entry) {
         </form>
 
         <section v-if="groups.length" class="surface section">
-            <h2><ShieldCheck :size="19" /> Group exceptions</h2>
+            <h2><ShieldCheck data-icon-role="playback" /> Group exceptions</h2>
             <ul class="lines"><li v-for="group in groups" :key="group.url">
                 <strong>{{ group.name }}</strong>
                 <label class="exception"><input type="checkbox" :checked="group.exempt" :disabled="groupForm.processing" @change="setGroup(group, $event)"> Skip inactivity pauses</label>
@@ -183,20 +183,4 @@ function pause(entry) {
     </AppShell>
 </template>
 
-<style scoped>
-.section-heading h2, .member-exception { margin-bottom: 0; }
-.server-places, .automation-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .85rem; }
-.server-place { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--base); }
-.server-place header, .server-place footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; }
-.server-place footer, .server-place p { margin-top: .75rem; }
-.server-place dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin: .8rem 0 0; }
-.server-place dt { color: var(--quiet); font-size: .73rem; overflow-wrap: anywhere; }
-.server-place dd { margin: 0; font-size: 1.15rem; font-weight: 720; }
-.server-place dd small { color: var(--quiet); font-size: .78rem; }
-.automation-settings > .settings-form { max-width: none; align-content: start; }
-.full-row { grid-column: 1 / -1; }
-.no-decisions, .decisions { margin-top: .8rem; }
-.decisions li { flex-wrap: wrap; }
-.decisions li .decision-actions { display: flex; flex: 0 1 auto; }
-.exception, .editor .checkbox-label { display: flex; gap: .5rem; align-items: center; }
-</style>
+<style scoped src="../../theme/pages/AdminAccessAutomation.css"></style>

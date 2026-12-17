@@ -50,7 +50,7 @@ class BackupsTest extends TestCase
         Crypt::clearResolvedInstance('encrypter');
     }
 
-    public function test_admin_can_download_and_restore_a_backup_from_settings(): void
+    public function test_legacy_backup_settings_redirect_and_admin_can_download_and_restore(): void
     {
         $this->useKey(str_repeat('a', 32));
         $admin = User::factory()->create(['is_admin' => true]);
@@ -58,8 +58,9 @@ class BackupsTest extends TestCase
         $settings = app(SiteSettings::class);
         $settings->set(['site_name' => 'Before', 'admin_2fa_required' => '0']);
 
-        $this->studio('/admin/settings?tab=backup', 'AdminSettings')->assertJsonPath('props.tab', 'backup');
-        $this->post('/admin/backups', [])->assertRedirect('/admin/settings?tab=backup');
+        $this->get('/admin/settings?tab=backup')->assertRedirect('/admin/backups');
+        $this->studio('/admin/backups', 'AdminBackups')->assertJsonPath('props.canManage', true);
+        $this->post('/admin/backups', [])->assertRedirect('/admin/backups');
         $name = Backups::list()[0]['name'];
         $this->post('/admin/backups/download', ['password' => 'backup secret', 'password_confirmation' => 'backup secret'])
             ->assertDownload()->assertHeader('Cache-Control', 'no-store, private');
@@ -84,7 +85,8 @@ class BackupsTest extends TestCase
 
         $file = app(Backups::class)->export('correct horse battery');
         $this->assertStringNotContainsString('server-key-123', $file);
-        $this->assertStringNotContainsString('Anna', $file);
+        // The email includes a character that cannot occur in the base64 envelope.
+        $this->assertStringNotContainsString('anna@example.com', $file);
 
         // Another installation: other key, other data.
         $this->useKey(str_repeat('b', 32));
@@ -106,9 +108,28 @@ class BackupsTest extends TestCase
         $this->assertSame('radarr-backup-key', MediaServer::sole()->request_settings['movie']['key']);
         $this->assertSame($code, Invitation::sole()->code());
         $this->assertSame('seerr-secret', app(SiteSettings::class)->get('seerr_api_key'));
-        $this->assertTrue(User::where('email', 'anna@example.com')->exists());
+        $this->assertSame('Anna', User::where('email', 'anna@example.com')->sole()->name);
         $this->assertNotEmpty(glob($this->dir.'/backups/clubarr-before-restore-*.sqlite'));
         $this->assertNotEquals($server->getRawOriginal('api_key'), DB::table('media_servers')->value('api_key'));
+    }
+
+    public function test_legacy_financial_backup_is_refused_before_replacing_the_live_database(): void
+    {
+        $this->useKey(str_repeat('a', 32));
+        DB::statement('CREATE TABLE commerce_legacy_fixture (id INTEGER PRIMARY KEY, payload TEXT)');
+        DB::table('commerce_legacy_fixture')->insert(['id' => 1, 'payload' => 'historical private record']);
+        $file = app(Backups::class)->export('test password');
+        DB::statement('DROP TABLE commerce_legacy_fixture');
+        $this->useKey(str_repeat('b', 32));
+        app(SiteSettings::class)->set(['site_name' => 'Live']);
+        try {
+            app(Backups::class)->restoreFile($file, 'test password');
+            $this->fail('Restore should have stopped.');
+        } catch (RuntimeException $error) {
+            $this->assertStringContainsString('Legacy Commerce data', $error->getMessage());
+        }
+        $this->assertSame('Live', DB::table('settings')->where('key', 'site_name')->value('value'));
+        $this->assertFalse(DB::getSchemaBuilder()->hasTable('commerce_legacy_fixture'));
     }
 
     public function test_an_older_downloaded_backup_gains_the_new_request_settings_column_after_restore(): void

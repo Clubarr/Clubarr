@@ -1,4 +1,5 @@
 <script setup>
+import { fieldRows } from '../../theme/geometry.js';
 defineProps({ fields: Array, form: Object, disabled: Boolean });
 
 function describedBy(field, errors) {
@@ -15,7 +16,7 @@ function describedBy(field, errors) {
         </label>
         <template v-else>
             <label :for="field.id">{{ field.label }}</label>
-            <textarea v-if="field.type === 'textarea'" :id="field.id" v-model="form[field.id]" rows="4" :maxlength="field.max"
+            <textarea v-if="field.type === 'textarea'" :id="field.id" v-model="form[field.id]" :rows="fieldRows" :maxlength="field.max"
                 :disabled="disabled" :placeholder="field.placeholder" :aria-invalid="!!form.errors[field.id]"
                 :aria-describedby="describedBy(field, form.errors)"></textarea>
             <select v-else-if="field.type === 'select' || field.type === 'multiselect'" :id="field.id" v-model="form[field.id]"

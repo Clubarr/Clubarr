@@ -1,0 +1,7 @@
+.home-request { display: grid; grid-template-columns: 4rem minmax(0, 1fr); align-items: start; gap: .75rem; min-width: 0; padding: .8rem 0; border-top: 1px solid var(--mx-line); }
+.home-request:first-child { border-top: 0; }
+.home-request-info { display: grid; justify-items: start; gap: .3rem; min-width: 0; }
+.home-request-title { font-weight: 650; color: var(--mx-text); overflow-wrap: anywhere; text-decoration: none; }
+a.home-request-title:hover { text-decoration: underline; }
+.home-request-info .mx-status { white-space: normal; }
+.home-request-info .mx-btn { margin-top: .15rem; }

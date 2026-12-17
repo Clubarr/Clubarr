@@ -8,7 +8,7 @@ use App\Models\User;
 /** Built-in navigation identifiers, using the same permission map as the routes. */
 final class AdminNavigation
 {
-    public const GROUPS = ['people', 'media', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
+    public const GROUPS = ['people', 'media', 'requests', 'insights', 'community', 'mail', 'website', 'system', 'security', 'automation', 'from-plugins'];
 
     private const DEFAULT_CLOSED = self::GROUPS;
 

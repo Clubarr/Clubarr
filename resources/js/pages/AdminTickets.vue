@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
-import { ArrowUpRight, Search } from 'lucide-vue-next';
+import { ArrowUpRight, Search } from '../../theme/icons.js';
 import { reactive, watch } from 'vue';
 import AdminSupportNav from '../components/AdminSupportNav.vue';
 import AppShell from '../components/AppShell.vue';
@@ -30,7 +30,7 @@ function search() {
                     <label>Assigned to<select v-model="filters.assignee" aria-label="Assigned to" :disabled="filters.mine"><option value="">Anyone</option><option v-for="person in staff" :key="person.id" :value="person.id">{{ person.name }}</option></select></label>
                 </div>
                 <label class="checkbox-label"><input v-model="filters.mine" type="checkbox"> Only tickets assigned to me</label>
-                <button class="button secondary"><Search :size="16" /> Filter tickets</button>
+                <button class="button secondary"><Search data-icon-role="action" /> Filter tickets</button>
             </form>
             <div v-if="tickets.data.length" class="ticket-list">
                 <Link v-for="ticket in tickets.data" :key="ticket.id" :href="ticket.url" class="ticket-row">
@@ -41,7 +41,7 @@ function search() {
                     <div class="row-actions">
                         <span class="pill" :class="{ good: ticket.status === 'answered' }">{{ statuses[ticket.status] ?? ticket.status }}</span>
                         <span class="pill">{{ priorities[ticket.priority] ?? ticket.priority }}</span>
-                        <small v-if="ticket.activity" class="muted">{{ ticket.activity }}</small><ArrowUpRight :size="16" />
+                        <small v-if="ticket.activity" class="muted">{{ ticket.activity }}</small><ArrowUpRight data-icon-role="action" />
                     </div>
                 </Link>
             </div>
@@ -51,9 +51,4 @@ function search() {
     </AppShell>
 </template>
 
-<style scoped>
-.ticket-list, .empty { margin-top: 1.15rem; }
-.ticket-row { display: flex; align-items: center; justify-content: space-between; gap: .65rem 1rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding: .8rem 0; }
-.ticket-row:hover strong { color: var(--accent); }
-.ticket-label { display: grid; min-width: 0; gap: .25rem; overflow-wrap: anywhere; }
-</style>
+<style scoped src="../../theme/pages/AdminTickets.css"></style>

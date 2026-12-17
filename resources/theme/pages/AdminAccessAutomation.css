@@ -1,0 +1,15 @@
+.section-heading h2, .member-exception { margin-bottom: 0; }
+.server-places, .automation-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--v3-gap, .85rem); }
+.server-place { min-width: 0; padding: var(--v3-padding, 1rem); border: 1px solid var(--line); border-radius: var(--v3-radius, .75rem); background: var(--base); }
+.server-place header, .server-place footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--v3-gap, .55rem); }
+.server-place footer, .server-place p { margin-top: .75rem; }
+.server-place dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--v3-gap, .4rem); margin: .8rem 0 0; }
+.server-place dt { color: var(--quiet); font-size: .73rem; overflow-wrap: anywhere; }
+.server-place dd { margin: 0; font-size: 1.15rem; font-weight: 720; }
+.server-place dd small { color: var(--quiet); font-size: .78rem; }
+.automation-settings > .settings-form { max-width: none; align-content: start; }
+.full-row { grid-column: 1 / -1; }
+.no-decisions, .decisions { margin-top: .8rem; }
+.decisions li { flex-wrap: wrap; }
+.decisions li .decision-actions { display: flex; flex: 0 1 auto; }
+.exception, .editor .checkbox-label { display: flex; gap: var(--v3-gap, .5rem); align-items: center; }

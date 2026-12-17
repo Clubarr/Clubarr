@@ -10,6 +10,9 @@ Schedule::command('clubarr:silo-events')->everyMinute()->withoutOverlapping(2)->
 Schedule::command('clubarr:import-activity --history')->hourlyAt(23)->withoutOverlapping(60);
 Schedule::command('clubarr:monitor')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:send-report')->dailyAt('07:15');
+if (config('clubarr.access_engine') === true) {
+    Schedule::command('clubarr:access-dispatch')->everyMinute()->withoutOverlapping();
+}
 Schedule::command('clubarr:check-access')->hourly()->withoutOverlapping();
 Schedule::command('clubarr:stream-limits')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:waitlist')->everyTenMinutes()->withoutOverlapping();
@@ -30,6 +33,8 @@ Schedule::command('clubarr:housekeeping')->dailyAt('05:13');
 Schedule::command('queue:prune-failed --hours=720')->daily();
 Schedule::command('auth:clear-resets')->hourly();
 Schedule::command('clubarr:plugin-updates')->dailyAt('04:40')->withoutOverlapping();
+Schedule::command('clubarr:plugin-webhooks')->everyMinute()->withoutOverlapping();
+Schedule::command('clubarr:plugin-effects')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:webhooks')->everyMinute()->withoutOverlapping();
 Schedule::command('clubarr:security-cleanup')->dailyAt('03:50')->withoutOverlapping();
 Schedule::command('clubarr:enforce-policies')->everyMinute()->withoutOverlapping(5);

@@ -6,73 +6,28 @@
     @php
         use App\Services\Backdrop;
         use App\Services\Theme;
-        $look = Theme::pageColors();
         $account = auth()->user();
         $accountTheme = $account instanceof \App\Models\User && $account->disabled_at === null
             ? ['admin' => $account->themePreference('admin'), 'member' => $account->themePreference('member')]
             : null;
         $public = request()->routeIs('filament.*.auth.login', 'filament.*.auth.password-reset.*', 'filament.app.setup', 'filament.app.apply', 'filament.app.waitlist', 'filament.app.waitlist.restore', 'filament.app.claim', 'filament.app.ticket.guest', 'filament.app.join');
-        $font = Theme::font();
-        $fontFamily = strtolower(str_replace(' ', '-', $font));
-        // The member pages (Phase 4) use the club's font too; the admin area keeps the system font.
+        // Public and member shells resolve their own selection; admin keeps its existing defaults.
         $member = ! $public && ! request()->routeIs('filament.admin.*');
+        $scope = $public ? 'public' : ($member ? 'member' : null);
+        $look = Theme::pageColors($scope);
+        $font = Theme::font($scope);
+        $fontFamily = strtolower(str_replace(' ', '-', $font));
     @endphp
     <meta name="theme-color" content="{{ $look['bg'] }}">
     <link rel="icon" href="{{ Theme::iconUrl() }}">
     <link rel="manifest" href="{{ route('manifest') }}">
     <link rel="apple-touch-icon" href="{{ Theme::iconUrl(true) }}">
-    {{ Theme::tokens() }}
-    @if ($public)
-        <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ $fontFamily }}:400,500,600,700&display=swap">
-        <style>
-            :root { --public-font: '{{ $font }}', system-ui, sans-serif; }
-            .public-layout { position: relative; font-family: var(--public-font); }
-            .public-layout h1 { font-family: var(--cb-font-display, var(--public-font)); }
-            .clubarr-public-backdrop { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-            body:has(.mx-public) .clubarr-public-backdrop { display: block; }
-            .clubarr-public-backdrop .cb-bg-fixed, .clubarr-public-backdrop .cb-backdrop { z-index: 0; }
-            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public { background: transparent; }
-            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-top,
-            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-showcase,
-            body:has(.clubarr-public-backdrop .cb-bg, .clubarr-public-backdrop .cb-backdrop) .mx-public-foot { background: var(--mx-surface); }
-        </style>
-    @elseif ($member)
-        <link rel="stylesheet" href="https://fonts.bunny.net/css?family={{ $fontFamily }}:400,500,600,700&display=swap">
-        <style>:root { --member-font: '{{ $font }}', ui-sans-serif, system-ui, sans-serif; }</style>
-    @endif
-    <link rel="stylesheet" href="{{ Theme::baseStylesheet() }}">
-    @if (Theme::stylesheet())
-        <link rel="stylesheet" href="{{ Theme::stylesheet() }}">
-    @endif
-    <style>
-        :root {
-            --base: {{ $look['bg'] }};
-            --panel: {{ $look['card'] }};
-            --line: {{ $look['line'] }};
-            --quiet: {{ $look['muted'] }};
-            --foreground: {{ $look['text'] }};
-            --accent: {{ Theme::accentHex() }};
-            --on-accent: {{ Theme::onAccentHex() }};
-        }
-    </style>
+    {{ \App\Services\ThemeSurfaces::fragment('inertia-head', ['scope' => $scope, 'public' => $public, 'member' => $member, 'look' => $look, 'font' => $font, 'fontFamily' => $fontFamily]) }}
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/qrcode.js') }}" defer></script>
     <script nonce="{{ Vite::cspNonce() }}" src="{{ asset('js/clubarr-share.js') }}" defer></script>
-    <script nonce="{{ Vite::cspNonce() }}">
-        (function () {
-            var account = @json($accountTheme);
-            var system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            function mode(scope, key) {
-                var saved = account && account[scope];
-                if (saved === 'dark' || saved === 'light') return saved;
-                try { saved = localStorage.getItem(key); } catch (e) {}
-                return saved === 'dark' || saved === 'light' ? saved : system;
-            }
-            document.documentElement.dataset.cxTheme = mode('admin', 'cx-theme');
-            document.documentElement.dataset.mxTheme = mode('member', 'mx-theme');
-        })();
-    </script>
+    {{ \App\Services\ThemeSurfaces::fragment('inertia-mode', ['accountTheme' => $accountTheme]) }}
     @vite('resources/js/clubarr.js')
-    <link rel="stylesheet" href="{{ asset('css/motion-atmosphere.css') }}?v={{ config('clubarr.version') }}">
+    {{ \App\Services\ThemeSurfaces::fragment('inertia-motion') }}
     {{ Theme::pluginCss() }}
     {{ Theme::customCss() }}
     @inertiaHead

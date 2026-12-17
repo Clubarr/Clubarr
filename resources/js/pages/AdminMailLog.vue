@@ -80,11 +80,4 @@ function resend(entry) {
     </AppShell>
 </template>
 
-<style scoped>
-.log-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem; border-bottom: 1px solid var(--cx-line); padding-block: .7rem; overflow-wrap: anywhere; }
-.log-row h2 { font-size: 1rem; margin: 0; }
-.log-row p { margin: .25rem 0 0; }
-.preview { margin: auto; width: min(52rem, 94vw); color: var(--cx-text); }
-.preview iframe { display: block; width: 100%; height: 60vh; border: 0; background: white; margin-bottom: 1rem; }
-.preview pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-</style>
+<style scoped src="../../theme/pages/AdminMailLog.css"></style>

@@ -1,9 +1,10 @@
 <script setup>
+import { defaults } from '../../../theme/geometry.js';
 // The ticket stub: membership at a glance. The stub on the right holds one
 // number (days left, servers, …); the tone says how things stand.
 defineProps({
     title: { type: String, required: true },
-    tone: { type: String, default: 'accent' }, // accent | muted | warn | fail
+    tone: { type: String, default: defaults.ticketTone }, // accent | muted | warn | fail
     stub: [String, Number],
     stubLabel: String,
     level: { type: Number, default: 2 },

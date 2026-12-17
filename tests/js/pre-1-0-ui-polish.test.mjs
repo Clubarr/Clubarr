@@ -37,7 +37,7 @@ test('integration checkbox has a dedicated non-stretching control and count row'
     const view = source('resources/js/components/admin/IntegrationOverview.vue');
     assert.match(view, /class="cx-check cx-integration-unused"/);
     assert.match(view, /class="cx-hint cx-integration-count"/);
-    assert.match(view, /input\[type=checkbox\].*width: auto/);
+    assert.match(source('resources/theme/components/admin/IntegrationOverview.css'), /input\[type=checkbox\].*width: auto/);
 });
 
 test('discover does not duplicate a popular title as a large featured card', () => {

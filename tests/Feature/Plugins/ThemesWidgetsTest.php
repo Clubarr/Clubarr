@@ -55,7 +55,26 @@ class ThemesWidgetsTest extends TestCase
         $this->assertSame('classic', Theme::current());
 
         $this->post('/admin/plugins/theme', ['id' => null]);
-        $this->assertStringNotContainsString('clubarr-theme-plugin', $this->get('/admin')->getContent());
+        $this->assertSame('outlined', Theme::buttonStyle('member', 'dark'));
+        $this->assertSame('outlined', Theme::buttonStyle('public', 'light'));
+        $this->assertSame('mixed', Theme::buttonStyle('admin', 'dark'));
+        $this->assertStringNotContainsString('--mx-bg:#f4f7f9', $this->get('/admin')->getContent());
+    }
+
+    public function test_standard_action_style_is_consistent_but_explicit_preferences_win(): void
+    {
+        $settings = app(SiteSettings::class);
+        $settings->set(['theme_member_button_style' => 'inherit', 'theme_public_button_style' => 'inherit']);
+        $this->assertSame('outlined', Theme::buttonStyle('member', 'light'));
+        $this->assertSame('outlined', Theme::buttonStyle('member', 'dark'));
+        $this->assertSame('outlined', Theme::buttonStyle('public', 'dark'));
+        $this->assertSame('mixed', Theme::buttonStyle('admin', 'dark'));
+
+        $settings->set(['theme_member_button_style' => 'filled']);
+        $this->assertSame('filled', Theme::buttonStyle('member', 'dark'));
+        $this->assertSame('filled', Theme::buttonStyle('public', 'dark'));
+        $settings->set(['theme_public_button_style' => 'mixed']);
+        $this->assertSame('mixed', Theme::buttonStyle('public', 'dark'));
     }
 
     public function test_theme_plugin_modes_are_scoped_to_the_active_layout(): void
@@ -92,13 +111,36 @@ class ThemesWidgetsTest extends TestCase
             ->assertSee('--mx-bg:#f4f7f9', false)
             ->assertSee('--mx-bg:#0e1720', false)
             ->assertSee('--accent:#2f6f8f', false)
-            ->assertSee('var(--mx-bg,', false)
+            ->assertSee('--bg: var(--mx-bg)', false)
             ->assertSee('id="site-theme-toggle"', false)
             ->assertSee('mx-theme', false)
             ->assertSee('class="hero-content"', false);
 
         app(SiteSettings::class)->set(['brand_color' => '#245678']);
         $this->get('/')->assertOk()->assertSee('--accent: #245678', false)->assertDontSee('--accent:#2f6f8f', false);
+    }
+
+    public function test_landing_inherits_member_base_font_and_accent_without_changing_admin_selection(): void
+    {
+        $manager = app(PluginManager::class);
+        $plugin = $manager->install($this->theme(), 'upload', null, true);
+        $manager->enable($plugin);
+        app(SiteSettings::class)->set(['theme' => 'foyer', 'brand_color' => '', 'font' => '', 'theme_member_plugin' => $plugin->id, 'theme_public_plugin' => 'inherit', 'theme_admin_plugin' => 'default', 'landing_enabled' => '1']);
+
+        $this->assertSame('foyer', Theme::current('admin'));
+        $this->assertSame('classic', Theme::current('member'));
+        $this->assertSame('Inter', Theme::font('member'));
+        $this->assertSame(Theme::font('member'), Theme::font('public'));
+        $this->assertNull(Theme::displayFont('public'));
+        $this->get('/')->assertOk()
+            ->assertSee('css/member-tokens.css', false)
+            ->assertSee('--accent: #7c3aed', false)
+            ->assertSee("--member-font: 'Inter'", false);
+
+        app(SiteSettings::class)->set(['theme_public_plugin' => 'default', 'brand_color' => '#245678']);
+        $this->assertSame('Instrument Sans', Theme::font('public'));
+        $this->assertSame('Inter', Theme::font('member'));
+        $this->get('/')->assertOk()->assertSee('--accent: #245678', false);
     }
 
     public function test_a_theme_can_only_set_allowed_tokens_with_safe_values(): void

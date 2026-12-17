@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, Link, router } from '@inertiajs/vue3';
-import { Activity, CalendarClock, Database, DatabaseBackup, FileJson, HardDrive, ListTodo, Plug, RefreshCw, Server, Tag } from 'lucide-vue-next';
+import { Activity, CalendarClock, Database, DatabaseBackup, FileJson, HardDrive, ListTodo, Plug, RefreshCw, Server, Tag } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -50,8 +50,8 @@ function refresh() {
 <template>
     <AppShell title="System health" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <PageHeader eyebrow="System" title="System health" description="The database, queue workers, scheduler, backups, media servers and outside services in one place.">
-            <a class="cx-btn" :href="jsonUrl" target="_blank" rel="noopener"><FileJson :size="16" /> JSON</a>
-            <button type="button" class="cx-btn is-primary" :disabled="refreshing" @click="refresh"><RefreshCw :size="16" /> {{ refreshing ? 'Checking…' : 'Check again' }}</button>
+            <a class="cx-btn" :href="jsonUrl" target="_blank" rel="noopener"><FileJson data-icon-role="action" /> JSON</a>
+            <button type="button" class="cx-btn is-primary" :disabled="refreshing" @click="refresh"><RefreshCw data-icon-role="action" /> {{ refreshing ? 'Checking…' : 'Check again' }}</button>
         </PageHeader>
 
         <Deferred data="snapshot">
@@ -67,7 +67,7 @@ function refresh() {
             <div class="cx-stats">
                 <div v-for="[key, label] in [['ok', t('Healthy')], ['warn', t('Warning')], ['fail', t('Failed')], ['off', t('Off')], ['unknown', t('Unknown')]]" :key="key" class="cx-stat"><span class="cx-stat-label">{{ label }}</span><strong class="cx-stat-value">{{ counts[key] }}</strong></div>
             </div>
-            <div class="cx-actions"><button type="button" class="cx-btn" @click="downloadSummary"><FileJson :size="16" /> {{ t('Download limited health summary') }}</button><span class="cx-hint">{{ t('Summary excludes service addresses, file paths and error messages.') }}</span></div>
+            <div class="cx-actions"><button type="button" class="cx-btn" @click="downloadSummary"><FileJson data-icon-role="action" /> {{ t('Download limited health summary') }}</button><span class="cx-hint">{{ t('Summary excludes service addresses, file paths and error messages.') }}</span></div>
             <div class="cx-grid cx-grid-3">
                 <Panel title="Version" :icon="Tag">
                     <dl class="cx-dl">
@@ -105,9 +105,9 @@ function refresh() {
                     <p v-if="c.disk?.error" class="cx-error">Could not be checked ({{ c.disk.error }}).</p>
                     <p v-else-if="c.disk?.status === 'off'" class="cx-hint">The free space can not be read here.</p>
                     <template v-else>
-                        <p style="margin-bottom: .5rem"><strong>{{ bytes(c.disk.free_bytes) }}</strong> free of {{ bytes(c.disk.total_bytes) }}</p>
+                        <p class="health-disk-summary"><strong>{{ bytes(c.disk.free_bytes) }}</strong> free of {{ bytes(c.disk.total_bytes) }}</p>
                         <Meter :value="c.disk.used_percent" :warn="90" :fail="98" :label="`${c.disk.used_percent}% used`" />
-                        <dl class="cx-dl" style="margin-top: .8rem">
+                        <dl class="cx-dl health-disk-details">
                             <dt>Used</dt><dd>{{ c.disk.used_percent }}%</dd>
                             <dt>Backups</dt><dd>{{ bytes(c.disk.backups_bytes) }}</dd>
                         </dl>
@@ -125,7 +125,7 @@ function refresh() {
                                 <StatusBadge :status="worker.running ? 'ok' : 'fail'" :label="worker.running ? 'Running' : 'Stopped'" />
                             </li>
                         </ul>
-                        <dl class="cx-dl cx-panel-body" style="border-top: 1px solid var(--cx-line)">
+                        <dl class="cx-dl cx-panel-body health-panel-details">
                             <dt>Waiting</dt><dd>{{ Object.entries(c.queue.pending).map(([q, n]) => `${q} ${number(n)}`).join(' · ') }}</dd>
                             <dt>{{ t('Delayed jobs') }}</dt><dd>{{ Object.entries(c.queue.delayed ?? {}).map(([q, n]) => `${q} ${number(n)}`).join(' · ') || '—' }}</dd>
                             <dt>Oldest wait</dt><dd>{{ seconds(c.queue.oldest_waiting_seconds) }}</dd>
@@ -142,13 +142,14 @@ function refresh() {
                         <dt>Last run</dt><dd>{{ c.scheduler.last_run_at ? relative(c.scheduler.last_run_at) : 'Never seen' }}</dd>
                         <dt>At</dt><dd>{{ dateTime(c.scheduler.last_run_at) }}</dd>
                     </dl>
-                    <p v-if="c.scheduler?.status === 'fail'" class="cx-hint" style="margin-top: .6rem">Reminders, syncs and backups wait until the scheduler runs again. In the Docker image it starts by itself; restart the container if it stays red.</p>
+                    <p v-if="c.scheduler?.status === 'fail'" class="cx-hint health-scheduler-hint">Reminders, syncs and backups wait until the scheduler runs again. In the Docker image it starts by itself; restart the container if it stays red.</p>
                 </Panel>
 
                 <Panel title="Backups" :icon="DatabaseBackup">
                     <template #actions><StatusBadge :status="c.backups?.awaiting_first ? 'info' : c.backups?.status" :label="c.backups?.awaiting_first ? t('Awaiting first backup') : undefined" /></template>
                     <p v-if="c.backups?.error" class="cx-error">Could not be checked ({{ c.backups.error }}).</p>
                     <p v-else-if="c.backups?.awaiting_first" class="cx-hint">{{ t('The first scheduled backup is not overdue.') }}</p>
+                    <p v-else-if="c.backups?.schedule === 'off'" class="cx-hint">{{ t('Scheduled backups are off') }}. {{ t('Make manual backups regularly or enable a schedule.') }}</p>
                     <p v-else-if="c.backups?.status === 'off'" class="cx-hint">Not SQLite: back up the database with its own tools.</p>
                     <dl v-else class="cx-dl">
                         <dt>Newest</dt><dd>{{ c.backups.newest_at ? relative(c.backups.newest_at) : 'None yet' }}</dd>
@@ -211,3 +212,5 @@ function refresh() {
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminSystemHealth.css"></style>

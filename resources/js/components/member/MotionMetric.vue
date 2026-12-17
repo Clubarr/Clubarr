@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { counterFrame, motionDuration } from '../../support/motion.js';
+import { counterFrame, motionDuration } from '../../../theme/motion.js';
 
 const props = defineProps({ value: { type: Number, required: true }, format: { type: Function, required: true }, profile: String });
 const target = computed(() => Math.max(0, Math.round(Number.isFinite(props.value) ? props.value : 0)));
@@ -21,7 +21,7 @@ function settle() {
 function animate(from) {
     settle();
     const to = target.value, ms = duration.value;
-    if (!mounted || !ms || !media || media.matches || document.hidden || from === to) return;
+    if (!mounted || document.documentElement.hasAttribute('data-effects-off') || !ms || !media || media.matches || document.hidden || from === to) return;
     shown.value = from;
     let start;
     const tick = time => {

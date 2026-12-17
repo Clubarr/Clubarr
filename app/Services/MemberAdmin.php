@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Access\AccessCoordinator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What an admin does to a member, for one or many at once: pause, let back
@@ -27,7 +29,20 @@ class MemberAdmin
     /** @return list<string> */
     public function enable(User $user): array
     {
-        $user->forceFill(['disabled_at' => null, 'inactive_paused_at' => null, 'inactive_warned_at' => null])->save();
+        AccessCoordinator::legacy($user->id);
+        $enabled = DB::transaction(function () use ($user): bool {
+            $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            if (app(MemberAccountProtection::class)->pending($locked)) {
+                return false;
+            }
+            $locked->forceFill(['disabled_at' => null, 'inactive_paused_at' => null, 'inactive_warned_at' => null])->save();
+
+            return true;
+        }, 3);
+        if (! $enabled) {
+            return [app(MemberAccountProtection::class)->holdReason()];
+        }
+        $user->refresh();
         Audit::log('member.enabled', $user);
         $failed = $user->hasAccessExpired() ? [] : $this->access->enableAll($user);
         $this->discord->sync($user);
@@ -36,12 +51,12 @@ class MemberAdmin
     }
 
     /** @return list<string> */
-    public function setEnd(User $user, ?Carbon $until): array
+    public function setEnd(User $user, ?Carbon $until, bool $enableRemote = true): array
     {
         $user->forceFill(['access_expires_at' => $until, 'expiry_warned_at' => null])->save();
         Audit::log('member.access_changed', $user, ['until' => $until?->toIso8601String()]);
 
-        return ! $user->hasAccessExpired() && $user->disabled_at === null ? $this->access->enableAll($user) : [];
+        return $enableRemote && ! $user->hasAccessExpired() && $user->disabled_at === null ? $this->access->enableAll($user) : [];
     }
 
     /** Reconcile a failed batch change without applying the local change a second time. @return list<string> */
@@ -57,6 +72,9 @@ class MemberAdmin
     /** Removes the member's users everywhere and then the member; kept when a server failed. @return list<string> */
     public function remove(User $user): array
     {
+        if (($reason = app(MemberAccountProtection::class)->reason($user)) !== null) {
+            return [$reason];
+        }
         $failed = $this->access->removeAll($user);
         $this->discord->sync($user);
         if ($failed === []) {

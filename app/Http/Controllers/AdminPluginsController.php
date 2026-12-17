@@ -16,6 +16,7 @@ use App\Services\Audit;
 use App\Services\Health\IntegrationHealth;
 use App\Services\SiteSettings;
 use App\Services\Theme;
+use App\Services\ThemeStudio;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use JsonException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Throwable;
 
@@ -57,12 +60,73 @@ final class AdminPluginsController
             'themes' => $installed->where('type', 'theme')->map(fn (Plugin $p) => ['id' => $p->id, 'name' => $p->name, 'state' => $p->state, 'base' => $p->manifest['theme']['base'] ?? null,
                 'tokens' => $p->manifest['theme']['tokens'] ?? []])->values(),
             'activeTheme' => Theme::plugin()?->id,
+            'themeStudioDraft' => ThemeStudio::savedDraft(),
+            'themeStudioDraftInvalid' => ThemeStudio::savedDraftInvalid(),
+            'themeStudioSettings' => Theme::previewSettings(),
+            'themeStudioSources' => $this->studioSources($installed, $bundled),
             'themeSelections' => collect(Theme::SCOPES)->mapWithKeys(fn (string $scope) => [$scope => Theme::selection($scope)])->all(),
             'themeIntensity' => Theme::motionIntensity(),
+            'themeButtonStyles' => ['member' => Theme::buttonStyleOverride('member'), 'public' => Theme::buttonStyleOverride('public')],
             'themeEffects' => collect(['glow', 'glass', 'motion', 'posters'])->mapWithKeys(fn (string $effect) => [$effect => app(SiteSettings::class)->get('theme_'.$effect) !== '0'])->all(),
             'widgets' => app(Widgets::class)->available(),
             'widgetLayout' => Widgets::layout(),
         ]);
+    }
+
+    /**
+     * @param  iterable<Plugin>  $installed
+     * @param  array<string, Manifest>  $bundled
+     * @return list<array{id: string, name: string, version: string, draft: string}>
+     */
+    private function studioSources(iterable $installed, array $bundled): array
+    {
+        $sources = [];
+        $seen = [];
+        foreach ($installed as $plugin) {
+            $seen[$plugin->id] = true;
+            $draft = ThemeStudio::draftFromManifest($plugin->manifest);
+            if ($draft !== null) {
+                $sources[] = ['id' => $plugin->id, 'name' => $plugin->name, 'version' => $plugin->version, 'draft' => $draft];
+            }
+        }
+        foreach ($bundled as $id => $manifest) {
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $draft = ThemeStudio::draftFromManifest($manifest->data);
+            if ($draft !== null) {
+                $sources[] = ['id' => $manifest->id(), 'name' => (string) $manifest->data['name'], 'version' => $manifest->version(), 'draft' => $draft];
+            }
+        }
+
+        return $sources;
+    }
+
+    public function saveThemeDraft(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['draft' => ['required', 'string', 'max:'.ThemeStudio::MAX_BYTES]]);
+        ThemeStudio::saveDraft($data['draft']);
+
+        return back()->with('success', __('Theme draft saved.'));
+    }
+
+    public function exportThemeDraft(Request $request): BinaryFileResponse
+    {
+        $data = $request->validate([
+            'slug' => ['required', 'string', 'regex:/^[a-z0-9][a-z0-9-]{1,40}$/D'],
+            // Valid UTF-8 without control characters, so the manifest can be encoded.
+            'name' => ['required', 'string', 'max:80', 'regex:/^[^\p{C}]+$/u'],
+            'version' => ['required', 'string', 'max:50'],
+        ]);
+        try {
+            $path = ThemeStudio::exportPackage($data['slug'], $data['name'], $data['version']);
+        } catch (InvalidPlugin $e) {
+            throw ValidationException::withMessages(['export' => $e->errors]);
+        } catch (JsonException) {
+            throw ValidationException::withMessages(['export' => __('The theme could not be exported. Check the name and version.')]);
+        }
+
+        return response()->download($path, 'studio-'.$data['slug'].'-'.$data['version'].'.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend(true);
     }
 
     /** Uses a theme plugin, or Clubarr's own look again (null). */
@@ -101,6 +165,8 @@ final class AdminPluginsController
                 'selections.admin' => ['required', 'string', 'max:83'],
                 'selections.member' => ['required', 'string', 'max:83'],
                 'selections.public' => ['required', 'string', 'max:83'],
+                'buttonStyles' => ['sometimes', 'array:member,public'],
+                'buttonStyles.*' => ['required', 'string', Rule::in(['inherit', ...Theme::BUTTON_STYLES])],
                 'effects' => ['sometimes', 'array:glow,glass,motion,posters'],
                 'effects.*' => ['required', 'boolean'],
                 'intensity' => ['sometimes', 'required', 'string', Rule::in(Theme::MOTION_INTENSITIES)],
@@ -113,6 +179,9 @@ final class AdminPluginsController
                 }
                 $values['theme_'.$scope.'_plugin'] = $id;
             }
+            foreach ($data['buttonStyles'] ?? [] as $scope => $style) {
+                $values['theme_'.$scope.'_button_style'] = $style;
+            }
             foreach ($data['effects'] ?? [] as $effect => $enabled) {
                 $values['theme_'.$effect] = $enabled ? '1' : '0';
             }
@@ -120,7 +189,7 @@ final class AdminPluginsController
                 $values['theme_motion_intensity'] = $data['intensity'];
             }
             app(SiteSettings::class)->set($values);
-            Audit::log('plugin.theme_chosen', null, ['selections' => $data['selections'], 'effects' => $data['effects'] ?? [], 'intensity' => Theme::motionIntensity()]);
+            Audit::log('plugin.theme_chosen', null, ['selections' => $data['selections'], 'effects' => $data['effects'] ?? [], 'intensity' => Theme::motionIntensity(), 'buttonStyles' => $data['buttonStyles'] ?? []]);
 
             return back()->with('success', __('Theme applied.'));
         }
@@ -330,7 +399,9 @@ final class AdminPluginsController
         foreach (glob(base_path('plugins/*/*/plugin.json')) ?: [] as $file) {
             try {
                 $manifest = Manifest::fromFile($file);
-                $found[$manifest->id()] = $manifest;
+                if (! PluginManager::retired($manifest->id())) {
+                    $found[$manifest->id()] = $manifest;
+                }
             } catch (Throwable) {
                 // A broken bundled manifest is a bug in Clubarr; the test suite checks them.
             }
@@ -392,6 +463,8 @@ final class AdminPluginsController
     {
         return ['plugins' => route('filament.admin.studio.plugins'), 'upload' => route('filament.admin.studio.plugins.upload'),
             'safeMode' => route('filament.admin.studio.plugins.safe-mode'), 'theme' => route('filament.admin.studio.plugins.theme'),
+            'themeDraft' => route('filament.admin.studio.plugins.theme-draft'),
+            'themeDraftExport' => route('filament.admin.studio.plugins.theme-draft-export'),
             'widgets' => route('filament.admin.studio.plugins.widgets'), 'marketplace' => route('filament.admin.studio.plugins.marketplace'), 'languages' => route('filament.admin.studio.settings.languages')];
     }
 

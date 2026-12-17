@@ -1,7 +1,11 @@
 <script setup>
-import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
+import MxNotice from '../components/member/MxNotice.vue';
+import MxSection from '../components/member/MxSection.vue';
+import MxSkeleton from '../components/member/MxSkeleton.vue';
+import TitleRail from '../components/member/TitleRail.vue';
 import RequestAccess from '../components/RequestAccess.vue';
 import DiscoverRails from '../components/member/requests/DiscoverRails.vue';
 import MyRequests from '../components/member/requests/MyRequests.vue';
@@ -10,6 +14,7 @@ import SearchPanel from '../components/member/requests/SearchPanel.vue';
 import TitleDetail from '../components/member/requests/TitleDetail.vue';
 import { focusFragment } from '../support/focusFragment.js';
 import { mark, t } from '../support/i18n.js';
+import { portalVisible, recommendationItems } from '../support/memberPortalV3.js';
 import { inlineFailure } from '../support/inlineFailure.js';
 import { catalogueAction, catalogueIdKind, requestable, watchLinks } from '../support/requestAvailability.js';
 
@@ -17,7 +22,7 @@ const props = defineProps({
     site: Object, viewer: Object, urls: Object, current: String, search: String,
     catalog: Object, history: Array, playback: [Object, Array], remaining: Number, quotaLimit: Number, canSubmit: Boolean, submitUrl: String, submissionUrl: String,
     target: Number, targets: [Array, Object], type: String, contentTypes: Array, canVerifyPlayback: Boolean, quoteUrl: String, titleUrl: String, requestTitleId: Number, requestTitleType: String,
-    catalogEnabled: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String, discover: Object,
+    catalogEnabled: Boolean, hasActiveAccess: Boolean, mailEnabled: Boolean, historyDestinations: Array, historyServer: String, historyLimit: Number, requestAccess: Object, ownAdminUrl: String, enableOwnUrl: String, discover: Object, recommendations: Array, browse: Object,
 });
 // A title that cannot be opened by number searches for it instead, where availability, earlier requests and the quota are checked.
 function searchLink(item) {
@@ -28,6 +33,14 @@ function searchLink(item) {
     return `${props.urls.requests}?${query}#results-title`;
 }
 const page = usePage();
+const recommendationLibrary = computed(() => props.hasActiveAccess && portalVisible(props.site?.portal, 'library') ? props.urls.find : null);
+const accessMessage = computed(() => ({
+    no_access: t('Set up access to a media server to search its libraries.'),
+    inactive: t('Membership is inactive'),
+    not_allowed: t('Not enabled for this account'),
+    no_destination: t('No request destination available'),
+    quota_exhausted: t('No requests remaining'),
+})[props.requestAccess?.state] ?? t('Activate media access to send requests.'));
 const selfPermission = useForm({ seerr_access: true, override_access: true, return_to_requests: true });
 const searching = ref(false);
 const catalogLoading = ref(false);
@@ -198,26 +211,34 @@ function showSavedRequest(anchor) {
 </script>
 
 <template>
-    <AppShell :title="t('Requests')" :site="site" :viewer="viewer" :urls="urls" :current="current">
+    <AppShell :title="t('Discover')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="mx-head">
             <div class="mx-head-text">
-                <h1>{{ t('Ask for a title') }}</h1>
+                <h1>{{ t('Discover') }}</h1>
                 <p>{{ t('Find a film or series and see where your requests stand.') }}</p>
             </div>
-            <div class="mx-head-actions"><a class="mx-btn" href="#history-heading">{{ t('My requests') }}</a><Link v-if="urls.find && site?.portal?.library !== false" class="mx-btn" :href="urls.find">{{ t('Library') }}</Link></div>
+            <div class="mx-head-actions"><a class="mx-btn" href="#history-heading">{{ t('My requests') }}</a><Link v-if="hasActiveAccess && urls.find && site?.portal?.library !== false" class="mx-btn" :href="urls.find">{{ t('Library') }}</Link></div>
             <QuotaSummary v-if="catalogEnabled && canSubmit" :remaining="remaining" :limit="quotaLimit" />
             <p v-else-if="catalogEnabled" class="mx-hint">{{ t('Activate media access to send requests.') }}</p>
         </header>
-        <RequestAccess v-if="requestAccess" class="member-request-access" :access="requestAccess">
-            <div class="member-request-actions">
-                <button v-if="enableOwnUrl" type="button" class="mx-btn mx-btn-primary" :disabled="selfPermission.processing"
-                    @click="selfPermission.post(enableOwnUrl, { onSuccess: loadSections })">{{ t('Enable requests for my account') }}</button>
-                <Link v-if="ownAdminUrl" class="mx-btn" :href="ownAdminUrl">{{ t('Edit my request permission') }}</Link>
-                <Link class="mx-btn mx-btn-quiet" :href="urls.access">{{ t('Check my media access') }}</Link>
-                <Link v-if="!ownAdminUrl" class="mx-btn mx-btn-quiet" :href="urls.help">{{ t('Get help') }}</Link>
-                <Link v-if="urls.requestSettings" class="mx-btn mx-btn-quiet" :href="urls.requestSettings">{{ t('Request settings') }}</Link>
-            </div>
-        </RequestAccess>
+        <MxNotice v-if="requestAccess" class="discover-access-notice" tone="info" :title="t('Request access')">
+            <p>{{ accessMessage }}</p>
+            <template #actions>
+                <Link class="mx-btn mx-btn-primary" :href="urls.access">{{ t('Check my media access') }}</Link>
+                <Link v-if="urls.help" class="mx-btn" :href="urls.help">{{ t('Get help') }}</Link>
+            </template>
+        </MxNotice>
+        <details v-if="requestAccess && (enableOwnUrl || ownAdminUrl || urls.requestSettings)" class="discover-admin mx-card">
+            <summary>{{ t('Request settings') }}</summary>
+            <RequestAccess class="member-request-access" :access="requestAccess">
+                <div class="member-request-actions">
+                    <button v-if="enableOwnUrl" type="button" class="mx-btn mx-btn-primary" :disabled="selfPermission.processing"
+                        @click="selfPermission.post(enableOwnUrl, { onSuccess: loadSections })">{{ t('Enable requests for my account') }}</button>
+                    <Link v-if="ownAdminUrl" class="mx-btn" :href="ownAdminUrl">{{ t('Edit my request permission') }}</Link>
+                    <Link v-if="urls.requestSettings" class="mx-btn" :href="urls.requestSettings">{{ t('Request settings') }}</Link>
+                </div>
+            </RequestAccess>
+        </details>
 
         <SearchPanel v-if="catalogEnabled" :search="search" :type="type" :target="target" :content-types="contentTypes" :direct="direct"
             :searching="searching" :search-error="searchError" :created="page.flash.requestCreated"
@@ -227,7 +248,26 @@ function showSavedRequest(anchor) {
             @search="searchCatalog" @retry-catalog="reloadSection('catalog')" @retry-playback="reloadSection('playback')"
             @details="openTitle($event)" @request="openTitle($event, 'request')" />
 
+        <Deferred v-if="hasActiveAccess && !search" data="browse">
+            <template #fallback><MxSkeleton :posters="4" /></template>
+            <MxSection v-if="browse?.resume?.length" :title="t('Continue watching')">
+                <TitleRail :label="t('Continue watching')" :items="browse.resume" />
+            </MxSection>
+            <MxSection v-if="browse?.recent?.length" :title="t('Recently watched')">
+                <TitleRail :label="t('Recently watched')" :items="browse.recent" />
+            </MxSection>
+            <MxSection v-if="browse?.fresh?.length" :title="t('New on your servers')">
+                <TitleRail :label="t('New on your servers')" :items="recommendationItems(browse.fresh, recommendationLibrary)" />
+            </MxSection>
+        </Deferred>
         <DiscoverRails v-if="discover !== null && !search" :discover="discover" :catalogue-context="catalogueContext" :search-link="searchLink" @open="openTitle($event)" />
+
+        <Deferred v-if="hasActiveAccess && recommendations !== null && !search" data="recommendations">
+            <template #fallback><MxSkeleton :posters="4" :label="t('Loading popular titles…')" /></template>
+            <MxSection v-for="row in recommendations" :key="row.title" :title="row.title">
+                <TitleRail :label="row.title" :items="recommendationItems(row.items, recommendationLibrary)" />
+            </MxSection>
+        </Deferred>
 
         <MyRequests :catalogue-context="catalogueContext" :search-link="searchLink" :history="history" :loading="historyLoading" :error="historyError" :destinations="historyDestinations"
             :server="historyServer" :limit="historyLimit"

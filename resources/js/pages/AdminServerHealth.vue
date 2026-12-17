@@ -1,6 +1,7 @@
 <script setup>
+import { serverHealthChartHeight } from '../../theme/geometry.js';
 import { router } from '@inertiajs/vue3';
-import { CircleAlert, History, Info, Plug, Server } from 'lucide-vue-next';
+import { CircleAlert, History, Info, Plug, Server } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -39,7 +40,7 @@ const visibleServers = computed(() => searchObserved(props.health.servers, searc
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Insights')" :title="t('Server health')" :description="t('Whether your media servers answer, how fast, and what went wrong. Checked every 5 minutes.')" />
             <AnalyticsNav :urls="urls" :current="current" />
-            <p class="cx-notice is-info" role="note"><Info :size="17" aria-hidden="true" />{{ t('CPU, memory and GPU are not shown: none of your integrations reports them.') }}</p>
+            <p class="cx-notice is-info" role="note"><Info data-icon-role="feedback" aria-hidden="true" />{{ t('CPU, memory and GPU are not shown: none of your integrations reports them.') }}</p>
 
             <form v-if="health.servers.length" class="cx-filters" role="search" @submit.prevent>
                 <input v-model="search" type="search" maxlength="100" :aria-label="t('Search servers')" :placeholder="t('Search servers')">
@@ -51,7 +52,7 @@ const visibleServers = computed(() => searchObserved(props.health.servers, searc
             <div v-else class="cx-grid cx-grid-2">
                 <Panel v-for="s in visibleServers" :key="s.id" :title="s.name" :description="s.type" :icon="Server" class="ca-server-card">
                     <template #actions><StatusBadge :status="STATUS[s.status]?.[1] ?? 'off'" :label="t(STATUS[s.status]?.[0] ?? 'Off')" /></template>
-                    <dl class="ca-facts" style="padding: 0 0 1rem">
+                    <dl class="ca-facts server-health-facts">
                         <div class="ca-fact"><dt>{{ t('Version') }}</dt><dd>{{ s.version ?? '—' }}</dd></div>
                         <div class="ca-fact"><dt>{{ t('Response time now') }}</dt><dd>{{ ms(s.responseMs) }}</dd></div>
                         <div class="ca-fact"><dt>{{ t('Response time, 24 h average') }}</dt><dd>{{ ms(s.avgResponseMs) }}</dd></div>
@@ -63,16 +64,16 @@ const visibleServers = computed(() => searchObserved(props.health.servers, searc
                         <div class="ca-fact"><dt>{{ t('Live sessions') }}</dt><dd>{{ s.sessions === null ? t('Not available') : s.sessions }}</dd></div>
                         <div class="ca-fact"><dt>{{ t('Statistics collection') }}</dt><dd>{{ s.collection ? t(COLLECTION[s.collection] ?? 'Unknown') : t('Not available') }}</dd></div>
                     </dl>
-                    <p v-if="s.error" class="cx-notice is-fail" role="status"><CircleAlert :size="17" aria-hidden="true" />{{ t('Last error: :error', { error: s.error }) }}</p>
+                    <p v-if="s.error" class="cx-notice is-fail" role="status"><CircleAlert data-icon-role="feedback" aria-hidden="true" />{{ t('Last error: :error', { error: s.error }) }}</p>
                     <template v-if="s.latency.length">
-                        <SeriesChart :label="t('Response time over 7 days for :name', { name: s.name })" :labels="s.latency.map(p => p.label)" unit=" ms" :height="200"
+                        <SeriesChart :label="t('Response time over 7 days for :name', { name: s.name })" :labels="s.latency.map(p => p.label)" unit=" ms" :height="serverHealthChartHeight"
                             :series="[{ name: t('Response time (ms)'), data: s.latency.map(p => p.ms), area: true, marks: marks(s.latency) }]" />
                         <p v-if="hasDown(s.latency)" class="cx-hint">{{ t('Red points are hours when the server did not answer.') }}</p>
                     </template>
                     <p v-else class="cx-hint">{{ t('No response times yet.') }}</p>
                     <template v-if="s.errors.length">
-                        <h3 class="cx-hint" style="margin: 1rem 0 .3rem; font-weight: 650">{{ t('Recent errors') }}</h3>
-                        <ul class="cx-list" style="margin: 0 -1rem -.5rem">
+                        <h3 class="cx-hint server-health-heading">{{ t('Recent errors') }}</h3>
+                        <ul class="cx-list server-health-errors">
                             <li v-for="(e, i) in s.errors" :key="i"><div class="cx-list-main"><span>{{ e.error ?? t('No answer') }}</span></div><span class="cx-list-aside" :title="dateTime(e.at)">{{ relative(e.at) }}</span></li>
                         </ul>
                     </template>
@@ -97,7 +98,7 @@ const visibleServers = computed(() => searchObserved(props.health.servers, searc
                             <thead><tr><th scope="col">{{ t('Name') }}</th><th scope="col">{{ t('Host') }}</th><th scope="col">{{ t('Status') }}</th><th scope="col">{{ t('Last success') }}</th><th scope="col">{{ t('Last failure') }}</th><th scope="col">{{ t('Last error') }}</th></tr></thead>
                             <tbody>
                                 <tr v-for="(i, n) in health.integrations" :key="n">
-                                    <th scope="row" style="text-transform: none; letter-spacing: 0; font-size: inherit; position: static; background: none; white-space: normal">{{ i.name }}</th>
+                                    <th scope="row" class="server-health-name">{{ i.name }}</th>
                                     <td class="cx-mono">{{ i.host }}</td>
                                     <td><StatusBadge :status="i.status" :label="i.status === 'ok' ? t('Working') : t('Failing')" /></td>
                                     <td :title="dateTime(unix(i.last_success_at))">{{ i.last_success_at ? relative(unix(i.last_success_at)) : '—' }}</td>
@@ -116,3 +117,5 @@ const visibleServers = computed(() => searchObserved(props.health.servers, searc
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminServerHealth.css"></style>

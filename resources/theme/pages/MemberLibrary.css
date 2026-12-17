@@ -1,0 +1,14 @@
+.lib-form { display: grid; gap: var(--v3-gap, .6rem); }
+.lib-row { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .6rem); max-width: 40rem; }
+.lib-row .mx-input { flex: 1 1 14rem; min-width: 0; }
+.lib-links { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .5rem); }
+.lib-links .mx-btn-small, .lib-open { min-height: max(2.75rem, var(--mx-button-height)); white-space: normal; }
+.lib-group { display: grid; gap: var(--v3-gap, .5rem); align-content: start; }
+.lib-group .mx-list > li { flex-wrap: wrap; }
+.lib-icon { flex: none; color: var(--mx-accent-text); }
+.lib-title { overflow-wrap: anywhere; }
+.lib-groups { --mx-col: var(--v3-layout-member-library-width, 24rem); }
+.lib-form { max-width: none; }
+.lib-row { max-width: none; }
+.lib-row .mx-input { min-height: max(3rem, var(--mx-button-height)); }
+@media (max-width: 480px) { .lib-row .mx-btn { flex: 1 1 100%; } }

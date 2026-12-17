@@ -1,0 +1,12 @@
+.nc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:var(--v3-gap, .65rem); }
+.nc-tile { display:grid; gap:var(--v3-gap, .4rem); justify-items:start; padding:var(--v3-padding, .75rem); background:var(--cx-surface-2); border:1px solid var(--cx-line); border-radius:var(--v3-radius, var(--cx-radius)); overflow-wrap:anywhere; min-width:0; }
+.nc-tile strong { font-size:1.15rem; }
+.nc-filters { display:flex; flex-wrap:wrap; gap:var(--v3-gap, .5rem); margin-bottom:.75rem; }
+.nc-filters select, .nc-tile .cx-btn { min-height: max(44px, var(--cx-button-height, 44px)); max-width:100%; }
+.nc-entry { flex-wrap:wrap; gap:var(--v3-gap, .5rem); }
+.ca-alert-row { align-items: flex-start; flex-wrap: wrap; }
+.ca-links { margin-top: var(--v3-gap, .75rem); }
+.ca-severity-form { padding: 0 var(--v3-padding, 1rem) var(--v3-padding, 1rem); display: grid; gap: var(--v3-gap, .75rem); }
+.ca-min-severity { max-width: 20rem; }
+.ca-severity-select, .ca-tall { min-height: max(44px, var(--cx-button-height, 44px)); }
+.ca-tall > svg { width: var(--cx-button-icon-size, 15px); height: var(--cx-button-icon-size, 15px); }

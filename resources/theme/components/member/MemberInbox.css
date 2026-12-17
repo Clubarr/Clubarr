@@ -1,0 +1,9 @@
+.ni { display:grid; gap:.75rem; min-width:0; }
+.ni-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+.ni h2, .ni p { margin:0; }
+.ni-note { display:grid; gap:.45rem; border-top:1px solid var(--mx-line); padding-top:.75rem; overflow-wrap:anywhere; }
+.ni-note p { white-space:pre-wrap; }
+.ni .mx-btn { min-height:44px; justify-self:start; }
+.ni-unread { font-size:.8rem; font-weight:600; }
+.ni-unread { color: var(--mx-accent-text); font-weight: 700; }
+.ni-note:has(.ni-unread) { background: var(--mx-panel-light); border-inline-start: 3px solid var(--mx-accent); padding-inline: .85rem; padding-bottom: .75rem; }

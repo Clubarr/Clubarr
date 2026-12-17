@@ -94,10 +94,4 @@ async function copy(entry, event) {
     </AppShell>
 </template>
 
-<style scoped>
-.pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
-.pictures article { min-width: 0; overflow-wrap: anywhere; }
-.pictures img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: var(--cx-surface-2); border-radius: .65rem; }
-.pictures h2, .pictures p { margin: 0; }
-.picture-address { display: grid; gap: .25rem; }
-</style>
+<style scoped src="../../theme/pages/AdminSitePictures.css"></style>

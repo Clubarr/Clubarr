@@ -1,7 +1,7 @@
 <script setup>
 import { router, useForm, usePage } from '@inertiajs/vue3';
-import { CalendarClock, CircleCheck, DatabaseBackup, Download, Eye, History, RotateCcw, ShieldCheck, Upload } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { CalendarClock, CircleCheck, DatabaseBackup, Download, Eye, History, RotateCcw, ShieldCheck, Upload } from '../../theme/icons.js';
+import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -68,6 +68,7 @@ function choose(name) {
     restore.source = 'automatic';
     restore.backup = name;
     showPreview();
+    nextTick(() => document.getElementById('backup-restore')?.scrollIntoView({ block: 'start' }));
 }
 async function showPreview() {
     if (!canPreview.value || restore.processing) return;
@@ -131,7 +132,7 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
 <template>
     <AppShell title="Backups" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <PageHeader eyebrow="System" title="Backups" description="Scheduled copies of the database, a second folder, checks that a copy can be used, and a preview before anything is restored.">
-            <button v-if="supported && canManage" type="button" class="cx-btn is-primary" :disabled="busy" @click="backUpNow"><DatabaseBackup :size="16" /> {{ busy ? 'Backing up…' : 'Back up now' }}</button>
+            <button v-if="supported && canManage" type="button" class="cx-btn is-primary" :disabled="busy" @click="backUpNow"><DatabaseBackup data-icon-role="action" /> {{ busy ? 'Backing up…' : 'Back up now' }}</button>
         </PageHeader>
         <Notice />
 
@@ -141,23 +142,23 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
         <template v-else>
             <div class="cx-stats">
                 <div class="cx-stat">
-                    <span class="cx-stat-label"><History :size="15" /> Last scheduled backup</span>
-                    <strong class="cx-stat-value" style="font-size: 1.25rem">{{ last.at ? relative(new Date(last.at * 1000).toISOString()) : 'Not yet' }}</strong>
-                    <span class="cx-stat-detail">{{ last.name ?? 'The scheduler makes the first one' }}</span>
+                    <span class="cx-stat-label"><History data-icon-role="inline" /> Last scheduled backup</span>
+                    <strong class="cx-stat-value backup-metric">{{ last.at ? relative(new Date(last.at * 1000).toISOString()) : 'Not yet' }}</strong>
+                    <span class="cx-stat-detail">{{ last.name ?? (schedule.frequency === 'off' ? 'Scheduled backups are off' : 'The scheduler makes the first one') }}</span>
                 </div>
                 <div class="cx-stat">
-                    <span class="cx-stat-label"><CalendarClock :size="15" /> Next</span>
-                    <strong class="cx-stat-value" style="font-size: 1.25rem">{{ next ? relative(next) : 'Off' }}</strong>
+                    <span class="cx-stat-label"><CalendarClock data-icon-role="inline" /> Next</span>
+                    <strong class="cx-stat-value backup-metric">{{ next ? relative(next) : 'Off' }}</strong>
                     <span class="cx-stat-detail">{{ next ? dateTime(next) : 'Scheduled backups are off' }}</span>
                 </div>
                 <div class="cx-stat">
-                    <span class="cx-stat-label"><DatabaseBackup :size="15" /> Copies kept</span>
-                    <strong class="cx-stat-value" style="font-size: 1.25rem">{{ number(backups.length) }}</strong>
+                    <span class="cx-stat-label"><DatabaseBackup data-icon-role="inline" /> Copies kept</span>
+                    <strong class="cx-stat-value backup-metric">{{ number(backups.length) }}</strong>
                     <span class="cx-stat-detail">{{ bytes(backups.reduce((s, b) => s + b.size, 0)) }} in {{ directory }}</span>
                 </div>
                 <div class="cx-stat">
-                    <span class="cx-stat-label"><Upload :size="15" /> Second folder</span>
-                    <strong class="cx-stat-value" style="font-size: 1.25rem">{{ schedule.mirror ? 'On' : 'Off' }}</strong>
+                    <span class="cx-stat-label"><Upload data-icon-role="inline" /> Second folder</span>
+                    <strong class="cx-stat-value backup-metric">{{ schedule.mirror ? 'On' : 'Off' }}</strong>
                     <span class="cx-stat-detail">
                         <template v-if="!schedule.mirror">Copies stay in one place</template>
                         <template v-else-if="last.mirror === 'ok'">Last copy mirrored</template>
@@ -167,18 +168,19 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                 </div>
             </div>
 
-            <div class="cx-grid cx-grid-main">
-                <Panel title="History" :icon="History" flush>
+            <div class="cx-grid cx-grid-main backup-center-grid">
+                <Panel title="History" :icon="History" class="backup-history" flush>
                     <template #actions><form class="cx-filters" role="search" @submit.prevent><input v-model="backupQuery" type="search" maxlength="100" :aria-label="t('Search backups')" :placeholder="t('Search backups')"><select v-model="backupKind" :aria-label="t('Type')"><option value="">{{ t('All types') }}</option><option v-for="(label, kind) in kinds" :key="kind" :value="kind">{{ label }}</option></select></form></template>
-                    <div v-if="shownBackups.length" class="cx-table-wrap">
-                        <table>
-                            <thead><tr><th scope="col">Backup</th><th scope="col">Kind</th><th scope="col" class="is-num">Size</th><th scope="col">Check</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-                            <tbody>
-                                <tr v-for="backup in shownBackups" :key="backup.name">
-                                    <td><span class="cx-mono">{{ backup.name }}</span><div class="cx-hint" :title="dateTime(backup.created_at)">{{ relative(backup.created_at) }}</div></td>
-                                    <td>{{ kinds[backup.kind] ?? backup.kind }}</td>
-                                    <td class="is-num">{{ bytes(backup.size) }}</td>
-                                    <td>
+                    <div v-if="shownBackups.length" class="cx-table-wrap backup-history-table">
+                        <table role="table">
+                            <thead role="rowgroup"><tr role="row"><th scope="col">Backup</th><th scope="col">Kind</th><th scope="col" class="is-num">Size</th><th scope="col">Check</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                            <tbody role="rowgroup">
+                                <tr v-for="backup in shownBackups" :key="backup.name" role="row">
+                                    <td class="backup-name" role="cell"><span class="cx-mono">{{ backup.name }}</span><div class="cx-hint" :title="dateTime(backup.created_at)">{{ relative(backup.created_at) }}</div></td>
+                                    <td class="backup-kind" role="cell"><span class="backup-mobile-label">{{ t('Kind') }}</span>{{ kinds[backup.kind] ?? backup.kind }}</td>
+                                    <td class="is-num backup-size" role="cell"><span class="backup-mobile-label">{{ t('Size') }}</span>{{ bytes(backup.size) }}</td>
+                                    <td class="backup-check" role="cell">
+                                        <span class="backup-mobile-label">{{ t('Check') }}</span>
                                         <span v-if="checks[backup.name]?.loading" role="status">Checking…</span>
                                         <span v-else-if="checks[backup.name]?.error" class="cx-error" role="alert">{{ checks[backup.name].error }}</span>
                                         <template v-else-if="checks[backup.name]?.result">
@@ -191,10 +193,10 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                                         </template>
                                         <span v-else class="cx-hint">Not checked</span>
                                     </td>
-                                    <td>
-                                        <div class="cx-actions" style="flex-wrap: nowrap; justify-content: flex-end">
-                                            <button type="button" class="cx-btn is-sm" :disabled="checks[backup.name]?.loading" @click="verify(backup.name)"><ShieldCheck :size="14" /> Verify</button>
-                                            <button v-if="canManage" type="button" class="cx-btn is-sm" :disabled="restore.processing" @click="choose(backup.name)"><Eye :size="14" /> Restore…</button>
+                                    <td class="backup-actions-cell" role="cell">
+                                        <div class="cx-actions backup-row-actions">
+                                            <button type="button" class="cx-btn is-sm" :disabled="checks[backup.name]?.loading" @click="verify(backup.name)"><ShieldCheck data-icon-role="hint" /> Verify</button>
+                                            <button v-if="canManage" type="button" class="cx-btn is-sm" :disabled="restore.processing" @click="choose(backup.name)"><Eye data-icon-role="hint" /> Restore…</button>
                                         </div>
                                     </td>
                                 </tr>
@@ -202,14 +204,15 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                         </table>
                     </div>
                     <EmptyState v-else-if="backups.length" :icon="DatabaseBackup" :title="t('No matching backups')" />
-                    <EmptyState v-else :icon="DatabaseBackup" title="No backups yet" text="Make one now, or wait for the schedule." />
+                    <EmptyState v-else :icon="DatabaseBackup" title="No backups yet" text="Make one now, or enable scheduled backups." />
                     <template #footer>Verify opens a copy read-only and checks its integrity, tables and migrations. Nothing is restored or changed.</template>
                 </Panel>
 
                 <Panel title="Schedule" :icon="CalendarClock">
+                    <p class="cx-hint">{{ t('Scheduled backups are optional. Choose a frequency and save to enable them.') }}</p>
                     <form class="cx-grid" @submit.prevent="form.post(urls.schedule, { preserveScroll: true })">
-                        <fieldset class="cx-grid" style="border: 0; padding: 0; margin: 0" :disabled="!canManage">
-                            <label class="cx-field">How often
+                        <fieldset class="cx-grid backup-fields" :disabled="!canManage">
+                            <label class="cx-field">Automatic backups
                                 <select v-model="form.frequency"><option v-for="[value, label] in frequencies" :key="value" :value="value">{{ label }}</option></select>
                             </label>
                             <label v-if="['daily', 'weekly'].includes(form.frequency)" class="cx-field">At
@@ -232,7 +235,7 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
             </div>
 
             <div v-if="canManage" class="cx-grid cx-grid-2">
-                <Panel title="Restore" :icon="RotateCcw" description="See what would change before you restore">
+                <Panel id="backup-restore" title="Restore" :icon="RotateCcw" description="See what would change before you restore">
                     <form class="cx-grid" @submit.prevent="showPreview">
                         <label class="cx-field">Source
                             <select v-model="restore.source" @change="restore.reset('file', 'backup', 'password'); preview = null; previewError = ''">
@@ -248,12 +251,12 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                             <label class="cx-field">Backup file <input type="file" accept=".clubarr" required @change="restore.file = $event.target.files[0] ?? null; preview = null"></label>
                             <label class="cx-field">Backup password <input v-model="restore.password" type="password" autocomplete="off" required maxlength="200"></label>
                         </template>
-                        <div><button class="cx-btn" :disabled="!canPreview || previewing"><Eye :size="15" /> {{ previewing ? 'Reading the backup…' : 'Preview restore' }}</button></div>
+                        <div><button class="cx-btn" :disabled="!canPreview || previewing"><Eye data-icon-role="inline" /> {{ previewing ? 'Reading the backup…' : 'Preview restore' }}</button></div>
                     </form>
-                    <p v-if="previewError" class="cx-notice is-fail" role="alert" style="margin-top: 1rem">{{ previewError }}</p>
-                    <div v-if="preview" class="cx-grid" style="margin-top: 1rem" aria-live="polite">
+                    <p v-if="previewError" class="cx-notice is-fail backup-preview-space" role="alert">{{ previewError }}</p>
+                    <div v-if="preview" class="cx-grid backup-preview-space" aria-live="polite">
                         <div class="cx-notice" :class="preview.ok ? 'is-ok' : 'is-fail'">
-                            <CircleCheck v-if="preview.ok" :size="17" aria-hidden="true" />
+                            <CircleCheck v-if="preview.ok" data-icon-role="feedback" aria-hidden="true" />
                             <div>
                                 <strong>{{ preview.ok ? 'This backup can be restored.' : 'This backup has problems.' }}</strong>
                                 <div class="cx-hint">
@@ -270,16 +273,16 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                                 <thead><tr><th scope="col">What</th><th scope="col" class="is-num">Now</th><th scope="col" class="is-num">In the backup</th></tr></thead>
                                 <tbody>
                                     <tr v-for="row in preview.compare" :key="row.label">
-                                        <th scope="row" style="position: static; background: none; text-transform: none; letter-spacing: 0; font-size: .84rem; color: var(--cx-text); font-weight: 500">{{ row.label }}</th>
+                                        <th class="backup-detail-label" scope="row">{{ row.label }}</th>
                                         <td class="is-num">{{ number(row.now) }}</td>
                                         <td class="is-num"><strong v-if="row.now !== row.backup">{{ number(row.backup) }}</strong><template v-else>{{ number(row.backup) }}</template></td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
-                        <div><button type="button" class="cx-btn is-danger" :disabled="!preview.ok || restore.processing" @click="confirming = true"><RotateCcw :size="15" /> Restore this backup…</button></div>
+                        <div><button type="button" class="cx-btn is-danger" :disabled="!preview.ok || restore.processing" @click="confirming = true"><RotateCcw data-icon-role="inline" /> Restore this backup…</button></div>
                     </div>
-                    <ul v-if="restore.hasErrors" class="cx-error" role="alert" style="margin-top: .8rem"><li v-for="(error, key) in restore.errors" :key="key">{{ error }}</li></ul>
+                    <ul v-if="restore.hasErrors" class="cx-error backup-error-space" role="alert"><li v-for="(error, key) in restore.errors" :key="key">{{ error }}</li></ul>
                 </Panel>
 
                 <Panel title="Download an encrypted backup" :icon="Download" description="To keep somewhere else">
@@ -288,7 +291,7 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
                         <label class="cx-field">Backup password <input v-model="download.password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></label>
                         <label class="cx-field">Repeat password <input v-model="download.confirmation" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></label>
                         <p v-if="download.error" class="cx-error" role="alert">{{ download.error }}</p>
-                        <div><button class="cx-btn is-primary" :disabled="download.busy"><Download :size="15" /> {{ download.busy ? 'Preparing…' : 'Download backup' }}</button></div>
+                        <div><button class="cx-btn is-primary" :disabled="download.busy"><Download data-icon-role="inline" /> {{ download.busy ? 'Preparing…' : 'Download backup' }}</button></div>
                     </form>
                 </Panel>
             </div>
@@ -301,3 +304,5 @@ const changes = computed(() => (preview.value?.compare ?? []).filter(row => row.
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminBackups.css"></style>

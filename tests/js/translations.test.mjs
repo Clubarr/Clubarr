@@ -29,12 +29,12 @@ function texts() {
         ...['AdminAnalytics', 'AdminLiveActivity', 'AdminMemberAnalytics', 'AdminMemberActivity', 'AdminServerHealth', 'AdminRequestAnalytics', 'AdminAutomationAnalytics', 'AdminAlertCenter', 'AdminReports'].map(page => join(root, 'resources/js/pages', `${page}.vue`))];
     // Phase 7 (D12): the plugin pages and the small admin pieces they use are translated too.
     const plugins = [...['AdminPlugins', 'AdminPlugin', 'AdminMarketplace', 'AdminLanguages', 'AdminWebhooks'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
-        ...['TrustedCodeNotice', 'PluginBadges', 'ThemePreview'].map(name => join(root, `resources/js/components/admin/${name}.vue`))];
+        ...['TrustedCodeNotice', 'PluginBadges', 'ThemePreview', 'SeasonsStudio', 'VisualEffectsPreview', 'RequestNav'].map(name => join(root, `resources/js/components/admin/${name}.vue`))];
     // Phase 8: the Security Center, policies and their small pieces are translated too.
     const security = [...['AdminSecurity', 'AdminSecurityMember', 'AdminSecurityHistory', 'AdminSecuritySettings', 'AdminPolicies'].map(page => join(root, 'resources/js/pages', `${page}.vue`)),
         join(root, 'resources/js/components/admin/SecurityNav.vue'), join(root, 'resources/js/support/security.js')];
     const maintenance = ['AdminSystemHealth', 'AdminJobs', 'AdminBackups', 'AdminAudit', 'AdminMaintenance'].map(page => join(root, 'resources/js/pages', `${page}.vue`));
-    const sources = [...automation, ...insights, ...plugins, ...security, ...maintenance, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters', 'communityV2'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
+    const sources = [...automation, ...insights, ...plugins, ...security, ...maintenance, ...files(join(root, 'resources/js/components/member')), join(root, 'resources/js/components/AccessHighlights.vue'), join(root, 'resources/js/components/VisualEffectsToggle.vue'), ...['requestStatus', 'requestAvailability', 'requestFilters', 'communityV2'].map(name => join(root, `resources/js/support/${name}.js`)), ...MEMBER_PAGES.map(page => join(root, 'resources/js/pages', `${page}.vue`))];
     const found = new Map();
     // t('…'), tc('…') and mark('…'), single-quoted, with escaped quotes allowed.
     const call = /\b(?:t|tc|mark)\(\s*'((?:[^'\\]|\\.)*)'/g;

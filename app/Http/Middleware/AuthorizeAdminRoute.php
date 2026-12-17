@@ -32,9 +32,13 @@ final class AuthorizeAdminRoute
         'dashboard.preferences' => self::ANY,
         'navigation' => self::ANY,
         'navigation.preferences' => self::ANY,
+        // The plugin page dispatcher checks the specific registered permission.
+        'plugin-pages' => self::ANY,
+        'plugin-page-actions' => self::ANY,
         'management' => self::ANY,
         'search' => self::ANY,
 
+        'reauthenticate' => self::ANY,
         'members' => Permission::MEMBERS_VIEW,
         'members.detail' => Permission::MEMBERS_VIEW,
         'members.legacy' => Permission::MEMBERS_VIEW,
@@ -45,6 +49,8 @@ final class AuthorizeAdminRoute
         'members.new.remote-users' => Permission::MEMBERS_CREATE,
         'members.store' => Permission::MEMBERS_CREATE,
         'members.legacy-create' => Permission::MEMBERS_CREATE,
+        'members.access-proposals' => self::FULL,
+        'members.access-proposals.cancel' => self::FULL,
         'members.*' => Permission::MEMBERS_MANAGE,
         'groups.*' => Permission::MEMBERS_GROUPS,
         'roles' => Permission::ADMINS,

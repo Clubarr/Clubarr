@@ -8,7 +8,7 @@
     $ends = $member->access_expires_at;
     $ended = $ends !== null && $member->hasAccessExpired();
 @endphp
-<aside {{ $attributes->class('cb-pass') }} aria-label="{{ __('Your membership') }}">
+<aside {{ $attributes->except('style')->class('cb-pass') }} aria-label="{{ __('Your membership') }}">
     <div class="cb-pass-venue">{{ $site }}</div>
     <div class="cb-pass-name">{{ $member->name }}</div>
     <div class="cb-pass-since">{{ __('Member since :date', ['date' => $member->created_at->translatedFormat('F Y')]) }}</div>

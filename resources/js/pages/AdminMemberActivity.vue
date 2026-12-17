@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Clock3, History, Inbox, MonitorSmartphone, Play, Server, Trash2 } from 'lucide-vue-next';
+import { ArrowLeft, Clock3, History, Inbox, MonitorSmartphone, Play, Server, Trash2 } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -36,8 +36,8 @@ const a = computed(() => props.activity);
     <AppShell :title="member.name" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Member analytics')" :title="member.name" :description="member.email">
-                <Link v-if="urls.analyticsMembers" class="cx-btn ca-tall" :href="urls.analyticsMembers"><ArrowLeft :size="15" aria-hidden="true" /> {{ t('All members') }}</Link>
-                <button v-if="forgetUrl" type="button" class="cx-btn is-danger ca-tall" @click="confirming = true"><Trash2 :size="15" aria-hidden="true" /> {{ t('Delete stored viewing history') }}</button>
+                <Link v-if="urls.analyticsMembers" class="cx-btn ca-tall" :href="urls.analyticsMembers"><ArrowLeft data-icon-role="inline" aria-hidden="true" /> {{ t('All members') }}</Link>
+                <button v-if="forgetUrl" type="button" class="cx-btn is-danger ca-tall" @click="confirming = true"><Trash2 data-icon-role="inline" aria-hidden="true" /> {{ t('Delete stored viewing history') }}</button>
             </PageHeader>
             <AnalyticsNav :urls="urls" :current="current" />
 
@@ -63,7 +63,7 @@ const a = computed(() => props.activity);
                         <thead><tr><th scope="col">{{ t('Title') }}</th><th scope="col">{{ t('Server') }}</th><th scope="col">{{ t('Device') }}</th><th scope="col">{{ t('Playback type') }}</th><th scope="col">{{ t('Watched') }}</th><th scope="col">{{ t('When') }}</th></tr></thead>
                         <tbody>
                             <tr v-for="(p, i) in a.recent" :key="i">
-                                <th scope="row" style="text-transform: none; letter-spacing: 0; font-size: inherit; position: static; background: none; white-space: normal">{{ p.title }}<span v-if="p.episode" class="cx-hint"> · {{ p.episode }}</span></th>
+                                <th scope="row" class="activity-title">{{ p.title }}<span v-if="p.episode" class="cx-hint"> · {{ p.episode }}</span></th>
                                 <td>{{ p.server }}</td><td>{{ p.device ?? '—' }}</td>
                                 <td><StatusBadge :status="decisionTone(p.decision)" :label="t(decisionLabel(p.decision))" /></td>
                                 <td>{{ p.minutes === null ? '—' : t(':minutes min', { minutes: number(p.minutes) }) }}</td>
@@ -117,3 +117,5 @@ const a = computed(() => props.activity);
         </div>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminMemberActivity.css"></style>

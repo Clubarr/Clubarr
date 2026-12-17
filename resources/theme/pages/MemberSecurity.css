@@ -1,0 +1,4 @@
+.sec-back { display: inline-flex; align-items: center; gap: .3rem; width: fit-content; min-height: max(2.75rem, var(--mx-button-height)); }
+.sec-icon { flex: none; color: var(--mx-accent-text); }
+.sec-btn { min-height: max(2.75rem, var(--mx-button-height)); }
+.mx-card.mx-list { padding-block: var(--v3-gap, .4rem); margin: 0; }

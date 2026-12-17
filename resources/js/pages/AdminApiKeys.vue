@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -34,7 +35,7 @@ async function copyToken() {
 
 <template>
     <AppShell title="API keys" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>API keys</h1></header>
+        <PageHeader title="API keys" />
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <section v-if="token" class="surface section" aria-label="New API key" aria-live="polite">
             <h2>New API key</h2>
@@ -86,10 +87,4 @@ async function copyToken() {
     </AppShell>
 </template>
 
-<style scoped>
-.new-key { display: block; overflow-wrap: anywhere; user-select: all; margin-block: .75rem; }
-.key-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; border-top: 1px solid var(--line); padding-top: .75rem; overflow-wrap: anywhere; }
-.scope-box { border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; display: grid; gap: .4rem; }
-.key-row h3, .key-row p { margin: 0; }
-.key-row h3 { margin-bottom: .2rem; }
-</style>
+<style scoped src="../../theme/pages/AdminApiKeys.css"></style>

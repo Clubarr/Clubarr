@@ -1,0 +1,15 @@
+.marketplace-grid-space { margin-top: 1rem; }
+
+.marketplace-entry-body { display: grid; gap: var(--v3-gap, .55rem); }
+
+.marketplace-entry-text { margin: 0; }
+
+.marketplace-details-toggle { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; }
+
+.marketplace-source-list { margin-bottom: 1rem; }
+
+.marketplace-source-url { overflow-wrap: anywhere; }
+
+.marketplace-entry-body { padding-block: .25rem; }
+.marketplace-grid-space > :deep(.cx-panel) { border-color: var(--cx-experience-edge); }
+.marketplace-details-toggle:hover { color: var(--cx-accent-ink); }

@@ -1,4 +1,5 @@
 <script setup>
+import { meter } from '../../../../theme/measurements.js';
 import { computed } from 'vue';
 import { t, tc } from '../../../support/i18n.js';
 
@@ -19,7 +20,7 @@ const summary = computed(() => unlimited.value ? t('No weekly limit')
         <template v-if="!unlimited">
             <div class="mx-meter">
                 <div class="mx-meter-track" role="meter" :aria-valuenow="used" aria-valuemin="0" :aria-valuemax="limit"
-                    :aria-valuetext="t(':used of :limit used', { used, limit })" :aria-label="t('Requests used this week')"><span :style="{ width: `${percent}%` }" /></div>
+                    :aria-valuetext="t(':used of :limit used', { used, limit })" :aria-label="t('Requests used this week')"><span :style="meter(percent)" /></div>
             </div>
             <small>{{ t(':used of :limit used', { used, limit }) }}</small>
         </template>
@@ -27,7 +28,4 @@ const summary = computed(() => unlimited.value ? t('No weekly limit')
     </section>
 </template>
 
-<style scoped>
-.mx-quota { display: grid; gap: .4rem; min-width: min(100%, 14rem); }
-.mx-quota small { color: var(--mx-muted); font-size: .8125rem; }
-</style>
+<style scoped src="../../../../theme/components/member/requests/QuotaSummary.css"></style>

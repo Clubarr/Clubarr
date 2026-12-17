@@ -1,6 +1,7 @@
 <script setup>
+import { jobsChartHeight } from '../../theme/geometry.js';
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { CircleX, History, ListTodo, Play, RotateCcw, Search, Timer, Trash2 } from 'lucide-vue-next';
+import { CircleX, History, ListTodo, Play, RotateCcw, Search, Timer, Trash2 } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import BarChart from '../components/admin/BarChart.vue';
@@ -69,8 +70,8 @@ function confirmDialog() {
 
         <div class="cx-stats">
             <Link v-for="q in queues" :key="q.name" class="cx-stat" :href="url({ queue: queue === q.name ? undefined : q.name, page: undefined })"
-                :aria-current="queue === q.name ? 'true' : undefined" :style="queue === q.name ? 'border-color: var(--cx-accent)' : null">
-                <span class="cx-stat-label" style="justify-content: space-between">
+                :aria-current="queue === q.name ? 'true' : undefined" >
+                <span class="cx-stat-label jobs-queue-label">
                     <span>{{ queueLabels[q.name] ?? q.name }} queue</span>
                     <StatusBadge :status="q.worker.running ? 'ok' : 'fail'" :label="q.worker.running ? 'Worker running' : 'No worker'" />
                 </span>
@@ -85,7 +86,7 @@ function confirmDialog() {
         </div>
 
         <Panel title="Jobs per day" :icon="ListTodo" description="Last 14 days, from the job history (all queues)">
-            <BarChart v-if="chart.some(d => d.values.done + d.values.failed)" :data="chart" title="Jobs per day, last 14 days" :height="140"
+            <BarChart v-if="chart.some(d => d.values.done + d.values.failed)" :data="chart" title="Jobs per day, last 14 days" :height="jobsChartHeight"
                 :series="[{ key: 'done', label: 'Finished' }, { key: 'failed', label: 'Failed', tone: 'fail' }]" />
             <EmptyState v-else title="No jobs recorded yet" text="Each job is recorded when a worker runs it, and kept for 14 days." />
         </Panel>
@@ -95,7 +96,7 @@ function confirmDialog() {
 
         <Panel v-if="tab === 'current'" flush>
             <template #actions><form class="cx-filters" role="search" @submit.prevent><input v-model="liveQuery" type="search" maxlength="80" :aria-label="t('Search returned jobs')" :placeholder="t('Search returned jobs')"><select v-model="liveState" :aria-label="t('Status')"><option value="">{{ t('All statuses') }}</option><option value="running">{{ t('Running') }}</option><option value="waiting">{{ t('Waiting') }}</option><option value="delayed">{{ t('Delayed jobs') }}</option></select></form></template>
-            <div v-if="visibleLive.length" class="cx-table-wrap">
+            <div v-if="visibleLive.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Current jobs">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col">State</th><th scope="col" class="is-num">Attempts</th><th scope="col">Since</th></tr></thead>
                     <tbody>
@@ -116,24 +117,24 @@ function confirmDialog() {
             <template #actions>
                 <form class="cx-filters" role="search" @submit.prevent="filter()">
                     <input v-model.trim="term" type="search" maxlength="80" placeholder="Job name" aria-label="Search failed jobs by name">
-                    <button class="cx-btn"><Search :size="15" /> Search</button>
+                    <button class="cx-btn"><Search data-icon-role="inline" /> Search</button>
                 </form>
-                <button v-if="canRetry && failed?.rows.length" type="button" class="cx-btn is-primary"  :disabled="action.processing" @click="dialog = { kind: 'retry-all' }"><RotateCcw :size="15" /> Retry all</button>
+                <button v-if="canRetry && failed?.rows.length" type="button" class="cx-btn is-primary"  :disabled="action.processing" @click="dialog = { kind: 'retry-all' }"><RotateCcw data-icon-role="inline" /> Retry all</button>
             </template>
-            <div v-if="failed?.rows.length" class="cx-table-wrap">
+            <div v-if="failed?.rows.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Failed jobs">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col">Error</th><th scope="col">Failed</th><th v-if="canRetry" scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>
                         <tr v-for="job in failed.rows" :key="job.uuid">
                             <td><strong>{{ job.name }}</strong><div class="cx-hint">{{ job.attempts }} attempt(s)</div></td>
                             <td>{{ queueLabels[job.queue] ?? job.queue }}</td>
-                            <td><span class="cx-mono" style="overflow-wrap: anywhere">{{ job.error }}</span></td>
-                            <td :title="dateTime(job.failed_at)" style="white-space: nowrap">{{ relative(job.failed_at) }}</td>
+                            <td><span class="cx-mono jobs-error-text">{{ job.error }}</span></td>
+                            <td class="jobs-time" :title="dateTime(job.failed_at)">{{ relative(job.failed_at) }}</td>
                             <td v-if="canRetry">
-                                <div class="cx-actions" style="flex-wrap: nowrap">
+                                <div class="cx-actions jobs-row-actions">
                                     <button type="button" class="cx-btn is-sm" :disabled="!job.retryable || action.processing" :title="job.retryable ? 'Put it back on its queue' : 'This job no longer exists in this version'"
-                                        @click="retry(job)"><RotateCcw :size="14" /> Retry</button>
-                                    <button type="button" class="cx-btn is-sm is-ghost" :aria-label="`Remove ${job.name}`" @click="dialog = { kind: 'forget', job }"><Trash2 :size="14" /></button>
+                                        @click="retry(job)"><RotateCcw data-icon-role="hint" /> Retry</button>
+                                    <button type="button" class="cx-btn is-sm is-ghost" :aria-label="`Remove ${job.name}`" @click="dialog = { kind: 'forget', job }"><Trash2 data-icon-role="hint" /></button>
                                 </div>
                             </td>
                         </tr>
@@ -152,24 +153,24 @@ function confirmDialog() {
 
         <Panel v-else-if="tab === 'history'" flush>
             <template #actions>
-                <label class="cx-field" style="grid-auto-flow: column; align-items: center">Show
+                <label class="cx-field jobs-filter-label">Show
                     <select :value="status ?? ''" @change="filter({ status: $event.target.value || undefined })">
                         <option value="">Everything</option>
                         <option v-for="(label, key) in statusLabels" :key="key" :value="key">{{ label }}</option>
                     </select>
                 </label>
             </template>
-            <div v-if="history?.length" class="cx-table-wrap">
+            <div v-if="history?.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Job history">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col">Result</th><th scope="col" class="is-num">Waited</th><th scope="col" class="is-num">Took</th><th scope="col">Started</th></tr></thead>
                     <tbody>
                         <tr v-for="run in history" :key="run.id">
-                            <td>{{ run.name }}<div v-if="run.error" class="cx-hint cx-mono" style="overflow-wrap: anywhere">{{ run.error }}</div></td>
+                            <td>{{ run.name }}<div v-if="run.error" class="cx-hint cx-mono jobs-error-text">{{ run.error }}</div></td>
                             <td>{{ queueLabels[run.queue] ?? run.queue }}</td>
                             <td><StatusBadge :status="statusTone[run.status] ?? 'off'" :label="statusLabels[run.status] ?? run.status" /><span v-if="run.attempt > 1" class="cx-hint"> · try {{ run.attempt }}</span></td>
                             <td class="is-num">{{ duration(run.wait_ms) }}</td>
                             <td class="is-num">{{ duration(run.duration_ms) }}</td>
-                            <td :title="dateTime(run.started_at)" style="white-space: nowrap">{{ relative(run.started_at) }}</td>
+                            <td class="jobs-time" :title="dateTime(run.started_at)">{{ relative(run.started_at) }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -178,7 +179,7 @@ function confirmDialog() {
         </Panel>
 
         <Panel v-else-if="tab === 'timings'" title="Timings per job" description="Last 7 days" flush>
-            <div v-if="timings?.length" class="cx-table-wrap">
+            <div v-if="timings?.length" class="cx-table-wrap" role="region" tabindex="0" aria-label="Job timings">
                 <table>
                     <thead><tr><th scope="col">Job</th><th scope="col">Queue</th><th scope="col" class="is-num">Runs</th><th scope="col" class="is-num">Errors</th><th scope="col" class="is-num">Average</th><th scope="col" class="is-num">95% within</th><th scope="col" class="is-num">Average wait</th></tr></thead>
                     <tbody>
@@ -205,3 +206,5 @@ function confirmDialog() {
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminJobs.css"></style>

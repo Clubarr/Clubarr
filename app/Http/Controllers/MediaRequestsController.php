@@ -9,6 +9,8 @@ use App\Models\MediaServer;
 use App\Models\User;
 use App\Services\DirectRequests;
 use App\Services\Discovery;
+use App\Services\MemberDashboard;
+use App\Services\MemberHighlights;
 use App\Services\RequestArtwork;
 use App\Services\Requests as MediaRequests;
 use App\Services\SiteSettings;
@@ -70,6 +72,10 @@ class MediaRequestsController
             'discover' => $canRequest ? Inertia::defer(fn () => [
                 'popular' => app(Discovery::class)->popular($member), 'upcoming' => app(Discovery::class)->upcoming($member),
             ], group: 'discover') : null,
+            'browse' => $member->hasActiveAccess() && $search === ''
+                ? Inertia::defer(fn () => app(MemberDashboard::class)->browse($member), group: 'browse') : null,
+            'recommendations' => $member->hasActiveAccess() && $search === ''
+                ? Inertia::defer(fn () => app(MemberHighlights::class)->recommendations($member), group: 'recommendations') : null,
             'catalog' => $canRequest && $search !== '' ? Inertia::optional(function () use ($service, $direct, $member, $search, $target, $type): array {
                 try {
                     if ($target !== null) {
@@ -98,6 +104,7 @@ class MediaRequestsController
             'historyServer' => $historyDestination,
             'historyLimit' => $historyLimit,
             'catalogEnabled' => $canRequest,
+            'hasActiveAccess' => $member->hasActiveAccess(),
             'mailEnabled' => app(SiteSettings::class)->get('mail_enabled') === '1',
             'remaining' => $service->remaining($member),
             // The week's allowance, so the page can show how much of it is left.

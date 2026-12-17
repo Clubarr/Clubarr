@@ -44,6 +44,4 @@ function submit() {
     </PublicShell>
 </template>
 
-<style scoped>
-.claim-errors { margin: 0; padding-left: 1.1rem; }
-</style>
+<style scoped src="../../theme/pages/ClaimAccount.css"></style>

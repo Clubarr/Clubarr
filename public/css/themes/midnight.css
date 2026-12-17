@@ -1,6 +1,6 @@
 /*
  * Clubarr theme "Midnight": a navy background, clear cards with a border,
- * bold accent buttons and badges (like Wizarr). Dark only.
+ * bold accent buttons and badges. Dark only.
  */
 :root { --cb-bg: #0f172a; --cb-card: #1e293b; --cb-card-2: #172033; --cb-line: rgba(148,163,184,.18); }
 .cb-backdrop { display: none; }

@@ -1,6 +1,7 @@
 <script setup>
+import { workflowViewport } from '../../theme/geometry.js';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Download, FlaskConical, History, ListChecks, Mouse, PanelLeft, PanelRight, Power, Redo2, RotateCcw, Save, Undo2, Trash2, TriangleAlert, Upload, Workflow } from 'lucide-vue-next';
+import { ArrowLeft, Download, FlaskConical, History, ListChecks, Mouse, PanelLeft, PanelRight, Power, Redo2, RotateCcw, Save, Undo2, Trash2, TriangleAlert, Upload, Workflow } from '../../theme/icons.js';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -203,7 +204,7 @@ onMounted(() => {
     stopGuard = router.on('before', event => {
         if (dirty.value && event.detail.visit.method === 'get' && !window.confirm(t('You have unsaved changes. Leave without saving?'))) event.preventDefault();
     });
-    media = window.matchMedia('(max-width: 899px)');
+    media = workflowViewport();
     syncNarrow();
     media.addEventListener('change', syncNarrow);
     window.addEventListener('beforeunload', leaving);
@@ -224,11 +225,11 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
     <AppShell :title="workflow.name" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="wb">
             <Notice />
-            <p v-if="flashError" class="cx-notice is-fail" role="alert"><TriangleAlert :size="17" aria-hidden="true" />{{ flashError }}</p>
-            <p v-if="importError" class="cx-notice is-fail" role="alert"><TriangleAlert :size="17" aria-hidden="true" />{{ importError }}</p>
+            <p v-if="flashError" class="cx-notice is-fail" role="alert"><TriangleAlert data-icon-role="feedback" aria-hidden="true" />{{ flashError }}</p>
+            <p v-if="importError" class="cx-notice is-fail" role="alert"><TriangleAlert data-icon-role="feedback" aria-hidden="true" />{{ importError }}</p>
 
             <header class="wb-bar">
-                <Link :href="urls.workflows" class="wb-back"><ArrowLeft :size="15" aria-hidden="true" />{{ t('All workflows') }}</Link>
+                <Link :href="urls.workflows" class="wb-back"><ArrowLeft data-icon-role="inline" aria-hidden="true" />{{ t('All workflows') }}</Link>
                 <div class="wb-titles">
                     <label class="wb-name"><span class="sr-only">{{ t('Workflow name') }}</span><input v-model="name" type="text" maxlength="120" required :placeholder="t('Workflow name')"></label>
                     <label class="wb-desc"><span class="sr-only">{{ t('Description') }}</span><input v-model="description" type="text" maxlength="500" :placeholder="t('What does this workflow do?')"></label>
@@ -237,13 +238,13 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
                     <StatusBadge :status="workflow.enabled ? 'ok' : 'off'" :label="workflow.enabled ? t('On') : t('Off')" />
                     <span v-if="dirty" class="wb-dirty" role="status"><span class="wb-dirty-dot" aria-hidden="true" />{{ t('Unsaved changes') }}</span>
                     <label class="wb-note"><span class="sr-only">{{ t('Version note') }}</span><input v-model="note" type="text" maxlength="200" :placeholder="t('Version note (optional)')"></label>
-                    <button type="button" class="cx-btn is-primary" :disabled="saving || !name.trim()" @click="save"><Save :size="15" />{{ saving ? t('Saving…') : t('Save') }}</button>
-                    <button type="button" class="cx-btn" role="switch" :aria-checked="workflow.enabled" :disabled="!workflow.enabled && dirty" :title="!workflow.enabled && dirty ? t('Save your changes before turning it on.') : undefined" @click="toggle"><Power :size="15" />{{ workflow.enabled ? t('Turn off') : t('Turn on') }}</button>
-                    <button type="button" class="cx-btn" @click="dialog = 'test'"><FlaskConical :size="15" />{{ t('Test') }}</button>
-                    <a class="cx-btn" :href="urls.export" download><Download :size="15" />{{ t('Export') }}</a>
-                    <button type="button" class="cx-btn" @click="importer.click()"><Upload :size="15" />{{ t('Import') }}</button>
+                    <button type="button" class="cx-btn is-primary" :disabled="saving || !name.trim()" @click="save"><Save data-icon-role="inline" />{{ saving ? t('Saving…') : t('Save') }}</button>
+                    <button type="button" class="cx-btn" role="switch" :aria-checked="workflow.enabled" :disabled="!workflow.enabled && dirty" :title="!workflow.enabled && dirty ? t('Save your changes before turning it on.') : undefined" @click="toggle"><Power data-icon-role="inline" />{{ workflow.enabled ? t('Turn off') : t('Turn on') }}</button>
+                    <button type="button" class="cx-btn" @click="dialog = 'test'"><FlaskConical data-icon-role="inline" />{{ t('Test') }}</button>
+                    <a class="cx-btn" :href="urls.export" download><Download data-icon-role="inline" />{{ t('Export') }}</a>
+                    <button type="button" class="cx-btn" @click="importer.click()"><Upload data-icon-role="inline" />{{ t('Import') }}</button>
                     <input ref="importer" type="file" accept=".json,application/json" class="sr-only" tabindex="-1" :aria-label="t('Import a workflow file')" @change="importFile">
-                    <button type="button" class="cx-btn is-ghost" @click="dialog = 'delete'"><Trash2 :size="15" />{{ t('Delete') }}</button>
+                    <button type="button" class="cx-btn is-ghost" @click="dialog = 'delete'"><Trash2 data-icon-role="inline" />{{ t('Delete') }}</button>
                 </div>
             </header>
             <ul v-if="saveErrors.length" class="cx-notice is-fail wb-save-errors" role="alert"><li v-for="(message, i) in saveErrors" :key="i">{{ message }}</li></ul>
@@ -254,17 +255,17 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
                 </aside>
                 <div class="wb-middle">
                     <div class="wb-tools">
-                        <button type="button" class="cx-btn wb-narrow-only" :aria-expanded="drawer === 'palette'" aria-controls="wb-palette" @click="drawer = drawer === 'palette' ? null : 'palette'"><PanelLeft :size="15" />{{ t('Steps') }}</button>
+                        <button type="button" class="cx-btn wb-narrow-only" :aria-expanded="drawer === 'palette'" aria-controls="wb-palette" @click="drawer = drawer === 'palette' ? null : 'palette'"><PanelLeft data-icon-role="inline" />{{ t('Steps') }}</button>
                         <span class="cx-hint wb-count" role="status">{{ tc(':count step|:count steps', graph.nodes.length) }}<template v-if="checking"> · {{ t('Checking…') }}</template><template v-else-if="validationUnavailable"> · {{ t('Validation unavailable') }}</template><template v-else-if="problems.length"> · {{ tc(':count problem|:count problems', problems.length) }}</template></span>
-                        <button type="button" class="cx-btn" :disabled="!canUndo || saving" @click="undo"><Undo2 :size="15" aria-hidden="true" />{{ t('Undo') }}</button>
-                        <button type="button" class="cx-btn" :disabled="!canRedo || saving" @click="redo"><Redo2 :size="15" aria-hidden="true" />{{ t('Redo') }}</button>
+                        <button type="button" class="cx-btn" :disabled="!canUndo || saving" @click="undo"><Undo2 data-icon-role="inline" aria-hidden="true" />{{ t('Undo') }}</button>
+                        <button type="button" class="cx-btn" :disabled="!canRedo || saving" @click="redo"><Redo2 data-icon-role="inline" aria-hidden="true" />{{ t('Redo') }}</button>
                         <button type="button" class="cx-btn" :disabled="!graph.nodes.length || saving" @click="arrange">{{ t('Arrange steps') }}</button>
                         <select class="wb-step-picker" :value="selected ?? ''" :aria-label="t('Select step')" @change="pick($event.target.value || null)">
                             <option value="">{{ t('Select step') }}</option>
                             <option v-for="step in graph.nodes" :key="step.id" :value="step.id">{{ titleOf(step) }}</option>
                         </select>
-                        <button type="button" class="cx-btn" :disabled="!selected && !selectedEdge" @click="removeSelected"><Trash2 :size="15" />{{ selectedEdge ? t('Delete connection') : t('Delete step') }}</button>
-                        <button type="button" class="cx-btn wb-narrow-only" :disabled="!node" :aria-expanded="drawer === 'config'" aria-controls="wb-config" @click="drawer = drawer === 'config' ? null : 'config'"><PanelRight :size="15" />{{ t('Settings') }}</button>
+                        <button type="button" class="cx-btn" :disabled="!selected && !selectedEdge" @click="removeSelected"><Trash2 data-icon-role="inline" />{{ selectedEdge ? t('Delete connection') : t('Delete step') }}</button>
+                        <button type="button" class="cx-btn wb-narrow-only" :disabled="!node" :aria-expanded="drawer === 'config'" aria-controls="wb-config" @click="drawer = drawer === 'config' ? null : 'config'"><PanelRight data-icon-role="inline" />{{ t('Settings') }}</button>
                     </div>
                     <div class="wb-stage">
                         <WorkflowCanvas :arrange-revision="arrangeRevision" :graph="graph" :catalogue="catalogue" :options="options" :errors="errors" :selected="selected" :selected-edge="selectedEdge"
@@ -285,7 +286,7 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
             <Panel flush>
                 <div class="wb-tabs" role="tablist" :aria-label="t('Workflow details')">
                     <button v-for="x in tabs" :key="x.key" :id="`wb-tab-${x.key}`" type="button" role="tab" class="wb-tab" :aria-selected="tab === x.key" :aria-controls="`wb-panel-${x.key}`" @click="tab = x.key">
-                        <component :is="x.icon" :size="15" aria-hidden="true" />{{ x.label }}<span v-if="x.count" class="cx-nav-count">{{ x.count }}</span>
+                        <component :is="x.icon" data-icon-role="inline" aria-hidden="true" />{{ x.label }}<span v-if="x.count" class="cx-nav-count">{{ x.count }}</span>
                     </button>
                 </div>
                 <div v-show="tab === 'problems'" id="wb-panel-problems" role="tabpanel" aria-labelledby="wb-tab-problems" class="wb-pane">
@@ -293,7 +294,7 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
                     <p v-else-if="validationUnavailable" class="cx-hint" role="status">{{ t('Validation unavailable. Save checks the graph on the server.') }}</p>
                     <ul v-else-if="problems.length" class="wb-list">
                         <li v-for="(p, i) in problems" :key="i">
-                            <TriangleAlert :size="15" class="wb-fail" aria-hidden="true" />
+                            <TriangleAlert data-icon-role="inline" class="wb-fail" aria-hidden="true" />
                             <span>{{ p.message }}</span>
                             <button v-if="p.id && graph.nodes.some(n => n.id === p.id)" type="button" class="cx-btn is-sm" @click="pick(p.id)">{{ titleOf(graph.nodes.find(n => n.id === p.id)) }}</button>
                         </li>
@@ -306,7 +307,7 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
                             <div class="wb-grow"><strong>{{ t('Version :number', { number: v.number }) }}</strong>
                                 <StatusBadge v-if="v.active" status="ok" :label="t('Active')" />
                                 <div class="cx-hint">{{ v.note || t('No note') }} · {{ v.by ?? t('Unknown') }} · <time :datetime="v.at" :title="dateTime(v.at)">{{ relative(v.at) }}</time></div></div>
-                            <button type="button" class="cx-btn" :disabled="v.active" @click="restoring = v; dialog = 'restore'"><RotateCcw :size="15" />{{ t('Restore') }}</button>
+                            <button type="button" class="cx-btn" :disabled="v.active" @click="restoring = v; dialog = 'restore'"><RotateCcw data-icon-role="inline" />{{ t('Restore') }}</button>
                         </li>
                     </ul>
                 </div>
@@ -337,59 +338,4 @@ const runStatus = status => runTone[status] ?? [status, 'off'];
     </AppShell>
 </template>
 
-<style>
-.wb { display: grid; gap: 1rem; }
-.wb-bar { display: grid; gap: .6rem; padding: .85rem 1rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); background: var(--cx-surface); }
-.wb-back { display: inline-flex; align-items: center; gap: .3rem; width: fit-content; color: var(--cx-muted); font-size: .82rem; text-decoration: none; min-height: 2.75rem; }
-.wb-back:hover { color: var(--cx-text); }
-.wb-titles { display: grid; gap: .25rem; }
-.wb-name input { width: 100%; border: 1px solid transparent; background: transparent; font: inherit; font-size: 1.35rem; font-weight: 700; padding: .2rem .4rem; border-radius: var(--cx-radius-sm); color: var(--cx-text); min-height: 2.75rem; }
-.wb-desc input { width: 100%; border: 1px solid transparent; background: transparent; font: inherit; color: var(--cx-muted); padding: .2rem .4rem; border-radius: var(--cx-radius-sm); min-height: 2.75rem; }
-.wb-name input:hover, .wb-desc input:hover, .wb-name input:focus, .wb-desc input:focus { border-color: var(--cx-line-strong); background: var(--cx-surface-2); }
-.wb-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.wb-actions .cx-btn, .wb-tools .cx-btn { min-height: 2.75rem; }
-.wb-note input { min-height: 2.75rem; width: 13rem; }
-.wb-dirty { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; font-weight: 650; color: var(--cx-warn); }
-.wb-dirty-dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--cx-warn); }
-.wb-save-errors { list-style: none; margin: 0; flex-direction: column; gap: .2rem; }
-
-.wb-editor { position: relative; display: grid; grid-template-columns: 17.5rem minmax(0, 1fr) 20rem; height: clamp(34rem, 76vh, 58rem); border: 1px solid var(--cx-line); border-radius: var(--cx-radius); overflow: hidden; background: var(--cx-surface); }
-.wb-side { overflow: auto; padding: .85rem; background: var(--cx-surface); }
-.wb-left { border-right: 1px solid var(--cx-line); }
-.wb-right { border-left: 1px solid var(--cx-line); }
-.wb-none { margin: 0; }
-.wb-middle { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
-.wb-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem .75rem; border-bottom: 1px solid var(--cx-line); }
-.wb-count { margin-right: auto; }
-.wb-step-picker { min-height: 2.75rem; min-width: 0; max-width: min(100%, 16rem); }
-.wb-tools { background: var(--cx-surface); }
-.wb-stage { background: var(--cx-surface-2); }
-.wb-stage { position: relative; min-height: 0; }
-.wb-stage > .wb-canvas { height: 100%; }
-.wb-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.wb-narrow-only, .wb-scrim { display: none; }
-
-.wb-tabs { display: flex; gap: .25rem; padding: 0 .5rem; border-bottom: 1px solid var(--cx-line); overflow-x: auto; }
-.wb-tab { position: relative; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 .8rem; border: 0; background: transparent; color: var(--cx-muted); font: inherit; font-weight: 600; font-size: .85rem; cursor: pointer; white-space: nowrap; }
-.wb-tab:hover, .wb-tab[aria-selected="true"] { color: var(--cx-text); }
-.wb-tab[aria-selected="true"]::after { content: ""; position: absolute; left: .5rem; right: .5rem; bottom: -1px; height: 2px; background: var(--cx-accent); border-radius: 2px; }
-.wb-pane { padding: 1rem; }
-.wb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-.wb-list li { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius-sm); }
-.wb-grow { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: .2rem .6rem; align-items: center; }
-.wb-grow .cx-hint { flex-basis: 100%; }
-.wb-fail { color: var(--cx-fail); flex: none; }
-.wb-grow .wb-fail { flex: 1 1 100%; }
-
-@media (max-width: 899px) {
-    .wb-editor { grid-template-columns: minmax(0, 1fr); }
-    .wb-narrow-only { display: inline-flex; }
-    .wb-side { position: absolute; top: 0; bottom: 0; z-index: 20; width: min(22rem, 90%); visibility: hidden; transition: transform .2s ease; box-shadow: var(--cx-shadow); }
-    .wb-left { left: 0; transform: translateX(-105%); border-right: 1px solid var(--cx-line); }
-    .wb-right { right: 0; transform: translateX(105%); }
-    .wb-side.is-open { visibility: visible; transform: none; }
-    .wb-scrim { display: block; position: absolute; inset: 0; z-index: 15; border: 0; background: rgb(10 12 18 / 35%); cursor: pointer; }
-    .wb-note input { width: 100%; }
-}
-@media (prefers-reduced-motion: reduce) { .wb-side { transition: none; } }
-</style>
+<style src="../../theme/pages/AdminWorkflowBuilder.css"></style>

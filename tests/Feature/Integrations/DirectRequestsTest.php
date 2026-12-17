@@ -5,6 +5,8 @@ namespace Tests\Feature\Integrations;
 use App\Enums\AccountStatus;
 use App\Enums\ServerType;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Integrations\ArrRequests;
+use App\Integrations\IntegrationEngine;
 use App\Models\MediaRequest;
 use App\Models\MediaServer;
 use App\Models\User;
@@ -444,5 +446,36 @@ class DirectRequestsTest extends TestCase
         $this->assertSame('test-key', $server->request_settings['movie']['key']);
         $this->assertStringNotContainsString('test-key', $server->getRawOriginal('request_settings'));
         $this->get('/admin/request-settings', $this->inertia())->assertOk()->assertDontSee('test-key')->assertDontSee('arr-secret');
+    }
+
+    public function test_request_connection_can_reuse_a_global_arr_integration_without_submitting_credentials(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $server = $this->server('Other');
+        app(SiteSettings::class)->set(['admin_2fa_required' => '0', 'radarr_url' => 'http://radarr.test', 'radarr_api_key' => 'global-secret']);
+        Http::preventStrayRequests()->fake([
+            'radarr.test/api/v3/system/status' => Http::response(['appName' => 'Radarr', 'version' => '5']),
+            'radarr.test/api/v3/qualityprofile' => Http::response([['id' => 8, 'name' => 'HD']]),
+            'radarr.test/api/v3/rootfolder' => Http::response([['path' => '/movies']]),
+        ]);
+        $path = '/admin/request-settings/'.$server->id;
+        $data = ['type' => 'movie', 'enabled' => true, 'use_integration' => true, 'profile' => 8, 'root' => '/movies'];
+        $this->actingAs($admin)->get('/admin/request-settings', $this->inertia())->assertOk()
+            ->assertJsonPath('props.servers.0.connections.movie.integrationUrl', 'http://radarr.test')
+            ->assertDontSee('global-secret');
+        $this->postJson($path.'/options', $data)->assertOk()->assertJsonPath('profiles.0.id', 8);
+        $this->post($path, $data)->assertRedirect('/admin/request-settings');
+        $this->assertSame(['integration' => 'radarr', 'profile' => 8, 'root' => '/movies'], $server->fresh()->request_settings['movie']);
+        Http::assertSent(fn (ClientRequest $request) => $request->hasHeader('X-Api-Key', 'global-secret'));
+        app(SiteSettings::class)->set(['radarr_api_key' => 'rotated-secret']);
+        $this->assertSame('rotated-secret', IntegrationEngine::arrConnection($server->fresh(), 'movie')['key']);
+        ArrRequests::forServer($server->fresh(), 'movie')->options();
+        Http::assertSent(fn (ClientRequest $request) => $request->hasHeader('X-Api-Key', 'rotated-secret'));
+        $this->post('/admin/connections/radarr', ['url' => '', 'test' => false])->assertSessionHasErrors('url');
+        app(SiteSettings::class)->set(['radarr_url' => '', 'radarr_api_key' => '']);
+        $this->postJson($path.'/options', $data)->assertUnprocessable();
+        $this->assertNull(ArrRequests::forServer($server->fresh(), 'movie'));
+        $this->assertSame('radarr', $server->fresh()->request_settings['movie']['integration']);
+        $this->assertSame('arr-secret', $server->fresh()->request_settings['tv']['key']);
     }
 }

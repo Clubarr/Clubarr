@@ -7,6 +7,7 @@ use App\MediaServers\Contracts\CreatesUsers;
 use App\Models\ExtraUser;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\Access\AccessCoordinator;
 use Illuminate\Support\Collection;
 use RuntimeException;
 use Throwable;
@@ -23,11 +24,15 @@ class FamilyUsers
         return max(0, (int) app(SiteSettings::class)->get('extra_users_max'));
     }
 
-    /** @return Collection<int, ServerAccount> the member's active users where an extra user can be made */
-    public function servers(User $member): Collection
+    /**
+     * @param  Collection<int, ServerAccount>|null  $activeAccounts  The member's active accounts with media servers already loaded.
+     * @return Collection<int, ServerAccount> the member's active users where an extra user can be made
+     */
+    public function servers(User $member, ?Collection $activeAccounts = null): Collection
     {
-        return $member->serverAccounts()->with('mediaServer')->where('status', AccountStatus::Active)->get()
-            ->filter(fn (ServerAccount $a) => $a->mediaServer->is_enabled && $a->mediaServer->type->can(CreatesUsers::class))->values();
+        $activeAccounts ??= $member->serverAccounts()->with('mediaServer')->where('status', AccountStatus::Active)->get();
+
+        return $activeAccounts->filter(fn (ServerAccount $a) => $a->mediaServer->is_enabled && $a->mediaServer->type->can(CreatesUsers::class))->values();
     }
 
     public function remaining(User $member): int
@@ -37,6 +42,7 @@ class FamilyUsers
 
     public function add(User $member, int $serverId, string $label, string $username, string $password): ExtraUser
     {
+        AccessCoordinator::legacy($member->id);
         if ($this->remaining($member) < 1 || ! $member->hasActiveAccess()) {
             throw new RuntimeException(__('You can\'t add more users.'));
         }

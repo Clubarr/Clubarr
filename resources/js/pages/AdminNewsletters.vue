@@ -1,4 +1,5 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import PortalPagination from '../components/PortalPagination.vue';
@@ -21,7 +22,7 @@ function remove(entry) {
 
 <template>
     <AppShell title="Newsletters" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Newsletters</h1><Link :href="createUrl" class="button primary">New newsletter</Link></header>
+        <PageHeader title="Newsletters"><Link :href="createUrl" class="button primary">New newsletter</Link></PageHeader>
         <AdminSectionNav :links="mailLinks" :current="current" label="Mail administration" />
         <p v-if="page.flash.notice" class="surface section" role="status">{{ page.flash.notice }}</p>
         <p v-if="page.flash.problem" class="errors" role="alert">{{ page.flash.problem }}</p>
@@ -48,8 +49,4 @@ function remove(entry) {
     </AppShell>
 </template>
 
-<style scoped>
-.newsletter { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem; border-bottom: 1px solid var(--line); padding-block: .7rem; overflow-wrap: anywhere; }
-.newsletter h2 { font-size: 1.1rem; margin: 0; }
-.newsletter p { margin: .25rem 0 0; }
-</style>
+<style scoped src="../../theme/pages/AdminNewsletters.css"></style>

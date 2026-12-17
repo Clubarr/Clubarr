@@ -1,6 +1,6 @@
 <script setup>
 import { Deferred, Link } from '@inertiajs/vue3';
-import { Activity, AudioLines, Clock3, Film, Gauge, Info, Library, MonitorSmartphone, Play, Plug, Server, TrendingUp, Users } from 'lucide-vue-next';
+import { Activity, AudioLines, Clock3, Film, Gauge, Info, Library, MonitorSmartphone, Play, Plug, Server, TrendingUp, Users } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -62,7 +62,7 @@ const hint = { hours: t('Only plays where the source reported the watch time are
             </Panel>
             <PeriodBar :period="period" :ranges="ranges" :url="urls.analytics" :servers="servers" :server="server" />
 
-            <p v-if="!collecting" class="cx-notice is-info" role="status"><Info :size="17" aria-hidden="true" />{{ t('Statistics start collecting automatically. Until the first collection has run, there is nothing to show. To bring in older history from Tracearr or Tautulli, run the clubarr:import-activity command.') }}</p>
+            <p v-if="!collecting" class="cx-notice is-info" role="status"><Info data-icon-role="feedback" aria-hidden="true" />{{ t('Statistics start collecting automatically. Until the first collection has run, there is nothing to show. To bring in older history from Tracearr or Tautulli, run the clubarr:import-activity command.') }}</p>
 
             <Deferred data="summary">
                 <template #fallback><PageSkeleton /></template>
@@ -142,7 +142,7 @@ const hint = { hours: t('Only plays where the source reported the watch time are
                     <h2 class="cx-eyebrow">{{ t('From plugins') }}</h2>
                     <div class="cx-stats">
                         <div v-for="card in pluginCards" :key="card.key" class="cx-stat" :class="card.error ? 'is-fail' : null">
-                            <span class="cx-stat-label"><Plug :size="15" aria-hidden="true" />{{ card.label }}</span>
+                            <span class="cx-stat-label"><Plug data-icon-role="inline" aria-hidden="true" />{{ card.label }}</span>
                             <template v-if="card.error"><strong class="cx-stat-value">{{ t('Error') }}</strong><span class="cx-stat-detail">{{ t(':plugin could not show this card: :error', { plugin: card.plugin, error: card.error }) }}</span></template>
                             <template v-else>
                                 <strong v-if="card.data?.value !== undefined" class="cx-stat-value">{{ card.data.value }}</strong>

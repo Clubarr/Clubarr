@@ -1,10 +1,12 @@
 <script setup>
+import { fieldRows } from '../../theme/geometry.js';
 import { Deferred, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, BadgeCheck, Download, RefreshCw, Search, ShieldAlert, Store } from 'lucide-vue-next';
+import { ArrowLeft, BadgeCheck, Download, RefreshCw, Search, ShieldAlert, Store } from '../../theme/icons.js';
 import { computed, reactive, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
+import MarketplaceState from '../components/admin/MarketplaceState.vue';
 import Notice from '../components/admin/Notice.vue';
 import PageHeader from '../components/admin/PageHeader.vue';
 import Panel from '../components/admin/Panel.vue';
@@ -82,11 +84,11 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
     <AppShell :title="t('Marketplace')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <div class="cx-auto">
             <PageHeader :eyebrow="t('Plugins')" :title="t('Marketplace')" :description="t('Plugins, themes and language packs from Clubarr and from the registries you add.')">
-                <Link class="cx-btn" :href="urls.plugins"><ArrowLeft :size="15" aria-hidden="true" /> {{ t('Installed plugins') }}</Link>
-                <button type="button" class="cx-btn" @click="router.post(urls.refresh, {}, { preserveScroll: true })"><RefreshCw :size="15" aria-hidden="true" /> {{ t('Check again') }}</button>
+                <Link class="cx-btn" :href="urls.plugins"><ArrowLeft data-icon-role="inline" aria-hidden="true" /> {{ t('Installed plugins') }}</Link>
+                <button type="button" class="cx-btn" @click="router.post(urls.refresh, {}, { preserveScroll: true })"><RefreshCw data-icon-role="inline" aria-hidden="true" /> {{ t('Check again') }}</button>
             </PageHeader>
             <Notice />
-            <p v-if="failure" class="cx-notice is-fail" role="alert"><ShieldAlert :size="17" aria-hidden="true" />{{ failure }}</p>
+            <p v-if="failure" class="cx-notice is-fail" role="alert"><ShieldAlert data-icon-role="feedback" aria-hidden="true" />{{ failure }}</p>
             <TrustedCodeNotice />
 
             <Panel :title="t('Browse')" :icon="Store">
@@ -104,24 +106,24 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                 <Deferred data="entries">
                     <template #fallback><Skeleton :lines="5" :label="t('Loading the marketplace')" /></template>
                     <p class="cx-hint" role="status">{{ t('Showing :shown of :total plugins', { shown: shown.length, total: (entries ?? []).length }) }}</p>
-                    <div v-if="shown.length" class="cx-grid cx-grid-2" style="margin-top: 1rem">
+                    <div v-if="shown.length" class="cx-grid cx-grid-2 marketplace-grid-space">
                         <article v-for="e in shown" :key="key(e)" class="cx-panel" :aria-label="e.name">
-                            <div class="cx-panel-body" style="display: grid; gap: .55rem">
-                                <h3 style="margin: 0">{{ e.name }}</h3>
+                            <div class="cx-panel-body marketplace-entry-body">
+                                <h3 class="marketplace-entry-text">{{ e.name }}</h3>
                                 <span class="cx-chips">
                                     <StatusBadge :status="chosen(e)?.verified ? 'ok' : 'warn'" :label="chosen(e)?.verified ? t('Verified') : t('Unverified')" />
-                                    <span v-if="e.official" class="cx-chip"><BadgeCheck :size="12" aria-hidden="true" /> {{ t('Official') }}</span>
+                                    <span v-if="e.official" class="cx-chip"><BadgeCheck data-icon-role="tiny" aria-hidden="true" /> {{ t('Official') }}</span>
                                     <span class="cx-chip">{{ t(TYPES[e.type] ?? e.type) }}</span>
                                     <span v-for="c in shownCategories(e)" :key="c" class="cx-chip">{{ c }}</span>
                                 </span>
                                 <ThemePreview v-if="e.type === 'theme' && preview(e)" :key="key(e) + ':' + chosen(e)?.version" :theme="preview(e)" :name="e.name" :id="e.id" :version="chosen(e)?.version" :enabled="installedVersion(e) && e.installedState === 'enabled'" :compatible="!!chosen(e)?.compatible" :settings="themePreviewSettings" :apply-url="urls.theme" compact />
                                 <p v-else-if="e.type === 'theme'" class="cx-hint">{{ t('Preview available after installing this theme.') }}</p>
-                                <p style="margin: 0">{{ e.description }}</p>
+                                <p class="marketplace-entry-text">{{ e.description }}</p>
                                 <small>{{ e.author }}<template v-if="e.sourceName"> · {{ e.sourceName }}</template></small>
                                 <span class="cx-chips">
                                     <StatusBadge v-if="e.update" status="info" :label="t('Update available')" />
-                                    <StatusBadge v-else-if="e.installed" status="ok" :label="t('Installed')" />
-                                    <StatusBadge v-if="e.type === 'theme' && e.installedState" :status="e.installedState === 'enabled' ? 'ok' : 'off'" :label="e.installedState === 'enabled' ? t('Enabled') : t('Not enabled')" />
+                                    <StatusBadge v-else-if="e.installed && !e.installedState" status="info" :label="t('Installed')" />
+                                    <MarketplaceState :state="e.installedState" />
                                     <StatusBadge :status="chosen(e)?.compatible ? 'ok' : 'fail'" :label="chosen(e)?.compatible ? t('Works with this Clubarr') : t('Not compatible with this Clubarr')" />
                                 </span>
                                 <label class="cx-field">{{ t('Version') }}
@@ -129,19 +131,19 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
                                         <option v-for="v in e.versions" :key="v.version" :value="v.version">{{ v.version }}{{ v.version === e.latest ? ' ' + t('(latest)') : '' }}</option>
                                     </select>
                                 </label>
-                                <template v-if="chosen(e) && !chosen(e).verified">
+                                <template v-if="!installedVersion(e) && chosen(e) && !chosen(e).verified">
                                     <p class="cx-hint">{{ t('This version has no valid signature from a trusted publisher.') }}</p>
                                     <label class="cx-check"><input v-model="trust[approval(e)]" type="checkbox"> {{ t('I trust this author. Install it even if it is unverified.') }}</label>
                                 </template>
                                 <div class="cx-actions">
-                                    <button type="button" class="cx-btn is-primary is-sm" :disabled="!canInstall(e) || !!installing" @click="askInstall(e)">
-                                        <Download :size="14" aria-hidden="true" /> {{ installing === key(e) ? t('Installing…') : installLabel(e) }}<span class="sr-only"> {{ e.name }}</span>
+                                    <button v-if="!installedVersion(e) || !e.installedUrl" type="button" class="cx-btn is-primary is-sm" :disabled="!canInstall(e) || !!installing" @click="askInstall(e)">
+                                        <Download data-icon-role="hint" aria-hidden="true" /> {{ installing === key(e) ? t('Installing…') : installLabel(e) }}<span class="sr-only"> {{ e.name }}</span>
                                     </button>
-                                    <Link v-if="e.installedUrl" class="cx-btn is-sm" :href="e.installedUrl">{{ t('Manage plugin') }}</Link>
+                                    <Link v-if="e.installedUrl" class="cx-btn is-sm" :class="{ 'is-primary': installedVersion(e) }" :href="e.installedUrl">{{ t('Manage plugin') }}<span class="sr-only"> {{ e.name }}</span></Link>
                                     <a v-if="safe(e.homepage)" class="cx-link" :href="safe(e.homepage)" target="_blank" rel="noopener noreferrer">{{ t('Documentation') }}<span class="sr-only"> {{ e.name }}</span></a>
                                     <a v-if="safe(e.repository)" class="cx-link" :href="safe(e.repository)" target="_blank" rel="noopener noreferrer">{{ t('Source code') }}<span class="sr-only"> {{ e.name }}</span></a>
                                 </div>
-                                <button type="button" class="cx-link" style="border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit" :aria-expanded="!!open[key(e)]" @click="open[key(e)] = !open[key(e)]">
+                                <button type="button" class="cx-link marketplace-details-toggle" :aria-expanded="!!open[key(e)]" @click="open[key(e)] = !open[key(e)]">
                                     {{ open[key(e)] ? t('Hide version history') : t('Show version history') }}<span class="sr-only"> {{ e.name }}</span>
                                 </button>
                                 <ul v-if="open[key(e)]" class="cx-list">
@@ -162,19 +164,19 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
             </Panel>
 
             <Panel :title="t('Sources')" :description="t('Registries are lists of plugins. Only https addresses are accepted.')" :icon="Store">
-                <ul v-if="(sources ?? []).length" class="cx-list" style="margin-bottom: 1rem">
+                <ul v-if="(sources ?? []).length" class="cx-list marketplace-source-list">
                     <li v-for="s in sources" :key="s.url">
-                        <div class="cx-list-main"><strong>{{ s.name || s.url }}</strong><span class="cx-mono" style="overflow-wrap: anywhere">{{ s.url }}</span><small v-if="s.error" class="cx-error">{{ s.error }}</small></div>
+                        <div class="cx-list-main"><strong>{{ s.name || s.url }}</strong><span class="cx-mono marketplace-source-url">{{ s.url }}</span><small v-if="s.error" class="cx-error">{{ s.error }}</small></div>
                         <StatusBadge :status="s.error ? 'fail' : 'ok'" :label="s.error ? t('Could not be read') : t(':count entries', { count: s.count })" />
                     </li>
                 </ul>
                 <form class="cx-form-grid" @submit.prevent="saveSources">
                     <label class="cx-field">{{ t('Registries, one https address per line') }}
-                        <textarea v-model="sourcesForm.registries" rows="4" spellcheck="false" autocomplete="off" />
+                        <textarea v-model="sourcesForm.registries" :rows="fieldRows" spellcheck="false" autocomplete="off" />
                         <small v-if="sourcesForm.errors.registries" class="cx-error" role="alert">{{ sourcesForm.errors.registries }}</small>
                     </label>
                     <label class="cx-field">{{ t('Trusted publisher keys, one per line') }}
-                        <textarea v-model="sourcesForm.keys" rows="4" spellcheck="false" autocomplete="off" />
+                        <textarea v-model="sourcesForm.keys" :rows="fieldRows" spellcheck="false" autocomplete="off" />
                         <small>{{ t('Plugins signed with one of these keys count as verified. Clubarr already trusts :count official key(s).', { count: officialKeys }) }}</small>
                         <small v-if="sourcesForm.errors.keys" class="cx-error" role="alert">{{ sourcesForm.errors.keys }}</small>
                     </label>
@@ -193,3 +195,5 @@ const saveSources = () => sourcesForm.post(props.urls.sources, { preserveScroll:
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminMarketplace.css"></style>

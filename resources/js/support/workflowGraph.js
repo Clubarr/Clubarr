@@ -1,3 +1,5 @@
+import { workflow } from '../../theme/geometry.js';
+
 // Pure helpers for the workflow builder: they take a graph ({nodes, edges}) and
 // return a new one, so the page can diff, undo and test them without a canvas.
 export const MAX_NODES = 60;
@@ -61,12 +63,11 @@ export const setConfig = (graph, id, name, value) => ({
 /** Adds a node under another one and connects them (a condition's free branch first). */
 export function addBelow(graph, entry, afterId, catalogue) {
     const after = graph.nodes.find(node => node.id === afterId);
-    if (!after) return addNode(graph, entry, { x: 80, y: 80 }, catalogue);
+    if (!after) return addNode(graph, entry, workflow.position(0, 0), catalogue);
     const out = graph.edges.filter(edge => edge.source === afterId);
     const afterEntry = entryOf(catalogue, after.type);
     const branch = afterEntry?.kind === 'condition' ? (out.some(edge => edge.branch === 'true') ? 'false' : 'true') : null;
-    const sideways = branch === 'false' ? 240 : 0;
-    const added = addNode(graph, entry, { x: after.position.x + sideways, y: after.position.y + 170 }, catalogue);
+    const added = addNode(graph, entry, workflow.below(after.position, branch), catalogue);
     if (!added.id || entry.kind === 'trigger') return added;
     return { graph: connect(added.graph, afterId, added.id, branch, catalogue), id: added.id };
 }

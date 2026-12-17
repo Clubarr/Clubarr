@@ -1,4 +1,6 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
+import { maintenanceRows } from '../../theme/geometry.js';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
@@ -22,7 +24,7 @@ function remove(entry) {
 
 <template>
     <AppShell title="Maintenance" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <header class="page-header"><h1>Maintenance</h1><button type="button" class="button primary" @click="editor.showModal()">Plan maintenance</button></header>
+        <PageHeader title="Maintenance"><button type="button" class="button primary" @click="editor.showModal()">Plan maintenance</button></PageHeader>
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <section class="surface section">
             <p v-if="!records.data.length" class="muted">No maintenance windows.</p>
@@ -41,7 +43,7 @@ function remove(entry) {
                 <h2 id="maintenance-heading">Plan maintenance</h2>
                 <label>Media server<select v-model="form.media_server_id" aria-label="Media server"><option value="">All servers</option><option v-for="server in servers" :key="server.id" :value="server.id">{{ server.name }}</option></select></label>
                 <div class="form-grid"><label>Starts<input v-model="form.starts_at" type="datetime-local" required></label><label>Ends<input v-model="form.ends_at" type="datetime-local" required></label></div>
-                <label>Note (optional)<textarea v-model.trim="form.note" maxlength="500" rows="3"></textarea></label>
+                <label>Note (optional)<textarea v-model.trim="form.note" maxlength="500" :rows="maintenanceRows"></textarea></label>
                 <label class="checkbox-label"><input v-model="form.tell" type="checkbox"> Notify members and show a banner</label>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
                 <div class="dialog-actions"><button type="button" class="button secondary" @click="editor.close()">Cancel</button><button class="button primary" :disabled="form.processing">Save maintenance window</button></div>
@@ -50,9 +52,4 @@ function remove(entry) {
     </AppShell>
 </template>
 
-<style scoped>
-.maintenance-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
-.entry { min-width: 0; overflow-wrap: anywhere; }
-.entry h2 { font-size: 1rem; margin-bottom: .35rem; }
-.entry p { margin: .25rem 0; }
-</style>
+<style scoped src="../../theme/pages/AdminMaintenance.css"></style>

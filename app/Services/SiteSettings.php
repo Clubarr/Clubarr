@@ -134,6 +134,8 @@ class SiteSettings
         'retention_alerts_days' => '180', 'alert_rules' => null, 'alerts_min_severity' => 'warning',
         'report_schedule' => 'off', 'report_recipients' => null,
         'languages_enabled' => null, 'locale_new_members' => '', 'plugin_trusted_keys' => '', 'plugin_registries' => '', 'theme_plugin' => '',
+        'theme_studio_draft' => null,
+        'theme_member_button_style' => 'inherit', 'theme_public_button_style' => 'inherit',
         'theme_admin_plugin' => 'inherit', 'theme_member_plugin' => 'inherit', 'theme_public_plugin' => 'inherit',
         'theme_motion' => '1', 'theme_motion_intensity' => 'balanced', 'theme_glow' => '1', 'theme_glass' => '1', 'theme_posters' => '1',
         'dashboard_widgets' => null,
@@ -164,6 +166,9 @@ class SiteSettings
         // mail after this many days when unused (0 = off), and members
         // inviting friends (invitations a month; 0 = off) from a template.
         'invite_welcome' => '',
+        'invite_celebration' => '1',
+        'invite_celebration_intensity' => 'extreme',
+        'invite_celebration_text' => '',
         'invite_reminder_days' => '3',
         'portal_home_discovery' => '1',
         'portal_statistics' => '1',
@@ -213,7 +218,7 @@ class SiteSettings
         'update_check' => '1',
         // Scheduled backups (Backups): off | 6h | 12h | daily | weekly, the time of day (daily, weekly), how many to keep,
         // and a second folder (a mounted share) that gets a copy of each, with the same number kept.
-        'backup_schedule' => 'daily',
+        'backup_schedule' => 'off',
         'backup_time' => '03:41',
         'backup_keep' => '7',
         'backup_mirror_path' => '',

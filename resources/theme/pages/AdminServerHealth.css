@@ -1,0 +1,4 @@
+.server-health-facts { padding: 0 0 var(--v3-padding, 1rem); }
+.server-health-heading { margin: var(--v3-gap, 1rem) 0 .3rem; font-weight: var(--v3-heading-weight, 650); }
+.server-health-errors { margin: 0 -1rem -.5rem; }
+.server-health-name { text-transform: none; letter-spacing: 0; font-size: inherit; position: static; background: none; white-space: normal; }

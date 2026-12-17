@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+## 1.1.0
+
+Standalone member and media administration release. Back up the configuration and database before upgrading. Existing members remain on legacy access authority unless explicitly migrated; Access Engine enforcement is opt-in and disabled by default.
+
+- Access Engine foundation: scoped member/server/library grants, audited exceptions, read-only shadow import and comparison, finite single-use trials and consent-based free renewals. Controlled enforcement is limited to verified Jellyfin/Emby pilot accounts; Plex, Silo, family and unresolved accounts retain legacy authority. Review [the runbook](docs/access-engine-reconciliation.md) before activation. Real-server and production backup rehearsals remain necessary before using enforcement.
+- Commerce retirement: Clubarr no longer includes the experimental payment runtime, checkout or financial schema; upgrades from Commerce development builds require the guarded preflight described in README. Existing ordinary membership and access remain independent of Paywarr. No native crypto payment gateway or Paywarr API integration is included.
+- Plugin SDK: permission-checked extension pages and actions, signed non-executable assets, durable webhook inbox and transactional effect outbox, with SDK 1 compatibility retained.
+
+- Seasons 1.1.0 adds optional seasonal/theme/custom effect colors, validates the data-only palette, and refreshes saved effects when a browser restores a cached page or receives a new settings revision. Existing presets and personal opt-out are preserved (#359, #363). Existing Seasons installations can update through the official plugin manager.
+
+- Keep connection test feedback inside the editor, clear stale results when inputs change, and prefer an existing Arr integration when creating new request routing without changing legacy connections (#355, #356).
+
+- Desktop member layout refinements: balanced home shortcuts and ticket contrast, consistent page widths, compact server and reaction cards, full-width support without guides, theme-aware statistics period controls and no misleading zero-duration chart. Home, Library and Discover reuse authorized recent/resume data, including recently watched titles from local account-scoped playback history and Library offers direct links for servers without member-scoped search (including Silo).
+
+- Polish shared member controls and compact empty states, link personal recommendations to authorized library search, keep home playback actions restricted to active accounts and maintain desktop sidebar usability at short viewport heights.
+
+- Standard public and member actions default to the shared outlined style; existing explicit overrides and theme manifests still win. Member utility links move to the mobile account menu and desktop pages share the same sidebar. Home keeps a single contextual access action, access management no longer loads club activity or inactive request quotas, and Discover provides a compact access notice, gated administrator controls and personal recommendation rails.
+
+- Sign-in reports explicit connection failures rather than inferring failure from a completed redirect. Shared portal controls theme browser autofill; the empty member home uses a compact welcome and themed shortcuts, without duplicate Discover navigation or decorative horizon. Discover uses its navigation title and retains access checks.
+
+- Member home opens with library search, a featured title and playback rails. A desktop sidebar keeps navigation available while membership and servers follow media on phones.
+- Clubarr Standard pairs server access with membership and playback with activity. Shared member and public controls, posters, focus feedback and loading states now follow the updated V3 defaults and motion preferences.
+- Member home now prioritizes active announcements by severity, with scheduling and optional per-member dismissal. The dashboard, navigation and server cards use shared theme geometry and clearer focus states.
+- Invitations now open with a theme-aware cinema ticket, a short reveal and finite confetti. The welcome card supports compact screens, keyboard navigation and a static reduced-motion presentation.
+- Theme Engine V3: admin, member and public pages, Blade views and emails take their presentation from the shared Theme Engine. Themes can set engine 3 component tokens and presets (spacing, radius, button style and geometry, card, control and navigation geometry, status glyphs, chart and layout values), all checked against a fixed list of allowed values. Existing engine 1 and 2 themes keep working unchanged, and safe mode turns all theme and custom CSS off.
+- Theme Studio (System → Plugins): edit, save and preview one shared V3 draft in light and dark, copy an installed or bundled V3 theme into it, import a V3 manifest and export the saved draft as an unsigned theme ZIP. Saving or exporting never installs or activates a theme. A saved draft that no longer passes validation is reported at the top of Studio instead of being dropped silently, and export names that cannot be encoded return a validation error instead of a server error.
+- Charts render only the reviewed chart types (line, bar, pie, heatmap) with escaped tooltips and an accessible table fallback; ECharts and ZRender are updated to 6.1.0 for GHSA-fgmj-fm8m-jvvx.
+
 ## 1.0.2
 
 Security update. No new features and no database changes; updating is a normal image update.

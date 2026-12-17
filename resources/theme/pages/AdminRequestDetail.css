@@ -1,0 +1,10 @@
+.rm-layout, .rm-grid { display: grid; gap: var(--v3-gap, .75rem); min-width: 0; }
+.rm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rm-facts, .rm-events { display: grid; gap: var(--v3-gap, .65rem); margin: 0; padding: 0; }
+.rm-facts > div, .rm-events > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .75rem; overflow-wrap: anywhere; }
+.rm-facts dt, .rm-events span { color: var(--cx-muted); }
+.rm-facts dd { margin: 0; min-width: 0; font-weight: var(--v3-heading-weight, 600); }
+@media (max-width: 700px) { .rm-grid { grid-template-columns: minmax(0, 1fr); } }
+.rm-download { display: grid; gap: var(--v3-gap, .6rem); margin-top: .75rem; }
+.rm-download li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) auto; gap: .5rem; align-items: center; }
+.rm-download progress { width: 100%; accent-color: var(--cx-accent); }

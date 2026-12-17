@@ -1,0 +1,9 @@
+.ms-libraries-page { display: grid; gap: var(--v3-gap, 1rem); min-width: 0; }
+.ms-library-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--v3-gap, .75rem); margin: .85rem 0; }
+.ms-library-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--v3-gap, .65rem); }
+.ms-library-metric { display: grid; gap: var(--v3-gap, .25rem); padding: var(--v3-padding, .9rem); border: 1px solid var(--cx-line); border-radius: var(--v3-radius, .7rem); min-width: 0; }
+.ms-library-metric span { color: var(--cx-muted); font-size: .8rem; }
+.ms-library-metric strong { font-size: 1.6rem; }
+.ms-library-filters { align-items: flex-end; }
+.ms-library-filters .cx-field { flex: 1 1 10rem; }
+@media (max-width: 600px) { .ms-library-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ms-library-metric { padding: var(--v3-padding, .7rem); } .ms-library-filters .cx-field { flex: 1 1 100%; } }

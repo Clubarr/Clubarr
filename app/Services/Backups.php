@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Plugins\Plugins;
+use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Database\SQLiteConnection;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -42,6 +45,7 @@ class Backups
         'users' => ['app_authentication_secret', 'app_authentication_recovery_codes'],
         'invitations' => ['reminder_link', 'pending_code', 'code_secret', 'pending_email'],
         'sent_mails' => ['html', 'text'],
+        'plugins' => ['config'],
     ];
 
     private const REQUIRED_TABLES = ['users', 'settings', 'media_servers', 'invitations', 'migrations'];
@@ -358,7 +362,10 @@ class Backups
                 $problems[] = __('Clubarr tables are missing: :tables.', ['tables' => implode(', ', $missing)]);
             }
             $ran = in_array('migrations', $tables, true) ? $pdo->query('SELECT migration FROM migrations ORDER BY migration')->fetchAll(PDO::FETCH_COLUMN) : [];
-            $known = array_map(fn ($f) => basename($f, '.php'), glob(database_path('migrations').'/*.php') ?: []);
+            // Use the same registered migration paths as Laravel's migrate command.
+            // Module migrations retain their original identities when moved out of core.
+            $migrator = app(Migrator::class);
+            $known = array_keys($migrator->getMigrationFiles([database_path('migrations'), ...$migrator->paths()]));
             $unknown = array_diff($ran, $known);
             if ($unknown !== []) {
                 $problems[] = __('This backup is from a newer Clubarr. Update Clubarr first.');
@@ -476,6 +483,7 @@ class Backups
     {
         try {
             $pdo = $this->open($tmp);
+            app(CommerceRetirementGuard::class)->assertSafe(new SQLiteConnection($pdo));
             if ($key !== null && $key !== $this->currentKey()) {
                 $this->reencrypt($pdo, new Encrypter($key, (string) config('app.cipher')));
             }
@@ -513,6 +521,7 @@ class Backups
         DB::reconnect();
         Artisan::call('migrate', ['--force' => true]); // an older backup gets this version's tables
         Cache::flush();
+        Plugins::forget();
         app(SiteSettings::class)->forget();
     }
 
@@ -560,7 +569,11 @@ class Backups
             $available = $pdo->query("PRAGMA table_info({$table})")->fetchAll(PDO::FETCH_ASSOC);
             foreach (array_intersect($columns, array_column($available, 'name')) as $column) {
                 foreach ($pdo->query("SELECT id, {$column} AS v FROM {$table} WHERE {$column} IS NOT NULL")->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                    $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?")->execute([$redo($row['v']), $row['id']]);
+                    $value = $redo($row['v']);
+                    if ($value === null && $table === 'plugins') {
+                        throw new RuntimeException(__('The backup contains unreadable plugin data. Restore stopped before replacing the database.'));
+                    }
+                    $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?")->execute([$value, $row['id']]);
                 }
             }
         }

@@ -370,4 +370,30 @@ class PluginEngineTest extends TestCase
         $this->assertFalse(Schema::hasTable('hello_greetings'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'plugin.uninstalled']);
     }
+
+    public function test_sdk_two_is_additive_and_existing_sdk_one_plugins_are_still_supported(): void
+    {
+        $this->assertSame('1', Manifest::fromArray(json_decode($this->manifest(), true))->data['sdk']);
+        $this->assertSame('2', Manifest::fromArray(json_decode($this->manifest(['sdk' => '2']), true))->data['sdk']);
+        $this->expectException(InvalidPlugin::class);
+        Manifest::fromArray(json_decode($this->manifest(['sdk' => '3']), true));
+    }
+
+    public function test_declared_lifecycle_guard_is_required_before_enable(): void
+    {
+        $plugin = $this->manager()->install($this->helloPackage(override: ['sdk' => '2',
+            'permissions' => ['workflow', 'hooks', 'widgets', 'database', 'lifecycle']]), 'upload', null, true);
+        try {
+            $this->manager()->enable($plugin);
+            $this->fail('enabled a protected plugin without its guard');
+        } catch (\RuntimeException) {
+            $this->assertSame('disabled', $plugin->fresh()->state);
+        }
+    }
+
+    public function test_sdk_one_cannot_declare_sdk_two_lifecycle_permission(): void
+    {
+        $this->expectException(InvalidPlugin::class);
+        Manifest::fromArray(json_decode($this->manifest(['permissions' => ['lifecycle']]), true));
+    }
 }

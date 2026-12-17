@@ -18,7 +18,11 @@ function load() {
 </script>
 
 <script setup>
+import { usePage } from '@inertiajs/vue3';
+import { chartBox } from '../../../theme/measurements.js';
+import { chartHeight } from '../../../theme/geometry.js';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { palette, chartOptions } from '../../../theme/charts.js';
 import { t } from '../../support/i18n.js';
 
 /**
@@ -31,10 +35,11 @@ const props = defineProps({
     option: { type: [Object, Function], required: true },
     label: { type: String, required: true },
     table: { type: Object, default: null },
-    height: { type: Number, default: 260 },
+    height: { type: Number, default: chartHeight.series },
     prefix: { type: String, default: 'cx' },
 });
 
+const page = usePage();
 const box = ref(null);
 const failed = ref(false);
 let echarts;
@@ -42,42 +47,35 @@ let chart;
 let observer;
 let themeObserver;
 let media;
-
-function palette() {
-    const style = getComputedStyle(box.value);
-    const read = (name, fallback) => style.getPropertyValue(`--${props.prefix}-${name}`).trim() || fallback;
-    const p = {
-        text: read('text', '#222'), muted: read('muted', '#666'), grid: read('chart-grid', read('line', '#ddd')), line: read('line', '#ddd'), surface: read('surface', '#fff'),
-        accent: read('chart', read('accent', '#66f')), info: read('info', '#36c'), ok: read('ok', '#183'), warn: read('warn', '#a60'), fail: read('chart-fail', read('fail', '#b32')), off: read('off', read('faint', '#888')),
-        font: style.fontFamily,
-    };
-    p.series = [p.accent, p.info, p.ok, p.warn, p.off];
-
-    return p;
-}
+let disposed = false;
+const motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 function draw() {
-    if (!echarts || !box.value) return;
-    chart ??= echarts.init(box.value, null, { renderer: 'svg' });
-    const p = palette();
-    const option = typeof props.option === 'function' ? props.option(p) : props.option;
-    chart.setOption({
-        animation: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, backgroundColor: 'transparent', color: p.series,
-        textStyle: { color: p.muted, fontFamily: p.font },
-        tooltip: { backgroundColor: p.surface, borderColor: p.line, textStyle: { color: p.text, fontFamily: p.font, fontSize: 12 }, confine: true },
-        ...option,
-    }, true);
-    chart.resize();
+    if (disposed || !echarts || !box.value) return;
+    try {
+        const p = palette(box.value, props.prefix);
+        const option = typeof props.option === 'function' ? props.option(p) : props.option;
+        const resolved = chartOptions(p, option, motion?.matches || page?.props?.themeMotionEnabled === false);
+        chart ??= echarts.init(box.value, null, { renderer: 'svg' });
+        chart.setOption(resolved, true);
+        chart.resize();
+        failed.value = false;
+    } catch {
+        chart?.dispose();
+        chart = undefined;
+        failed.value = true;
+    }
 }
 
 onMounted(async () => {
     try {
         echarts = await load();
     } catch {
-        failed.value = true;
+        if (!disposed) failed.value = true;
 
         return;
     }
+    if (disposed || !box.value) return;
     draw();
     observer = new ResizeObserver(() => chart?.resize());
     observer.observe(box.value);
@@ -85,12 +83,15 @@ onMounted(async () => {
     themeObserver = new MutationObserver(draw);
     themeObserver.observe(document.documentElement, { attributes: true });
     media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    motion?.addEventListener?.('change', draw);
     media?.addEventListener?.('change', draw);
 });
-watch(() => [props.option, props.table], draw, { deep: true });
+watch(() => [props.option, props.table, page?.props?.themeMotionEnabled], draw, { deep: true });
 onBeforeUnmount(() => {
+    disposed = true;
     observer?.disconnect();
     themeObserver?.disconnect();
+    motion?.removeEventListener?.('change', draw);
     media?.removeEventListener?.('change', draw);
     chart?.dispose();
     chart = undefined;
@@ -99,7 +100,7 @@ onBeforeUnmount(() => {
 
 <template>
     <figure class="ca-chart">
-        <div ref="box" role="img" :aria-label="label" :style="{ height: `${height}px` }" />
+        <div ref="box" role="img" :aria-label="label" :style="chartBox(height)" />
         <p v-if="failed" class="cx-hint" role="status">{{ t('The chart could not be loaded. The table below has the same numbers.') }}</p>
         <!-- The table in a hidden box: a table itself ignores height and overflow, so .sr-only on it would still take space. -->
         <div v-if="table" :class="failed ? 'cx-table-wrap' : 'sr-only'">

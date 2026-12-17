@@ -10,12 +10,15 @@ use App\MediaServers\Contracts\UsesClaimLinks;
 use App\MediaServers\Data\Claim;
 use App\MediaServers\Data\PlexIdentity;
 use App\MediaServers\Data\RemoteUser;
+use App\MediaServers\Drivers\MediaBrowserDriver;
 use App\MediaServers\Drivers\SiloDriver;
 use App\MediaServers\MediaServerException;
 use App\Models\Invitation;
 use App\Models\MediaServer;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\Access\AccessCoordinator;
+use App\Services\Access\AccessEnforcement;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -26,6 +29,54 @@ use Throwable;
  */
 class AccessManager
 {
+    /** Evidence is bound to the local endpoint, remote account and operator-pinned system ID. */
+    public function verifiedAccess(ServerAccount $account, string $systemId): array
+    {
+        $server = $account->mediaServer;
+        $driver = $server->driver();
+        if (! $server->is_enabled || ! $driver instanceof MediaBrowserDriver || blank($account->remote_id)
+            || blank($systemId) || $driver->test(true)->id !== $systemId) {
+            throw new MediaServerException('Unverified media server.');
+        }
+        $catalogue = [];
+        foreach ($driver->libraries(true) as $library) {
+            if (trim($library->id) === '' || in_array($library->id, $catalogue, true)) {
+                throw new MediaServerException('Ambiguous library catalogue.');
+            }
+            $catalogue[] = $library->id;
+        }
+        sort($catalogue, SORT_STRING);
+        $saved = $server->libraries()->pluck('external_id')->all();
+        sort($saved, SORT_STRING);
+        $observed = $driver->observedAccess((string) $account->remote_id, true);
+        if ($catalogue === [] || $catalogue !== $saved || $observed === null
+            || (! $observed['all'] && $observed['libraries'] === []) || array_diff($observed['libraries'], $catalogue) !== []) {
+            throw new MediaServerException('Unverified account or catalogue.');
+        }
+
+        return [
+            'system' => $systemId,
+            'binding' => hash('sha256', json_encode([$server->id, $server->type->value, $server->url, $account->remote_id], JSON_THROW_ON_ERROR)),
+            'catalogue' => $catalogue,
+            'enabled' => $observed['enabled'],
+            'libraries' => $observed['all'] ? null : $observed['libraries'],
+        ];
+    }
+
+    public function applyVerifiedAccess(ServerAccount $account, array $before, array $after, callable $authorize): void
+    {
+        $driver = $account->mediaServer->driver();
+        if (! $driver instanceof MediaBrowserDriver || $driver->test(true)->id !== $before['system']) {
+            throw new MediaServerException('Server identity changed.');
+        }
+        $driver->applyVerifiedPolicy((string) $account->remote_id, [
+            'enabled' => $before['enabled'], 'all' => $before['libraries'] === null, 'libraries' => $before['libraries'] ?? [],
+        ], $after['enabled'], $after['libraries'], $authorize);
+        if ($this->verifiedAccess($account->refresh(), $before['system']) !== $after) {
+            throw new MediaServerException('Unconfirmed remote change.');
+        }
+    }
+
     /**
      * Makes the member's users on the invitation's servers they don't have
      * yet. All or nothing: if one server fails, what was made is removed
@@ -37,6 +88,9 @@ class AccessManager
      */
     public function provision(User $user, Invitation $invitation, string $username, ?string $password, ?array $plex, array $linked = []): array
     {
+        if ($user->exists) {
+            AccessCoordinator::legacy($user->id);
+        }
         $made = [];
         $have = $user->exists ? $user->serverAccounts()->pluck('media_server_id')->all() : [];
         try {
@@ -121,6 +175,7 @@ class AccessManager
     /** Saves what provision() made as the member's server accounts. */
     public function record(User $user, Invitation $invitation, array $made): void
     {
+        AccessCoordinator::legacy($user->id);
         foreach ($made as $row) {
             ServerAccount::create([
                 'user_id' => $user->id,
@@ -139,6 +194,9 @@ class AccessManager
     /** Stops the member from watching on every server. Returns the servers that failed. */
     public function disableAll(User $user, string $reason): array
     {
+        if (AccessCoordinator::managed($user->id)) {
+            return app(AccessEnforcement::class)->hold($user->id, null, $reason);
+        }
         $failed = [];
         foreach ($user->serverAccounts()->with('mediaServer')->where('status', AccountStatus::Active)->get() as $account) {
             try {
@@ -162,6 +220,10 @@ class AccessManager
     /** Lets the member watch again on every server. Returns the servers that failed. */
     public function enableAll(User $user): array
     {
+        AccessCoordinator::legacy($user->id);
+        if (app(MemberAccountProtection::class)->pending($user)) {
+            return [app(MemberAccountProtection::class)->holdReason()];
+        }
         $failed = [];
         foreach ($user->serverAccounts()->with('mediaServer')->where('status', AccountStatus::Disabled)->get() as $account) {
             try {
@@ -184,6 +246,13 @@ class AccessManager
     /** Stops the member watching on one server (their family's users there too). Throws when the server refuses. */
     public function disableOne(ServerAccount $account, string $reason): void
     {
+        if (AccessCoordinator::managed($account->user_id)) {
+            if (app(AccessEnforcement::class)->hold($account->user_id, $account->id, $reason) !== []) {
+                throw new MediaServerException('Access hold pending remote confirmation.');
+            }
+
+            return;
+        }
         if ($account->status !== AccountStatus::Active) {
             return;
         }
@@ -198,6 +267,10 @@ class AccessManager
     /** Lets the member watch on one server again. Throws when the server refuses. */
     public function enableOne(ServerAccount $account): void
     {
+        AccessCoordinator::legacy($account->user_id);
+        if (app(MemberAccountProtection::class)->pending($account->user)) {
+            throw new MediaServerException(app(MemberAccountProtection::class)->holdReason());
+        }
         if ($account->status !== AccountStatus::Disabled) {
             return;
         }
@@ -212,6 +285,9 @@ class AccessManager
     /** @return list<string> */
     public function pauseForInactivity(ServerAccount $account): array
     {
+        if (AccessCoordinator::managed($account->user_id)) {
+            return app(AccessEnforcement::class)->hold($account->user_id, $account->id, 'inactivity');
+        }
         $failed = app(FamilyUsers::class)->follow($account->user, 'disable', $account->media_server_id);
         if ($failed !== []) {
             return $failed;
@@ -231,7 +307,11 @@ class AccessManager
 
     public function restoreFromWaitingList(ServerAccount $account): void
     {
+        AccessCoordinator::legacy($account->user_id);
         $member = $account->user;
+        if (app(MemberAccountProtection::class)->pending($member)) {
+            throw new MediaServerException(app(MemberAccountProtection::class)->holdReason());
+        }
         if ($account->status !== AccountStatus::Disabled || $account->remote_id === null || ! $account->mediaServer->is_enabled
             || $member->hasAccessExpired() || ($member->disabled_at !== null && $member->inactive_paused_at === null)
             || ($account->inactive_paused_at === null && $member->inactive_paused_at === null)) {
@@ -258,6 +338,7 @@ class AccessManager
      */
     public function changeLibraries(ServerAccount $account, ?array $libraryIds): void
     {
+        AccessCoordinator::legacy($account->user_id);
         $driver = $account->mediaServer->driver();
         if ($account->status === AccountStatus::Active && $account->remote_id !== null) {
             if (! $driver instanceof ChangesLibraries) {
@@ -272,6 +353,7 @@ class AccessManager
     /** Removes one of the member's users from its server (and the record). Throws when the server refuses. */
     public function removeOne(ServerAccount $account): void
     {
+        AccessCoordinator::legacy($account->user_id);
         if ($account->remote_id !== null) {
             $account->mediaServer->driver()->delete($account->remote_id, (string) $account->remote_username);
         }
@@ -282,6 +364,7 @@ class AccessManager
     /** Removes the member's users from the servers (and the records). Returns the servers that failed. */
     public function removeAll(User $user): array
     {
+        AccessCoordinator::legacy($user->id);
         $failed = [];
         foreach ($user->serverAccounts()->with('mediaServer')->get() as $account) {
             try {

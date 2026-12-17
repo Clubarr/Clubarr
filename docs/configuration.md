@@ -26,7 +26,7 @@ a few environment variables:
 | `clubarr.sqlite` | The database (with SQLite). |
 | `app.key` | The encryption key. API keys, the mail password and two-factor secrets are encrypted with it. **Without it they can't be read**, so back it up with the database. |
 | `setup-token` | Exists only until the first admin is made. |
-| `backups/` | Nightly copies of the database (the newest 7), and one made before each update that changes the database. `CLUBARR_BACKUP_PATH` puts them elsewhere. |
+| `backups/` | Optional scheduled copies of the database (the newest 7 by default), and one made before each update that changes the database. `CLUBARR_BACKUP_PATH` puts them elsewhere. |
 | `geo/` | Optional: an IP-to-country CSV you put here for local geolocation (`php artisan clubarr:geo-import /config/geo/<file>.csv`); off until turned on under Settings → Security. |
 | `plugins/` | Installed plugins, themes and language packs (their settings are in the database, encrypted). Kept across container updates. `plugins/.safe-mode` turns on recovery mode. |
 | `clubarr.sqlite-wal`, `clubarr.sqlite-shm` | SQLite's write-ahead log, next to the database while Clubarr runs. Back them up with it (or stop the container first); the backups Clubarr makes itself don't need them. |
@@ -35,10 +35,9 @@ Back up the whole folder and keep the backup private. Protect the original encry
 
 ## Backups
 
-Admin → Settings → Backup.
+Admin → System → Backups.
 
-- **Automatic**: every night at 03:41 a copy of the database goes to
-  `/config/backups`; the newest 7 are kept. **Make one now** makes one.
+- **Automatic**: off by default. Choose a frequency under Schedule and save to enable it. Daily backups default to 03:41, and the newest 7 are kept in `/config/backups` unless configured otherwise. Existing explicitly saved schedules are preserved. **Back up now** makes a manual copy. Pre-migration and pre-restore safety copies are unaffected.
 - **Download a backup**: the database and the encryption key in one file,
   locked with a password you choose (it is not saved anywhere). With it you
   can move Clubarr to a new machine: install it, make the first admin, then
@@ -218,7 +217,7 @@ Site → Look → **Theme**: Foyer (Clubarr's own: graphite, a warm amber
 light, a membership card on the members' page and invitations as a ticket;
 the default for new sites), Streaming (dark, posters, glass cards; the
 default before 0.15, and kept by sites that never chose), Midnight (navy
-cards, like Wizarr) or Classic (light or dark, as before 0.11). Lists in the
+cards) or Classic (light or dark, as before 0.11). Lists in the
 admin are tables in every theme.
 The accent colour, font, logo (PNG, JPEG or WebP, at most 300 KB) and app
 icon are used in every theme; without an accent colour each theme has its

@@ -33,7 +33,7 @@ See [SECURITY.md](../SECURITY.md).
 
 - Codes are 20 random characters (about 99 bits). They are looked up by a
   hash, and kept **encrypted** (with the key in `/config/app.key`) so admins
-  can see and copy them again in the list, like in Wizarr. A leaked database
+  can see and copy them again in the list. A leaked database
   alone gives no working links; with the key too, the open ones work, so keep
   backups and `/config` safe. "New link" replaces a code.
 - Using an invitation takes a use under a database lock, so two people can't

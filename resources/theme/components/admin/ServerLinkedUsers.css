@@ -1,0 +1,7 @@
+.ms-linked-list { display: grid; gap: .5rem; }
+.ms-linked { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; border: 1px solid var(--cx-line); border-radius: .65rem; padding: .8rem; }
+.ms-linked-identity { flex: 1 1 12rem; display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.ms-linked-identity span, .ms-linked-state > span:not(.cx-status) { color: var(--cx-muted); font-size: .78rem; }
+.ms-linked-state { display: grid; gap: .2rem; flex: 1 1 7rem; }
+.ms-linked .cx-btn { min-height: 2.75rem; }
+@media (max-width: 520px) { .ms-linked .cx-btn { width: 100%; } }

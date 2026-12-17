@@ -1,5 +1,6 @@
 <script setup>
-import { Activity, AudioLines, CircleAlert, Cpu, Gauge, MonitorPlay, Pause, Play, Radio, RefreshCw, Users } from 'lucide-vue-next';
+import { livePosterSize } from '../../theme/geometry.js';
+import { Activity, AudioLines, CircleAlert, Cpu, Gauge, MonitorPlay, Pause, Play, Radio, RefreshCw, Users } from '../../theme/icons.js';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
@@ -112,12 +113,12 @@ watch(scope, () => { filters.value = emptyFilters(); }, { deep: true });
                     {{ failed ? t('Could not refresh') : outdated ? t('Outdated observation') : data.at ? t('Updated :time', { time: relative(data.at, now) }) : t('Awaiting observation') }}
                 </span>
                 <button type="button" class="cx-btn ca-tall" :aria-pressed="paused" @click="togglePause">{{ paused ? t('Resume automatic refresh') : t('Pause automatic refresh') }}</button>
-                <button type="button" class="cx-btn ca-tall" :disabled="loading" @click="refresh"><RefreshCw :size="15" aria-hidden="true" /> {{ t('Refresh') }}</button>
+                <button type="button" class="cx-btn ca-tall" :disabled="loading" @click="refresh"><RefreshCw data-icon-role="inline" aria-hidden="true" /> {{ t('Refresh') }}</button>
             </PageHeader>
             <AnalyticsNav :urls="urls" :current="current" />
             <p class="cx-hint" role="status">{{ paused ? t('Automatic refresh paused; observations still expire.') : t('Refreshes every :seconds seconds while this tab is open.', { seconds }) }}</p>
 
-            <p v-if="failed" class="cx-notice is-fail" role="alert"><CircleAlert :size="17" aria-hidden="true" />{{ t('Live activity could not be loaded. The last picture is still shown; Clubarr tries again by itself.') }}</p>
+            <p v-if="failed" class="cx-notice is-fail" role="alert"><CircleAlert data-icon-role="feedback" aria-hidden="true" />{{ t('Live activity could not be loaded. The last picture is still shown; Clubarr tries again by itself.') }}</p>
 
             <div class="cx-actions ms-live-scope" role="group" :aria-label="t('Server scope')">
                 <label class="cx-field">{{ t('Server') }}<select v-model="scope.server"><option value="">{{ t('All servers') }}</option><option v-for="s in servers" :key="s.id" :value="String(s.id)">{{ s.name }}</option></select></label>
@@ -165,7 +166,7 @@ watch(scope, () => { filters.value = emptyFilters(); }, { deep: true });
                 <p class="cx-hint" role="status">{{ t('Showing :shown of :total session records', { shown: shown.length, total: sessions.length }) }}<template v-if="sessions.some(s => s.stale)"> · {{ t('Includes historical observations') }}</template></p>
                 <ul v-if="shown.length" class="ca-sessions">
                     <li v-for="s in shown" :key="s.id" class="ca-session" :class="{ 'is-stale': s.stale }">
-                        <Poster :src="s.poster" :name="s.title" size="lg" />
+                        <Poster :src="s.poster" :name="s.title" :size="livePosterSize" />
                         <div class="ca-session-body">
                             <h3>{{ s.title }}<small v-if="s.episode" class="cx-hint"> · {{ s.episode }}</small></h3>
                             <div class="ca-session-meta">
@@ -196,18 +197,11 @@ watch(scope, () => { filters.value = emptyFilters(); }, { deep: true });
                     </li>
                 </ul>
                 <EmptyState v-else :icon="MonitorPlay" :title="filtered ? t('No streams match the filters') : totals.streams === 0 ? t('No streams reported by measured servers') : t('No current session details')" :text="filtered ? t('Clear a filter to see more.') : t('Streams show up here a moment after someone presses play.')">
-                    <button v-if="filtered" type="button" class="cx-btn" @click="filters = emptyFilters()"><Pause :size="15" aria-hidden="true" /> {{ t('Clear filters') }}</button>
+                    <button v-if="filtered" type="button" class="cx-btn" @click="filters = emptyFilters()"><Pause data-icon-role="inline" aria-hidden="true" /> {{ t('Clear filters') }}</button>
                 </EmptyState>
             </Panel>
         </div>
     </AppShell>
 </template>
 
-<style scoped>
-.ms-live-scope { align-items: flex-end; margin-bottom: .75rem; }
-.ms-live-scope .cx-field { flex: 1 1 10rem; }
-.ca-session.is-stale { border-style: dashed; }
-.cx-filters { flex-wrap: wrap; }
-.cx-filters input[type=search] { min-width: 0; max-width: 100%; }
-@media (max-width: 600px) { .ms-live-scope .cx-field { flex: 1 1 100%; } .cx-filters > select, .cx-filters > input[type=search] { width: 100%; } }
-</style>
+<style scoped src="../../theme/pages/AdminLiveActivity.css"></style>

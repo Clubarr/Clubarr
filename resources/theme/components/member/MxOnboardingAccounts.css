@@ -1,0 +1,9 @@
+.mx-onboard-summary { display: grid; gap: .75rem; min-width: 0; }
+.mx-onboard-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .65rem; }
+.mx-onboard-top > * { min-width: 0; overflow-wrap: anywhere; }
+.mx-onboard-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.mx-onboard-counts span { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; min-width: 0; padding: .6rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); font-size: .8rem; overflow-wrap: anywhere; }
+.mx-onboard-counts svg { flex-shrink: 0; }
+@media (max-width: 420px) { .mx-onboard-counts { grid-template-columns: minmax(0, 1fr); } }
+.mx-onboard-counts span { background: var(--mx-raised); font-variant-numeric: tabular-nums; }
+.mx-onboard-top h2, .mx-onboard-top p { margin: 0; }

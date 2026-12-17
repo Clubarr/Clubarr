@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminAccessAutomationController;
+use App\Http\Controllers\AdminAccessProposalController;
 use App\Http\Controllers\AdminAdmissionsController;
 use App\Http\Controllers\AdminAlertCenterController;
 use App\Http\Controllers\AdminAnalyticsController;
@@ -43,6 +44,8 @@ use App\Http\Controllers\AdminWebsiteController;
 use App\Http\Controllers\AdminWorkflowsController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PluginPageController;
+use App\Http\Controllers\ReauthenticateController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StudioConnectionsController;
 use App\Http\Controllers\StudioController;
@@ -71,6 +74,12 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
 
         Route::middleware([RequireAdminTwoFactor::class, AuthorizeAdminRoute::class])->group(function () {
             Route::get('/', [AdminDashboardController::class, 'show'])->name('studio.overview');
+            Route::get('/plugin-pages/{vendor}/{name}/{page}', [PluginPageController::class, 'admin'])
+                ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}'])
+                ->middleware('throttle:60,1,admin-plugin-pages')->name('studio.plugin-pages');
+            Route::post('/plugin-pages/{vendor}/{name}/{page}/actions/{action}', [PluginPageController::class, 'adminAction'])
+                ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}', 'action' => '[a-z0-9][a-z0-9-]{0,59}'])
+                ->middleware('throttle:20,1,admin-plugin-page-actions')->name('studio.plugin-page-actions');
             Route::post('/dashboard/preferences', AdminDashboardPreferencesController::class)->middleware('throttle:30,1,admin-dashboard-preferences')->name('studio.dashboard.preferences');
             Route::get('/search', [AdminDashboardController::class, 'search'])->middleware('throttle:60,1,admin-search')->name('studio.search');
             Route::get('/system', [AdminSystemHealthController::class, 'show'])->name('studio.system');
@@ -155,6 +164,8 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
                 Route::post('/marketplace/refresh', [AdminPluginsController::class, 'marketplaceRefresh'])->middleware('throttle:10,1,admin-plugins')->name('.marketplace.refresh');
                 Route::post('/safe-mode', [AdminPluginsController::class, 'safeMode'])->name('.safe-mode');
                 Route::post('/theme', [AdminPluginsController::class, 'theme'])->name('.theme');
+                Route::get('/theme-draft/export', [AdminPluginsController::class, 'exportThemeDraft'])->middleware('throttle:10,1,admin-theme-export')->name('.theme-draft-export');
+                Route::post('/theme-draft', [AdminPluginsController::class, 'saveThemeDraft'])->middleware('throttle:30,1,admin-theme-draft')->name('.theme-draft');
                 Route::post('/widgets', [AdminPluginsController::class, 'widgets'])->name('.widgets');
                 Route::get('/{vendor}/{name}', [AdminPluginsController::class, 'show'])->name('.show');
                 Route::post('/{vendor}/{name}/enable', [AdminPluginsController::class, 'enable'])->middleware('throttle:20,1,admin-plugins')->name('.enable');
@@ -235,6 +246,12 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::get('/users/{member}/account', [AdminMemberController::class, 'show'])->name('studio.members.detail');
             Route::post('/users/{member}/account', [AdminMemberController::class, 'save'])->name('studio.members.update');
             Route::post('/users/{member}/account/requests', [AdminMemberController::class, 'requests'])->middleware('throttle:10,1,admin-member-requests')->name('studio.members.requests');
+            Route::post('/users/{member}/account/access-proposals', [AdminAccessProposalController::class, 'store'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals');
+            Route::post('/users/{member}/account/access-proposals/import', [AdminAccessProposalController::class, 'import'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.import');
+            Route::post('/users/{member}/account/access-proposals/renewal', [AdminAccessProposalController::class, 'renewal'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.renewal');
+            Route::post('/users/{member}/account/access-proposals/checkpoint', [AdminAccessProposalController::class, 'checkpoint'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.checkpoint');
+            Route::post('/users/{member}/account/access-proposals/activate', [AdminAccessProposalController::class, 'activate'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.activate');
+            Route::post('/users/{member}/account/access-proposals/cancel', [AdminAccessProposalController::class, 'cancel'])->middleware('throttle:10,1,admin-access-proposals')->name('studio.members.access-proposals.cancel');
             Route::post('/users/{member}/account/access', [AdminMemberController::class, 'access'])->middleware('throttle:10,1,admin-member-access')->name('studio.members.access');
             Route::post('/users/{member}/account/libraries/{account}', [AdminMemberController::class, 'libraries'])->middleware('throttle:10,1,admin-member-libraries')->name('studio.members.libraries');
             Route::post('/users/{member}/account/password', [AdminMemberController::class, 'password'])->middleware('throttle:5,1,admin-member-password')->name('studio.members.password');
@@ -359,6 +376,7 @@ Route::prefix('admin')->name('filament.admin.')->middleware(['auth.session', App
             Route::post('/backups', [AdminSettingsController::class, 'backupNow'])->middleware('throttle:3,1,admin-backup')->name('studio.backup.create');
             Route::post('/backups/download', [AdminSettingsController::class, 'downloadBackup'])->middleware('throttle:3,1,admin-backup-download')->name('studio.backup.download');
             Route::post('/backups/restore', [AdminSettingsController::class, 'restoreBackup'])->middleware('throttle:3,1,admin-backup-restore')->name('studio.backup.restore');
+            Route::post('/reauthenticate', ReauthenticateController::class)->middleware('throttle:10,1,admin-reauthenticate')->name('studio.reauthenticate');
             Route::get('/mail', [AdminMailController::class, 'show'])->name('studio.mail');
             Route::post('/mail', [AdminMailController::class, 'save'])->middleware('throttle:10,1,admin-mail')->name('studio.mail.save');
             Route::get('/mail-texts', [AdminMailController::class, 'texts'])->name('studio.mail-texts');

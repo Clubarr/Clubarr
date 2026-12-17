@@ -13,6 +13,7 @@ use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -60,6 +61,26 @@ class SelfServiceTest extends TestCase
         $this->assertSame(AccountStatus::Disabled, $extra->fresh()->status);
         app(AccessManager::class)->removeAll($this->anna->fresh());
         $this->assertSame(0, ExtraUser::count());
+    }
+
+    public function test_profile_reuses_accounts_for_family_move_and_request_status(): void
+    {
+        app(SiteSettings::class)->set(['extra_users_max' => '1']);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $this->studio('/profile', 'MemberProfile')
+                ->assertJsonPath('props.access.familyServers.0.id', $this->server->id)
+                ->assertJsonPath('props.access.moveFrom.0.name', $this->server->name)
+                ->assertJsonPath('props.summary.servers', 1)
+                ->assertJsonPath('props.requestAccess.servers.0.name', $this->server->name);
+            $loads = collect(DB::getQueryLog())->filter(fn (array $entry) => preg_match('/^select \* from ["`]?server_accounts\b/i', $entry['query']));
+            // One profile data load and one independent live-devices navigation check.
+            $this->assertCount(2, $loads);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
     }
 
     public function test_pausing_moves_the_end_date_and_ends_by_itself(): void

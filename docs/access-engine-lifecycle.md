@@ -1,0 +1,18 @@
+# Access Engine lifecycle
+
+See the [current technical handoff](access-engine-reconciliation.md) for controlled activation, due processing, renewal consent, verification, retries and rollback. The following notes describe the earlier calculation and proposal stages. The read-only discovery command remains available.
+
+
+The existing AccessResolver now finds the next effective symbolic scope change, skipping redundant expiry and start boundaries. Overlapping grants retain access until the final relevant grant ends. Denial expiry may restore only its underlying granted scope. A constant protection block is never lifted by time alone. The read-only shadow comparison exposes next_effective_change per server; next_at remains the next potential boundary.
+
+AccessRenewalPeriod computes UTC half-open intervals starting at the later of previous expiry and effective renewal time. It rejects unlimited memberships, invalid durations and overflow. This is arithmetic, not authorization or an actual renewal.
+
+Before scheduling: complete phase 3C single-authority transition and legacy writer audit. Record eligible opted-in free renewals and verified paid renewals atomically and idempotently; trials require finite duration and unique eligibility per member/offer. Persist desired actions and recheck versions before remote dispatch. Notify only actual confirmed scoped loss, once per scope and deadline. No automatic charge, remote action, notification or renewal worker is introduced here.
+
+## Internal free lifecycle proposals
+
+ManualAccessRules reuses its audited and validated grant path for finite free trials. A stable administrator-supplied offer key and member identify a single trial even after cancellation. No member-facing offer catalogue or claim route exists yet. AccessRenewalRules records explicit free renewal consent with the full administrator, reason, fixed original duration and incremented version. A due proposal extends only its existing membership; at a late renewal it starts at the effective current time rather than filling an elapsed gap, with the previous interval kept in the audit event. The membership/version event key prevents duplicate extension; cancellation disables the opt-in. Imported, paid, trial and lifetime memberships cannot use automatic free renewal. Protected members remain blocked. Review revision evidence includes renewal terms. These internal methods are not exposed as UI, CLI or scheduled work; they do not prove consent independently or verify live server state. Before exposure, provide a controlled offer registry, display the actual current period in the existing member view, complete authority switching and verify scoped enforcement. No charges or real server modifications are performed.
+
+## Due renewal batches
+
+`php artisan clubarr:access-renewals --limit=100 --after=0` lists due opted-in free memberships using their existing expiry and version. The scan is bounded to 500 records, paginates by membership ID, and excludes globally protected members. The internal batch processor rechecks each candidate under the member lock using AccessRenewalRules; stale or cancelled candidates are skipped, repeated successful requests return the recorded version. No additional queue table is needed for renewal discovery. The command is strictly read-only; the processor is not scheduled or exposed to an HTTP endpoint. Remote reconciliation, durable dispatch/retry state and confirmed access-loss notifications still require the single-authority cutover and live verification. Unexpected processing failures propagate rather than being silently treated as success.

@@ -116,14 +116,4 @@ onBeforeUnmount(() => { scanAbort?.abort(); memberAbort?.abort(); });
     </AppShell>
 </template>
 
-<style scoped>
-.unmanaged { display: grid; gap: 1rem; min-width: 0; }
-.unmanaged-servers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .6rem; }
-.unmanaged-server { display: grid; gap: .35rem; padding: 1rem; color: inherit; text-align: left; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
-.unmanaged-server.is-selected { outline: 2px solid var(--cx-accent-ink); outline-offset: -2px; }
-.unmanaged-server span, .unmanaged-row small { color: var(--cx-muted); font-size: .8rem; }
-.unmanaged-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .6rem; border-bottom: 1px solid var(--cx-line); padding: .8rem 0; overflow-wrap: anywhere; }
-.unmanaged-row > div:first-child, .unmanaged-review { display: grid; gap: .4rem; }
-.unmanaged-review { padding: .9rem; border: 1px solid var(--cx-line); border-radius: .6rem; margin-top: .8rem; }
-@media (max-width: 680px) { .unmanaged-row { grid-template-columns: minmax(0, 1fr); } .unmanaged-servers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-</style>
+<style scoped src="../../theme/pages/UnmanagedUsers.css"></style>

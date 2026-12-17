@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { Download, Eye, LogOut, MonitorSmartphone, ShieldAlert, Trash2 } from 'lucide-vue-next';
+import { Download, Eye, LogOut, MonitorSmartphone, ShieldAlert, Trash2 } from '../../theme/icons.js';
 import { computed, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import ConfirmDialog from '../components/admin/ConfirmDialog.vue';
@@ -94,7 +94,7 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
                                 <td>{{ s.title }}</td><td>{{ s.server }}</td><td>{{ [s.device, s.client].filter(Boolean).join(' · ') }}</td>
                                 <td class="cx-mono">{{ s.ip ?? t('Not available') }}<small v-if="s.local"> ({{ t('local network') }})</small></td>
                                 <td>{{ s.country ?? t('Not available') }}</td>
-                                <td><StatusBadge :status="s.live ? 'ok' : 'off'" :label="s.live ? t('Live') : t('Ended')" /><small style="display: block">{{ relative(s.started) }}</small></td>
+                                <td><StatusBadge :status="s.live ? 'ok' : 'off'" :label="s.live ? t('Live') : t('Ended')" /><small class="security-member-meta">{{ relative(s.started) }}</small></td>
                             </tr>
                         </tbody>
                     </table>
@@ -109,9 +109,9 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
                         <thead><tr><th scope="col">{{ t('Device') }}</th><th scope="col">{{ t('Server') }}</th><th scope="col">{{ t('IP address') }}</th><th scope="col">{{ t('Country') }}</th><th scope="col">{{ t('Last seen') }}</th><th scope="col">{{ t('Status') }}</th><th scope="col">{{ t('Actions') }}</th></tr></thead>
                         <tbody>
                             <tr v-for="d in visibleDevices" :key="d.id">
-                                <td>{{ d.name }}<small style="display: block">{{ [d.client, d.platform].filter(Boolean).join(' · ') }}</small></td>
+                                <td>{{ d.name }}<small class="security-member-meta">{{ [d.client, d.platform].filter(Boolean).join(' · ') }}</small></td>
                                 <td>{{ d.server }}</td><td class="cx-mono">{{ d.ip ?? t('Not available') }}</td><td>{{ d.country ?? t('Not available') }}</td>
-                                <td>{{ dateTime(d.last) }}<small style="display: block">{{ t('First seen :time', { time: relative(d.first) }) }}</small></td>
+                                <td>{{ dateTime(d.last) }}<small class="security-member-meta">{{ t('First seen :time', { time: relative(d.first) }) }}</small></td>
                                 <td><StatusBadge v-if="d.blocked" status="fail" :label="t('Blocked')" /><StatusBadge v-else-if="d.trusted" status="ok" :label="t('Trusted')" /><StatusBadge v-else status="off" :label="t('Not trusted')" /></td>
                                 <td class="cx-actions">
                                     <button type="button" class="cx-btn is-sm" @click="device(d, d.trusted ? 'untrust' : 'trust')">{{ d.trusted ? t('Stop trusting') : t('Trust') }}<span class="sr-only"> {{ d.name }}</span></button>
@@ -127,17 +127,17 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
 
             <Panel :title="t('Signed-in browsers')" :icon="LogOut" flush>
                 <template #actions>
-                    <button type="button" class="cx-btn is-sm" @click="askChange(memberUrls.signOut, t('Sign out everywhere'), member.name)"><LogOut :size="14" aria-hidden="true" /> {{ t('Sign out everywhere') }}</button>
+                    <button type="button" class="cx-btn is-sm" @click="askChange(memberUrls.signOut, t('Sign out everywhere'), member.name)"><LogOut data-icon-role="hint" aria-hidden="true" /> {{ t('Sign out everywhere') }}</button>
                 </template>
                 <ul v-if="sessions.length" class="cx-list">
-                    <li v-for="s in sessions" :key="s.id" style="flex-wrap: wrap">
+                    <li v-for="s in sessions" :key="s.id" class="security-member-session">
                         <div class="cx-list-main"><span class="cx-mono">{{ s.ip ?? t('Not available') }}</span><small>{{ s.agent }}</small><small>{{ t('Last active :time', { time: relative(s.last) }) }}</small></div>
                         <StatusBadge v-if="s.current" status="info" :label="t('Your session')" />
                         <button v-else type="button" class="cx-btn is-sm" @click="askChange(memberUrls.session, t('End session'), s.agent, { id: s.id })">{{ t('End session') }}</button>
                     </li>
                 </ul>
                 <EmptyState v-else :icon="LogOut" :title="t('No signed-in browsers')" />
-                <p v-if="browsers.length" class="cx-hint" style="padding: 0 1rem 1rem">{{ t('Remembered browsers: :list', { list: browsers.map(b => b.name).join(', ') }) }}</p>
+                <p v-if="browsers.length" class="cx-hint security-member-browsers">{{ t('Remembered browsers: :list', { list: browsers.map(b => b.name).join(', ') }) }}</p>
             </Panel>
 
             <Panel :title="t('Events')" :icon="ShieldAlert" flush>
@@ -175,8 +175,8 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
 
             <Panel :title="t('Member data')" :icon="Download">
                 <div class="cx-actions">
-                    <a class="cx-btn" :href="memberUrls.export"><Download :size="15" aria-hidden="true" /> {{ t('Download security data') }}</a>
-                    <button type="button" class="cx-btn is-danger" @click="confirming = 'forget'"><Trash2 :size="15" aria-hidden="true" /> {{ t('Delete security data') }}</button>
+                    <a class="cx-btn" :href="memberUrls.export"><Download data-icon-role="inline" aria-hidden="true" /> {{ t('Download security data') }}</a>
+                    <button type="button" class="cx-btn is-danger" @click="confirming = 'forget'"><Trash2 data-icon-role="inline" aria-hidden="true" /> {{ t('Delete security data') }}</button>
                 </div>
                 <p class="cx-hint">{{ t('Deleting removes this member\'s devices, sessions and security events. The audit log keeps that it happened.') }}</p>
             </Panel>
@@ -193,3 +193,5 @@ const doSanction = () => sanction.post(props.memberUrls.sanction, { preserveScro
         </ConfirmDialog>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminSecurityMember.css"></style>

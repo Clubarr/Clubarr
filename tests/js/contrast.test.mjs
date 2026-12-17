@@ -1,11 +1,11 @@
-// WCAG 2.2 AA for the member look: text pairs from resources/css/member.css,
+// WCAG 2.2 AA for the member look: text pairs from public/css/member-tokens.css,
 // light and dark, and the club's accent used as text for any accent an admin
 // may choose (the CSS mixes it towards ink in oklab, as computed here).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const css = readFileSync(new URL('../../resources/css/member.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../public/css/member-tokens.css', import.meta.url), 'utf8');
 
 function block(selector) {
     const start = css.indexOf(`${selector} {`);
@@ -103,5 +103,38 @@ test('Cinema theme foregrounds and accent buttons meet AA on both palettes', () 
         // Match Theme::onAccentHex: choose between Clubarr ink and white.
         const button = Math.max(ratio(hex(tokens.accent), hex('#1a1c22')), ratio(hex(tokens.accent), hex('#ffffff')));
         assert.ok(button >= 4.5, `${mode}: Cinema accent button is ${button.toFixed(2)}`);
+    }
+});
+
+test('admin danger actions use the fail text and tint pair in both modes', () => {
+    const admin = readFileSync(new URL('../../resources/theme/admin.css', import.meta.url), 'utf8') + readFileSync(new URL('../../resources/theme/admin-actions.css', import.meta.url), 'utf8');
+    assert.match(admin, /\.cx-btn\.is-danger\s*\{[^}]*background: var\(--cx-fail-soft\)[^}]*color: var\(--cx-fail\)/);
+    const colors = token => [...admin.matchAll(new RegExp(`--cx-${token}:\\s*(#[0-9a-f]{6})`, 'g'))].map(match => hex(match[1]));
+    const text = colors('fail');
+    const backgrounds = colors('fail-soft');
+    assert.equal(text.length, 2);
+    for (const [index, color] of text.entries()) {
+        assert.ok(ratio(color, backgrounds[index]) >= 4.5);
+    }
+});
+
+test('theme entry motion keeps actionable text opaque', () => {
+    const atmosphere = readFileSync(new URL('../../public/css/motion-atmosphere.css', import.meta.url), 'utf8');
+    const member = readFileSync(new URL('../../resources/theme/member.css', import.meta.url), 'utf8');
+    for (const [source, keyframe] of [[member, 'mx-theme-enter'], [atmosphere, 'mx-atmosphere-reveal']]) {
+        const rule = source.match(new RegExp(`@keyframes ${keyframe} \\{[\\s\\S]*?^\\}`, 'm'))?.[0];
+        assert.ok(rule);
+        assert.doesNotMatch(rule, /opacity:/);
+    }
+});
+
+test('admin secondary text meets AA on all neutral surfaces in both themes', () => {
+    const css = readFileSync(new URL('../../resources/theme/admin.css', import.meta.url), 'utf8');
+    const colors = token => [...css.matchAll(new RegExp(`--cx-${token}:\\s*(#[0-9a-f]{6})`, 'g'))].map(match => hex(match[1]));
+    for (const token of ['bg', 'surface', 'surface-2', 'surface-3']) {
+        for (const [index, color] of colors('faint').entries()) {
+            const contrast = ratio(color, colors(token)[index]);
+            assert.ok(contrast >= 4.5, `${token} theme ${index}: ${contrast.toFixed(2)}`);
+        }
     }
 });

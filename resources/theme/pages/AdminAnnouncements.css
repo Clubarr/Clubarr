@@ -1,0 +1,5 @@
+.message-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: var(--v3-gap, .75rem 1rem); padding: var(--v3-padding, 1rem) 0; border-top: 1px solid var(--line); }
+.entry { min-width: 0; overflow-wrap: anywhere; }
+.entry h2 { font-size: 1rem; margin-bottom: .35rem; }
+.entry p { margin: .25rem 0; }
+.body { white-space: pre-wrap; }

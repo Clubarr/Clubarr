@@ -44,6 +44,14 @@ final class PluginBoot
 
     public function bootOne(Plugin $plugin, bool $throw = false): void
     {
+        // Do not execute or mutate retired plugin records before the migration guard.
+        if (PluginManager::retired($plugin->id)) {
+            if ($throw) {
+                throw new RuntimeException('This plugin has been retired.');
+            }
+
+            return;
+        }
         if (isset($this->booted[$plugin->id]) || $plugin->type !== 'extension') {
             if ($plugin->type === 'language') {
                 $this->language($plugin);
@@ -63,6 +71,9 @@ final class PluginBoot
             }
             $context = new PluginContext($plugin, $manifest);
             $this->extensions->for($context, fn (Extensions $x) => (new $class($context))->register($x));
+            if (in_array('lifecycle', $manifest->permissions(), true) && $this->extensions->lifecycleGuardFor($plugin->id) === null) {
+                throw new RuntimeException('A protected plugin must register its lifecycle guard.');
+            }
             $this->booted[$plugin->id] = true;
         } catch (Throwable $e) {
             $this->extensions->forgetPlugin($plugin->id);

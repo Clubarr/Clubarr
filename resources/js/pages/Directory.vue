@@ -1,6 +1,7 @@
 <script setup>
+import { ticketReplyRows } from '../../theme/geometry.js';
 import { useForm, usePage, Link, router } from '@inertiajs/vue3';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-vue-next';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search } from '../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import DirectoryCard from '../components/admin/DirectoryCard.vue';
@@ -101,7 +102,7 @@ function updateMembers() {
             <div><p class="eyebrow">Club management</p><h1>{{ title }}</h1></div>
             <div class="row-actions">
                 <a v-if="exportUrl" class="button secondary" :href="exportUrl">Export CSV</a>
-                <Link v-if="createUrl" class="button primary" :href="createUrl"><Plus :size="18" /> {{ createLabel }}</Link>
+                <Link v-if="createUrl" class="button primary" :href="createUrl"><Plus data-icon-role="navigation" /> {{ createLabel }}</Link>
             </div>
         </header>
         <section v-if="memberOverview" aria-labelledby="member-overview-heading" class="member-overview">
@@ -149,7 +150,7 @@ function updateMembers() {
                     <option value="">All request states</option><option value="ready">Ready</option><option value="off">Off</option>
                     <option value="blocked">Needs setup or active access</option><option value="exhausted">Quota used</option>
                 </select>
-                <button class="button secondary"><Search :size="16" /> Search</button>
+                <button class="button secondary"><Search data-icon-role="action" /> Search</button>
             </form>
             <div v-if="memberOverview && lifecycle" class="row-actions">
                 <span class="pill">{{ overviewCards.find(card => card.key === lifecycle)?.label }}</span>
@@ -176,7 +177,7 @@ function updateMembers() {
                             </Link>
                         </td>
                         <td v-if="memberGroups" class="desktop-expiry">{{ record.ends ?? 'No end date' }}</td>
-                        <td><Link v-if="record.manage" class="text-link" :href="record.manage" :aria-label="`Manage ${record.name}`"><ArrowUpRight :size="18" /></Link></td>
+                        <td><Link v-if="record.manage" class="text-link" :href="record.manage" :aria-label="`Manage ${record.name}`"><ArrowUpRight data-icon-role="navigation" /></Link></td>
                     </tr></tbody>
                 </table>
             </div>
@@ -191,9 +192,9 @@ function updateMembers() {
             </div>
             <p v-if="!records.data.length" class="muted">No matching records.</p>
             <nav v-if="records.last_page > 1" class="pagination" aria-label="Directory pages">
-                <Link v-if="records.prev_page_url" class="icon-button" :href="records.prev_page_url" aria-label="Previous page"><ChevronLeft :size="20" /></Link>
+                <Link v-if="records.prev_page_url" class="icon-button" :href="records.prev_page_url" aria-label="Previous page"><ChevronLeft data-icon-role="heading" /></Link>
                 <span>Page {{ records.current_page }} of {{ records.last_page }}</span>
-                <Link v-if="records.next_page_url" class="icon-button" :href="records.next_page_url" aria-label="Next page"><ChevronRight :size="20" /></Link>
+                <Link v-if="records.next_page_url" class="icon-button" :href="records.next_page_url" aria-label="Next page"><ChevronRight data-icon-role="heading" /></Link>
             </nav>
         </section>
         <dialog v-if="bulkUrl" ref="batchDialog" class="surface editor" aria-labelledby="member-batch-heading">
@@ -215,7 +216,7 @@ function updateMembers() {
                 <label v-if="['add-group', 'remove-group'].includes(batch.action)">Group<select v-model="batch.group" required><option value="" disabled>Choose a group</option><option v-for="group in memberGroups" :key="group.id" :value="group.id">{{ group.name }}</option></select></label>
                 <template v-if="batch.action === 'message'">
                     <label>Title<input v-model.trim="batch.subject" maxlength="120" required></label>
-                    <label>Message<textarea v-model.trim="batch.body" maxlength="4000" rows="5" required></textarea></label>
+                    <label>Message<textarea v-model.trim="batch.body" maxlength="4000" :rows="ticketReplyRows" required></textarea></label>
                 </template>
                 <ul v-if="batch.hasErrors" class="errors" role="alert"><li v-for="(error, name) in batch.errors" :key="name">{{ error }}</li></ul>
                 <section v-if="batch.action" class="batch-preview" aria-label="Affected members">
@@ -234,31 +235,4 @@ function updateMembers() {
     </AppShell>
 </template>
 
-<style scoped>
-.member-overview { display: grid; gap: .75rem; margin-bottom: 1.25rem; }
-.member-overview-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
-.member-overview-heading h2 { margin: 0; }
-.member-overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: .75rem; }
-.overview-card { display: grid; gap: .45rem; text-align: left; padding: 1rem; color: inherit; cursor: pointer; font: inherit; }
-.overview-card strong { font-size: 1.8rem; font-variant-numeric: tabular-nums; line-height: 1; }
-.overview-card[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
-.overview-card:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.overview-note { margin: 0; font-size: .85rem; }
-.batch-notice { white-space: pre-line; }
-.batch-preview { overflow-wrap: anywhere; }
-.request-state { display: grid; justify-items: start; gap: .2rem; }
-.record-name { overflow-wrap: anywhere; }
-.directory-cards { display: none; }
-.directory-table table { min-width: 42rem; }
-.directory-select-all { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; }
-.directory-select-all input { flex: none; width: 1.15rem; height: 1.15rem; }
-.mobile-expiry { display: none; }
-@media (max-width: 56rem) {
-    .directory-table { display: none; }
-    .directory-cards { display: grid; gap: .75rem; min-width: 0; }
-}
-@media (max-width: 40rem) {
-    .desktop-expiry { display: none; }
-    .mobile-expiry { display: block; }
-}
-</style>
+<style scoped src="../../theme/pages/Directory.css"></style>

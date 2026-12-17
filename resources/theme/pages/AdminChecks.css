@@ -1,0 +1,3 @@
+.check-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: var(--v3-gap, .6rem 1rem); overflow-wrap: anywhere; }
+.check-row h2 { margin: .45rem 0 .25rem; }
+.check-row p { margin: 0; }

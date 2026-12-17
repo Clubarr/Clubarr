@@ -1,0 +1,11 @@
+.inv-back { display: inline-flex; align-items: center; gap: .3rem; width: fit-content; min-height: max(2.75rem, var(--mx-button-height)); }
+.inv-results { margin: .5rem 0 0; padding-left: 1.2rem; }
+.mx-card.inv-list { margin: 0; padding-block: var(--v3-gap, .4rem); }
+.inv-side { display: grid; gap: var(--v3-gap, .35rem); align-content: start; }
+.inv-side h2 { font-size: 1rem; }
+.inv-side p { margin: 0; }
+.inv-count { font-family: var(--mx-display); font-size: 3rem; line-height: 1; letter-spacing: -.03em; color: var(--mx-accent-text); font-variant-numeric: tabular-nums; }
+.inv-form { max-width: none; }
+@media (min-width: 1021px) { .inv-side { position: sticky; top: calc(var(--mx-bar) + 1rem); } }
+.inv-side { background-image: var(--mx-panel-light); }
+.inv-results li { padding-block: .35rem; overflow-wrap: anywhere; }

@@ -1,0 +1,22 @@
+.acc-expiry { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v3-gap, .4rem); }
+.acc-grid { --mx-col: 22rem; }
+.acc-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 12rem); gap: var(--v3-gap, .6rem); }
+.acc-filters > * { min-width: 0; width: 100%; }
+@media (max-width: 540px) { .acc-filters { grid-template-columns: minmax(0, 1fr); } }
+.acc-card { display: grid; gap: var(--v3-gap, .8rem); align-content: start; scroll-margin-top: 1rem; }
+.acc-card:focus, .acc-card:target { outline: 2px solid var(--mx-accent); outline-offset: 3px; }
+.acc-card.is-disabled { background: var(--mx-raised); }
+.acc-card p, .acc-card h3 { margin: 0; }
+.acc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--v3-gap, .75rem); }
+.acc-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.acc-note { color: var(--mx-text); }
+.acc-actions { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .5rem); }
+.acc-member { display: grid; gap: var(--v3-gap, 1rem); }
+.acc-form { max-width: none; }
+.acc-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--v3-layout-member-server-width, 22rem)), 1fr)); }
+.acc-card:target { outline-color: var(--mx-accent-text); }
+.acc-card :deep(.mx-status) { max-width: 100%; white-space: normal; }
+
+/* Avoid stretching a single server card across a large desktop. */
+.acc-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--v3-layout-member-server-width, 22rem)), 1fr)); }
+.acc-member { max-width: 46rem; width: 100%; box-sizing: border-box; }

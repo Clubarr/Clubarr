@@ -79,8 +79,10 @@ class Checks
         }
         if (Backups::supported()) {
             $backup = app(SystemHealth::class)->backups();
-            $url = route('filament.admin.studio.settings', ['tab' => 'backup']);
-            if ($backup['awaiting_first']) {
+            $url = route('filament.admin.studio.backups');
+            if ($backup['schedule'] === 'off') {
+                $add('info', __('Scheduled backups are off'), __('Make manual backups regularly or enable a schedule.'), $url);
+            } elseif ($backup['awaiting_first']) {
                 $add('info', __('Awaiting first backup'), __('The first scheduled backup is not overdue.'), $url);
             } elseif ($backup['status'] === 'warn') {
                 $add('warn', $backup['newest_at'] === null ? __('No backup yet') : __('No backup in the last two days'), __('Check the configured backup schedule and backup folder.'), $url);

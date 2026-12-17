@@ -1,13 +1,16 @@
 <script setup>
+import { invitationShortRows } from '../../theme/geometry.js';
+import GuideContent from '../components/member/GuideContent.vue';
 import { useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, ArrowRight, Server, Ticket, ShieldCheck } from 'lucide-vue-next';
+import { ArrowLeft, ArrowRight, Server, Ticket, ShieldCheck } from '../../theme/icons.js';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import MxJoinProgress from '../components/member/MxJoinProgress.vue';
 import PublicShell from '../components/PublicShell.vue';
+import InvitationCelebration from '../components/InvitationCelebration.vue';
 import { t, tc } from '../support/i18n.js';
 
-const props = defineProps({ invitation: Object, posters: Array, problem: String, waitlistUrl: String, renewUrl: String, codeUrl: String, loginUrl: String });
+const props = defineProps({ celebration: Object, invitation: Object, posters: Array, problem: String, waitlistUrl: String, renewUrl: String, codeUrl: String, loginUrl: String });
 const page = usePage();
 const cover = ref(props.invitation && !props.invitation.confirmOwn && (props.invitation.plex?.pending || props.invitation.plex?.name) ? props.invitation.guides.length + 1 : 0);
 const stageHeading = ref(null);
@@ -110,6 +113,7 @@ onUnmounted(stopPlex);
 
 <template>
     <PublicShell :title="invitation ? t('You’re invited!') : t('Join with an invitation')" wide>
+        <InvitationCelebration v-if="invitation && celebration && !invitation.confirmOwn && cover === 0" :celebration="celebration" />
         <template v-if="!invitation">
             <div aria-live="polite">
                 <MxNotice v-if="problem" tone="warn">{{ problem }}</MxNotice>
@@ -124,7 +128,7 @@ onUnmounted(stopPlex);
                     <p v-if="enter.errors.code" id="join-code-error" class="mx-error" role="alert">{{ enter.errors.code }}</p>
                 </div>
                 <div class="mx-actions">
-                    <button class="mx-btn mx-btn-primary" :disabled="enter.processing">{{ t('Continue') }} <ArrowRight :size="18" aria-hidden="true" /></button>
+                    <button class="mx-btn mx-btn-primary" :disabled="enter.processing">{{ t('Continue') }} <ArrowRight data-icon-role="navigation" aria-hidden="true" /></button>
                     <button v-if="renewUrl && !page.flash.renewed" type="button" class="mx-btn" @click="renewal.showModal()">{{ t('Ask for a new link') }}</button>
                 </div>
             </form>
@@ -141,7 +145,7 @@ onUnmounted(stopPlex);
                     </div>
                     <div class="mx-field">
                         <label for="renew-message">{{ t('Message (optional)') }}</label>
-                        <textarea id="renew-message" v-model.trim="renew.message" maxlength="1000" rows="2"></textarea>
+                        <textarea id="renew-message" v-model.trim="renew.message" maxlength="1000" :rows="invitationShortRows"></textarea>
                     </div>
                     <ul v-if="renew.hasErrors" class="mx-error join-errors" role="alert"><li v-for="(error, field) in renew.errors" :key="field">{{ error }}</li></ul>
                     <div class="mx-dialog-actions">
@@ -168,11 +172,11 @@ onUnmounted(stopPlex);
             <MxJoinProgress :current="cover" :guide-count="invitation.guides.length" />
             <template v-if="cover === 0">
                 <div class="join-intro">
-                    <Ticket :size="30" aria-hidden="true" />
+                    <Ticket data-icon-role="invitation" aria-hidden="true" />
                     <div><h2 ref="stageHeading" tabindex="-1">{{ t('Server access') }}</h2><p class="mx-muted">{{ t('Review the servers included in your invitation.') }}</p></div>
                 </div>
                 <ul class="join-server-grid">
-                    <li v-for="(server, index) in invitation.servers" :key="index"><Server :size="21" aria-hidden="true" /><div><strong>{{ server.name }}</strong><p class="mx-muted mx-small">{{ server.type }}</p></div></li>
+                    <li v-for="(server, index) in invitation.servers" :key="index"><Server data-icon-role="metric" aria-hidden="true" /><div><strong>{{ server.name }}</strong><p class="mx-muted mx-small">{{ server.type }}</p></div></li>
                 </ul>
                 <div class="join-access-facts">
                 <p v-if="invitation.days">{{ tc('{1} Access for one day.|[2,*] Access for :count days.', invitation.days) }}</p>
@@ -182,7 +186,7 @@ onUnmounted(stopPlex);
                 <p v-if="invitation.from" class="mx-muted">{{ t('Invited by :name', { name: invitation.from }) }}</p>
                 <p v-if="invitation.greeting" class="join-text">{{ invitation.greeting }}</p>
                 <p v-if="invitation.welcome" class="join-text">{{ invitation.welcome }}</p>
-                <div class="join-next"><ShieldCheck :size="20" aria-hidden="true" /><p>{{ t('Next, set up your account. Some servers need an additional activation step after joining.') }}</p></div>
+                <div class="join-next"><ShieldCheck data-icon-role="heading" aria-hidden="true" /><p>{{ t('Next, set up your account. Some servers need an additional activation step after joining.') }}</p></div>
                 <ul v-if="posters?.length" class="join-posters" :aria-label="t('Recently added')">
                     <li v-for="poster in posters" :key="poster.key"><img :src="`/join-posters/${poster.key}`" :alt="poster.title" loading="lazy"></li>
                 </ul>
@@ -190,7 +194,7 @@ onUnmounted(stopPlex);
             <template v-else-if="guide">
                 <h2 ref="stageHeading" tabindex="-1">{{ guide.title }}</h2>
                 <p v-if="guide.server" class="mx-muted">{{ guide.server }}</p>
-                <div v-html="guide.html"></div>
+                <GuideContent :sanitized-html="guide.html" />
                 <a v-if="guide.buttonUrl && guide.buttonLabel" :href="guide.buttonUrl" class="mx-btn" target="_blank" rel="noopener noreferrer">{{ guide.buttonLabel }}</a>
             </template>
             <form v-else class="mx-form" @submit.prevent="send">
@@ -259,40 +263,17 @@ onUnmounted(stopPlex);
                 </fieldset>
                 <ul v-if="form.hasErrors" class="mx-error join-errors" role="alert"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
                 <div class="mx-actions join-navigation">
-                    <button type="button" class="mx-btn" :disabled="form.processing" @click="goTo(cover - 1)"><ArrowLeft :size="18" aria-hidden="true" /> {{ t('Back') }}</button>
+                    <button type="button" class="mx-btn" :disabled="form.processing" @click="goTo(cover - 1)"><ArrowLeft data-icon-role="navigation" aria-hidden="true" /> {{ t('Back') }}</button>
                     <button class="mx-btn mx-btn-primary" :disabled="form.processing" :aria-busy="form.processing">{{ form.processing ? t('Setting up your account…') : invitation.member ? t('Add to my account') : t('Create my account') }}</button>
                 </div>
             </form>
             <div v-if="cover < final" class="mx-actions join-navigation">
-                <button v-if="cover > 0" class="mx-btn" @click="goTo(cover - 1)"><ArrowLeft :size="18" aria-hidden="true" /> {{ t('Back') }}</button>
-                <button class="mx-btn mx-btn-primary" @click="goTo(cover + 1)">{{ t('Continue') }} <ArrowRight :size="18" aria-hidden="true" /></button>
+                <button v-if="cover > 0" class="mx-btn" @click="goTo(cover - 1)"><ArrowLeft data-icon-role="navigation" aria-hidden="true" /> {{ t('Back') }}</button>
+                <button class="mx-btn mx-btn-primary" @click="goTo(cover + 1)">{{ t('Continue') }} <ArrowRight data-icon-role="navigation" aria-hidden="true" /></button>
             </div>
             <p v-if="!invitation.member" class="mx-muted">{{ t('Already a member?') }} <a class="mx-link" :href="loginUrl">{{ t('Sign in') }}</a>{{ t(', then reopen this invitation.') }}</p>
         </template>
     </PublicShell>
 </template>
 
-<style scoped>
-.join-member { display: grid; justify-items: start; gap: .6rem; padding: .85rem 1rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-raised); }
-.join-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.join-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: .5rem; list-style: none; padding: 0; margin: 0; }
-.join-posters img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mx-radius-sm); }
-.join-group { display: grid; gap: .6rem; }
-.join-errors { margin: 0; padding-left: 1.1rem; }
-.join-intro { display: flex; gap: .85rem; align-items: center; min-width: 0; padding: .9rem; background: var(--mx-raised); border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
-.join-intro svg, .join-next svg, .join-server-grid svg { flex-shrink: 0; color: var(--mx-accent-text); }
-.join-intro > div { min-width: 0; }
-.join-server-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .55rem; list-style: none; padding: 0; margin: 0; }
-.join-server-grid li { display: flex; gap: .6rem; align-items: center; padding: .75rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); min-width: 0; overflow-wrap: anywhere; }
-.join-server-grid li > div { min-width: 0; }
-.join-access-facts { display: grid; gap: .3rem; padding: .7rem; border-left: 3px solid var(--mx-accent); overflow-wrap: anywhere; }
-.join-next { display: flex; align-items: flex-start; gap: .6rem; padding: .8rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); }
-.join-navigation { flex-wrap: wrap; }
-.join-navigation button { min-height: 2.75rem; white-space: normal; }
-.mx-form input { min-width: 0; max-width: 100%; }
-@media (max-width: 520px) {
-    .join-navigation { display: grid; grid-template-columns: minmax(0, 1fr); }
-    .join-navigation .mx-btn { width: 100%; }
-    .join-posters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-</style>
+<style scoped src="../../theme/pages/Join.css"></style>

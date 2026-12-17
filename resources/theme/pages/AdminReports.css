@@ -1,0 +1,2 @@
+.report-schedule-grid { align-items: end; }
+.report-schedule-control { min-height: max(2.75rem, var(--cx-button-height, 2.75rem)); }

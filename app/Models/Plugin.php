@@ -45,6 +45,11 @@ class Plugin extends Model
         return ['verified' => 'boolean', 'manifest' => 'array', 'config' => 'encrypted:array', 'failed_at' => 'datetime'];
     }
 
+    public function runtimeFingerprint(): string
+    {
+        return hash('sha256', json_encode([$this->version, $this->checksum, $this->getRawOriginal('config')], JSON_THROW_ON_ERROR));
+    }
+
     public function manifest(): Manifest
     {
         return Manifest::fromArray($this->manifest);

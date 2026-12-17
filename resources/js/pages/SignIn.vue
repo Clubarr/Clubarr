@@ -1,6 +1,6 @@
 <script setup>
 import { useForm } from '@inertiajs/vue3';
-import { KeyRound, UserPlus } from 'lucide-vue-next';
+import { KeyRound, UserPlus } from '../../theme/icons.js';
 import { onUnmounted, ref } from 'vue';
 import MxNotice from '../components/member/MxNotice.vue';
 import PublicShell from '../components/PublicShell.vue';
@@ -54,24 +54,26 @@ function toggleRecovery() {
             </form>
         </template>
         <template v-else>
-            <a v-if="sso" class="mx-btn" :href="sso.url"><KeyRound :size="18" aria-hidden="true" /> {{ sso.label }}</a>
+            <a v-if="sso" class="mx-btn" :href="sso.url"><KeyRound data-icon-role="navigation" aria-hidden="true" /> {{ sso.label }}</a>
             <form class="mx-form" @submit.prevent="signIn">
                 <div class="mx-field">
                     <label for="signin-email">{{ t('Email') }}</label>
-                    <input id="signin-email" v-model.trim="credentials.email" class="mx-input" type="email" autocomplete="username" maxlength="190" required>
+                    <input id="signin-email" v-model.trim="credentials.email" class="mx-input" type="email" autocomplete="username" maxlength="190" required
+                        :aria-invalid="credentials.errors.email ? 'true' : undefined" :aria-describedby="credentials.errors.email ? 'signin-credentials-errors' : undefined">
                 </div>
                 <div class="mx-field">
                     <label for="signin-password">{{ t('Password') }}</label>
-                    <input id="signin-password" v-model="credentials.password" class="mx-input" type="password" autocomplete="current-password" maxlength="1024" required>
+                    <input id="signin-password" v-model="credentials.password" class="mx-input" type="password" autocomplete="current-password" maxlength="1024" required
+                        :aria-invalid="credentials.errors.password ? 'true' : undefined" :aria-describedby="credentials.errors.password ? 'signin-credentials-errors' : undefined">
                 </div>
                 <label class="mx-check"><input v-model="credentials.remember" type="checkbox"> <span>{{ t('Remember me') }}</span></label>
-                <ul v-if="credentials.hasErrors" class="mx-error sign-in-errors" role="alert"><li v-for="(error, field) in credentials.errors" :key="field">{{ error }}</li></ul>
+                <ul v-if="credentials.hasErrors" id="signin-credentials-errors" class="mx-error sign-in-errors" role="alert"><li v-for="(error, field) in credentials.errors" :key="field">{{ error }}</li></ul>
                 <button class="mx-btn mx-btn-primary" :disabled="credentials.processing">{{ credentials.processing ? t('Signing in…') : t('Sign in') }}</button>
                 <a class="mx-link" :href="resetUrl">{{ t('Forgot your Clubarr password?') }}</a>
             </form>
             <div v-if="applyUrl" class="sign-in-apply">
                 <p>{{ t('New to the club?') }}</p>
-                <a class="mx-btn" :href="applyUrl"><UserPlus :size="16" aria-hidden="true" /> {{ t('Apply to join') }}</a>
+                <a class="mx-btn" :href="applyUrl"><UserPlus data-icon-role="action" aria-hidden="true" /> {{ t('Apply to join') }}</a>
             </div>
             <p v-if="returnAccessUrl"><a class="mx-link" :href="returnAccessUrl">{{ t('Request access again') }}</a></p>
             <details v-if="!admin" class="media-password">
@@ -82,10 +84,4 @@ function toggleRecovery() {
     </PublicShell>
 </template>
 
-<style scoped>
-.sign-in-apply { border-top: 1px solid var(--mx-line); padding-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
-.mx-form > .mx-btn-primary { min-height: 3rem; }
-.sign-in-errors { margin: 0; padding-left: 1.1rem; }
-.media-password summary { min-height: 1.75rem; cursor: pointer; color: var(--mx-muted); font-size: .875rem; }
-.media-password p { margin-top: .45rem; }
-</style>
+<style scoped src="../../theme/pages/SignIn.css"></style>

@@ -1,0 +1,13 @@
+.webhook-secret-notice { display: grid; }
+
+.webhook-secret-value { display: block; overflow-wrap: anywhere; user-select: all; }
+
+.webhook-fields { border: 0; padding: 0; margin: 0; grid-column: 1 / -1; }
+
+.webhook-endpoint-row { flex-wrap: wrap; align-items: flex-start; }
+
+.webhook-endpoint-url { overflow-wrap: anywhere; }
+
+.webhook-delivery-detail { display: block; }
+
+.webhook-payload { max-width: 28rem; overflow: auto; white-space: pre-wrap; }

@@ -1,0 +1,48 @@
+.migration-guide { display: grid; gap: var(--v3-gap, .55rem); padding: var(--v3-padding, .8rem); border: 1px solid var(--line); border-radius: var(--v3-radius, .65rem); overflow-wrap: anywhere; }
+.migration-guide ol { padding-inline-start: 1.25rem; margin: 0; }
+.lifecycle-grid, .policy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--v3-gap, .75rem); }
+.policy-card { border: 1px solid var(--line); border-radius: var(--v3-radius, .75rem); padding: var(--v3-padding, .85rem); overflow-wrap: anywhere; }
+.policy-card h3 { margin: 0; font-size: .95rem; }
+.profile-overview { display: grid; gap: var(--v3-gap, .85rem); }
+.profile-overview h2 { margin: 0; }
+.profile-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--v3-gap, .75rem); }
+.profile-metric { display: grid; gap: var(--v3-gap, .35rem); padding: var(--v3-padding, .85rem); border: 1px solid var(--line); border-radius: var(--v3-radius, .75rem); background: var(--base); overflow-wrap: anywhere; }
+.profile-metric strong { font-size: 1.15rem; }
+.profile-account-counts, .profile-nav { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
+.profile-account-counts { font-size: .85rem; }
+.profile-note { font-size: .85rem; margin: 0; }
+.profile-edit-fields { display: grid; gap: var(--v3-gap, .85rem); border: 0; margin: 0; padding: 0; min-width: 0; }
+.access-heading h2 { margin: 0; }
+.server-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: var(--v3-gap, .85rem); margin: 0 0 1rem; padding: 0; list-style: none; }
+.server-card { min-width: 0; border: 1px solid var(--line); border-radius: var(--v3-radius, .75rem); background: var(--base); padding: var(--v3-padding, 1rem); scroll-margin-top: 1.25rem; }
+.server-card-head, .server-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--v3-gap, .65rem); }
+.server-card-head { justify-content: space-between; }
+.server-card-head h3, .server-card-head p, .server-facts dd { overflow-wrap: anywhere; }
+.server-facts { display: grid; gap: var(--v3-gap, .4rem); margin: .8rem 0; }
+.server-facts > div { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: .25rem .6rem; }
+.server-facts dt { color: var(--quiet); font-size: .82rem; }
+.server-facts dd { margin: 0; font-size: .86rem; }
+.server-actions { align-items: center; margin: .75rem 0; }
+.difference, .server-notice { margin-top: .6rem; padding: .6rem .75rem; border-inline-start: 2px solid var(--accent); background: var(--panel); font-size: .86rem; }
+.library-review { display: grid; gap: var(--v3-gap, .35rem); padding: var(--v3-padding, .75rem); border: 1px solid var(--line); border-radius: var(--v3-radius, .6rem); overflow-wrap: anywhere; }
+.server-observation { margin: .55rem 0; font-size: .85rem; }
+.server-observation summary { cursor: pointer; color: var(--quiet); }
+.server-management { padding-top: .7rem; border-top: 1px solid var(--line); }
+.server-management summary { cursor: pointer; color: var(--quiet); font-size: .86rem; }
+.server-management .settings-form, .server-management > button { margin-top: .75rem; }
+@media (max-width: 34rem) {
+    .server-facts > div { grid-template-columns: 1fr; }
+}
+
+/* Member control center: shared visual hierarchy without changing access actions. */
+.profile-overview { background-image: radial-gradient(ellipse at top right, var(--cx-experience-tint, var(--cx-surface-2)), transparent 75%); border-color: var(--cx-experience-edge, var(--cx-line)); }
+.profile-metric, .policy-card, .server-card { background-image: linear-gradient(140deg, var(--cx-experience-tint, var(--cx-surface-2)), transparent 85%); border-color: var(--cx-experience-edge, var(--cx-line)); }
+.profile-metric strong { font-size: clamp(1.15rem, 2.2vw, 1.5rem); overflow-wrap: anywhere; }
+.profile-account-counts > span { border: 1px solid var(--cx-line); border-radius: 999px; padding: .3rem .6rem; background: var(--cx-surface); }
+.profile-nav { gap: .45rem; border-top: 1px solid var(--cx-line); padding-top: .75rem; }
+.profile-nav > a { display: inline-flex; align-items: center; padding: .45rem .7rem; min-height: 2.5rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius-sm); background: var(--cx-surface); overflow-wrap: anywhere; text-decoration: none; }
+.profile-nav > a:hover { border-color: var(--cx-accent); text-decoration: underline; }
+.server-card { scroll-margin-top: 4.5rem; }
+.server-card:target { outline: 2px solid var(--cx-accent); outline-offset: 3px; }
+@media (max-width: 34rem) { .profile-nav > a { flex: 1 1 8rem; } .server-actions > :is(a,button) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
+@media (forced-colors: active) { .profile-overview, .profile-metric, .policy-card, .server-card { background-image: none; border-color: CanvasText; } }

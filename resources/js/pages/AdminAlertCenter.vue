@@ -2,7 +2,7 @@
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { filterDeliveries } from '../support/notificationCenter.js';
-import { BellRing, CircleCheck, Settings2, Siren, Workflow } from 'lucide-vue-next';
+import { BellRing, CircleCheck, Settings2, Siren, Workflow } from '../../theme/icons.js';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import Notice from '../components/admin/Notice.vue';
@@ -106,7 +106,7 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
                     </form>
                 </template>
                 <ul v-if="alerts.data.length" class="cx-list">
-                    <li v-for="a in alerts.data" :key="a.id" style="align-items: flex-start; flex-wrap: wrap">
+                    <li v-for="a in alerts.data" :key="a.id" class="ca-alert-row">
                         <div class="cx-list-main">
                             <span class="ca-badges">
                                 <StatusBadge :status="SEVERITY_TONE[a.severity] ?? 'off'" :label="t(SEVERITY_LABEL[a.severity] ?? a.severity)" />
@@ -122,7 +122,7 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
                             </small>
                             <small class="sr-only">{{ dateTime(a.openedAt) }}</small>
                         </div>
-                        <button v-if="a.acknowledge" type="button" class="cx-btn ca-tall" @click="acknowledge(a)"><CircleCheck :size="15" aria-hidden="true" /> {{ t('Acknowledge') }}<span class="sr-only"> {{ a.title }}</span></button>
+                        <button v-if="a.acknowledge" type="button" class="cx-btn ca-tall" @click="acknowledge(a)"><CircleCheck aria-hidden="true" /> {{ t('Acknowledge') }}<span class="sr-only"> {{ a.title }}</span></button>
                     </li>
                 </ul>
                 <EmptyState v-else :icon="CircleCheck" :title="t('No alerts')" :text="t('Nothing needs your attention.')" />
@@ -141,9 +141,9 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
                     <ul v-if="channels.length" class="cx-chips" :aria-label="t('Configured channels')"><li v-for="c in channels" :key="c" class="cx-chip">{{ CHANNELS[c] ?? c }}</li></ul>
                     <p v-else>{{ t('No alert channel is set up yet. Alerts are only shown here.') }}</p>
                     <p class="cx-hint">{{ t('For more control, build a workflow triggered by "The alert center opened an alert": it can mail, post, or open a ticket depending on the rule or severity.') }}</p>
-                    <div class="cx-actions" style="margin-top: .75rem">
-                        <Link v-if="urls.alertSettings" class="cx-btn ca-tall" :href="urls.alertSettings"><Settings2 :size="15" aria-hidden="true" /> {{ t('Alert settings') }}</Link>
-                        <Link v-if="urls.workflows" class="cx-btn ca-tall" :href="urls.workflows"><Workflow :size="15" aria-hidden="true" /> {{ t('Workflows') }}</Link>
+                    <div class="cx-actions ca-links">
+                        <Link v-if="urls.alertSettings" class="cx-btn ca-tall" :href="urls.alertSettings"><Settings2 aria-hidden="true" /> {{ t('Alert settings') }}</Link>
+                        <Link v-if="urls.workflows" class="cx-btn ca-tall" :href="urls.workflows"><Workflow aria-hidden="true" /> {{ t('Workflows') }}</Link>
                     </div>
                 </Panel>
             </div>
@@ -162,9 +162,9 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
                             <small v-for="(msg, key) in form.errors" v-show="key.startsWith(`rules.${r.key}.`)" :key="key" class="cx-error" role="alert">{{ msg }}</small>
                         </li>
                     </ul>
-                    <div style="padding: 0 1rem 1rem; display: grid; gap: .75rem">
-                        <label class="cx-field" style="max-width: 20rem">{{ t('Send notifications from this severity') }}
-                            <select v-model="form.minSeverity" style="min-height: 2.75rem"><option v-for="s in ['info', 'warning', 'critical']" :key="s" :value="s">{{ t(SEVERITY_LABEL[s]) }}</option></select>
+                    <div class="ca-severity-form">
+                        <label class="cx-field ca-min-severity">{{ t('Send notifications from this severity') }}
+                            <select v-model="form.minSeverity" class="ca-severity-select"><option v-for="s in ['info', 'warning', 'critical']" :key="s" :value="s">{{ t(SEVERITY_LABEL[s]) }}</option></select>
                             <small v-if="form.errors.minSeverity" class="cx-error" role="alert">{{ form.errors.minSeverity }}</small>
                         </label>
                         <div><button class="cx-btn is-primary ca-tall" :disabled="form.processing">{{ t('Save rules') }}</button></div>
@@ -175,11 +175,4 @@ const save = () => form.post(props.urls.rules, { preserveScroll: true });
     </AppShell>
 </template>
 
-<style scoped>
-.nc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:.65rem; }
-.nc-tile { display:grid; gap:.4rem; justify-items:start; padding:.75rem; background:var(--cx-surface-2); border:1px solid var(--cx-line); border-radius:var(--cx-radius); overflow-wrap:anywhere; min-width:0; }
-.nc-tile strong { font-size:1.15rem; }
-.nc-filters { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.75rem; }
-.nc-filters select, .nc-tile .cx-btn { min-height:44px; max-width:100%; }
-.nc-entry { flex-wrap:wrap; gap:.5rem; }
-</style>
+<style scoped src="../../theme/pages/AdminAlertCenter.css"></style>

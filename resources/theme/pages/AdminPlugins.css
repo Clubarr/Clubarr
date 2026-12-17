@@ -1,0 +1,17 @@
+.plugin-installed-row { flex-wrap: wrap; align-items: flex-start; }
+.plugin-bundled-row { flex-wrap: wrap; }
+.plugin-fields { border: 0; padding: 0; margin: 0; }
+.plugin-action-space { margin-top: var(--v3-gap, .6rem); }
+
+.plugin-installed-row,.plugin-bundled-row { gap: .65rem; }
+.plugin-action-space { padding-top: .5rem; border-top: 1px solid var(--cx-line); }
+.plugin-fields { display: grid; gap: var(--v3-gap,.75rem); min-width: 0; }
+
+.plugin-card-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 17rem),1fr)); gap: .75rem; padding: 1rem; }
+.plugin-card-grid > li { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: .85rem; padding: 1rem; min-width: 0; border: 1px solid var(--cx-experience-edge, var(--cx-line)); border-radius: var(--cx-radius); background: linear-gradient(140deg, var(--cx-experience-tint, var(--cx-surface-2)), var(--cx-surface) 75%); }
+.plugin-card-grid > li:first-child { border-top: 1px solid var(--cx-experience-edge, var(--cx-line)); }
+.plugin-card-grid .cx-list-main { min-width: 0; overflow-wrap: anywhere; }
+.plugin-card-grid .cx-list-main > :is(strong,a) { font-size: 1rem; font-weight: 700; }
+.plugin-card-grid .cx-actions { margin-top: auto; }
+.plugin-card-grid .cx-btn { min-height: 2.5rem; white-space: normal; overflow-wrap: anywhere; }
+@media (forced-colors: active) { .plugin-card-grid > li { background: Canvas; border-color: CanvasText; } }

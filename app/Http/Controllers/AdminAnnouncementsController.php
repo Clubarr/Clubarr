@@ -12,6 +12,7 @@ use App\Services\SiteSettings;
 use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,9 +24,11 @@ final class AdminAnnouncementsController
         /** @var User $admin */
         $admin = $request->user();
         $records = Announcement::with('mediaServer:id,name')->latest('id')->paginate(20)
-            ->through(fn (Announcement $entry) => $entry->only(['id', 'title', 'body', 'by_mail', 'by_discord', 'as_banner', 'mailed', 'discorded']) + [
+            ->through(fn (Announcement $entry) => $entry->only(['id', 'title', 'body', 'by_mail', 'by_discord', 'as_banner', 'mailed', 'discorded', 'banner_type', 'banner_dismissible']) + [
                 'server' => $entry->mediaServer->name ?? null, 'sent' => $entry->sent_at?->diffForHumans(),
                 'banner' => ! $entry->as_banner ? null : ($entry->banner_until?->translatedFormat('j M Y, H:i') ?? __('Until ended')),
+                'bannerStarts' => $entry->banner_starts_at?->translatedFormat('j M Y, H:i'),
+                'bannerScheduled' => $entry->as_banner && $entry->banner_starts_at?->isFuture() && ($entry->banner_until === null || $entry->banner_until->isFuture()),
                 'endUrl' => $entry->as_banner && ($entry->banner_until === null || $entry->banner_until->isFuture())
                     ? route('filament.admin.studio.announcements.end', $entry) : null,
                 'removeUrl' => route('filament.admin.studio.announcements.remove', $entry),
@@ -46,7 +49,10 @@ final class AdminAnnouncementsController
             'title' => ['required', 'string', 'max:120'], 'body' => ['required', 'string', 'max:4000'],
             'media_server_id' => ['nullable', 'integer', 'exists:media_servers,id'],
             'by_mail' => ['boolean'], 'by_discord' => ['boolean'], 'as_banner' => ['boolean'],
-            'banner_until' => ['exclude_unless:as_banner,true', 'nullable', 'date_format:Y-m-d\TH:i', 'after:now'],
+            'banner_type' => ['exclude_unless:as_banner,true', 'sometimes', 'required', Rule::in(Announcement::BANNER_TYPES)],
+            'banner_dismissible' => ['exclude_unless:as_banner,true', 'boolean'],
+            'banner_starts_at' => ['exclude_unless:as_banner,true', 'nullable', 'date_format:Y-m-d\TH:i', 'after:now'],
+            'banner_until' => ['exclude_unless:as_banner,true', 'nullable', 'date_format:Y-m-d\TH:i', 'after:now', ...($request->filled('banner_starts_at') ? ['after:banner_starts_at'] : [])],
         ]);
         $data['by_mail'] = ! empty($data['by_mail']) && app(SiteSettings::class)->get('mail_enabled') === '1';
         $data['by_discord'] = ! empty($data['by_discord']) && app(DiscordSync::class)->enabled();
@@ -60,7 +66,7 @@ final class AdminAnnouncementsController
         if ($entry->by_mail || $entry->by_discord) {
             SendAnnouncement::dispatch($entry->id);
         } else {
-            $entry->forceFill(['sent_at' => now(), 'finished_at' => now()])->save();
+            $entry->forceFill(['sent_at' => $entry->banner_starts_at ?? now(), 'finished_at' => now()])->save();
         }
         Inertia::flash('notice', trans_choice('Message saved for one member.|Message saved for :count members.', $count));
 
@@ -70,7 +76,11 @@ final class AdminAnnouncementsController
     public function end(Announcement $announcement): RedirectResponse
     {
         if ($announcement->as_banner && ($announcement->banner_until === null || $announcement->banner_until->isFuture())) {
-            $announcement->update(['banner_until' => now()]);
+            if ($announcement->banner_starts_at?->isFuture() && ! $announcement->by_mail && ! $announcement->by_discord) {
+                $announcement->forceFill(['sent_at' => null]);
+            }
+            $announcement->banner_until = now();
+            $announcement->save();
             Audit::log('message.banner_ended', $announcement);
         }
         Inertia::flash('notice', __('Banner ended.'));

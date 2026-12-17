@@ -17,7 +17,6 @@ use App\Support\StudioLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Number;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -29,13 +28,18 @@ final class AdminSettingsController
 {
     private const TABS = [
         'general' => 'General', 'security' => 'Security', 'invites' => 'Invitations', 'members' => 'Members',
-        'automation' => 'Automation', 'backup' => 'Backup', 'waitlist' => 'Waiting list', 'portal' => 'Member portal',
+        'automation' => 'Automation', 'waitlist' => 'Waiting list', 'portal' => 'Member portal',
     ];
 
-    public function show(Request $request, SiteSettings $settings): Response
+    public function show(Request $request, SiteSettings $settings): Response|RedirectResponse
     {
         $admin = $this->admin($request);
         $tab = $request->string('tab')->toString();
+        if ($tab === 'backup') {
+            abort_unless(AdminRole::can($admin, Permission::BACKUPS_VIEW), 403);
+
+            return to_route('filament.admin.studio.backups');
+        }
         $tab = array_key_exists($tab, self::TABS) ? $tab : 'general';
         $groups = $this->groups($tab);
         foreach ($groups as &$group) {
@@ -55,20 +59,13 @@ final class AdminSettingsController
         unset($group);
         $templates = $tab === 'invites' ? $this->templates() : [];
         $packages = $tab === 'invites' ? json_decode((string) $settings->get('apply_packages'), true) : [];
-        $backup = $tab === 'backup' && Backups::supported() ? [
-            'files' => array_map(fn (array $file) => [
-                'name' => $file['name'], 'size' => Number::fileSize($file['size']), 'date' => date('Y-m-d H:i', $file['time']),
-            ], Backups::list()),
-            'keep' => Backups::KEEP, 'createUrl' => route('filament.admin.studio.backup.create'),
-            'downloadUrl' => route('filament.admin.studio.backup.download'), 'restoreUrl' => route('filament.admin.studio.backup.restore'),
-        ] : null;
 
         return Inertia::render('AdminSettings', StudioLayout::for($admin, 'settings') + [
-            'tab' => $tab, 'title' => __(self::TABS[$tab]), 'groups' => $groups, 'backup' => $backup,
+            'tab' => $tab, 'title' => __(self::TABS[$tab]), 'groups' => $groups,
             'tabs' => collect(self::TABS)->map(fn (string $label, string $key) => [
                 'id' => $key, 'label' => __($label), 'url' => route('filament.admin.studio.settings', ['tab' => $key]),
             ])->values(),
-            'saveUrl' => $tab === 'backup' ? null : route('filament.admin.studio.settings.save', $tab),
+            'saveUrl' => route('filament.admin.studio.settings.save', $tab),
             'packages' => array_values(array_filter(is_array($packages) ? $packages : [], 'is_array')),
             'templates' => (object) $templates,
             'appearanceUrl' => route('filament.admin.studio.look'),
@@ -80,7 +77,7 @@ final class AdminSettingsController
     public function save(Request $request, SiteSettings $settings, string $tab): RedirectResponse
     {
         $this->admin($request);
-        abort_if(! isset(self::TABS[$tab]) || $tab === 'backup', 404);
+        abort_if(! isset(self::TABS[$tab]), 404);
         $rules = [];
         foreach ($this->groups($tab) as $group) {
             foreach ($group['fields'] as $field) {
@@ -202,6 +199,9 @@ final class AdminSettingsController
             ],
             'invites' => [
                 $group('Invitation page', [
+                    $toggle('invite_celebration', 'Celebrate valid invitations'),
+                    $select('invite_celebration_intensity', 'Celebration intensity', ['subtle' => __('Subtle'), 'celebration' => __('Celebration'), 'extreme' => __('Extreme')], ['sometimes', 'required', Rule::in(['subtle', 'celebration', 'extreme'])]),
+                    $text('invite_celebration_text', 'Celebration message', 500, 'textarea'),
                     $text('invite_welcome', 'Welcome text', 3000, 'textarea', 'Shown on the first step of every invitation.'),
                     $toggle('link_existing', 'Allow members to link an existing Jellyfin or Emby account'),
                     $number('invite_reminder_days', 'Remind after (days)', 60, 'Send one reminder for unused invitations sent by email. Set to 0 to disable.'),

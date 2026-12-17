@@ -44,6 +44,12 @@ class LibrarySearchTest extends TestCase
         ]);
 
         $this->actingAs($member);
+        $this->studio('/find', 'MemberLibrary')
+            ->assertJsonCount(1, 'props.directServers')
+            ->assertJsonPath('props.directServers.0.name', 'Silo')
+            ->assertDontSee('private-server-key')->assertDontSee('Private')->assertDontSee('Disabled');
+        Http::assertNothingSent();
+
         $this->studio('/find?q=Arrival', 'MemberLibrary', 'matches')
             ->assertJsonPath('props.matches.checked', 1)
             ->assertJsonPath('props.matches.groups.0.items.0.title', 'Arrival')
@@ -52,7 +58,7 @@ class LibrarySearchTest extends TestCase
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/Users/mine/Items?') && $request['SearchTerm'] === 'Arrival');
 
         $member->forceFill(['access_expires_at' => now()->subDay()])->save();
-        $this->studio('/find?q=Arrival', 'MemberLibrary')->assertJsonPath('props.canSearch', false)->assertDontSee('Cinema');
+        $this->studio('/find?q=Arrival', 'MemberLibrary')->assertJsonPath('props.canSearch', false)->assertJsonCount(0, 'props.directServers')->assertDontSee('Cinema');
         Http::assertSentCount(2);
     }
 

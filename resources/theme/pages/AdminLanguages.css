@@ -1,0 +1,5 @@
+.language-coverage { min-width: 10rem; }
+.language-meter-row { display: flex; align-items: center; gap: var(--v3-gap, .5rem); }
+.language-meter { flex: 1; }
+.language-lock { padding: 0 var(--v3-padding, 1rem); }
+.language-form { width: 100%; }

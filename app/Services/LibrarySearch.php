@@ -9,6 +9,21 @@ use App\Models\User;
 
 final class LibrarySearch
 {
+    /** @return list<array{id: int, name: string, watch: string}> */
+    public function directServers(User $member): array
+    {
+        if (! $member->hasActiveAccess()) {
+            return [];
+        }
+
+        return $member->serverAccounts()->where('status', AccountStatus::Active)
+            ->whereHas('mediaServer', fn ($query) => $query->where('is_enabled', true))
+            ->with('mediaServer')->orderBy('id')->get()
+            ->filter(fn ($account) => ! $account->mediaServer->type->can(SearchesLibrary::class) || $account->remote_id === null)
+            ->map(fn ($account) => ['id' => $account->mediaServer->id, 'name' => $account->mediaServer->name, 'watch' => $account->mediaServer->watchUrl()])
+            ->unique('id')->values()->all();
+    }
+
     /** @return array{groups: list<array{id: int, name: string, items: list<array{id: string, title: string, type: string, year: int|null, watch: string}>}>, unchecked: list<array{id: int, name: string, watch: string}>, checked: int} */
     public function for(User $member, string $query): array
     {

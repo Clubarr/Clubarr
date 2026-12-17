@@ -1,0 +1,4 @@
+.mx-share { display: grid; gap: .75rem; }
+.mx-share-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mx-share-qr { width: min(100%, 12rem); padding: .5rem; border-radius: var(--mx-radius-sm); background: #fff; }
+.mx-share-qr :deep(svg) { display: block; width: 100%; }

@@ -1,6 +1,10 @@
 <script setup>
+import VisualEffectsToggle from '../VisualEffectsToggle.vue';
+import { themedIcon } from '../../../theme/roles.js';
+import { Clapperboard, LogOut, Moon, Settings, Sun } from '../../../theme/icons.js';
+import { tabCount } from '../../../theme/measurements.js';
+import { brandMark } from '../../../theme/geometry.js';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { BarChart3, Clapperboard, CircleHelp, Compass, Gift, House, LogOut, MonitorSmartphone, Moon, PanelsTopLeft, Search, Settings, ShieldCheck, Sun, Ticket, UserRound, Users } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { t } from '../../support/i18n.js';
 import { useAccountTheme } from '../../support/accountTheme.js';
@@ -14,17 +18,18 @@ const SECTION = { home: 'home', requests: 'discover', find: 'library', access: '
 const active = computed(() => SECTION[props.current] ?? props.current);
 
 const primaryNav = computed(() => [
-    { key: 'home', label: t('Home'), icon: House, url: props.urls.home },
-    { key: 'discover', label: t('Discover'), icon: Compass, url: props.urls.requests, badge: 'requests' },
-    { key: 'access', label: t('My access'), icon: Ticket, url: props.urls.access, badge: 'access' },
-    { key: 'club', label: t('Community'), icon: Users, url: props.urls.club, badge: 'club' },
-    { key: 'help', label: t('Help'), icon: CircleHelp, url: props.badges?.helpLink ?? props.urls.help, badge: 'help' },
+    { key: 'home', label: t('Home'), icon: themedIcon('member', 'home'), url: props.urls.home },
+    { key: 'discover', label: t('Discover'), icon: themedIcon('member', 'discover'), url: props.urls.requests, badge: 'requests' },
+    { key: 'access', label: t('My access'), tabLabel: t('Access'), icon: themedIcon('member', 'access'), url: props.urls.access, badge: 'access' },
+    { key: 'club', label: t('Community'), tabLabel: t('Club'), icon: themedIcon('member', 'club'), url: props.urls.club, badge: 'club' },
+    { key: 'help', label: t('Help'), icon: themedIcon('member', 'help'), url: props.badges?.helpLink ?? props.urls.help, badge: 'help' },
 ].filter(item => item.url));
 
 const secondaryNav = computed(() => [
-    { key: 'library', label: t('Library'), icon: Search, url: portalVisible(props.site?.portal, 'library') ? props.urls.find : null },
-    { key: 'stats', label: t('Statistics'), icon: BarChart3, url: portalVisible(props.site?.portal, 'statistics') ? props.urls.stats : null },
+    { key: 'library', label: t('Library'), icon: themedIcon('member', 'library'), url: portalVisible(props.site?.portal, 'library') ? props.urls.find : null },
+    { key: 'stats', label: t('Statistics'), icon: themedIcon('member', 'stats'), url: portalVisible(props.site?.portal, 'statistics') ? props.urls.stats : null },
 ].filter(item => item.url));
+const tabs = primaryNav;
 const nav = computed(() => [
     ...primaryNav.value.filter(item => ['home', 'discover'].includes(item.key)),
     ...secondaryNav.value,
@@ -32,11 +37,11 @@ const nav = computed(() => [
 ]);
 
 const more = computed(() => [
-    { label: t('My account'), icon: UserRound, url: props.urls.account },
-    props.urls.devices ? { label: t('Devices'), icon: MonitorSmartphone, url: props.urls.devices } : null,
-    props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: ShieldCheck, url: props.urls.mySecurity } : null,
-    props.urls.inviteFriend ? { label: t('Invite a friend'), icon: Gift, url: props.urls.inviteFriend } : null,
-    props.viewer?.admin && props.urls.overview ? { label: t('Admin'), icon: PanelsTopLeft, url: props.urls.overview } : null,
+    { label: t('My account'), icon: themedIcon('member', 'account'), url: props.urls.account },
+    props.urls.devices ? { label: t('Devices'), icon: themedIcon('member', 'devices'), url: props.urls.devices } : null,
+    props.urls.mySecurity ? { label: t('Devices and sign-ins'), icon: themedIcon('member', 'security'), url: props.urls.mySecurity } : null,
+    props.urls.inviteFriend ? { label: t('Invite a friend'), icon: themedIcon('member', 'invite'), url: props.urls.inviteFriend } : null,
+    props.viewer?.admin && props.urls.overview ? { label: t('Admin'), icon: themedIcon('member', 'admin'), url: props.urls.overview } : null,
 ].filter(item => item?.url));
 
 const initials = computed(() => (props.viewer?.name ?? '').trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase());
@@ -77,25 +82,25 @@ onUnmounted(() => {
 
 <template>
     <Head :title="`${title} · ${site?.name ?? ''}`" />
-    <div class="mx" :data-theme-engine="page.props.themeEngine?.member === 2 ? 2 : undefined" :data-atmosphere="page.props.themeAtmosphere?.member ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined">
+    <div class="mx" :class="{ 'mx-home': current === 'home' }" :data-theme-engine="[2, 3].includes(page.props.themeEngine?.member) ? page.props.themeEngine?.member : undefined" :data-atmosphere="page.props.themeAtmosphere?.member ?? undefined" :data-theme-motion="page.props.themeMotionEnabled === false ? 'off' : undefined">
         <a class="mx-skip" href="#mx-content">{{ t('Skip to content') }}</a>
         <header class="mx-bar">
             <div class="mx-bar-inner">
                 <Link class="mx-brand" :href="urls.home">
-                    <img v-if="site?.logo" class="mx-brand-mark" :src="site.logo" alt="" width="34" height="34">
-                    <span v-else class="mx-brand-mark" aria-hidden="true"><Clapperboard :size="18" /></span>
+                    <img v-if="site?.logo" class="mx-brand-mark" :src="site.logo" alt="" v-bind="brandMark">
+                    <span v-else class="mx-brand-mark" aria-hidden="true"><Clapperboard data-icon-role="navigation" /></span>
                     <span>{{ site?.name }}</span>
                 </Link>
                 <nav class="mx-nav" :aria-label="t('Main navigation')">
                     <Link v-for="item in nav" :key="item.key" :href="item.url" class="mx-nav-link" :aria-current="item.key === active ? 'page' : undefined">
-                        <component :is="item.icon" :size="18" aria-hidden="true" />
+                        <component :is="item.icon" data-icon-role="navigation" aria-hidden="true" />
                         <span>{{ item.label }}</span>
                         <span v-if="item.badge && count(item.badge)" class="mx-count"><span class="mx-sr">{{ t('New:') }} </span>{{ count(item.badge) }}</span>
                     </Link>
                 </nav>
                 <div class="mx-bar-tools">
-                    <button type="button" class="mx-icon-btn mx-hide-small" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
-                        <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />
+                    <button type="button" class="mx-icon-btn mx-hide-small" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :aria-label="t('Dark mode')" :title="t('Dark mode')" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
+                        <Moon v-if="theme !== 'dark'" data-icon-role="navigation" aria-hidden="true" /><Sun v-else data-icon-role="navigation" aria-hidden="true" />
                     </button>
                     <small v-if="themeFailed" role="alert">{{ t('Could not save your theme preference. Try again.') }}</small>
                     <div ref="menu" class="mx-menu">
@@ -107,16 +112,17 @@ onUnmounted(() => {
                             <div class="mx-menu-head">
                                 <strong>{{ viewer?.name }}</strong>
                             </div>
-                            <Link v-for="item in more" :key="item.url" :href="item.url" class="mx-menu-item"><component :is="item.icon" :size="18" aria-hidden="true" />{{ item.label }}</Link>
-                            <a v-if="urls.account" :href="urls.account + '#settings'" class="mx-menu-item" @click="closeMenu()"><Settings :size="18" aria-hidden="true" />{{ t('Settings') }}</a>
+                            <Link v-for="item in secondaryNav" :key="item.key" :href="item.url" class="mx-menu-item mx-menu-mobile-link" :aria-current="item.key === active ? 'page' : undefined"><component :is="item.icon" data-icon-role="navigation" aria-hidden="true" />{{ item.label }}</Link>
+                            <Link v-for="item in more" :key="item.url" :href="item.url" class="mx-menu-item"><component :is="item.icon" data-icon-role="navigation" aria-hidden="true" />{{ item.label }}</Link>
+                            <a v-if="urls.account" :href="urls.account + '#settings'" class="mx-menu-item" @click="closeMenu()"><Settings data-icon-role="navigation" aria-hidden="true" />{{ t('Settings') }}</a>
                             <hr class="mx-menu-sep">
                             <button type="button" class="mx-menu-item" :aria-pressed="theme === 'dark' ? 'true' : 'false'" :disabled="themeSaving" :aria-busy="themeSaving" @click="switchTheme">
-                                <Moon v-if="theme !== 'dark'" :size="18" aria-hidden="true" /><Sun v-else :size="18" aria-hidden="true" />{{ t('Dark mode') }}
+                                <Moon v-if="theme !== 'dark'" data-icon-role="navigation" aria-hidden="true" /><Sun v-else data-icon-role="navigation" aria-hidden="true" />{{ t('Dark mode') }}
                             </button>
                             <hr class="mx-menu-sep">
                             <form :action="urls.logout" method="post">
                                 <input type="hidden" name="_token" :value="page.props?.csrfToken">
-                                <button class="mx-menu-item"><LogOut :size="18" aria-hidden="true" />{{ t('Sign out') }}</button>
+                                <button class="mx-menu-item"><LogOut data-icon-role="navigation" aria-hidden="true" />{{ t('Sign out') }}</button>
                             </form>
                         </div>
                     </div>
@@ -124,19 +130,14 @@ onUnmounted(() => {
             </div>
         </header>
         <main id="mx-content" class="mx-main" tabindex="-1">
-            <nav v-if="secondaryNav.length" class="mx-secondary-nav" :aria-label="t('Additional navigation')">
-                <Link v-for="item in secondaryNav" :key="item.key" :href="item.url" class="mx-nav-link" :aria-current="item.key === active ? 'page' : undefined">
-                    <component :is="item.icon" :size="18" aria-hidden="true" />
-                    <span>{{ item.label }}</span>
-                </Link>
-            </nav>
             <slot />
         </main>
+        <VisualEffectsToggle member />
         <footer class="mx-foot">Clubarr {{ site?.version }}</footer>
-        <nav class="mx-tabbar" :aria-label="t('Main navigation')" :style="{ '--mx-tabs': primaryNav.length }">
-            <Link v-for="item in primaryNav" :key="item.key" :href="item.url" class="mx-tab" :aria-current="item.key === active ? 'page' : undefined">
-                <component :is="item.icon" :size="21" aria-hidden="true" />
-                <span>{{ item.label }}</span>
+        <nav class="mx-tabbar" :aria-label="t('Main navigation')" :style="tabCount(tabs.length)">
+            <Link v-for="item in tabs" :key="item.key" :href="item.url" class="mx-tab" :aria-current="item.key === active ? 'page' : undefined">
+                <component :is="item.icon" data-icon-role="metric" aria-hidden="true" />
+                <span>{{ item.tabLabel ?? item.label }}</span>
                 <span v-if="item.badge && count(item.badge)" class="mx-count"><span class="mx-sr">{{ t('New:') }} </span>{{ count(item.badge) }}</span>
             </Link>
         </nav>

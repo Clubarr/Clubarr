@@ -65,14 +65,4 @@ function save() {
     </form>
 </template>
 
-<style scoped>
-.nm { display: grid; gap: 1rem; }
-.nm-scroll { overflow-x: auto; }
-.nm-table { width: 100%; border-collapse: collapse; min-width: 28rem; }
-.nm-table th, .nm-table td { padding: .8rem .6rem; border-top: 1px solid var(--mx-line); text-align: left; vertical-align: middle; }
-.nm-table thead th { border-top: 0; color: var(--mx-muted); font-size: .8125rem; font-weight: 600; }
-.nm-table td, .nm-table thead th:not(:first-child) { width: 6rem; text-align: center; }
-.nm-table tbody th { font-weight: 400; }
-.nm-table tbody th > * { display: block; }
-.nm-actions { display: flex; align-items: center; gap: 1rem; }
-</style>
+<style scoped src="../../../theme/components/member/NotificationMatrix.css"></style>

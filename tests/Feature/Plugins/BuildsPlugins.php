@@ -24,6 +24,7 @@ trait BuildsPlugins
 
     protected function tearDownPluginFolder(): void
     {
+        Plugins::forget();
         File::deleteDirectory($this->pluginsPath);
     }
 

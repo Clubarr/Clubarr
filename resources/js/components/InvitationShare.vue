@@ -1,5 +1,5 @@
 <script setup>
-import { Copy, QrCode, Share2 } from 'lucide-vue-next';
+import { Copy, QrCode, Share2 } from '../../theme/icons.js';
 import { computed, ref, watch } from 'vue';
 import { copyInvitationLink } from '../support/clipboard.js';
 
@@ -42,9 +42,9 @@ async function share() {
     <div class="invitation-share" aria-live="polite">
         <label>Invitation link<input ref="input" :value="link" readonly @focus="$event.target.select()"></label>
         <div class="row-actions">
-            <button type="button" class="button secondary" @click="copy"><Copy :size="16" /> {{ copied ? 'Copied' : 'Copy link' }}</button>
-            <button v-if="canShare" type="button" class="button secondary" @click="share"><Share2 :size="16" /> Share</button>
-            <button type="button" class="button secondary" :aria-expanded="showQr" @click="showQr = !showQr"><QrCode :size="16" /> QR code</button>
+            <button type="button" class="button secondary" @click="copy"><Copy data-icon-role="action" /> {{ copied ? 'Copied' : 'Copy link' }}</button>
+            <button v-if="canShare" type="button" class="button secondary" @click="share"><Share2 data-icon-role="action" /> Share</button>
+            <button type="button" class="button secondary" :aria-expanded="showQr" @click="showQr = !showQr"><QrCode data-icon-role="action" /> QR code</button>
         </div>
         <p v-if="manualCopy" role="status">Could not copy automatically. Copy the selected link manually.</p>
         <div v-if="qr" class="auth-qr" role="img" aria-label="Invitation QR code" v-html="qr"></div>
@@ -52,7 +52,4 @@ async function share() {
     </div>
 </template>
 
-<style scoped>
-.invitation-share { display: grid; gap: .65rem; }
-.invitation-share label { display: grid; gap: .4rem; }
-</style>
+<style scoped src="../../theme/components/InvitationShare.css"></style>

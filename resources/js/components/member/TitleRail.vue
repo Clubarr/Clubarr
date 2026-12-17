@@ -1,4 +1,5 @@
 <script setup>
+import { meter } from '../../../theme/measurements.js';
 import { Link } from '@inertiajs/vue3';
 import { t } from '../../support/i18n.js';
 import MxPoster from './MxPoster.vue';
@@ -20,15 +21,13 @@ const attrs = item => (item.select ? { type: 'button' } : item.href ? { href: it
                 <MxPoster :src="item.poster" :title="item.title" />
                 <div v-if="item.percent !== undefined && item.percent !== null" class="mx-progress" role="progressbar"
                     :aria-valuenow="item.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="t(':percent% watched', { percent: item.percent })">
-                    <span :style="{ width: `${item.percent}%` }" />
+                    <span :style="meter(item.percent)" />
                 </div>
-                <strong>{{ item.title }}</strong>
+                <strong :title="item.title">{{ item.title }}</strong>
                 <small v-if="item.detail || item.year">{{ item.detail ?? item.year }}</small>
             </component>
         </li>
     </ul>
 </template>
 
-<style scoped>
-.mx-rail { margin: 0; padding: 0 0 .5rem; list-style: none; }
-</style>
+<style scoped src="../../../theme/components/member/TitleRail.css"></style>

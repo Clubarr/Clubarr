@@ -16,6 +16,30 @@ final class Extensions
 {
     private ?PluginContext $current = null;
 
+    /** @var array<string, array{plugin: string, resolve: Closure}> */
+    private array $visualEffects = [];
+
+    /** @var array<string, array{plugin: string, title: string, permission: ?string, content: Closure}> */
+    private array $pages = [];
+
+    /** @var array<string, array{plugin: string, verify: Closure, fingerprint: string}> */
+    private array $webhooks = [];
+
+    /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}> */
+    private array $webhookHandlers = [];
+
+    /** @var array<string, array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}> */
+    private array $effectHandlers = [];
+
+    /** @var array<string, array{plugin: string, handler: Closure, fingerprint: string}> */
+    private array $effectReconcilers = [];
+
+    /** @var array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
+    private array $pageActions = [];
+
+    /** @var array<string, Closure(): bool> */
+    private array $lifecycleGuards = [];
+
     /** @var array<string, array{plugin: string, adapter: IntegrationAdapter}> */
     private array $integrations = [];
 
@@ -64,6 +88,162 @@ final class Extensions
         } finally {
             $this->current = null;
         }
+    }
+
+    /** SDK 2: read-only check for explicit shutdown. False or failure blocks the operation. */
+    public function lifecycleGuard(Closure $check): void
+    {
+        $this->need('lifecycle');
+        $id = $this->plugin();
+        if (isset($this->lifecycleGuards[$id])) {
+            throw new RuntimeException('Duplicate lifecycle guard.');
+        }
+        $this->lifecycleGuards[$id] = $check;
+    }
+
+    /** @return (Closure(): bool)|null */
+    public function lifecycleGuardFor(string $id): ?Closure
+    {
+        return $this->lifecycleGuards[$id] ?? null;
+    }
+
+    /** Read-only page rendered by the core shell. Admin pages require a known permission. */
+    public function page(string $area, string $key, string $title, Closure $content, ?string $permission = null): void
+    {
+        $this->need('pages');
+        if (! in_array($area, ['admin', 'member'], true) || ! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key)
+            || trim($title) === '' || mb_strlen($title) > 120
+            || ($area === 'admin' && ! in_array($permission, Permission::all(), true))
+            || ($area === 'member' && $permission !== null)) {
+            throw new RuntimeException('Invalid plugin page registration.');
+        }
+        $id = $area.':'.$this->key($key);
+        if (isset($this->pages[$id])) {
+            throw new RuntimeException('Duplicate plugin page.');
+        }
+        $this->pages[$id] = ['plugin' => $this->plugin(), 'title' => $title, 'permission' => $permission, 'content' => $content];
+    }
+
+    /** @return array{plugin: string, title: string, permission: ?string, content: Closure}|null */
+    public function pageFor(string $area, string $plugin, string $key): ?array
+    {
+        return $this->pages[$area.':'.$plugin.':'.$key] ?? null;
+    }
+
+    /** @param list<mixed> $fields */
+    public function pageAction(string $area, string $page, string $key, string $label, array $fields, Closure $handler, ?string $permission = null): void
+    {
+        $this->need('pages');
+        $this->need('page.actions');
+        if ($this->pageFor($area, $this->plugin(), $page) === null || ! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key)
+            || trim($label) === '' || mb_strlen($label) > 120 || count($fields) > 20
+            || ($area === 'admin' && ! in_array($permission, Permission::all(), true))
+            || ($area === 'member' && $permission !== null)) {
+            throw new RuntimeException('Invalid plugin page action.');
+        }
+        $normalized = [];
+        foreach ($fields as $field) {
+            if (! is_array($field) || ! is_string($field['name'] ?? null) || ! preg_match('/^[a-z][a-z0-9_]{0,40}$/D', $field['name'])
+                || ! is_string($field['label'] ?? null) || trim($field['label']) === '' || mb_strlen($field['label']) > 120
+                || array_key_exists($field['name'], $normalized) || ! is_bool($field['required'] ?? false)) {
+                throw new RuntimeException('Invalid plugin page action field.');
+            }
+            $normalized[$field['name']] = ['name' => $field['name'], 'label' => $field['label'], 'required' => $field['required'] ?? false];
+        }
+        $id = $area.':'.$this->key($page).':'.$key;
+        if (isset($this->pageActions[$id])) {
+            throw new RuntimeException('Duplicate plugin page action.');
+        }
+        $this->pageActions[$id] = ['plugin' => $this->plugin(), 'area' => $area, 'page' => $page, 'key' => $key, 'label' => $label,
+            'fields' => array_values($normalized), 'permission' => $permission, 'handler' => $handler];
+    }
+
+    /** @return array<string, array{plugin: string, area: string, page: string, key: string, label: string, fields: list<array{name: string, label: string, required: bool}>, permission: ?string, handler: Closure}> */
+    public function pageActionsFor(string $area, string $plugin, string $page): array
+    {
+        $actions = [];
+        foreach ($this->pageActions as $action) {
+            if ($action['area'] === $area && $action['plugin'] === $plugin && $action['page'] === $page) {
+                $actions[$action['key']] = $action;
+            }
+        }
+
+        return $actions;
+    }
+
+    /** Read-only provider-specific signature verifier returning a stable event identity or null. */
+    public function webhook(string $key, Closure $verify): void
+    {
+        $this->need('webhooks');
+        $this->need('lifecycle');
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key) || isset($this->webhooks[$this->key($key)])) {
+            throw new RuntimeException('Invalid or duplicate plugin webhook.');
+        }
+        $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
+        $this->webhooks[$this->key($key)] = ['plugin' => $this->plugin(), 'verify' => $verify, 'fingerprint' => $context->record->runtimeFingerprint()];
+    }
+
+    /** @return array{plugin: string, verify: Closure, fingerprint: string}|null */
+    public function webhookFor(string $plugin, string $key): ?array
+    {
+        return $this->webhooks[$plugin.':'.$key] ?? null;
+    }
+
+    /** A local transactional consumer. External side effects must use a separate durable outbox. */
+    public function webhookHandler(string $key, Closure $handler): void
+    {
+        $this->need('webhooks');
+        $this->need('lifecycle');
+        $id = $this->key($key);
+        if (! isset($this->webhooks[$id]) || isset($this->webhookHandlers[$id])) {
+            throw new RuntimeException('Invalid or duplicate plugin webhook handler.');
+        }
+        $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
+        $this->webhookHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'version' => $context->version(), 'checksum' => $context->record->checksum, 'fingerprint' => $context->record->runtimeFingerprint()];
+    }
+
+    /** @return array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}|null */
+    public function webhookHandlerFor(string $plugin, string $key): ?array
+    {
+        return $this->webhookHandlers[$plugin.':'.$key] ?? null;
+    }
+
+    /** Register a post-commit effect handler. A normal return means verified completion. */
+    public function effectHandler(string $kind, Closure $handler): void
+    {
+        $this->need('webhooks');
+        $this->need('lifecycle');
+        $id = $this->key($kind);
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $kind) || isset($this->effectHandlers[$id])) {
+            throw new RuntimeException('Invalid or duplicate effect handler.');
+        }
+        $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
+        $this->effectHandlers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'version' => $context->version(), 'checksum' => $context->record->checksum, 'fingerprint' => $context->record->runtimeFingerprint()];
+    }
+
+    /** @return array{plugin: string, handler: Closure, version: string, checksum: ?string, fingerprint: string}|null */
+    public function effectHandlerFor(string $plugin, string $kind): ?array
+    {
+        return $this->effectHandlers[$plugin.':'.$kind] ?? null;
+    }
+
+    /** Read-only reconciliation. Only true means externally verified completion. */
+    public function effectReconciler(string $kind, Closure $handler): void
+    {
+        $this->need('webhooks');
+        $this->need('lifecycle');
+        $id = $this->key($kind);
+        if (! isset($this->effectHandlers[$id]) || isset($this->effectReconcilers[$id])) {
+            throw new RuntimeException('Invalid or duplicate effect reconciler.');
+        }
+        $context = $this->current ?? throw new RuntimeException('No plugin registration context.');
+        $this->effectReconcilers[$id] = ['plugin' => $this->plugin(), 'handler' => $handler, 'fingerprint' => $context->record->runtimeFingerprint()];
+    }
+
+    /** @return array{plugin: string, handler: Closure, fingerprint: string}|null */
+    public function effectReconcilerFor(string $plugin, string $kind): ?array
+    {
+        return $this->effectReconcilers[$plugin.':'.$kind] ?? null;
     }
 
     public function workflowNode(Node $node): void
@@ -253,10 +433,34 @@ final class Extensions
         return $this->apiRoutes;
     }
 
+    /** Register a data-only visual effect resolver for public, member or admin surfaces. */
+    public function visualEffect(string $key, Closure $resolve): void
+    {
+        $this->need('visual.effects');
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/D', $key) || isset($this->visualEffects[$this->key($key)])) {
+            throw new RuntimeException('Invalid or duplicate visual effect.');
+        }
+        $this->visualEffects[$this->key($key)] = ['plugin' => $this->plugin(), 'resolve' => $resolve];
+    }
+
+    /** @return array<string, array{plugin: string, resolve: Closure}> */
+    public function visualEffects(): array
+    {
+        return $this->visualEffects;
+    }
+
     /** Takes away everything one plugin added (it failed, or was turned off). */
     public function forgetPlugin(string $plugin): void
     {
+        unset($this->lifecycleGuards[$plugin]);
         $keep = fn (array $item) => $item['plugin'] !== $plugin;
+        $this->pages = array_filter($this->pages, $keep);
+        $this->visualEffects = array_filter($this->visualEffects, $keep);
+        $this->webhooks = array_filter($this->webhooks, $keep);
+        $this->webhookHandlers = array_filter($this->webhookHandlers, $keep);
+        $this->effectHandlers = array_filter($this->effectHandlers, $keep);
+        $this->effectReconcilers = array_filter($this->effectReconcilers, $keep);
+        $this->pageActions = array_filter($this->pageActions, $keep);
         $this->nodes = array_values(array_filter($this->nodes, $keep));
         $this->widgets = array_filter($this->widgets, $keep);
         $this->integrations = array_filter($this->integrations, $keep);

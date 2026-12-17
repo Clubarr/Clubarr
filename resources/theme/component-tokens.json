@@ -1,0 +1,442 @@
+{
+    "component-gap": {
+        "key": "gap",
+        "values": [
+            "0.25rem",
+            "0.375rem",
+            "0.5rem",
+            "0.75rem",
+            "1rem",
+            "1.25rem",
+            "1.5rem"
+        ]
+    },
+    "component-padding": {
+        "key": "padding",
+        "values": [
+            "0.5rem",
+            "0.75rem",
+            "1rem",
+            "1.25rem",
+            "1.5rem",
+            "2rem"
+        ]
+    },
+    "component-corner-radius": {
+        "key": "radius",
+        "values": [
+            "0px",
+            "2px",
+            "4px",
+            "6px",
+            "8px",
+            "12px",
+            "16px",
+            "20px",
+            "24px"
+        ]
+    },
+    "component-icon-scale": {
+        "key": "icon-scale",
+        "values": [
+            "0.9",
+            "0.95",
+            "1",
+            "1.05",
+            "1.1",
+            "1.15",
+            "1.2"
+        ]
+    },
+    "component-status-icon": {
+        "key": "status-icon",
+        "values": [
+            "14px",
+            "16px",
+            "18px",
+            "20px"
+        ]
+    },
+    "component-notice-icon": {
+        "key": "notice-icon",
+        "values": [
+            "16px",
+            "18px",
+            "20px",
+            "24px",
+            "28px"
+        ]
+    },
+    "component-empty-icon": {
+        "key": "empty-icon",
+        "values": [
+            "24px",
+            "28px",
+            "32px",
+            "36px",
+            "40px",
+            "48px"
+        ]
+    },
+    "component-icon-stroke": {
+        "key": "stroke",
+        "values": [
+            "1.5",
+            "1.75",
+            "2",
+            "2.25",
+            "2.5"
+        ]
+    },
+    "component-skeleton-height": {
+        "key": "skeleton-height",
+        "values": [
+            "0.75rem",
+            "0.875rem",
+            "1rem",
+            "1.125rem",
+            "1.25rem"
+        ]
+    },
+    "component-row-padding": {
+        "key": "row-padding",
+        "values": [
+            "0.4rem 0.6rem",
+            "0.5rem 0.75rem",
+            "0.75rem 1rem",
+            "0.9rem 1rem",
+            "1rem 1.25rem"
+        ]
+    },
+    "component-control-padding": {
+        "key": "control-padding",
+        "values": [
+            "0.4rem 0.65rem",
+            "0.5rem 0.75rem",
+            "0.65rem 0.9rem",
+            "0.75rem 1rem"
+        ]
+    },
+    "component-heading-weight": {
+        "key": "heading-weight",
+        "values": [
+            "500",
+            "600",
+            "650",
+            "700",
+            "750",
+            "800"
+        ]
+    },
+    "component-heading-size": {
+        "key": "heading-size",
+        "values": [
+            "1.5rem",
+            "1.625rem",
+            "1.875rem",
+            "2rem",
+            "2.25rem",
+            "clamp(1.875rem, 3vw, 2.5rem)"
+        ]
+    },
+    "component-dialog-width": {
+        "key": "dialog-width",
+        "values": [
+            "24rem",
+            "30rem",
+            "34rem",
+            "38rem",
+            "42rem"
+        ]
+    },
+    "component-shadow": {
+        "key": "shadow",
+        "values": [
+            "none",
+            "0 2px 8px rgb(0 0 0 / 8%)",
+            "0 6px 18px rgb(0 0 0 / 12%)",
+            "0 12px 24px rgb(0 0 0 / 16%)"
+        ]
+    },
+    "component-status-radius": {
+        "key": "status-radius",
+        "values": [
+            "0px",
+            "4px",
+            "8px",
+            "12px",
+            "999px"
+        ]
+    },
+    "chart-donut-inner": {
+        "key": "chart-donut-inner",
+        "values": [
+            "40",
+            "50",
+            "58",
+            "60",
+            "65",
+            "70"
+        ]
+    },
+    "chart-donut-outer": {
+        "key": "chart-donut-outer",
+        "values": [
+            "80",
+            "84",
+            "85",
+            "88",
+            "90",
+            "95"
+        ]
+    },
+    "chart-donut-corner": {
+        "key": "chart-donut-corner",
+        "values": [
+            "0",
+            "2",
+            "3",
+            "4",
+            "6",
+            "8"
+        ]
+    },
+    "chart-line-width": {
+        "key": "chart-line-width",
+        "values": [
+            "1",
+            "1.5",
+            "2",
+            "2.5",
+            "3",
+            "4"
+        ]
+    },
+    "chart-symbol-size": {
+        "key": "chart-symbol-size",
+        "values": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12"
+        ]
+    },
+    "chart-marked-size": {
+        "key": "chart-marked-size",
+        "values": [
+            "6",
+            "8",
+            "9",
+            "10",
+            "12",
+            "16"
+        ]
+    },
+    "chart-bar-width": {
+        "key": "chart-bar-width",
+        "values": [
+            "12",
+            "18",
+            "22",
+            "28",
+            "36",
+            "48"
+        ]
+    },
+    "chart-bar-corner": {
+        "key": "chart-bar-corner",
+        "values": [
+            "0",
+            "2",
+            "3",
+            "4",
+            "6",
+            "8"
+        ]
+    },
+    "chart-area-opacity": {
+        "key": "chart-area-opacity",
+        "values": [
+            "0",
+            "0.08",
+            "0.12",
+            "0.18",
+            "0.25",
+            "0.35"
+        ]
+    },
+    "chart-heatmap-corner": {
+        "key": "chart-heatmap-corner",
+        "values": [
+            "0",
+            "1",
+            "2",
+            "4",
+            "6",
+            "8"
+        ]
+    },
+    "layout-admin-section-width": {
+        "key": "layout-admin-section-width",
+        "values": [
+            "20rem",
+            "24rem",
+            "28rem",
+            "32rem"
+        ]
+    },
+    "layout-admin-metric-width": {
+        "key": "layout-admin-metric-width",
+        "values": [
+            "10rem",
+            "12rem",
+            "14rem",
+            "16rem"
+        ]
+    },
+    "layout-member-hero-columns": {
+        "key": "layout-member-hero-columns",
+        "values": [
+            "minmax(0, 1fr)",
+            "minmax(0, 1fr) minmax(0, 1fr)",
+            "minmax(0, 1.5fr) minmax(0, 1fr)"
+        ]
+    },
+    "layout-member-action-columns": {
+        "key": "layout-member-action-columns",
+        "values": [
+            "minmax(0, 1fr)",
+            "repeat(2, minmax(0, 1fr))"
+        ]
+    },
+    "layout-member-server-width": {
+        "key": "layout-member-server-width",
+        "values": [
+            "12rem",
+            "15rem",
+            "18rem",
+            "21rem"
+        ]
+    },
+    "layout-member-stats-width": {
+        "key": "layout-member-stats-width",
+        "values": [
+            "10rem",
+            "12rem",
+            "14rem",
+            "16rem"
+        ]
+    },
+    "layout-member-library-width": {
+        "key": "layout-member-library-width",
+        "values": [
+            "18rem",
+            "24rem",
+            "28rem",
+            "32rem"
+        ]
+    },
+    "layout-member-wish-width": {
+        "key": "layout-member-wish-width",
+        "values": [
+            "20rem",
+            "26rem",
+            "30rem",
+            "34rem"
+        ]
+    },
+    "component-stat-device-size": {
+        "key": "stat-device-size",
+        "values": [
+            "1.25rem",
+            "1.5rem",
+            "1.75rem",
+            "2rem"
+        ]
+    },
+    "layout-workflow-palette-width": {
+        "key": "workflow-palette-width",
+        "values": [
+            "14rem",
+            "17.5rem",
+            "20rem",
+            "22rem"
+        ]
+    },
+    "layout-workflow-config-width": {
+        "key": "workflow-config-width",
+        "values": [
+            "16rem",
+            "20rem",
+            "24rem"
+        ]
+    },
+    "component-status-success-glyph": {
+        "key": "success-glyph",
+        "values": [
+            "circle",
+            "plain"
+        ]
+    },
+    "component-status-warning-glyph": {
+        "key": "warning-glyph",
+        "values": [
+            "circle",
+            "plain"
+        ]
+    },
+    "component-status-error-glyph": {
+        "key": "error-glyph",
+        "values": [
+            "circle",
+            "plain"
+        ]
+    },
+    "component-poster-ratio": {
+        "key": "poster-ratio",
+        "values": [
+            "2 / 3",
+            "3 / 4",
+            "4 / 5",
+            "1 / 1"
+        ]
+    },
+    "component-poster-radius": {
+        "key": "poster-radius",
+        "values": [
+            "0px",
+            "4px",
+            "8px",
+            "12px",
+            "16px"
+        ]
+    },
+    "component-panel-tint": {
+        "key": "panel-tint",
+        "values": [
+            "0%",
+            "3%",
+            "6%",
+            "9%"
+        ]
+    },
+    "component-feedback-duration": {
+        "key": "feedback-duration",
+        "values": [
+            "0ms",
+            "120ms",
+            "180ms",
+            "240ms"
+        ]
+    },
+    "component-empty-border": {
+        "key": "empty-border",
+        "values": [
+            "solid",
+            "dashed",
+            "dotted"
+        ]
+    }
+}

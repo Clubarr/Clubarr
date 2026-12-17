@@ -10,6 +10,7 @@ use App\Models\MediaServer;
 use App\Models\MemberGroup;
 use App\Models\ServerAccount;
 use App\Models\User;
+use App\Services\Access\AccessShadowPreview;
 use App\Services\AccessManager;
 use App\Services\Audit;
 use App\Services\ExistingUsers;
@@ -68,6 +69,7 @@ final class AdminMemberController
             'profileOverview' => $member === null ? null : app(MemberControlCenter::class)->profile($member),
             'groupPolicy' => $member === null ? null : app(GroupRules::class)->policy($member),
             'lifecycle' => $member === null ? null : app(MemberControlCenter::class)->lifecycle($member),
+            'accessShadow' => $member !== null && AdminRole::full($admin) ? app(AccessShadowPreview::class)->forMember($member) : null,
             'requestAccess' => $member === null ? null : app(MediaRequests::class)->accessSummary($member),
             'requestServers' => $member === null ? [] : app(MediaRequests::class)->serverAccess($member),
             'requestOverrides' => $member->request_overrides ?? [],
@@ -100,7 +102,7 @@ final class AdminMemberController
                     'userUrl' => $member === null ? route('filament.admin.studio.members.new.remote-users', $server)
                         : route('filament.admin.studio.members.remote-users', [$member, $server]),
                 ]),
-            'accounts' => $member === null ? [] : $member->serverAccounts->map(fn (ServerAccount $account) => $support->summary($member, $account)),
+            'accounts' => $member === null ? [] : $member->serverAccounts->sortBy('id')->values()->map(fn (ServerAccount $account) => $support->summary($member, $account)),
             'events' => $member === null ? [] : AuditLog::query()->where(fn ($query) => $query->where('actor_id', $member->id)
                 ->orWhere(fn ($subject) => $subject->where('subject_type', $member->getMorphClass())->where('subject_id', $member->id)))
                 ->latest('id')->limit(15)->get()->map(fn (AuditLog $entry) => [

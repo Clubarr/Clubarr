@@ -1,0 +1,4 @@
+.security-settings-form { display: grid; gap: var(--v3-gap, 1rem); }
+.security-settings-notice { display: grid; }
+.security-settings-space { margin-top: var(--v3-gap, .75rem); }
+.security-settings-hint { display: block; }

@@ -1,0 +1,9 @@
+.server-filter { min-width: min(100%, 12rem); }
+.filters { display: grid; gap: .5rem; }
+.filter-label { color: var(--mx-muted); font-size: .8rem; font-weight: 600; }
+.filter { display: flex; gap: .4rem; flex-wrap: wrap; }
+.count { font-variant-numeric: tabular-nums; font-weight: 650; }
+.entries { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.filter [aria-pressed="true"] { font-weight: 700; }
+.filter-label { margin-top: .35rem; letter-spacing: .025em; }
+@media (max-width: 480px) { .filter .mx-btn { flex: 1 1 auto; } }

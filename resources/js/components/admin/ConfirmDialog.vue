@@ -1,5 +1,5 @@
 <script setup>
-import { X } from 'lucide-vue-next';
+import { X } from '../../../theme/icons.js';
 import { ref, watch } from 'vue';
 
 // A native <dialog>: focus is kept inside and Escape closes it. A destructive
@@ -25,7 +25,7 @@ watch(() => props.open, open => {
         <form method="dialog" @submit.prevent="emit('confirm')">
             <div class="cx-dialog-head">
                 <h2>{{ title }}</h2>
-                <button type="button" class="cx-icon-btn" aria-label="Close" @click="emit('close')"><X :size="17" /></button>
+                <button type="button" class="cx-icon-btn" aria-label="Close" @click="emit('close')"><X data-icon-role="feedback" /></button>
             </div>
             <div class="cx-dialog-body">
                 <slot />

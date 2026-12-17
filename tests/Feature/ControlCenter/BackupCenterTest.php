@@ -8,6 +8,7 @@ use App\Services\Backups;
 use App\Services\Checks;
 use App\Services\Health\SystemHealth;
 use App\Services\SiteSettings;
+use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -40,10 +41,28 @@ class BackupCenterTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_scheduled_backups_are_opt_in_by_default(): void
+    {
+        $settings = app(SiteSettings::class);
+        $this->assertSame('off', $settings->get('backup_schedule'));
+        $this->assertSame('off', app(SystemHealth::class)->backups()['status']);
+        $this->assertContains('Scheduled backups are off', array_column(app(Checks::class)->all(), 'title'));
+        Carbon::setTestNow('2027-01-10 03:45:00');
+        $this->assertFalse(Backups::due());
+        $this->artisan('clubarr:backup', ['--scheduled' => true])->assertSuccessful();
+        $this->assertSame([], Backups::list());
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->studio('/admin/backups', 'AdminBackups')->assertJsonPath('props.schedule.frequency', 'off')->assertJsonPath('props.next', null);
+        $this->post('/admin/backups/schedule', ['frequency' => 'daily', 'time' => '03:41', 'keep' => 7])->assertRedirect('/admin/backups');
+        $settings->refresh();
+        $this->assertSame('daily', $settings->get('backup_schedule'));
+    }
+
     public function test_the_schedule_decides_when_a_backup_is_due(): void
     {
         $settings = app(SiteSettings::class);
-        // Default: daily at 03:41, as before Phase 3.
+        $settings->set(['backup_schedule' => 'daily']);
         Carbon::setTestNow('2027-01-10 03:30:00');
         $this->assertFalse(Backups::due());
         Carbon::setTestNow('2027-01-10 03:45:00');
@@ -72,7 +91,8 @@ class BackupCenterTest extends TestCase
 
     public function test_a_new_installation_an_update_or_a_restart_never_backs_up_at_once(): void
     {
-        // A new installation, started in the afternoon: the scheduler looks, nothing is made until the next night.
+        // With daily backups explicitly enabled, wait for the next nightly slot.
+        app(SiteSettings::class)->set(['backup_schedule' => 'daily']);
         Carbon::setTestNow('2027-01-10 15:00:00');
         $this->artisan('clubarr:backup', ['--scheduled' => true])->assertSuccessful();
         Carbon::setTestNow('2027-01-10 15:10:00');
@@ -99,7 +119,7 @@ class BackupCenterTest extends TestCase
     public function test_first_backup_is_pending_until_the_first_due_slot_has_passed(): void
     {
         Carbon::setTestNow('2027-01-10 15:00:00');
-        app(SiteSettings::class)->set(['internal_setup_completed_at' => (string) now()->getTimestamp()]);
+        app(SiteSettings::class)->set(['backup_schedule' => 'daily', 'internal_setup_completed_at' => (string) now()->getTimestamp()]);
         $health = app(SystemHealth::class);
         $this->assertTrue($health->snapshot()['components']['backups']['awaiting_first']);
         $this->assertSame('off', $health->snapshot()['components']['backups']['status']);
@@ -176,5 +196,23 @@ class BackupCenterTest extends TestCase
             ->assertOk()->assertJsonPath('ok', true)->assertJsonPath('other_installation', false);
         $this->assertSame([], glob($this->dir.'/backups/preview-*') ?: []);
         $this->assertSame(4, User::count());
+    }
+
+    public function test_backup_verification_recognises_registered_migration_paths_and_still_rejects_unknown_history(): void
+    {
+        $path = $this->dir.'/module-migrations';
+        mkdir($path);
+        $migration = '2027_07_01_000001_create_module_fixture';
+        file_put_contents($path.'/'.$migration.'.php', '<?php return new class extends \Illuminate\Database\Migrations\Migration { public function up(): void {} };');
+        app(Migrator::class)->path($path);
+        DB::table('migrations')->insert(['migration' => $migration, 'batch' => 999]);
+        $backup = app(Backups::class)->automatic();
+        $facts = app(Backups::class)->verify($backup);
+        $this->assertTrue($facts['ok']);
+        $this->assertSame(0, $facts['pending_migrations']);
+
+        DB::table('migrations')->insert(['migration' => '2027_07_01_000002_unknown_module_fixture', 'batch' => 999]);
+        $unknown = app(Backups::class)->automatic();
+        $this->assertFalse(app(Backups::class)->verify($unknown)['ok']);
     }
 }

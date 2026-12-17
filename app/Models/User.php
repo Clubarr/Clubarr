@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\AccountStatus;
+use App\Services\Access\AccessCoordinator;
+use App\Services\MemberAccountProtection;
 use App\Support\Languages;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -54,6 +56,7 @@ use SensitiveParameter;
  * @property string|null $admin_note
  * @property array{favorites: list<string>, closed: list<string>}|null $admin_navigation
  * @property list<array{id: string, size: string, hidden: bool}>|null $admin_dashboard_layout
+ * @property bool $visual_effects
  * @property string|null $member_theme
  * @property string|null $admin_theme
  * @property string|null $locale the member's own language (one that is on, see Languages); null: the site's
@@ -95,6 +98,7 @@ class User extends Authenticatable implements HasLocalePreference
             'admin_navigation' => 'array',
             'admin_dashboard_layout' => 'array',
             'notification_preferences' => 'array',
+            'visual_effects' => 'boolean',
             'onboarding' => 'array',
             'seerr_user_id' => 'integer',
             'digest' => 'boolean',
@@ -173,6 +177,12 @@ class User extends Authenticatable implements HasLocalePreference
     /** Has access now: not disabled, not ended, and at least one user on a server. */
     protected static function booted(): void
     {
+        static::updating(function (User $member) {
+            if ($member->isDirty(['access_expires_at', 'self_paused_at', 'is_admin'])
+                || ($member->isDirty('disabled_at') && $member->disabled_at === null)) {
+                AccessCoordinator::legacy($member->id);
+            }
+        });
         // Plays tied to the member only by their server user name go too (those with their id cascade).
         static::deleting(fn (User $user) => PlaySession::forget($user));
         // New members start in the language the admin chose for them (Settings → Languages), else the site's.
@@ -183,15 +193,36 @@ class User extends Authenticatable implements HasLocalePreference
         });
     }
 
+    /** @return bool|null */
+    public function delete()
+    {
+        if (! $this->exists) {
+            return parent::delete();
+        }
+
+        return $this->getConnection()->transaction(function () {
+            self::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            AccessCoordinator::legacy($this->id);
+            app(MemberAccountProtection::class)->beforeDelete($this);
+
+            return parent::delete();
+        });
+    }
+
     public function hasActiveAccess(): bool
     {
+        if ($this->exists && AccessCoordinator::managed($this->id)) {
+            return app(AccessCoordinator::class)->active($this);
+        }
+
         return $this->disabled_at === null && ! $this->hasAccessExpired()
             && $this->serverAccounts()->where('status', AccountStatus::Active)->exists();
     }
 
     public function hasAccessExpired(): bool
     {
-        return $this->access_expires_at !== null && $this->access_expires_at->isPast();
+        return $this->access_expires_at !== null && $this->access_expires_at->isPast()
+            && (! $this->exists || ! AccessCoordinator::managed($this->id) || ! app(AccessCoordinator::class)->active($this));
     }
 
     /** @param Builder<User> $query */

@@ -3,6 +3,7 @@
 namespace App\Plugins;
 
 use App\Services\Theme;
+use App\Services\ThemeContract;
 
 /**
  * A plugin's plugin.json, checked (schema: docs/plugins/manifest.schema.json).
@@ -26,12 +27,21 @@ final class Manifest
         'database' => 'Create its own database tables',
         'http' => 'Call outside services',
         'integrations' => 'Register external integration adapters',
+        'lifecycle' => 'Protect plugin shutdown and retain its data',
+        'pages' => 'Register authenticated plugin pages',
+        'assets' => 'Serve signed raster images from the plugin',
+        'page.actions' => 'Run authenticated plugin page actions',
+        'webhooks' => 'Receive verified external webhook events',
+        'visual.effects' => 'Register portal visual effects',
     ];
 
     /** Design tokens a theme may set, and what each value must look like. */
     public const THEME_TOKENS = [
         'accent' => 'color', 'accent-text' => 'color', 'background' => 'color', 'surface' => 'color', 'raised' => 'color',
         'text' => 'color', 'muted' => 'color', 'line' => 'color', 'radius' => 'radius', 'font' => 'font',
+        'button-style' => 'button-style', 'button-radius' => 'component-radius', 'button-height' => 'button-height', 'button-padding' => 'button-padding',
+        'button-font-size' => 'button-font-size', 'button-weight' => 'button-weight', 'control-radius' => 'radius',
+        'card-padding' => 'card-padding', 'navigation-radius' => 'component-radius', 'button-icon-size' => 'button-icon-size',
     ];
 
     /** V2 themes choose safe built-in effects; no CSS, URLs or scripts in a manifest. */
@@ -51,6 +61,17 @@ final class Manifest
 
     /** @param array<string, mixed> $data */
     private function __construct(public readonly array $data) {}
+
+    public static function assetName(string $name): bool
+    {
+        return preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}\.(png|jpg|jpeg|webp)$/D', $name) === 1;
+    }
+
+    /** @return array<string, string> */
+    public function assets(): array
+    {
+        return $this->data['assets'] ?? [];
+    }
 
     public static function fromFile(string $file): self
     {
@@ -82,7 +103,7 @@ final class Manifest
         if (! is_string($data['clubarr'] ?? null) || ! Semver::validConstraint($data['clubarr'])) {
             $errors[] = __('"clubarr" must say which Clubarr versions it works with, like ">=0.35".');
         }
-        if ((string) ($data['sdk'] ?? '') !== (string) config('plugins.sdk')) {
+        if (! in_array((string) ($data['sdk'] ?? ''), (array) config('plugins.supported_sdks', [config('plugins.sdk')]), true)) {
             $errors[] = __('This plugin is for SDK :sdk; Clubarr offers SDK :ours.', ['sdk' => (string) ($data['sdk'] ?? '?'), 'ours' => config('plugins.sdk')]);
         }
         foreach ((array) ($data['requires'] ?? []) as $id => $constraint) {
@@ -93,6 +114,26 @@ final class Manifest
         $permissions = (array) ($data['permissions'] ?? []);
         if (array_diff($permissions, array_keys(self::PERMISSIONS)) !== []) {
             $errors[] = __('Unknown permissions: :list.', ['list' => implode(', ', array_diff($permissions, array_keys(self::PERMISSIONS)))]);
+        }
+        if (array_intersect(['lifecycle', 'pages', 'assets', 'page.actions', 'webhooks', 'visual.effects'], $permissions) !== [] && (($data['type'] ?? null) !== 'extension' || (string) ($data['sdk'] ?? '') !== '2')) {
+            $errors[] = __('Lifecycle protection, pages and assets require an SDK 2 extension.');
+        }
+        if (in_array('webhooks', $permissions, true) && ! in_array('lifecycle', $permissions, true)) {
+            $errors[] = __('Webhooks require the lifecycle permission.');
+        }
+        if (in_array('page.actions', $permissions, true) && ! in_array('pages', $permissions, true)) {
+            $errors[] = __('Page actions require the pages permission.');
+        }
+        $assets = $data['assets'] ?? [];
+        if (! is_array($assets) || count($assets) > 100 || ($assets !== [] && ! in_array('assets', $permissions, true))) {
+            $errors[] = __('Assets must be declared with the assets permission.');
+        } else {
+            foreach ($assets as $name => $digest) {
+                if (! is_string($name) || ! self::assetName($name) || ! is_string($digest) || ! preg_match('/^[a-f0-9]{64}$/D', $digest)) {
+                    $errors[] = __('Assets must map raster image names to SHA-256 digests.');
+                    break;
+                }
+            }
         }
         foreach (['description' => 500, 'author' => 120, 'license' => 40] as $key => $max) {
             if (isset($data[$key]) && ! $str($key, $max)) {
@@ -165,6 +206,15 @@ final class Manifest
         return $errors;
     }
 
+    /** Recheck stored theme data before it reaches any surface or preview. */
+    public static function usableTheme(mixed $manifest): bool
+    {
+        return is_array($manifest)
+            && ($manifest['type'] ?? null) === 'theme'
+            && is_array($manifest['theme'] ?? null)
+            && self::checkTheme($manifest) === [];
+    }
+
     /** @param array<string, mixed> $data @return list<string> */
     private static function checkTheme(array $data): array
     {
@@ -173,6 +223,9 @@ final class Manifest
         if (! in_array($theme['base'] ?? null, Theme::THEMES, true)) {
             $errors[] = __('A theme builds on one of Clubarr\'s themes: :list.', ['list' => implode(', ', Theme::THEMES)]);
         }
+        if (array_key_exists('tokens', $theme) && ! is_array($theme['tokens'])) {
+            $errors[] = __('Theme tokens are grouped under "light" and "dark".');
+        }
         foreach ((array) ($theme['tokens'] ?? []) as $mode => $tokens) {
             if (! in_array($mode, ['light', 'dark'], true) || ! is_array($tokens)) {
                 $errors[] = __('Theme tokens are grouped under "light" and "dark".');
@@ -180,18 +233,18 @@ final class Manifest
                 continue;
             }
             foreach ($tokens as $name => $value) {
-                if (! self::validToken((string) $name, $value)) {
+                if (! self::validToken((string) $name, $value, ThemeContract::version($theme['engine'] ?? null))) {
                     $errors[] = __('Theme token ":name" is not allowed or has a wrong value.', ['name' => (string) $name]);
                 }
             }
         }
         $engine = $theme['engine'] ?? 1;
-        if (! in_array($engine, [1, 2], true)) {
+        if (! in_array($engine, [1, 2, ThemeContract::VERSION], true)) {
             $errors[] = __('Unsupported theme engine version.');
         }
         if (array_key_exists('effects', $theme)) {
-            if ($engine !== 2 || ! is_array($theme['effects'])) {
-                $errors[] = __('Theme effects require engine 2 and a preset object.');
+            if (ThemeContract::version($engine) < 2 || ! is_array($theme['effects'])) {
+                $errors[] = __('Theme effects require engine 2 or later and a preset object.');
             } else {
                 foreach ($theme['effects'] as $name => $value) {
                     if (! is_string($value) || ! in_array($value, self::THEME_EFFECTS[$name] ?? [], true)) {
@@ -207,14 +260,35 @@ final class Manifest
         return $errors;
     }
 
-    public static function validToken(string $name, mixed $value): bool
+    public static function validToken(string $name, mixed $value, int $engine = 1): bool
     {
+        if ($name === 'component-preset') {
+            return $engine === ThemeContract::VERSION && ThemeContract::preset($value) !== [];
+        }
+
+        if (array_key_exists($name, ThemeContract::componentTokens())) {
+            return ThemeContract::validComponentToken($name, $value, $engine);
+        }
+
         return is_string($value) && match (self::THEME_TOKENS[$name] ?? null) {
             'color' => preg_match('/^#[0-9a-fA-F]{6}$/D', $value) === 1,
             'radius' => preg_match('/^\d{1,2}px$/D', $value) === 1,
+            'button-style' => in_array($value, ['mixed', 'filled', 'outlined'], true),
+            'component-radius' => preg_match('/^(?:\d{1,2}|999)px$/D', $value) === 1,
+            'button-height' => self::pixelRange($value, 44, 64),
+            'button-padding' => self::pixelRange($value, 8, 32),
+            'button-font-size' => self::pixelRange($value, 14, 20),
+            'button-weight' => in_array($value, ['400', '500', '600', '700'], true),
+            'card-padding' => self::pixelRange($value, 12, 32),
+            'button-icon-size' => self::pixelRange($value, 16, 24),
             'font' => in_array($value, self::FONTS, true),
             default => false,
         };
+    }
+
+    private static function pixelRange(string $value, int $min, int $max): bool
+    {
+        return preg_match('/^[1-9]\d?px$/D', $value) === 1 && (int) $value >= $min && (int) $value <= $max;
     }
 
     /** @param array<mixed> $fields @return list<string> */

@@ -1,0 +1,11 @@
+.directory-card { min-width: 0; display: grid; gap: .85rem; padding: 1rem; border: 1px solid var(--cx-line, var(--line)); border-radius: .75rem; }
+.card-identity { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.identity-text { display: grid; gap: .25rem; min-width: 0; }
+.identity-text strong { font-size: 1rem; }
+.identity-text small, .wide-fact span { overflow-wrap: anywhere; }
+.card-identity input { flex: none; width: 1.15rem; height: 1.15rem; margin: .2rem; }
+.card-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .75rem; min-width: 0; }
+.card-facts > div { display: grid; justify-items: start; align-content: start; gap: .25rem; min-width: 0; }
+.wide-fact { grid-column: 1 / -1; }
+.request-summary { display: grid; justify-items: start; gap: .25rem; }
+.manage-link { justify-content: center; min-height: 44px; }

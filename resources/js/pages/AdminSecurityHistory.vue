@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
-import { History } from 'lucide-vue-next';
+import { History } from '../../theme/icons.js';
 import AppShell from '../components/AppShell.vue';
 import EmptyState from '../components/admin/EmptyState.vue';
 import Notice from '../components/admin/Notice.vue';
@@ -45,10 +45,10 @@ function filter(extra) {
                             <tr v-for="a in actions.data" :key="a.id">
                                 <td>{{ dateTime(a.at) }}</td>
                                 <td>{{ a.member?.name ?? t('Not available') }}</td>
-                                <td>{{ t(ACTION_LABEL[a.action] ?? a.action) }}<small v-if="a.until" style="display: block">{{ t('Until :time', { time: dateTime(a.until) }) }}</small></td>
+                                <td>{{ t(ACTION_LABEL[a.action] ?? a.action) }}<small v-if="a.until" class="security-history-time">{{ t('Until :time', { time: dateTime(a.until) }) }}</small></td>
                                 <td>
                                     <StatusBadge :status="ACTION_STATUS[a.status]?.[0] ?? 'off'" :label="t(ACTION_STATUS[a.status]?.[1] ?? a.status)" />
-                                    <small v-if="a.reverted" style="display: block">{{ t('Reverted :time', { time: dateTime(a.reverted) }) }}</small>
+                                    <small v-if="a.reverted" class="security-history-time">{{ t('Reverted :time', { time: dateTime(a.reverted) }) }}</small>
                                 </td>
                                 <td>{{ a.reason }}</td>
                             </tr>
@@ -67,3 +67,5 @@ function filter(extra) {
         </div>
     </AppShell>
 </template>
+
+<style scoped src="../../theme/pages/AdminSecurityHistory.css"></style>

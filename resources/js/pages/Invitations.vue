@@ -1,6 +1,7 @@
 <script setup>
+import { invitationShortRows, ticketReplyRows } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search, Server, Ticket, Users } from 'lucide-vue-next';
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Plus, Search, Server, Ticket, Users } from '../../theme/icons.js';
 import { computed, nextTick, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import InvitationShare from '../components/InvitationShare.vue';
@@ -214,7 +215,7 @@ function loadTemplate() {
         <div class="cx-invitation-center">
         <PageHeader eyebrow="Admissions" title="Invitation Control Center" description="Manage invitations, access and joining progress.">
                 <button v-if="bulkUrl && usableTemplates.length" class="button secondary" type="button" @click="openBulk()">Bulk invitations</button>
-                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="openEditor()"><Plus :size="18" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
+                <button v-if="createUrl && mediaServers.length" class="button primary" type="button" @click="openEditor()"><Plus data-icon-role="navigation" /> {{ status === 'templates' ? 'New template' : 'New invitation' }}</button>
         </PageHeader>
         <nav class="cx-invite-tabs cx-actions" aria-label="Invitation sections">
             <button type="button" class="cx-btn" :aria-pressed="status !== 'templates' && status !== 'redeemed'" @click="showView('')">Overview</button>
@@ -223,7 +224,7 @@ function loadTemplate() {
         </nav>
         <section v-if="status !== 'templates' && usableTemplates.length && createUrl" class="cx-quick-templates" aria-label="Quick create from template">
             <div><strong>Quick create</strong><p class="cx-hint">Start with a saved template and review its access rules.</p></div>
-            <div class="cx-actions"><button v-for="item in usableTemplates.slice(0, 4)" :key="item.id" type="button" class="cx-btn" @click="openEditor(item.id)"><Plus :size="14" aria-hidden="true" />{{ item.name }}</button></div>
+            <div class="cx-actions"><button v-for="item in usableTemplates.slice(0, 4)" :key="item.id" type="button" class="cx-btn" @click="openEditor(item.id)"><Plus data-icon-role="hint" aria-hidden="true" />{{ item.name }}</button></div>
         </section>
         <nav v-if="status !== 'templates'" class="invitation-views cx-stats" aria-label="Invitation summaries">
             <button v-for="view in views" :key="view.id" class="cx-stat invitation-view" :class="['is-' + view.tone, { 'active-view': status === view.id }]"
@@ -263,7 +264,7 @@ function loadTemplate() {
                     <option value="expired">Expired</option><option value="used">Limit reached</option>
                     <option value="withdrawn">Withdrawn</option><option value="templates">Templates</option>
                 </select>
-                <button class="button secondary"><Search :size="16" /> Search</button>
+                <button class="button secondary"><Search data-icon-role="action" /> Search</button>
             </form>
             <div class="cx-invite-results"><p class="cx-hint" role="status">{{ invitations.total }} {{ status === 'templates' ? 'templates' : 'invitations' }} found</p><button v-if="status || searchTerm" class="cx-btn is-ghost" type="button" @click="searchTerm = ''; showView(status === 'templates' ? 'templates' : '')">Clear filters</button></div>
             <div v-if="status === 'templates' && visibleTemplates.length" class="invitation-grid">
@@ -295,7 +296,7 @@ function loadTemplate() {
                     </details>
                     <div class="row-actions card-actions">
                         <button v-if="invite.showLink" class="button secondary" type="button" :disabled="acting" @click="act(invite.showLink)">Show link</button>
-                        <Link class="button secondary" :href="invite.edit">Manage <ArrowUpRight :size="15" /></Link>
+                        <Link class="button secondary" :href="invite.edit">Manage <ArrowUpRight data-icon-role="inline" /></Link>
                         <details v-if="invite.rotate || invite.withdraw" class="card-more">
                             <summary>Link actions</summary>
                             <div>
@@ -308,9 +309,9 @@ function loadTemplate() {
             </div>
             <p v-else class="muted">{{ status === 'templates' ? 'No templates found.' : 'No invitations found.' }}</p>
             <nav v-if="invitations.last_page > 1" class="pagination" aria-label="Invitation pages">
-                <Link v-if="invitations.prev_page_url" class="icon-button" :href="invitations.prev_page_url" aria-label="Previous page"><ChevronLeft :size="20" /></Link>
+                <Link v-if="invitations.prev_page_url" class="icon-button" :href="invitations.prev_page_url" aria-label="Previous page"><ChevronLeft data-icon-role="heading" /></Link>
                 <span>Page {{ invitations.current_page }} of {{ invitations.last_page }}</span>
-                <Link v-if="invitations.next_page_url" class="icon-button" :href="invitations.next_page_url" aria-label="Next page"><ChevronRight :size="20" /></Link>
+                <Link v-if="invitations.next_page_url" class="icon-button" :href="invitations.next_page_url" aria-label="Next page"><ChevronRight data-icon-role="heading" /></Link>
             </nav>
         </section>
         </div>
@@ -340,7 +341,7 @@ function loadTemplate() {
                         <legend class="sr-only">Invitation type</legend>
                         <label v-for="item in kinds" :key="item.id" class="kind-option" :class="{ 'active-view': kind === item.id }">
                             <input type="radio" name="invitation-type" :checked="kind === item.id" @change="chooseKind(item.id)">
-                            <component :is="item.icon" :size="18" aria-hidden="true" />
+                            <component :is="item.icon" data-icon-role="navigation" aria-hidden="true" />
                             <span><strong>{{ item.title }}</strong><small class="muted">{{ item.description }}</small></span>
                         </label>
                     </fieldset>
@@ -403,7 +404,7 @@ function loadTemplate() {
                     </details>
                 </template>
                 <template v-else-if="step === 2">
-                    <label>Welcome message<textarea v-model.trim="form.greeting" rows="2" maxlength="1000" placeholder="Optional"></textarea></label>
+                    <label>Welcome message<textarea v-model.trim="form.greeting" :rows="invitationShortRows" maxlength="1000" placeholder="Optional"></textarea></label>
                     <div v-if="!form.template && (mailEnabled || discordEnabled)" class="form-grid">
                         <label v-if="mailEnabled">Email the invitation to<input v-model.trim="form.send_to" type="email" maxlength="190" placeholder="Optional"></label>
                         <label v-if="discordEnabled">Discord user ID<input v-model.trim="form.send_discord" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" placeholder="Optional"></label>
@@ -419,7 +420,7 @@ function loadTemplate() {
                     <button v-if="step === 0" class="button secondary" type="button" @click="editor.close()">Cancel</button>
                     <button v-else class="button secondary" type="button" :disabled="form.processing" @click="goTo(step - 1)">Back</button>
                     <button class="button primary" :disabled="form.processing">{{ form.processing ? 'Saving…' : step < steps.length - 1 ? 'Continue' : form.template ? 'Save template' : 'Create link' }}
-                        <ArrowRight v-if="step < steps.length - 1" :size="16" />
+                        <ArrowRight v-if="step < steps.length - 1" data-icon-role="action" />
                     </button>
                 </div>
             </form>
@@ -434,9 +435,9 @@ function loadTemplate() {
                         <option v-for="template in usableTemplates" :key="template.id" :value="template.id">{{ template.name }}</option>
                     </select>
                 </label>
-                <label>Email addresses<textarea v-model="bulk.emails" required rows="5" maxlength="5000" placeholder="One email per line, up to 25"></textarea></label>
+                <label>Email addresses<textarea v-model="bulk.emails" required :rows="ticketReplyRows" maxlength="5000" placeholder="One email per line, up to 25"></textarea></label>
                 <label>Links expire after (days)<input v-model.number="bulk.expires" type="number" min="1" max="365" required></label>
-                <label>Greeting (optional)<textarea v-model.trim="bulk.greeting" rows="2" maxlength="1000"></textarea></label>
+                <label>Greeting (optional)<textarea v-model.trim="bulk.greeting" :rows="invitationShortRows" maxlength="1000"></textarea></label>
                 <ul v-if="bulk.hasErrors" class="errors" role="alert"><li v-for="(error, field) in bulk.errors" :key="field">{{ error }}</li></ul>
                 <div class="dialog-actions">
                     <button class="button secondary" type="button" @click="bulkEditor.close()">Cancel</button>
@@ -447,91 +448,4 @@ function loadTemplate() {
     </AppShell>
 </template>
 
-<style scoped>
-.invitation-views, .invitation-grid { display: grid; gap: .75rem; }
-.cx-invitation-center { display: grid; gap: .85rem; width: 100%; min-width: 0; }
-.cx-invitation-center > * { min-width: 0; }
-.cx-invitation-center :deep(.cx-page-header > div) { min-width: 0; overflow-wrap: anywhere; }
-.cx-invitation-center :deep(.cx-page-header .button) { white-space: normal; max-width: 100%; }
-.cx-invite-tabs .cx-btn[aria-pressed=true] { border-color: var(--cx-accent); background: var(--cx-surface-2); }
-.cx-invite-explainer { padding: .55rem .75rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); }
-.cx-invite-explainer summary, .cx-invite-details summary { cursor: pointer; color: var(--cx-muted); font-size: .8rem; }
-.cx-invite-results { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; margin-top: .5rem; }
-.invitation-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.invitation-views > *, .invitation-grid > * { min-width: 0; }
-.cx-invitation-center .search input, .cx-invitation-center .search select { min-width: 0; max-width: 100%; }
-.cx-invitation-center .search { flex-wrap: wrap; }
-.invitation-card :deep(.cx-status) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.invitation-card :deep(.cx-status svg) { flex-shrink: 0; }
-.invitation-card .card-heading > * { min-width: 0; max-width: 100%; }
-.invitation-card p, .invite-facts dd { overflow-wrap: anywhere; }
-.invite-facts > * { min-width: 0; }
-.cx-invite-details .invitation-meta { margin-top: .5rem; }
-@media (max-width: 720px) {
-    .invitation-views { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-    .invitation-grid { grid-template-columns: minmax(0, 1fr); }
-    .cx-invitation-center .search input, .cx-invitation-center .search select { flex: 1 1 100%; width: 100%; }
-    .cx-invitation-center .card-actions .button { min-height: 2.5rem; white-space: normal; }
-    .cx-invitation-center :deep(.cx-page-header .button) { min-height: 2.5rem; }
-}
-.invitation-view { display: grid; text-align: left; gap: .25rem; padding: .8rem 1rem; cursor: pointer; color: var(--foreground); }
-.invitation-view span { color: var(--cx-muted); font-size: .78rem; overflow-wrap: anywhere; }
-.invitation-view strong { font-size: 1.4rem; }
-.invitation-view.active-view { outline: 2px solid var(--cx-accent); outline-offset: -2px; }
-.kind-option.active-view { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--base)); }
-.invitation-grid { margin-top: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
-.invitation-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: .75rem; padding: .9rem; min-width: 0; gap: .55rem; }
-.card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-.invitation-name { font-size: 1.05rem; font-weight: 720; overflow-wrap: anywhere; }
-.invitation-card p, .invitation-meta, .invite-facts { margin: 0; }
-.invite-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .6rem; }
-.invite-facts dt, .invitation-meta { color: var(--quiet); font-size: .8rem; }
-.invite-facts dd { margin: .15rem 0 0; }
-.invitation-meta { padding-left: 1.2rem; overflow-wrap: anywhere; }
-.invite-progress { width: 100%; height: .35rem; accent-color: var(--accent); }
-.card-actions { margin-top: auto; padding-top: .35rem; }
-.card-more summary, .invite-advanced summary { cursor: pointer; color: var(--quiet); }
-.card-more div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
-.invitation-editor { width: min(100% - 1.5rem, 63rem); max-height: min(90dvh, 58rem); padding: clamp(1rem, 3vw, 2rem); }
-.invitation-editor h2 { font-size: clamp(1.35rem, 3vw, 1.9rem); }
-.editor-steps { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
-.editor-steps li { padding: .35rem .65rem; border-radius: .45rem; color: var(--quiet); }
-.editor-steps li[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--base)); }
-.invite-kinds, .review { display: grid; gap: .55rem; }
-.invite-kinds, .invitation-editor .server-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin: 0; padding: 0; border: 0; min-width: 0; }
-.invitation-editor .server-options { display: grid; gap: .55rem; }
-.invitation-editor .kind-option:not(.library-list label) { margin: 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-content: start; align-items: start; gap: .55rem; border: 1px solid var(--line); border-radius: .65rem; padding: .8rem; cursor: pointer; }
-.invitation-editor .server-option .checkbox-label:not(.library-list label), .invitation-editor .checkbox-label:not(.library-list label) { display: flex; align-items: center; gap: .55rem; }
-.invitation-editor input:is([type="radio"], [type="checkbox"]) { width: auto; margin: .2rem 0 0; accent-color: var(--accent); }
-.invitation-editor .dialog-actions { position: sticky; bottom: -.25rem; z-index: 1; background: var(--panel); padding: .85rem 0 .4rem; border-top: 1px solid var(--line); }
-.kind-option input { width: auto; }
-.kind-option small { display: block; font-size: .82rem; }
-.library-mode { margin: .5rem 0 .25rem; }
-.invite-advanced label { margin-top: .7rem; }
-.review { border: 1px solid var(--line); border-radius: .65rem; padding: .85rem; }
-.review ul { margin: 0; padding-left: 1.2rem; }
-.cx-quick-templates { border: 1px solid var(--cx-line); border-radius: var(--cx-radius); padding: .75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; }
-.cx-quick-templates > * { min-width: 0; }
-.cx-quick-templates .cx-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.cx-invite-builder { min-width: 0; }
-.cx-builder-heading { display: grid; gap: .25rem; }
-.cx-invite-builder .editor-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
-.cx-invite-builder .editor-steps li { min-width: 0; padding: .2rem; }
-.cx-invite-builder .editor-steps button { border: 0; color: inherit; background: transparent; padding: .35rem; width: 100%; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .35rem; overflow-wrap: anywhere; font-size: .8rem; }
-.cx-invite-builder .editor-steps button span { display: grid; place-items: center; background: var(--cx-surface-2); border-radius: 50%; width: 1.45rem; height: 1.45rem; }
-.cx-invite-builder .editor-steps .is-done button span { background: var(--cx-ok-soft); color: var(--cx-ok); }
-.cx-rule-presets { display: grid; gap: .4rem; }
-.cx-rule-presets .cx-btn[aria-pressed=true] { border-color: var(--cx-accent); background: var(--cx-surface-2); }
-.invitation-editor .server-option { min-width: 0; overflow-wrap: anywhere; }
-.invitation-editor input:not([type=radio], [type=checkbox]), .invitation-editor select, .invitation-editor textarea { min-width: 0; max-width: 100%; }
-@media (max-width: 720px) {
-    .invitation-editor { width: calc(100% - 1rem); max-height: 92dvh; padding: .85rem; }
-    .cx-invite-builder .editor-steps button { flex-direction: column; font-size: .72rem; }
-    .cx-invite-builder .dialog-actions .button { min-height: 2.75rem; }
-    .cx-invite-builder .form-grid { grid-template-columns: minmax(0, 1fr); }
-}
-.cx-template-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
-.cx-template-summary > div { min-width: 0; display: grid; gap: .3rem; padding: .75rem; border: 1px solid var(--cx-line); border-radius: var(--cx-radius); background: var(--cx-surface); overflow-wrap: anywhere; }
-.cx-template-summary strong { font-size: 1.15rem; }
-.cx-template-summary > p { grid-column: 1 / -1; }
-</style>
+<style scoped src="../../theme/pages/Invitations.css"></style>

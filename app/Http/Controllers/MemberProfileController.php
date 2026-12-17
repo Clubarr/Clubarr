@@ -14,6 +14,7 @@ use App\Services\AccessManager;
 use App\Services\Audit;
 use App\Services\DiscordSync;
 use App\Services\FamilyUsers;
+use App\Services\MemberAccountProtection;
 use App\Services\MemberHistory;
 use App\Services\MemberInbox;
 use App\Services\Requests as MediaRequests;
@@ -67,6 +68,7 @@ final class MemberProfileController
                     'current' => hash_equals($request->session()->getId(), (string) $row->id),
                 ])
             : [];
+        $activeAccounts = $member->loadMissing('serverAccounts.mediaServer')->serverAccounts->where('status', AccountStatus::Active);
         $remaining = $family->remaining($member);
 
         return Inertia::render('MemberProfile', StudioLayout::for($member, 'account') + [
@@ -103,11 +105,11 @@ final class MemberProfileController
                     'id' => $extra->id, 'label' => $extra->label, 'username' => $extra->remote_username,
                     'server' => $extra->mediaServer->name, 'status' => $extra->status->label(),
                 ]),
-                'familyServers' => $remaining > 0 ? $family->servers($member)->map(static fn (ServerAccount $account) => [
+                'familyServers' => $remaining > 0 ? $family->servers($member, $activeAccounts)->map(static fn (ServerAccount $account) => [
                     'id' => $account->media_server_id, 'name' => $account->mediaServer->name,
                 ]) : [],
                 'remaining' => $remaining,
-                'moveFrom' => $member->serverAccounts()->where('status', AccountStatus::Active)->with('mediaServer')->get()->map(static fn (ServerAccount $account) => [
+                'moveFrom' => $activeAccounts->values()->map(static fn (ServerAccount $account) => [
                     'id' => $account->id, 'name' => $account->mediaServer->name,
                 ]),
                 'moveTo' => $member->hasActiveAccess() ? $service->targetsFor($member)->map(static fn (MediaServer $server) => [
@@ -122,7 +124,7 @@ final class MemberProfileController
                 'adminSetup' => $request->query('security') === 'required',
                 'required' => $member->is_admin && $settings->get('admin_2fa_required') !== '0',
             ],
-            'summary' => AccountSummary::of($member),
+            'summary' => AccountSummary::of($member, activeServers: $activeAccounts->count()),
             'requestAccess' => app(MediaRequests::class)->accessSummary($member),
             'watchStats' => Inertia::defer(fn () => $this->watchStats($member)),
             'notice' => $request->session()->get('profileNotice'),
@@ -166,6 +168,12 @@ final class MemberProfileController
     {
         /** @var User $member */
         $member = $request->user();
+        if ($request->has('visual_effects')) {
+            $data = $request->validate(['visual_effects' => ['required', 'boolean'], 'scope' => ['prohibited'], 'mode' => ['prohibited']]);
+            $member->forceFill(['visual_effects' => (bool) $data['visual_effects']])->save();
+
+            return back();
+        }
         $data = $request->validate([
             'scope' => ['required', 'string', Rule::in(['member', 'admin'])],
             'mode' => ['required', 'string', Rule::in(['light', 'dark'])],
@@ -309,6 +317,9 @@ final class MemberProfileController
     {
         abort_if($member->is_admin, 403);
         $request->validate(['password' => ['required', 'current_password']]);
+        if (($reason = app(MemberAccountProtection::class)->reason($member)) !== null) {
+            throw ValidationException::withMessages(['action' => $reason]);
+        }
         if (app(AccessManager::class)->removeAll($member) !== []) {
             throw ValidationException::withMessages(['action' => __('Some media accounts could not be removed yet. Please try again or contact support.')]);
         }

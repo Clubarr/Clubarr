@@ -49,7 +49,7 @@ LABEL org.opencontainers.image.title="Clubarr" \
       org.opencontainers.image.source="https://github.com/Clubarr/Clubarr" \
       org.opencontainers.image.version="${VERSION}"
 
-RUN apk add --no-cache nginx supervisor su-exec shadow tzdata ca-certificates \
+RUN apk add --no-cache nginx supervisor su-exec shadow tzdata ca-certificates icu-data-full \
       "$PHP" "$PHP-fpm" $(for e in $PHP_EXTENSIONS; do printf '%s-%s ' "$PHP" "$e"; done) \
  && ln -sf "/usr/bin/$PHP" /usr/bin/php \
  && ln -sf "/usr/sbin/php-fpm${PHP#php}" /usr/sbin/php-fpm \

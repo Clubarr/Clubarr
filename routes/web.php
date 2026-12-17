@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\NewsletterUnsubscribeController;
+use App\Http\Controllers\VisualEffectsController;
 use App\Models\Maintenance;
 use App\Models\MediaServer;
 use App\Models\ServerCheck;
@@ -12,6 +13,12 @@ use App\Services\SiteSettings;
 use App\Services\Theme;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
+
+// Only sanitized visual configuration; never return plugin settings or credentials.
+Route::get('/visual-effects/{surface}', VisualEffectsController::class)
+    ->whereIn('surface', ['public', 'member', 'admin'])
+    ->middleware(['auth.session', 'throttle:30,1,visual-effects'])
+    ->name('visual-effects');
 
 require __DIR__.'/public-access.php';
 require __DIR__.'/member.php';
@@ -47,8 +54,8 @@ Route::get('/status', function () {
         'day' => ServerCheck::uptime($s, 1), 'month' => ServerCheck::uptime($s, 30),
     ])->all();
 
-    return response()->view('status', ['site' => (string) app(SiteSettings::class)->get('site_name'), 'color' => Theme::accentHex(), 'font' => Theme::font(),
-        'theme' => Theme::current(), 'servers' => $servers, 'maintenance' => $upcoming->reject(fn (Maintenance $m) => $m->isNow())->map(fn (Maintenance $m) => $m->describe())->values()->all()]);
+    return response()->view('status', ['site' => (string) app(SiteSettings::class)->get('site_name'), 'color' => Theme::accentHex('public'), 'font' => Theme::font('public'),
+        'servers' => $servers, 'maintenance' => $upcoming->reject(fn (Maintenance $m) => $m->isNow())->map(fn (Maintenance $m) => $m->describe())->values()->all()]);
 })->name('status');
 
 // Leaving the newsletter: a signed link, no sign-in; mail programs post to it for one-click unsubscribe (no CSRF token there).

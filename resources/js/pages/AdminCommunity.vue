@@ -1,8 +1,9 @@
 <script setup>
+import PageHeader from '../components/admin/PageHeader.vue';
+import { adminNoteRows } from '../../theme/geometry.js';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../components/AppShell.vue';
-import AdminSupportNav from '../components/AdminSupportNav.vue';
 import PortalPagination from '../components/PortalPagination.vue';
 
 const props = defineProps({ site: Object, viewer: Object, urls: Object, current: String, records: Object,
@@ -79,11 +80,9 @@ async function results(record) {
 
 <template>
     <AppShell :title="section.label" :site="site" :viewer="viewer" :urls="urls" :current="current">
-        <AdminSupportNav v-if="posts" :urls="urls" :current="current" />
-        <header class="page-header">
-            <h1>{{ section.label }}</h1>
+        <PageHeader :title="section.label">
             <button v-if="!posts" type="button" class="button primary" @click="edit()">{{ nights ? 'Plan a movie night' : 'New challenge' }}</button>
-        </header>
+        </PageHeader>
         <nav class="row-actions" aria-label="Community administration">
             <Link v-for="item in sections" :key="item.key" :href="item.url" class="button" :class="item.key === current ? 'primary' : 'secondary'"
                 :aria-current="item.key === current ? 'page' : undefined">{{ item.label }}</Link>
@@ -141,7 +140,7 @@ async function results(record) {
                         <label>Goal<input v-model.number="challenge.target" type="number" min="1" max="10000" required></label>
                     </template>
                 </div>
-                <label>Note (optional)<textarea v-model.trim="form.note" maxlength="1000" rows="3"></textarea></label>
+                <label>Note (optional)<textarea v-model.trim="form.note" maxlength="1000" :rows="adminNoteRows"></textarea></label>
                 <ul v-if="form.hasErrors" class="errors" role="alert"><li v-for="(error, name) in form.errors" :key="name">{{ error }}</li></ul>
                 <div class="dialog-actions"><button type="button" class="button secondary" @click="editor.close()">Cancel</button><button type="submit" class="button primary" :disabled="form.processing">Save</button></div>
             </form>
@@ -160,11 +159,4 @@ async function results(record) {
     </AppShell>
 </template>
 
-<style scoped>
-.community-row { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
-.entry { min-width: 0; overflow-wrap: anywhere; }
-.entry h2 { font-size: 1rem; margin-bottom: .35rem; }
-.entry p { margin: .25rem 0; }
-.body { white-space: pre-wrap; }
-.settings-form { margin-bottom: 1rem; }
-</style>
+<style scoped src="../../theme/pages/AdminCommunity.css"></style>

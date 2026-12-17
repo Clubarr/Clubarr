@@ -1,6 +1,8 @@
 <script setup>
+import { memberNoteRows, fieldRows } from '../../theme/geometry.js';
+import GuideContent from '../components/member/GuideContent.vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowUpRight, LifeBuoy, MessageSquarePlus, RefreshCw } from 'lucide-vue-next';
+import { ArrowUpRight, LifeBuoy, MessageSquarePlus, RefreshCw } from '../../theme/icons.js';
 import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import MxDialog from '../components/member/MxDialog.vue';
@@ -70,22 +72,20 @@ const unread = count => tc('{1} :count unread message|[2,*] :count unread messag
                 <h1>{{ t('Help') }}</h1>
                 <p>{{ t('Find a guide, or write to the people who run the club.') }}</p>
             </div>
-            <div class="mx-head-actions"><button type="button" class="mx-btn mx-btn-primary" @click="writing = true"><MessageSquarePlus :size="18" aria-hidden="true" />{{ t('Write to us') }}</button></div>
+            <div class="mx-head-actions"><button type="button" class="mx-btn mx-btn-primary" @click="writing = true"><MessageSquarePlus data-icon-role="navigation" aria-hidden="true" />{{ t('Write to us') }}</button></div>
         </header>
         <MxNotice v-if="page.flash.notice" tone="ok" :title="page.flash.notice" role="status" />
 
-        <div class="mx-split">
+        <div :class="{ 'mx-split': guides.length }">
             <MxSection :title="onlyUnread ? t('Unread conversations') : t('Your support conversations')">
                 <template #actions>
                     <div class="help-tools">
                         <Link v-if="focusedTicket || onlyUnread" :href="urls.help" class="mx-link">{{ t('All conversations') }}</Link>
-                        <button class="mx-btn mx-btn-small" type="button" @click="refreshTickets"><RefreshCw :size="15" aria-hidden="true" />{{ t('Refresh conversations') }}</button>
+                        <button class="mx-btn mx-btn-small" type="button" :aria-label="t('Refresh conversations')" :title="t('Refresh conversations')" @click="refreshTickets"><RefreshCw data-icon-role="action" aria-hidden="true" />{{ t('Refresh') }}</button>
                     </div>
                 </template>
                 <MxNotice v-if="readError" tone="fail" :title="readError" />
-                <MxEmpty v-if="!tickets.length" :icon="LifeBuoy" :title="t('No conversations yet.')" :body="t('When you write to us, the conversation shows up here with our answers.')">
-                    <button type="button" class="mx-btn mx-btn-primary" @click="writing = true">{{ t('Write to us') }}</button>
-                </MxEmpty>
+                <MxEmpty v-if="!tickets.length" compact :icon="LifeBuoy" :title="t('No conversations yet.')" :body="t('When you write to us, the conversation shows up here with our answers.')" />
                 <div v-else class="help-list">
                     <template v-if="onlyUnread">
                         <Link v-for="ticket in tickets" :key="ticket.id" :href="ticket.url" class="mx-card help-unread">
@@ -109,7 +109,7 @@ const unread = count => tc('{1} :count unread message|[2,*] :count unread messag
                                     </li>
                                 </ol>
                                 <form v-if="selectedTicket === ticket.id" class="mx-form help-reply" @submit.prevent="reply(ticket)">
-                                    <label class="mx-field"><span>{{ t('Your answer') }}</span><textarea v-model.trim="response.body" maxlength="4000" rows="3" required :aria-invalid="response.errors.body ? 'true' : undefined"></textarea></label>
+                                    <label class="mx-field"><span>{{ t('Your answer') }}</span><textarea v-model.trim="response.body" maxlength="4000" :rows="memberNoteRows" required :aria-invalid="response.errors.body ? 'true' : undefined"></textarea></label>
                                     <p v-if="response.errors.body" class="mx-error" role="alert">{{ response.errors.body }}</p>
                                     <div class="help-row">
                                         <button class="mx-btn mx-btn-primary" :disabled="response.processing">{{ t('Send') }}</button>
@@ -132,9 +132,9 @@ const unread = count => tc('{1} :count unread message|[2,*] :count unread messag
                     <details v-for="guide in guides" :key="guide.id" class="mx-card help-entry">
                         <summary><strong class="help-subject">{{ guide.title }}</strong><span v-if="guide.server" class="mx-muted mx-small">{{ guide.server }}</span></summary>
                         <div class="help-open">
-                            <div class="help-guide" v-html="guide.html"></div>
+                            <GuideContent class="help-guide" :sanitized-html="guide.html" />
                             <a v-if="guide.buttonUrl && guide.buttonLabel" class="mx-btn" :href="guide.buttonUrl" target="_blank" rel="noopener noreferrer">
-                                {{ guide.buttonLabel }} <ArrowUpRight :size="16" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span>
+                                {{ guide.buttonLabel }} <ArrowUpRight data-icon-role="action" aria-hidden="true" /><span class="mx-sr"> {{ t('(opens in a new tab)') }}</span>
                             </a>
                         </div>
                     </details>
@@ -156,7 +156,7 @@ const unread = count => tc('{1} :count unread message|[2,*] :count unread messag
                     </select>
                 </label>
                 <label class="mx-field"><span>{{ t('Subject') }}</span><input v-model.trim="report.subject" class="mx-input" maxlength="150" required></label>
-                <label class="mx-field"><span>{{ t('What happens?') }}</span><textarea v-model.trim="report.body" maxlength="4000" rows="4" required></textarea></label>
+                <label class="mx-field"><span>{{ t('What happens?') }}</span><textarea v-model.trim="report.body" maxlength="4000" :rows="fieldRows" required></textarea></label>
                 <ul v-if="report.hasErrors" class="mx-error" role="alert"><li v-for="(error, field) in report.errors" :key="field">{{ error }}</li></ul>
             </form>
             <template #actions>
@@ -167,26 +167,4 @@ const unread = count => tc('{1} :count unread message|[2,*] :count unread messag
     </AppShell>
 </template>
 
-<style scoped>
-.help-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-.help-tools .mx-btn-small { min-height: 2.75rem; }
-.help-list { display: grid; gap: .75rem; }
-.help-entry { padding: 0; }
-.help-entry summary { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; min-height: 2.75rem; padding: .75rem 1.1rem; cursor: pointer; list-style: none; }
-.help-entry summary::-webkit-details-marker { display: none; }
-.help-entry summary::after { content: "+"; margin-left: auto; color: var(--mx-muted); font-size: 1.25rem; line-height: 1; }
-.help-entry[open] summary::after { content: "−"; }
-.help-subject { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.help-open { display: grid; gap: 1rem; padding: 0 1.1rem 1.1rem; }
-.help-open p { margin: 0; }
-.help-thread { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
-.help-thread li { display: grid; gap: .15rem; padding-left: .9rem; border-left: 2px solid var(--mx-line); }
-.help-message { white-space: pre-wrap; overflow-wrap: anywhere; }
-.help-row { display: flex; flex-wrap: wrap; gap: .5rem; }
-.help-reply { max-width: none; }
-.help-guide { overflow-wrap: anywhere; }
-.help-guide :deep(a) { color: var(--mx-accent-text); text-decoration: underline; }
-.help-guide :deep(p), .help-guide :deep(ul), .help-guide :deep(ol) { margin: 0 0 .75rem; }
-.help-unread { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.25rem; text-decoration: none; }
-.help-form { max-width: none; }
-</style>
+<style scoped src="../../theme/pages/MemberHelp.css"></style>

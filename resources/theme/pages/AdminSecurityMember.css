@@ -1,0 +1,3 @@
+.security-member-meta { display: block; }
+.security-member-session { flex-wrap: wrap; }
+.security-member-browsers { padding: 0 var(--v3-padding, 1rem) var(--v3-padding, 1rem); }

@@ -1,0 +1,7 @@
+.home-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.home-metric { display: grid; gap: .4rem; align-content: start; padding: .8rem; border: 1px solid var(--mx-line); border-radius: var(--mx-radius-sm); background: var(--mx-raised); min-width: 0; }
+.home-metric svg { color: var(--mx-accent-text); }
+.home-metric dt { color: var(--mx-muted); font-size: .8125rem; }
+.home-metric dd { margin: 0; color: var(--mx-text); font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.home-metric-top dd { font-size: 1rem; }
+.home-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }

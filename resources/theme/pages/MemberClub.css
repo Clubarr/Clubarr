@@ -1,0 +1,18 @@
+.club-feed { display: grid; gap: var(--v3-gap, 1rem); }
+.club-entry { display: grid; gap: var(--v3-gap, .85rem); }
+.club-head { display: flex; align-items: center; gap: var(--v3-gap, .85rem); min-width: 0; }
+.club-poster { flex: none; width: 3.25rem; }
+.club-icon { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--v3-radius, 12px); background: var(--mx-accent-soft); color: var(--mx-accent-text); }
+.club-who { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; min-width: 0; overflow-wrap: anywhere; }
+.club-date { flex: none; }
+.club-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.club-row { display: flex; flex-wrap: wrap; gap: var(--v3-gap, .5rem); align-items: center; }
+.club-react { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .55rem; }
+.club-react[aria-pressed="true"] { font-weight: 700; }
+.club-comments { padding-left: 1rem; border-left: 2px solid var(--mx-line); }
+.club-comments > li { align-items: flex-start; flex-wrap: wrap; }
+.club-comments .mx-btn-small { min-height: max(2.75rem, var(--mx-button-height)); }
+.club-entry .mx-btn-small { min-height: max(2.75rem, var(--mx-button-height)); }
+.club-side { display: grid; gap: var(--v3-gap, 1rem); align-content: start; }
+.club-side .mx-card { display: grid; gap: var(--v3-gap, .75rem); justify-items: start; }
+@media (min-width: 1021px) { .club-side { position: sticky; top: calc(var(--mx-bar) + 1rem); } }

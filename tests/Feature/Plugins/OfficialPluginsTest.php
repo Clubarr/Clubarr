@@ -17,6 +17,7 @@ use App\Plugins\Plugins;
 use App\Services\Audit;
 use App\Services\SiteSettings;
 use App\Services\Theme;
+use App\Services\VisualEffects;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -51,7 +52,7 @@ class OfficialPluginsTest extends TestCase
         return $plugin->fresh();
     }
 
-    public function test_every_plugin_shipped_with_clubarr_is_valid_compatible_and_installs(): void
+    public function test_every_shipped_plugin_is_valid_and_only_supported_plugins_install(): void
     {
         $files = glob(base_path('plugins/*/*/plugin.json'));
         $this->assertNotEmpty($files);
@@ -62,6 +63,42 @@ class OfficialPluginsTest extends TestCase
             $plugin = $this->on($manifest->id());
             $this->assertSame(['enabled', true], [$plugin->state, $plugin->verified], $manifest->id().' (shipped plugins count as verified)');
         }
+    }
+
+    public function test_seasons_is_an_optional_visual_extension_and_recovery_disables_it(): void
+    {
+        $this->assertSame([], VisualEffects::forSurface('public'));
+        $plugin = $this->on('clubarr/seasons');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'intensity' => 'extreme']);
+        $effects = VisualEffects::forSurface('public');
+        $this->assertSame('christmas', $effects[0]['preset']);
+        $this->assertSame('extreme', $effects[0]['intensity']);
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'halloween']);
+        $this->assertSame('halloween', VisualEffects::forSurface('public')[0]['preset']);
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'new-year']);
+        $this->assertSame('new-year', VisualEffects::forSurface('public')[0]['preset']);
+        $this->assertSame([], VisualEffects::forSurface('admin'));
+        config(['plugins.safe_mode' => true]);
+        $this->assertSame([], VisualEffects::forSurface('public'));
+        config(['plugins.safe_mode' => false]);
+        app(PluginManager::class)->disable($plugin);
+        $this->assertSame([], VisualEffects::forSurface('public'));
+    }
+
+    public function test_seasons_palette_is_optional_and_only_safe_colors_reach_the_renderer(): void
+    {
+        $plugin = $this->on('clubarr/seasons');
+        $manager = app(PluginManager::class);
+        $manager->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'palette' => 'custom', 'color_primary' => '#123456', 'color_secondary' => '#ABCDEF']);
+        $effect = VisualEffects::forSurface('public')[0];
+        $this->assertSame('custom', $effect['palette']);
+        $this->assertSame(['#123456', '#abcdef'], $effect['colors']);
+        $manager->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'palette' => 'custom', 'color_primary' => 'url(https://example.test)', 'color_secondary' => '#ABCDEF']);
+        $effect = VisualEffects::forSurface('public')[0];
+        $this->assertArrayNotHasKey('colors', $effect);
+        $this->assertArrayNotHasKey('palette', $effect);
+        $manager->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'palette' => 'theme']);
+        $this->assertSame('theme', VisualEffects::forSurface('public')[0]['palette']);
     }
 
     public function test_cinema_is_an_optional_member_theme_that_preserves_the_admin_theme(): void
@@ -77,8 +114,8 @@ class OfficialPluginsTest extends TestCase
         $this->assertSame($nordic->id, Theme::plugin('admin')?->id);
         $this->assertSame($cinema->id, Theme::plugin('member')?->id);
         $this->assertSame($cinema->id, Theme::plugin('public')?->id);
-        $this->assertSame(2, Theme::engine('member'));
-        $this->assertSame('1.1.0', $cinema->version);
+        $this->assertSame(3, Theme::engine('member'));
+        $this->assertSame(Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->version(), $cinema->version);
         $this->assertSame('balanced', Theme::atmosphere('member'));
         $this->assertNull(Theme::atmosphere('admin'));
         $css = (string) Theme::pluginCss();
@@ -99,17 +136,20 @@ class OfficialPluginsTest extends TestCase
     public function test_updating_cinema_keeps_enabled_state_and_selected_theme(): void
     {
         $manager = app(PluginManager::class);
-        $old = Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->data;
-        $old['version'] = '1.0.0';
-        $old['theme']['effects']['motion'] = 'subtle';
+        $old = Manifest::fromFile(base_path('tests/Fixtures/plugins/cinema-v2.json'))->data;
         $plugin = $manager->install($this->zip(['plugin.json' => json_encode($old)]), 'bundled');
         $manager->enable($plugin);
         app(SiteSettings::class)->set(['theme_member_plugin' => $plugin->id]);
-        $this->assertNull(Theme::atmosphere('member'));
+        $this->assertSame('1.1.0', $plugin->version);
+        $this->assertSame(2, Theme::engine('member'));
+        $this->assertSame('balanced', Theme::atmosphere('member'));
+        $this->assertStringNotContainsString('--v3-', (string) Theme::pluginCss());
 
         $updated = $manager->installBundled($plugin->id, $this->admin);
         Plugins::forget();
-        $this->assertSame('1.1.0', $updated->version);
+        $this->assertSame(Manifest::fromFile(base_path('plugins/clubarr/theme-cinema/plugin.json'))->version(), $updated->version);
+        $this->assertSame(3, Theme::engine('member'));
+        $this->assertStringContainsString('--v3-gap:1rem', (string) Theme::pluginCss());
         $this->assertSame(Plugin::ENABLED, $updated->state);
         $this->assertSame($plugin->id, Theme::plugin('member')?->id);
         $this->assertSame('balanced', Theme::atmosphere('member'));
@@ -154,5 +194,29 @@ class OfficialPluginsTest extends TestCase
         $server = MediaServer::create(['type' => ServerType::Jellyfin, 'name' => 'Home', 'url' => 'http://jf.local', 'api_key' => 'k']);
         PlaySession::create(['media_server_id' => $server->id, 'source' => 'live', 'session_key' => 'k', 'title' => 'Arrival', 'started_at' => now()->subHour(), 'last_seen_at' => now()]);
         $this->assertSame(['Plays by source (example plugin) · live' => 1], app(Reports::class)->build(Period::of('7d'), $this->admin)['sections']['plugins']['current']);
+    }
+
+    public function test_season_configuration_can_be_refreshed_without_reloading_the_page(): void
+    {
+        $plugin = $this->on('clubarr/seasons');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'christmas', 'public' => 'yes', 'member' => 'yes', 'admin' => 'yes']);
+        $this->getJson('/visual-effects/public')->assertOk()->assertJsonPath('effects.0.preset', 'christmas');
+        $this->getJson('/visual-effects/member')->assertUnauthorized();
+        $member = User::factory()->create();
+        $this->actingAs($member)->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'christmas');
+        $this->getJson('/visual-effects/admin')->assertForbidden();
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'halloween', 'public' => 'yes', 'member' => 'yes', 'admin' => 'yes']);
+        // A separate admin login must not inherit the member's auth.session password hash.
+        $this->flushSession();
+        $this->actingAs($this->admin)->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
+        $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'halloween');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'manual', 'preset' => 'new-year', 'public' => 'yes', 'member' => 'yes', 'admin' => 'yes']);
+        $this->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
+        $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
+        $this->getJson('/visual-effects/public')->assertOk()->assertJsonPath('effects.0.preset', 'new-year');
+        app(PluginManager::class)->configure($plugin, ['mode' => 'off']);
+        $this->getJson('/visual-effects/admin')->assertOk()->assertJsonPath('effects', []);
+        $this->getJson('/visual-effects/member')->assertOk()->assertJsonPath('effects', []);
+        $this->getJson('/visual-effects/public')->assertOk()->assertJsonPath('effects', []);
     }
 }

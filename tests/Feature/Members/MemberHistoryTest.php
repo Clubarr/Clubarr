@@ -83,6 +83,16 @@ class MemberHistoryTest extends TestCase
         $stats = app(MemberHistory::class)->stats($anna);
         $this->assertSame([1.5, 1, 'Arrival'], [$stats['hours7'], $stats['plays30'], $stats['top']]);
         $this->assertSame(['Arrival'], array_column(app(MemberHistory::class)->resume($anna), 'title'));
+        $this->assertSame(['Arrival'], array_column(app(MemberHistory::class)->recentlyWatched($anna), 'title'));
+        $this->actingAs($anna);
+        $this->studio('/find', 'MemberLibrary', 'browse')
+            ->assertJsonPath('props.browse.recent.0.title', 'Arrival')
+            ->assertJsonCount(1, 'props.browse.recent')
+            ->assertDontSee("Not Anna's");
+        $this->studio('/', 'MemberHome', 'recentWatched')
+            ->assertJsonPath('props.recentWatched.0.title', 'Arrival');
+        $anna->serverAccounts()->update(['status' => AccountStatus::Disabled]);
+        $this->assertSame([], app(MemberHistory::class)->recentlyWatched($anna));
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'user_id=7') && $r->header('Authorization')[0] === 'Bearer sa_x');
     }
 }

@@ -1,9 +1,10 @@
 <script setup>
+import { poster } from '../../../theme/geometry.js';
 import { ref } from 'vue';
 import { initials } from '../../support/format.js';
 
 // A poster through Clubarr, or the title's initials when there is none or it fails.
-defineProps({ src: String, name: String, size: { type: String, default: 'md' } });
+defineProps({ src: String, name: String, size: { type: String, default: poster.analyticsSize } });
 const broken = ref(false);
 </script>
 

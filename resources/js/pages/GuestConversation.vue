@@ -1,4 +1,5 @@
 <script setup>
+import { fieldRows } from '../../theme/geometry.js';
 import { useForm, usePage } from '@inertiajs/vue3';
 import PublicShell from '../components/PublicShell.vue';
 
@@ -25,13 +26,11 @@ function reply() {
         <p v-if="page.flash.notice" role="status">{{ page.flash.notice }}</p>
         <p v-if="closed" class="muted">This conversation is closed.</p>
         <form v-else class="public-form" @submit.prevent="reply">
-            <label>Your answer<textarea v-model.trim="form.body" rows="4" maxlength="4000" required></textarea></label>
+            <label>Your answer<textarea v-model.trim="form.body" :rows="fieldRows" maxlength="4000" required></textarea></label>
             <p v-if="form.errors.body" class="errors" role="alert">{{ form.errors.body }}</p>
             <button class="button primary" :disabled="form.processing">Send reply</button>
         </form>
     </PublicShell>
 </template>
 
-<style scoped>
-.guest-thread p { white-space: pre-wrap; overflow-wrap: anywhere; }
-</style>
+<style scoped src="../../theme/pages/GuestConversation.css"></style>

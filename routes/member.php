@@ -5,6 +5,7 @@ use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\MediaImageController;
 use App\Http\Controllers\MediaRequestsController;
 use App\Http\Controllers\MemberAccessController;
+use App\Http\Controllers\MemberAnnouncementController;
 use App\Http\Controllers\MemberClubController;
 use App\Http\Controllers\MemberDevicesController;
 use App\Http\Controllers\MemberHelpController;
@@ -14,6 +15,8 @@ use App\Http\Controllers\MemberSecurityController;
 use App\Http\Controllers\MemberStartController;
 use App\Http\Controllers\MemberTwoFactorController;
 use App\Http\Controllers\MemberWishesController;
+use App\Http\Controllers\PluginAssetController;
+use App\Http\Controllers\PluginPageController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StudioController;
@@ -27,6 +30,15 @@ use Illuminate\Support\Facades\Route;
 Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveMember::class, ApplySiteLocale::class, HandleInertiaRequests::class, RecordMemberActivity::class])
     ->name('filament.app.')
     ->group(function () {
+        Route::get('/plugin-assets/{vendor}/{name}/{asset}', PluginAssetController::class)
+            ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'asset' => '[A-Za-z0-9_.-]+'])
+            ->middleware('throttle:120,1,plugin-assets')->name('studio.plugin-assets');
+        Route::get('/plugin-pages/{vendor}/{name}/{page}', [PluginPageController::class, 'member'])
+            ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}'])
+            ->middleware('throttle:60,1,member-plugin-pages')->name('studio.plugin-pages');
+        Route::post('/plugin-pages/{vendor}/{name}/{page}/actions/{action}', [PluginPageController::class, 'memberAction'])
+            ->where(['vendor' => '[a-z0-9][a-z0-9-]{1,40}', 'name' => '[a-z0-9][a-z0-9-]{1,40}', 'page' => '[a-z0-9][a-z0-9-]{0,59}', 'action' => '[a-z0-9][a-z0-9-]{0,59}'])
+            ->middleware('throttle:20,1,member-plugin-page-actions')->name('studio.plugin-page-actions');
         Route::get('/find', [StudioController::class, 'library'])->middleware('throttle:30,1,studio-library')->name('studio.find');
         Route::get('/my-stats', [StudioController::class, 'statistics'])->name('studio.stats');
         Route::get('/', [StudioController::class, 'member'])->name('studio.home');
@@ -54,6 +66,7 @@ Route::middleware([ShowLandingPage::class, 'auth', 'auth.session', EnsureActiveM
             Route::post('/disable', [MemberTwoFactorController::class, 'disable'])->name('disable');
             Route::post('/recover', [MemberTwoFactorController::class, 'recover'])->name('recover');
         });
+        Route::post('/announcements/{announcement}/dismiss', MemberAnnouncementController::class)->middleware('throttle:30,1,member-announcement-dismiss')->name('studio.announcements.dismiss');
         Route::get('/my-access', [MemberAccessController::class, 'show'])->name('studio.access');
         Route::post('/my-access/{account}/check', [MemberAccessController::class, 'check'])->middleware('throttle:4,1,studio-access-check')->name('studio.access.check');
         Route::post('/my-access/{account}/password', [MemberAccessController::class, 'password'])->middleware('throttle:5,60,studio-access-password')->name('studio.access.password');
