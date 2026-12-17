@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Clubarr/Clubarr/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Clubarr/Clubarr?include_prereleases&label=release"></a>
+  <a href="https://github.com/Clubarr/Clubarr/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Clubarr/Clubarr?label=stable"></a>
   <a href="https://github.com/Clubarr/Clubarr/actions/workflows/tests.yml"><img alt="CI" src="https://github.com/Clubarr/Clubarr/actions/workflows/tests.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Clubarr/Clubarr/pkgs/container/clubarr"><img alt="Docker architectures: amd64 and arm64" src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue"></a>
@@ -27,7 +27,7 @@
 </p>
 
 > [!NOTE]
-> Clubarr 1.0 is the first stable release. New installations start fresh; back up your configuration before every update.
+> Use the latest verified stable image for production. Back up your configuration and database before every update. See [release notes](https://github.com/Clubarr/Clubarr/releases) for changes and upgrade requirements.
 
 ## What is Clubarr?
 
@@ -49,16 +49,17 @@ Members get their own portal; administrators get a dedicated control center at `
 | **Media Server Engine V2** | Server dashboards, connection wizard, member account management, library manager, connection health and live activity where supported. |
 | **Request Engine V2** | Discover, review-first request builder, individual request manager, download observations, quota policies, import evidence, retries and recovery. |
 | **Member management** | Access expiry, renewal, suspension, existing-user linking and import, groups, server capacity and waiting lists. |
+| **Access Engine (opt-in)** | Individual server/library access grants, audited exceptions, finite trials and free renewals. Controlled enforcement is limited to verified Jellyfin/Emby pilot accounts and is disabled by default. |
 | **Member portal** | Personal dashboard, server access, getting-started guides, watch history, requests, wishes, support tickets and notification preferences. |
 | **Automation** | Visual workflows with triggers, conditions, actions, schedules, delays, dry runs, approvals, retries and execution history. |
 | **Analytics & monitoring** | Playback and member insights, request statistics, server health, live activity, alerts and scheduled reports, subject to provider capabilities. |
 | **Security** | Two-factor authentication, OpenID Connect, staff roles, device and session management, access policies and account-sharing risk monitoring. |
-| **Customization** | Branding, public pages, member themes including Cinema, configurable visual effects, language packs and plugin marketplace. |
+| **Customization** | Branding, Theme Engine V3, Theme Studio, Cinema, configurable seasonal visual effects, language packs and plugin marketplace. |
 | **Community & communications** | Member applications, community wishes and voting, club posts, movie nights, challenges, email newsletters and Discord integration. |
 
 ### Request Engine V2
 
-The complete eight-phase request overhaul brings the member and admin workflows together:
+The request engine brings the member and admin workflows together:
 
 1. **Discover** films and series through the configured catalogue, popular titles and available artwork.
 2. **Build and review** a request, choose missing episodes for direct series requests, and see the cost and remaining quota before confirming.
@@ -197,7 +198,7 @@ docker compose up -d
 
 SQLite installations receive a pre-migration backup by default. Back up external databases using their own tools. Use a separate config directory when installing Clubarr alongside the earlier, unrelated Clubarr project; its database cannot be reused.
 
-The `:latest` tag tracks the newest stable release. To pin a release, use its version tag (for example `:1.0.0`, or `:1` for the newest 1.x). `:beta` carries betas and release candidates, and `:dev` the development branch; neither is meant for production.
+The `:latest` tag tracks the newest stable release. To pin a release, use its exact published version tag (for example `:1.1.0`, or `:1` for the newest 1.x). `:beta` carries betas and release candidates, and `:dev` the development branch; neither is meant for production.
 
 `:stable` and `:latest` always point to the same verified release.
 
@@ -210,7 +211,7 @@ See the [configuration guide](docs/configuration.md) for environment variables, 
 Extend Clubarr through its built-in Plugin Manager:
 
 - **Extensions:** workflow actions, widgets, event hooks, API endpoints and integration adapters.
-- **Themes:** member and public interface styling, design tokens and appearance options.
+- **Themes:** shared admin, member and public styling, design tokens and appearance options. Theme Studio supports previewing and exporting validated V3 theme drafts.
 - **Language packs:** additional translations beyond the built-in English and Danish experience.
 
 Plugins are stored in `/config/plugins`. The manager supports package validation, signatures, trust confirmation, updates and recovery mode. PHP extensions are trusted code with application-level access, not sandboxed; only install extensions from authors you trust.
@@ -242,7 +243,8 @@ Read the [development guide](docs/development.md) before contributing, and use [
 | [Inbound webhooks](docs/inbound-webhooks.md) | Secure provider notifications |
 | [Plugins & SDK](docs/plugins/README.md) | Extensions, themes and translations |
 | [Security](docs/security.md) | Authentication, permissions and privacy |
-| [Development](docs/development.md) | Architecture, coding conventions and tests |
+| [Access Engine](docs/access-engine-reconciliation.md) | Opt-in access management, pilot requirements and safe rollback |
+| [Development](docs/development.md) | Architecture, coding conventions, tests and release readiness |
 | [Roadmap](docs/ROADMAP.md) | Development progress and production release goals |
 | [Changelog](CHANGELOG.md) | Features, improvements and fixes |
 
