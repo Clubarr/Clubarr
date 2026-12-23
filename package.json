@@ -9,15 +9,15 @@
     "test": "node --import ./tests/js/register.mjs --test 'tests/js/*.test.mjs'"
   },
   "dependencies": {
-    "@inertiajs/vue3": "^3.0.0",
+    "@inertiajs/vue3": "^3.12.0",
     "@vue-flow/core": "^1.48.2",
     "echarts": "6.1.0",
-    "lucide-vue-next": "^0.544.0",
-    "vue": "^3.5.0"
+    "lucide-vue-next": "^1.0.0",
+    "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.0",
-    "laravel-vite-plugin": "^2.0.0",
-    "vite": "^7.0.0"
+    "@vitejs/plugin-vue": "^6.1.2",
+    "laravel-vite-plugin": "^3.2.1",
+    "vite": "^8.4.4"
   }
 }
