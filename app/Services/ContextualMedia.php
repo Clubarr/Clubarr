@@ -96,8 +96,8 @@ final class ContextualMedia
             ->with('mediaServer')
             ->get()
             ->map(fn (ServerAccount $account) => [
-                'server' => $account->mediaServer?->name,
-                'status' => $account->status?->value ?? null,
+                'server' => $account->mediaServer->name,
+                'status' => $account->status->value,
             ])
             ->values()
             ->all();
