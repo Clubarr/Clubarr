@@ -166,6 +166,7 @@ function closeMedia() {
     <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
 </template>
 
+                        <!-- featured continue watching -->
                         <TitleRail v-if="resume?.length" :items="resume.map(i => ({...i, select: i}))" :label="t('Continue watching')" @select="openMedia" />
                     </Deferred>
                 </MxSection>
