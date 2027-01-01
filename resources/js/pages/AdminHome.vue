@@ -121,6 +121,7 @@ const humanAction = action => action.replace(/[._]/g, ' ').replace(/^\w/, c => c
             <template #trends>
         <section v-if="growth !== null || requests !== null || jobs !== null" class="dashboard-section" aria-labelledby="dashboard-trends">
             <div class="dashboard-section-heading"><div><span class="cx-eyebrow">Analytics</span><h2 id="dashboard-trends">Growth &amp; trends</h2></div><span>Recorded history · <Link v-if="urls.analytics" class="cx-link" :href="urls.analytics">Open analytics</Link></span></div>
+        <!-- mobile-alt: cards stack on small screens -->
         <div class="cx-grid cx-grid-3">
             <Panel v-if="growth !== null" title="New members" :icon="adminDashboardIcons.growth" description="Calendar weeks · up to 12">
                 <Deferred data="growth">

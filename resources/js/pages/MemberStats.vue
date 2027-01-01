@@ -10,6 +10,7 @@ import MxDialog from '../components/member/MxDialog.vue';
 import MxEmpty from '../components/member/MxEmpty.vue';
 import MxSection from '../components/member/MxSection.vue';
 import MxSkeleton from '../components/member/MxSkeleton.vue';
+import TimeRange from '../components/shared/TimeRange.vue';
 import { t, tc } from '../support/i18n.js';
 import { filterTitles } from '../support/memberPortalV3.js';
 
@@ -60,6 +61,8 @@ function changeServer(event) {
 </script>
 
 <template>
+    <TimeRange v-model="range" :ranges="['week','month','year']" source="Source: ActivityDaily / PlaySession" />
+
     <AppShell :title="t('Statistics')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <header class="mx-head">
             <div class="mx-head-text">
