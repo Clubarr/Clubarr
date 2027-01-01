@@ -38,6 +38,10 @@
     --cx-chart-grid: #e7e9ee;
     --cx-shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 8px 24px rgb(16 24 40 / 10%);
     --cx-radius: var(--v3-radius, 10px);
+    /* Phase E: shared semantic surface aliases (Theme Engine V3) */
+    --cx-surface-elevated: var(--v3-surface-elevated, var(--cx-surface));
+    --cx-gap: var(--v3-gap, 1rem);
+    --cx-padding: var(--v3-padding, 1rem);
     --cx-radius-sm: var(--v3-radius, 6px);
     --cx-sidebar: 15.5rem;
     --cx-sidebar-collapsed: 4.25rem;
