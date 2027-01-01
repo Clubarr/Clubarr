@@ -29,25 +29,4 @@ function select(range) {
     </div>
 </template>
 
-<style scoped>
-.time-range { display: flex; flex-direction: column; gap: 0.35rem; }
-.time-range-controls { display: inline-flex; gap: 0.25rem; }
-.time-range-btn {
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--border, #333);
-    border-radius: var(--v3-radius, 6px);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-}
-.time-range-btn.active {
-    background: var(--accent-soft, #222);
-    border-color: var(--accent, #555);
-}
-.time-range-source { margin: 0; font-size: 0.75rem; opacity: 0.7; }
-@media (max-width: 640px) {
-    .time-range-controls { flex-wrap: wrap; }
-}
-</style>
+<style scoped src="../../../theme/components/shared/TimeRange.css"></style>
