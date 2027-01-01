@@ -14,6 +14,7 @@ import MxSkeleton from '../components/member/MxSkeleton.vue';
 import MxTicket from '../components/member/MxTicket.vue';
 import ServerTile from '../components/member/ServerTile.vue';
 import TitleRail from '../components/member/TitleRail.vue';
+import ContextualMedia from '../components/shared/ContextualMedia.vue';
 import { mark, t, tc } from '../support/i18n.js';
 import { accountOverview, portalVisible } from '../support/memberPortalV3.js';
 
@@ -88,6 +89,17 @@ const quickActions = computed(() => [
 
 </script>
 
+
+const mediaOpen = ref(false);
+const mediaItem = ref(null);
+function openMedia(item) {
+    mediaItem.value = item;
+    mediaOpen.value = true;
+}
+function closeMedia() {
+    mediaOpen.value = false;
+}
+
 <template>
     <AppShell :title="t('Home')" :site="site" :viewer="viewer" :urls="urls" :current="current">
         <form v-if="canSearch" class="home-search" role="search" :action="urls.find">
@@ -124,16 +136,25 @@ const quickActions = computed(() => [
         <div v-if="notices.length || readyRequests || onboardingPending" class="home-notices">
             <MxNotice v-if="onboardingPending" tone="info" :title="t('Finish getting started')">
                 <p>{{ t('A few steps are left before you can watch everywhere you want.') }}</p>
-                <template #actions><Link class="mx-btn mx-btn-small mx-btn-primary" :href="urls.start">{{ t('Continue') }}</Link></template>
+                <template #actions><Link class="mx-btn mx-btn-small mx-btn-primary" :href="urls.start">{{ t('Continue') }}</Link>
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
             </MxNotice>
             <MxNotice v-for="notice in notices" :key="notice.key + (notice.params.server ?? '')" :tone="notice.tone" :title="notice.title">
                 <p v-if="notice.body">{{ notice.body }}</p>
                 <template v-if="notice.action" #actions>
                     <Link class="mx-btn mx-btn-small" :href="notice.action.url">{{ notice.actionLabel }}</Link>
-                </template>
+                
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
             </MxNotice>
             <MxNotice v-if="readyRequests" tone="ok" :title="tc('{1} A request is ready to watch|[2,*] :count requests are ready to watch', readyRequests)">
-                <template #actions><Link class="mx-btn mx-btn-small" :href="`${urls.requests}#history-heading`">{{ t('My requests') }}</Link></template>
+                <template #actions><Link class="mx-btn mx-btn-small" :href="`${urls.requests}#history-heading`">{{ t('My requests') }}</Link>
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
             </MxNotice>
         </div>
 
@@ -141,27 +162,39 @@ const quickActions = computed(() => [
             <div class="home-main">
                 <MxSection v-if="hasActive && (resume === undefined || resume?.length)" id="resume" :title="t('Continue watching')">
                     <Deferred data="resume">
-                        <template #fallback><MxSkeleton :posters="6" /></template>
-                        <TitleRail v-if="resume?.length" :items="resume" :label="t('Continue watching')" />
+                        <template #fallback><MxSkeleton :posters="6" />
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
+                        <TitleRail v-if="resume?.length" :items="resume.map(i => ({...i, select: i}))" :label="t('Continue watching')" @select="openMedia" />
                     </Deferred>
                 </MxSection>
 
                 <Deferred v-if="showDiscovery && hasActive" data="recentWatched">
-                    <template #fallback><span /></template>
+                    <template #fallback><span />
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
                     <MxSection v-if="recentWatched?.length" id="recently-watched" :title="t('Recently watched')">
-                        <TitleRail :label="t('Recently watched')" :items="recentWatched" />
+                        <TitleRail :label="t('Recently watched')" :items="recentWatched" @select="openMedia" />
                     </MxSection>
                 </Deferred>
 
                 <Deferred v-if="showDiscovery" data="fresh">
-                    <template #fallback><MxSkeleton :posters="6" :label="t('Loading new titles…')" /></template>
+                    <template #fallback><MxSkeleton :posters="6" :label="t('Loading new titles…')" />
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
                     <MxSection v-if="fresh?.length" id="fresh" :title="t('New on your servers')">
-                        <TitleRail :items="newTitles" :label="t('New on your servers')" />
+                        <TitleRail :items="newTitles" :label="t('New on your servers')" @select="openMedia" />
                     </MxSection>
                 </Deferred>
 
                 <Deferred v-if="showDiscovery" data="upcoming">
-                    <template #fallback><span /></template>
+                    <template #fallback><span />
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
                     <MxSection v-if="upcoming?.length" id="upcoming" :title="t('Coming soon')" :intro="t('Expected on the servers in the next two weeks.')">
                         <TitleRail :items="upcoming.map(item => ({ ...item, detail: `${item.date} · ${item.detail}`.replace(/ · $/, '') }))" :label="t('Coming soon')" />
                     </MxSection>
@@ -183,7 +216,10 @@ const quickActions = computed(() => [
                             <template #actions>
                                 <Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link>
                                 <Link v-if="m.canAskForTime" class="mx-btn mx-btn-small" :href="`${urls.access}#extension`">{{ t('Ask for more time') }}</Link>
-                            </template>
+                            
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
                         </MxTicket>
                     </MxSection>
                     <div v-if="overview.total" class="portal-overview" role="group" :aria-label="t('Your access at a glance')">
@@ -192,7 +228,10 @@ const quickActions = computed(() => [
                         <div><strong>{{ overview.pending }}</strong><span>{{ t('Setup pending') }}</span></div>
                     </div>
                     <MxSection id="servers" :title="t('Your servers')">
-                        <template v-if="!showMembershipTicket" #actions><Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link></template>
+                        <template v-if="!showMembershipTicket" #actions><Link class="mx-btn mx-btn-small" :href="urls.access">{{ t('Manage access') }}</Link>
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
                         <div v-if="accounts.length" class="mx-grid home-server-grid">
                             <ServerTile v-for="account in accounts" :key="account.id" :account="account" />
                         </div>
@@ -214,7 +253,10 @@ const quickActions = computed(() => [
                     <QuotaSummary v-if="requestQuota.canSubmit" :remaining="requestQuota.remaining" :limit="requestQuota.limit" :resets-at="requestQuota.resetsAt" />
                     <p v-else class="mx-muted">{{ t('Activate server access to send a request.') }}</p>
                     <Deferred data="recentRequests">
-                        <template #fallback><MxSkeleton :lines="3" /></template>
+                        <template #fallback><MxSkeleton :lines="3" />
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
                         <ul v-if="recentRequests?.length" class="home-requests">
                             <HomeRequest v-for="entry in recentRequests" :key="entry.key" :entry="entry" :requests-url="urls.requests" />
                         </ul>
@@ -229,7 +271,10 @@ const quickActions = computed(() => [
                         <Link class="mx-btn mx-btn-small" :href="urls.stats">{{ t('Statistics') }}</Link>
                     </div>
                     <Deferred data="stats">
-                        <template #fallback><MxSkeleton :lines="2" /></template>
+                        <template #fallback><MxSkeleton :lines="2" />
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
+</template>
+
                         <HomeWatchStats v-if="stats" :stats="stats" />
                         <p v-else class="mx-muted mx-small">{{ t('Your watch time shows here once the club shares it.') }}</p>
                     </Deferred>
@@ -251,6 +296,9 @@ const quickActions = computed(() => [
             </section>
         </div>
     </AppShell>
+
+    <ContextualMedia :open="mediaOpen" :item="mediaItem" @close="closeMedia" />
 </template>
+
 
 <style scoped src="../../theme/pages/MemberHome.css"></style>
