@@ -6,7 +6,6 @@ use App\Models\MediaRequest;
 use App\Models\PlaySession;
 use App\Models\ServerAccount;
 use App\Models\User;
-use Illuminate\Support\Collection;
 
 /**
  * Thin read-only aggregator for contextual media information.

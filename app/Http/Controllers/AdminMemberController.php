@@ -151,7 +151,7 @@ final class AdminMemberController
                     ]);
                     $member->admin_role = $member->is_admin ? self::role($data) : null;
                     $member->save();
-                    if ($server !== null && $remote !== null) {
+                    if ($server !== null) {
                         $users->link($member, $server, $remote, 'admin');
                     }
                     Audit::log($member->is_admin ? 'admin.created' : 'member.created', $member, ['email' => $member->email]);
